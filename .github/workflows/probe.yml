@@ -1,0 +1,21 @@
+name: probe-runner
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/probe.yml"]
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-26, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - run: |
+          sw_vers; sysctl -n hw.ncpu hw.memsize; df -h / | tail -1
+          ls /Applications | grep -i xcode
+          xcodebuild -version; swift --version
+          xcrun simctl list runtimes
+          xcrun simctl list devicetypes | grep -E "iPhone 1[6-9]|iPad" | tail -20
+          node -v; npm -v; which brew psql pg_ctl postgres || true
+          brew list --versions | grep -i postgres || true
