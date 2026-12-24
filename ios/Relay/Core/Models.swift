@@ -791,6 +791,18 @@ struct IntegrationStatus: Decodable {
     let failedWork: [FailedWork]
 }
 
+/// The POS provider's own locations, for choosing which one this kitchen serves.
+struct ProviderLocations: Decodable {
+    struct Location: Decodable, Identifiable {
+        let externalLocationId: String
+        let name: String
+        var id: String { externalLocationId }
+    }
+    let connectionId: String?
+    let mappedLocationId: String?
+    let locations: [Location]
+}
+
 struct ExceptionList: Decodable {
     struct Item: Decodable, Identifiable {
         let id: String

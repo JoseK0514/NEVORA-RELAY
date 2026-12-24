@@ -9,6 +9,7 @@ struct IntegrationScreen: View {
     @StateObject private var loader = Loader<IntegrationStatus>()
     @StateObject private var runner = ActionRunner()
     let workspace: Workspace
+    @State private var choices: ProviderLocations?
     @State private var connecting = false
     @State private var confirmDisconnect = false
     @State private var disconnectReason = ""
@@ -41,6 +42,13 @@ struct IntegrationScreen: View {
                         }
                     }
                     .accessibilityIdentifier("integration-status")
+                    if workspace.can("pos.manage") {
+                        if connection.externalLocationId == nil {
+                            locationChoice(connection)
+                        } else {
+                            menuSection(connection)
+                        }
+                    }
                     if let intake = status.intake {
                         Section("Events from the POS") {
                             ValueRow(label: String(localized: "Applied"), value: "\(intake.applied)")
@@ -161,6 +169,65 @@ struct IntegrationScreen: View {
         .actionFeedback(runner)
     }
 
+    /// Shown until a POS location is chosen: tickets only arrive for the location picked here.
+    @ViewBuilder private func locationChoice(_ connection: IntegrationStatus.Connection) -> some View {
+        Section {
+            if let choices {
+                if choices.locations.isEmpty {
+                    Text("The POS account has no locations yet.").foregroundStyle(.secondary)
+                }
+                ForEach(choices.locations) { location in
+                    Button {
+                        Task {
+                            await runner.run("map-\(location.id)", success: String(localized: "POS location chosen")) {
+                                try await model.command("pos.mapLocation", ["connectionId": .string(connection.id), "externalLocationId": .string(location.externalLocationId)])
+                                // Bring in the menu straight away so setup can carry on.
+                                try await model.command("pos.importMenu", ["connectionId": .string(connection.id)])
+                            }
+                            await load()
+                        }
+                    } label: {
+                        HStack {
+                            Label(location.name, systemImage: "mappin.and.ellipse")
+                            Spacer()
+                            if runner.isPending("map-\(location.id)") { ProgressView() }
+                        }
+                        .frame(minHeight: 32)
+                    }
+                    .disabled(runner.busy)
+                    .accessibilityIdentifier("pos-location-\(location.name)")
+                }
+            } else {
+                HStack(spacing: 10) {
+                    ProgressView()
+                    Text("Asking the POS for its locations…").foregroundStyle(.secondary)
+                }
+            }
+        } header: {
+            Text("Choose the POS location")
+        } footer: {
+            Text("Tickets from the location you choose arrive in this kitchen. Its menu is imported at the same time.")
+        }
+    }
+
+    @ViewBuilder private func menuSection(_ connection: IntegrationStatus.Connection) -> some View {
+        Section {
+            ActionButton(title: String(localized: "Update the menu from the POS"), symbol: "arrow.down.circle", prominent: false, pending: runner.isPending("import-menu")) {
+                Task {
+                    await runner.run("import-menu", success: String(localized: "Menu updated")) {
+                        try await model.command("pos.importMenu", ["connectionId": .string(connection.id)])
+                    }
+                    await load()
+                }
+            }
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+            .accessibilityIdentifier("import-menu")
+        } footer: {
+            Text("Adds new POS items and keeps the recipes and stations you already set.")
+        }
+    }
+
     private func statusExplanation(_ status: String) -> String {
         switch status {
         case "connected": return String(localized: "Signed in to the POS. Choose which POS location this kitchen serves.")
@@ -174,6 +241,10 @@ struct IntegrationScreen: View {
 
     private func load() async {
         await loader.load { try await model.get("/integration") }
+        // Only a connection without a chosen location needs the provider's list.
+        if workspace.can("pos.manage"), let connection = loader.value?.connection, connection.externalLocationId == nil {
+            choices = try? await model.get("/integration/provider-locations")
+        }
     }
 }
 

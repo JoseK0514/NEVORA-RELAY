@@ -42,6 +42,26 @@ async function scopedConnection(deps: AppDeps, scope: Scope, connectionId: strin
   });
 }
 
+/**
+ * The provider's locations for this location's connection, so a manager can choose which one
+ * this kitchen serves. Asked from the provider each time; nothing is stored.
+ */
+export async function providerLocations(
+  deps: AppDeps,
+  scope: Scope,
+): Promise<{ connectionId: string | null; mappedLocationId: string | null; locations: Array<{ externalLocationId: string; name: string }> }> {
+  const row = await withTx(deps.pool, { businessId: scope.businessId, locationId: scope.locationId }, (tx) =>
+    tx.maybeOne<{ id: string }>(`SELECT id FROM pos_connections WHERE location_id = $1 AND status <> 'disconnected'`, [scope.locationId]),
+  );
+  if (!row) return { connectionId: null, mappedLocationId: null, locations: [] };
+  const { adapter, conn } = await scopedConnection(deps, scope, row.id);
+  try {
+    return { connectionId: row.id, mappedLocationId: conn.externalLocationId, locations: await adapter.listLocations(conn) };
+  } catch (e) {
+    providerFailure(e);
+  }
+}
+
 export const connect = defineHandler({
   type: 'pos.connect',
   schema: obj({

@@ -64,6 +64,9 @@ function boot(sim) {
   say(`Simulator ready: ${sim.name}`);
 }
 
+// Simulator builds are signed ad hoc ("sign to run locally"). An unsigned app has no keychain,
+// so a sign-in or pairing would not survive the app being reopened.
+const SIGNING = ['CODE_SIGN_IDENTITY=-', 'CODE_SIGNING_REQUIRED=NO', 'CODE_SIGNING_ALLOWED=YES'];
 const UI_DATABASE = 'relay_test_uitests';
 const TEST_TIMEOUT_MINUTES = Number(process.env.RELAY_UI_TEST_TIMEOUT_MINUTES ?? 30);
 
@@ -78,7 +81,7 @@ function build() {
   say('== Building the app and tests for the simulator');
   const r = spawnSync(
     'xcodebuild',
-    ['build-for-testing', '-project', 'Relay.xcodeproj', '-scheme', 'Relay', '-configuration', 'Debug', '-destination', 'generic/platform=iOS Simulator', '-derivedDataPath', DERIVED, 'CODE_SIGNING_ALLOWED=NO', '-quiet'],
+    ['build-for-testing', '-project', 'Relay.xcodeproj', '-scheme', 'Relay', '-configuration', 'Debug', '-destination', 'generic/platform=iOS Simulator', '-derivedDataPath', DERIVED, ...SIGNING, '-quiet'],
     { cwd: IOS, stdio: 'inherit' },
   );
   if (r.status !== 0) throw new Error('The iOS build failed.');

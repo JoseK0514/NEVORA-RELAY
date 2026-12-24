@@ -137,6 +137,7 @@ try {
   save('team', await get(`${L}/team`));
   save('devices', await get(`${L}/devices`));
   save('integration', await get(`${L}/integration`));
+  save('provider-locations', await get(`${L}/integration/provider-locations`));
   const ex = await get(`${L}/exceptions`);
   save('exceptions-open', ex);
   if (ex.exceptions[0])

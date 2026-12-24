@@ -7,6 +7,7 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import * as auth from '../app/auth.ts';
 import { type AppDeps, commandSchemas, executeCommand, receiptFromRow } from '../app/executor.ts';
 import { registerAllHandlers } from '../app/handlers/index.ts';
+import { providerLocations } from '../app/handlers/integration.ts';
 import { acceptWebhook } from '../app/integration.ts';
 import { board } from '../app/queries/board.ts';
 import * as q from '../app/queries/management.ts';
@@ -301,6 +302,12 @@ export async function buildApi(deps: ApiDeps): Promise<Api> {
       get('/team', ['team.manage'], (tx, scope) => q.team(tx, scope));
       get('/devices', ['devices.manage'], (tx, scope) => q.devices(tx, scope));
       get('/integration', ['pos.manage', 'diagnostics.view'], (tx, scope) => q.integration(tx, scope, deps.services.adapters));
+      // Asks the provider, so it runs outside a database transaction.
+      api.get(
+        '/locations/:locationId/integration/provider-locations',
+        { schema: { params: Type.Object({ locationId: Type.String({ format: 'uuid' }) }), response: responses() } },
+        async (req) => providerLocations(deps, await scopeOf(req, ['pos.manage'])),
+      );
       get(
         '/exceptions',
         ['exceptions.manage', 'expedite.view', 'diagnostics.view'],

@@ -142,7 +142,7 @@ describe('Access, devices and sessions', () => {
       code(await s.tryCmd(gary, r.locationId, 'kitchen.handoff', { runId: o.run.id, expectedOrderVersion: o.version, expectedRunVersion: o.run.version })),
       'PERMISSION_DENIED',
     );
-    for (const path of ['/inventory', '/team', '/devices', '/audit', '/orders', '/integration', '/exports/orders']) {
+    for (const path of ['/inventory', '/team', '/devices', '/audit', '/orders', '/integration', '/integration/provider-locations', '/exports/orders']) {
       assert.equal((await s.http('GET', `${L(r)}${path}`, gary)).status, 403, `${path} is not for a station session`);
     }
     // Even the owner, unlocked on a station tablet, gets only what a station tablet may do.
@@ -646,7 +646,14 @@ describe('Restart, resumed setup and recovery', () => {
 
     const connect = await s.cmd(owner, locationId, 'pos.connect', { provider: 'simulated' });
     assert.equal((await setup()).nextStep, 'pos_map');
-    await s.cmd(owner, locationId, 'pos.mapLocation', { connectionId: connect.result.connectionId, externalLocationId: connect.result.locations[0].externalLocationId });
+    // The choice of POS location can be made later, from a fresh list asked of the POS.
+    const choices = await s.get(owner, `/api/v1/locations/${locationId}/integration/provider-locations`);
+    assert.equal(choices.connectionId, connect.result.connectionId);
+    assert.equal(choices.mappedLocationId, null);
+    assert.deepEqual(choices.locations, connect.result.locations);
+    assert.ok(choices.locations.length > 1, 'the synthetic merchant has more than one location to choose from');
+    await s.cmd(owner, locationId, 'pos.mapLocation', { connectionId: connect.result.connectionId, externalLocationId: choices.locations[0].externalLocationId });
+    assert.equal((await s.get(owner, `/api/v1/locations/${locationId}/integration/provider-locations`)).mappedLocationId, choices.locations[0].externalLocationId);
     await s.cmd(owner, locationId, 'pos.importMenu', { connectionId: connect.result.connectionId });
     await s.cmd(owner, locationId, 'config.createStation', { label: 'Grill' });
     assert.equal((await setup()).nextStep, 'ingredients');

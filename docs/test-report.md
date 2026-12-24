@@ -103,32 +103,48 @@ It starts the local stack on its own disposable database, boots an iPhone and an
 and drives the real app against the real server. On GitHub this is the job "Two-simulator
 acceptance and UI tests".
 
-Latest complete run: 51653667587 (commit 4f5662a). Not yet all passing.
+Latest complete run: 51670448908 (commit 2a3d0a7). Not yet all passing.
 
-| Test | Device | Result in run 51653667587 |
+| Test | Device | Result in run 51670448908 |
 | --- | --- | --- |
 | First launch reaches the server | iPhone, iPad | Passed |
 | Reconnect, catch-up after an outage, background and return, changed order, revoked device | iPad | Passed |
 | Owner tour: every management area, a delivery and a stock count | iPad | Passed |
 | Owner tour | iPhone | Passed |
-| Acceptance A, line device and pass device at the same time | iPhone + iPad | Failed at the first step (see below) |
-| Onboarding from a clean install | iPhone | Failed (see below) |
+| Acceptance A, line device and pass device at the same time | iPhone + iPad | Passed the first five stock checkpoints, then failed when the app was reopened (see below) |
+| Onboarding from a clean install | iPhone | Failed at choosing the POS location (see below) |
 | Larger text, dark appearance, accessibility audit | iPhone, iPad | Failed (see below) |
 
-What the failures were, and what was changed:
+Acceptance A totals observed on the simulators in that run (beef kg, buns each; on hand /
+reserved / available), each equal to the required value:
 
-- **Acceptance A.** The line-device test waited for a held ticket on a station screen. The
-  server never sends a station work the POS is still holding (its own test says so), so the
-  ticket was never going to appear there. The pass device did see it arrive on its own. The
-  test now checks the rule as built: the pass sees the held ticket, the station stays empty
-  until the POS releases it. Not yet re-run.
-- **Onboarding.** A real defect. The simulator reports its time zone as "GMT" and the server
-  refused it. The server now accepts every zone name the platform can keep time in and still
-  refuses invented ones; a backend test covers both. Not yet re-run on a simulator.
-- **Accessibility.** Two real defects found and fixed: main buttons had white text on a light
-  teal in dark appearance (now a deep teal in both appearances, 7.5:1), and at the largest text
-  sizes the Orders list broke ticket numbers and times in the middle (each now has its own
-  line). Not yet re-run.
+| Checkpoint | Beef | Buns |
+| --- | --- | --- |
+| Start | 5.000 / 0 / 5.000 | 10 / 0 / 10 |
+| Held (the pass device showed the held ticket without refreshing) | 5.000 / 0 / 5.000 | 10 / 0 / 10 |
+| Both released | 5.000 / 0.300 / 4.700 | 10 / 2 / 8 |
+| Same POS delivery replayed | 5.000 / 0.300 / 4.700 | 10 / 2 / 8 |
+| First started | 4.850 / 0.150 / 4.700 | 9 / 1 / 8 |
+| Assembly starts the same burger | 4.850 / 0.150 / 4.700 | 9 / 1 / 8 |
+| Second started | 4.700 / 0 / 4.700 | 8 / 0 / 8 |
+
+The remaining checkpoints (ready, handoff, replacement, final state) have not yet been reached
+on the simulators; they pass at engine and HTTP level.
+
+What the failures were, and what was changed (not yet re-run):
+
+- **Acceptance A, reopening the app.** After the app was closed and reopened the device was no
+  longer paired. The test build was unsigned, and an unsigned app has no keychain, so the
+  pairing was held in memory only. Simulator builds are now signed ad hoc, a unit test
+  (`KeychainTests`) proves a saved value survives, and a failed save is logged.
+- **Onboarding.** A real gap. The synthetic POS merchant has two locations, and the app had
+  no screen for choosing between them, so setup could not continue in the app. The POS screen
+  now lists the provider's locations, maps the chosen one and imports its menu, and offers a
+  menu update afterwards. A new server route supplies the list; a backend test covers it.
+- **Earlier runs.** Held tickets are shown at the pass and not on station screens (the test
+  had expected otherwise); the server refused the simulator's "GMT" time zone (fixed, with a
+  test); main buttons were white on light teal in dark appearance (fixed); the Orders list
+  broke ticket numbers at the largest text sizes (fixed).
 
 ### Accessibility
 
@@ -137,18 +153,24 @@ keeps a screenshot of ten screens and runs Xcode's accessibility audit on each.
 
 How findings are judged (the test's header says the same):
 
-- A finding fails the test unless it is one of the following, which are listed in the report
-  for review instead: contrast on a disabled control; contrast of content that is scrolled
-  under a translucent bar, where the system blurs and fades it; "text clipped" and "Dynamic
-  Type" findings, which the audit raises on standard list rows and which are checked on the
-  screenshots instead.
-- No missing-label, wrong-trait or small-target finding has been raised on any audited screen.
-- Colours are also checked without the simulator: `RelayTests/ContrastTests` computes the WCAG
-  contrast of every status colour on every surface and badge fill in light and dark appearance
-  (lowest pairing 5.1:1) and of white on both button fills.
+- These fail the test: a missing or unclear element description, a touch target that is too
+  small, conflicting traits, an element the audit cannot detect, and an audit that cannot run.
+  None of these has been raised on any of the ten audited screens, on either device.
+- Contrast findings are recorded but not used as a verdict. Over three runs in dark appearance
+  the audit flagged ordinary white text on the dark card (about 17:1), flagged a different set
+  of texts each run, and for most findings could not name the element. Contrast is asserted
+  instead by `RelayTests/ContrastTests`, which computes the WCAG ratio of every colour pairing
+  the app defines in light and dark appearance (lowest 5.1:1; white on the button fills 7.5:1
+  and 5.7:1), and it is read on the screenshots. The audit did find one real contrast problem
+  (white on a light teal button in dark appearance); it is fixed and covered by ContrastTests.
+- "Text clipped" and "Dynamic Type" findings are raised on standard list rows that the
+  screenshots show scaled and unclipped; they are checked on the screenshots instead. Reading
+  the screenshots found two real problems, both fixed: a cut-off environment badge and broken
+  ticket numbers in the Orders list.
 
-Status: the audit has run on all ten screens on the iPad in dark appearance at an accessibility
-text size; it does not pass yet (see above).
+Status: the audit has run on all ten screens on both devices in dark appearance at an
+accessibility text size. The test has not yet passed: on the iPhone one audit timed out and
+one wait looked for a row that is off screen at that text size (both addressed, not re-run).
 
 ## Not run
 

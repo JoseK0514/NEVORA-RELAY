@@ -34,11 +34,18 @@ final class OnboardingTests: RelayUITestCase {
         XCTAssertEqual(try api.setupNextStep(), "pos_connect")
         capture("03-setup-start")
 
-        // Connect the Simulated POS. With one POS location, mapping and menu import follow on their own.
+        // Connect the Simulated POS. Its synthetic merchant has two locations, so the next step is
+        // choosing which one this kitchen serves; the menu comes in with that choice.
         tap("setup-pos_connect")
         tap("sheet-confirm")
+        waitForSetup(api, nextStep: "pos_map")
+        tap("setup-pos_map", opening: "integration-status")
+        capture("04-choose-pos-location")
+        tap("pos-location-Main dining room", timeout: 40)
         waitForSetup(api, nextStep: "stations")
+        waitFor(element("import-menu"), "the menu action once a location is chosen", timeout: 30)
         capture("04-pos-connected")
+        goBack()
 
         // Stations.
         tap("setup-stations")

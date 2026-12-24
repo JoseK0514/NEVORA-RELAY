@@ -50,8 +50,15 @@ step.
         follows the server rule), onboarding (server refused the simulator's "GMT" time zone;
         fixed in the server with a test), accessibility (white-on-light-teal buttons in dark
         appearance and broken ticket numbers at large text in Orders; both fixed).
-      - Next run: read Acceptance A checkpoints and totals; read the detail now printed for
-        contrast findings the audit cannot attribute to an element.
+      - Run 51670448908 (2a3d0a7): passed again: first launch, reconnect, owner tour on both.
+        Acceptance A reached "Second started" with every stock total exact, then failed when
+        the app was reopened: the unsigned test build has no keychain, so the pairing was lost
+        (builds now signed ad hoc; KeychainTests added). Onboarding stopped at "Choose the POS
+        location": the app had no control for it (added, with a server route and test).
+        Accessibility: contrast verdicts of the audit proved unreliable and are now recorded,
+        not counted; contrast is asserted by ContrastTests.
+      - Next run: Acceptance A past the relaunch to the final state; onboarding past the POS
+        location; accessibility on both devices.
 - [x] Clarity pass asked for by José: overview grouped as "Right now" / "Today", stock rows
       only when something needs a look, inventory rows lead with what is available, badges
       only where attention is needed, order detail uses the kitchen's words and moves the POS

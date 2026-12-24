@@ -30,6 +30,8 @@ jobs:
       - name: Core contract tests (Swift package)
         working-directory: ios/CoreCheck
         run: swift test 2>&1 | tail -40
+      # Signed ad hoc ("sign to run locally"): an unsigned app has no keychain, so a sign-in or
+      # pairing would not survive the app being reopened. KeychainTests checks this.
       - name: Build app and tests for the simulator
         working-directory: ios
         run: |
@@ -38,7 +40,7 @@ jobs:
             -project Relay.xcodeproj -scheme Relay -configuration Debug \
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build/DerivedData \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | xcbeautify --renderer github-actions --quiet
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES 2>&1 | tee build.log | xcbeautify --renderer github-actions --quiet
       - name: Release configuration compiles without development code
         working-directory: ios
         run: |
@@ -67,7 +69,7 @@ jobs:
             -derivedDataPath build/DerivedData \
             -only-testing:RelayTests \
             -resultBundlePath build/unit.xcresult \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tee unit.log | xcbeautify --renderer github-actions --quiet
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES 2>&1 | tee unit.log | xcbeautify --renderer github-actions --quiet
       - name: Keep logs
         if: always()
         uses: actions/upload-artifact@v4

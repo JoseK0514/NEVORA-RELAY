@@ -6,15 +6,18 @@ import XCTest
 /// appearance first. On each screen the test keeps a screenshot and runs Xcode's accessibility
 /// audit. Every finding is written to the `accessibility-audit` attachment.
 ///
-/// What fails the test: contrast, missing or unclear element descriptions, touch targets that are
-/// too small, conflicting traits and undetected elements.
+/// What fails the test: missing or unclear element descriptions, touch targets that are too
+/// small, conflicting traits, undetected elements, and an audit that cannot run.
 ///
 /// What is recorded but does not fail the test, and why:
-/// - Contrast on a disabled control. A disabled button is dimmed on purpose and is exempt from
-///   contrast requirements (WCAG 1.4.3).
-/// - Contrast on content that is scrolled underneath the translucent title bar or tab bar at the
-///   moment of the audit. The audit measures the blurred pixels, not the text as it is read once
-///   scrolled into view.
+/// - Contrast. Over three runs in dark appearance the audit flagged ordinary white text on the
+///   dark card ("Add cheese", "Burger · 2 of 2": about 17:1), flagged a different set of texts
+///   on each run, and for most findings could not say which element it meant. Its contrast
+///   reading is therefore not used as a verdict. Contrast is asserted instead by
+///   `RelayTests/ContrastTests`, which computes the ratio of every colour pairing the app
+///   defines in light and dark appearance, and it is read on the screenshots this test keeps.
+///   The audit did find one real problem on its first dark run (white on a light teal button),
+///   which is fixed and now covered by ContrastTests.
 /// - "Text clipped" and "Dynamic Type partially unsupported". On the first run these flagged
 ///   standard list rows that the screenshots show scaled and unclipped, and missed text that
 ///   really was cut off, so they are checked by reading the screenshots this test keeps, not by
@@ -73,7 +76,7 @@ final class AccessibilityTests: RelayUITestCase {
         goBack()
 
         openTab("More")
-        waitFor(element("more-team"), "the More list", timeout: 30)
+        waitFor(element("more-setup"), "the More list", timeout: 30)
         audit("more")
 
         // The station screen, on a paired device unlocked by a cook.
@@ -103,53 +106,39 @@ final class AccessibilityTests: RelayUITestCase {
     private func audit(_ screen: String) {
         capture("a11y-\(screen)")
         audited.append(screen)
-        // Content scrolled under the bars is blurred and faded by the system across the whole
-        // width of the screen, also beside a floating tab bar, so the bands span the full width.
-        let bounds = app.frame
-        var bars: [CGRect] = [CGRect(x: -10, y: -10, width: bounds.width + 20, height: 70)]
-        let navigation = app.navigationBars.firstMatch
-        if navigation.exists {
-            bars.append(CGRect(x: -10, y: -10, width: bounds.width + 20, height: navigation.frame.maxY + 22))
-        }
-        let tabs = app.tabBars.firstMatch
-        if tabs.exists {
-            let top = tabs.frame.minY - 24
-            bars.append(CGRect(x: -10, y: top, width: bounds.width + 20, height: bounds.height - top + 10))
-        }
-        do {
-            try app.performAccessibilityAudit { issue in
-                var subject = "screen"
-                var note: String?
-                if let element = issue.element, element.exists {
-                    let name = element.identifier.isEmpty ? element.label : element.identifier
-                    subject = "\(Self.typeName(element.elementType)) “\(name)”"
-                    if issue.auditType == .contrast {
-                        if !element.isEnabled {
-                            note = "disabled control"
-                        } else if bars.contains(where: { $0.intersects(element.frame) }) {
-                            note = "under a translucent bar"
-                        }
+        // The audit sometimes gives up on a busy screen; one more try before calling it a finding.
+        for attempt in 1...2 {
+            let findingsBefore = findings.count
+            let reviewedBefore = reviewed.count
+            do {
+                try app.performAccessibilityAudit { issue in
+                    var subject = "screen"
+                    if let element = issue.element, element.exists {
+                        let name = element.identifier.isEmpty ? element.label : element.identifier
+                        subject = "\(Self.typeName(element.elementType)) “\(name)”"
                     }
+                    let line = "\(screen): \(issue.compactDescription) (\(subject))"
+                    if issue.auditType == .contrast {
+                        self.reviewed.append("\(line) — asserted by ContrastTests and read on the screenshot")
+                    } else if issue.auditType == .textClipped || issue.auditType == .dynamicType {
+                        self.reviewed.append("\(line) — checked on the screenshot")
+                    } else {
+                        self.findings.append(line)
+                    }
+                    // Recorded; keep auditing so one run lists every finding.
+                    return true
                 }
-                if issue.auditType == .textClipped || issue.auditType == .dynamicType {
-                    note = "checked on the screenshot"
-                }
-                var line = "\(screen): \(issue.compactDescription) (\(subject))"
-                if subject == "screen" {
-                    // No element could be resolved: keep everything the audit says about it.
-                    let detail = issue.detailedDescription.replacingOccurrences(of: "\n", with: " ")
-                    line += " [\(detail)" + (issue.element.map { " | \($0.description)" } ?? "") + "]"
-                }
-                if let note {
-                    self.reviewed.append("\(line) — \(note)")
+                return
+            } catch {
+                if attempt == 2 {
+                    findings.append("\(screen): the audit could not run (\(error.localizedDescription))")
                 } else {
-                    self.findings.append(line)
+                    // Start the screen's list again so nothing is counted twice.
+                    findings.removeSubrange(findingsBefore...)
+                    reviewed.removeSubrange(reviewedBefore...)
+                    Thread.sleep(forTimeInterval: 3)
                 }
-                // Recorded; keep auditing so one run lists every finding.
-                return true
             }
-        } catch {
-            findings.append("\(screen): the audit could not run (\(error.localizedDescription))")
         }
     }
 
