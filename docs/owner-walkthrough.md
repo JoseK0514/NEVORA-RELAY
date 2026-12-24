@@ -1,0 +1,109 @@
+# Five-minute owner walkthrough
+
+You will run a two-burger ticket from the POS to the pass and watch the stock move. Everything
+is synthetic and stays on your Mac.
+
+## Before you start (one minute)
+
+```bash
+./scripts/demo
+```
+
+This starts the local stack, loads Harbor Street Grill and opens the Xcode project. In Xcode:
+
+1. Choose the **Relay** scheme.
+2. Run it on an **iPad** simulator. This will be the pass.
+3. Run it again on an **iPhone** simulator. This will be the grill and assembly line.
+
+Both simulators show "Development" at the top. That label is always there in this build.
+
+## 1. Sign in as the owner (iPad)
+
+- Email `owner@harbor.example.test`, password `relay-demo-2026`.
+- You land on **Overview**. Open **Inventory**. Ground beef shows on hand 5.000 kg, reserved 0,
+  available 5.000 kg. Burger buns show 10, 0, 10.
+
+## 2. Pair the iPhone as a kitchen device
+
+- iPad: **More → Devices → Pair a device**. Name it "Line", leave **Station screen** selected,
+  switch on Grill and Assembly, tap **Create code**. A pairing code appears once.
+- iPhone: on the sign-in screen tap **Use a kitchen device**, enter the code.
+- iPhone now lists the staff who may use it. Tap **Gary Grill**, PIN `4827`. The board is empty.
+
+## 3. Send a held ticket
+
+```bash
+./scripts/demo-order
+```
+
+Ticket 0042, two burgers, held at the POS. The command prints the order id (`ord_…`).
+
+- iPad, **Kitchen**: ticket 0042 appears on its own, marked **Held**. Nothing to cook yet.
+- **Inventory**: unchanged. A held ticket reserves nothing.
+
+## 4. Release it
+
+```bash
+./scripts/demo-order release <the ord_… id>
+```
+
+- iPhone: ticket 0042 appears for Gary without a refresh, with two **Start** buttons.
+- iPad, **Inventory**: beef 5.000 on hand, 0.300 reserved, 4.700 available. Buns 10, 2, 8.
+
+## 5. Cook
+
+- iPhone, Gary: tap **Start** on portion 1. Beef becomes 4.850 on hand, 0.150 reserved. The
+  available figure stays 4.700: cooking turns a reservation into consumption, it does not take
+  more.
+- Tap **Start** on portion 2. Beef 4.700, reserved 0, available 4.700. Buns 8, 0, 8.
+- Tap **Ready** on both.
+- iPad, **Kitchen**: ticket 0042 says **Waiting for Assembly · 2 Burger** and **Hand off** is
+  disabled. One station being done is not the order being done.
+- iPhone: tap **Lock**, then unlock as **Ana Assembly**, PIN `5913`. Start and Ready both
+  portions. Stock does not move: each burger was already consumed once.
+
+## 6. Hand off
+
+- iPad, **Kitchen**: ticket 0042 now says **Ready**. Tap **Hand off**.
+- The ticket leaves the line device and shows **Handed off** with the time and your name.
+
+## 7. Trace the stock
+
+- iPad, **Inventory → Ground beef**. The movement list shows two consumptions of 0.150 kg.
+- Tap one. It names the ticket, the portion, who started it and when. Tap through to the order
+  to see its whole timeline, including the handoff.
+
+## What you just saw
+
+| Moment | Beef on hand / reserved / available |
+| --- | --- |
+| Held | 5.000 / 0 / 5.000 |
+| Released | 5.000 / 0.300 / 4.700 |
+| First burger started | 4.850 / 0.150 / 4.700 |
+| Second burger started | 4.700 / 0 / 4.700 |
+| Handed off | 4.700 / 0 / 4.700 |
+
+## If you have two more minutes
+
+- **A remake.** iPad, **Kitchen**, ticket 0042: **Open replacement**, one burger, give a reason.
+  A second run opens; the first handoff stays in the history. Cook and hand it off: beef ends at
+  4.550.
+- **A change mid-cook.** **More → Simulated POS**, open a ticket, change a quantity after
+  cooking has started. The pass shows a decision to make instead of changing the ticket
+  silently.
+- **A count.** **Inventory → an ingredient → Start a count**. Enter what is on the shelf.
+  Deliveries recorded before you finalize are carried forward.
+- **A lost connection.** `./scripts/dev-down` while the app is open. A banner says the app
+  cannot reach the server and the screen is marked stale. `./scripts/dev-up` and it catches up.
+
+## Stop
+
+```bash
+./scripts/dev-down
+```
+
+Start over with fresh data:
+
+```bash
+./scripts/reset-dev --yes-delete-synthetic-dev-data
+```

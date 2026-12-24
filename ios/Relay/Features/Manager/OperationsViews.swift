@@ -37,7 +37,7 @@ struct IntegrationScreen: View {
                             ValueRow(label: String(localized: "Last full check"), value: Format.dateTime(at, timeZone: workspace.timeZone))
                         }
                         if let error = connection.lastError {
-                            Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                            Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.statusWarning)
                         }
                     }
                     .accessibilityIdentifier("integration-status")
@@ -599,7 +599,7 @@ struct LocationSettingsScreen: View {
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
                 .accessibilityIdentifier("save-settings")
-                if saved { Label("Saved", systemImage: "checkmark.circle.fill").foregroundStyle(.green) }
+                if saved { Label("Saved", systemImage: "checkmark.circle.fill").foregroundStyle(Color.statusGood) }
             }
             Section("About this build") {
                 ValueRow(label: String(localized: "Environment"), value: model.environmentLabel ?? "—")
@@ -641,7 +641,7 @@ struct RecoveryScreen: View {
             List {
                 if let recovery = status.recoveryCase, recovery.status == "open" {
                     Section {
-                        Label("This location was restored from a backup.", systemImage: "cross.case.fill").foregroundStyle(.red)
+                        Label("This location was restored from a backup.", systemImage: "cross.case.fill").foregroundStyle(Color.statusCritical)
                         Text("Anything done after the backup was taken may be missing. Confirm each order and stock balance below, then resume.")
                             .font(.subheadline)
                         ValueRow(label: String(localized: "Restored"), value: Format.dateTime(recovery.openedAt, timeZone: workspace.timeZone))

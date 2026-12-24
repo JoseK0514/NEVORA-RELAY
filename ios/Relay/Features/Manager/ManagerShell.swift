@@ -307,7 +307,7 @@ struct ChangePinScreen: View {
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
                 if saved {
-                    Label("PIN saved", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                    Label("PIN saved", systemImage: "checkmark.circle.fill").foregroundStyle(Color.statusGood)
                 }
             }
         }

@@ -151,7 +151,7 @@ struct RedeemInvitationView: View {
             if let accepted {
                 Section {
                     Label("Invitation accepted", systemImage: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
+                        .foregroundStyle(Color.statusGood)
                         .accessibilityIdentifier("invitation-accepted")
                     Text("\(accepted.displayName), you’re set up as \(Format.role(accepted.role)). Your work happens on a kitchen device: open Relay there, choose your name and enter your PIN.")
                 }

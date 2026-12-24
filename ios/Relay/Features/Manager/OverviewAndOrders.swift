@@ -25,7 +25,7 @@ struct OverviewScreen: View {
                             RecoveryScreen(workspace: workspace)
                         } label: {
                             Label("This location is being recovered. Review open orders and stock.", systemImage: "cross.case.fill")
-                                .foregroundStyle(.red)
+                                .foregroundStyle(Color.statusCritical)
                         }
                     }
                 }
@@ -151,7 +151,7 @@ struct OverviewScreen: View {
     private func drill(_ label: String, _ value: Int, symbol: String, tone: Tone = .neutral, id: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack {
-                Label(label, systemImage: symbol).foregroundStyle(tone == .neutral ? Color.primary : tone.color)
+                Label(label, systemImage: symbol).foregroundStyle(tone.textColor)
                 Spacer()
                 Text("\(value)").monospacedDigit().foregroundStyle(.secondary)
                 Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.tertiary).accessibilityHidden(true)
@@ -358,7 +358,7 @@ struct OrderDetailScreen: View {
                                 StatusBadge(text: String(localized: "\(Quantity.display(line.releasedQuantity)) released to the kitchen"), tone: .neutral, symbol: "pause.circle.fill")
                             }
                             if let blocked = line.blockedReason {
-                                Label(blocked, systemImage: "exclamationmark.triangle.fill").font(.subheadline).foregroundStyle(.orange)
+                                Label(blocked, systemImage: "exclamationmark.triangle.fill").font(.subheadline).foregroundStyle(Color.statusWarning)
                             }
                         }
                         .accessibilityElement(children: .combine)

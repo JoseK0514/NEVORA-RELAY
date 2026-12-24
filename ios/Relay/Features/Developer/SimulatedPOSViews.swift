@@ -79,7 +79,7 @@ struct SimulatedPOSScreen: View {
                 Section {
                     Label("Simulated POS · synthetic tickets only", systemImage: "hammer.fill")
                         .font(.headline)
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(Color.statusWarning)
                         .accessibilityIdentifier("simpos-label")
                     Text("Tickets sent here travel the real intake path: signed webhook, stored before it is acknowledged, then applied by the worker.")
                         .font(.subheadline)

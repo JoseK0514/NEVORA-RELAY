@@ -14,6 +14,17 @@ enum Tone {
         }
     }
 
+    /// Colour for words and symbols in this tone. See `Color.statusGood` for why it is not `color`.
+    var textColor: Color {
+        switch self {
+        case .neutral: return .primary
+        case .info: return .accentColor
+        case .good: return .statusGood
+        case .warning: return .statusWarning
+        case .critical: return .statusCritical
+        }
+    }
+
     var symbol: String {
         switch self {
         case .neutral: return "circle"
@@ -23,6 +34,17 @@ enum Tone {
         case .critical: return "xmark.octagon.fill"
         }
     }
+}
+
+extension Color {
+    // Status colours for words and symbols. System green, orange and red are too light to read as
+    // text on a light background, so these are darker in light appearance and lighter in dark
+    // appearance: at least 4.5:1 against the system backgrounds and the tinted badge fills.
+    static let statusGood = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.45, green: 0.87, blue: 0.55, alpha: 1) : UIColor(red: 0.07, green: 0.40, blue: 0.16, alpha: 1) })
+    static let statusWarning = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 1.00, green: 0.72, blue: 0.30, alpha: 1) : UIColor(red: 0.55, green: 0.29, blue: 0.00, alpha: 1) })
+    static let statusCritical = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 1.00, green: 0.50, blue: 0.46, alpha: 1) : UIColor(red: 0.70, green: 0.11, blue: 0.09, alpha: 1) })
+    /// A green dark enough to carry white button text (5:1).
+    static let readyFill = Color(red: 0.10, green: 0.46, blue: 0.21)
 }
 
 /// A short status with a symbol and text.
@@ -38,10 +60,11 @@ struct StatusBadge: View {
             Image(systemName: symbol ?? tone.symbol)
         }
         .font(.subheadline.weight(.semibold))
-        .foregroundStyle(tone == .neutral ? Color.primary : tone.color)
+        .foregroundStyle(tone.textColor)
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
         .background((tone == .neutral ? Color.secondary : tone.color).opacity(0.14), in: Capsule())
+        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
         .accessibilityElement(children: .combine)
     }
 }
@@ -72,7 +95,7 @@ struct Banner: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: tone.symbol)
-                .foregroundStyle(tone.color)
+                .foregroundStyle(tone.textColor)
                 .accessibilityHidden(true)
             Text(text)
                 .font(.subheadline)
@@ -338,7 +361,7 @@ struct ValueRow: View {
 
     private var valueText: some View {
         Text(value)
-            .foregroundStyle(tone == .neutral ? Color.secondary : tone.color)
+            .foregroundStyle(tone == .neutral ? Color.secondary : tone.textColor)
             .monospacedDigit()
     }
 }

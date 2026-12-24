@@ -98,21 +98,25 @@ struct BoardScreen: View {
         .actionFeedback(runner)
     }
 
+    /// Shown only while there is something to say; an empty bar would still draw its background.
     @ViewBuilder private var statusBar: some View {
-        VStack(spacing: 6) {
-            if live.connection != .live {
-                Banner(text: live.board == nil
-                    ? String(localized: "Connecting to the kitchen…")
-                    : String(localized: "Reconnecting. Showing the last known tickets; they may be out of date."), tone: .warning)
-                    .accessibilityIdentifier("connection-banner")
+        if live.connection != .live || live.authorityNotice != nil {
+            VStack(spacing: 6) {
+                if live.connection != .live {
+                    Banner(text: live.board == nil
+                        ? String(localized: "Connecting to the kitchen…")
+                        : String(localized: "Reconnecting. Showing the last known tickets; they may be out of date."), tone: .warning)
+                        .accessibilityIdentifier("connection-banner")
+                }
+                if let notice = live.authorityNotice {
+                    Banner(text: notice, tone: .critical, actionTitle: String(localized: "OK")) { live.authorityNotice = nil }
+                }
             }
-            if let notice = live.authorityNotice {
-                Banner(text: notice, tone: .critical, actionTitle: String(localized: "OK")) { live.authorityNotice = nil }
-            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal)
+            .padding(.vertical, 6)
+            .background(.bar)
         }
-        .padding(.horizontal)
-        .padding(.vertical, (live.connection != .live || live.authorityNotice != nil) ? 6 : 0)
-        .background(.bar)
     }
 
     @ViewBuilder private func content(_ board: Board) -> some View {
@@ -149,7 +153,9 @@ struct BoardScreen: View {
     private func visibleOrders(_ board: Board) -> [BoardOrder] {
         switch mode {
         case .expediter:
-            return board.orders
+            // Oldest open ticket first, as the server sends them; finished tickets move to the end
+            // so the pass never has to scroll past history to reach live work.
+            return board.orders.filter { $0.readiness != "handed_off" } + board.orders.filter { $0.readiness == "handed_off" }
         case .station:
             // A station sees tickets with work for it, plus held tickets so it knows what is coming.
             // Tickets already handed off leave the station; the pass keeps their history.
@@ -330,13 +336,13 @@ struct StationTicket: View {
             if let by = task.startedBy, let at = task.startedAt {
                 Label("Cooking · started by \(by) at \(Format.time(at))", systemImage: "flame.fill")
                     .font(.subheadline)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Color.statusWarning)
                     .accessibilityIdentifier("cooking-\(order.displayReference)-\(portion.portionNo)")
             }
             ActionButton(title: String(localized: "Ready"), symbol: "checkmark", pending: runner.isPending(task.id), disabled: runner.busy) {
                 act(portion, task, "kitchen.readyTask")
             }
-            .tint(.green)
+            .tint(Color.readyFill)
             .accessibilityLabel(Text("Mark \(portion.itemName), portion \(portion.portionNo) ready"))
             .accessibilityIdentifier("ready-\(order.displayReference)-\(portion.portionNo)")
         case "ready":
@@ -395,7 +401,7 @@ struct ExpediterTicket: View {
             ForEach(order.blockedLines) { line in
                 Label("\(Quantity.display(line.quantity)) \(line.name): \(line.reason)", systemImage: "exclamationmark.triangle.fill")
                     .font(.subheadline)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Color.statusWarning)
             }
             ForEach(order.portions) { portion in
                 Divider()

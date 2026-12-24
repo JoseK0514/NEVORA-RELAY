@@ -128,13 +128,13 @@ struct TeamScreen: View {
                     .foregroundStyle(.secondary)
             }
             if !member.hasPin, member.role != "support" {
-                Label("No PIN yet: can’t unlock kitchen devices", systemImage: "number").font(.caption).foregroundStyle(.orange)
+                Label("No PIN yet: can’t unlock kitchen devices", systemImage: "number").font(.caption).foregroundStyle(Color.statusWarning)
             }
             if let expires = member.expiresAt {
                 Label(member.expired ? String(localized: "Access ended \(Format.dateTime(expires, timeZone: workspace.timeZone))") : String(localized: "Access ends \(Format.dateTime(expires, timeZone: workspace.timeZone))"),
                       systemImage: "clock")
                     .font(.caption)
-                    .foregroundStyle(member.expired ? Color.red : Color.secondary)
+                    .foregroundStyle(member.expired ? Color.statusCritical : Color.secondary)
             }
             if let reason = member.reason { Text("Reason: \(reason)").font(.caption).foregroundStyle(.secondary) }
         }

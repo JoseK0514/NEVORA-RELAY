@@ -2,7 +2,7 @@
 // Runs the iOS tests on simulators against the real local stack.
 //
 //   ios-test unit         unit and contract tests on one iPhone simulator
-//   ios-test ui           two-simulator acceptance, onboarding, owner tour and reconnect tests
+//   ios-test ui           two-simulator acceptance, onboarding, reconnect, owner tour and accessibility tests
 //   ios-test all          both (default)
 //
 // Options: --keep-stack (leave the local stack running afterwards), --no-record (skip video).
@@ -10,12 +10,16 @@
 // The UI tests coordinate two simulators through a small conductor that only exists for tests:
 // it relays named signals between the two test runs and can stop and start the API process so
 // reconnect behaviour is tested against a real outage.
+//
+// The UI tests run on their own disposable database (relay_test_uitests), recreated at the start, so
+// development data is never read or changed. A running development stack is stopped first and
+// is not restarted afterwards.
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join } from 'node:path';
-import { ROOT } from './pg.mjs';
-import { API_PORT, down, say, startService, stopService, up } from './stack.mjs';
+import { dropDatabase, ensureCluster, ROOT } from './pg.mjs';
+import { API_PORT, down, ensureDependencies, ensurePostgresBinaries, say, startService, stopService, up } from './stack.mjs';
 
 const IOS = join(ROOT, 'ios');
 const DERIVED = join(IOS, 'build', 'DerivedData');
@@ -48,10 +52,19 @@ function pickSimulator(kind, preferences) {
   throw new Error(`No available ${kind} simulator found. Install an iOS simulator runtime in Xcode.`);
 }
 
+/** Starts booting a simulator without waiting, so several can boot while the app builds. */
+function startBoot(sim) {
+  spawn('xcrun', ['simctl', 'boot', sim.udid], { stdio: 'ignore' }).on('error', () => {});
+}
+
 function boot(sim) {
   sh('xcrun', ['simctl', 'boot', sim.udid], { allowFailure: true });
   sh('xcrun', ['simctl', 'bootstatus', sim.udid, '-b']);
+  say(`Simulator ready: ${sim.name}`);
 }
+
+const UI_DATABASE = 'relay_test_uitests';
+const TEST_TIMEOUT_MINUTES = Number(process.env.RELAY_UI_TEST_TIMEOUT_MINUTES ?? 25);
 
 function xctestrun() {
   const products = join(DERIVED, 'Build', 'Products');
@@ -70,8 +83,10 @@ function build() {
   if (r.status !== 0) throw new Error('The iOS build failed.');
 }
 
-/** Runs selected tests on one simulator. Resolves with the exit code; never rejects. */
-function runTests(label, sim, only, out, env = {}) {
+const INFRASTRUCTURE_FAILURE = /Unable to find a device matching|Timed out while enabling automation mode|hung before establishing connection|failed to initialize for UI testing|Failed to background test runner|Lost connection to the application/;
+
+/** Runs selected tests on one simulator once. Resolves with the exit code; never rejects. */
+function runOnce(label, sim, only, out, env = {}) {
   const bundle = join(out, `${label}.xcresult`);
   rmSync(bundle, { recursive: true, force: true });
   const argv = ['test-without-building', '-xctestrun', xctestrun(), '-destination', `platform=iOS Simulator,id=${sim.udid}`, '-resultBundlePath', bundle, '-parallel-testing-enabled', 'NO'];
@@ -79,21 +94,49 @@ function runTests(label, sim, only, out, env = {}) {
   const log = join(out, `${label}.log`);
   return new Promise((resolve) => {
     const child = spawn('xcodebuild', argv, { cwd: IOS, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
-    let buffer = '';
+    writeFileSync(log, '');
+    let assertionFailed = false;
+    let infrastructure = false;
+    // The log is written as it arrives, so an interrupted or cancelled run still leaves evidence.
     const keep = (chunk) => {
-      buffer += chunk;
+      appendFileSync(log, chunk);
       for (const line of String(chunk).split('\n')) {
-        if (/Test Case .* (passed|failed)|error:|\*\* TEST|XCTAssert|Checkpoint/.test(line)) say(`[${label}] ${line.trim()}`);
+        if (/: error: -\[/.test(line)) assertionFailed = true;
+        if (INFRASTRUCTURE_FAILURE.test(line)) infrastructure = true;
+        if (/Test Case .* (started|passed|failed)|Testing started|error:|\*\* TEST|XCTAssert|Checkpoint|Accessibility audit|^\S+: .* \(.*“/.test(line)) say(`[${label}] ${line.trim().slice(0, 500)}`);
       }
     };
     child.stdout.on('data', keep);
     child.stderr.on('data', keep);
+    const limit = setTimeout(() => {
+      say(`== ${label}: no result after ${TEST_TIMEOUT_MINUTES} minutes; stopping it`);
+      child.kill('SIGINT');
+    }, TEST_TIMEOUT_MINUTES * 60_000);
     child.on('close', (code) => {
-      writeFileSync(log, buffer);
-      say(`== ${label}: ${code === 0 ? 'passed' : `FAILED (exit ${code})`}`);
-      resolve({ label, code, bundle });
+      clearTimeout(limit);
+      // Only a run that never reached an assertion counts as a simulator or runner problem.
+      resolve({ label, code, bundle, infrastructure: code !== 0 && infrastructure && !assertionFailed });
     });
   });
+}
+
+/**
+ * Runs selected tests on one simulator. A run that failed because the simulator or the test
+ * runner did not start (never because an assertion failed) is tried again, after `beforeRetry`.
+ */
+async function runTests(label, sim, only, out, env = {}, { retries = 2, beforeRetry = async () => {} } = {}) {
+  let result;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    if (attempt > 0) {
+      say(`== ${label}: the simulator or test runner did not start; trying again (${attempt} of ${retries})`);
+      if (existsSync(join(out, `${label}.log`))) renameSync(join(out, `${label}.log`), join(out, `${label}.attempt-${attempt}.log`));
+      await beforeRetry();
+    }
+    result = await runOnce(label, sim, only, out, env);
+    if (!result.infrastructure) break;
+  }
+  say(`== ${label}: ${result.code === 0 ? 'passed' : `FAILED (exit ${result.code})`}`);
+  return { ...result, attempts: undefined };
 }
 
 function startConductor() {
@@ -140,7 +183,7 @@ function record(sim, file) {
 }
 
 async function stopRecording(child) {
-  if (!child) return;
+  if (!child || child.exitCode !== null || child.signalCode !== null) return;
   child.kill('SIGINT');
   await new Promise((resolve) => {
     child.on('close', resolve);
@@ -165,6 +208,14 @@ async function main() {
   const phone = pickSimulator('iPhone', ['iPhone 17', 'iPhone 17 Pro', 'iPhone 16', 'iPhone 16 Pro']);
   say(`iPhone simulator: ${phone.name} (${phone.runtime.split('.').pop()})`);
 
+  const pad =
+    mode === 'ui' || mode === 'all'
+      ? pickSimulator('iPad', ['iPad Pro 11-inch (M5)', 'iPad Pro 11-inch (M4)', 'iPad Air 11-inch (M3)', 'iPad Air 11-inch (M2)', 'iPad (A16)'])
+      : null;
+  // A first boot takes minutes on a fresh machine; let the simulators boot while the app builds.
+  startBoot(phone);
+  if (pad) startBoot(pad);
+
   if (!existsSync(join(DERIVED, 'Build', 'Products')) || !has('--skip-build')) build();
   const results = [];
 
@@ -174,41 +225,64 @@ async function main() {
   }
 
   if (mode === 'ui' || mode === 'all') {
-    const pad = pickSimulator('iPad', ['iPad Pro 11-inch (M5)', 'iPad Pro 11-inch (M4)', 'iPad Air 11-inch (M3)', 'iPad Air 11-inch (M2)', 'iPad (A16)']);
     say(`iPad simulator: ${pad.name} (${pad.runtime.split('.').pop()})`);
-    say('== Starting the local stack with fresh synthetic data');
-    await up({ seed: true });
-    const conductor = await startConductor();
+    // The UI tests run on their own disposable database, never on development data.
+    const freshStack = async () => {
+      await down({ keepDatabase: true });
+      dropDatabase(UI_DATABASE);
+      dropDatabase(`${UI_DATABASE}_ctl`);
+      await up({ seed: true, database: UI_DATABASE, controlDatabase: `${UI_DATABASE}_ctl` });
+    };
+    say('== Starting the local stack on a fresh synthetic test database');
+    ensureDependencies();
+    ensurePostgresBinaries();
+    ensureCluster();
+    await freshStack();
+    let conductor = await startConductor();
     const env = {
       TEST_RUNNER_RELAY_API_BASE_URL: `http://127.0.0.1:${API_PORT}`,
       TEST_RUNNER_RELAY_CONDUCTOR_URL: `http://127.0.0.1:${CONDUCTOR_PORT}`,
     };
     boot(phone);
     boot(pad);
-    const phoneVideo = record(phone, join(out, 'acceptance-line-device-iphone.mp4'));
-    const padVideo = record(pad, join(out, 'acceptance-pass-device-ipad.mp4'));
+    // Asking xcodebuild for destinations once warms up device discovery, which can exceed its own
+    // one-minute limit on a freshly started machine.
+    sh('xcodebuild', ['-showdestinations', '-project', 'Relay.xcodeproj', '-scheme', 'Relay'], { cwd: IOS, allowFailure: true, timeout: 240_000 });
+    const padVideo = has('--no-record') ? null : record(pad, join(out, 'acceptance-pass-device-ipad.mp4'));
     try {
       say('== Acceptance A on two simulators at once (iPhone = line device, iPad = pass device)');
-      const pair = await Promise.all([
-        runTests('acceptance-line-iphone', phone, ['RelayUITests/AcceptanceLineDeviceTests'], out, env),
-        runTests('acceptance-pass-ipad', pad, ['RelayUITests/AcceptancePassDeviceTests'], out, env),
-      ]);
+      // The two devices depend on each other, so they are retried together, from fresh data.
+      let pair;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        if (attempt > 0) {
+          say(`== Acceptance A: a simulator or test runner did not start; starting both again from fresh data (${attempt} of 2)`);
+          conductor.close();
+          await freshStack();
+          conductor = await startConductor();
+        }
+        pair = await Promise.all([
+          runTests('acceptance-line-iphone', phone, ['RelayUITests/AcceptanceLineDeviceTests'], out, env, { retries: 0 }),
+          runTests('acceptance-pass-ipad', pad, ['RelayUITests/AcceptancePassDeviceTests'], out, env, { retries: 0 }),
+        ]);
+        if (!pair.some((r) => r.infrastructure)) break;
+      }
       results.push(...pair);
-      await stopRecording(phoneVideo);
       await stopRecording(padVideo);
 
-      say('== Onboarding (iPhone) and owner tour (iPad)');
-      results.push(
-        ...(await Promise.all([
-          runTests('onboarding-iphone', phone, ['RelayUITests/OnboardingTests'], out, env),
-          runTests('owner-tour-ipad', pad, ['RelayUITests/OwnerTourTests'], out, env),
-        ])),
-      );
-      say('== Reconnect and revocation (iPad), owner tour (iPhone)');
-      results.push(await runTests('reconnect-ipad', pad, ['RelayUITests/ReconnectTests'], out, env));
-      results.push(await runTests('owner-tour-iphone', phone, ['RelayUITests/OwnerTourTests'], out, env));
-    } finally {
+      // One simulator at a time from here: a small CI machine cannot start two UI test runners reliably.
+      say('== Onboarding from a clean install (iPhone)');
+      const phoneVideo = has('--no-record') ? null : record(phone, join(out, 'onboarding-iphone.mp4'));
+      results.push(await runTests('onboarding-iphone', phone, ['RelayUITests/OnboardingTests'], out, env));
       await stopRecording(phoneVideo);
+      say('== Reconnect, changed order and revocation (iPad)');
+      results.push(await runTests('reconnect-ipad', pad, ['RelayUITests/ReconnectTests'], out, env));
+      say('== Owner tour (iPad, then iPhone)');
+      results.push(await runTests('owner-tour-ipad', pad, ['RelayUITests/OwnerTourTests'], out, env));
+      results.push(await runTests('owner-tour-iphone', phone, ['RelayUITests/OwnerTourTests'], out, env));
+      say('== Larger text, dark appearance and the accessibility audit (iPhone, then iPad)');
+      results.push(await runTests('accessibility-iphone', phone, ['RelayUITests/AccessibilityTests'], out, env));
+      results.push(await runTests('accessibility-ipad', pad, ['RelayUITests/AccessibilityTests'], out, env));
+    } finally {
       await stopRecording(padVideo);
       conductor.close();
       if (!has('--keep-stack')) await down();
@@ -218,7 +292,7 @@ async function main() {
   for (const r of results) exportAttachments(r.bundle, join(out, 'attachments', r.label));
   writeFileSync(
     join(out, 'summary.json'),
-    `${JSON.stringify({ ranAt: new Date().toISOString(), phone: phone.name, results: results.map((r) => ({ test: r.label, exitCode: r.code })) }, null, 2)}\n`,
+    `${JSON.stringify({ ranAt: new Date().toISOString(), phone: phone.name, pad: pad?.name ?? null, results: results.map((r) => ({ test: r.label, exitCode: r.code })) }, null, 2)}\n`,
   );
   say(`\nEvidence: ${out}`);
   for (const r of results) say(`  ${r.code === 0 ? 'passed' : 'FAILED'}  ${r.label}`);

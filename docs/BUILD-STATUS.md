@@ -1,52 +1,69 @@
-# RELAY build status
+# Build status
 
-This file is the working checklist. After any interruption: read it, check the files it names, and
-continue from the first unfinished step.
+Persistent checklist for the NEVORA RELAY iOS-first development build. Read this first after
+any interruption, check that the files it names exist, and continue from the first unfinished
+step.
 
-- **Source of truth:** GitHub `JoseK0514/NEVORA-RELAY` (public for now, so GitHub's macOS runners can run the simulators)
-- **Working copy:** cloud session at `/home/user/nevora-relay`; nothing has been placed on José's Mac yet
-- **Branch:** `development` (default branch; nothing is merged to `main`)
-- **Where simulators run:** GitHub Actions `macos-26` runners (Xcode 26.6, iOS 26 simulators), by José's instruction
-- **Local stack ports:** API 4310, Simulated POS 4311, PostgreSQL 54329
+- **Primary copy:** the cloud session checkout, pushed to GitHub `JoseK0514/NEVORA-RELAY`
+  (public, by José's instruction).
+- **Branch:** `development` (default branch). Never merged to `main`, never force-pushed.
+- **Master prompt:** `START-HERE-RELAY-iOS.md` and the v0.2 documents in José's handoff archive.
+- **Where simulators run:** GitHub Actions macOS runners (José's instruction). José's Mac has
+  not been modified.
 
-## Done and checked
+## Done
 
-| Step | Evidence |
-| --- | --- |
-| Schema, command engine, kitchen and stock rules | `backend/test/engine/*.test.ts` (8 pass) |
-| HTTP API, sign-in, devices, PIN unlock, live event stream | `backend/test/http/acceptance-a.http.test.ts` (14 pass) |
-| Simulated POS service, signed webhook intake, worker, reconciliation code | same HTTP suite; `./scripts/demo-order` |
-| One-command local stack, seed, simulator CLI | `./scripts/doctor`, `./scripts/dev-up`, `./scripts/status`, `./scripts/sim` |
-| Recorded contracts (OpenAPI, command catalog, 44 responses) | `contracts/`, written by `backend/scripts/contracts.ts` |
-| iOS core (client, models, quantities, stream parser) | `ios/CoreCheck` — `swift test` (20 pass, runs on Linux and macOS) |
-| iOS app source for every screen | `ios/Relay/` |
+- [x] Backend: schema and migrations, row-level security, sessions, devices, permissions.
+- [x] Command kernel: atomic transaction, idempotent replay, changed-input rejection, epochs.
+- [x] Inventory: ingredients, conversions, receipts, spoilage, corrections, counts, journal.
+- [x] Simulated POS, adapter, authenticated ingress, inbox, leased jobs, reconciliation.
+- [x] Kitchen: release, station tasks, start/ready, handoff, changes, cancel, remake.
+- [x] Queries for every screen; live stream with cursors, heartbeat, reset and revocation.
+- [x] Recovery: separate registry, new epoch, fencing, quarantine, recorded decisions, resume.
+- [x] Contracts: OpenAPI, command catalog, 44 recorded responses shared with the iOS app.
+- [x] iOS app: access, setup, station board, pass board, manager areas, inventory, recipes,
+      team and devices, exceptions, audit, export, recovery screen, Simulated POS (debug only).
+- [x] Acceptance A at engine and HTTP level with the exact totals.
+- [x] Acceptance B at engine level (25 tests) and HTTP level (20 tests), including the
+      recovery drill.
+- [x] CI: backend workflow (Linux) and iOS workflow (macOS): Debug and Release build, Release
+      free of developer code, unit tests on a simulator.
+- [x] Scripts: `doctor`, `dev-up`, `demo`, `demo-order`, `sim`, `status`, `verify`,
+      `ios-test`, `recovery-drill`, `dev-down`, `reset-dev`.
+- [x] Docs: README, owner walkthrough, decisions, provider matrix, migrations, recovery runbook.
 
 ## In progress
 
-1. **iOS compiles on the macOS runner** — workflow `.github/workflows/ios.yml`. Fix compiler errors from `gh run view --log-failed`.
-2. **Two-simulator Acceptance A through the UI** — `ios/RelayUITests/`, run by `scripts/ios-test` on the runner (iPhone = line device, iPad = pass device).
+- [ ] UI tests on GitHub macOS simulators: two-simulator Acceptance A, onboarding, owner tour,
+      reconnect and revocation, accessibility audit. Written; iterating until they pass.
+- [ ] `docs/test-report.md` with commands, exit results and evidence paths.
 
-## Not started
+## Not started / outside this build
 
-- Acceptance B backend tests (order changes, counts, corrections, races, reconciliation, recovery drill, tenancy, access)
-- Stream tests for gaps, expired cursor, revocation
-- Owner tour, onboarding and reconnect UI tests with screenshots on both size classes; recording
-- Accessibility pass (large text, dark mode, VoiceOver labels) evidence
-- Design review with Rams (account has no review credits left — report honestly if it cannot run)
-- Docs: README, owner walkthrough, architecture decisions, provider capability matrix, migration and rollback, recovery runbook, test report, evidence index
-- Final report (R00–R20 status)
+- Physical device run, hosted environment, real POS provider, external identity, TestFlight.
+  All need separate approval.
+- Rams design review: the account has no reviews left, so it could not run. One attempt was
+  made and refused.
 
-## Next command
+## Exact next command
 
 ```bash
-gh run list --limit 3
+gh run list --limit 5
 ```
 
-Then `gh run view <id> --log-failed` for the iOS workflow, fix, commit, push.
+Then, for the newest iOS run: `gh run view <id> --log-failed` and
+`gh run download <id> -n ios-ui-evidence` to read failures and screenshots.
+
+## Evidence
+
+- Backend: `./scripts/verify --backend-only` output; GitHub Actions "Backend" workflow.
+- iOS: GitHub Actions "iOS" workflow; artifact `ios-ui-evidence` (screenshots, recordings,
+  per-test logs, `summary.json`, observed totals, stack logs).
 
 ## Rules that stay in force
 
-- Synthetic data only; the repository is public. No secrets in Git (`.local/` and `.env*` are ignored).
-- No merge to `main`, no force-push, no deploy, no real POS, no real messages, no TestFlight.
-- The Simulated POS is labelled as simulated everywhere; nothing claims real POS compatibility.
-- Bringing commits onto José's Mac needs his review of the commit id and diff first.
+- Synthetic data only; no secrets in Git; `.local/` and `.env*` ignored.
+- No merge to `main`, no force-push, no deploy, no paid services, no real POS, no real messages,
+  no TestFlight or App Store.
+- Never weaken a test to make it pass. Report partial work as partial.
+- Do not push while an iOS run is in progress unless a rerun is wanted: a new push cancels it.

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { after, before, describe, it } from 'node:test';
-import { dropDatabase, dumpDatabase, restoreDatabase } from '../../../scripts/lib/pg.mjs';
+import { canDump, copyDatabase, dropDatabase, dumpDatabase, restoreDatabase } from '../../../scripts/lib/pg.mjs';
 import { signSimWebhook } from '../../src/adapters/simulated.ts';
 import { beginRecovery, openRegistry } from '../../src/app/recovery.ts';
 import { pruneEvents } from '../../src/worker/loop.ts';
@@ -664,9 +664,13 @@ describe('Restart, resumed setup and recovery', () => {
 
   it('recovery drill: restore an older backup in isolation, fence the old writer, quarantine, reconcile on record, resume under a new epoch', async () => {
     // --- Normal service on the original system -------------------------------------------
-    const a = await createStack();
+    let a = await createStack();
     let restored: Stack | null = null;
     const restoredName = `relay_test_${randomBytes(5).toString('hex')}`;
+    const backupName = `relay_test_${randomBytes(5).toString('hex')}`;
+    // With a full PostgreSQL installation the backup is an online pg_dump. The project-local
+    // PostgreSQL on macOS has no pg_dump, so there the backup is a copy taken during a short stop.
+    const online = canDump() && process.env.RELAY_BACKUP_MODE !== 'copy';
     try {
       const r = await burgerRestaurant(a, 'Recovery Bistro');
       const t1 = await sendTicket(a, r, { ticket: '0701', table: '1', items: [burger('1')] });
@@ -675,7 +679,13 @@ describe('Restart, resumed setup and recovery', () => {
       assert.equal(before.authority.epoch, 1);
 
       // --- Backup taken here ---------------------------------------------------------------
-      const backup = dumpDatabase(a.database);
+      let backup: Buffer | null = null;
+      if (online) backup = dumpDatabase(a.database);
+      else {
+        await a.stop();
+        copyDatabase(a.database, backupName);
+        a = await createStack({ database: a.database, controlDatabase: a.controlDatabase });
+      }
 
       // --- Service continues after the backup; these commits are acknowledged to clients ---
       const gary = await staffOnDevice(
@@ -694,7 +704,8 @@ describe('Restart, resumed setup and recovery', () => {
       await a.stop();
 
       // --- Restore into a new, isolated database. The registry is NOT part of the restore. -
-      restoreDatabase(restoredName, backup);
+      if (backup) restoreDatabase(restoredName, backup);
+      else copyDatabase(backupName, restoredName);
       const registry = openRegistry(a.config.database.control);
       const known = await registry.read(r.locationId);
       assert.equal(known?.lastIssuedEpoch, 1);
@@ -818,13 +829,8 @@ describe('Restart, resumed setup and recovery', () => {
       assert.equal(Number(moves[0].signed_qty), 1.85);
     } finally {
       if (restored) await restored.stop();
-      try {
-        dropDatabase(restoredName);
-      } catch {
-        /* never created */
-      }
-      // Stack `a` was stopped above; drop its databases.
-      for (const name of [a.database, a.controlDatabase]) {
+      // Stack `a` was stopped above; drop every database this drill created.
+      for (const name of [restoredName, backupName, a.database, a.controlDatabase]) {
         try {
           dropDatabase(name);
         } catch {

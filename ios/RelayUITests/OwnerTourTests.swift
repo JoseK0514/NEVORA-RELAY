@@ -30,7 +30,7 @@ final class OwnerTourTests: RelayUITestCase {
 
         // Kitchen: the same live board the pass sees.
         openTab("Kitchen")
-        waitFor(element("ticket-\(ticket)"), "the ticket on the live board", timeout: 40)
+        reveal("ticket-\(ticket)", "the ticket on the live board")
         capture("03-kitchen-board")
 
         // Inventory: on hand, reserved and available are separate figures.

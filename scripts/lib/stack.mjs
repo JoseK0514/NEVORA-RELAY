@@ -74,17 +74,23 @@ export function ensureDependencies() {
   }
 }
 
+// Which databases the stack runs on. The default is the development pair; the UI test runner
+// points the same services at a disposable relay_test_* pair so it never touches development data.
+let databaseEnv = {};
+
 function runNode(args, opts = {}) {
-  return spawnSync(process.execPath, args, { cwd: BACKEND, stdio: 'inherit', env: { ...process.env, RELAY_ENV: 'development' }, ...opts });
+  return spawnSync(process.execPath, args, { cwd: BACKEND, stdio: 'inherit', env: { ...process.env, RELAY_ENV: 'development', ...databaseEnv }, ...opts });
 }
 
-export async function up({ seed = true } = {}) {
+export async function up({ seed = true, database = 'relay_dev', controlDatabase = 'relay_control_dev' } = {}) {
   if (!nodeOk()) throw new Error(`Node 22.18 or newer is required (found ${process.versions.node}).`);
+  if (database !== 'relay_dev' && !/^relay_test_[a-z0-9_]{4,40}$/.test(database)) throw new Error(`Refusing to run on database "${database}".`);
+  databaseEnv = database === 'relay_dev' ? {} : { RELAY_DB_NAME: database, RELAY_CONTROL_DB_NAME: controlDatabase };
   ensureDependencies();
   ensurePostgresBinaries();
   ensureCluster();
-  ensureDatabase('relay_dev');
-  ensureDatabase('relay_control_dev');
+  ensureDatabase(database);
+  ensureDatabase(controlDatabase);
   if (runNode(['scripts/migrate.ts']).status !== 0) throw new Error('Database migration failed.');
   mkdirSync(RUN, { recursive: true });
   mkdirSync(LOGS, { recursive: true });
@@ -100,7 +106,7 @@ export async function startService(name) {
   mkdirSync(RUN, { recursive: true });
   mkdirSync(LOGS, { recursive: true });
   const log = openSync(join(LOGS, `${s.name}.log`), 'a');
-  const child = spawn(process.execPath, [s.entry], { cwd: BACKEND, detached: true, stdio: ['ignore', log, log], env: { ...process.env, RELAY_ENV: 'development' } });
+  const child = spawn(process.execPath, [s.entry], { cwd: BACKEND, detached: true, stdio: ['ignore', log, log], env: { ...process.env, RELAY_ENV: 'development', ...databaseEnv } });
   writeFileSync(join(RUN, `${s.name}.pid`), `${child.pid}\n`);
   child.unref();
   if (s.health) await waitHealthy(s.name, s.health);

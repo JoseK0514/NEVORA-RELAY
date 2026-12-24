@@ -363,7 +363,8 @@
           "expedite.view",
           "kitchen.view",
           "orders.view",
-          "kitchen.handoff"
+          "kitchen.handoff",
+          "kitchen.resolve"
         ]
       },
       "at": "2026-01-15T17:30:00.000Z"

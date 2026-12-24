@@ -110,7 +110,7 @@ struct SetupScreen: View {
     @ViewBuilder private func stepRow(_ step: SetupProgress.Step, isNext: Bool) -> some View {
         let label = HStack(alignment: .top, spacing: 12) {
             Image(systemName: step.done ? "checkmark.circle.fill" : (isNext ? "arrow.right.circle.fill" : "circle"))
-                .foregroundStyle(step.done ? Color.green : (isNext ? Color.accentColor : Color.secondary))
+                .foregroundStyle(step.done ? Color.statusGood : (isNext ? Color.accentColor : Color.secondary))
                 .font(.title3)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {

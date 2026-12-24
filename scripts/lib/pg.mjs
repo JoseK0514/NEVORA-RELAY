@@ -150,6 +150,23 @@ export function dropDatabase(name) {
   psqlAdmin(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
 }
 
+/** True when this PostgreSQL installation includes pg_dump and pg_restore (the project-local macOS copy does not). */
+export function canDump() {
+  const bin = findPgBin();
+  return Boolean(bin && existsSync(join(bin, 'pg_dump')) && existsSync(join(bin, 'pg_restore')));
+}
+
+/**
+ * Copies one stopped RELAY test database into a new, isolated one (PostgreSQL template copy).
+ * The source must have no open connections. Used as the backup and restore step of the recovery
+ * drill where pg_dump is not available.
+ */
+export function copyDatabase(source, target) {
+  for (const n of [source, target]) if (!/^relay_test_[a-z0-9_]{4,40}$/.test(n)) throw new Error(`Refusing to copy database "${n}".`);
+  psqlAdmin(`CREATE DATABASE ${target} TEMPLATE ${source} OWNER relay_owner`);
+  psqlAdmin(`GRANT CONNECT ON DATABASE ${target} TO relay_app, relay_sim`);
+}
+
 /**
  * Logical backup of one RELAY test database, returned as bytes (pg_dump custom format).
  * Used by the recovery drill; refuses anything that is not a disposable test database.

@@ -170,7 +170,7 @@ struct AddIngredientSheet: View {
                     .accessibilityIdentifier("ingredient-threshold")
             } footer: {
                 if !opening.isEmpty, Quantity.parseInput(opening) == nil {
-                    Text("Enter a number, for example 5 or 2.5.").foregroundStyle(.red)
+                    Text("Enter a number, for example 5 or 2.5.").foregroundStyle(Color.statusCritical)
                 }
             }
         }
@@ -229,7 +229,7 @@ struct IngredientDetailScreen: View {
                     if ingredient.status == "negative" {
                         Label("More was used than recorded as received. Count this ingredient to correct it.", systemImage: "exclamationmark.triangle.fill")
                             .font(.subheadline)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(Color.statusCritical)
                     }
                     if let threshold = ingredient.lowStockThreshold {
                         ValueRow(label: String(localized: "Low-stock warning"), value: String(localized: "Below \(Quantity.display(threshold, unit: ingredient.baseUnit))"))
@@ -274,7 +274,7 @@ struct IngredientDetailScreen: View {
                             if count.timing == "ambiguous" {
                                 Label("Stock moved during the count and it’s unclear whether it was included.", systemImage: "questionmark.circle.fill")
                                     .font(.subheadline)
-                                    .foregroundStyle(.orange)
+                                    .foregroundStyle(Color.statusWarning)
                             }
                         }
                         if workspace.can("inventory.manage") {
@@ -468,7 +468,7 @@ struct IngredientDetailScreen: View {
         .accessibilityIdentifier("movement-\(movement.kind)-\(movement.sequence)")
         .swipeActions(edge: .trailing) {
             if canCorrect(movement) {
-                Button("Reverse") { correcting = movement }.tint(.orange)
+                Button("Reverse") { correcting = movement }.tint(Color.statusWarning)
             }
         }
         .contextMenu {
@@ -566,7 +566,7 @@ struct StockEntrySheet: View {
                 Text(ingredient.name)
             } footer: {
                 if !quantity.isEmpty, parsed == nil {
-                    Text("Enter a number, for example 5 or 2.5.").foregroundStyle(.red)
+                    Text("Enter a number, for example 5 or 2.5.").foregroundStyle(Color.statusCritical)
                 }
             }
             switch kind {

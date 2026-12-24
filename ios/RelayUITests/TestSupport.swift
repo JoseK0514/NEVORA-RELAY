@@ -351,6 +351,31 @@ class RelayUITestCase: XCTestCase {
         }
     }
 
+    /// Waits for an element in a long, lazily built list: looks, scrolls down a screen, looks again.
+    /// A kitchen board lists the oldest open ticket first, so a new ticket can be below the fold.
+    @discardableResult
+    func reveal(_ identifier: String, _ what: String, timeout: TimeInterval = 60, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        let target = element(identifier)
+        let deadline = Date().addingTimeInterval(timeout)
+        var swipes = 0
+        while Date() < deadline {
+            if target.waitForExistence(timeout: 4) {
+                if !target.isHittable { app.swipeUp() }
+                return target
+            }
+            if swipes < 6 {
+                app.swipeUp()
+            } else {
+                for _ in 0..<6 { app.swipeDown() }
+                swipes = -1
+            }
+            swipes += 1
+        }
+        capture("failure-\(what)")
+        XCTFail("Did not see \(what) within \(Int(timeout)) s", file: file, line: line)
+        return target
+    }
+
     func openTab(_ name: String) {
         let tabBarButton = app.tabBars.buttons[name]
         if tabBarButton.waitForExistence(timeout: 5) {

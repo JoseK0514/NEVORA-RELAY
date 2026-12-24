@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Runs the isolated recovery drill against disposable test databases — see docs/recovery-runbook.md.
+# It never touches relay_dev: it creates relay_test_* databases, restores a backup into a new one,
+# and drops them afterwards.
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+node "$ROOT/scripts/lib/cli.mjs" doctor >/dev/null 2>&1 || true
+cd "$ROOT/backend"
+exec node --test --test-concurrency=1 --test-name-pattern "recovery drill" test/http/acceptance-b.http.test.ts

@@ -53,7 +53,8 @@ export const ROLE_DEFAULTS: Record<Role, Permission[]> = {
   owner: [...PERMISSIONS],
   manager: MANAGER,
   kitchen: ['kitchen.work'],
-  expediter: ['expedite.view', 'kitchen.view', 'orders.view', 'kitchen.handoff'],
+  // The pass decides what happens to an item the POS changed mid-cook. Ordering a remake stays an extra grant.
+  expediter: ['expedite.view', 'kitchen.view', 'orders.view', 'kitchen.handoff', 'kitchen.resolve'],
   support: [],
 };
 
