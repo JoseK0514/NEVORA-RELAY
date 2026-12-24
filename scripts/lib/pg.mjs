@@ -150,6 +150,37 @@ export function dropDatabase(name) {
   psqlAdmin(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`);
 }
 
+/**
+ * Logical backup of one RELAY test database, returned as bytes (pg_dump custom format).
+ * Used by the recovery drill; refuses anything that is not a disposable test database.
+ */
+export function dumpDatabase(name) {
+  if (!/^relay_test_[a-z0-9_]{4,40}$/.test(name)) throw new Error(`Refusing to dump database "${name}".`);
+  const s = ensureSecrets();
+  const r = run('pg_dump', ['-h', '127.0.0.1', '-p', String(PG_PORT), '-U', 'relay_admin', '-Fc', name], {
+    encoding: 'buffer',
+    maxBuffer: 512 * 1024 * 1024,
+    env: { ...process.env, PGPASSWORD: s.RELAY_PG_ADMIN_PASSWORD },
+  });
+  if (r.status !== 0) throw new Error(`pg_dump failed: ${String(r.stderr ?? '').trim()}`);
+  return r.stdout;
+}
+
+/** Restores a backup made by dumpDatabase into a new, isolated test database. */
+export function restoreDatabase(name, dump) {
+  if (!/^relay_test_[a-z0-9_]{4,40}$/.test(name)) throw new Error(`Refusing to restore into database "${name}".`);
+  const s = ensureSecrets();
+  psqlAdmin(`CREATE DATABASE ${name} OWNER relay_owner`);
+  const r = run('pg_restore', ['-h', '127.0.0.1', '-p', String(PG_PORT), '-U', 'relay_admin', '-d', name, '--exit-on-error'], {
+    encoding: 'buffer',
+    input: dump,
+    maxBuffer: 64 * 1024 * 1024,
+    env: { ...process.env, PGPASSWORD: s.RELAY_PG_ADMIN_PASSWORD },
+  });
+  if (r.status !== 0) throw new Error(`pg_restore failed: ${String(r.stderr ?? '').trim()}`);
+  psqlAdmin(`GRANT CONNECT ON DATABASE ${name} TO relay_app, relay_sim`);
+}
+
 export function listDatabases(prefix) {
   return psqlAdmin(`SELECT datname FROM pg_database WHERE datname LIKE '${prefix}%'`).split('\n').filter(Boolean);
 }

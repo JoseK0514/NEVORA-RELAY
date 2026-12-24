@@ -404,6 +404,15 @@ export interface DeviceStaff {
   role: Role;
 }
 
+/** Only people whose own grant leaves them something to do on this particular device may use it. */
+function usableOnDevice(m: { role: Role; permissions: string[] | null; station_ids: string[] | null }, device: DeviceInfo): boolean {
+  const perms = effectivePermissions(m.role === 'owner' ? [...PERMISSIONS] : ((m.permissions ?? []) as Permission[]), m.role, device);
+  if (perms.size === 0) return false;
+  if (device.mode !== 'station') return true;
+  const st = intersectStations(m.role === 'owner' ? null : (m.station_ids ?? null), device.stationIds);
+  return st === null || st.length > 0;
+}
+
 export async function deviceContext(
   deps: AuthDeps,
   deviceToken: string | null,
@@ -428,15 +437,8 @@ export async function deviceContext(
          ORDER BY u.display_name`,
         [device.locationId],
       );
-      // Only people whose own grant leaves them something to do on this particular device are offered.
       const staff = rows.rows
-        .filter((r) => {
-          const perms = effectivePermissions(r.role === 'owner' ? [...PERMISSIONS] : r.permissions, r.role, device);
-          if (perms.size === 0) return false;
-          if (device.mode !== 'station') return true;
-          const st = intersectStations(r.role === 'owner' ? null : (r.station_ids ?? null), device.stationIds);
-          return st === null || st.length > 0;
-        })
+        .filter((r) => usableOnDevice(r, device))
         .map((r) => ({ membershipId: r.membership_id as string, displayName: r.display_name as string, role: r.role as Role }));
       return { device, businessName: names.business_name, locationName: names.location_name, stations: stations.rows.map((s) => ({ id: s.id, label: s.label })), staff };
     },
@@ -453,9 +455,9 @@ export async function unlockDevice(deps: AuthDeps, deviceToken: string | null, i
     { businessId: device.businessId, locationId: device.locationId },
     (tx) =>
       tx.maybeOne(
-        `SELECT m.id, m.user_id, m.pin_hash, m.role FROM memberships m
-         WHERE m.id = $1 AND m.status = 'active' AND (m.role = 'owner' OR EXISTS (
-           SELECT 1 FROM location_grants g WHERE g.membership_id = m.id AND g.location_id = $2 AND g.revoked_at IS NULL AND (g.expires_at IS NULL OR g.expires_at > now())))`,
+        `SELECT m.id, m.user_id, m.pin_hash, m.role, g.permissions, g.station_ids FROM memberships m
+         LEFT JOIN location_grants g ON g.membership_id = m.id AND g.location_id = $2 AND g.revoked_at IS NULL AND (g.expires_at IS NULL OR g.expires_at > now())
+         WHERE m.id = $1 AND m.status = 'active' AND (m.role = 'owner' OR g.id IS NOT NULL)`,
         [input.membershipId, device.locationId],
       ),
     { readOnly: true },
@@ -466,6 +468,8 @@ export async function unlockDevice(deps: AuthDeps, deviceToken: string | null, i
     throw unauthorized('INVALID_PIN', 'That PIN is not right.');
   }
   await throttleClear(deps.pool, key);
+  // The device list only offers eligible staff; the unlock itself enforces the same rule.
+  if (!usableOnDevice(m as never, device)) throw forbidden('NOT_ON_THIS_DEVICE', 'You are not assigned to this device. Ask a manager to update your stations.');
   const db = direct(deps.pool);
   // One unlocked person per shared device: switching staff ends the previous session.
   await db.query(`UPDATE sessions SET revoked_at = now(), revoked_reason = 'locked' WHERE device_id = $1 AND revoked_at IS NULL`, [device.id]);

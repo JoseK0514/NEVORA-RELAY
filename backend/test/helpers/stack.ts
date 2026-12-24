@@ -68,17 +68,38 @@ export interface Stack {
   sql<T = any>(text: string, params?: unknown[]): Promise<T[]>;
   /** Stop and start the API process components on the same database (service restart). */
   restartApi(): Promise<void>;
+  database: string;
+  controlDatabase: string;
+  /** Stop every process of this stack and keep its databases (a stopped, fenced writer). */
+  stop(): Promise<void>;
   close(): Promise<void>;
 }
 
-export async function createStack(): Promise<Stack> {
+export interface StackOptions {
+  /** Run on an existing database (for example one restored from a backup) instead of a new one. */
+  database?: string;
+  /** The recovery registry database. It lives outside the operational backup and restore scope. */
+  controlDatabase?: string;
+  env?: Record<string, string>;
+}
+
+export async function createStack(opts: StackOptions = {}): Promise<Stack> {
   ensureCluster();
-  const name = `relay_test_${randomBytes(5).toString('hex')}`;
-  ensureDatabase(name);
-  ensureDatabase(`${name}_ctl`);
+  const name = opts.database ?? `relay_test_${randomBytes(5).toString('hex')}`;
+  const controlName = opts.controlDatabase ?? `${name}_ctl`;
+  if (!opts.database) ensureDatabase(name);
+  if (!opts.controlDatabase) ensureDatabase(controlName);
   const apiPort = await freePort();
   const simPort = await freePort();
-  const config = loadConfig({ RELAY_ENV: 'test', RELAY_DB_NAME: name, RELAY_API_PORT: String(apiPort), RELAY_SIM_PORT: String(simPort), RELAY_HEARTBEAT_MS: '400' });
+  const config = loadConfig({
+    RELAY_ENV: 'test',
+    RELAY_DB_NAME: name,
+    RELAY_CONTROL_DB_NAME: controlName,
+    RELAY_API_PORT: String(apiPort),
+    RELAY_SIM_PORT: String(simPort),
+    RELAY_HEARTBEAT_MS: '400',
+    ...(opts.env ?? {}),
+  });
   await migrate(config.database.owner);
   await migrateControl(config.database.control);
   const owner = makePool(config.database.owner, 3);
@@ -252,14 +273,19 @@ export async function createStack(): Promise<Stack> {
       await runtime.close();
       await startApi();
     },
-    async close() {
+    database: name,
+    controlDatabase: controlName,
+    async stop() {
       for (const s of [...openStreams]) s.close();
       await api.close();
       await runtime.close();
       await simulator.close();
       await owner.end();
+    },
+    async close() {
+      await stack.stop();
       dropDatabase(name);
-      dropDatabase(`${name}_ctl`);
+      if (!opts.controlDatabase) dropDatabase(controlName);
     },
   };
   return stack;

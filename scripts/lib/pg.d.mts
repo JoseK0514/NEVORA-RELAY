@@ -6,6 +6,8 @@ export function isRunning(): boolean;
 export function ensureCluster(): Record<string, string>;
 export function ensureDatabase(name: string): boolean;
 export function dropDatabase(name: string): void;
+export function dumpDatabase(name: string): Buffer;
+export function restoreDatabase(name: string, dump: Buffer): void;
 export function listDatabases(prefix: string): string[];
 export function stopCluster(): boolean;
 export function urls(db: string): { owner: string; app: string; sim: string };

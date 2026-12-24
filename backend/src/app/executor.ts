@@ -189,9 +189,10 @@ export async function executeCommand(deps: AppDeps, scope: Scope, env: CommandEn
 
 async function insertReceipt(ctx: CommandCtx, type: string, hash: string, result: Record<string, unknown>): Promise<void> {
   await ctx.tx.query(
-    `INSERT INTO command_receipts (business_id, location_id, command_id, command_type, request_hash, actor_user_id, actor_device_id, status, result, authority_epoch, event_sequence)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,'APPLIED',$8,$9,$10)`,
-    [ctx.businessId, ctx.locationId, ctx.commandId, type, hash, ctx.scope.userId, ctx.scope.deviceId, JSON.stringify(result), ctx.epoch, ctx.currentSeq()],
+    // committed_at is the same instant the first caller is told, so a replay is identical to the original.
+    `INSERT INTO command_receipts (business_id, location_id, command_id, command_type, request_hash, actor_user_id, actor_device_id, status, result, authority_epoch, event_sequence, committed_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,'APPLIED',$8,$9,$10,$11)`,
+    [ctx.businessId, ctx.locationId, ctx.commandId, type, hash, ctx.scope.userId, ctx.scope.deviceId, JSON.stringify(result), ctx.epoch, ctx.currentSeq(), ctx.now],
   );
 }
 

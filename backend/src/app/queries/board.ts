@@ -166,7 +166,8 @@ export async function board(tx: Tx, scope: Scope): Promise<Record<string, unknow
     for (const w of waiting.values()) reasons.push(`Waiting for ${w.label} · ${w.n} ${w.item}`);
     let readiness: string;
     if (o.recovery_required) readiness = 'blocked';
-    else if (!run || run.state === 'canceled') readiness = o.kitchen_state === 'held' ? 'held' : blockedLines.length > 0 ? 'blocked' : 'none';
+    // A released item that cannot be routed is a problem to fix, not a POS hold.
+    else if (!run || run.state === 'canceled') readiness = blockedLines.length > 0 ? 'blocked' : o.kitchen_state === 'held' ? 'held' : 'none';
     else if (run.state === 'handed_off') readiness = orderChanges.length > 0 ? 'blocked' : 'handed_off';
     else if (run.state === 'ready') readiness = 'ready';
     else readiness = orderChanges.length > 0 || blockedLines.length > 0 ? 'blocked' : 'waiting';
