@@ -73,7 +73,9 @@ final class AppModel: ObservableObject {
 
     // MARK: Launch
 
-    func start() async {
+    /// Connects and works out which screen to show. `quietly` keeps the current screen up while
+    /// trying, for the automatic retries behind the "Can't reach the server" screen.
+    func start(quietly: Bool = false) async {
         guard let api else {
             phase = .notConfigured
             return
@@ -81,7 +83,7 @@ final class AppModel: ObservableObject {
         api.sessionToken = Keychain.get(Self.sessionKey)
         api.deviceToken = Keychain.get(Self.deviceKey)
         selectedLocationId = UserDefaults.standard.string(forKey: "selectedLocationId")
-        phase = .launching
+        if !quietly { phase = .launching }
         do {
             meta = try await api.get("/meta", credential: .none)
         } catch {

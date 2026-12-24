@@ -15,7 +15,7 @@ final class OwnerTourTests: RelayUITestCase {
         waitUntil("the ticket reaches the kitchen through the intake path", timeout: 40) { (try? api.order(reference: ticket)) != nil }
 
         launch(reset: true)
-        waitFor(element("signin-submit"), "the sign-in screen", timeout: 60)
+        waitForFirstScreen("signin-submit", "the sign-in screen")
         signIn()
         waitFor(element("tile-orders-today"), "the overview", timeout: 60)
         XCTAssertTrue(waitFor(element("environment-badge"), "the environment badge").label.contains("Development"))

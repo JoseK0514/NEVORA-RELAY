@@ -12,7 +12,7 @@ final class ReconnectTests: RelayUITestCase {
 
         let code = try api.pairingCode(label: label, mode: "expediter")
         launch(reset: true)
-        waitFor(element("signin-submit"), "the sign-in screen", timeout: 60)
+        waitForFirstScreen("signin-submit", "the sign-in screen")
         pair(code: code)
         unlock(Fixtures.expediter)
         waitFor(element("lock-device"), "the pass board", timeout: 40)
@@ -68,7 +68,7 @@ final class ReconnectTests: RelayUITestCase {
         // Reopening does not bring the access back.
         app.terminate()
         launch(reset: false)
-        waitFor(element("signin-submit"), "the sign-in screen after reopening a revoked device", timeout: 60)
+        waitForFirstScreen("signin-submit", "the sign-in screen after reopening a revoked device")
         XCTAssertFalse(element("lock-device").exists)
     }
 }

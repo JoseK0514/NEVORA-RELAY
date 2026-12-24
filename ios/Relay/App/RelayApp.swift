@@ -61,7 +61,7 @@ private struct UnreachableView: View {
             Label("Can’t reach the server", systemImage: "wifi.exclamationmark")
         } description: {
             VStack(spacing: 6) {
-                Text("Check that this device is connected, then try again.")
+                Text("Check that this device is connected. Relay keeps trying on its own.")
                 #if DEBUG
                 if let url = model.api?.baseURL {
                     Text("Development server: \(url.absoluteString). Start it with ./scripts/dev-up.")
@@ -74,6 +74,14 @@ private struct UnreachableView: View {
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
                 .accessibilityIdentifier("retry-connection")
+        }
+        // A kitchen screen on the wall has nobody to tap "Try again": keep trying until it works.
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(4))
+                if Task.isCancelled { break }
+                await model.start(quietly: true)
+            }
         }
     }
 }

@@ -4,9 +4,15 @@ enum ManagerTab: Hashable {
     case overview, orders, kitchen, inventory, more
 }
 
-/// Owner and manager navigation. A tab bar on iPhone; a sidebar-capable tab view on iPad.
+/// Owner and manager navigation: five tabs along the bottom on iPhone and iPad.
+///
+/// On iPad the system would float the tabs in the title bar, where five of them do not fit beside
+/// a screen's own buttons in portrait (the last ones end up behind a chevron). The tab view is
+/// therefore told it is compact, which keeps the bar at the bottom, and each screen is handed the
+/// real size class back so its own layout still uses the iPad's width.
 struct ManagerShell: View {
     @EnvironmentObject private var model: AppModel
+    @Environment(\.horizontalSizeClass) private var sizeClass
     let workspace: Workspace
     @State private var tab: ManagerTab = .overview
 
@@ -14,12 +20,12 @@ struct ManagerShell: View {
         TabView(selection: $tab) {
             if workspace.canAny(["orders.view", "kitchen.view"]) {
                 Tab("Overview", systemImage: "gauge.with.dots.needle.33percent", value: ManagerTab.overview) {
-                    NavigationStack { OverviewScreen(workspace: workspace, tab: $tab) }
+                    NavigationStack { OverviewScreen(workspace: workspace, tab: $tab) }.environment(\.horizontalSizeClass, sizeClass)
                 }
             }
             if workspace.can("orders.view") {
                 Tab("Orders", systemImage: "list.bullet.rectangle", value: ManagerTab.orders) {
-                    NavigationStack { OrdersScreen(workspace: workspace) }
+                    NavigationStack { OrdersScreen(workspace: workspace) }.environment(\.horizontalSizeClass, sizeClass)
                 }
             }
             if workspace.canAny(["kitchen.view", "expedite.view", "kitchen.work"]) {
@@ -29,18 +35,20 @@ struct ManagerShell: View {
                             .navigationTitle("Kitchen")
                             .managerToolbar()
                     }
+                    .environment(\.horizontalSizeClass, sizeClass)
                 }
             }
             if workspace.can("inventory.view") {
                 Tab("Inventory", systemImage: "shippingbox", value: ManagerTab.inventory) {
-                    NavigationStack { InventoryScreen(workspace: workspace) }
+                    NavigationStack { InventoryScreen(workspace: workspace) }.environment(\.horizontalSizeClass, sizeClass)
                 }
             }
             Tab("More", systemImage: "ellipsis.circle", value: ManagerTab.more) {
-                NavigationStack { MoreScreen(workspace: workspace) }
+                NavigationStack { MoreScreen(workspace: workspace) }.environment(\.horizontalSizeClass, sizeClass)
             }
         }
-        .tabViewStyle(.sidebarAdaptable)
+        .tabViewStyle(.tabBarOnly)
+        .environment(\.horizontalSizeClass, .compact)
     }
 }
 

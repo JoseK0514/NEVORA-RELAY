@@ -5,7 +5,8 @@
 //   ios-test ui           two-simulator acceptance, onboarding, reconnect, owner tour and accessibility tests
 //   ios-test all          both (default)
 //
-// Options: --keep-stack (leave the local stack running afterwards), --no-record (skip video).
+// Options: --keep-stack (leave the local stack running afterwards).
+// Each test's result bundle includes Xcode's own screen recording, exported with the screenshots.
 //
 // The UI tests coordinate two simulators through a small conductor that only exists for tests:
 // it relays named signals between the two test runs and can stop and start the API process so
@@ -64,7 +65,7 @@ function boot(sim) {
 }
 
 const UI_DATABASE = 'relay_test_uitests';
-const TEST_TIMEOUT_MINUTES = Number(process.env.RELAY_UI_TEST_TIMEOUT_MINUTES ?? 25);
+const TEST_TIMEOUT_MINUTES = Number(process.env.RELAY_UI_TEST_TIMEOUT_MINUTES ?? 30);
 
 function xctestrun() {
   const products = join(DERIVED, 'Build', 'Products');
@@ -176,21 +177,6 @@ function startConductor() {
   return new Promise((resolve) => server.listen(CONDUCTOR_PORT, '127.0.0.1', () => resolve(server)));
 }
 
-function record(sim, file) {
-  if (has('--no-record')) return null;
-  const child = spawn('xcrun', ['simctl', 'io', sim.udid, 'recordVideo', '--codec', 'h264', '--force', file], { stdio: 'ignore' });
-  return child;
-}
-
-async function stopRecording(child) {
-  if (!child || child.exitCode !== null || child.signalCode !== null) return;
-  child.kill('SIGINT');
-  await new Promise((resolve) => {
-    child.on('close', resolve);
-    setTimeout(resolve, 15000);
-  });
-}
-
 function exportAttachments(bundle, dir) {
   if (!existsSync(bundle)) return;
   mkdirSync(dir, { recursive: true });
@@ -248,8 +234,14 @@ async function main() {
     // Asking xcodebuild for destinations once warms up device discovery, which can exceed its own
     // one-minute limit on a freshly started machine.
     sh('xcodebuild', ['-showdestinations', '-project', 'Relay.xcodeproj', '-scheme', 'Relay'], { cwd: IOS, allowFailure: true, timeout: 240_000 });
-    const padVideo = has('--no-record') ? null : record(pad, join(out, 'acceptance-pass-device-ipad.mp4'));
+    const appearance = (sim, mode) => sh('xcrun', ['simctl', 'ui', sim.udid, 'appearance', mode], { allowFailure: true });
     try {
+      // The first launch on a simulator that has just started can take minutes. Doing it once
+      // per simulator, one at a time, keeps that out of the scenario where both run together.
+      say('== Warm-up: first launch on each simulator');
+      results.push(await runTests('warm-up-iphone', phone, ['RelayUITests/WarmUpTests'], out, env));
+      results.push(await runTests('warm-up-ipad', pad, ['RelayUITests/WarmUpTests'], out, env));
+
       say('== Acceptance A on two simulators at once (iPhone = line device, iPad = pass device)');
       // The two devices depend on each other, so they are retried together, from fresh data.
       let pair;
@@ -267,23 +259,23 @@ async function main() {
         if (!pair.some((r) => r.infrastructure)) break;
       }
       results.push(...pair);
-      await stopRecording(padVideo);
 
       // One simulator at a time from here: a small CI machine cannot start two UI test runners reliably.
       say('== Onboarding from a clean install (iPhone)');
-      const phoneVideo = has('--no-record') ? null : record(phone, join(out, 'onboarding-iphone.mp4'));
       results.push(await runTests('onboarding-iphone', phone, ['RelayUITests/OnboardingTests'], out, env));
-      await stopRecording(phoneVideo);
       say('== Reconnect, changed order and revocation (iPad)');
       results.push(await runTests('reconnect-ipad', pad, ['RelayUITests/ReconnectTests'], out, env));
       say('== Owner tour (iPad, then iPhone)');
       results.push(await runTests('owner-tour-ipad', pad, ['RelayUITests/OwnerTourTests'], out, env));
       results.push(await runTests('owner-tour-iphone', phone, ['RelayUITests/OwnerTourTests'], out, env));
       say('== Larger text, dark appearance and the accessibility audit (iPhone, then iPad)');
+      appearance(phone, 'dark');
+      appearance(pad, 'dark');
       results.push(await runTests('accessibility-iphone', phone, ['RelayUITests/AccessibilityTests'], out, env));
       results.push(await runTests('accessibility-ipad', pad, ['RelayUITests/AccessibilityTests'], out, env));
+      appearance(phone, 'light');
+      appearance(pad, 'light');
     } finally {
-      await stopRecording(padVideo);
       conductor.close();
       if (!has('--keep-stack')) await down();
     }

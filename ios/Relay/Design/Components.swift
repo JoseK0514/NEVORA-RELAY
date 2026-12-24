@@ -54,17 +54,19 @@ struct StatusBadge: View {
     var symbol: String?
 
     var body: some View {
-        Label {
-            Text(text)
-        } icon: {
+        // A plain stack, not a Label: a Label inside a list row moves the row separator to its text.
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: symbol ?? tone.symbol)
+                .accessibilityHidden(true)
+            // Long statuses wrap at large text sizes instead of being cut off.
+            Text(text)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .font(.subheadline.weight(.semibold))
         .foregroundStyle(tone.textColor)
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
-        .background((tone == .neutral ? Color.secondary : tone.color).opacity(0.14), in: Capsule())
-        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+        .background((tone == .neutral ? Color.secondary : tone.color).opacity(0.14), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
         .accessibilityElement(children: .combine)
     }
 }
@@ -72,14 +74,26 @@ struct StatusBadge: View {
 /// Marks non-production builds and synthetic data wherever staff could mistake them for the real thing.
 struct EnvironmentBadge: View {
     let label: String
+    /// Shows only the environment name ("Development") where a title shares the bar.
+    var compact = false
+
+    private var shown: String {
+        compact ? (label.components(separatedBy: " · ").first ?? label) : label
+    }
 
     var body: some View {
-        Text(label)
+        Text(shown)
             .font(.caption.weight(.semibold))
+            .lineLimit(1)
             .padding(.horizontal, 8)
             .padding(.vertical, 3)
             .background(Color.orange.opacity(0.2), in: Capsule())
             .overlay(Capsule().strokeBorder(Color.orange.opacity(0.6), lineWidth: 1))
+            // A bar cannot grow with the text, so the badge stops growing where it would be cut off
+            // and offers the full label in the large content viewer and to VoiceOver instead.
+            .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            .fixedSize()
+            .accessibilityShowsLargeContentViewer { Text(label) }
             .accessibilityLabel(Text("Environment: \(label)"))
             .accessibilityIdentifier("environment-badge")
     }

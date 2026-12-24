@@ -25,7 +25,7 @@ final class AcceptanceLineDeviceTests: RelayUITestCase {
         let stations = try api.stations()
         let code = try api.pairingCode(label: "Line tablet", mode: "station", stationIds: [try XCTUnwrap(stations["Grill"]), try XCTUnwrap(stations["Assembly"])])
         launch(reset: true)
-        waitFor(element("signin-submit"), "the sign-in screen", timeout: 60)
+        waitForFirstScreen("signin-submit", "the sign-in screen")
         capture("01-welcome")
         pair(code: code)
         waitFor(element("staff-\(Fixtures.grill.name)"), "the staff list on the paired device", timeout: 40)
@@ -37,7 +37,7 @@ final class AcceptanceLineDeviceTests: RelayUITestCase {
         // 1. Held: two burgers ordered, nothing released to the kitchen.
         let orderId = try api.posSendTicket(ticket: ticket, table: "12", items: [["catalogId": "itm_burger", "qty": "2", "hold": "HOLD", "mods": [], "note": "No onions"]])
         waitFor(element("ticket-\(ticket)"), "the held ticket, without refreshing", timeout: 60)
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Held'")).firstMatch.waitForExistence(timeout: 10), "The held ticket should say it is held")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Held'")).firstMatch.waitForExistence(timeout: 10), "The held ticket should say it is held")
         XCTAssertFalse(element("start-\(ticket)-1").exists, "A held ticket cannot be started")
         checkpoint("Held", api: api, beef: Stock("5.000", "0", "5.000"), buns: Stock("10", "0", "10"))
         capture("03-station-held")
@@ -79,7 +79,7 @@ final class AcceptanceLineDeviceTests: RelayUITestCase {
         // The app can be closed and reopened mid-service without losing its place.
         app.terminate()
         launch(reset: false)
-        waitFor(element("ready-\(ticket)-1"), "the same work after reopening the app", timeout: 60)
+        waitFor(element("ready-\(ticket)-1"), "the same work after reopening the app", timeout: 150)
         capture("06-station-after-relaunch")
 
         // 6. Grill finishes both. Assembly is still working, so the order cannot be handed off.
@@ -169,7 +169,7 @@ final class AcceptanceLineDeviceTests: RelayUITestCase {
         scroll(to: usage, "a ticket use in the beef history")
         usage.tap()
         waitFor(app.navigationBars["#\(ticket)"], "the order behind that stock use", timeout: 30)
-        scroll(to: app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Run 2'")).firstMatch, "the second handoff in the order history")
+        scroll(to: app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Run 2'")).firstMatch, "the second handoff in the order history")
         capture("10-owner-order-history")
     }
 }
@@ -190,7 +190,7 @@ final class AcceptancePassDeviceTests: RelayUITestCase {
 
         let code = try api.pairingCode(label: "Pass tablet", mode: "expediter")
         launch(reset: true)
-        waitFor(element("signin-submit"), "the sign-in screen", timeout: 60)
+        waitForFirstScreen("signin-submit", "the sign-in screen")
         pair(code: code)
         unlock(Fixtures.expediter)
         waitFor(element("lock-device"), "the pass board", timeout: 40)
@@ -230,8 +230,14 @@ final class AcceptancePassDeviceTests: RelayUITestCase {
         tap("replacement-\(ticket)", timeout: 40)
         let stepper = waitFor(element("replacement-qty-\(burger)"), "the replacement quantity", timeout: 20)
         XCTAssertTrue(stepper.exists)
-        app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Increment' OR identifier CONTAINS[c] 'Increment'")).firstMatch.tap()
         type("Guest dropped the plate", into: "reason-field")
+        // One burger. The sheet only allows confirming once a quantity and a reason are given,
+        // which is also how the test knows the stepper took the tap.
+        let confirm = element("sheet-confirm")
+        let increment = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Increment' OR identifier CONTAINS[c] 'Increment'")).firstMatch
+        if increment.waitForExistence(timeout: 5) { increment.tap() }
+        if !confirm.isEnabled { stepper.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap() }
+        waitUntil("one replacement burger is selected", timeout: 10) { confirm.isEnabled }
         tap("sheet-confirm")
         waitUntil("the replacement run is waiting on the stations", timeout: 60) { (readiness.value as? String) == "waiting" }
         capture("06-pass-replacement-open")

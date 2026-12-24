@@ -36,7 +36,16 @@ step.
 
 - [ ] UI tests on GitHub macOS simulators: two-simulator Acceptance A, onboarding, owner tour,
       reconnect and revocation, accessibility audit. Written; iterating until they pass.
+      - Run 51635149454: simulators and test runners failed to start (no test verdicts).
+      - Run 51642470237: every test ran and failed at a specific step. Causes found and fixed:
+        app start under load showed "Can't reach the server" with no automatic retry (now
+        retries); iPad tab bar overflowed in portrait (tabs now along the bottom); an
+        identifier on a container replaced the identifiers of the buttons inside it; a dropped
+        first tap; wrong element queries in the tests; the environment badge and long statuses
+        were cut off at large text sizes; dark appearance was not actually applied.
+      - Next run: check the iPad tab bar really is at the bottom, and the accessibility report.
 - [ ] `docs/test-report.md` with commands, exit results and evidence paths.
+- Do not push while an iOS run is in progress: a push cancels it.
 
 ## Not started / outside this build
 

@@ -12,13 +12,13 @@ final class OnboardingTests: RelayUITestCase {
         let cookName = "Casey Cook"
 
         launch(reset: true)
-        waitFor(element("signin-submit"), "the sign-in screen", timeout: 60)
+        waitForFirstScreen("signin-submit", "the sign-in screen")
         let badge = waitFor(element("environment-badge"), "the environment badge")
         XCTAssertTrue(badge.label.contains("Development"), "The app must say it is a development build, saw “\(badge.label)”")
         capture("01-welcome")
 
         // Account and restaurant.
-        tap("go-signup")
+        tap("go-signup", opening: "signup-name")
         type("Olive Owner", into: "signup-name")
         type(ownerEmail, into: "signup-email")
         type(ownerPassword, into: "signup-password")
@@ -28,7 +28,7 @@ final class OnboardingTests: RelayUITestCase {
         capture("02-create-restaurant")
         tap("create-restaurant")
 
-        tap("overview-setup", timeout: 60)
+        tap("overview-setup", timeout: 150)
         waitFor(element("setup-progress"), "the setup checklist", timeout: 30)
         let api = try OwnerAPI(email: ownerEmail, password: ownerPassword)
         XCTAssertEqual(try api.setupNextStep(), "pos_connect")
@@ -126,7 +126,7 @@ final class OnboardingTests: RelayUITestCase {
         confirmDialog("Sign out")
         waitFor(element("signin-submit"), "the sign-in screen after signing out", timeout: 40)
 
-        tap("go-invitation")
+        tap("go-invitation", opening: "invite-code")
         type(invitationCode, into: "invite-code")
         type("casey-cooks-2026", into: "invite-password")
         type("2468", into: "invite-pin")

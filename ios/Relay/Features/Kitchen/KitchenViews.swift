@@ -8,6 +8,7 @@ enum BoardMode {
 struct KitchenShell: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
+    @Environment(\.horizontalSizeClass) private var sizeClass
     let workspace: Workspace
     let mode: BoardMode
 
@@ -30,7 +31,7 @@ struct KitchenShell: View {
                         }
                     }
                     ToolbarItem(placement: .topBarTrailing) {
-                        if let label = model.environmentLabel { EnvironmentBadge(label: label) }
+                        if let label = model.environmentLabel { EnvironmentBadge(label: label, compact: sizeClass == .compact) }
                     }
                 }
         }
@@ -385,11 +386,12 @@ struct ExpediterTicket: View {
             if let reason = order.run?.reason, (order.run?.generation ?? 1) > 1 {
                 Text("Reason: \(reason)").font(.subheadline).foregroundStyle(.secondary)
             }
-            if !order.blockedReasons.isEmpty, order.readiness != "handed_off" {
+            if !reasons.isEmpty, order.readiness != "handed_off" {
                 VStack(alignment: .leading, spacing: 6) {
-                    ForEach(order.blockedReasons, id: \.self) { reason in
+                    ForEach(reasons, id: \.self) { reason in
                         Label(reason, systemImage: reason.hasPrefix("Waiting") ? "hourglass" : "hand.raised.fill")
                             .font(.subheadline.weight(.medium))
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .accessibilityElement(children: .combine)
@@ -450,10 +452,18 @@ struct ExpediterTicket: View {
         return String(localized: "Handed off at \(Format.time(entry.committedAt, timeZone: workspace.timeZone)) by \(who)")
     }
 
+    /// Why the order cannot be handed off yet. A change waiting for a decision has its own card
+    /// below, so its sentence is not repeated here.
+    private var reasons: [String] {
+        let shownBelow = Set(order.changes.map(\.summary))
+        return order.blockedReasons.filter { !shownBelow.contains($0) }
+    }
+
     @ViewBuilder private func changeBlock(_ change: BoardOrder.Change) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Label(change.summary, systemImage: "pencil.circle.fill")
                 .font(.subheadline.weight(.semibold))
+                .fixedSize(horizontal: false, vertical: true)
             if workspace.can("kitchen.resolve") {
                 ViewThatFits(in: .horizontal) {
                     HStack { decisionButtons(change) }
@@ -468,6 +478,8 @@ struct ExpediterTicket: View {
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        // Without this the identifier below would replace the identifiers of the buttons inside.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("change-\(order.displayReference)")
     }
 

@@ -198,7 +198,7 @@ enum Conductor {
         _ = try? HTTP.send("POST", "\(base)/signal/\(name)")
     }
 
-    static func wait(for name: String, timeout: TimeInterval = 300, file: StaticString = #filePath, line: UInt = #line) {
+    static func wait(for name: String, timeout: TimeInterval = 480, file: StaticString = #filePath, line: UInt = #line) {
         guard let base = TestEnvironment.conductor else { return }
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
@@ -239,6 +239,23 @@ class RelayUITestCase: XCTestCase {
         app.launch()
     }
 
+    /// Waits for the first screen after a launch. A simulator that has just started can take
+    /// minutes to bring an app up, so this waits longer than any later step.
+    @discardableResult
+    func waitForFirstScreen(_ identifier: String = "signin-submit", _ what: String = "the sign-in screen", timeout: TimeInterval = 180, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        let target = element(identifier)
+        let retry = element("retry-connection")
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if target.waitForExistence(timeout: 3) { return target }
+            // The app retries on its own; tapping only shortens the wait.
+            if retry.exists, retry.isHittable { retry.tap() }
+        }
+        capture("failure-\(what)")
+        XCTFail("Did not see \(what) within \(Int(timeout)) s", file: file, line: line)
+        return target
+    }
+
     func element(_ identifier: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
@@ -266,6 +283,22 @@ class RelayUITestCase: XCTestCase {
         let target = waitFor(element(identifier), identifier, timeout: timeout, file: file, line: line)
         if !target.isHittable { app.swipeUp() }
         target.tap()
+    }
+
+    /// Taps something that opens another screen and makes sure that screen arrived. A tap sent
+    /// while the simulator is still settling can be dropped, so it is repeated once or twice.
+    func tap(_ identifier: String, opening next: String, timeout: TimeInterval = 30, file: StaticString = #filePath, line: UInt = #line) {
+        let target = waitFor(element(identifier), identifier, timeout: timeout, file: file, line: line)
+        let destination = element(next)
+        for _ in 0..<3 {
+            if destination.exists { return }
+            if target.exists {
+                if !target.isHittable { app.swipeUp() }
+                target.tap()
+            }
+            if destination.waitForExistence(timeout: 12) { return }
+        }
+        waitFor(destination, next, timeout: 5, file: file, line: line)
     }
 
     func type(_ text: String, into identifier: String, timeout: TimeInterval = 30, file: StaticString = #filePath, line: UInt = #line) {
@@ -320,7 +353,7 @@ class RelayUITestCase: XCTestCase {
     }
 
     func pair(code: String) {
-        tap("go-pair")
+        tap("go-pair", opening: "pair-code")
         type(code, into: "pair-code")
         tap("pair-submit")
     }
@@ -376,13 +409,13 @@ class RelayUITestCase: XCTestCase {
         return target
     }
 
-    func openTab(_ name: String) {
+    func openTab(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
         let tabBarButton = app.tabBars.buttons[name]
-        if tabBarButton.waitForExistence(timeout: 5) {
+        if tabBarButton.waitForExistence(timeout: 8) {
             tabBarButton.tap()
         } else {
             let button = app.buttons[name].firstMatch
-            waitFor(button, "the \(name) tab")
+            waitFor(button, "the \(name) tab", file: file, line: line)
             button.tap()
         }
     }
