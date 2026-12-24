@@ -29,5 +29,6 @@
       "displayName": "Gary Grill",
       "role": "kitchen"
     }
-  ]
+  ],
+  "canUnpair": []
 }

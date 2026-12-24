@@ -141,6 +141,7 @@ struct RedeemInvitationView: View {
     @State private var password = ""
     @State private var pin = ""
     @State private var accepted: RedeemResponse?
+    @FocusState private var pinFocused: Bool
 
     private var minimumLength: Int { model.meta?.minimumPasswordLength ?? 10 }
     private var pinValid: Bool { pin.isEmpty || (pin.count >= 4 && pin.count <= 8 && pin.allSatisfy(\.isNumber)) }
@@ -171,9 +172,10 @@ struct RedeemInvitationView: View {
                         .accessibilityIdentifier("invite-password")
                     SecureField("Choose a PIN (4 to 8 digits)", text: $pin)
                         .keyboardType(.numberPad)
+                        .focused($pinFocused)
                         .accessibilityIdentifier("invite-pin")
                 } footer: {
-                    Text("At least \(minimumLength) characters for the password. The PIN unlocks shared kitchen devices as you.")
+                    Text("At least \(minimumLength) characters for the password. The PIN unlocks shared kitchen devices as you: kitchen and pass staff must choose one.")
                 }
                 Section {
                     ActionButton(title: String(localized: "Accept invitation"), pending: runner.isPending("redeem"), disabled: !valid) {
@@ -182,6 +184,8 @@ struct RedeemInvitationView: View {
                                 let response = try await model.redeemInvitation(code: code.trimmingCharacters(in: .whitespaces), password: password, pin: pin.isEmpty ? nil : pin)
                                 if response.token == nil { accepted = response }
                             }
+                            // The role is only known to the server; when it says this role needs a PIN, go straight to it.
+                            if runner.failure?.code == "PIN_REQUIRED" { pinFocused = true }
                         }
                     }
                     .listRowInsets(EdgeInsets())
@@ -237,7 +241,7 @@ struct DeviceUnlockView: View {
     @StateObject private var runner = ActionRunner()
     @State private var selected: DeviceContext.Staff?
     @State private var pin = ""
-    @State private var confirmForget = false
+    @State private var removingPairing = false
     @FocusState private var pinFocused: Bool
 
     var body: some View {
@@ -309,11 +313,12 @@ struct DeviceUnlockView: View {
                     LoadingState()
                 }
                 Section {
-                    Button("Remove pairing from this device", role: .destructive) { confirmForget = true }
+                    Button("Remove pairing from this device…", role: .destructive) { removingPairing = true }
                         .frame(minHeight: 44)
+                        .disabled(model.deviceContext == nil)
                         .accessibilityIdentifier("forget-device")
                 } footer: {
-                    Text("Removing the pairing signs this device out of the restaurant. A manager can pair it again.")
+                    Text("Needs the PIN of an owner or manager. Removing the pairing signs this device out of the restaurant until it is paired again.")
                 }
             }
             .navigationTitle("Locked")
@@ -322,10 +327,8 @@ struct DeviceUnlockView: View {
                     ToolbarItem(placement: .topBarTrailing) { EnvironmentBadge(label: label) }
                 }
             }
-            .confirmationDialog("Remove pairing from this device?", isPresented: $confirmForget, titleVisibility: .visible) {
-                Button("Remove pairing", role: .destructive) { Task { await model.forgetDevice() } }
-                    .accessibilityIdentifier("confirm-forget-device")
-                Button("Cancel", role: .cancel) {}
+            .sheet(isPresented: $removingPairing) {
+                RemovePairingSheet(people: model.deviceContext?.canUnpair ?? [])
             }
             .actionFeedback(runner)
         }
@@ -348,5 +351,67 @@ struct DeviceUnlockView: View {
             try await model.unlock(membershipId: person.membershipId, pin: pin)
         }
         if !ok { pin = "" }
+    }
+}
+
+/// Removing a pairing stops a kitchen screen working until a manager pairs it again, and the
+/// tablet sits where anyone can reach it. So it takes the PIN of someone who manages devices;
+/// the server checks it and removes the device from its own list as well.
+struct RemovePairingSheet: View {
+    @EnvironmentObject private var model: AppModel
+    @StateObject private var runner = ActionRunner()
+    let people: [DeviceContext.Staff]
+    @State private var membershipId = ""
+    @State private var pin = ""
+
+    var body: some View {
+        FormSheet(title: String(localized: "Remove pairing"), confirmTitle: String(localized: "Remove"),
+                  confirmDisabled: membershipId.isEmpty || pin.count < 4, runner: runner, confirm: submit) {
+            if people.isEmpty {
+                Section {
+                    Text("No owner or manager has a PIN yet, so the pairing can’t be removed here. An owner or manager can remove this device from their own phone, under More, then Devices.")
+                        .accessibilityIdentifier("unpair-unavailable")
+                }
+            } else {
+                Section("Who is removing it?") {
+                    ForEach(people) { person in
+                        let chosen = person.membershipId == membershipId
+                        Button {
+                            membershipId = person.membershipId
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(person.displayName).font(.headline).foregroundStyle(.primary)
+                                    Text(Format.role(person.role)).font(.subheadline).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                if chosen {
+                                    Image(systemName: "checkmark").font(.headline).foregroundStyle(Color.accentColor).accessibilityHidden(true)
+                                }
+                            }
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
+                        }
+                        .accessibilityAddTraits(chosen ? .isSelected : [])
+                        .accessibilityIdentifier("unpair-person-\(person.displayName)")
+                    }
+                }
+                Section {
+                    SecureField("PIN", text: $pin)
+                        .keyboardType(.numberPad)
+                        .font(.title2.monospaced())
+                        .accessibilityIdentifier("unpair-pin")
+                } footer: {
+                    Text("This device stops showing tickets straight away. Anyone using it is signed out, and it must be paired again with a new code.")
+                }
+            }
+        }
+        .onAppear { if membershipId.isEmpty, people.count == 1, let only = people.first { membershipId = only.membershipId } }
+    }
+
+    private func submit() async -> Bool {
+        let ok = await runner.run("unpair") { try await model.removePairing(membershipId: membershipId, pin: pin) }
+        if !ok { pin = "" }
+        return ok
     }
 }

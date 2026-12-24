@@ -237,9 +237,16 @@ final class AppModel: ObservableObject {
         leaveSession(message: nil)
     }
 
-    /// Removes the pairing from this device. A manager can also revoke it from the Devices screen.
-    func forgetDevice() async {
-        await endSessionOnServer()
+    /// Removes the pairing from this device's lock screen. The server checks the PIN belongs to
+    /// someone who manages devices and removes the device from its own list, so nothing is left
+    /// showing as paired. A manager can also remove it from the Devices screen.
+    func removePairing(membershipId: String, pin: String) async throws {
+        guard let api else { throw APIError.notConfigured }
+        do {
+            let _: JSONValue = try await api.post("/auth/device/unpair", body: ["membershipId": .string(membershipId), "pin": .string(pin)], credential: .device)
+        } catch let error as APIError where error.code == "DEVICE_REVOKED" || error.code == "DEVICE_NOT_PAIRED" {
+            // A manager already removed this device: the server has nothing left to forget.
+        }
         setDeviceToken(nil)
         deviceContext = nil
         leaveSession(message: nil)

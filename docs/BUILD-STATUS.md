@@ -63,6 +63,27 @@ step.
       only when something needs a look, inventory rows lead with what is available, badges
       only where attention is needed, order detail uses the kitchen's words and moves the POS
       record to the end, identical untouched portions are one row on the pass.
+- [x] Review of cb2b8bd (Codex's seven findings plus a full pass of every screen): report
+      given to José; he approved the priority 1 fixes. Done, not yet run on a simulator:
+      - "Ready" is green again (the clarity pass had made it the same teal as "Start").
+      - A recipe cannot be published until the ingredients and POS modifiers have loaded, and
+        never around a modifier rule it cannot write out (it used to leave such rules out,
+        which blocks tickets). Failed lookups show "Try again".
+      - Only refusals that mean "someone got there first" are titled "This changed on another
+        device"; "email already in use", "code expired" and the like keep a plain heading.
+      - A wrong password or PIN now shows the server's message. It was dropped silently
+        because it shares its status with an ended session (found while fixing the above).
+      - Removing a pairing from the lock screen needs the PIN of someone who manages devices
+        (`POST /auth/device/unpair`, with a server test) and revokes the device on the server,
+        so it no longer stays listed as paired.
+      - Kitchen board: taps are no longer dropped while another action is being sent. Work on
+        different tickets is sent side by side; work on one ticket is sent in tap order, each
+        with the versions the one before left (the server's version rule is unchanged).
+      - Invitation: the form says kitchen and pass staff must choose a PIN. The server already
+        refused them without one (`PIN_REQUIRED`, now covered by a test), so the review's
+        wording "can finish an invitation without a PIN" was wrong.
+      - Not done (priority 2 and 3 of the review, and Codex findings 1, 2, 4 to 7): waiting
+        for José's decision.
 - [ ] `docs/test-report.md`: written; UI results to be completed after the next run.
 - Do not push while an iOS run is in progress: a push cancels it.
 

@@ -114,6 +114,8 @@ struct DeviceContext: Decodable {
     let locationName: String
     let stations: [StationRef]
     let staff: [Staff]
+    /// People whose own PIN may remove this device's pairing from its lock screen.
+    let canUnpair: [Staff]
 }
 
 struct StationRef: Decodable, Identifiable, Hashable {

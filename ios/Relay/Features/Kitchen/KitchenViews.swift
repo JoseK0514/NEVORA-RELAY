@@ -135,8 +135,8 @@ struct BoardScreen: View {
                     ForEach(orders) { order in
                         switch mode {
                         case .station:
-                            StationTicket(order: order, runner: runner) { portion, task, type in
-                                Task { await send(type, order: order, portion: portion, task: task) }
+                            StationTicket(order: order, runner: runner) { _, task, type in
+                                Task { await send(type, order: order, task: task) }
                             }
                         case .expediter:
                             ExpediterTicket(order: order, workspace: workspace, runner: runner,
@@ -168,30 +168,56 @@ struct BoardScreen: View {
         }
     }
 
-    private func send(_ type: String, order: BoardOrder, portion: Portion, task: Portion.Task) async {
-        guard let run = order.run else { return }
-        await runner.run(task.id) {
-            try await model.command(type, [
-                "taskId": .string(task.id),
-                "expectedOrderVersion": .int(order.version),
-                "expectedRunVersion": .int(run.version),
-                "expectedAttemptVersion": .int(portion.version),
-            ])
+    /// Every action on a ticket changes the ticket's versions, and the server refuses an action
+    /// that carries old ones. So taps on one ticket are sent one after another, each reading the
+    /// versions the board holds when its turn comes; taps on different tickets do not wait for
+    /// each other.
+    private func send(_ type: String, order: BoardOrder, task: Portion.Task) async {
+        let orderId = order.id
+        let taskId = task.id
+        await runner.enqueue(lane: orderId, key: taskId) {
+            guard let now = live.board?.orders.first(where: { $0.id == orderId }), let run = now.run,
+                  let portion = now.portions.first(where: { $0.tasks.contains { $0.id == taskId } })
+            else {
+                // The ticket left the board while this waited its turn: nothing to send.
+                await live.refresh()
+                throw CancellationError()
+            }
+            do {
+                try await model.command(type, [
+                    "taskId": .string(taskId),
+                    "expectedOrderVersion": .int(now.version),
+                    "expectedRunVersion": .int(run.version),
+                    "expectedAttemptVersion": .int(portion.version),
+                ])
+            } catch {
+                await live.refresh()
+                throw error
+            }
+            // Whatever the outcome, show what the server now holds before the next action is sent.
+            await live.refresh()
         }
-        // Whatever the outcome, show what the server now holds.
-        await live.refresh()
     }
 
     private func handoff(_ order: BoardOrder) async {
-        guard let run = order.run else { return }
-        await runner.run("handoff-\(order.id)", success: String(localized: "Order \(order.displayReference) handed off")) {
-            try await model.command("kitchen.handoff", [
-                "runId": .string(run.id),
-                "expectedOrderVersion": .int(order.version),
-                "expectedRunVersion": .int(run.version),
-            ])
+        let orderId = order.id
+        await runner.enqueue(lane: orderId, key: "handoff-\(orderId)", success: String(localized: "Order \(order.displayReference) handed off")) {
+            guard let now = live.board?.orders.first(where: { $0.id == orderId }), let run = now.run else {
+                await live.refresh()
+                throw CancellationError()
+            }
+            do {
+                try await model.command("kitchen.handoff", [
+                    "runId": .string(run.id),
+                    "expectedOrderVersion": .int(now.version),
+                    "expectedRunVersion": .int(run.version),
+                ])
+            } catch {
+                await live.refresh()
+                throw error
+            }
+            await live.refresh()
         }
-        await live.refresh()
     }
 }
 
@@ -332,7 +358,7 @@ struct StationTicket: View {
     @ViewBuilder private func taskControls(_ portion: Portion, _ task: Portion.Task) -> some View {
         switch task.state {
         case "queued":
-            ActionButton(title: String(localized: "Start"), symbol: "flame.fill", pending: runner.isPending(task.id), disabled: runner.busy) {
+            ActionButton(title: String(localized: "Start"), symbol: "flame.fill", pending: runner.isPending(task.id)) {
                 act(portion, task, "kitchen.startTask")
             }
             .accessibilityLabel(Text("Start \(portion.itemName), portion \(portion.portionNo)"))
@@ -344,10 +370,9 @@ struct StationTicket: View {
                     .foregroundStyle(Color.statusWarning)
                     .accessibilityIdentifier("cooking-\(order.displayReference)-\(portion.portionNo)")
             }
-            ActionButton(title: String(localized: "Ready"), symbol: "checkmark", pending: runner.isPending(task.id), disabled: runner.busy) {
+            ActionButton(title: String(localized: "Ready"), symbol: "checkmark", fill: .readyFill, pending: runner.isPending(task.id)) {
                 act(portion, task, "kitchen.readyTask")
             }
-            .tint(Color.readyFill)
             .accessibilityLabel(Text("Mark \(portion.itemName), portion \(portion.portionNo) ready"))
             .accessibilityIdentifier("ready-\(order.displayReference)-\(portion.portionNo)")
         case "ready":
@@ -359,7 +384,7 @@ struct StationTicket: View {
                     Button("Not ready") { act(portion, task, "kitchen.recallTask") }
                         .buttonStyle(.bordered)
                         .frame(minHeight: 44)
-                        .disabled(runner.busy)
+                        .disabled(runner.isPending(task.id))
                         .accessibilityLabel(Text("Mark \(portion.itemName), portion \(portion.portionNo) not ready"))
                 }
             }
@@ -554,7 +579,7 @@ struct ExpediterTicket: View {
     @ViewBuilder private var actions: some View {
         if workspace.can("kitchen.handoff"), let run = order.run, run.state == "active" || run.state == "ready" {
             ActionButton(title: String(localized: "Hand off"), symbol: "tray.and.arrow.up.fill", pending: runner.isPending("handoff-\(order.id)"),
-                         disabled: order.readiness != "ready" || runner.busy, action: handoff)
+                         disabled: order.readiness != "ready", action: handoff)
                 .accessibilityHint(order.readiness == "ready" ? Text("Hands the whole order to the guest or server") : Text(order.blockedReasons.first ?? String(localized: "Not ready yet")))
                 .accessibilityIdentifier("handoff-\(order.displayReference)")
         }

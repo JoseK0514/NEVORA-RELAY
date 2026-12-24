@@ -73,6 +73,10 @@ describe('Access, devices and sessions', () => {
     const redeem = (c: string) => s.http('POST', '/api/v1/auth/invitations/redeem', { body: { code: c, password: 'kitchen-staff-password', pin: '4827' } });
 
     const a = await invite('Once Only');
+    // Kitchen staff work only on paired devices, which a PIN unlocks: an invitation is not accepted without one, and stays usable.
+    const noPin = await s.http('POST', '/api/v1/auth/invitations/redeem', { body: { code: a.shownOnce.code, password: 'kitchen-staff-password' } });
+    assert.equal(noPin.status, 422);
+    assert.equal(code(noPin), 'PIN_REQUIRED');
     const first = await redeem(a.shownOnce.code);
     assert.equal(first.status, 200);
     assert.equal(first.body.token ?? null, null, 'kitchen staff get no password session: they work on a paired device');
@@ -159,6 +163,42 @@ describe('Access, devices and sessions', () => {
     // A kitchen role cannot sign in with a password to get a wider session.
     const direct = await s.http('POST', '/api/v1/auth/signin', { body: { email: 'gary@example.test', password: 'kitchen-staff-password' } });
     assert.notEqual(direct.status, 200);
+  });
+
+  it('a pairing is removed from the lock screen only with the PIN of someone who manages devices, and the server forgets the device too', async () => {
+    const fay = await staffOnDevice(
+      s,
+      r,
+      { name: 'Fay Fryer', role: 'kitchen', stationIds: [r.stations.assembly!] },
+      { label: 'Spare tablet', mode: 'station', stationIds: [r.stations.assembly!] },
+    );
+    const ownerPin = '9051';
+    await s.cmd(r.owner, r.locationId, 'access.setPin', { pin: ownerPin });
+    const ctx = await s.http('GET', '/api/v1/auth/device', { device: fay.deviceToken });
+    const owner = ctx.body.canUnpair.find((p: any) => p.role === 'owner');
+    assert.ok(owner, 'the owner is offered');
+    assert.ok(!ctx.body.canUnpair.some((p: any) => p.membershipId === fay.membershipId), 'a cook is not offered');
+    const unpair = (membershipId: string, pin: string, paired = true) =>
+      s.http('POST', '/api/v1/auth/device/unpair', { ...(paired ? { device: fay.deviceToken } : {}), body: { membershipId, pin } });
+
+    // The cook's own correct PIN is not enough, a wrong PIN is refused, and no device key means no device.
+    const byCook = await unpair(fay.membershipId, fay.pin);
+    assert.equal(byCook.status, 403);
+    assert.equal(code(byCook), 'PERMISSION_DENIED');
+    assert.equal(code(await unpair(owner.membershipId, '0000')), 'INVALID_PIN');
+    assert.equal(code(await unpair(owner.membershipId, ownerPin, false)), 'DEVICE_NOT_PAIRED');
+    assert.equal((await s.http('GET', `${L(r)}/board`, fay)).status, 200, 'the tablet still works after the refusals');
+
+    const done = await unpair(owner.membershipId, ownerPin);
+    assert.equal(done.status, 200);
+    assert.equal(done.body.sessionsEnded, 1, 'the cook who was unlocked on it is signed out');
+    assert.equal((await s.http('GET', `${L(r)}/board`, fay)).status, 401);
+    assert.equal(code(await s.http('GET', '/api/v1/auth/device', { device: fay.deviceToken })), 'DEVICE_REVOKED');
+    const listed = (await s.get(r.owner, `${L(r)}/devices`)).devices.find((d: any) => d.id === fay.deviceId);
+    assert.equal(listed.status, 'revoked', 'the Devices list shows it as removed');
+    const audit = (await s.get(r.owner, `${L(r)}/audit`)).events.find((e: any) => e.action === 'access.device.revoked');
+    assert.ok(audit, 'the removal is in the audit log');
+    await s.sql('DELETE FROM auth_throttle');
   });
 
   it('wrong PINs are throttled; lock, idle lock, sign-out and revocation all take effect immediately', async () => {

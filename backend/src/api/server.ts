@@ -190,6 +190,16 @@ export async function buildApi(deps: ApiDeps): Promise<Api> {
         },
         async (req) => auth.unlockDevice(authDeps, deviceToken(req), req.body as any),
       );
+      api.post(
+        '/auth/device/unpair',
+        {
+          schema: {
+            body: Type.Object({ membershipId: Type.String({ format: 'uuid' }), pin: Type.String({ minLength: 4, maxLength: 8 }) }, { additionalProperties: false }),
+            response: responses(),
+          },
+        },
+        async (req) => auth.unpairDevice(authDeps, deviceToken(req), req.body as any),
+      );
       api.get('/session', { schema: { response: responses() } }, async (req) => auth.sessionOverview(authDeps, await session(req)));
       api.post(
         '/businesses',

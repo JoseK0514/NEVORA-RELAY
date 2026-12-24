@@ -143,13 +143,35 @@ final class ContractTests: XCTestCase {
         XCTAssertTrue(reasons.contains { $0.hasPrefix("Waiting for Grill") })
         XCTAssertTrue(reasons.contains { $0.hasPrefix("Waiting for Assembly") })
         XCTAssertTrue(blocked.isConflict)
+        // A blocked handoff is not "changed on another device": nothing moved, work is still open.
+        XCTAssertFalse(blocked.changedElsewhere)
+        XCTAssertEqual(blocked.title, "Can’t hand off yet")
 
         let conflict = try error("error-version-conflict", status: 409)
         XCTAssertEqual(conflict.code, "ATTEMPT_VERSION_CONFLICT")
+        XCTAssertTrue(conflict.changedElsewhere)
+        XCTAssertEqual(conflict.title, "This changed on another device")
+
+        // The same status covers refusals about what was typed; those keep the plain heading.
+        for code in ["EMAIL_IN_USE", "STATION_EXISTS", "INGREDIENT_EXISTS", "PAIRING_CODE_EXPIRED", "INVITATION_EXPIRED", "CONNECTION_EXISTS", "STATION_IN_ROUTING"] {
+            let refusal = APIError.server(status: 409, code: code, message: "", reasons: [], retryAfterSeconds: nil)
+            XCTAssertFalse(refusal.changedElsewhere, code)
+            XCTAssertEqual(refusal.title, "Couldn’t do that", code)
+        }
+        for code in ["ORDER_VERSION_CONFLICT", "RUN_VERSION_CONFLICT", "TASK_ALREADY_STARTED", "ALREADY_HANDED_OFF", "AUTHORITY_EPOCH_MISMATCH"] {
+            XCTAssertTrue(APIError.server(status: 409, code: code, message: "", reasons: [], retryAfterSeconds: nil).changedElsewhere, code)
+        }
+        XCTAssertEqual(APIError.unreachable.title, "Not sent")
 
         XCTAssertEqual(try error("error-permission-denied", status: 403).code, "PERMISSION_DENIED")
         XCTAssertEqual(try error("error-not-found", status: 404).code, "NOT_FOUND")
-        XCTAssertEqual(try error("error-invalid-credentials", status: 401).code, "INVALID_CREDENTIALS")
+        let wrongPassword = try error("error-invalid-credentials", status: 401)
+        XCTAssertEqual(wrongPassword.code, "INVALID_CREDENTIALS")
+        // Same status as an ended session, but it must reach the person who typed it.
+        XCTAssertTrue(wrongPassword.isWrongSecret)
+        XCTAssertEqual(wrongPassword.title, "That didn’t match")
+        XCTAssertTrue(APIError.server(status: 401, code: "INVALID_PIN", message: "", reasons: [], retryAfterSeconds: nil).isWrongSecret)
+        XCTAssertFalse(APIError.server(status: 401, code: "SESSION_EXPIRED", message: "", reasons: [], retryAfterSeconds: nil).isWrongSecret)
     }
 
     func testStreamEventsProveContinuity() throws {

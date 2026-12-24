@@ -50,7 +50,34 @@ enum APIError: Error, Equatable {
     }
 
     var isConflict: Bool { status == 409 }
+
+    /// Refusals that mean the thing acted on moved underneath this device: someone got there first,
+    /// or it was changed elsewhere. Other refusals with the same status ("that email is already in
+    /// use", "this code expired") are about what was entered and must not be described this way.
+    var changedElsewhere: Bool {
+        guard isConflict, let code else { return false }
+        return code.hasSuffix("_VERSION_CONFLICT") || APIError.movedOnCodes.contains(code)
+    }
+
+    private static let movedOnCodes: Set<String> = [
+        "AUTHORITY_EPOCH_MISMATCH", "TASK_ALREADY_STARTED", "ALREADY_HANDED_OFF", "RUN_CLOSED", "ATTEMPT_CLOSED", "ATTEMPT_NOT_CURRENT",
+        "ATTEMPT_NOT_QUEUED", "EXCEPTION_ALREADY_RESOLVED", "COUNT_CLOSED", "COUNT_ALREADY_FINALIZED", "ALREADY_CORRECTED",
+        "ALREADY_RECONCILED", "RECOVERY_CLOSED", "JOB_NOT_FAILED",
+    ]
+
+    /// The heading shown above the server's own explanation.
+    var title: String {
+        if changedElsewhere { return String(localized: "This changed on another device") }
+        if isWrongSecret { return String(localized: "That didn’t match") }
+        if code == "HANDOFF_BLOCKED" { return String(localized: "Can’t hand off yet") }
+        if status == 403 { return String(localized: "Not allowed") }
+        if case .unreachable = self { return String(localized: "Not sent") }
+        return String(localized: "Couldn’t do that")
+    }
     var isSessionEnded: Bool { status == 401 }
+    /// A wrong password or PIN. It shares its status with an ended session, but it is a refusal of
+    /// what was typed: the person must be told, or the field just empties with no explanation.
+    var isWrongSecret: Bool { code == "INVALID_PIN" || code == "INVALID_CREDENTIALS" }
     var isLocked: Bool { status == 423 }
 
     var message: String {

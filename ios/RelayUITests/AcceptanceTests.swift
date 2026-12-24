@@ -155,8 +155,11 @@ final class AcceptanceLineDeviceTests: RelayUITestCase {
 
         // 10. The owner follows the trail in the app: balance → ticket → portion → movement → person.
         lockDevice()
+        // Removing a pairing takes the PIN of someone who manages devices.
         tap("forget-device")
-        confirmDialog("Remove pairing")
+        tap("unpair-person-\(Fixtures.owner.name)")
+        type(Fixtures.owner.pin, into: "unpair-pin")
+        tap("sheet-confirm")
         waitFor(element("signin-submit"), "the sign-in screen after removing the pairing", timeout: 40)
         signIn()
         openTab("Inventory")

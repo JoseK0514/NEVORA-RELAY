@@ -180,21 +180,41 @@ struct RecipeEditorSheet: View {
     @State private var modifiers: [MenuCatalog.Modifier] = []
     @State private var loadError: String?
     @State private var loaded = false
+    /// True once the ingredient list and the POS modifiers are both here. Publishing waits for
+    /// this: a version published without them would leave out rules this screen could not show.
+    @State private var lookupsReady = false
 
     private var valid: Bool {
         guard !name.trimmingCharacters(in: .whitespaces).isEmpty, !components.isEmpty else { return false }
         let componentsValid = components.allSatisfy { !$0.ingredientId.isEmpty && Quantity.parseInput($0.quantity) != nil }
         let rulesValid = rules.values.allSatisfy { rule in
-            !["add", "remove"].contains(rule.effect) || (!rule.ingredientId.isEmpty && Quantity.parseInput(rule.quantity) != nil)
+            !["add", "remove"].contains(rule.effect) || (knows(rule.ingredientId) && Quantity.parseInput(rule.quantity) != nil)
         }
         return componentsValid && rulesValid
     }
 
+    private func knows(_ ingredientId: String) -> Bool { ingredients.contains { $0.id == ingredientId } }
+
     var body: some View {
         FormSheet(title: existing == nil ? String(localized: "New recipe") : String(localized: "New version"),
-                  confirmTitle: String(localized: "Publish"), confirmDisabled: !valid, runner: runner, confirm: submit) {
+                  confirmTitle: String(localized: "Publish"), confirmDisabled: !valid || !lookupsReady, runner: runner, confirm: submit) {
             if let loadError {
-                Section { Banner(text: loadError, tone: .critical) }
+                Section {
+                    Banner(text: loadError, tone: .critical)
+                    Button("Try again") { Task { await loadLookups() } }
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier("recipe-lookups-retry")
+                } footer: {
+                    Text("Publishing is off until the ingredients and modifiers load, so nothing is left out of the new version.")
+                }
+            } else if !lookupsReady {
+                Section {
+                    HStack(spacing: 10) {
+                        ProgressView()
+                        Text("Loading ingredients and modifiers…").foregroundStyle(.secondary)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
             }
             Section {
                 TextField("Recipe name", text: $name).accessibilityIdentifier("recipe-name")
@@ -265,6 +285,11 @@ struct RecipeEditorSheet: View {
                     TextField("Amount", text: binding.quantity).keyboardType(.decimalPad)
                     Text(Quantity.unitLabel(ingredients.first { $0.id == binding.wrappedValue.ingredientId }?.baseUnit ?? "")).foregroundStyle(.secondary)
                 }
+                if lookupsReady, !binding.wrappedValue.ingredientId.isEmpty, !knows(binding.wrappedValue.ingredientId) {
+                    Label("The ingredient this rule used is no longer in Inventory. Choose another one, or change what this modifier does.", systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote)
+                        .foregroundStyle(Color.statusWarning)
+                }
             }
         }
     }
@@ -272,13 +297,24 @@ struct RecipeEditorSheet: View {
     private func prepare() async {
         guard !loaded else { return }
         loaded = true
+        seedDraft()
+        await loadLookups()
+    }
+
+    private func loadLookups() async {
+        loadError = nil
         do {
             let inventory: InventoryList = try await model.get("/inventory")
+            let menu: MenuCatalog = try await model.get("/menu")
             ingredients = inventory.ingredients
-            if let menu: MenuCatalog = try? await model.get("/menu") { modifiers = menu.modifiers }
+            modifiers = menu.modifiers
+            lookupsReady = true
         } catch {
             loadError = error.userMessage
         }
+    }
+
+    private func seedDraft() {
         if let existing {
             name = existing.name
             components = existing.components.map {
@@ -309,7 +345,14 @@ struct RecipeEditorSheet: View {
             case "none":
                 ruleValues.append(["externalModifierId": .string(modifierId), "effect": "none"])
             case "add", "remove":
-                guard let quantity = Quantity.parseInput(rule.quantity), let unit = ingredients.first(where: { $0.id == rule.ingredientId })?.baseUnit else { continue }
+                // Never publish around a rule that cannot be written out: stop and say so.
+                guard let quantity = Quantity.parseInput(rule.quantity), let unit = ingredients.first(where: { $0.id == rule.ingredientId })?.baseUnit else {
+                    runner.failure = ActionRunner.Failure(
+                        title: String(localized: "Not published"),
+                        message: String(localized: "A modifier rule has no ingredient or amount. Check the Modifiers section, then publish again."),
+                        reasons: [])
+                    return false
+                }
                 ruleValues.append([
                     "externalModifierId": .string(modifierId), "effect": "adjust", "ingredientId": .string(rule.ingredientId),
                     "quantity": .string(quantity), "unit": .string(unit), "direction": .string(rule.effect),

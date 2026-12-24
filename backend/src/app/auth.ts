@@ -415,7 +415,15 @@ function usableOnDevice(m: { role: Role; permissions: string[] | null; station_i
 export async function deviceContext(
   deps: AuthDeps,
   deviceToken: string | null,
-): Promise<{ device: DeviceInfo; businessName: string; locationName: string; stations: Array<{ id: string; label: string }>; staff: DeviceStaff[] }> {
+): Promise<{
+  device: DeviceInfo;
+  businessName: string;
+  locationName: string;
+  stations: Array<{ id: string; label: string }>;
+  staff: DeviceStaff[];
+  /** People whose own PIN may remove this device's pairing from its lock screen. */
+  canUnpair: DeviceStaff[];
+}> {
   const device = await deviceFromToken(deps, deviceToken);
   return withTx(
     deps.pool,
@@ -439,10 +447,73 @@ export async function deviceContext(
       const staff = rows.rows
         .filter((r) => usableOnDevice(r, device))
         .map((r) => ({ membershipId: r.membership_id as string, displayName: r.display_name as string, role: r.role as Role }));
-      return { device, businessName: names.business_name, locationName: names.location_name, stations: stations.rows.map((s) => ({ id: s.id, label: s.label })), staff };
+      const canUnpair = rows.rows
+        .filter((r) => managesDevices(r))
+        .map((r) => ({ membershipId: r.membership_id as string, displayName: r.display_name as string, role: r.role as Role }));
+      return {
+        device,
+        businessName: names.business_name,
+        locationName: names.location_name,
+        stations: stations.rows.map((s) => ({ id: s.id, label: s.label })),
+        staff,
+        canUnpair,
+      };
     },
     { readOnly: true },
   );
+}
+
+/** The permission that lets someone remove a device from the Devices screen, judged on their own grant. */
+function managesDevices(m: { role: Role; permissions: string[] | null }): boolean {
+  return m.role === 'owner' || (m.permissions ?? []).includes('devices.manage');
+}
+
+/**
+ * Removes this device's pairing from its own lock screen. A paired tablet sits where anyone can
+ * reach it, so this takes the PIN of someone who may manage devices, and it revokes the device
+ * on the server too: the Devices list never shows a tablet that has already forgotten its key.
+ */
+export async function unpairDevice(deps: AuthDeps, deviceToken: string | null, input: { membershipId: string; pin: string }): Promise<{ deviceId: string; sessionsEnded: number }> {
+  const device = await deviceFromToken(deps, deviceToken);
+  const key = `unpair:${device.id}:${input.membershipId}`;
+  await throttleCheck(deps.pool, key);
+  const scope = { businessId: device.businessId, locationId: device.locationId };
+  const m = await withTx(
+    deps.pool,
+    scope,
+    (tx) =>
+      tx.maybeOne(
+        `SELECT m.id, m.user_id, m.pin_hash, m.role, g.permissions, u.display_name FROM memberships m JOIN users u ON u.id = m.user_id
+         LEFT JOIN location_grants g ON g.membership_id = m.id AND g.location_id = $2 AND g.revoked_at IS NULL AND (g.expires_at IS NULL OR g.expires_at > now())
+         WHERE m.id = $1 AND m.status = 'active' AND u.status = 'active' AND (m.role = 'owner' OR g.id IS NOT NULL)`,
+        [input.membershipId, device.locationId],
+      ),
+    { readOnly: true },
+  );
+  const ok = await verifySecret(input.pin, m?.pin_hash ?? null);
+  if (!m || !ok) {
+    await throttleFail(deps.pool, key);
+    throw unauthorized('INVALID_PIN', 'That PIN is not right.');
+  }
+  await throttleClear(deps.pool, key);
+  if (!managesDevices(m as never)) throw forbidden('PERMISSION_DENIED', 'Only someone who manages devices can remove this pairing. Ask an owner or manager.');
+  return withTx(deps.pool, scope, async (tx) => {
+    await tx.query(`UPDATE devices SET status = 'revoked', revoked_at = coalesce(revoked_at, now()) WHERE id = $1`, [device.id]);
+    const ended = await tx.query(`UPDATE sessions SET revoked_at = now(), revoked_reason = 'device_revoked' WHERE device_id = $1 AND revoked_at IS NULL RETURNING id`, [device.id]);
+    await tx.query(
+      `INSERT INTO audit_events (business_id, location_id, actor_user_id, actor_device_id, actor_label, action, object_type, object_id, detail)
+       VALUES ($1,$2,$3,$4::uuid,$5,'access.device.revoked','device',$4::text,$6)`,
+      [
+        device.businessId,
+        device.locationId,
+        m.user_id,
+        device.id,
+        m.display_name,
+        JSON.stringify({ label: device.label, sessionsEnded: ended.rowCount, from: 'device_lock_screen' }),
+      ],
+    );
+    return { deviceId: device.id, sessionsEnded: ended.rowCount ?? 0 };
+  });
 }
 
 export async function unlockDevice(deps: AuthDeps, deviceToken: string | null, input: { membershipId: string; pin: string }): Promise<{ token: string; expiresAt: string }> {

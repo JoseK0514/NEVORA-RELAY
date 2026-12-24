@@ -72,18 +72,18 @@
           },
           "components": [
             {
-              "total": "1.000000",
-              "baseUnit": "each",
-              "qtyPerUnit": "1.000000",
-              "ingredientId": "00000000-0000-4000-8000-000000000036",
-              "ingredientName": "Burger buns"
-            },
-            {
               "total": "0.150000",
               "baseUnit": "kg",
               "qtyPerUnit": "0.150000",
               "ingredientId": "00000000-0000-4000-8000-000000000032",
               "ingredientName": "Ground beef"
+            },
+            {
+              "total": "1.000000",
+              "baseUnit": "each",
+              "qtyPerUnit": "1.000000",
+              "ingredientId": "00000000-0000-4000-8000-000000000036",
+              "ingredientName": "Burger buns"
             }
           ],
           "coverage": "complete",

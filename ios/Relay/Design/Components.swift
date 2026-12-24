@@ -225,29 +225,58 @@ struct LoadedContent<Value, Content: View>: View {
     }
 }
 
-/// Runs one action at a time for a screen: tracks what is pending and what failed.
+/// Runs a screen's actions: tracks what is pending and what failed.
+///
+/// Forms use `run`, one action at a time. A kitchen board uses `enqueue`: every tap is kept, work
+/// on different tickets is sent side by side, and work on the same ticket is sent in the order it
+/// was tapped, so each action carries the versions the one before it left behind.
 @MainActor
 final class ActionRunner: ObservableObject {
-    @Published private(set) var pending: String?
+    @Published private(set) var pending: Set<String> = []
     @Published var failure: Failure?
     @Published var successMessage: String?
+    private var lanes: [String: Task<Bool, Never>] = [:]
 
     struct Failure: Identifiable {
         let id = UUID()
         let title: String
         let message: String
         let reasons: [String]
+        /// The server's own code for the refusal, when there is one.
+        var code: String?
     }
 
-    func isPending(_ key: String) -> Bool { pending == key }
-    var busy: Bool { pending != nil }
+    func isPending(_ key: String) -> Bool { pending.contains(key) }
+    var busy: Bool { !pending.isEmpty }
 
     /// Returns true when the action was committed by the server.
     @discardableResult
     func run(_ key: String, success: String? = nil, _ operation: () async throws -> Void) async -> Bool {
-        guard pending == nil else { return false }
-        pending = key
-        defer { pending = nil }
+        guard pending.isEmpty else { return false }
+        pending.insert(key)
+        defer { pending.remove(key) }
+        return await perform(success: success, operation)
+    }
+
+    /// Queues an action behind any earlier action in the same lane (one lane per ticket). The
+    /// button shows as sending from the tap until the server answers, so no tap is lost.
+    @discardableResult
+    func enqueue(lane: String, key: String, success: String? = nil, _ operation: @escaping @MainActor () async throws -> Void) async -> Bool {
+        guard !pending.contains(key) else { return false }
+        pending.insert(key)
+        let earlier = lanes[lane]
+        let task = Task { @MainActor () -> Bool in
+            _ = await earlier?.value
+            defer { pending.remove(key) }
+            return await perform(success: success, operation)
+        }
+        lanes[lane] = task
+        let committed = await task.value
+        if lanes[lane] == task { lanes[lane] = nil }
+        return committed
+    }
+
+    private func perform(success: String?, _ operation: () async throws -> Void) async -> Bool {
         do {
             try await operation()
             if let success { successMessage = success }
@@ -255,20 +284,12 @@ final class ActionRunner: ObservableObject {
         } catch is CancellationError {
             return false
         } catch let error as APIError {
-            if error.isSessionEnded || error.isLocked { return false }
-            let title: String
-            if error.isConflict {
-                title = String(localized: "This changed on another device")
-            } else if error.status == 403 {
-                title = String(localized: "Not allowed")
-            } else if case .unreachable = error {
-                title = String(localized: "Not sent")
-            } else {
-                title = String(localized: "Couldn’t do that")
-            }
+            // An ended or locked session is announced by the screen the app moves to; a wrong
+            // password or PIN has the same status but must be shown here.
+            if (error.isSessionEnded && !error.isWrongSecret) || error.isLocked { return false }
             let reasons: [String]
             if case let .server(_, _, _, serverReasons, _) = error { reasons = serverReasons } else { reasons = [] }
-            failure = Failure(title: title, message: error.message, reasons: reasons)
+            failure = Failure(title: error.title, message: error.message, reasons: reasons, code: error.code)
             return false
         } catch {
             failure = Failure(title: String(localized: "Couldn’t do that"), message: error.userMessage, reasons: [])
@@ -319,6 +340,8 @@ struct ActionButton: View {
     var symbol: String?
     var role: ButtonRole?
     var prominent = true
+    /// The fill of a prominent button. "Ready" is green so it never reads as another "Start".
+    var fill = Color.actionFill
     var pending = false
     var disabled = false
     let action: () -> Void
@@ -326,7 +349,7 @@ struct ActionButton: View {
     var body: some View {
         Group {
             if prominent {
-                button.buttonStyle(.borderedProminent).tint(role == .destructive ? nil : Color.actionFill)
+                button.buttonStyle(.borderedProminent).tint(role == .destructive ? nil : fill)
             } else {
                 button.buttonStyle(.bordered)
             }

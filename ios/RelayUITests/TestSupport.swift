@@ -5,6 +5,7 @@ import XCTest
 enum Fixtures {
     static let ownerEmail = "owner@harbor.example.test"
     static let password = "relay-demo-2026"
+    static let owner = (name: "Olivia Owner", pin: "9051")
     static let grill = (name: "Gary Grill", pin: "4827")
     static let assembly = (name: "Ana Assembly", pin: "5913")
     static let expediter = (name: "Eli Expediter", pin: "7306")
