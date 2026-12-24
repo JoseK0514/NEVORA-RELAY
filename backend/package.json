@@ -1,0 +1,31 @@
+{
+  "name": "relay-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18.0" },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "biome check src test scripts",
+    "format": "biome check --write src test scripts",
+    "test": "node --test --test-concurrency=1 'test/**/*.test.ts'",
+    "api": "node src/api/main.ts",
+    "worker": "node src/worker/main.ts",
+    "simpos": "node src/simulator/main.ts",
+    "migrate": "node scripts/migrate.ts",
+    "seed": "node scripts/seed.ts",
+    "openapi": "node scripts/openapi.ts"
+  },
+  "dependencies": {
+    "@fastify/swagger": "9.10.0",
+    "@sinclair/typebox": "0.34.52",
+    "fastify": "5.12.10",
+    "pg": "8.23.1"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@types/node": "22.20.8",
+    "@types/pg": "8.23.1",
+    "typescript": "5.9.3"
+  }
+}

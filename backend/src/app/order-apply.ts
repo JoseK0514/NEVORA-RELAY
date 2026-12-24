@@ -1,0 +1,420 @@
+// Apply one canonical POS order revision to the commercial projection and derive kitchen work.
+// Runs inside a location transaction. Idempotent by (connection, external order, revision):
+// webhook redelivery, out-of-order delivery and reconciliation rediscovery create nothing new.
+import { createHash } from 'node:crypto';
+import type { CanonicalLine, CanonicalOrderSnapshot } from '../contracts/provider.ts';
+import { formatQty, fromDb, type Micro, parseQty } from '../domain/decimal.ts';
+import { openException, resolveExceptionByKey } from './exceptions.ts';
+import { cancelAttempt, createPortion, type LineRow, openRun, portionsFor, prepSignature, recomputeRun, refreezeQueuedAttempt, touchOrder } from './kitchen.ts';
+import type { LocationCtx } from './location-tx.ts';
+
+export interface ApplyResult {
+  status: 'APPLIED' | 'DUPLICATE' | 'STALE' | 'AMBIGUOUS';
+  orderId: string;
+  revisionNo: number;
+  kitchenChanged: boolean;
+}
+
+type Source = 'webhook' | 'reconciliation' | 'reprocess';
+
+function hashOf(v: unknown): string {
+  return createHash('sha256').update(JSON.stringify(v)).digest('hex');
+}
+
+function targetOf(l: { quantity: string; releasedQuantity: string; canceled: boolean }, orderCanceled: boolean): Micro {
+  if (orderCanceled || l.canceled) return 0n;
+  const q = parseQty(l.quantity);
+  const r = parseQty(l.releasedQuantity);
+  return r < q ? r : q;
+}
+
+function modifierText(mods: Array<{ name: string; quantity: string }>): string {
+  if (mods.length === 0) return 'no modifiers';
+  return mods.map((m) => (fromDb(m.quantity) === 1_000_000n ? m.name : `${m.name} ×${Number(m.quantity)}`)).join(', ');
+}
+
+async function supersedeChanges(ctx: LocationCtx, ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  await ctx.tx.query(`UPDATE order_changes SET status = 'superseded', closed_at = now() WHERE id = ANY($1::uuid[]) AND status = 'open'`, [ids]);
+}
+
+/** A later conflicting revision invalidates an earlier retain decision for the same attempt. */
+async function invalidateRetain(ctx: LocationCtx, attemptId: string, kinds: string[]): Promise<void> {
+  await ctx.tx.query(
+    `UPDATE order_change_decisions d SET status = 'superseded'
+     FROM order_changes c WHERE c.id = d.change_id AND d.affected_attempt_id = $1 AND d.decision = 'retain' AND d.status = 'applied' AND c.kind = ANY($2::text[])`,
+    [attemptId, kinds],
+  );
+}
+
+async function openChange(
+  ctx: LocationCtx,
+  c: {
+    orderId: string;
+    runId: string | null;
+    attemptId: string | null;
+    lineId: string | null;
+    revisionId: string;
+    revisionNo: number;
+    kind: string;
+    summary: string;
+    detail?: Record<string, unknown>;
+  },
+): Promise<void> {
+  await ctx.tx.query(
+    `INSERT INTO order_changes (business_id, location_id, order_id, run_id, attempt_id, order_line_id, source_revision_id, source_revision_no, kind, summary, detail)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+    [ctx.businessId, ctx.locationId, c.orderId, c.runId, c.attemptId, c.lineId, c.revisionId, c.revisionNo, c.kind, c.summary, JSON.stringify(c.detail ?? {})],
+  );
+}
+
+export async function applyOrderRevision(ctx: LocationCtx, connectionId: string, snap: CanonicalOrderSnapshot, source: Source): Promise<ApplyResult> {
+  const tx = ctx.tx;
+  const loc = await tx.one('SELECT timezone, service_day_cutoff FROM locations WHERE id = $1', [ctx.locationId]);
+  let order = await tx.maybeOne('SELECT * FROM commercial_orders WHERE connection_id = $1 AND external_order_id = $2 FOR UPDATE', [connectionId, snap.externalOrderId]);
+  const contentHash = hashOf({ ...snap, updatedAt: null, warnings: null });
+
+  if (order) {
+    if (snap.revision < order.current_revision_no) return { status: 'STALE', orderId: order.id, revisionNo: order.current_revision_no, kitchenChanged: false };
+    if (snap.revision === order.current_revision_no && source !== 'reprocess') {
+      const cur = await tx.one('SELECT snapshot_hash FROM order_revisions WHERE id = $1', [order.current_revision_id]);
+      if (cur.snapshot_hash === contentHash) return { status: 'DUPLICATE', orderId: order.id, revisionNo: order.current_revision_no, kitchenChanged: false };
+      // Same revision number with different content: never guess which one is right.
+      await openException(ctx, {
+        type: 'AMBIGUOUS_REVISION',
+        dedupeKey: `ambiguous-revision:${order.id}:${snap.revision}`,
+        orderId: order.id,
+        summary: `Order ${order.display_reference} arrived twice as revision ${snap.revision} with different content. Reconcile with the POS before acting on it.`,
+        detail: { revision: snap.revision },
+      });
+      return { status: 'AMBIGUOUS', orderId: order.id, revisionNo: order.current_revision_no, kitchenChanged: false };
+    }
+  } else {
+    order = await tx.one(
+      `INSERT INTO commercial_orders (business_id, location_id, connection_id, external_order_id, display_reference, service_type, placed_at, service_day)
+       VALUES ($1,$2,$3,$4,$5,$6,$7, (($7::timestamptz AT TIME ZONE $8) - $9::time::interval)::date) RETURNING *`,
+      [ctx.businessId, ctx.locationId, connectionId, snap.externalOrderId, snap.displayReference, snap.serviceType, snap.placedAt, loc.timezone, loc.service_day_cutoff],
+    );
+  }
+  const orderId: string = order.id;
+
+  let revisionId: string = order.current_revision_id;
+  if (source !== 'reprocess' || !revisionId) {
+    const rev = await tx.one<{ id: string }>(
+      `INSERT INTO order_revisions (business_id, location_id, order_id, provider_revision, snapshot_hash, normalized_snapshot, source)
+       VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+      [ctx.businessId, ctx.locationId, orderId, snap.revision, contentHash, JSON.stringify(snap), source],
+    );
+    revisionId = rev.id;
+  }
+
+  // Commercial projection. A missing field keeps the stored value; an explicit null clears it.
+  await tx.query(
+    `UPDATE commercial_orders SET display_reference = $2, service_type = $3,
+       table_ref = CASE WHEN $4 THEN $5 ELSE table_ref END,
+       pickup_ref = CASE WHEN $6 THEN $7 ELSE pickup_ref END,
+       commercial_state = $8, payment_state = $9, current_revision_id = $10, current_revision_no = $11, updated_at = now()
+     WHERE id = $1`,
+    [
+      orderId,
+      snap.displayReference,
+      snap.serviceType,
+      'tableRef' in snap,
+      snap.tableRef ?? null,
+      'pickupRef' in snap,
+      snap.pickupRef ?? null,
+      snap.commercialState,
+      snap.paymentState,
+      revisionId,
+      snap.revision,
+    ],
+  );
+
+  const orderCanceled = snap.commercialState === 'canceled';
+  const existing = new Map<string, any>((await tx.query('SELECT * FROM order_lines WHERE order_id = $1 FOR UPDATE', [orderId])).rows.map((r) => [r.external_line_id, r]));
+  const conn = await tx.one('SELECT id FROM pos_connections WHERE id = $1', [connectionId]);
+  const work: Array<{ line: LineRow & { blocked: boolean; quantityKind: string }; target: Micro; oldTarget: Micro; snapLine: CanonicalLine }> = [];
+  const seen = new Set<string>();
+  const lines: CanonicalLine[] = [...snap.lines];
+  // A line the provider no longer lists is treated as removed, visibly, rather than left running.
+  for (const [extId, row] of existing) {
+    if (!snap.lines.some((l) => l.externalLineId === extId)) {
+      lines.push({
+        externalLineId: extId,
+        externalItemId: row.external_item_id,
+        externalVariationId: row.external_variation_id,
+        name: row.name,
+        quantity: row.ordered_qty,
+        releasedQuantity: '0',
+        hold: 'none',
+        canceled: true,
+        modifiers: row.modifiers,
+        note: row.note,
+      });
+    }
+  }
+  const material: Array<[string, string, string]> = [];
+  for (const l of lines) {
+    if (seen.has(l.externalLineId)) continue;
+    seen.add(l.externalLineId);
+    const prior = existing.get(l.externalLineId);
+    const item = await tx.maybeOne('SELECT id, quantity_kind, station_ids FROM menu_items WHERE connection_id = $1 AND external_item_id = $2 AND external_variation_id = $3', [
+      conn.id,
+      l.externalItemId,
+      l.externalVariationId ?? '',
+    ]);
+    const note = 'note' in l ? (l.note ?? null) : (prior?.note ?? null);
+    const quantityKind: string = item?.quantity_kind ?? 'count';
+    const target = targetOf(l, orderCanceled);
+    // Count items in whole units become unit portions; their signature ignores quantity.
+    const unitPortions = quantityKind === 'count' && target % 1_000_000n === 0n;
+    const signature = prepSignature({
+      externalItemId: l.externalItemId,
+      externalVariationId: l.externalVariationId ?? '',
+      modifiers: l.modifiers,
+      note,
+      weighedQty: unitPortions || target === 0n ? null : formatQty(target),
+    });
+    const row = await tx.one(
+      `INSERT INTO order_lines (business_id, location_id, order_id, external_line_id, external_item_id, external_variation_id, menu_item_id, name,
+         ordered_qty, released_qty, hold_state, scheduled_for, canceled, modifiers, note, prep_signature, source_revision_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+       ON CONFLICT (order_id, external_line_id) DO UPDATE SET menu_item_id = EXCLUDED.menu_item_id, name = EXCLUDED.name, ordered_qty = EXCLUDED.ordered_qty,
+         released_qty = EXCLUDED.released_qty, hold_state = EXCLUDED.hold_state, scheduled_for = EXCLUDED.scheduled_for, canceled = EXCLUDED.canceled,
+         modifiers = EXCLUDED.modifiers, note = EXCLUDED.note, prep_signature = EXCLUDED.prep_signature, source_revision_id = EXCLUDED.source_revision_id, updated_at = now()
+       RETURNING *`,
+      [
+        ctx.businessId,
+        ctx.locationId,
+        orderId,
+        l.externalLineId,
+        l.externalItemId,
+        l.externalVariationId ?? '',
+        item?.id ?? null,
+        l.name,
+        l.quantity,
+        formatQty(target),
+        l.hold,
+        l.scheduledFor ?? null,
+        l.canceled || orderCanceled,
+        JSON.stringify(l.modifiers),
+        note,
+        signature,
+        revisionId,
+      ],
+    );
+    const blocked = !item || (item.station_ids as string[]).length === 0;
+    material.push([l.externalLineId, formatQty(target), signature]);
+    work.push({ line: { ...row, blocked, quantityKind }, target, oldTarget: prior ? fromDb(prior.released_qty) : 0n, snapLine: l });
+  }
+  material.sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  const materialHash = hashOf(material);
+  const materialChanged = materialHash !== order.material_hash;
+  await tx.query('UPDATE commercial_orders SET material_hash = $2 WHERE id = $1', [orderId, materialHash]);
+  await tx.query(`UPDATE pos_connections SET last_applied_at = now() WHERE id = $1`, [connectionId]);
+  touchOrder(ctx, orderId, { bump: true });
+  ctx.audit('order.revision.applied', 'order', orderId, { revision: snap.revision, source, externalOrderId: snap.externalOrderId });
+
+  // A payment, refund or other non-material revision never prepares, unprepares or restores stock.
+  if (!materialChanged && source !== 'reprocess') return { status: 'APPLIED', orderId, revisionNo: snap.revision, kitchenChanged: false };
+
+  const runs = (await tx.query('SELECT id, state, generation FROM fulfillment_runs WHERE order_id = $1 ORDER BY generation', [orderId])).rows;
+  let openRunId: string | null = runs.find((r) => r.state === 'active' || r.state === 'ready')?.id ?? null;
+  const handedOff = runs.some((r) => r.state === 'handed_off');
+
+  if (!openRunId && handedOff) {
+    if (materialChanged) {
+      // The completed run is immutable. A late edit becomes a visible exception, never a rewind.
+      const prev = await tx.query(`SELECT id FROM order_changes WHERE order_id = $1 AND status = 'open' AND kind = 'late_change_after_handoff'`, [orderId]);
+      await supersedeChanges(
+        ctx,
+        prev.rows.map((r) => r.id),
+      );
+      const summary = `Order ${snap.displayReference} changed in the POS after handoff. Review it: dismiss, or open a replacement run.`;
+      await openChange(ctx, { orderId, runId: null, attemptId: null, lineId: null, revisionId, revisionNo: snap.revision, kind: 'late_change_after_handoff', summary });
+      await openException(ctx, {
+        type: 'LATE_CHANGE_AFTER_HANDOFF',
+        dedupeKey: `late-change:${orderId}`,
+        orderId,
+        summary,
+        assignedRole: 'expediter',
+        detail: { revision: snap.revision },
+      });
+    }
+    return { status: 'APPLIED', orderId, revisionNo: snap.revision, kitchenChanged: materialChanged };
+  }
+
+  const ensureRun = async (): Promise<string> => {
+    if (!openRunId) openRunId = await openRun(ctx, orderId, 'original', null);
+    return openRunId;
+  };
+
+  for (const w of work) {
+    const { line, target } = w;
+    const unroutedKey = `unrouted:${line.id}`;
+    if (line.blocked) {
+      if (target > 0n) {
+        await tx.query(`UPDATE order_lines SET blocked_reason = 'unrouted' WHERE id = $1`, [line.id]);
+        await openException(ctx, {
+          type: 'UNROUTED_ITEM',
+          dedupeKey: unroutedKey,
+          orderId,
+          sourceType: 'order_line',
+          sourceId: line.id,
+          assignedRole: 'expediter',
+          summary: `${line.name} on order ${snap.displayReference} is not mapped to a station, so no ticket was created. Map it, then reprocess the order.`,
+          detail: { externalItemId: line.external_item_id },
+        });
+      }
+    } else {
+      await tx.query('UPDATE order_lines SET blocked_reason = NULL WHERE id = $1 AND blocked_reason IS NOT NULL', [line.id]);
+      await resolveExceptionByKey(ctx, unroutedKey, 'fixed', 'Item is now routed.');
+    }
+
+    const portions = openRunId
+      ? (
+          await tx.query(
+            `SELECT a.id, a.state, a.qty, a.prep_signature, a.accepted_signature, a.qty_exempt, a.work_unit_id, a.order_id, a.coverage, w.portion_no
+             FROM fulfillment_requirements q JOIN preparation_attempts a ON a.id = q.current_attempt_id JOIN work_units w ON w.id = q.work_unit_id
+             WHERE q.run_id = $1 AND q.status = 'required' AND w.order_line_id = $2 ORDER BY w.portion_no`,
+            [openRunId, line.id],
+          )
+        ).rows
+      : [];
+    const openChanges = openRunId
+      ? (await tx.query(`SELECT id, attempt_id, kind FROM order_changes WHERE order_id = $1 AND order_line_id = $2 AND status = 'open' ORDER BY created_at`, [orderId, line.id]))
+          .rows
+      : [];
+
+    // A new target quantity invalidates earlier "keep it" decisions for this line.
+    if (w.oldTarget !== target) {
+      for (const p of portions.filter((x) => x.qty_exempt)) {
+        await tx.query('UPDATE preparation_attempts SET qty_exempt = false, version = version + 1 WHERE id = $1', [p.id]);
+        await invalidateRetain(ctx, p.id, ['quantity_reduced', 'line_canceled']);
+        p.qty_exempt = false;
+      }
+    }
+
+    // 1. Preparation content (item, modifiers, note; quantity too for weighed lines).
+    for (const p of portions) {
+      const accepted = p.accepted_signature ?? p.prep_signature;
+      const modChange = openChanges.find((c) => c.attempt_id === p.id && c.kind === 'modifier_changed');
+      const reprocessStale = source === 'reprocess' && p.state === 'queued' && p.coverage !== 'complete';
+      if (target === 0n) continue;
+      if (accepted === line.prep_signature && !reprocessStale) {
+        if (modChange) await supersedeChanges(ctx, [modChange.id]); // the change was reverted in the POS
+        continue;
+      }
+      if (p.state === 'queued') {
+        // Before preparation: replace the frozen snapshot and reservations atomically.
+        const qty = line.quantityKind === 'count' && fromDb(p.qty) === 1_000_000n ? 1_000_000n : target;
+        await refreezeQueuedAttempt(ctx, p, line, qty, snap.revision);
+      } else if (accepted !== line.prep_signature) {
+        // After preparation began: keep the consumption, require an authorized decision.
+        if (modChange) await supersedeChanges(ctx, [modChange.id]);
+        if (p.accepted_signature) {
+          await tx.query('UPDATE preparation_attempts SET accepted_signature = NULL, version = version + 1 WHERE id = $1', [p.id]);
+          await invalidateRetain(ctx, p.id, ['modifier_changed']);
+        }
+        await openChange(ctx, {
+          orderId,
+          runId: openRunId,
+          attemptId: p.id,
+          lineId: line.id,
+          revisionId,
+          revisionNo: snap.revision,
+          kind: 'modifier_changed',
+          summary: `${line.name} changed after cooking started: now ${modifierText(line.modifiers)}${line.note ? ` · “${line.note}”` : ''}. Review before handoff.`,
+          detail: { modifiers: line.modifiers, note: line.note },
+        });
+      }
+    }
+
+    // 2. Quantity.
+    const counted = portions.filter((p) => !p.qty_exempt);
+    const activeQty = counted.reduce((s, p) => s + fromDb(p.qty), 0n);
+    const qtyFlags = openChanges.filter((c) => c.kind === 'quantity_reduced' || c.kind === 'line_canceled');
+    const isUnit = line.quantityKind === 'count' && counted.every((p) => fromDb(p.qty) === 1_000_000n);
+    if (target > activeQty && (isUnit || counted.length === 0)) {
+      // Added released quantity creates only the delta.
+      await supersedeChanges(
+        ctx,
+        qtyFlags.map((c) => c.id),
+      );
+      if (!line.blocked) {
+        const runId = await ensureRun();
+        for (const q of portionsFor(target - activeQty, line.quantityKind)) await createPortion(ctx, { orderId, runId, line, qty: q, revisionNo: snap.revision });
+      }
+    } else if (target < activeQty && (isUnit || target === 0n)) {
+      let need = activeQty - target;
+      // Reductions remove unstarted demand first and release only that reservation.
+      for (const p of counted.filter((x) => x.state === 'queued').reverse()) {
+        if (need <= 0n) break;
+        await cancelAttempt(ctx, p, { reason: target === 0n ? 'Removed in the POS before cooking started.' : 'Quantity reduced in the POS before cooking started.' });
+        need -= fromDb(p.qty);
+      }
+      // Whatever remains was already started: flag it for an authorized keep-or-cancel decision.
+      const started = [...counted.filter((x) => x.state === 'preparing').reverse(), ...counted.filter((x) => x.state === 'ready').reverse()];
+      const flagged = new Set(qtyFlags.map((c) => c.attempt_id));
+      const keep: string[] = [];
+      for (const p of started.filter((x) => flagged.has(x.id))) {
+        if (need <= 0n) break;
+        keep.push(p.id);
+        need -= fromDb(p.qty);
+      }
+      await supersedeChanges(
+        ctx,
+        qtyFlags.filter((c) => !keep.includes(c.attempt_id)).map((c) => c.id),
+      );
+      for (const p of started.filter((x) => !flagged.has(x.id))) {
+        if (need <= 0n) break;
+        await openChange(ctx, {
+          orderId,
+          runId: openRunId,
+          attemptId: p.id,
+          lineId: line.id,
+          revisionId,
+          revisionNo: snap.revision,
+          kind: target === 0n ? 'line_canceled' : 'quantity_reduced',
+          summary:
+            target === 0n
+              ? `${line.name} was canceled in the POS after cooking started. Keep it for handoff or cancel it with a disposition.`
+              : `${line.name} quantity was reduced in the POS after cooking started. Keep the extra portion or cancel it with a disposition.`,
+        });
+        need -= fromDb(p.qty);
+      }
+    } else if (target >= activeQty) {
+      await supersedeChanges(
+        ctx,
+        qtyFlags.map((c) => c.id),
+      );
+    }
+  }
+
+  if (source === 'reprocess') {
+    // Portions that started before the mapping was fixed keep their original, incomplete estimate.
+    const stale = await tx.query(
+      `SELECT DISTINCT w.order_line_id, l.name FROM preparation_attempts a JOIN work_units w ON w.id = a.work_unit_id JOIN order_lines l ON l.id = w.order_line_id
+       WHERE a.order_id = $1 AND a.coverage <> 'complete' AND a.state IN ('preparing', 'ready')`,
+      [orderId],
+    );
+    for (const s of stale.rows) {
+      await openException(ctx, {
+        type: 'INCOMPLETE_STOCK_ESTIMATE',
+        dedupeKey: `coverage:${s.order_line_id}`,
+        orderId,
+        sourceType: 'order_line',
+        sourceId: s.order_line_id,
+        summary: `${s.name} started cooking before its recipe mapping was fixed. Its stock estimate is incomplete; correct it with a count.`,
+      });
+    }
+  }
+
+  if (openRunId) {
+    await recomputeRun(ctx, openRunId);
+  } else {
+    const waiting = work.some((w) => !w.snapLine.canceled && !orderCanceled && parseQty(w.snapLine.quantity) > 0n);
+    await tx.query('UPDATE commercial_orders SET kitchen_state = $2 WHERE id = $1', [orderId, orderCanceled ? 'canceled' : waiting ? 'held' : 'none']);
+  }
+  return { status: 'APPLIED', orderId, revisionNo: snap.revision, kitchenChanged: true };
+}

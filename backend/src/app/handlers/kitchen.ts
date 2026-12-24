@@ -1,0 +1,374 @@
+// Kitchen commands. Every one checks station scope, current versions and current requirement
+// membership under row locks taken in a stable order: order → run → attempt → task → balances.
+import { Type } from '@sinclair/typebox';
+import { parseQty } from '../../domain/decimal.ts';
+import { canSeeStation } from '../../domain/permissions.ts';
+import { conflict, forbidden, notFound, unprocessable } from '../../errors.ts';
+import { resolveExceptionByKey } from '../exceptions.ts';
+import { type CommandCtx, defineHandler } from '../executor.ts';
+import { beginPreparation, cancelAttempt, createAttempt, createPortion, type LineRow, openRun, portionsFor, recomputeRun, touchOrder } from '../kitchen.ts';
+import { blockedReasons } from '../readiness.ts';
+
+const Id = Type.String({ format: 'uuid' });
+const Version = Type.Integer({ minimum: 1 });
+const Reason = Type.String({ minLength: 3, maxLength: 300 });
+const Disposition = Type.Union([Type.Literal('waste'), Type.Literal('comped'), Type.Literal('staff_meal'), Type.Literal('served_anyway')]);
+const obj = <T extends Record<string, any>>(p: T) => Type.Object(p, { additionalProperties: false });
+
+interface Graph {
+  order: Record<string, any>;
+  run: Record<string, any>;
+  attempt: Record<string, any>;
+  requirementCurrent: boolean;
+}
+
+async function lockOrder(ctx: CommandCtx, orderId: string, expectedOrderVersion: number): Promise<Record<string, any>> {
+  const order = await ctx.tx.maybeOne('SELECT * FROM commercial_orders WHERE id = $1 FOR UPDATE', [orderId]);
+  if (!order) throw notFound('Order');
+  if (order.recovery_required) throw conflict('ORDER_IN_RECOVERY', 'This order is quarantined until a manager reconciles it.');
+  if (order.version !== expectedOrderVersion) {
+    throw conflict('ORDER_VERSION_CONFLICT', 'This order changed. Review the current ticket before acting.', { currentOrderVersion: order.version });
+  }
+  return order;
+}
+
+async function lockRun(ctx: CommandCtx, runId: string, expectedRunVersion: number): Promise<Record<string, any>> {
+  const run = await ctx.tx.maybeOne('SELECT * FROM fulfillment_runs WHERE id = $1 FOR UPDATE', [runId]);
+  if (!run) throw notFound('Fulfillment run');
+  if (run.version !== expectedRunVersion) {
+    throw conflict('RUN_VERSION_CONFLICT', 'This order’s kitchen work changed. Review the current ticket before acting.', { currentRunVersion: run.version });
+  }
+  return run;
+}
+
+async function lockGraph(ctx: CommandCtx, attemptId: string, v: { expectedOrderVersion: number; expectedRunVersion: number; expectedAttemptVersion: number }): Promise<Graph> {
+  const ids = await ctx.tx.maybeOne('SELECT order_id, run_id FROM preparation_attempts WHERE id = $1', [attemptId]);
+  if (!ids) throw notFound('Portion');
+  const order = await lockOrder(ctx, ids.order_id, v.expectedOrderVersion);
+  const run = await lockRun(ctx, ids.run_id, v.expectedRunVersion);
+  const attempt = await ctx.tx.one('SELECT * FROM preparation_attempts WHERE id = $1 FOR UPDATE', [attemptId]);
+  if (attempt.version !== v.expectedAttemptVersion) {
+    throw conflict('ATTEMPT_VERSION_CONFLICT', 'This portion changed on another device. Review its current state before acting.', {
+      currentAttemptVersion: attempt.version,
+      attemptState: attempt.state,
+    });
+  }
+  const req = await ctx.tx.maybeOne(`SELECT 1 FROM fulfillment_requirements WHERE current_attempt_id = $1 AND status = 'required'`, [attemptId]);
+  return { order, run, attempt, requirementCurrent: !!req };
+}
+
+async function versions(ctx: CommandCtx, orderId: string, runId: string, attemptId?: string): Promise<Record<string, unknown>> {
+  // Order version is bumped at the end of the transaction when the order was marked changed.
+  const o = await ctx.tx.one('SELECT version FROM commercial_orders WHERE id = $1', [orderId]);
+  const r = await ctx.tx.one('SELECT version, state FROM fulfillment_runs WHERE id = $1', [runId]);
+  const out: Record<string, unknown> = { orderId, orderVersion: o.version, fulfillmentRunId: runId, runVersion: r.version, runState: r.state };
+  if (attemptId) {
+    const a = await ctx.tx.one('SELECT version, state FROM preparation_attempts WHERE id = $1', [attemptId]);
+    out.attemptId = attemptId;
+    out.attemptVersion = a.version;
+    out.attemptState = a.state;
+  }
+  return out;
+}
+
+async function loadTask(ctx: CommandCtx, taskId: string): Promise<Record<string, any>> {
+  const t = await ctx.tx.maybeOne('SELECT id, attempt_id, station_id FROM station_tasks WHERE id = $1', [taskId]);
+  if (!t) throw notFound('Task');
+  // Station scope is enforced before anything about the task is revealed.
+  if (!canSeeStation(ctx.scope, t.station_id)) throw forbidden('STATION_NOT_ASSIGNED', 'This task belongs to a station you are not assigned to.');
+  return t;
+}
+
+function requireOpen(g: Graph): void {
+  if (g.run.state !== 'active' && g.run.state !== 'ready') throw conflict('RUN_CLOSED', 'This order was already handed off or canceled.', { runState: g.run.state });
+  if (!g.requirementCurrent || g.attempt.state === 'canceled') throw conflict('ATTEMPT_NOT_CURRENT', 'This portion was canceled or replaced. Review the current ticket.');
+}
+
+const TaskCommand = obj({ taskId: Id, expectedOrderVersion: Version, expectedRunVersion: Version, expectedAttemptVersion: Version });
+
+export const startTask = defineHandler({
+  type: 'kitchen.startTask',
+  schema: TaskCommand,
+  permissions: ['kitchen.work'],
+  async handle(ctx, p) {
+    const t = await loadTask(ctx, p.taskId);
+    const g = await lockGraph(ctx, t.attempt_id, p);
+    requireOpen(g);
+    const task = await ctx.tx.one('SELECT * FROM station_tasks WHERE id = $1 FOR UPDATE', [p.taskId]);
+    if (task.state !== 'queued') throw conflict('TASK_ALREADY_STARTED', `This task is already ${task.state}.`, { taskState: task.state });
+    let inventoryEffectRecorded = false;
+    if (g.attempt.state === 'queued') {
+      // First required station start: the whole frozen portion recipe is consumed exactly once.
+      await beginPreparation(ctx, { id: g.attempt.id, order_id: g.order.id });
+      inventoryEffectRecorded = true;
+    } else {
+      await ctx.tx.query('UPDATE preparation_attempts SET version = version + 1 WHERE id = $1', [g.attempt.id]);
+    }
+    await ctx.tx.query(`UPDATE station_tasks SET state = 'preparing', started_by = $2, started_at = now(), version = version + 1 WHERE id = $1`, [p.taskId, ctx.scope.userId]);
+    await recomputeRun(ctx, g.run.id);
+    ctx.audit('kitchen.task.started', 'station_task', p.taskId, { orderId: g.order.id, attemptId: g.attempt.id, stationId: t.station_id, inventoryEffectRecorded });
+    return { ...(await versions(ctx, g.order.id, g.run.id, g.attempt.id)), taskId: p.taskId, taskState: 'preparing', inventoryEffectRecorded };
+  },
+});
+
+export const readyTask = defineHandler({
+  type: 'kitchen.readyTask',
+  schema: TaskCommand,
+  permissions: ['kitchen.work'],
+  async handle(ctx, p) {
+    const t = await loadTask(ctx, p.taskId);
+    const g = await lockGraph(ctx, t.attempt_id, p);
+    requireOpen(g);
+    const task = await ctx.tx.one('SELECT * FROM station_tasks WHERE id = $1 FOR UPDATE', [p.taskId]);
+    if (task.state !== 'preparing') {
+      throw conflict(
+        task.state === 'queued' ? 'TASK_NOT_STARTED' : 'TASK_ALREADY_READY',
+        task.state === 'queued' ? 'Start this task before marking it ready.' : 'This task is already ready.',
+        { taskState: task.state },
+      );
+    }
+    await ctx.tx.query(`UPDATE station_tasks SET state = 'ready', ready_by = $2, ready_at = now(), version = version + 1 WHERE id = $1`, [p.taskId, ctx.scope.userId]);
+    const left = await ctx.tx.one<{ n: number }>(`SELECT count(*)::int AS n FROM station_tasks WHERE attempt_id = $1 AND required AND state IN ('queued', 'preparing')`, [
+      g.attempt.id,
+    ]);
+    // The attempt is ready only when every required station is ready.
+    await ctx.tx.query(
+      `UPDATE preparation_attempts SET state = CASE WHEN $2 = 0 THEN 'ready' ELSE state END, ready_at = CASE WHEN $2 = 0 THEN now() ELSE ready_at END, version = version + 1 WHERE id = $1`,
+      [g.attempt.id, left.n],
+    );
+    await recomputeRun(ctx, g.run.id);
+    ctx.audit('kitchen.task.ready', 'station_task', p.taskId, { orderId: g.order.id, attemptId: g.attempt.id, stationId: t.station_id });
+    return { ...(await versions(ctx, g.order.id, g.run.id, g.attempt.id)), taskId: p.taskId, taskState: 'ready' };
+  },
+});
+
+export const recallTask = defineHandler({
+  type: 'kitchen.recallTask',
+  schema: TaskCommand,
+  permissions: ['kitchen.work'],
+  async handle(ctx, p) {
+    const t = await loadTask(ctx, p.taskId);
+    const g = await lockGraph(ctx, t.attempt_id, p);
+    requireOpen(g);
+    const task = await ctx.tx.one('SELECT * FROM station_tasks WHERE id = $1 FOR UPDATE', [p.taskId]);
+    if (task.state !== 'ready') throw conflict('TASK_NOT_READY', 'Only a ready task can be recalled.', { taskState: task.state });
+    // A recall reopens work. It consumes nothing; only a remake creates new consumption.
+    await ctx.tx.query(`UPDATE station_tasks SET state = 'preparing', ready_by = NULL, ready_at = NULL, version = version + 1 WHERE id = $1`, [p.taskId]);
+    await ctx.tx.query(`UPDATE preparation_attempts SET state = 'preparing', ready_at = NULL, version = version + 1 WHERE id = $1`, [g.attempt.id]);
+    await recomputeRun(ctx, g.run.id);
+    ctx.audit('kitchen.task.recalled', 'station_task', p.taskId, { orderId: g.order.id, attemptId: g.attempt.id });
+    return { ...(await versions(ctx, g.order.id, g.run.id, g.attempt.id)), taskId: p.taskId, taskState: 'preparing' };
+  },
+});
+
+export const handoff = defineHandler({
+  type: 'kitchen.handoff',
+  schema: obj({ runId: Id, expectedOrderVersion: Version, expectedRunVersion: Version }),
+  permissions: ['kitchen.handoff'],
+  async handle(ctx, p) {
+    const ids = await ctx.tx.maybeOne('SELECT order_id FROM fulfillment_runs WHERE id = $1', [p.runId]);
+    if (!ids) throw notFound('Fulfillment run');
+    const order = await lockOrder(ctx, ids.order_id, p.expectedOrderVersion);
+    const run = await lockRun(ctx, p.runId, p.expectedRunVersion);
+    if (run.state === 'handed_off') throw conflict('ALREADY_HANDED_OFF', 'This order was already handed off.', { runState: run.state });
+    const status = await recomputeRun(ctx, p.runId);
+    if (status.state !== 'ready') {
+      const reasons = await blockedReasons(ctx.tx, p.runId);
+      throw conflict('HANDOFF_BLOCKED', reasons[0] ?? 'This order is not ready for handoff.', { reasons, runState: status.state });
+    }
+    const h = await ctx.tx.maybeOne<{ id: string }>(
+      `INSERT INTO handoffs (business_id, location_id, order_id, run_id, order_version, run_version, actor_user_id, actor_device_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (run_id) DO NOTHING RETURNING id`,
+      [ctx.businessId, ctx.locationId, order.id, p.runId, order.version, run.version, ctx.scope.userId, ctx.scope.deviceId],
+    );
+    // One committed handoff per run, enforced by the database.
+    if (!h) throw conflict('ALREADY_HANDED_OFF', 'This order was already handed off.');
+    await ctx.tx.query(`UPDATE fulfillment_runs SET state = 'handed_off', closed_at = now(), version = version + 1 WHERE id = $1`, [p.runId]);
+    await ctx.tx.query(
+      `UPDATE preparation_attempts a SET state = 'handed_off', closed_at = now(), version = a.version + 1
+       FROM fulfillment_requirements q WHERE q.current_attempt_id = a.id AND q.run_id = $1 AND q.status = 'required' AND a.state = 'ready'`,
+      [p.runId],
+    );
+    await ctx.tx.query(`UPDATE commercial_orders SET kitchen_state = 'handed_off' WHERE id = $1`, [order.id]);
+    touchOrder(ctx, order.id, { bump: true });
+    ctx.audit('kitchen.handoff.committed', 'fulfillment_run', p.runId, { orderId: order.id, generation: run.generation, handoffId: h.id });
+    return { orderId: order.id, fulfillmentRunId: p.runId, handoffId: h.id, orderVersion: order.version + 1, runState: 'handed_off', generation: run.generation };
+  },
+});
+
+async function lineOf(ctx: CommandCtx, workUnitId: string): Promise<LineRow> {
+  return ctx.tx.one<LineRow & Record<string, any>>('SELECT l.* FROM order_lines l JOIN work_units w ON w.order_line_id = l.id WHERE w.id = $1', [workUnitId]);
+}
+
+async function replaceAttempt(ctx: CommandCtx, g: Graph, reason: string, disposition: string): Promise<string> {
+  // The old attempt stays in history with its consumption; the new one reserves and consumes on its own.
+  await cancelAttempt(ctx, g.attempt as never, { reason, disposition, keepRequirement: true });
+  const line = await lineOf(ctx, g.attempt.work_unit_id);
+  const next = await ctx.tx.one<{ n: number }>('SELECT max(attempt_number) + 1 AS n FROM preparation_attempts WHERE work_unit_id = $1', [g.attempt.work_unit_id]);
+  const newId = await createAttempt(ctx, {
+    orderId: g.order.id,
+    runId: g.run.id,
+    workUnitId: g.attempt.work_unit_id,
+    attemptNumber: next.n,
+    qty: parseQty(g.attempt.qty),
+    line,
+    revisionNo: g.order.current_revision_no,
+    remakeOfId: g.attempt.id,
+    remakeReason: reason,
+  });
+  await ctx.tx.query('UPDATE fulfillment_requirements SET current_attempt_id = $2, version = version + 1 WHERE current_attempt_id = $1', [g.attempt.id, newId]);
+  await ctx.tx.query('UPDATE fulfillment_runs SET version = version + 1 WHERE id = $1', [g.run.id]);
+  return newId;
+}
+
+export const remake = defineHandler({
+  type: 'kitchen.remake',
+  schema: obj({ attemptId: Id, reason: Reason, disposition: Disposition, expectedOrderVersion: Version, expectedRunVersion: Version, expectedAttemptVersion: Version }),
+  permissions: ['kitchen.remake'],
+  async handle(ctx, p) {
+    const g = await lockGraph(ctx, p.attemptId, p);
+    requireOpen(g);
+    if (g.attempt.state === 'queued') throw unprocessable('NOTHING_TO_REMAKE', 'This portion has not started cooking, so there is nothing to remake.');
+    const newId = await replaceAttempt(ctx, g, p.reason, p.disposition);
+    await recomputeRun(ctx, g.run.id);
+    touchOrder(ctx, g.order.id, { bump: true });
+    ctx.audit('kitchen.remake.requested', 'preparation_attempt', p.attemptId, { orderId: g.order.id, replacementAttemptId: newId, disposition: p.disposition }, p.reason);
+    return { ...(await versions(ctx, g.order.id, g.run.id, newId)), replacedAttemptId: p.attemptId };
+  },
+});
+
+export const resolveChange = defineHandler({
+  type: 'kitchen.resolveChange',
+  schema: obj({
+    changeId: Id,
+    decision: Type.Union([Type.Literal('retain'), Type.Literal('cancel'), Type.Literal('replace'), Type.Literal('dismiss')]),
+    disposition: Type.Optional(Disposition),
+    reason: Reason,
+    expectedOrderVersion: Version,
+  }),
+  permissions: ['kitchen.resolve'],
+  async handle(ctx, p) {
+    const pre = await ctx.tx.maybeOne('SELECT order_id FROM order_changes WHERE id = $1', [p.changeId]);
+    if (!pre) throw notFound('Order change');
+    // The decision binds to the current POS revision: a stale screen cannot resolve a newer change.
+    const order = await lockOrder(ctx, pre.order_id, p.expectedOrderVersion);
+    const change = await ctx.tx.one('SELECT * FROM order_changes WHERE id = $1 FOR UPDATE', [p.changeId]);
+    if (change.status !== 'open') {
+      throw conflict(
+        change.status === 'superseded' ? 'CHANGE_SUPERSEDED' : 'CHANGE_ALREADY_RESOLVED',
+        change.status === 'superseded' ? 'A newer POS change replaced this one. Review the current change.' : 'This change was already resolved.',
+      );
+    }
+    const allowed: Record<string, string[]> = {
+      modifier_changed: ['retain', 'replace'],
+      quantity_reduced: ['retain', 'cancel'],
+      line_canceled: ['retain', 'cancel'],
+      late_change_after_handoff: ['dismiss'],
+    };
+    if (!allowed[change.kind]?.includes(p.decision)) {
+      throw unprocessable('DECISION_NOT_ALLOWED', `This change can be resolved with: ${allowed[change.kind]?.join(' or ')}.`, { allowed: allowed[change.kind] });
+    }
+    if ((p.decision === 'cancel' || p.decision === 'replace') && !p.disposition) {
+      throw unprocessable('DISPOSITION_REQUIRED', 'Say what happened to the food that was already prepared.');
+    }
+    let replacementAttemptId: string | null = null;
+    if (change.attempt_id) {
+      const attempt = await ctx.tx.one('SELECT * FROM preparation_attempts WHERE id = $1 FOR UPDATE', [change.attempt_id]);
+      const run = await ctx.tx.one('SELECT * FROM fulfillment_runs WHERE id = $1 FOR UPDATE', [attempt.run_id]);
+      const g: Graph = { order, run, attempt, requirementCurrent: true };
+      if (p.decision === 'retain') {
+        if (change.kind === 'modifier_changed') {
+          const line = await lineOf(ctx, attempt.work_unit_id);
+          await ctx.tx.query('UPDATE preparation_attempts SET accepted_signature = $2, version = version + 1 WHERE id = $1', [attempt.id, line.prep_signature]);
+        } else {
+          await ctx.tx.query('UPDATE preparation_attempts SET qty_exempt = true, version = version + 1 WHERE id = $1', [attempt.id]);
+        }
+      } else if (p.decision === 'cancel') {
+        await cancelAttempt(ctx, attempt as never, { reason: p.reason, disposition: p.disposition });
+        await ctx.tx.query('UPDATE fulfillment_runs SET version = version + 1 WHERE id = $1', [run.id]);
+      } else if (p.decision === 'replace') {
+        replacementAttemptId = await replaceAttempt(ctx, g, p.reason, p.disposition as string);
+      }
+    }
+    await ctx.tx.query(`UPDATE order_changes SET status = 'resolved', closed_at = now() WHERE id = $1`, [p.changeId]);
+    await ctx.tx.query(
+      `INSERT INTO order_change_decisions (business_id, location_id, order_id, change_id, source_revision_no, affected_attempt_id, decision, disposition, replacement_attempt_id, actor_user_id, reason)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+      [
+        ctx.businessId,
+        ctx.locationId,
+        order.id,
+        p.changeId,
+        order.current_revision_no,
+        change.attempt_id,
+        p.decision,
+        p.disposition ?? null,
+        replacementAttemptId,
+        ctx.scope.userId,
+        p.reason,
+      ],
+    );
+    if (change.kind === 'late_change_after_handoff') await resolveExceptionByKey(ctx, `late-change:${order.id}`, 'dismissed', p.reason);
+    if (change.run_id) await recomputeRun(ctx, change.run_id);
+    touchOrder(ctx, order.id, { bump: true });
+    ctx.audit('kitchen.change.resolved', 'order_change', p.changeId, { orderId: order.id, decision: p.decision, disposition: p.disposition ?? null, kind: change.kind }, p.reason);
+    return { orderId: order.id, changeId: p.changeId, decision: p.decision, replacementAttemptId, orderVersion: order.version + 1 };
+  },
+});
+
+export const openReplacementRun = defineHandler({
+  type: 'kitchen.openReplacementRun',
+  schema: obj({
+    orderId: Id,
+    items: Type.Array(obj({ orderLineId: Id, quantity: Type.String() }), { minItems: 1, maxItems: 50 }),
+    reason: Reason,
+    expectedOrderVersion: Version,
+  }),
+  permissions: ['kitchen.remake'],
+  async handle(ctx, p) {
+    const order = await lockOrder(ctx, p.orderId, p.expectedOrderVersion);
+    const runs = (await ctx.tx.query('SELECT id, state, generation FROM fulfillment_runs WHERE order_id = $1 ORDER BY generation FOR UPDATE', [p.orderId])).rows;
+    if (runs.some((r) => r.state === 'active' || r.state === 'ready')) {
+      throw conflict('RUN_STILL_OPEN', 'This order still has kitchen work in progress. Use a remake on the ticket instead.');
+    }
+    if (!runs.some((r) => r.state === 'handed_off')) throw unprocessable('NOT_HANDED_OFF', 'A replacement run is only for an order that was already handed off.');
+    // The completed run stays immutable. This opens a new numbered run for replacement work only; it is never a second sale.
+    const runId = await openRun(ctx, p.orderId, 'replacement', p.reason);
+    let portions = 0;
+    for (const item of p.items) {
+      const line = await ctx.tx.maybeOne<LineRow & Record<string, any>>('SELECT * FROM order_lines WHERE id = $1 AND order_id = $2', [item.orderLineId, p.orderId]);
+      if (!line) throw notFound('Order line');
+      const qty = parseQty(item.quantity, { allowZero: false });
+      const mi = line.menu_item_id ? await ctx.tx.maybeOne('SELECT quantity_kind, station_ids FROM menu_items WHERE id = $1', [line.menu_item_id]) : null;
+      if (!mi || (mi.station_ids as string[]).length === 0) throw unprocessable('UNROUTED_ITEM', `${line.name} is not mapped to a station.`);
+      const original = await ctx.tx.maybeOne<{ id: string }>(
+        `SELECT a.id FROM preparation_attempts a JOIN work_units w ON w.id = a.work_unit_id WHERE w.order_line_id = $1 ORDER BY a.created_at DESC LIMIT 1`,
+        [line.id],
+      );
+      for (const q of portionsFor(qty, mi.quantity_kind)) {
+        await createPortion(ctx, { orderId: p.orderId, runId, line, qty: q, revisionNo: order.current_revision_no, remakeOfId: original?.id ?? null, remakeReason: p.reason });
+        portions++;
+      }
+    }
+    // An open late-change review for this order is answered by this decision.
+    const late = await ctx.tx.query(
+      `UPDATE order_changes SET status = 'resolved', closed_at = now() WHERE order_id = $1 AND status = 'open' AND kind = 'late_change_after_handoff' RETURNING id`,
+      [p.orderId],
+    );
+    for (const c of late.rows) {
+      await ctx.tx.query(
+        `INSERT INTO order_change_decisions (business_id, location_id, order_id, change_id, source_revision_no, decision, actor_user_id, reason)
+         VALUES ($1,$2,$3,$4,$5,'open_replacement_run',$6,$7)`,
+        [ctx.businessId, ctx.locationId, p.orderId, c.id, order.current_revision_no, ctx.scope.userId, p.reason],
+      );
+    }
+    await resolveExceptionByKey(ctx, `late-change:${p.orderId}`, 'replacement_run_opened', p.reason);
+    await recomputeRun(ctx, runId);
+    touchOrder(ctx, p.orderId, { bump: true });
+    ctx.audit('kitchen.replacement_run.opened', 'fulfillment_run', runId, { orderId: p.orderId, portions }, p.reason);
+    const run = await ctx.tx.one('SELECT generation, version FROM fulfillment_runs WHERE id = $1', [runId]);
+    return { orderId: p.orderId, fulfillmentRunId: runId, generation: run.generation, runVersion: run.version, orderVersion: order.version + 1, portions };
+  },
+});
+
+export const kitchenHandlers = [startTask, readyTask, recallTask, handoff, remake, resolveChange, openReplacementRun];
