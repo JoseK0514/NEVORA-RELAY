@@ -158,11 +158,12 @@ struct BoardScreen: View {
             // so the pass never has to scroll past history to reach live work.
             return board.orders.filter { $0.readiness != "handed_off" } + board.orders.filter { $0.readiness == "handed_off" }
         case .station:
-            // A station sees tickets with work for it, plus held tickets so it knows what is coming.
+            // A station sees only tickets with work it can do now. Held items reach it when the POS
+            // releases them; until then they are the pass's to watch, not the cook's.
             // Tickets already handed off leave the station; the pass keeps their history.
             return board.orders.filter { order in
                 if order.readiness == "handed_off" { return false }
-                return order.portions.contains { $0.tasks.contains { $0.mine } } || (!order.heldLines.isEmpty && order.readiness == "held")
+                return order.portions.contains { $0.tasks.contains { $0.mine } }
             }
         }
     }
@@ -229,6 +230,8 @@ struct TicketHeader: View {
 struct PortionSummary: View {
     let portion: Portion
     let countOnLine: Int
+    /// More than one when identical portions nobody has started are shown as one row.
+    var together = 1
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -257,6 +260,7 @@ struct PortionSummary: View {
         var text = portion.itemName
         if let variation = portion.variationName, !variation.isEmpty { text += " (\(variation))" }
         if portion.quantity != "1" { text += " · \(Quantity.display(portion.quantity))" }
+        if together > 1 { return "\(together) × \(text)" }
         if countOnLine > 1 { text += " · " + String(localized: "\(portion.portionNo) of \(countOnLine)") }
         return text
     }
@@ -405,9 +409,9 @@ struct ExpediterTicket: View {
                     .font(.subheadline)
                     .foregroundStyle(Color.statusWarning)
             }
-            ForEach(order.portions) { portion in
+            ForEach(portionGroups) { group in
                 Divider()
-                portionRow(portion)
+                portionRow(group.portion, together: group.count)
             }
             HeldLines(order: order)
             if !order.handoffs.isEmpty {
@@ -492,9 +496,31 @@ struct ExpediterTicket: View {
         }
     }
 
-    @ViewBuilder private func portionRow(_ portion: Portion) -> some View {
+    private struct PortionGroup: Identifiable {
+        let portion: Portion
+        let count: Int
+        let untouched: Bool
+        var id: Portion.ID { portion.id }
+    }
+
+    /// The pass reads a ticket at a glance: identical portions that nobody has started yet are
+    /// one row ("2 × Fries"). As soon as work starts on one, each is listed on its own.
+    private var portionGroups: [PortionGroup] {
+        var groups: [PortionGroup] = []
+        for portion in order.portions {
+            let untouched = !portion.isRemake && !portion.hasOpenChange && portion.tasks.allSatisfy { $0.state == "queued" }
+            if untouched, let last = groups.last, last.untouched, last.portion.orderLineId == portion.orderLineId {
+                groups[groups.count - 1] = PortionGroup(portion: last.portion, count: last.count + 1, untouched: true)
+            } else {
+                groups.append(PortionGroup(portion: portion, count: 1, untouched: untouched))
+            }
+        }
+        return groups
+    }
+
+    @ViewBuilder private func portionRow(_ portion: Portion, together: Int = 1) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            PortionSummary(portion: portion, countOnLine: portionsOnLine(order, portion))
+            PortionSummary(portion: portion, countOnLine: portionsOnLine(order, portion), together: together)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { taskChips(portion) }
                 VStack(alignment: .leading, spacing: 6) { taskChips(portion) }

@@ -72,6 +72,7 @@ private struct UnreachableView: View {
         } actions: {
             Button("Try again") { Task { await model.start() } }
                 .buttonStyle(.borderedProminent)
+                .tint(Color.actionFill)
                 .controlSize(.large)
                 .accessibilityIdentifier("retry-connection")
         }

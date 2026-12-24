@@ -116,6 +116,7 @@ struct IntegrationScreen: View {
                             if workspace.can("pos.manage") {
                                 Button("Connect") { connecting = true }
                                     .buttonStyle(.borderedProminent)
+                                    .tint(Color.actionFill)
                                     .controlSize(.large)
                                     .accessibilityIdentifier("connect-pos")
                             }
@@ -544,6 +545,7 @@ private struct ExportReadySheet: View {
                     Label("Share file", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity, minHeight: 28)
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(Color.actionFill)
                 .controlSize(.large)
                 .accessibilityIdentifier("export-share")
                 Spacer()

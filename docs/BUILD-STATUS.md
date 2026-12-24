@@ -43,8 +43,20 @@ step.
         identifier on a container replaced the identifiers of the buttons inside it; a dropped
         first tap; wrong element queries in the tests; the environment badge and long statuses
         were cut off at large text sizes; dark appearance was not actually applied.
-      - Next run: check the iPad tab bar really is at the bottom, and the accessibility report.
-- [ ] `docs/test-report.md` with commands, exit results and evidence paths.
+      - Run 51653667587 (4f5662a): passed: first launch on both simulators, reconnect and
+        revocation (iPad), owner tour (iPad and iPhone). Confirmed on screenshots: iPad tabs
+        are at the bottom; dark appearance is applied. Failed: Acceptance A (the line test
+        expected a held ticket on a station screen, which the server never sends; test now
+        follows the server rule), onboarding (server refused the simulator's "GMT" time zone;
+        fixed in the server with a test), accessibility (white-on-light-teal buttons in dark
+        appearance and broken ticket numbers at large text in Orders; both fixed).
+      - Next run: read Acceptance A checkpoints and totals; read the detail now printed for
+        contrast findings the audit cannot attribute to an element.
+- [x] Clarity pass asked for by José: overview grouped as "Right now" / "Today", stock rows
+      only when something needs a look, inventory rows lead with what is available, badges
+      only where attention is needed, order detail uses the kitchen's words and moves the POS
+      record to the end, identical untouched portions are one row on the pass.
+- [ ] `docs/test-report.md`: written; UI results to be completed after the next run.
 - Do not push while an iOS run is in progress: a push cancels it.
 
 ## Not started / outside this build

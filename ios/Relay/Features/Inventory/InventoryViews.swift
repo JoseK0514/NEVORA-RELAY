@@ -112,13 +112,19 @@ struct IngredientRow: View {
     let ingredient: InventoryList.Ingredient
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline) {
                 Text(ingredient.name).font(.headline)
                 Spacer()
-                StockStatusBadge(status: ingredient.status)
+                // Only a level that needs attention gets a badge; a list of "In stock" says nothing.
+                if ingredient.status == "negative" || ingredient.status == "low" {
+                    StockStatusBadge(status: ingredient.status)
+                }
             }
-            Text("\(Quantity.display(ingredient.onHand, unit: ingredient.baseUnit)) on hand · \(Quantity.display(ingredient.reserved, unit: ingredient.baseUnit)) reserved · \(Quantity.display(ingredient.available, unit: ingredient.baseUnit)) available")
+            // What can still be promised reads first; how it is made up sits underneath.
+            Text("\(Quantity.display(ingredient.available, unit: ingredient.baseUnit)) available")
+                .monospacedDigit()
+            Text("\(Quantity.display(ingredient.onHand, unit: ingredient.baseUnit)) on hand · \(Quantity.display(ingredient.reserved, unit: ingredient.baseUnit)) reserved")
                 .font(.subheadline)
                 .monospacedDigit()
                 .foregroundStyle(.secondary)

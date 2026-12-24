@@ -3,6 +3,7 @@
 import { createHash } from 'node:crypto';
 import { Type } from '@sinclair/typebox';
 import { formatQty, parseQty } from '../../domain/decimal.ts';
+import { isTimeZone } from '../../domain/timezone.ts';
 import { toBase } from '../../domain/units.ts';
 import { conflict, notFound, unprocessable } from '../../errors.ts';
 import { resolveExceptionByKey } from '../exceptions.ts';
@@ -173,8 +174,6 @@ export const mapMenuItem = defineHandler({
   },
 });
 
-const TIMEZONES = new Set(Intl.supportedValuesOf('timeZone'));
-
 export const updateLocation = defineHandler({
   type: 'config.updateLocation',
   schema: obj({
@@ -184,7 +183,7 @@ export const updateLocation = defineHandler({
   }),
   permissions: ['config.manage'],
   async handle(ctx, p) {
-    if (p.timezone && !TIMEZONES.has(p.timezone) && p.timezone !== 'UTC') throw unprocessable('INVALID_TIMEZONE', `“${p.timezone}” is not a recognized time zone.`);
+    if (p.timezone && !isTimeZone(p.timezone)) throw unprocessable('INVALID_TIMEZONE', `“${p.timezone}” is not a recognized time zone.`);
     await ctx.tx.query(
       `UPDATE locations SET name = coalesce($2, name), timezone = coalesce($3, timezone), service_day_cutoff = coalesce($4::time, service_day_cutoff), version = version + 1 WHERE id = $1`,
       [ctx.locationId, p.name?.trim() ?? null, p.timezone ?? null, p.serviceDayCutoff ?? null],

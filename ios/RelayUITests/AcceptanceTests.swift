@@ -36,12 +36,14 @@ final class AcceptanceLineDeviceTests: RelayUITestCase {
 
         // 1. Held: two burgers ordered, nothing released to the kitchen.
         let orderId = try api.posSendTicket(ticket: ticket, table: "12", items: [["catalogId": "itm_burger", "qty": "2", "hold": "HOLD", "mods": [], "note": "No onions"]])
-        waitFor(element("ticket-\(ticket)"), "the held ticket, without refreshing", timeout: 60)
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Held'")).firstMatch.waitForExistence(timeout: 10), "The held ticket should say it is held")
+        // The pass sees the held ticket arrive on its own. A station is shown work only once the
+        // POS releases it, so this board stays empty and nothing can be started.
+        Conductor.wait(for: "pass-saw-held")
+        XCTAssertTrue(element("board-empty").exists, "A station has nothing to do while the ticket is held")
+        XCTAssertFalse(element("ticket-\(ticket)").exists, "A held ticket is not station work yet")
         XCTAssertFalse(element("start-\(ticket)-1").exists, "A held ticket cannot be started")
         checkpoint("Held", api: api, beef: Stock("5.000", "0", "5.000"), buns: Stock("10", "0", "10"))
         capture("03-station-held")
-        Conductor.wait(for: "pass-saw-held")
 
         // 2. Both released by the POS. The station updates on its own.
         try api.posAction(orderId, ["action": "fire_all"])

@@ -44,45 +44,67 @@ struct OverviewScreen: View {
                         .accessibilityIdentifier("overview-setup")
                     }
                 }
-                Section {
+                // What needs someone now, most urgent first.
+                Section("Right now") {
+                    if overview.kitchen.needsDecision > 0 {
+                        drill(String(localized: "Waiting for a decision"), overview.kitchen.needsDecision, symbol: "pencil.circle.fill",
+                              tone: .warning, id: "tile-decisions") { tab = .kitchen }
+                    }
+                    drill(String(localized: "Ready to hand off"), overview.kitchen.ready, symbol: "checkmark.circle.fill",
+                          tone: overview.kitchen.ready > 0 ? .good : .neutral, id: "tile-ready") { tab = .kitchen }
                     drill(String(localized: "Cooking"), overview.kitchen.cooking, symbol: "flame.fill", id: "tile-cooking") { tab = .kitchen }
-                    drill(String(localized: "Ready to hand off"), overview.kitchen.ready, symbol: "checkmark.circle.fill", id: "tile-ready") { tab = .kitchen }
                     drill(String(localized: "Held"), overview.kitchen.held, symbol: "pause.circle.fill", id: "tile-held") { tab = .kitchen }
-                    drill(String(localized: "Waiting for a decision"), overview.kitchen.needsDecision, symbol: "pencil.circle.fill",
-                          tone: overview.kitchen.needsDecision > 0 ? .warning : .neutral, id: "tile-decisions") { tab = .kitchen }
-                    if workspace.can("orders.view") {
-                        NavigationLink {
-                            OrdersScreen(workspace: workspace, initialState: "handed_off", serviceDay: overview.serviceDay)
+                    if let oldest = overview.kitchen.oldestOpenAt {
+                        LabeledContent {
+                            ElapsedLabel(since: oldest, showsIcon: false)
                         } label: {
-                            ValueRow(label: String(localized: "Handed off today"), value: "\(overview.kitchen.handedOffToday)")
+                            Label("Oldest open ticket", systemImage: "clock")
                         }
+                    }
+                }
+                if workspace.can("orders.view") {
+                    Section {
                         NavigationLink {
                             OrdersScreen(workspace: workspace, serviceDay: overview.serviceDay)
                         } label: {
-                            ValueRow(label: String(localized: "Orders today"), value: "\(overview.kitchen.ordersToday)")
+                            LabeledContent {
+                                Text("\(overview.kitchen.ordersToday)").monospacedDigit()
+                            } label: {
+                                Label("Orders", systemImage: "list.bullet.rectangle")
+                            }
                         }
                         .accessibilityIdentifier("tile-orders-today")
-                    }
-                    if let oldest = overview.kitchen.oldestOpenAt {
-                        HStack {
-                            Text("Oldest open ticket")
-                            Spacer()
-                            ElapsedLabel(since: oldest)
+                        NavigationLink {
+                            OrdersScreen(workspace: workspace, initialState: "handed_off", serviceDay: overview.serviceDay)
+                        } label: {
+                            LabeledContent {
+                                Text("\(overview.kitchen.handedOffToday)").monospacedDigit()
+                            } label: {
+                                Label("Handed off", systemImage: "checkmark.seal")
+                            }
                         }
+                    } header: {
+                        Text("Today · \(Format.serviceDay(overview.serviceDay))")
                     }
-                } header: {
-                    Text("Kitchen · \(Format.serviceDay(overview.serviceDay))")
                 }
                 if !overview.stations.isEmpty {
                     Section("Stations") {
                         ForEach(overview.stations) { station in
-                            VStack(alignment: .leading, spacing: 4) {
+                            VStack(alignment: .leading, spacing: 6) {
                                 Text(station.label).font(.headline)
-                                HStack(spacing: 8) {
-                                    StatusBadge(text: String(localized: "\(station.queued) waiting"), tone: .neutral, symbol: "tray.full")
-                                    StatusBadge(text: String(localized: "\(station.preparing) cooking"), tone: station.preparing > 0 ? .warning : .neutral, symbol: "flame.fill")
+                                if station.queued == 0, station.preparing == 0 {
+                                    Text("Nothing waiting").font(.subheadline).foregroundStyle(.secondary)
+                                } else {
+                                    HStack(spacing: 8) {
+                                        if station.queued > 0 {
+                                            StatusBadge(text: String(localized: "\(station.queued) waiting"), tone: .neutral, symbol: "tray.full")
+                                        }
+                                        if station.preparing > 0 {
+                                            StatusBadge(text: String(localized: "\(station.preparing) cooking"), tone: .warning, symbol: "flame.fill")
+                                        }
+                                    }
+                                    if let oldest = station.oldestAt { ElapsedLabel(since: oldest, oldest: true) }
                                 }
-                                if let oldest = station.oldestAt { ElapsedLabel(since: oldest) }
                             }
                             .accessibilityElement(children: .combine)
                         }
@@ -90,12 +112,22 @@ struct OverviewScreen: View {
                 }
                 if workspace.can("inventory.view") {
                     Section("Stock") {
-                        drill(String(localized: "Below zero"), overview.inventory.negative, symbol: "minus.circle.fill",
-                              tone: overview.inventory.negative > 0 ? .critical : .neutral, id: "tile-negative") { tab = .inventory }
-                        drill(String(localized: "Running low"), overview.inventory.low, symbol: "exclamationmark.triangle.fill",
-                              tone: overview.inventory.low > 0 ? .warning : .neutral, id: "tile-low") { tab = .inventory }
-                        drill(String(localized: "Menu items without stock tracking"), overview.inventory.incompleteCoverage, symbol: "questionmark.circle",
-                              tone: overview.inventory.incompleteCoverage > 0 ? .warning : .neutral, id: "tile-coverage") { tab = .inventory }
+                        // Only what needs a look; a row of zeros says nothing.
+                        if overview.inventory.negative == 0, overview.inventory.low == 0, overview.inventory.incompleteCoverage == 0 {
+                            Label("No stock warnings", systemImage: "checkmark.circle").foregroundStyle(.secondary)
+                        }
+                        if overview.inventory.negative > 0 {
+                            drill(String(localized: "Below zero"), overview.inventory.negative, symbol: "minus.circle.fill",
+                                  tone: .critical, id: "tile-negative") { tab = .inventory }
+                        }
+                        if overview.inventory.low > 0 {
+                            drill(String(localized: "Running low"), overview.inventory.low, symbol: "exclamationmark.triangle.fill",
+                                  tone: .warning, id: "tile-low") { tab = .inventory }
+                        }
+                        if overview.inventory.incompleteCoverage > 0 {
+                            drill(String(localized: "Menu items without stock tracking"), overview.inventory.incompleteCoverage, symbol: "questionmark.circle",
+                                  tone: .warning, id: "tile-coverage") { tab = .inventory }
+                        }
                     }
                 }
                 Section("Needs attention") {
@@ -153,7 +185,11 @@ struct OverviewScreen: View {
             HStack {
                 Label(label, systemImage: symbol).foregroundStyle(tone.textColor)
                 Spacer()
-                Text("\(value)").monospacedDigit().foregroundStyle(.secondary)
+                // A count that is not zero is the thing to read; zeros step back.
+                Text("\(value)")
+                    .monospacedDigit()
+                    .fontWeight(value > 0 ? .semibold : .regular)
+                    .foregroundStyle(value > 0 ? Color.primary : Color.secondary)
                 Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.tertiary).accessibilityHidden(true)
             }
             .frame(minHeight: 32)
@@ -274,24 +310,47 @@ struct OrdersScreen: View {
 struct OrderRow: View {
     let order: OrderList.Row
     let timeZone: TimeZone
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(verbatim: "#\(order.displayReference)").font(.headline).monospacedDigit()
-                Text(place).font(.subheadline).foregroundStyle(.secondary)
-                Spacer()
-                Text(Format.time(order.placedAt, timeZone: timeZone)).font(.subheadline).foregroundStyle(.secondary)
+            if typeSize.isAccessibilitySize {
+                // At the largest text sizes each fact gets its own line, so a ticket number or a
+                // time is never broken in the middle.
+                ticket
+                Text("\(place) · \(time)").font(.subheadline).foregroundStyle(.secondary)
+            } else {
+                HStack(alignment: .firstTextBaseline) {
+                    ticket
+                    Text(place).font(.subheadline).foregroundStyle(.secondary)
+                    Spacer()
+                    Text(time).font(.subheadline).foregroundStyle(.secondary).fixedSize()
+                }
             }
-            Text(order.summary).font(.subheadline).lineLimit(2)
-            HStack(spacing: 6) {
-                KitchenStateBadge(state: order.kitchenState)
-                if order.runs > 1 { StatusBadge(text: String(localized: "\(order.runs) runs"), tone: .info, symbol: "arrow.triangle.2.circlepath") }
-                if order.openChanges > 0 { StatusBadge(text: String(localized: "Needs decision"), tone: .warning, symbol: "pencil.circle.fill") }
-                if order.commercialState != "open" { StatusBadge(text: Format.humanize(order.commercialState), tone: .neutral) }
-            }
+            Text(order.summary).font(.subheadline).lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
+            badges
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private var ticket: some View {
+        Text(verbatim: "#\(order.displayReference)").font(.headline).monospacedDigit().fixedSize()
+    }
+
+    private var time: String { Format.time(order.placedAt, timeZone: timeZone) }
+
+    @ViewBuilder private var badges: some View {
+        let content = Group {
+            KitchenStateBadge(state: order.kitchenState)
+            if order.runs > 1 { StatusBadge(text: String(localized: "\(order.runs) runs"), tone: .info, symbol: "arrow.triangle.2.circlepath") }
+            if order.openChanges > 0 { StatusBadge(text: String(localized: "Needs decision"), tone: .warning, symbol: "pencil.circle.fill") }
+            if order.commercialState != "open" { StatusBadge(text: Format.humanize(order.commercialState), tone: .neutral) }
+        }
+        // Side by side when they fit, one under another when they do not.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 6) { content }
+            VStack(alignment: .leading, spacing: 6) { content }
+        }
     }
 
     private var place: String {
@@ -337,8 +396,6 @@ struct OrderDetailScreen: View {
                     ValueRow(label: String(localized: "Service"), value: place(detail.order))
                     ValueRow(label: String(localized: "Placed"), value: Format.dateTime(detail.order.placedAt, timeZone: workspace.timeZone))
                     ValueRow(label: String(localized: "Sale"), value: "\(Format.humanize(detail.order.commercialState)) · \(Format.humanize(detail.order.paymentState))")
-                    ValueRow(label: String(localized: "POS reference"), value: detail.order.externalOrderId)
-                    ValueRow(label: String(localized: "POS revision"), value: "\(detail.order.revisionNo)")
                 }
                 Section("Items") {
                     ForEach(detail.lines) { line in
@@ -416,6 +473,11 @@ struct OrderDetailScreen: View {
                         .accessibilityElement(children: .combine)
                     }
                 }
+                // Kept for tracing an order back to the POS; not needed to read the order.
+                Section("POS record") {
+                    ValueRow(label: String(localized: "POS reference"), value: detail.order.externalOrderId)
+                    ValueRow(label: String(localized: "POS revision"), value: "\(detail.order.revisionNo)")
+                }
                 if workspace.can("exceptions.manage"), detail.lines.contains(where: { $0.blockedReason != nil }) {
                     Section {
                         ActionButton(title: String(localized: "Try this order again"), symbol: "arrow.clockwise", prominent: false, pending: runner.isPending("reprocess")) {
@@ -449,8 +511,21 @@ struct OrderDetailScreen: View {
     }
 
     private func runTitle(_ run: OrderDetail.Run) -> String {
-        let kind = run.kind == "original" ? String(localized: "Original run") : String(localized: "Replacement run")
-        return "\(kind) \(run.generation) · \(Format.humanize(run.state))"
+        let kind = run.kind == "original" ? String(localized: "First run") : String(localized: "Replacement run \(run.generation)")
+        return "\(kind) · \(Self.kitchenWords(run.state))"
+    }
+
+    /// The same words the kitchen screens use, so an order reads the same everywhere.
+    static func kitchenWords(_ state: String) -> String {
+        switch state {
+        case "queued": return String(localized: "Not started")
+        case "preparing": return String(localized: "Cooking")
+        case "active": return String(localized: "In progress")
+        case "ready": return String(localized: "Ready")
+        case "handed_off": return String(localized: "Handed off")
+        case "canceled": return String(localized: "Cancelled")
+        default: return Format.humanize(state)
+        }
     }
 
     private func attemptRow(_ attempt: OrderDetail.Attempt) -> some View {
@@ -458,7 +533,9 @@ struct OrderDetailScreen: View {
             Text("\(attempt.itemName) · portion \(attempt.portionNo)" + (attempt.attemptNumber > 1 ? " · attempt \(attempt.attemptNumber)" : ""))
                 .font(.headline)
             HStack(spacing: 6) {
-                StatusBadge(text: Format.humanize(attempt.state), tone: attempt.state == "canceled" ? .critical : attempt.state == "ready" || attempt.state == "handed_off" ? .good : .neutral)
+                StatusBadge(text: Self.kitchenWords(attempt.state),
+                            tone: attempt.state == "canceled" ? .critical : attempt.state == "ready" || attempt.state == "handed_off" ? .good : attempt.state == "preparing" ? .warning : .neutral,
+                            symbol: attempt.state == "preparing" ? "flame.fill" : attempt.state == "queued" ? "circle.dashed" : nil)
                 if attempt.consumed { StatusBadge(text: String(localized: "Stock used"), tone: .info, symbol: "shippingbox.fill") }
                 if !attempt.current { StatusBadge(text: String(localized: "Replaced"), tone: .neutral, symbol: "arrow.counterclockwise") }
             }

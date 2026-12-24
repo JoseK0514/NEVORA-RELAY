@@ -45,6 +45,9 @@ extension Color {
     static let statusCritical = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 1.00, green: 0.50, blue: 0.46, alpha: 1) : UIColor(red: 0.70, green: 0.11, blue: 0.09, alpha: 1) })
     /// A green dark enough to carry white button text (5:1).
     static let readyFill = Color(red: 0.10, green: 0.46, blue: 0.21)
+    /// Fill of a main action button. The same deep teal in light and dark appearance, so its
+    /// white label keeps a contrast above 7:1 (the dark-appearance accent is too light for that).
+    static let actionFill = Color(red: 0.059, green: 0.365, blue: 0.424)
 }
 
 /// A short status with a symbol and text.
@@ -152,6 +155,7 @@ struct ErrorState: View {
         } actions: {
             Button("Try again", action: retry)
                 .buttonStyle(.borderedProminent)
+                .tint(Color.actionFill)
                 .controlSize(.large)
         }
     }
@@ -322,7 +326,7 @@ struct ActionButton: View {
     var body: some View {
         Group {
             if prominent {
-                button.buttonStyle(.borderedProminent)
+                button.buttonStyle(.borderedProminent).tint(role == .destructive ? nil : Color.actionFill)
             } else {
                 button.buttonStyle(.bordered)
             }
@@ -413,14 +417,26 @@ struct StockFigures: View {
 /// Elapsed time that keeps counting without an animation.
 struct ElapsedLabel: View {
     let since: Date
+    /// Off where the row already has its own clock symbol.
+    var showsIcon = true
+    /// Says the time belongs to the oldest ticket of a group, not to one ticket.
+    var oldest = false
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 15)) { context in
-            Label(Format.elapsed(since: since, now: context.date), systemImage: "clock")
-                .font(.subheadline)
-                .monospacedDigit()
-                .foregroundStyle(.secondary)
-                .accessibilityLabel(Text("Waiting \(Format.elapsed(since: since, now: context.date))"))
+            let elapsed = Format.elapsed(since: since, now: context.date)
+            let text = oldest ? String(localized: "Oldest ticket · \(elapsed)") : elapsed
+            Group {
+                if showsIcon {
+                    Label(text, systemImage: "clock")
+                } else {
+                    Text(text)
+                }
+            }
+            .font(.subheadline)
+            .monospacedDigit()
+            .foregroundStyle(.secondary)
+            .accessibilityLabel(Text(oldest ? "Oldest ticket waiting \(elapsed)" : "Waiting \(elapsed)"))
         }
     }
 }

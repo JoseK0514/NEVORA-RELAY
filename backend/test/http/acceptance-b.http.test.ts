@@ -611,6 +611,24 @@ describe('Restart, resumed setup and recovery', () => {
     await s.close();
   });
 
+  it('a restaurant can be created in the zone a device reports, and not in a made-up one', async () => {
+    const signup = await s.http('POST', '/api/v1/auth/signup', {
+      body: { email: `owner.${randomBytes(3).toString('hex')}@example.test`, password: 'correct-horse-battery', displayName: 'Zoe Zone' },
+    });
+    const owner = { token: signup.body.token as string };
+    const body = { businessName: 'Meridian Cafe', locationName: 'Main', serviceDayCutoff: '04:00' };
+    const bad = await s.http('POST', '/api/v1/businesses', { ...owner, body: { ...body, timezone: 'Mars/Olympus' } });
+    assert.equal(bad.status, 422);
+    assert.equal(bad.body.error.code, 'INVALID_TIMEZONE');
+    // "GMT" is what a device set to Greenwich time reports for itself.
+    const gmt = await s.http('POST', '/api/v1/businesses', { ...owner, body: { ...body, timezone: 'GMT' } });
+    assert.ok(gmt.status < 300, JSON.stringify(gmt.body));
+    const loc = (await s.get(owner, '/api/v1/session')).businesses[0].locations[0];
+    assert.equal(loc.timezone, 'GMT');
+    const review = await s.http('GET', `/api/v1/locations/${gmt.body.locationId}/daily-review`, owner);
+    assert.equal(review.status, 200, 'the service day can be worked out in that zone');
+  });
+
   it('setup progress is kept by the server and continues after a restart and a new sign-in', async () => {
     const email = `owner.${randomBytes(3).toString('hex')}@example.test`;
     const password = 'correct-horse-battery';

@@ -61,11 +61,14 @@ extension View {
 
 private struct ManagerToolbar: ViewModifier {
     @EnvironmentObject private var model: AppModel
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     func body(content: Content) -> some View {
         content.toolbar {
             if let label = model.environmentLabel {
-                ToolbarItem(placement: .topBarTrailing) { EnvironmentBadge(label: label) }
+                // An iPhone title bar also holds a screen's own buttons, so it gets the short form.
+                // The full label is on the sign-in screen and at the top of More.
+                ToolbarItem(placement: .topBarTrailing) { EnvironmentBadge(label: label, compact: sizeClass == .compact) }
             }
         }
     }
@@ -85,6 +88,9 @@ struct MoreScreen: View {
                     Text("\(workspace.location.name) · \(workspace.userName) · \(Format.role(workspace.role))")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
+                    if let label = model.environmentLabel {
+                        Text(label).font(.footnote).foregroundStyle(.secondary)
+                    }
                 }
                 .accessibilityElement(children: .combine)
                 if let session = model.session, session.businesses.flatMap(\.locations).count > 1 {

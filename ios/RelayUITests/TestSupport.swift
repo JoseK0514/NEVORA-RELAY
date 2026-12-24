@@ -281,8 +281,21 @@ class RelayUITestCase: XCTestCase {
 
     func tap(_ identifier: String, timeout: TimeInterval = 30, file: StaticString = #filePath, line: UInt = #line) {
         let target = waitFor(element(identifier), identifier, timeout: timeout, file: file, line: line)
-        if !target.isHittable { app.swipeUp() }
-        target.tap()
+        press(target)
+    }
+
+    /// Taps an element. A tall row at a large text size can have its centre under a bar, where
+    /// the system reports no tap point; it is then scrolled a little and tapped near its top.
+    func press(_ target: XCUIElement) {
+        if target.isHittable { target.tap(); return }
+        let window = app.frame
+        for _ in 0..<3 where !target.isHittable && target.frame.midY > window.height * 0.6 {
+            app.swipeUp(velocity: .slow)
+        }
+        if target.isHittable { target.tap(); return }
+        let frame = target.frame
+        let y = min(max(frame.minY + 30, 110), window.height - 140)
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: frame.midX, dy: y)).tap()
     }
 
     /// Taps something that opens another screen and makes sure that screen arrived. A tap sent
@@ -393,7 +406,8 @@ class RelayUITestCase: XCTestCase {
         var swipes = 0
         while Date() < deadline {
             if target.waitForExistence(timeout: 4) {
-                if !target.isHittable { app.swipeUp() }
+                // Bring it clear of the tab bar when it sits at the very bottom of the screen.
+                if target.frame.midY > app.frame.height * 0.8 { app.swipeUp(velocity: .slow) }
                 return target
             }
             if swipes < 6 {

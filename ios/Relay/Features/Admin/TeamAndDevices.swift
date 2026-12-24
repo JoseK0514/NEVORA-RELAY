@@ -484,7 +484,12 @@ struct DevicesScreen: View {
             } else {
                 Label("Locked", systemImage: "lock.fill").font(.caption).foregroundStyle(.secondary)
             }
-            Text("Paired \(Format.dateTime(device.enrolledAt, timeZone: workspace.timeZone)) by \(device.enrolledBy)" + (device.lastSeenAt.map { " · last seen \(Format.dateTime($0, timeZone: workspace.timeZone))" } ?? ""))
+            if let seen = device.lastSeenAt {
+                Text("Last seen \(Format.dateTime(seen, timeZone: workspace.timeZone))")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Text("Paired by \(device.enrolledBy) on \(Format.dateTime(device.enrolledAt, timeZone: workspace.timeZone))")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

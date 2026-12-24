@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import type { Config } from '../config.ts';
 import { direct, type Pool, type Tx, withTx } from '../db/pool.ts';
 import { type DeviceMode, effectivePermissions, intersectStations, PERMISSIONS, type Permission, type Role, type Scope } from '../domain/permissions.ts';
+import { isTimeZone } from '../domain/timezone.ts';
 import { conflict, forbidden, locked, notFound, tooMany, unauthorized, unprocessable } from '../errors.ts';
 import { hashSecret, hashToken, newToken, normalizeCode, verifySecret } from './crypto.ts';
 
@@ -234,8 +235,6 @@ export async function resolveScope(deps: AuthDeps, session: SessionInfo, locatio
 
 // ---- Business creation (the first step of a fresh restaurant) ----
 
-const TIMEZONES = new Set(Intl.supportedValuesOf('timeZone'));
-
 export async function createBusiness(
   deps: AuthDeps,
   session: SessionInfo,
@@ -245,7 +244,7 @@ export async function createBusiness(
   const businessName = input.businessName.trim();
   const locationName = input.locationName.trim();
   if (!businessName || !locationName) throw unprocessable('INVALID_NAME', 'Enter a restaurant name and a location name.');
-  if (!TIMEZONES.has(input.timezone) && input.timezone !== 'UTC') throw unprocessable('INVALID_TIMEZONE', `“${input.timezone}” is not a recognized time zone.`);
+  if (!isTimeZone(input.timezone)) throw unprocessable('INVALID_TIMEZONE', `“${input.timezone}” is not a recognized time zone.`);
   const cutoff = input.serviceDayCutoff ?? '04:00';
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(cutoff)) throw unprocessable('INVALID_CUTOFF', 'Service day cutoff is a time such as 04:00.');
   const businessId = randomUUID();

@@ -103,11 +103,18 @@ final class AccessibilityTests: RelayUITestCase {
     private func audit(_ screen: String) {
         capture("a11y-\(screen)")
         audited.append(screen)
-        // Content under these bars is blurred by the system while it is scrolled beneath them.
-        let window = app.windows.firstMatch.frame
-        var bars: [CGRect] = [CGRect(x: 0, y: 0, width: window.width, height: 60)]
-        for bar in [app.navigationBars.firstMatch, app.tabBars.firstMatch] where bar.exists {
-            bars.append(bar.frame.insetBy(dx: 0, dy: -12))
+        // Content scrolled under the bars is blurred and faded by the system across the whole
+        // width of the screen, also beside a floating tab bar, so the bands span the full width.
+        let bounds = app.frame
+        var bars: [CGRect] = [CGRect(x: -10, y: -10, width: bounds.width + 20, height: 70)]
+        let navigation = app.navigationBars.firstMatch
+        if navigation.exists {
+            bars.append(CGRect(x: -10, y: -10, width: bounds.width + 20, height: navigation.frame.maxY + 22))
+        }
+        let tabs = app.tabBars.firstMatch
+        if tabs.exists {
+            let top = tabs.frame.minY - 24
+            bars.append(CGRect(x: -10, y: top, width: bounds.width + 20, height: bounds.height - top + 10))
         }
         do {
             try app.performAccessibilityAudit { issue in
@@ -127,7 +134,12 @@ final class AccessibilityTests: RelayUITestCase {
                 if issue.auditType == .textClipped || issue.auditType == .dynamicType {
                     note = "checked on the screenshot"
                 }
-                let line = "\(screen): \(issue.compactDescription) (\(subject))"
+                var line = "\(screen): \(issue.compactDescription) (\(subject))"
+                if subject == "screen" {
+                    // No element could be resolved: keep everything the audit says about it.
+                    let detail = issue.detailedDescription.replacingOccurrences(of: "\n", with: " ")
+                    line += " [\(detail)" + (issue.element.map { " | \($0.description)" } ?? "") + "]"
+                }
                 if let note {
                     self.reviewed.append("\(line) — \(note)")
                 } else {
