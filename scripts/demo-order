@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# RELAY development stack — see README.md.
+set -euo pipefail
+exec node "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/cli.mjs" demo-order "$@"

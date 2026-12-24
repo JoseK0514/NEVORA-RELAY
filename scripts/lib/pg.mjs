@@ -84,13 +84,12 @@ export function isRunning() {
 
 function psqlAdmin(sql, db = 'postgres') {
   const s = ensureSecrets();
-  const exe = join(findPgBinOrThrow(), 'psql');
-  const r = spawnSync(exe, ['-h', '127.0.0.1', '-p', String(PG_PORT), '-U', 'relay_admin', '-d', db, '-v', 'ON_ERROR_STOP=1', '-qAt', '-c', sql], {
+  const r = spawnSync(process.execPath, [join(ROOT, 'scripts', 'lib', 'pg-admin.mjs'), db, sql], {
     encoding: 'utf8',
-    env: { ...process.env, PGPASSWORD: s.RELAY_PG_ADMIN_PASSWORD },
+    env: { ...process.env, PGPASSWORD: s.RELAY_PG_ADMIN_PASSWORD, RELAY_PG_PORT: String(PG_PORT) },
   });
-  if (r.status !== 0) throw new Error(`psql failed: ${r.stderr.trim()}`);
-  return r.stdout.trim();
+  if (r.status !== 0) throw new Error(`admin SQL failed: ${(r.stderr ?? '').trim()}`);
+  return (r.stdout ?? '').trim();
 }
 
 export function ensureCluster() {

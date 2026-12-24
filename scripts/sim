@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Deterministic control of the Simulated POS — run with no arguments for help.
+set -euo pipefail
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../backend"
+RELAY_ENV=development exec node scripts/sim.ts "$@"

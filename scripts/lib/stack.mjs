@@ -1,0 +1,135 @@
+// Starts and stops the local RELAY development stack: project-owned PostgreSQL, the Simulated POS,
+// the API and the worker. Only processes recorded in .local/run are ever stopped.
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { ensureCluster, ensureDatabase, findPgBin, isRunning, LOCAL, loadSecrets, PG_PORT, ROOT, stopCluster } from './pg.mjs';
+
+export const BACKEND = join(ROOT, 'backend');
+const RUN = join(LOCAL, 'run');
+const LOGS = join(LOCAL, 'logs');
+export const API_PORT = Number(process.env.RELAY_API_PORT ?? 4310);
+export const SIM_PORT = Number(process.env.RELAY_SIM_PORT ?? 4311);
+const SERVICES = [
+  { name: 'simpos', entry: 'src/simulator/main.ts', health: `http://127.0.0.1:${SIM_PORT}/health` },
+  { name: 'api', entry: 'src/api/main.ts', health: `http://127.0.0.1:${API_PORT}/api/v1/health/ready` },
+  { name: 'worker', entry: 'src/worker/main.ts', health: null },
+];
+
+export const say = (msg) => console.log(msg);
+
+export function nodeOk() {
+  const [major, minor] = process.versions.node.split('.').map(Number);
+  return major > 22 || (major === 22 && minor >= 18);
+}
+
+function pidOf(name) {
+  const f = join(RUN, `${name}.pid`);
+  if (!existsSync(f)) return null;
+  const pid = Number(readFileSync(f, 'utf8').trim());
+  if (!pid) return null;
+  try {
+    process.kill(pid, 0);
+    return pid;
+  } catch {
+    rmSync(f, { force: true });
+    return null;
+  }
+}
+
+async function healthy(url) {
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(1500) });
+    return r.status === 200;
+  } catch {
+    return false;
+  }
+}
+
+async function waitHealthy(name, url, seconds = 30) {
+  const until = Date.now() + seconds * 1000;
+  while (Date.now() < until) {
+    if (await healthy(url)) return;
+    if (!pidOf(name)) break;
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  throw new Error(`${name} did not become healthy. See ${join(LOGS, `${name}.log`)}`);
+}
+
+export function ensurePostgresBinaries() {
+  if (findPgBin()) return;
+  if (process.platform === 'darwin' && process.arch === 'arm64') {
+    say('No PostgreSQL found on this Mac. Installing a project-local copy into backend/node_modules (no system changes)…');
+    const r = spawnSync('npm', ['install', '--no-save', '--no-audit', '--no-fund', '@embedded-postgres/darwin-arm64@17.12.0-beta.19'], { cwd: BACKEND, stdio: 'inherit' });
+    if (r.status === 0 && findPgBin()) return;
+  }
+  throw new Error('PostgreSQL binaries were not found. Run ./scripts/doctor for options.');
+}
+
+export function ensureDependencies() {
+  if (!existsSync(join(BACKEND, 'node_modules', 'fastify'))) {
+    say('Installing backend dependencies…');
+    const r = spawnSync('npm', ['ci', '--no-audit', '--no-fund'], { cwd: BACKEND, stdio: 'inherit' });
+    if (r.status !== 0) throw new Error('npm ci failed.');
+  }
+}
+
+function runNode(args, opts = {}) {
+  return spawnSync(process.execPath, args, { cwd: BACKEND, stdio: 'inherit', env: { ...process.env, RELAY_ENV: 'development' }, ...opts });
+}
+
+export async function up({ seed = true } = {}) {
+  if (!nodeOk()) throw new Error(`Node 22.18 or newer is required (found ${process.versions.node}).`);
+  ensureDependencies();
+  ensurePostgresBinaries();
+  ensureCluster();
+  ensureDatabase('relay_dev');
+  ensureDatabase('relay_control_dev');
+  if (runNode(['scripts/migrate.ts']).status !== 0) throw new Error('Database migration failed.');
+  mkdirSync(RUN, { recursive: true });
+  mkdirSync(LOGS, { recursive: true });
+  for (const s of SERVICES) {
+    if (pidOf(s.name)) continue;
+    const log = openSync(join(LOGS, `${s.name}.log`), 'a');
+    const child = spawn(process.execPath, [s.entry], { cwd: BACKEND, detached: true, stdio: ['ignore', log, log], env: { ...process.env, RELAY_ENV: 'development' } });
+    writeFileSync(join(RUN, `${s.name}.pid`), `${child.pid}\n`);
+    child.unref();
+    if (s.health) await waitHealthy(s.name, s.health);
+  }
+  if (seed && runNode(['scripts/seed.ts']).status !== 0) throw new Error('Seeding synthetic fixtures failed.');
+}
+
+export async function down({ keepDatabase = false } = {}) {
+  for (const s of [...SERVICES].reverse()) {
+    const pid = pidOf(s.name);
+    if (!pid) continue;
+    try {
+      process.kill(pid, 'SIGTERM');
+    } catch {
+      /* already gone */
+    }
+    const until = Date.now() + 8000;
+    while (Date.now() < until && pidOf(s.name)) await new Promise((r) => setTimeout(r, 150));
+    if (pidOf(s.name)) {
+      try {
+        process.kill(pid, 'SIGKILL');
+      } catch {
+        /* already gone */
+      }
+    }
+    rmSync(join(RUN, `${s.name}.pid`), { force: true });
+    say(`Stopped ${s.name}.`);
+  }
+  if (!keepDatabase && stopCluster()) say('Stopped the project PostgreSQL.');
+}
+
+export async function status() {
+  const out = { postgres: isRunning() ? `running on 127.0.0.1:${PG_PORT}` : 'stopped' };
+  for (const s of SERVICES) {
+    const pid = pidOf(s.name);
+    out[s.name] = pid ? (s.health ? ((await healthy(s.health)) ? `healthy (pid ${pid})` : `starting or unhealthy (pid ${pid})`) : `running (pid ${pid})`) : 'stopped';
+  }
+  return out;
+}
+
+export { loadSecrets, runNode };
