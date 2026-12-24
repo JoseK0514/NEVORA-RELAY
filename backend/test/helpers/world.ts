@@ -39,7 +39,7 @@ export async function createWorld(): Promise<World> {
   const deps: AppDeps = {
     pool: app,
     config,
-    services: {},
+    services: { adapters: {} },
     faultHook: (point) => {
       if (faults.at === point) {
         faults.at = null;
@@ -95,9 +95,7 @@ export interface Biz {
   stock(ingredientId: string): Promise<[string, string, string]>;
   sql<T = any>(text: string, params?: unknown[]): Promise<T[]>;
   /** Board tasks for an order: one row per current station task. */
-  tasks(
-    orderId: string,
-  ): Promise<
+  tasks(orderId: string): Promise<
     Array<{
       taskId: string;
       attemptId: string;

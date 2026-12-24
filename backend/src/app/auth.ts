@@ -1,0 +1,535 @@
+// Identity, sessions, device enrollment and scope resolution.
+// Named local accounts; opaque server-side sessions; devices are enrolled separately and revocable.
+// Effective scope = (staff grant at the location) ∩ (device ceiling), computed here for every request.
+import { randomUUID } from 'node:crypto';
+import type { Config } from '../config.ts';
+import { direct, type Pool, type Tx, withTx } from '../db/pool.ts';
+import { type DeviceMode, effectivePermissions, intersectStations, PERMISSIONS, type Permission, type Role, type Scope } from '../domain/permissions.ts';
+import { conflict, forbidden, locked, notFound, tooMany, unauthorized, unprocessable } from '../errors.ts';
+import { hashSecret, hashToken, newToken, normalizeCode, verifySecret } from './crypto.ts';
+
+export interface AuthDeps {
+  pool: Pool;
+  config: Config;
+  onCommitted?: ((locationId: string, businessId: string, epoch: number, sequence: number) => Promise<void>) | null;
+}
+
+export interface DeviceInfo {
+  id: string;
+  businessId: string;
+  locationId: string;
+  label: string;
+  mode: DeviceMode;
+  stationIds: string[];
+}
+
+export interface SessionInfo {
+  sessionId: string;
+  userId: string;
+  userName: string;
+  email: string;
+  kind: 'password' | 'pin';
+  device: DeviceInfo | null;
+  expiresAt: string;
+}
+
+const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
+const PIN = /^\d{4,8}$/;
+
+function cleanEmail(email: string): string {
+  const e = email.trim().toLowerCase();
+  if (!EMAIL.test(e)) throw unprocessable('INVALID_EMAIL', 'Enter a valid email address.');
+  return e;
+}
+
+function checkPassword(pw: string): void {
+  if (pw.length < 10) throw unprocessable('WEAK_PASSWORD', 'Use a password of at least 10 characters.');
+  if (pw.length > 200) throw unprocessable('WEAK_PASSWORD', 'That password is too long.');
+}
+
+function checkPin(pin: string): void {
+  if (!PIN.test(pin)) throw unprocessable('INVALID_PIN', 'A PIN is 4 to 8 digits.');
+  if (/^(\d)\1+$/.test(pin) || '0123456789'.includes(pin) || '9876543210'.includes(pin)) {
+    throw unprocessable('INVALID_PIN', 'Choose a PIN that is harder to guess.');
+  }
+}
+
+// ---- Rate limiting (persisted so a restart does not reset it) ----
+
+async function throttleCheck(pool: Pool, key: string): Promise<void> {
+  const r = await direct(pool).maybeOne('SELECT extract(epoch FROM (blocked_until - now()))::int AS wait FROM auth_throttle WHERE key = $1 AND blocked_until > now()', [key]);
+  if (r) throw tooMany(Math.max(1, r.wait));
+}
+
+async function throttleFail(pool: Pool, key: string): Promise<void> {
+  await direct(pool).query(
+    `INSERT INTO auth_throttle (key, failures) VALUES ($1, 1)
+     ON CONFLICT (key) DO UPDATE SET failures = CASE WHEN auth_throttle.updated_at < now() - interval '15 minutes' THEN 1 ELSE auth_throttle.failures + 1 END,
+       blocked_until = CASE WHEN auth_throttle.failures + 1 >= 5 THEN now() + make_interval(secs => least(900, 30 * power(2, auth_throttle.failures + 1 - 5))::int) ELSE NULL END,
+       updated_at = now()`,
+    [key],
+  );
+}
+
+async function throttleClear(pool: Pool, key: string): Promise<void> {
+  await direct(pool).query('DELETE FROM auth_throttle WHERE key = $1', [key]);
+}
+
+// ---- Sessions ----
+
+async function createSession(
+  db: Tx,
+  config: Config,
+  userId: string,
+  kind: 'password' | 'pin',
+  deviceId: string | null,
+): Promise<{ token: string; sessionId: string; expiresAt: string }> {
+  const token = newToken(kind === 'pin' ? 'rls' : 'rlp');
+  const r = await db.one<{ id: string; expires_at: string }>(
+    `INSERT INTO sessions (token_hash, user_id, device_id, kind, expires_at) VALUES ($1, $2, $3, $4, now() + make_interval(hours => $5)) RETURNING id, expires_at`,
+    [hashToken(token), userId, deviceId, kind, config.sessionTtlHours],
+  );
+  return { token, sessionId: r.id, expiresAt: r.expires_at };
+}
+
+export async function signUp(deps: AuthDeps, input: { email: string; password: string; displayName: string }): Promise<{ token: string; expiresAt: string }> {
+  const email = cleanEmail(input.email);
+  checkPassword(input.password);
+  const name = input.displayName.trim();
+  if (!name) throw unprocessable('INVALID_NAME', 'Enter your name.');
+  const db = direct(deps.pool);
+  await throttleCheck(deps.pool, `signup:${email}`);
+  const exists = await db.maybeOne('SELECT 1 FROM users WHERE email = $1', [email]);
+  if (exists) {
+    await throttleFail(deps.pool, `signup:${email}`);
+    throw conflict('EMAIL_IN_USE', 'An account with this email already exists. Sign in instead.');
+  }
+  const hash = await hashSecret(input.password);
+  const u = await db.one<{ id: string }>('INSERT INTO users (identity_subject, email, display_name, password_hash) VALUES ($1, $1, $2, $3) RETURNING id', [email, name, hash]);
+  const s = await createSession(db, deps.config, u.id, 'password', null);
+  return { token: s.token, expiresAt: s.expiresAt };
+}
+
+export async function signIn(deps: AuthDeps, input: { email: string; password: string }): Promise<{ token: string; expiresAt: string }> {
+  const email = input.email.trim().toLowerCase();
+  const key = `signin:${email}`;
+  await throttleCheck(deps.pool, key);
+  const db = direct(deps.pool);
+  const u = await db.maybeOne(`SELECT id, password_hash, status FROM users WHERE email = $1 AND identity_issuer = 'local'`, [email]);
+  const ok = await verifySecret(input.password, u?.password_hash ?? null);
+  if (!u || !ok || u.status !== 'active') {
+    await throttleFail(deps.pool, key);
+    // One message for unknown account and wrong password.
+    throw unauthorized('INVALID_CREDENTIALS', 'That email and password do not match an account.');
+  }
+  await throttleClear(deps.pool, key);
+  const s = await createSession(db, deps.config, u.id, 'password', null);
+  return { token: s.token, expiresAt: s.expiresAt };
+}
+
+export async function signOut(deps: AuthDeps, sessionId: string): Promise<void> {
+  await direct(deps.pool).query(`UPDATE sessions SET revoked_at = now(), revoked_reason = 'signed_out' WHERE id = $1 AND revoked_at IS NULL`, [sessionId]);
+}
+
+/** Lock a shared device: the staff session ends; the device stays paired for the next person. */
+export async function lockSession(deps: AuthDeps, session: SessionInfo): Promise<void> {
+  await direct(deps.pool).query(`UPDATE sessions SET revoked_at = now(), revoked_reason = 'locked' WHERE id = $1 AND revoked_at IS NULL`, [session.sessionId]);
+}
+
+async function loadDevice(db: Tx, by: { credentialHash?: string; deviceId?: string }): Promise<(DeviceInfo & { status: string }) | null> {
+  const d = await db.maybeOne('SELECT * FROM auth_device($1, $2)', [by.credentialHash ?? null, by.deviceId ?? null]);
+  if (!d) return null;
+  return { id: d.id, businessId: d.business_id, locationId: d.location_id, label: d.label, mode: d.mode, stationIds: d.station_ids ?? [], status: d.status };
+}
+
+export async function resolveSession(deps: AuthDeps, token: string | null): Promise<SessionInfo> {
+  if (!token) throw unauthorized('AUTH_REQUIRED', 'Sign in to continue.');
+  const db = direct(deps.pool);
+  const s = await db.maybeOne(
+    `SELECT s.id, s.user_id, s.device_id, s.kind, s.expires_at, s.locked_at, s.revoked_at, s.revoked_reason, s.expires_at < now() AS expired,
+            s.last_active_at < now() - make_interval(mins => $2) AS idle, s.last_active_at < now() - interval '20 seconds' AS stale,
+            u.display_name, u.email, u.status AS user_status
+     FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = $1`,
+    [hashToken(token), deps.config.idleLockMinutes],
+  );
+  if (!s) throw unauthorized('SESSION_INVALID', 'Sign in again.');
+  if (s.revoked_at) {
+    if (s.revoked_reason === 'locked') throw locked();
+    throw unauthorized('SESSION_REVOKED', 'Your access changed. Sign in again.');
+  }
+  if (s.expired || s.user_status !== 'active') throw unauthorized('SESSION_EXPIRED', 'Your session ended. Sign in again.');
+  let device: DeviceInfo | null = null;
+  if (s.device_id) {
+    const d = await loadDevice(db, { deviceId: s.device_id });
+    if (d?.status !== 'active') throw unauthorized('DEVICE_REVOKED', 'This device is no longer paired with the restaurant.');
+    device = d;
+  }
+  if (s.kind === 'pin' && (s.locked_at || s.idle)) {
+    // Idle shared devices lock themselves; the next action needs a fresh unlock.
+    await db.query(`UPDATE sessions SET revoked_at = now(), revoked_reason = 'locked' WHERE id = $1 AND revoked_at IS NULL`, [s.id]);
+    throw locked();
+  }
+  if (s.stale) await db.query('UPDATE sessions SET last_active_at = now() WHERE id = $1', [s.id]);
+  return { sessionId: s.id, userId: s.user_id, userName: s.display_name, email: s.email, kind: s.kind, device, expiresAt: s.expires_at };
+}
+
+/** Cheap liveness check used by long-lived streams. */
+export async function sessionStillValid(deps: AuthDeps, sessionId: string, membershipId: string): Promise<'ok' | 'revoked' | 'locked'> {
+  const r = await direct(deps.pool).maybeOne(
+    `SELECT s.revoked_at, s.revoked_reason, s.expires_at < now() AS expired, s.kind, s.last_active_at < now() - make_interval(mins => $2) AS idle,
+            (SELECT d.status FROM auth_device(NULL, s.device_id) d) AS device_status, s.device_id, s.user_id
+     FROM sessions s WHERE s.id = $1`,
+    [sessionId, deps.config.idleLockMinutes],
+  );
+  if (!r) return 'revoked';
+  if (r.revoked_at) return r.revoked_reason === 'locked' ? 'locked' : 'revoked';
+  if (r.expired || (r.device_id && r.device_status !== 'active')) return 'revoked';
+  const m = await direct(deps.pool).maybeOne('SELECT status FROM auth_memberships($1) WHERE membership_id = $2', [r.user_id, membershipId]);
+  if (m?.status !== 'active') return 'revoked';
+  return 'ok';
+}
+
+export async function resolveScope(deps: AuthDeps, session: SessionInfo, locationId: string, requestId: string): Promise<Scope> {
+  const db = direct(deps.pool);
+  const loc = await db.maybeOne('SELECT business_id, status FROM auth_location($1)', [locationId]);
+  // Scoped denial: a location in another business is indistinguishable from one that does not exist.
+  if (!loc) throw notFound('Location');
+  const m = await db.maybeOne('SELECT membership_id, role, status FROM auth_memberships($1) WHERE business_id = $2', [session.userId, loc.business_id]);
+  if (m?.status !== 'active') throw notFound('Location');
+  if (session.device && session.device.locationId !== locationId) throw notFound('Location');
+  const role = m.role as Role;
+  const grant = await withTx(
+    deps.pool,
+    { businessId: loc.business_id, locationId },
+    (tx) =>
+      tx.maybeOne(
+        `SELECT permissions, station_ids FROM location_grants
+         WHERE membership_id = $1 AND location_id = $2 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now())`,
+        [m.membership_id, locationId],
+      ),
+    { readOnly: true },
+  );
+  if (!grant && role !== 'owner') throw notFound('Location');
+  if (!session.device && (role === 'kitchen' || role === 'expediter')) {
+    throw forbidden('DEVICE_REQUIRED', 'Kitchen staff sign in on a device paired with the restaurant.');
+  }
+  const granted: Permission[] = role === 'owner' ? [...PERMISSIONS] : (grant.permissions as Permission[]);
+  const permissions = effectivePermissions(granted, role, session.device);
+  const grantStations: string[] | null = role === 'owner' ? null : (grant.station_ids ?? null);
+  const deviceStations = session.device && session.device.mode === 'station' ? session.device.stationIds : null;
+  return {
+    requestId,
+    sessionId: session.sessionId,
+    userId: session.userId,
+    userName: session.userName,
+    businessId: loc.business_id,
+    locationId,
+    membershipId: m.membership_id,
+    role,
+    deviceId: session.device?.id ?? null,
+    permissions,
+    stationIds: intersectStations(grantStations, deviceStations),
+  };
+}
+
+// ---- Business creation (the first step of a fresh restaurant) ----
+
+const TIMEZONES = new Set(Intl.supportedValuesOf('timeZone'));
+
+export async function createBusiness(
+  deps: AuthDeps,
+  session: SessionInfo,
+  input: { businessName: string; locationName: string; timezone: string; serviceDayCutoff?: string },
+): Promise<{ businessId: string; locationId: string }> {
+  if (session.device) throw forbidden('PERMISSION_DENIED', 'Create a restaurant from your own sign-in, not a shared device.');
+  const businessName = input.businessName.trim();
+  const locationName = input.locationName.trim();
+  if (!businessName || !locationName) throw unprocessable('INVALID_NAME', 'Enter a restaurant name and a location name.');
+  if (!TIMEZONES.has(input.timezone) && input.timezone !== 'UTC') throw unprocessable('INVALID_TIMEZONE', `“${input.timezone}” is not a recognized time zone.`);
+  const cutoff = input.serviceDayCutoff ?? '04:00';
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(cutoff)) throw unprocessable('INVALID_CUTOFF', 'Service day cutoff is a time such as 04:00.');
+  const businessId = randomUUID();
+  const locationId = await withTx(deps.pool, { businessId }, async (tx) => {
+    await tx.query('INSERT INTO businesses (id, display_name, synthetic) VALUES ($1, $2, true)', [businessId, businessName]);
+    const loc = await tx.one<{ id: string }>('INSERT INTO locations (business_id, name, timezone, service_day_cutoff) VALUES ($1, $2, $3, $4) RETURNING id', [
+      businessId,
+      locationName,
+      input.timezone,
+      cutoff,
+    ]);
+    await tx.query('INSERT INTO location_runtime (business_id, location_id, writer_id) VALUES ($1, $2, $3)', [businessId, loc.id, deps.config.writerId]);
+    const m = await tx.one<{ id: string }>(`INSERT INTO memberships (business_id, user_id, role) VALUES ($1, $2, 'owner') RETURNING id`, [businessId, session.userId]);
+    await tx.query('INSERT INTO location_grants (business_id, membership_id, location_id, permissions, created_by) VALUES ($1, $2, $3, $4, $5)', [
+      businessId,
+      m.id,
+      loc.id,
+      [...PERMISSIONS],
+      session.userId,
+    ]);
+    await tx.query(
+      `INSERT INTO audit_events (business_id, location_id, actor_user_id, actor_label, action, object_type, object_id, detail) VALUES ($1::uuid, $2, $3, $4, 'business.created', 'business', $1::text, $5)`,
+      [businessId, loc.id, session.userId, session.userName, JSON.stringify({ businessName, locationName, timezone: input.timezone, serviceDayCutoff: cutoff })],
+    );
+    return loc.id;
+  });
+  if (deps.onCommitted) await deps.onCommitted(locationId, businessId, 1, 0);
+  return { businessId, locationId };
+}
+
+// ---- Invitations (local redemption; nothing is sent) ----
+
+export async function redeemInvitation(
+  deps: AuthDeps,
+  input: { code: string; password: string; pin?: string },
+  clientKey: string,
+): Promise<{ token: string | null; expiresAt: string | null; requiresDevice: boolean; role: Role; displayName: string }> {
+  const throttle = `redeem:${clientKey}`;
+  await throttleCheck(deps.pool, throttle);
+  const codeHash = hashToken(normalizeCode(input.code));
+  const ref = await direct(deps.pool).maybeOne('SELECT id, business_id, location_id FROM auth_invitation($1)', [codeHash]);
+  if (!ref) {
+    await throttleFail(deps.pool, throttle);
+    throw notFound('Invitation');
+  }
+  checkPassword(input.password);
+  if (input.pin !== undefined) checkPin(input.pin);
+  const passwordHash = await hashSecret(input.password);
+  const pinHash = input.pin !== undefined ? await hashSecret(input.pin) : null;
+  const out = await withTx(deps.pool, { businessId: ref.business_id, locationId: ref.location_id }, async (tx) => {
+    const inv = await tx.one('SELECT * FROM invitations WHERE id = $1 FOR UPDATE', [ref.id]);
+    if (inv.redeemed_at) throw conflict('INVITATION_USED', 'This invitation was already used.');
+    if (inv.revoked_at) throw conflict('INVITATION_REVOKED', 'This invitation was withdrawn. Ask for a new one.');
+    if (new Date(inv.expires_at).getTime() < Date.now()) throw conflict('INVITATION_EXPIRED', 'This invitation expired. Ask for a new one.');
+    const role = inv.role as Role;
+    if ((role === 'kitchen' || role === 'expediter') && !pinHash) throw unprocessable('PIN_REQUIRED', 'Choose a PIN to unlock kitchen devices.');
+    let user = await tx.maybeOne('SELECT id, password_hash FROM users WHERE email = $1', [inv.email]);
+    if (user) {
+      // An existing account joins with its own password; an invitation never resets it.
+      if (!(await verifySecret(input.password, user.password_hash)))
+        throw unauthorized('INVALID_CREDENTIALS', 'This email already has an account. Enter its current password to accept.');
+    } else {
+      user = await tx.one('INSERT INTO users (identity_subject, email, display_name, password_hash) VALUES ($1, $1, $2, $3) RETURNING id', [
+        inv.email,
+        inv.display_name,
+        passwordHash,
+      ]);
+    }
+    const existing = await tx.maybeOne('SELECT id, role, status FROM memberships WHERE user_id = $1', [user.id]);
+    let membershipId: string;
+    if (existing) {
+      if (existing.status === 'active' && existing.role === 'owner') throw conflict('ALREADY_MEMBER', 'This account already owns this restaurant.');
+      await tx.query(`UPDATE memberships SET role = $2, status = 'active', revoked_at = NULL, pin_hash = coalesce($3, pin_hash), version = version + 1 WHERE id = $1`, [
+        existing.id,
+        role,
+        pinHash,
+      ]);
+      await tx.query('UPDATE location_grants SET revoked_at = now() WHERE membership_id = $1 AND location_id = $2 AND revoked_at IS NULL', [existing.id, inv.location_id]);
+      membershipId = existing.id;
+    } else {
+      const m = await tx.one<{ id: string }>('INSERT INTO memberships (business_id, user_id, role, pin_hash) VALUES ($1, $2, $3, $4) RETURNING id', [
+        inv.business_id,
+        user.id,
+        role,
+        pinHash,
+      ]);
+      membershipId = m.id;
+    }
+    await tx.query(
+      `INSERT INTO location_grants (business_id, membership_id, location_id, permissions, station_ids, reason, expires_at, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [inv.business_id, membershipId, inv.location_id, inv.permissions, inv.station_ids, inv.grant_reason, inv.grant_expires_at, inv.created_by],
+    );
+    await tx.query('UPDATE invitations SET redeemed_at = now(), redeemed_by = $2 WHERE id = $1', [inv.id, user.id]);
+    await tx.query(
+      `INSERT INTO audit_events (business_id, location_id, actor_user_id, actor_label, action, object_type, object_id, detail) VALUES ($1,$2,$3,$4,'access.invitation.redeemed','invitation',$5,$6)`,
+      [inv.business_id, inv.location_id, user.id, inv.display_name, inv.id, JSON.stringify({ role, membershipId })],
+    );
+    return { userId: user.id as string, role, displayName: inv.display_name as string };
+  });
+  await throttleClear(deps.pool, throttle);
+  if (out.role === 'kitchen' || out.role === 'expediter') return { token: null, expiresAt: null, requiresDevice: true, role: out.role, displayName: out.displayName };
+  const s = await createSession(direct(deps.pool), deps.config, out.userId, 'password', null);
+  return { token: s.token, expiresAt: s.expiresAt, requiresDevice: false, role: out.role, displayName: out.displayName };
+}
+
+// ---- Device enrollment and staff unlock ----
+
+export async function enrollDevice(
+  deps: AuthDeps,
+  input: { code: string },
+  clientKey: string,
+): Promise<{ deviceToken: string; device: DeviceInfo; locationName: string; businessName: string }> {
+  const throttle = `enroll:${clientKey}`;
+  await throttleCheck(deps.pool, throttle);
+  const ref = await direct(deps.pool).maybeOne('SELECT id, business_id, location_id FROM auth_enrollment($1)', [hashToken(normalizeCode(input.code))]);
+  if (!ref) {
+    await throttleFail(deps.pool, throttle);
+    throw notFound('Pairing code');
+  }
+  const deviceToken = newToken('rld');
+  const out = await withTx(deps.pool, { businessId: ref.business_id, locationId: ref.location_id }, async (tx) => {
+    const e = await tx.one('SELECT * FROM device_enrollments WHERE id = $1 FOR UPDATE', [ref.id]);
+    // Single use and short-lived: a second redemption of the same code is refused.
+    if (e.redeemed_at) throw conflict('PAIRING_CODE_USED', 'This pairing code was already used. Create a new one.');
+    if (new Date(e.expires_at).getTime() < Date.now()) throw conflict('PAIRING_CODE_EXPIRED', 'This pairing code expired. Create a new one.');
+    const d = await tx.one<{ id: string }>(
+      `INSERT INTO devices (business_id, location_id, label, mode, station_ids, credential_hash, enrolled_by) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+      [e.business_id, e.location_id, e.label, e.mode, e.station_ids, hashToken(deviceToken), e.created_by],
+    );
+    await tx.query('UPDATE device_enrollments SET redeemed_at = now(), device_id = $2 WHERE id = $1', [e.id, d.id]);
+    await tx.query(
+      `INSERT INTO audit_events (business_id, location_id, actor_device_id, actor_label, action, object_type, object_id, detail) VALUES ($1,$2,$3::uuid,$4,'access.device.enrolled','device',$3::text,$5)`,
+      [e.business_id, e.location_id, d.id, e.label, JSON.stringify({ mode: e.mode, stationIds: e.station_ids })],
+    );
+    const names = await tx.one('SELECT l.name AS location_name, b.display_name AS business_name FROM locations l JOIN businesses b ON b.id = l.business_id WHERE l.id = $1', [
+      e.location_id,
+    ]);
+    const device: DeviceInfo = { id: d.id, businessId: e.business_id, locationId: e.location_id, label: e.label, mode: e.mode, stationIds: e.station_ids ?? [] };
+    return { device, locationName: names.location_name as string, businessName: names.business_name as string };
+  });
+  await throttleClear(deps.pool, throttle);
+  return { deviceToken, ...out };
+}
+
+async function deviceFromToken(deps: AuthDeps, deviceToken: string | null): Promise<DeviceInfo> {
+  if (!deviceToken) throw unauthorized('DEVICE_NOT_PAIRED', 'This device is not paired with a restaurant.');
+  const d = await loadDevice(direct(deps.pool), { credentialHash: hashToken(deviceToken) });
+  if (!d) throw unauthorized('DEVICE_NOT_PAIRED', 'This device is not paired with a restaurant.');
+  if (d.status !== 'active') throw unauthorized('DEVICE_REVOKED', 'This device is no longer paired with the restaurant.');
+  return d;
+}
+
+export interface DeviceStaff {
+  membershipId: string;
+  displayName: string;
+  role: Role;
+}
+
+export async function deviceContext(
+  deps: AuthDeps,
+  deviceToken: string | null,
+): Promise<{ device: DeviceInfo; businessName: string; locationName: string; stations: Array<{ id: string; label: string }>; staff: DeviceStaff[] }> {
+  const device = await deviceFromToken(deps, deviceToken);
+  return withTx(
+    deps.pool,
+    { businessId: device.businessId, locationId: device.locationId },
+    async (tx) => {
+      const names = await tx.one('SELECT l.name AS location_name, b.display_name AS business_name FROM locations l JOIN businesses b ON b.id = l.business_id WHERE l.id = $1', [
+        device.locationId,
+      ]);
+      const stations = await tx.query(
+        `SELECT id, label FROM stations WHERE location_id = $1 AND status = 'active' AND ($2::uuid[] = '{}' OR id = ANY($2::uuid[])) ORDER BY sort_order`,
+        [device.locationId, device.stationIds],
+      );
+      const rows = await tx.query(
+        `SELECT m.id AS membership_id, u.display_name, m.role, g.permissions, g.station_ids
+         FROM memberships m JOIN users u ON u.id = m.user_id
+         LEFT JOIN location_grants g ON g.membership_id = m.id AND g.location_id = $1 AND g.revoked_at IS NULL AND (g.expires_at IS NULL OR g.expires_at > now())
+         WHERE m.status = 'active' AND m.pin_hash IS NOT NULL AND u.status = 'active' AND (g.id IS NOT NULL OR m.role = 'owner')
+         ORDER BY u.display_name`,
+        [device.locationId],
+      );
+      // Only people whose own grant leaves them something to do on this particular device are offered.
+      const staff = rows.rows
+        .filter((r) => {
+          const perms = effectivePermissions(r.role === 'owner' ? [...PERMISSIONS] : r.permissions, r.role, device);
+          if (perms.size === 0) return false;
+          if (device.mode !== 'station') return true;
+          const st = intersectStations(r.role === 'owner' ? null : (r.station_ids ?? null), device.stationIds);
+          return st === null || st.length > 0;
+        })
+        .map((r) => ({ membershipId: r.membership_id as string, displayName: r.display_name as string, role: r.role as Role }));
+      return { device, businessName: names.business_name, locationName: names.location_name, stations: stations.rows.map((s) => ({ id: s.id, label: s.label })), staff };
+    },
+    { readOnly: true },
+  );
+}
+
+export async function unlockDevice(deps: AuthDeps, deviceToken: string | null, input: { membershipId: string; pin: string }): Promise<{ token: string; expiresAt: string }> {
+  const device = await deviceFromToken(deps, deviceToken);
+  const key = `unlock:${device.id}:${input.membershipId}`;
+  await throttleCheck(deps.pool, key);
+  const m = await withTx(
+    deps.pool,
+    { businessId: device.businessId, locationId: device.locationId },
+    (tx) =>
+      tx.maybeOne(
+        `SELECT m.id, m.user_id, m.pin_hash, m.role FROM memberships m
+         WHERE m.id = $1 AND m.status = 'active' AND (m.role = 'owner' OR EXISTS (
+           SELECT 1 FROM location_grants g WHERE g.membership_id = m.id AND g.location_id = $2 AND g.revoked_at IS NULL AND (g.expires_at IS NULL OR g.expires_at > now())))`,
+        [input.membershipId, device.locationId],
+      ),
+    { readOnly: true },
+  );
+  const ok = await verifySecret(input.pin, m?.pin_hash ?? null);
+  if (!m || !ok) {
+    await throttleFail(deps.pool, key);
+    throw unauthorized('INVALID_PIN', 'That PIN is not right.');
+  }
+  await throttleClear(deps.pool, key);
+  const db = direct(deps.pool);
+  // One unlocked person per shared device: switching staff ends the previous session.
+  await db.query(`UPDATE sessions SET revoked_at = now(), revoked_reason = 'locked' WHERE device_id = $1 AND revoked_at IS NULL`, [device.id]);
+  const s = await createSession(db, deps.config, m.user_id, 'pin', device.id);
+  await withTx(deps.pool, { businessId: device.businessId, locationId: device.locationId }, (tx) => tx.query('UPDATE devices SET last_seen_at = now() WHERE id = $1', [device.id]));
+  return { token: s.token, expiresAt: s.expiresAt };
+}
+
+// ---- Session overview for the client ----
+
+export async function sessionOverview(deps: AuthDeps, session: SessionInfo): Promise<Record<string, unknown>> {
+  const db = direct(deps.pool);
+  const memberships = (await db.query('SELECT * FROM auth_memberships($1)', [session.userId])).rows.filter((m) => m.status === 'active');
+  const businesses: Array<Record<string, unknown>> = [];
+  for (const m of memberships) {
+    if (session.device && session.device.businessId !== m.business_id) continue;
+    const locations = await withTx(
+      deps.pool,
+      { businessId: m.business_id },
+      async (tx) => {
+        const rows = await tx.query(
+          `SELECT l.id, l.name, l.timezone, to_char(l.service_day_cutoff, 'HH24:MI') AS cutoff, r.authority_epoch, r.status AS runtime_status, g.permissions, g.station_ids
+           FROM locations l JOIN location_runtime r ON r.location_id = l.id
+           LEFT JOIN location_grants g ON g.location_id = l.id AND g.membership_id = $1 AND g.revoked_at IS NULL AND (g.expires_at IS NULL OR g.expires_at > now())
+           WHERE l.status = 'active' ORDER BY l.created_at`,
+          [m.membership_id],
+        );
+        return rows.rows;
+      },
+      { readOnly: true },
+    );
+    const role = m.role as Role;
+    const visible = locations
+      .filter((l) => (role === 'owner' || l.permissions) && (!session.device || session.device.locationId === l.id))
+      .filter(() => session.device || (role !== 'kitchen' && role !== 'expediter'))
+      .map((l) => {
+        const perms = effectivePermissions(role === 'owner' ? [...PERMISSIONS] : l.permissions, role, session.device);
+        const deviceStations = session.device && session.device.mode === 'station' ? session.device.stationIds : null;
+        return {
+          id: l.id,
+          name: l.name,
+          timezone: l.timezone,
+          serviceDayCutoff: l.cutoff,
+          authorityEpoch: l.authority_epoch,
+          status: l.runtime_status,
+          permissions: [...perms].sort(),
+          stationIds: intersectStations(role === 'owner' ? null : (l.station_ids ?? null), deviceStations),
+        };
+      });
+    if (visible.length === 0) continue;
+    businesses.push({ id: m.business_id, name: m.business_name, synthetic: m.synthetic, role, membershipId: m.membership_id, locations: visible });
+  }
+  return {
+    user: { id: session.userId, displayName: session.userName, email: session.device ? null : session.email },
+    sessionKind: session.kind,
+    expiresAt: session.expiresAt,
+    device: session.device
+      ? { id: session.device.id, label: session.device.label, mode: session.device.mode, locationId: session.device.locationId, stationIds: session.device.stationIds }
+      : null,
+    businesses,
+    environment: { name: deps.config.env, label: deps.config.environmentLabel, synthetic: true, simulatedPos: true },
+    idleLockSeconds: deps.config.idleLockMinutes * 60,
+    serverTime: new Date().toISOString(),
+  };
+}
+
+export { checkPin };

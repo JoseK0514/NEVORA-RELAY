@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { FormatRegistry, type Static, type TSchema } from '@sinclair/typebox';
 import { TypeCompiler } from '@sinclair/typebox/compiler';
 import type { Config } from '../config.ts';
+import type { PosAdapter } from '../contracts/provider.ts';
 import { type Pool, withTx } from '../db/pool.ts';
 import { QuantityError } from '../domain/decimal.ts';
 import type { Permission, Scope } from '../domain/permissions.ts';
@@ -23,7 +24,12 @@ export interface AppDeps extends LocationTxDeps {
 
 /** Ports to the outside world, resolved outside transactions. Filled in by the composition root. */
 export interface Services {
-  [name: string]: unknown;
+  adapters: Record<string, PosAdapter>;
+  /** Development and verification only. Absent in any other environment. */
+  simulator?: {
+    provision(name: string, webhookUrl: string): Promise<{ merchantId: string; apiKey: string; signingSecret: string }>;
+    registerWebhook(merchantId: string, webhookUrl: string): Promise<void>;
+  };
 }
 
 export interface CommandCtx extends LocationCtx {
@@ -41,6 +47,12 @@ export interface HandlerDef<S extends TSchema = TSchema, P = unknown> {
   prepare?: (deps: AppDeps, scope: Scope, payload: Static<S>) => Promise<P>;
   handle: (ctx: CommandCtx, payload: Static<S>, prepared: P) => Promise<Record<string, unknown>>;
 }
+
+/**
+ * A handler may return one-time secrets (a pairing or invitation code) under this key. They are
+ * returned to the first caller only and never stored in the receipt, so a replay cannot reveal them.
+ */
+export const SHOWN_ONCE = 'shownOnce';
 
 export function defineHandler<S extends TSchema, P = undefined>(h: HandlerDef<S, P>): HandlerDef<S, P> {
   return h;
@@ -154,7 +166,9 @@ export async function executeCommand(deps: AppDeps, scope: Scope, env: CommandEn
       }
       ctx.fault('after-handler');
       // Receipt, effects and events commit together; it is written last so it records the final sequence.
-      ctx.defer('receipt', () => insertReceipt(ctx, env.type, hash, result));
+      const { [SHOWN_ONCE]: shownOnce, ...stored } = result;
+      if (shownOnce !== undefined) stored.shownOnceWithheld = true;
+      ctx.defer('receipt', () => insertReceipt(ctx, env.type, hash, stored));
       return { result };
     },
   );

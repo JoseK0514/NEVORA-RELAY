@@ -1,0 +1,434 @@
+// HTTP API. Thin transport over the application layer: authenticate, resolve scope, call a query
+// or the command executor, and map errors to one stable JSON shape.
+import { randomUUID } from 'node:crypto';
+import swagger from '@fastify/swagger';
+import { Type } from '@sinclair/typebox';
+import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
+import * as auth from '../app/auth.ts';
+import { type AppDeps, commandSchemas, executeCommand, receiptFromRow } from '../app/executor.ts';
+import { registerAllHandlers } from '../app/handlers/index.ts';
+import { acceptWebhook } from '../app/integration.ts';
+import { board } from '../app/queries/board.ts';
+import * as q from '../app/queries/management.ts';
+import { recoveryStatus } from '../app/recovery.ts';
+import type { SimulatorClient } from '../app/simulator-client.ts';
+import type { Config } from '../config.ts';
+import { direct, type Tx, withTx } from '../db/pool.ts';
+import type { Permission, Scope } from '../domain/permissions.ts';
+import { forbidden, notFound, RelayError } from '../errors.ts';
+import { EventHub } from './stream.ts';
+
+export interface ApiDeps extends AppDeps {
+  config: Config;
+  simulatorClient?: SimulatorClient | null;
+  logger?: boolean;
+  /** Called with unexpected (500) errors; tests use it to surface failures. */
+  onInternalError?: (err: Error) => void;
+}
+
+export interface Api {
+  app: FastifyInstance;
+  hub: EventHub;
+  close(): Promise<void>;
+}
+
+const ErrorBody = Type.Object({
+  error: Type.Object({ code: Type.String(), message: Type.String(), retryable: Type.Boolean(), correlationId: Type.String() }, { additionalProperties: true }),
+});
+const Loose = Type.Object({}, { additionalProperties: true });
+const LocationParams = Type.Object({ locationId: Type.String({ format: 'uuid' }) });
+
+function bearer(req: FastifyRequest): string | null {
+  const h = req.headers.authorization;
+  return h?.startsWith('Bearer ') ? h.slice(7).trim() : null;
+}
+
+function deviceToken(req: FastifyRequest): string | null {
+  const h = req.headers['x-relay-device'];
+  return typeof h === 'string' && h.length > 0 ? h : null;
+}
+
+export async function buildApi(deps: ApiDeps): Promise<Api> {
+  registerAllHandlers();
+  const { config } = deps;
+  const authDeps: auth.AuthDeps = { pool: deps.pool, config, onCommitted: deps.onCommitted ?? null };
+  const hub = new EventHub(authDeps);
+
+  const app = Fastify({
+    logger: deps.logger
+      ? {
+          level: 'info',
+          // Credentials never reach the logs.
+          redact: { paths: ['req.headers.authorization', 'req.headers["x-relay-device"]', 'req.headers.cookie', 'req.headers["x-sim-signature"]'], censor: '[redacted]' },
+        }
+      : false,
+    genReqId: () => `req_${randomUUID()}`,
+    bodyLimit: 262144,
+    ajv: { customOptions: { removeAdditional: false, coerceTypes: 'array', useDefaults: true } },
+  });
+
+  await app.register(swagger, {
+    openapi: {
+      openapi: '3.1.0',
+      info: { title: 'NEVORA RELAY API', version: '1.0.0', description: 'Development build. All data is synthetic. Quantities are decimal strings, never floating point.' },
+      servers: [{ url: config.apiBaseUrl }],
+      components: { securitySchemes: { session: { type: 'http', scheme: 'bearer' }, device: { type: 'apiKey', in: 'header', name: 'X-Relay-Device' } } },
+    },
+  });
+
+  app.setErrorHandler((err: any, req, reply) => {
+    if (err instanceof RelayError) {
+      if (err.code === 'RATE_LIMITED' && typeof err.extra.retryAfterSeconds === 'number') reply.header('retry-after', String(err.extra.retryAfterSeconds));
+      return reply.status(err.status).send({ error: { code: err.code, message: err.message, retryable: err.retryable, correlationId: req.id, ...err.extra } });
+    }
+    if (
+      err.validation ||
+      err.code === 'FST_ERR_CTP_INVALID_MEDIA_TYPE' ||
+      err.code === 'FST_ERR_CTP_BODY_TOO_LARGE' ||
+      err.code === 'FST_ERR_CTP_EMPTY_JSON_BODY' ||
+      err.statusCode === 400
+    ) {
+      return reply
+        .status(err.statusCode && err.statusCode < 500 ? err.statusCode : 400)
+        .send({ error: { code: 'INVALID_REQUEST', message: err.message, retryable: false, correlationId: req.id } });
+    }
+    if (err.code === 'RL001')
+      return reply.status(409).send({ error: { code: 'IMMUTABLE_RECORD', message: 'That record cannot be changed.', retryable: false, correlationId: req.id } });
+    req.log.error({ err: { message: err.message, code: err.code, stack: err.stack } }, 'unhandled error');
+    deps.onInternalError?.(err);
+    return reply.status(500).send({ error: { code: 'INTERNAL', message: 'Something went wrong on the server. Nothing was changed.', retryable: true, correlationId: req.id } });
+  });
+  app.setNotFoundHandler((req, reply) => reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Not found.', retryable: false, correlationId: req.id } }));
+
+  const session = (req: FastifyRequest) => auth.resolveSession(authDeps, bearer(req));
+  const scopeOf = async (req: FastifyRequest, need: Permission[] | null): Promise<Scope> => {
+    const s = await session(req);
+    const scope = await auth.resolveScope(authDeps, s, (req.params as { locationId: string }).locationId, req.id);
+    if (need && !need.some((p) => scope.permissions.has(p))) throw forbidden('PERMISSION_DENIED', 'Your access does not allow this at this location.', { required: need });
+    return scope;
+  };
+  const read = <T>(scope: Scope, fn: (tx: Tx) => Promise<T>): Promise<T> =>
+    withTx(deps.pool, { businessId: scope.businessId, locationId: scope.locationId }, fn, { readOnly: true, snapshot: true });
+  const responses = (ok: any = Loose) => ({ 200: ok, '4xx': ErrorBody, '5xx': ErrorBody });
+
+  await app.register(
+    async (api) => {
+      // ---- Health and metadata ----
+      api.get('/health/live', { schema: { response: { 200: Loose } } }, async () => ({ status: 'ok' }));
+      api.get('/health/ready', { schema: { response: { 200: Loose, 503: Loose } } }, async (_req, reply) => {
+        try {
+          const r = await direct(deps.pool).one('SELECT count(*)::int AS n FROM schema_migrations');
+          return { status: 'ready', migrations: r.n, environment: config.environmentLabel, streams: hub.subscriberCount() };
+        } catch {
+          return reply.status(503).send({ status: 'not_ready' });
+        }
+      });
+      api.get('/meta', { schema: { response: { 200: Loose } } }, async () => ({
+        apiVersion: 1,
+        environment: { name: config.env, label: config.environmentLabel, synthetic: true },
+        // The only provider in this build is the labelled simulator; no real POS is contacted.
+        provider: { name: 'simulated', label: 'Simulated POS', real: false },
+        developmentControls: config.env === 'development' || config.env === 'test',
+        minimumPasswordLength: 10,
+      }));
+      api.get('/openapi.json', { schema: { hide: true } }, async () => app.swagger());
+      api.get('/commands/catalog', { schema: { response: { 200: Loose } } }, async () => ({
+        commands: commandSchemas().map((c) => ({ type: c.type, permissions: c.permissions, payload: c.schema })),
+      }));
+
+      // ---- Identity ----
+      const Credentials = Type.Object({ email: Type.String({ maxLength: 254 }), password: Type.String({ maxLength: 200 }) }, { additionalProperties: false });
+      api.post(
+        '/auth/signup',
+        {
+          schema: {
+            body: Type.Composite([Credentials, Type.Object({ displayName: Type.String({ minLength: 1, maxLength: 120 }) })], { additionalProperties: false }),
+            response: responses(),
+          },
+        },
+        async (req) => auth.signUp(authDeps, req.body as any),
+      );
+      api.post('/auth/signin', { schema: { body: Credentials, response: responses() } }, async (req) => auth.signIn(authDeps, req.body as any));
+      api.post('/auth/signout', { schema: { response: responses() } }, async (req) => {
+        const s = await session(req);
+        await auth.signOut(authDeps, s.sessionId);
+        return { signedOut: true };
+      });
+      api.post('/auth/lock', { schema: { response: responses() } }, async (req) => {
+        const s = await session(req);
+        if (!s.device) throw forbidden('NOT_A_SHARED_DEVICE', 'Only a paired kitchen device can be locked. Sign out instead.');
+        await auth.lockSession(authDeps, s);
+        return { locked: true };
+      });
+      api.post(
+        '/auth/invitations/redeem',
+        {
+          schema: {
+            body: Type.Object(
+              { code: Type.String({ minLength: 6, maxLength: 40 }), password: Type.String({ maxLength: 200 }), pin: Type.Optional(Type.String({ maxLength: 8 })) },
+              { additionalProperties: false },
+            ),
+            response: responses(),
+          },
+        },
+        async (req) => auth.redeemInvitation(authDeps, req.body as any, req.ip),
+      );
+      api.post(
+        '/auth/devices/enroll',
+        { schema: { body: Type.Object({ code: Type.String({ minLength: 6, maxLength: 40 }) }, { additionalProperties: false }), response: responses() } },
+        async (req) => auth.enrollDevice(authDeps, req.body as any, req.ip),
+      );
+      api.get('/auth/device', { schema: { response: responses() } }, async (req) => auth.deviceContext(authDeps, deviceToken(req)));
+      api.post(
+        '/auth/device/unlock',
+        {
+          schema: {
+            body: Type.Object({ membershipId: Type.String({ format: 'uuid' }), pin: Type.String({ minLength: 4, maxLength: 8 }) }, { additionalProperties: false }),
+            response: responses(),
+          },
+        },
+        async (req) => auth.unlockDevice(authDeps, deviceToken(req), req.body as any),
+      );
+      api.get('/session', { schema: { response: responses() } }, async (req) => auth.sessionOverview(authDeps, await session(req)));
+      api.post(
+        '/businesses',
+        {
+          schema: {
+            body: Type.Object(
+              {
+                businessName: Type.String({ minLength: 1, maxLength: 120 }),
+                locationName: Type.String({ minLength: 1, maxLength: 120 }),
+                timezone: Type.String({ minLength: 1, maxLength: 64 }),
+                serviceDayCutoff: Type.Optional(Type.String({ maxLength: 5 })),
+              },
+              { additionalProperties: false },
+            ),
+            response: responses(),
+          },
+        },
+        async (req) => auth.createBusiness(authDeps, await session(req), req.body as any),
+      );
+
+      // ---- Commands ----
+      const Envelope = Type.Object(
+        {
+          commandId: Type.String({ minLength: 8, maxLength: 80 }),
+          type: Type.String({ minLength: 3, maxLength: 80 }),
+          authorityEpoch: Type.Optional(Type.Union([Type.Integer({ minimum: 1 }), Type.Null()])),
+          payload: Type.Object({}, { additionalProperties: true }),
+        },
+        { additionalProperties: false },
+      );
+      api.post('/locations/:locationId/commands', { schema: { params: LocationParams, body: Envelope, response: responses() } }, async (req) =>
+        executeCommand(deps, await scopeOf(req, null), req.body as any),
+      );
+      api.get(
+        '/locations/:locationId/commands/:commandId',
+        { schema: { params: Type.Composite([LocationParams, Type.Object({ commandId: Type.String({ maxLength: 80 }) })]), response: responses() } },
+        async (req) => {
+          const scope = await scopeOf(req, null);
+          // A lost response is recovered here: 404 means the command never committed and is safe to retry.
+          const row = await read(scope, (tx) =>
+            tx.maybeOne('SELECT * FROM command_receipts WHERE location_id = $1 AND command_id = $2 AND actor_user_id = $3', [
+              scope.locationId,
+              (req.params as any).commandId,
+              scope.userId,
+            ]),
+          );
+          if (!row) throw notFound('Command');
+          return receiptFromRow(row, scope.locationId, true);
+        },
+      );
+
+      // ---- Live kitchen ----
+      api.get('/locations/:locationId/board', { schema: { params: LocationParams, response: responses() } }, async (req) => {
+        const scope = await scopeOf(req, ['kitchen.work', 'kitchen.view', 'expedite.view']);
+        return read(scope, (tx) => board(tx, scope));
+      });
+      api.get(
+        '/locations/:locationId/events',
+        { schema: { params: LocationParams, querystring: Type.Object({ cursor: Type.Optional(Type.String({ maxLength: 80 })) }), hide: true } },
+        async (req, reply) => {
+          const scope = await scopeOf(req, null);
+          const lastId = req.headers['last-event-id'];
+          const cursor = (typeof lastId === 'string' && lastId) || (req.query as { cursor?: string }).cursor || null;
+          reply.hijack();
+          await hub.subscribe(scope, cursor, reply.raw);
+        },
+      );
+
+      // ---- Owner and manager read models ----
+      const get = (path: string, need: Permission[] | null, fn: (tx: Tx, scope: Scope, req: FastifyRequest) => Promise<unknown>, querystring?: any) =>
+        api.get(
+          `/locations/:locationId${path}`,
+          {
+            schema: {
+              params: Type.Object({ locationId: Type.String({ format: 'uuid' }), id: Type.Optional(Type.String({ maxLength: 60 })) }),
+              ...(querystring ? { querystring } : {}),
+              response: responses(),
+            },
+          },
+          async (req) => {
+            const scope = await scopeOf(req, need);
+            return read(scope, (tx) => fn(tx, scope, req));
+          },
+        );
+      const Paging = { limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 200 })), before: Type.Optional(Type.String({ maxLength: 40 })) };
+      get('/setup', ['config.manage', 'business.manage'], (tx, scope) => q.setupProgress(tx, scope));
+      get('/overview', ['orders.view', 'kitchen.view'], (tx, scope) => q.overview(tx, scope));
+      get(
+        '/orders',
+        ['orders.view'],
+        (tx, scope, req) => q.ordersList(tx, scope, req.query as any),
+        Type.Object({
+          q: Type.Optional(Type.String({ maxLength: 80 })),
+          state: Type.Optional(Type.String({ maxLength: 20 })),
+          serviceDay: Type.Optional(Type.String({ maxLength: 10 })),
+          ...Paging,
+        }),
+      );
+      get('/orders/:id', ['orders.view'], (tx, scope, req) => q.orderDetail(tx, scope, (req.params as any).id));
+      get('/inventory', ['inventory.view'], (tx, scope) => q.inventoryList(tx, scope));
+      get(
+        '/inventory/:id',
+        ['inventory.view'],
+        (tx, scope, req) => q.ingredientDetail(tx, scope, (req.params as any).id, req.query as any),
+        Type.Object({ beforeSequence: Type.Optional(Type.Integer({ minimum: 1 })), limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 200 })) }),
+      );
+      get('/recipes', ['recipes.manage', 'config.manage', 'inventory.view'], (tx, scope) => q.recipes(tx, scope));
+      get('/recipes/:id/versions', ['recipes.manage', 'config.manage', 'inventory.view'], (tx, scope, req) => q.recipeVersions(tx, scope, (req.params as any).id));
+      get('/menu', ['recipes.manage', 'config.manage', 'pos.manage'], (tx, scope) => q.menu(tx, scope));
+      get('/team', ['team.manage'], (tx, scope) => q.team(tx, scope));
+      get('/devices', ['devices.manage'], (tx, scope) => q.devices(tx, scope));
+      get('/integration', ['pos.manage', 'diagnostics.view'], (tx, scope) => q.integration(tx, scope, deps.services.adapters));
+      get(
+        '/exceptions',
+        ['exceptions.manage', 'expedite.view', 'diagnostics.view'],
+        (tx, scope, req) => q.exceptions(tx, scope, req.query as any),
+        Type.Object({ status: Type.Optional(Type.String({ maxLength: 10 })) }),
+      );
+      get('/audit', ['audit.view'], (tx, scope, req) => q.audit(tx, scope, req.query as any), Type.Object({ action: Type.Optional(Type.String({ maxLength: 60 })), ...Paging }));
+      get(
+        '/daily-review',
+        ['orders.view'],
+        (tx, scope, req) => q.dailyReview(tx, scope, (req.query as any).serviceDay),
+        Type.Object({ serviceDay: Type.Optional(Type.String({ maxLength: 10 })) }),
+      );
+      get('/recovery', ['exceptions.manage', 'business.manage', 'diagnostics.view'], (tx, scope) => recoveryStatus(tx, scope.locationId));
+
+      api.get(
+        '/locations/:locationId/exports/:kind',
+        {
+          schema: {
+            params: Type.Composite([LocationParams, Type.Object({ kind: Type.String({ maxLength: 30 }) })]),
+            querystring: Type.Object({ serviceDay: Type.Optional(Type.String({ maxLength: 10 })) }),
+            hide: true,
+          },
+        },
+        async (req, reply) => {
+          const scope = await scopeOf(req, ['export.run']);
+          const kind = (req.params as any).kind as string;
+          const file = await read(scope, (tx) => q.exportCsv(tx, scope, kind, (req.query as any).serviceDay));
+          // Every export is recorded: who took what, and how much.
+          await withTx(deps.pool, { businessId: scope.businessId, locationId: scope.locationId }, async (tx) => {
+            await tx.query('INSERT INTO exports (business_id, location_id, kind, row_count, requested_by) VALUES ($1,$2,$3,$4,$5)', [
+              scope.businessId,
+              scope.locationId,
+              kind,
+              file.rows,
+              scope.userId,
+            ]);
+            await tx.query(
+              `INSERT INTO audit_events (business_id, location_id, actor_user_id, actor_device_id, actor_label, action, object_type, object_id, detail, request_id) VALUES ($1,$2,$3,$4,$5,'export.created','export',$6,$7,$8)`,
+              [scope.businessId, scope.locationId, scope.userId, scope.deviceId, scope.userName, kind, JSON.stringify({ rows: file.rows, filename: file.filename }), req.id],
+            );
+          });
+          return reply
+            .header('content-type', 'text/csv; charset=utf-8')
+            .header('content-disposition', `attachment; filename="${file.filename}"`)
+            .header('cache-control', 'no-store')
+            .send(file.csv);
+        },
+      );
+
+      // ---- Simulated POS controls (development and verification environments only) ----
+      if (deps.simulatorClient && (config.env === 'development' || config.env === 'test')) {
+        const sim = deps.simulatorClient;
+        const merchantOf = async (scope: Scope): Promise<{ merchantId: string; externalLocationId: string | null }> => {
+          const c = await read(scope, (tx) =>
+            tx.maybeOne(`SELECT external_merchant_id, external_location_id FROM pos_connections WHERE location_id = $1 AND provider = 'simulated' AND status <> 'disconnected'`, [
+              scope.locationId,
+            ]),
+          );
+          if (!c) throw new RelayError(409, 'SIMULATOR_NOT_CONNECTED', 'Connect the Simulated POS to this location first.');
+          return { merchantId: c.external_merchant_id, externalLocationId: c.external_location_id };
+        };
+        const relay = async (reply: FastifyReply, r: { status: number; body: unknown }) => {
+          if (r.status >= 400)
+            throw new RelayError(
+              r.status === 404 ? 404 : r.status >= 500 ? 503 : 422,
+              'SIMULATOR_REJECTED',
+              String((r.body as any)?.error ?? 'The Simulated POS rejected that.'),
+              {},
+              r.status >= 500,
+            );
+          return reply.send({ simulated: true, ...(r.body as object) });
+        };
+        const dev = (
+          method: 'get' | 'post',
+          path: string,
+          fn: (m: { merchantId: string; externalLocationId: string | null }, req: FastifyRequest) => Promise<{ status: number; body: unknown }>,
+        ) =>
+          api[method](`/locations/:locationId/dev/simpos${path}`, { schema: { hide: true } }, async (req, reply) => {
+            const scope = await scopeOf(req, ['pos.manage']);
+            return relay(reply, await fn(await merchantOf(scope), req));
+          });
+        dev('get', '/state', (m) => sim.control('GET', `/control/merchants/${m.merchantId}/state`));
+        dev('post', '/orders', (m, req) => {
+          if (!m.externalLocationId) throw new RelayError(409, 'SIMULATOR_NOT_MAPPED', 'Choose the POS location before sending a ticket.');
+          return sim.control('POST', `/control/merchants/${m.merchantId}/orders`, { ...(req.body as object), locationId: m.externalLocationId });
+        });
+        dev('post', '/orders/:orderId/actions', (m, req) =>
+          sim.control('POST', `/control/merchants/${m.merchantId}/orders/${encodeURIComponent((req.params as any).orderId)}/actions`, req.body),
+        );
+        dev('post', '/settings', (m, req) => {
+          const b = (req.body ?? {}) as Record<string, unknown>;
+          return sim.control('POST', `/control/merchants/${m.merchantId}/settings`, { deliveryMode: b.deliveryMode, credentialsValid: b.credentialsValid });
+        });
+        dev('post', '/events/:eventId/:op', (m, req) =>
+          sim.control('POST', `/control/merchants/${m.merchantId}/events/${encodeURIComponent((req.params as any).eventId)}/${encodeURIComponent((req.params as any).op)}`, {}),
+        );
+        dev('post', '/flush', (m, req) => sim.control('POST', `/control/merchants/${m.merchantId}/flush`, req.body ?? {}));
+        dev('post', '/tick', () => sim.control('POST', '/control/tick', {}));
+      }
+    },
+    { prefix: '/api/v1' },
+  );
+
+  // ---- Provider webhook ingress: authenticated on the untouched request bytes ----
+  await app.register(
+    async (ingress) => {
+      ingress.removeAllContentTypeParsers();
+      ingress.addContentTypeParser('*', { parseAs: 'buffer', bodyLimit: 262144 }, (_req, body, done) => done(null, body));
+      ingress.post('/:endpointId', { schema: { hide: true } }, async (req) => {
+        const body = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+        return acceptWebhook(
+          { pool: deps.pool, config, adapters: deps.services.adapters, faultHook: deps.faultHook, onCommitted: deps.onCommitted },
+          (req.params as any).endpointId,
+          body,
+          req.headers,
+        );
+      });
+    },
+    { prefix: '/api/v1/ingress' },
+  );
+
+  return {
+    app,
+    hub,
+    async close() {
+      await hub.stop();
+      await app.close();
+    },
+  };
+}

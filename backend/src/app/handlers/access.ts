@@ -1,0 +1,225 @@
+// Team, grants and device enrollment. Permissions are granted explicitly per person and location;
+// nobody receives access by default, and a grant can never exceed the role's ceiling or the grantor's own access.
+import { Type } from '@sinclair/typebox';
+import { PERMISSIONS, type Permission, ROLE_CEILING, ROLE_DEFAULTS, type Role } from '../../domain/permissions.ts';
+import { conflict, forbidden, notFound, unprocessable } from '../../errors.ts';
+import { checkPin } from '../auth.ts';
+import { hashSecret, hashToken, newCode, normalizeCode } from '../crypto.ts';
+import { type CommandCtx, defineHandler, SHOWN_ONCE } from '../executor.ts';
+
+const Id = Type.String({ format: 'uuid' });
+const obj = <T extends Record<string, any>>(p: T) => Type.Object(p, { additionalProperties: false });
+const PermissionList = Type.Array(Type.Union(PERMISSIONS.map((p) => Type.Literal(p))), { uniqueItems: true, maxItems: PERMISSIONS.length });
+const StationList = Type.Union([Type.Array(Id, { uniqueItems: true, maxItems: 20 }), Type.Null()]);
+const InviteRole = Type.Union([Type.Literal('manager'), Type.Literal('kitchen'), Type.Literal('expediter'), Type.Literal('support')]);
+
+function checkGrant(ctx: CommandCtx, role: Role, permissions: Permission[]): void {
+  const ceiling = new Set(ROLE_CEILING[role]);
+  const over = permissions.filter((p) => !ceiling.has(p));
+  if (over.length > 0) throw unprocessable('ROLE_CEILING_EXCEEDED', `A ${role} cannot hold: ${over.join(', ')}.`, { permissions: over });
+  // No privilege escalation: you can only hand out access you hold yourself.
+  const missing = permissions.filter((p) => !ctx.scope.permissions.has(p));
+  if (missing.length > 0) throw forbidden('PERMISSION_DENIED', `You cannot grant access you do not have: ${missing.join(', ')}.`, { permissions: missing });
+}
+
+async function checkStations(ctx: CommandCtx, stationIds: string[] | null | undefined): Promise<void> {
+  if (!stationIds || stationIds.length === 0) return;
+  const ok = await ctx.tx.one<{ n: number }>(`SELECT count(*)::int AS n FROM stations WHERE id = ANY($1::uuid[]) AND location_id = $2 AND status = 'active'`, [
+    stationIds,
+    ctx.locationId,
+  ]);
+  if (ok.n !== stationIds.length) throw unprocessable('UNKNOWN_STATION', 'One of those stations does not exist at this location.');
+}
+
+export const invite = defineHandler({
+  type: 'access.invite',
+  schema: obj({
+    displayName: Type.String({ minLength: 1, maxLength: 120 }),
+    email: Type.String({ minLength: 3, maxLength: 254 }),
+    role: InviteRole,
+    permissions: Type.Optional(PermissionList),
+    stationIds: Type.Optional(StationList),
+    /** Required for support access: why, and for how long. */
+    reason: Type.Optional(Type.String({ minLength: 10, maxLength: 300 })),
+    accessHours: Type.Optional(Type.Integer({ minimum: 1, maximum: 72 })),
+  }),
+  permissions: ['team.manage'],
+  async handle(ctx, p) {
+    const role = p.role as Role;
+    const email = p.email.trim().toLowerCase();
+    if (!/^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(email)) throw unprocessable('INVALID_EMAIL', 'Enter a valid email address.');
+    const permissions = (p.permissions ?? ROLE_DEFAULTS[role]) as Permission[];
+    if (role === 'support') {
+      // Diagnostic access is limited, reasoned, expiring and audited — never standing access.
+      if (!p.reason || !p.accessHours) throw unprocessable('SUPPORT_GRANT_INCOMPLETE', 'Support access needs a reason and an end time of at most 72 hours.');
+      if (permissions.length === 0) permissions.push('diagnostics.view');
+    } else if (permissions.length === 0) {
+      throw unprocessable('NO_PERMISSIONS', 'Choose at least one thing this person may do.');
+    }
+    checkGrant(ctx, role, permissions);
+    await checkStations(ctx, p.stationIds);
+    const dup = await ctx.tx.maybeOne(
+      `SELECT 1 FROM memberships m JOIN users u ON u.id = m.user_id WHERE u.email = $1 AND m.status = 'active'
+         AND EXISTS (SELECT 1 FROM location_grants g WHERE g.membership_id = m.id AND g.location_id = $2 AND g.revoked_at IS NULL)`,
+      [email, ctx.locationId],
+    );
+    if (dup) throw conflict('ALREADY_MEMBER', 'This person already has access to this location. Edit their access instead.');
+    await ctx.tx.query(`UPDATE invitations SET revoked_at = now() WHERE location_id = $1 AND email = $2 AND redeemed_at IS NULL AND revoked_at IS NULL`, [ctx.locationId, email]);
+    const code = newCode();
+    const row = await ctx.tx.one<{ id: string; expires_at: string }>(
+      `INSERT INTO invitations (business_id, location_id, code_hash, display_name, email, role, permissions, station_ids, grant_reason, grant_expires_at, expires_at, created_by)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9, CASE WHEN $10::int IS NULL THEN NULL ELSE now() + make_interval(hours => $10::int) END, now() + interval '72 hours', $11)
+       RETURNING id, expires_at`,
+      [
+        ctx.businessId,
+        ctx.locationId,
+        hashToken(normalizeCode(code)),
+        p.displayName.trim(),
+        email,
+        role,
+        permissions,
+        p.stationIds ?? null,
+        p.reason ?? null,
+        p.accessHours ?? null,
+        ctx.scope.userId,
+      ],
+    );
+    ctx.emit({ type: 'access.changed', audience: 'management', payload: { area: 'invitations' } });
+    ctx.audit('access.invitation.created', 'invitation', row.id, { role, permissions, stationIds: p.stationIds ?? null, accessHours: p.accessHours ?? null }, p.reason ?? null);
+    // Nothing is sent. The inviter passes the code on in person; it is shown once and stored only as a hash.
+    return { invitationId: row.id, expiresAt: row.expires_at, [SHOWN_ONCE]: { code } };
+  },
+});
+
+export const revokeInvitation = defineHandler({
+  type: 'access.revokeInvitation',
+  schema: obj({ invitationId: Id }),
+  permissions: ['team.manage'],
+  async handle(ctx, p) {
+    const inv = await ctx.tx.maybeOne('SELECT id, redeemed_at, revoked_at FROM invitations WHERE id = $1 FOR UPDATE', [p.invitationId]);
+    if (!inv) throw notFound('Invitation');
+    if (inv.redeemed_at) throw conflict('INVITATION_USED', 'This invitation was already used. Remove the person’s access instead.');
+    await ctx.tx.query('UPDATE invitations SET revoked_at = coalesce(revoked_at, now()) WHERE id = $1', [p.invitationId]);
+    ctx.emit({ type: 'access.changed', audience: 'management', payload: { area: 'invitations' } });
+    ctx.audit('access.invitation.revoked', 'invitation', p.invitationId);
+    return { invitationId: p.invitationId };
+  },
+});
+
+async function targetMember(ctx: CommandCtx, membershipId: string): Promise<Record<string, any>> {
+  const m = await ctx.tx.maybeOne('SELECT m.id, m.user_id, m.role, m.status, u.display_name FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.id = $1 FOR UPDATE OF m', [
+    membershipId,
+  ]);
+  if (!m) throw notFound('Team member');
+  if (m.role === 'owner') throw forbidden('OWNER_PROTECTED', 'The owner’s access cannot be changed here.');
+  if (m.id === ctx.scope.membershipId) throw forbidden('SELF_CHANGE', 'You cannot change your own access.');
+  return m;
+}
+
+export const updateGrant = defineHandler({
+  type: 'access.updateGrant',
+  schema: obj({ membershipId: Id, permissions: PermissionList, stationIds: Type.Optional(StationList) }),
+  permissions: ['team.manage'],
+  async handle(ctx, p) {
+    const m = await targetMember(ctx, p.membershipId);
+    if (m.status !== 'active') throw conflict('MEMBER_REVOKED', 'This person no longer has access. Invite them again.');
+    const permissions = p.permissions as Permission[];
+    if (permissions.length === 0) throw unprocessable('NO_PERMISSIONS', 'Choose at least one permission, or remove the person’s access.');
+    checkGrant(ctx, m.role, permissions);
+    await checkStations(ctx, p.stationIds);
+    const prior = await ctx.tx.maybeOne('SELECT id, reason, expires_at FROM location_grants WHERE membership_id = $1 AND location_id = $2 AND revoked_at IS NULL FOR UPDATE', [
+      p.membershipId,
+      ctx.locationId,
+    ]);
+    if (prior) await ctx.tx.query('UPDATE location_grants SET revoked_at = now() WHERE id = $1', [prior.id]);
+    await ctx.tx.query(
+      `INSERT INTO location_grants (business_id, membership_id, location_id, permissions, station_ids, reason, expires_at, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      [ctx.businessId, p.membershipId, ctx.locationId, permissions, p.stationIds ?? null, prior?.reason ?? null, prior?.expires_at ?? null, ctx.scope.userId],
+    );
+    // Connected clients re-read their session; the new scope applies to their very next request.
+    ctx.emit({ type: 'access.changed', payload: { area: 'grants', userId: m.user_id } });
+    ctx.audit('access.grant.updated', 'membership', p.membershipId, { permissions, stationIds: p.stationIds ?? null, member: m.display_name });
+    return { membershipId: p.membershipId };
+  },
+});
+
+export const revokeMember = defineHandler({
+  type: 'access.revokeMember',
+  schema: obj({ membershipId: Id, reason: Type.String({ minLength: 3, maxLength: 300 }) }),
+  permissions: ['team.manage'],
+  async handle(ctx, p) {
+    const m = await targetMember(ctx, p.membershipId);
+    await ctx.tx.query(`UPDATE memberships SET status = 'revoked', revoked_at = now(), pin_hash = NULL, version = version + 1 WHERE id = $1`, [p.membershipId]);
+    await ctx.tx.query('UPDATE location_grants SET revoked_at = now() WHERE membership_id = $1 AND revoked_at IS NULL', [p.membershipId]);
+    // Revocation is immediate: every session of this person ends in the same transaction.
+    const ended = await ctx.tx.query(`UPDATE sessions SET revoked_at = now(), revoked_reason = 'access_revoked' WHERE user_id = $1 AND revoked_at IS NULL RETURNING id`, [
+      m.user_id,
+    ]);
+    ctx.emit({ type: 'access.changed', payload: { area: 'grants', userId: m.user_id, revoked: true } });
+    ctx.audit('access.member.revoked', 'membership', p.membershipId, { member: m.display_name, sessionsEnded: ended.rowCount }, p.reason);
+    return { membershipId: p.membershipId, sessionsEnded: ended.rowCount };
+  },
+});
+
+export const setPin = defineHandler({
+  type: 'access.setPin',
+  schema: obj({ membershipId: Type.Optional(Id), pin: Type.String({ minLength: 4, maxLength: 8 }) }),
+  permissions: null,
+  async handle(ctx, p) {
+    const target = p.membershipId ?? ctx.scope.membershipId;
+    if (target !== ctx.scope.membershipId) {
+      if (!ctx.scope.permissions.has('team.manage')) throw forbidden('PERMISSION_DENIED', 'Only a manager can reset someone else’s PIN.');
+      const m = await ctx.tx.maybeOne('SELECT role FROM memberships WHERE id = $1', [target]);
+      if (!m) throw notFound('Team member');
+      if (m.role === 'owner') throw forbidden('OWNER_PROTECTED', 'The owner sets their own PIN.');
+    }
+    checkPin(p.pin);
+    await ctx.tx.query('UPDATE memberships SET pin_hash = $2, version = version + 1 WHERE id = $1', [target, await hashSecret(p.pin)]);
+    ctx.emit({ type: 'access.changed', audience: 'management', payload: { area: 'grants' } });
+    ctx.audit('access.pin.set', 'membership', target, { self: target === ctx.scope.membershipId });
+    return { membershipId: target };
+  },
+});
+
+export const createEnrollment = defineHandler({
+  type: 'access.createEnrollment',
+  schema: obj({
+    label: Type.String({ minLength: 1, maxLength: 60 }),
+    mode: Type.Union([Type.Literal('station'), Type.Literal('expediter'), Type.Literal('manager')]),
+    stationIds: Type.Optional(Type.Array(Id, { uniqueItems: true, maxItems: 20 })),
+  }),
+  permissions: ['devices.manage'],
+  async handle(ctx, p) {
+    const stationIds = p.mode === 'station' ? (p.stationIds ?? []) : [];
+    if (p.mode === 'station' && stationIds.length === 0) throw unprocessable('STATION_REQUIRED', 'Choose the station this tablet works for.');
+    await checkStations(ctx, stationIds);
+    const code = newCode();
+    const row = await ctx.tx.one<{ id: string; expires_at: string }>(
+      `INSERT INTO device_enrollments (business_id, location_id, code_hash, label, mode, station_ids, expires_at, created_by)
+       VALUES ($1,$2,$3,$4,$5,$6, now() + interval '15 minutes', $7) RETURNING id, expires_at`,
+      [ctx.businessId, ctx.locationId, hashToken(normalizeCode(code)), p.label.trim(), p.mode, stationIds, ctx.scope.userId],
+    );
+    ctx.emit({ type: 'access.changed', audience: 'management', payload: { area: 'devices' } });
+    ctx.audit('access.enrollment.created', 'device_enrollment', row.id, { label: p.label, mode: p.mode, stationIds });
+    return { enrollmentId: row.id, expiresAt: row.expires_at, [SHOWN_ONCE]: { code } };
+  },
+});
+
+export const revokeDevice = defineHandler({
+  type: 'access.revokeDevice',
+  schema: obj({ deviceId: Id }),
+  permissions: ['devices.manage'],
+  async handle(ctx, p) {
+    const d = await ctx.tx.maybeOne('SELECT id, label, status FROM devices WHERE id = $1 FOR UPDATE', [p.deviceId]);
+    if (!d) throw notFound('Device');
+    await ctx.tx.query(`UPDATE devices SET status = 'revoked', revoked_at = coalesce(revoked_at, now()) WHERE id = $1`, [p.deviceId]);
+    const ended = await ctx.tx.query(`UPDATE sessions SET revoked_at = now(), revoked_reason = 'device_revoked' WHERE device_id = $1 AND revoked_at IS NULL RETURNING id`, [
+      p.deviceId,
+    ]);
+    ctx.emit({ type: 'access.changed', payload: { area: 'devices', deviceId: p.deviceId, revoked: true } });
+    ctx.audit('access.device.revoked', 'device', p.deviceId, { label: d.label, sessionsEnded: ended.rowCount });
+    return { deviceId: p.deviceId, sessionsEnded: ended.rowCount };
+  },
+});
+
+export const accessHandlers = [invite, revokeInvitation, updateGrant, revokeMember, setPin, createEnrollment, revokeDevice];
