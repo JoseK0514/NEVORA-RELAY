@@ -24,13 +24,13 @@ struct WelcomeView: View {
                 }
                 Section {
                     TextField("Email", text: $email)
-                        .textContentType(.username)
+                        .credentialType(.username)
                         .keyboardType(.emailAddress)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .accessibilityIdentifier("signin-email")
                     SecureField("Password", text: $password)
-                        .textContentType(.password)
+                        .credentialType(.password)
                         .accessibilityIdentifier("signin-password")
                 } header: {
                     Text("Sign in")
@@ -97,16 +97,16 @@ struct SignUpView: View {
         Form {
             Section {
                 TextField("Your name", text: $name)
-                    .textContentType(.name)
+                    .credentialType(.name)
                     .accessibilityIdentifier("signup-name")
                 TextField("Email", text: $email)
-                    .textContentType(.username)
+                    .credentialType(.username)
                     .keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .accessibilityIdentifier("signup-email")
                 SecureField("Password", text: $password)
-                    .textContentType(.newPassword)
+                    .credentialType(.newPassword)
                     .accessibilityIdentifier("signup-password")
             } header: {
                 Text("Owner account")
@@ -167,7 +167,7 @@ struct RedeemInvitationView: View {
                 }
                 Section {
                     SecureField("Choose a password", text: $password)
-                        .textContentType(.newPassword)
+                        .credentialType(.newPassword)
                         .accessibilityIdentifier("invite-password")
                     SecureField("Choose a PIN (4 to 8 digits)", text: $pin)
                         .keyboardType(.numberPad)
@@ -260,7 +260,6 @@ struct DeviceUnlockView: View {
                         Section {
                             SecureField("PIN", text: $pin)
                                 .keyboardType(.numberPad)
-                                .textContentType(.oneTimeCode)
                                 .focused($pinFocused)
                                 .font(.title2.monospaced())
                                 .accessibilityIdentifier("unlock-pin")
@@ -312,6 +311,7 @@ struct DeviceUnlockView: View {
                 Section {
                     Button("Remove pairing from this device", role: .destructive) { confirmForget = true }
                         .frame(minHeight: 44)
+                        .accessibilityIdentifier("forget-device")
                 } footer: {
                     Text("Removing the pairing signs this device out of the restaurant. A manager can pair it again.")
                 }
@@ -324,6 +324,7 @@ struct DeviceUnlockView: View {
             }
             .confirmationDialog("Remove pairing from this device?", isPresented: $confirmForget, titleVisibility: .visible) {
                 Button("Remove pairing", role: .destructive) { Task { await model.forgetDevice() } }
+                    .accessibilityIdentifier("confirm-forget-device")
                 Button("Cancel", role: .cancel) {}
             }
             .actionFeedback(runner)

@@ -1,0 +1,251 @@
+import XCTest
+
+// Acceptance A, driven through the app on two simulators at the same time.
+//
+//   iPhone: a line tablet paired for Grill and Assembly. Gary (Grill) and Ana (Assembly) take
+//           turns unlocking it with their own PINs, and each sees only their station's work.
+//   iPad:   the pass tablet. Eli (expediter) watches the order, hands it off, opens one
+//           replacement run and hands that off too.
+//
+// The POS is played through the Simulated POS controls; tickets reach the kitchen over the real
+// intake path. Stock is read back from the server at every checkpoint and must match exactly.
+
+private let burger = "Burger"
+
+final class AcceptanceLineDeviceTests: RelayUITestCase {
+    func testAcceptanceA_LineDevice() throws {
+        try XCTSkipUnless(Conductor.isAvailable, "Needs both simulators: run ./scripts/ios-test ui")
+        let api = try OwnerAPI()
+        let ticket = Fixtures.ticket
+
+        // A clean synthetic restaurant: 5.000 kg beef and 10 buns, nothing reserved.
+        checkpoint("Start", api: api, beef: Stock("5.000", "0", "5.000"), buns: Stock("10", "0", "10"))
+
+        // Pair this device for Grill and Assembly, as a manager would from Devices.
+        let stations = try api.stations()
+        let code = try api.pairingCode(label: "Line tablet", mode: "station", stationIds: [try XCTUnwrap(stations["Grill"]), try XCTUnwrap(stations["Assembly"])])
+        launch(reset: true)
+        waitFor(element("signin-submit"), "the sign-in screen", timeout: 60)
+        capture("01-welcome")
+        pair(code: code)
+        waitFor(element("staff-\(Fixtures.grill.name)"), "the staff list on the paired device", timeout: 40)
+        capture("02-paired-locked")
+        unlock(Fixtures.grill)
+        waitFor(element("lock-device"), "the station board", timeout: 40)
+        Conductor.wait(for: "pass-ready")
+
+        // 1. Held: two burgers ordered, nothing released to the kitchen.
+        let orderId = try api.posSendTicket(ticket: ticket, table: "12", items: [["catalogId": "itm_burger", "qty": "2", "hold": "HOLD", "mods": [], "note": "No onions"]])
+        waitFor(element("ticket-\(ticket)"), "the held ticket, without refreshing", timeout: 60)
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Held'")).firstMatch.waitForExistence(timeout: 10), "The held ticket should say it is held")
+        XCTAssertFalse(element("start-\(ticket)-1").exists, "A held ticket cannot be started")
+        checkpoint("Held", api: api, beef: Stock("5.000", "0", "5.000"), buns: Stock("10", "0", "10"))
+        capture("03-station-held")
+        Conductor.wait(for: "pass-saw-held")
+
+        // 2. Both released by the POS. The station updates on its own.
+        try api.posAction(orderId, ["action": "fire_all"])
+        waitFor(element("start-\(ticket)-1"), "Start for the first burger, without refreshing", timeout: 60)
+        waitFor(element("start-\(ticket)-2"), "Start for the second burger", timeout: 20)
+        checkpoint("Both released", api: api, beef: Stock("5.000", "0.300", "4.700"), buns: Stock("10", "2", "8"))
+        capture("04-station-released")
+
+        // The same POS delivery arriving again changes nothing.
+        if let last = try api.posEvents().last?["id"] as? String {
+            try api.post("/dev/simpos/events/\(last)/resend")
+            Thread.sleep(forTimeInterval: 3)
+        }
+        checkpoint("Same POS delivery replayed", api: api, beef: Stock("5.000", "0.300", "4.700"), buns: Stock("10", "2", "8"))
+
+        // 3. Grill starts the first burger: its stock is used once, now.
+        tap("start-\(ticket)-1")
+        waitFor(element("ready-\(ticket)-1"), "the first burger cooking on Grill", timeout: 30)
+        checkpoint("First started", api: api, beef: Stock("4.850", "0.150", "4.700"), buns: Stock("9", "1", "8"))
+        capture("05-station-cooking")
+
+        // 4. Assembly starts the same burger: no second deduction.
+        lockDevice()
+        unlock(Fixtures.assembly)
+        waitFor(element("start-\(ticket)-1"), "Assembly’s own task for the first burger", timeout: 40)
+        tap("start-\(ticket)-1")
+        waitFor(element("ready-\(ticket)-1"), "the first burger in progress at Assembly", timeout: 30)
+        checkpoint("Assembly starts the same burger", api: api, beef: Stock("4.850", "0.150", "4.700"), buns: Stock("9", "1", "8"))
+
+        // 5. Second burger started (by Assembly first): reservation becomes use.
+        tap("start-\(ticket)-2")
+        waitFor(element("ready-\(ticket)-2"), "the second burger in progress", timeout: 30)
+        checkpoint("Second started", api: api, beef: Stock("4.700", "0", "4.700"), buns: Stock("8", "0", "8"))
+
+        // The app can be closed and reopened mid-service without losing its place.
+        app.terminate()
+        launch(reset: false)
+        waitFor(element("ready-\(ticket)-1"), "the same work after reopening the app", timeout: 60)
+        capture("06-station-after-relaunch")
+
+        // 6. Grill finishes both. Assembly is still working, so the order cannot be handed off.
+        lockDevice()
+        unlock(Fixtures.grill)
+        waitFor(element("ready-\(ticket)-1"), "Grill’s first burger", timeout: 40)
+        tap("start-\(ticket)-2")
+        waitFor(element("ready-\(ticket)-2"), "Grill’s second burger cooking", timeout: 30)
+        tap("ready-\(ticket)-1")
+        waitFor(element("done-\(ticket)-1"), "the first burger ready at Grill", timeout: 30)
+        tap("ready-\(ticket)-2")
+        waitFor(element("done-\(ticket)-2"), "the second burger ready at Grill", timeout: 30)
+        checkpoint("Grill ready, Assembly not", api: api, beef: Stock("4.700", "0", "4.700"), buns: Stock("8", "0", "8"))
+        Conductor.signal("grill-ready")
+        Conductor.wait(for: "pass-saw-blocked")
+
+        // 7. Assembly finishes. Now the pass can hand off, once.
+        lockDevice()
+        unlock(Fixtures.assembly)
+        waitFor(element("ready-\(ticket)-1"), "Assembly’s first burger", timeout: 40)
+        tap("ready-\(ticket)-1")
+        waitFor(element("done-\(ticket)-1"), "the first burger ready at Assembly", timeout: 30)
+        tap("ready-\(ticket)-2")
+        waitFor(element("done-\(ticket)-2"), "the second burger ready at Assembly", timeout: 30)
+        Conductor.signal("all-ready")
+        Conductor.wait(for: "first-handoff")
+        checkpoint("Both ready and handed off once", api: api, beef: Stock("4.700", "0", "4.700"), buns: Stock("8", "0", "8"))
+        waitUntil("the handed-off ticket leaves the station", timeout: 40) { !self.element("ticket-\(ticket)").exists }
+        capture("07-station-clear-after-handoff")
+
+        // 8. One authorized replacement after handoff: reserved again, not yet used.
+        Conductor.wait(for: "replacement-open")
+        let start = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "start-\(ticket)-")).firstMatch
+        waitFor(start, "the replacement burger, without refreshing", timeout: 60)
+        checkpoint("Replacement released", api: api, beef: Stock("4.700", "0.150", "4.550"), buns: Stock("8", "1", "7"))
+        capture("08-station-replacement")
+
+        // 9. Replacement started, finished by both stations.
+        start.tap()
+        let ready = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "ready-\(ticket)-")).firstMatch
+        waitFor(ready, "the replacement in progress at Assembly", timeout: 30)
+        checkpoint("Replacement started", api: api, beef: Stock("4.550", "0", "4.550"), buns: Stock("7", "0", "7"))
+        ready.tap()
+        waitFor(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "done-\(ticket)-")).firstMatch, "the replacement ready at Assembly", timeout: 30)
+        lockDevice()
+        unlock(Fixtures.grill)
+        waitFor(start, "Grill’s task for the replacement", timeout: 40)
+        start.tap()
+        waitFor(ready, "the replacement cooking on Grill", timeout: 30)
+        ready.tap()
+        Conductor.signal("replacement-ready")
+        Conductor.wait(for: "second-handoff")
+        checkpoint("Replacement handed off", api: api, beef: Stock("4.550", "0", "4.550"), buns: Stock("7", "0", "7"))
+
+        // Final state on the server: one sale, two runs, two handoffs, three portions that used stock.
+        let detail = try XCTUnwrap(try api.order(reference: ticket), "Order \(ticket) not found")
+        let runs = (detail["runs"] as? [[String: Any]]) ?? []
+        let handoffs = (detail["handoffs"] as? [[String: Any]]) ?? []
+        let attempts = runs.flatMap { ($0["attempts"] as? [[String: Any]]) ?? [] }
+        let consumed = attempts.filter { $0["consumed"] as? Bool == true }
+        XCTAssertEqual(runs.count, 2, "one original run and one replacement run")
+        XCTAssertEqual(handoffs.count, 2, "each run handed off exactly once")
+        XCTAssertEqual(consumed.count, 3, "three portions used stock")
+        for attempt in consumed {
+            let movements = (attempt["movements"] as? [[String: Any]]) ?? []
+            XCTAssertEqual(movements.count, 2, "each started portion moved beef and buns once")
+            XCTAssertTrue(movements.allSatisfy { ($0["actor"] as? String)?.isEmpty == false }, "every movement names who caused it")
+        }
+        let matching = ((try api.get("/orders?q=\(ticket)&limit=20")["orders"] as? [[String: Any]]) ?? []).filter { $0["displayReference"] as? String == ticket }
+        XCTAssertEqual(matching.count, 1, "one commercial sale")
+
+        // 10. The owner follows the trail in the app: balance → ticket → portion → movement → person.
+        lockDevice()
+        tap("forget-device")
+        confirmDialog("Remove pairing")
+        waitFor(element("signin-submit"), "the sign-in screen after removing the pairing", timeout: 40)
+        signIn()
+        openTab("Inventory")
+        tap("ingredient-Ground beef", timeout: 40)
+        let onHand = waitFor(element("stock-on-hand"), "the on-hand figure", timeout: 30)
+        XCTAssertTrue(onHand.label.contains("4.550"), "On hand should read 4.550 kg, saw “\(onHand.label)”")
+        XCTAssertTrue(element("stock-reserved").label.contains("0.000"), "Reserved should read 0.000 kg, saw “\(element("stock-reserved").label)”")
+        XCTAssertTrue(element("stock-available").label.contains("4.550"), "Available should read 4.550 kg")
+        capture("09-owner-inventory-detail")
+        // The history lists each use with its ticket; opening one leads to the order and both handoffs.
+        let usage = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'movement-consumption-'")).firstMatch
+        scroll(to: usage, "a ticket use in the beef history")
+        usage.tap()
+        waitFor(app.navigationBars["#\(ticket)"], "the order behind that stock use", timeout: 30)
+        scroll(to: app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Run 2'")).firstMatch, "the second handoff in the order history")
+        capture("10-owner-order-history")
+    }
+}
+
+final class AcceptancePassDeviceTests: RelayUITestCase {
+    func testAcceptanceA_PassDevice() throws {
+        try XCTSkipUnless(Conductor.isAvailable, "Needs both simulators: run ./scripts/ios-test ui")
+        let api = try OwnerAPI()
+        let ticket = Fixtures.ticket
+
+        // The owner authorizes this expediter to order replacements and decide on changed items.
+        let members = (try api.get("/team")["members"] as? [[String: Any]]) ?? []
+        let eli = try XCTUnwrap(members.first { $0["displayName"] as? String == Fixtures.expediter.name }?["membershipId"] as? String)
+        try api.command("access.updateGrant", [
+            "membershipId": eli,
+            "permissions": ["expedite.view", "kitchen.view", "orders.view", "kitchen.handoff", "kitchen.resolve", "kitchen.remake"],
+        ])
+
+        let code = try api.pairingCode(label: "Pass tablet", mode: "expediter")
+        launch(reset: true)
+        waitFor(element("signin-submit"), "the sign-in screen", timeout: 60)
+        pair(code: code)
+        unlock(Fixtures.expediter)
+        waitFor(element("lock-device"), "the pass board", timeout: 40)
+        capture("01-pass-board")
+        Conductor.signal("pass-ready")
+
+        // Held ticket arrives on its own.
+        waitFor(element("ticket-\(ticket)"), "the held ticket, without refreshing", timeout: 240)
+        let readiness = element("readiness-\(ticket)")
+        waitUntil("the ticket shows as held") { (readiness.value as? String) == "held" }
+        XCTAssertFalse(element("handoff-\(ticket)").exists, "A held ticket offers no handoff")
+        capture("02-pass-held")
+        Conductor.signal("pass-saw-held")
+
+        // Grill is done, Assembly is not: the pass says exactly what it is waiting for and cannot hand off.
+        Conductor.wait(for: "grill-ready")
+        let reasons = element("reasons-\(ticket)")
+        waitUntil("the pass names Assembly as the only thing it is waiting for", timeout: 60) {
+            reasons.exists && reasons.label.contains("Waiting for Assembly") && !reasons.label.contains("Waiting for Grill")
+        }
+        let handoff = element("handoff-\(ticket)")
+        waitFor(handoff, "the Hand off button", timeout: 20)
+        XCTAssertFalse(handoff.isEnabled, "Handoff must be unavailable while Assembly is unfinished")
+        capture("03-pass-blocked-waiting-for-assembly")
+        Conductor.signal("pass-saw-blocked")
+
+        // Everything ready: hand off once.
+        Conductor.wait(for: "all-ready")
+        waitUntil("handoff becomes available without refreshing", timeout: 90) { handoff.exists && handoff.isEnabled }
+        capture("04-pass-ready")
+        handoff.tap()
+        waitUntil("the ticket shows as handed off", timeout: 40) { (readiness.value as? String) == "handed_off" }
+        capture("05-pass-handed-off")
+        Conductor.signal("first-handoff")
+
+        // One authorized replacement run after handoff.
+        tap("replacement-\(ticket)", timeout: 40)
+        let stepper = waitFor(element("replacement-qty-\(burger)"), "the replacement quantity", timeout: 20)
+        XCTAssertTrue(stepper.exists)
+        app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Increment' OR identifier CONTAINS[c] 'Increment'")).firstMatch.tap()
+        type("Guest dropped the plate", into: "reason-field")
+        tap("sheet-confirm")
+        waitUntil("the replacement run is waiting on the stations", timeout: 60) { (readiness.value as? String) == "waiting" }
+        capture("06-pass-replacement-open")
+        Conductor.signal("replacement-open")
+
+        // Replacement finished by both stations: hand off the second run.
+        Conductor.wait(for: "replacement-ready")
+        waitUntil("handoff becomes available for the replacement", timeout: 90) { handoff.exists && handoff.isEnabled }
+        handoff.tap()
+        waitUntil("the replacement shows as handed off", timeout: 40) { (readiness.value as? String) == "handed_off" }
+        let history = waitFor(element("handoffs-\(ticket)"), "the handoff history", timeout: 20)
+        XCTAssertTrue(history.label.contains("Run 2 handed off"), "The second handoff should be listed, saw “\(history.label)”")
+        XCTAssertTrue(history.label.contains("Handed off at"), "The original handoff should still be listed")
+        capture("07-pass-handoff-history")
+        Conductor.signal("second-handoff")
+    }
+}

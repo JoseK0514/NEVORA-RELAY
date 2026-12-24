@@ -1,0 +1,45 @@
+name: Backend
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [development]
+    paths:
+      - "backend/**"
+      - "scripts/**"
+      - "contracts/**"
+      - "ios/Relay/Core/**"
+      - "ios/RelayTests/**"
+      - "ios/CoreCheck/**"
+      - ".github/workflows/backend.yml"
+
+concurrency:
+  group: backend-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Type check, lint and tests with PostgreSQL
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.x"
+      - name: Verify
+        run: ./scripts/verify --backend-only
+      - name: Recorded contracts match the API
+        run: |
+          cd backend && RELAY_ENV=test node scripts/contracts.ts
+          cd .. && git diff --exit-code --stat -- contracts/openapi.json contracts/commands.json
+      - name: Keep logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-logs
+          path: .local/logs
+          retention-days: 14

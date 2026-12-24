@@ -1,0 +1,382 @@
+import Foundation
+import XCTest
+
+/// Synthetic accounts created by `backend/scripts/seed.ts`. They exist only in the local development database.
+enum Fixtures {
+    static let ownerEmail = "owner@harbor.example.test"
+    static let password = "relay-demo-2026"
+    static let grill = (name: "Gary Grill", pin: "4827")
+    static let assembly = (name: "Ana Assembly", pin: "5913")
+    static let expediter = (name: "Eli Expediter", pin: "7306")
+    static let ticket = "0101"
+}
+
+enum TestEnvironment {
+    static var apiBase: String { ProcessInfo.processInfo.environment["RELAY_API_BASE_URL"] ?? "http://127.0.0.1:4310" }
+    static var conductor: String? { ProcessInfo.processInfo.environment["RELAY_CONDUCTOR_URL"] }
+}
+
+struct HTTPFailure: Error, CustomStringConvertible {
+    let status: Int
+    let body: String
+    var description: String { "HTTP \(status): \(body)" }
+}
+
+/// Blocking JSON-over-HTTP for tests.
+enum HTTP {
+    static func send(_ method: String, _ url: String, token: String? = nil, body: Any? = nil, headers: [String: String] = [:], timeout: TimeInterval = 30) throws -> Any {
+        var request = URLRequest(url: URL(string: url)!)
+        request.httpMethod = method
+        request.timeoutInterval = timeout
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
+        if let body {
+            request.httpBody = try JSONSerialization.data(withJSONObject: body)
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        let done = DispatchSemaphore(value: 0)
+        var result: Result<Any, Error> = .failure(HTTPFailure(status: 0, body: "no response"))
+        let task = URLSession.shared.dataTask(with: request) { data, response, error in
+            defer { done.signal() }
+            if let error {
+                result = .failure(error)
+                return
+            }
+            let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+            let data = data ?? Data()
+            guard (200 ..< 300).contains(status) else {
+                result = .failure(HTTPFailure(status: status, body: String(decoding: data, as: UTF8.self)))
+                return
+            }
+            result = .success((try? JSONSerialization.jsonObject(with: data)) ?? [String: Any]())
+        }
+        task.resume()
+        done.wait()
+        return try result.get()
+    }
+}
+
+/// The API as the restaurant's owner. Used to play the POS (through the Simulated POS controls)
+/// and to read results. The app under test is driven only through its interface.
+final class OwnerAPI {
+    let base = TestEnvironment.apiBase + "/api/v1"
+    private(set) var token = ""
+    private(set) var locationId = ""
+
+    init(email: String = Fixtures.ownerEmail, password: String = Fixtures.password) throws {
+        let signin = try HTTP.send("POST", "\(base)/auth/signin", body: ["email": email, "password": password]) as? [String: Any]
+        token = signin?["token"] as? String ?? ""
+        let session = try HTTP.send("GET", "\(base)/session", token: token) as? [String: Any]
+        let business = (session?["businesses"] as? [[String: Any]])?.first
+        locationId = ((business?["locations"] as? [[String: Any]])?.first?["id"] as? String) ?? ""
+        guard !token.isEmpty, !locationId.isEmpty else { throw HTTPFailure(status: 0, body: "Sign-in as \(email) failed. Run ./scripts/dev-up first.") }
+    }
+
+    func setupNextStep() throws -> String? { try get("/setup")["nextStep"] as? String }
+    func setupComplete() throws -> Bool { (try get("/setup")["complete"] as? Bool) ?? false }
+
+    /// Starts the first portion of an order at a station, as that station's cook on their own
+    /// paired device. Returns the Simulated POS id of the order's first line.
+    func startFirstPortion(orderReference: String, station: String, staff: (name: String, pin: String)) throws -> String {
+        let stationId = try XCTUnwrap(try stations()[station], "No station named \(station)")
+        let code = try pairingCode(label: "Test \(station) device \(orderReference)", mode: "station", stationIds: [stationId])
+        let enrolled = try HTTP.send("POST", "\(base)/auth/devices/enroll", body: ["code": code]) as? [String: Any]
+        let deviceToken = try XCTUnwrap(enrolled?["deviceToken"] as? String, "Pairing did not return a device token")
+        let context = try HTTP.send("GET", "\(base)/auth/device", headers: ["X-Relay-Device": deviceToken]) as? [String: Any]
+        let people = (context?["staff"] as? [[String: Any]]) ?? []
+        let membershipId = try XCTUnwrap(people.first { $0["displayName"] as? String == staff.name }?["membershipId"] as? String, "\(staff.name) is not on that device")
+        let unlocked = try HTTP.send("POST", "\(base)/auth/device/unlock", body: ["membershipId": membershipId, "pin": staff.pin], headers: ["X-Relay-Device": deviceToken]) as? [String: Any]
+        let staffToken = try XCTUnwrap(unlocked?["token"] as? String, "Unlock did not return a session")
+        let board = try HTTP.send("GET", "\(base)/locations/\(locationId)/board", token: staffToken, headers: ["X-Relay-Device": deviceToken]) as? [String: Any]
+        let order = try XCTUnwrap(((board?["orders"] as? [[String: Any]]) ?? []).first { $0["displayReference"] as? String == orderReference }, "Order \(orderReference) is not on the \(station) board")
+        let portion = try XCTUnwrap((order["portions"] as? [[String: Any]])?.first)
+        let task = try XCTUnwrap((portion["tasks"] as? [[String: Any]])?.first { $0["mine"] as? Bool == true })
+        _ = try HTTP.send("POST", "\(base)/locations/\(locationId)/commands", token: staffToken, body: [
+            "commandId": UUID().uuidString.lowercased(),
+            "type": "kitchen.startTask",
+            "payload": [
+                "taskId": task["id"] as? String ?? "",
+                "expectedOrderVersion": order["version"] as? Int ?? 0,
+                "expectedRunVersion": (order["run"] as? [String: Any])?["version"] as? Int ?? 0,
+                "expectedAttemptVersion": portion["version"] as? Int ?? 0,
+            ],
+        ], headers: ["X-Relay-Device": deviceToken])
+        return "li_1"
+    }
+
+    func get(_ path: String) throws -> [String: Any] {
+        (try HTTP.send("GET", "\(base)/locations/\(locationId)\(path)", token: token) as? [String: Any]) ?? [:]
+    }
+
+    @discardableResult
+    func post(_ path: String, _ body: [String: Any] = [:]) throws -> [String: Any] {
+        (try HTTP.send("POST", "\(base)/locations/\(locationId)\(path)", token: token, body: body) as? [String: Any]) ?? [:]
+    }
+
+    @discardableResult
+    func command(_ type: String, _ payload: [String: Any]) throws -> [String: Any] {
+        try post("/commands", ["commandId": UUID().uuidString.lowercased(), "type": type, "payload": payload])
+    }
+
+    func stations() throws -> [String: String] {
+        var result: [String: String] = [:]
+        for station in (try get("/menu")["stations"] as? [[String: Any]]) ?? [] {
+            if let label = station["label"] as? String, let id = station["id"] as? String { result[label] = id }
+        }
+        return result
+    }
+
+    /// Creates a one-time pairing code, as a manager would from Devices.
+    func pairingCode(label: String, mode: String, stationIds: [String] = []) throws -> String {
+        var payload: [String: Any] = ["label": label, "mode": mode]
+        if mode == "station" { payload["stationIds"] = stationIds }
+        let receipt = try command("access.createEnrollment", payload)
+        let code = ((receipt["result"] as? [String: Any])?["shownOnce"] as? [String: Any])?["code"] as? String
+        return try XCTUnwrap(code, "No pairing code returned")
+    }
+
+    func stock(_ name: String) throws -> Stock {
+        let ingredients = (try get("/inventory")["ingredients"] as? [[String: Any]]) ?? []
+        let row = try XCTUnwrap(ingredients.first { $0["name"] as? String == name }, "No ingredient named \(name)")
+        return Stock(onHand: row["onHand"] as? String ?? "", reserved: row["reserved"] as? String ?? "", available: row["available"] as? String ?? "")
+    }
+
+    func order(reference: String) throws -> [String: Any]? {
+        let rows = (try get("/orders?q=\(reference)&limit=20")["orders"] as? [[String: Any]]) ?? []
+        guard let id = rows.first(where: { $0["displayReference"] as? String == reference })?["id"] as? String else { return nil }
+        return try get("/orders/\(id)")
+    }
+
+    // The Simulated POS: an external system as far as the app is concerned.
+
+    func posSendTicket(ticket: String, table: String, items: [[String: Any]]) throws -> String {
+        let response = try post("/dev/simpos/orders", ["ticket": ticket, "table": table, "items": items])
+        return try XCTUnwrap((response["order"] as? [String: Any])?["id"] as? String, "The Simulated POS did not return an order")
+    }
+
+    @discardableResult
+    func posAction(_ orderId: String, _ action: [String: Any]) throws -> [String: Any] {
+        try post("/dev/simpos/orders/\(orderId)/actions", action)
+    }
+
+    func posEvents() throws -> [[String: Any]] {
+        (try get("/dev/simpos/state")["events"] as? [[String: Any]]) ?? []
+    }
+}
+
+struct Stock: Equatable, CustomStringConvertible {
+    let onHand: String
+    let reserved: String
+    let available: String
+
+    init(onHand: String, reserved: String, available: String) {
+        self.onHand = onHand
+        self.reserved = reserved
+        self.available = available
+    }
+
+    init(_ onHand: String, _ reserved: String, _ available: String) {
+        self.init(onHand: onHand, reserved: reserved, available: available)
+    }
+
+    /// Exact comparison: "5.000000" and "5.000" are the same quantity.
+    static func == (lhs: Stock, rhs: Stock) -> Bool {
+        func value(_ text: String) -> Decimal? { Decimal(string: text, locale: Locale(identifier: "en_US_POSIX")) }
+        return value(lhs.onHand) == value(rhs.onHand) && value(lhs.reserved) == value(rhs.reserved) && value(lhs.available) == value(rhs.available)
+    }
+
+    var description: String { "on hand \(onHand), reserved \(reserved), available \(available)" }
+}
+
+/// Lets two test runs on two simulators take turns. Provided by `scripts/ios-test`.
+enum Conductor {
+    static var isAvailable: Bool { TestEnvironment.conductor != nil }
+
+    static func signal(_ name: String) {
+        guard let base = TestEnvironment.conductor else { return }
+        _ = try? HTTP.send("POST", "\(base)/signal/\(name)")
+    }
+
+    static func wait(for name: String, timeout: TimeInterval = 300, file: StaticString = #filePath, line: UInt = #line) {
+        guard let base = TestEnvironment.conductor else { return }
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if let state = try? HTTP.send("GET", "\(base)/signal/\(name)", timeout: 5) as? [String: Any], state["set"] as? Bool == true { return }
+            Thread.sleep(forTimeInterval: 1)
+        }
+        XCTFail("Timed out waiting for the other device (\(name))", file: file, line: line)
+    }
+
+    static func stopAPI() throws { _ = try HTTP.send("POST", "\(TestEnvironment.conductor ?? "")/api/stop", timeout: 30) }
+    static func startAPI() throws { _ = try HTTP.send("POST", "\(TestEnvironment.conductor ?? "")/api/start", timeout: 60) }
+}
+
+class RelayUITestCase: XCTestCase {
+    let app = XCUIApplication()
+    var checkpoints: [String] = []
+
+    override func setUp() {
+        super.setUp()
+        continueAfterFailure = false
+    }
+
+    override func tearDown() {
+        if !checkpoints.isEmpty {
+            let attachment = XCTAttachment(string: checkpoints.joined(separator: "\n"))
+            attachment.name = "observed-totals"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+        super.tearDown()
+    }
+
+    func launch(reset: Bool, extraArguments: [String] = []) {
+        app.launchEnvironment["RELAY_UI_TESTING"] = "1"
+        app.launchEnvironment["RELAY_API_BASE_URL"] = TestEnvironment.apiBase
+        app.launchEnvironment["RELAY_UI_RESET"] = reset ? "1" : "0"
+        app.launchArguments = extraArguments
+        app.launch()
+    }
+
+    func element(_ identifier: String) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+    }
+
+    @discardableResult
+    func waitFor(_ element: XCUIElement, _ what: String, timeout: TimeInterval = 30, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        if !element.waitForExistence(timeout: timeout) {
+            capture("failure-\(what)")
+            XCTFail("Did not see \(what) within \(Int(timeout)) s", file: file, line: line)
+        }
+        return element
+    }
+
+    func waitUntil(_ what: String, timeout: TimeInterval = 30, file: StaticString = #filePath, line: UInt = #line, _ condition: () -> Bool) {
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            if condition() { return }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        capture("failure-\(what)")
+        XCTFail("Timed out waiting until \(what)", file: file, line: line)
+    }
+
+    func tap(_ identifier: String, timeout: TimeInterval = 30, file: StaticString = #filePath, line: UInt = #line) {
+        let target = waitFor(element(identifier), identifier, timeout: timeout, file: file, line: line)
+        if !target.isHittable { app.swipeUp() }
+        target.tap()
+    }
+
+    func type(_ text: String, into identifier: String, timeout: TimeInterval = 30, file: StaticString = #filePath, line: UInt = #line) {
+        let field = waitFor(element(identifier), identifier, timeout: timeout, file: file, line: line)
+        field.tap()
+        Thread.sleep(forTimeInterval: 0.4)
+        field.typeText(text)
+    }
+
+    /// Taps the confirming button of a confirmation dialog (the last button with that title).
+    func confirmDialog(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
+        let matches = app.buttons.matching(NSPredicate(format: "label == %@", title))
+        waitUntil("the “\(title)” confirmation appears", timeout: 15, file: file, line: line) { matches.count > 0 }
+        let all = matches.allElementsBoundByIndex
+        (all.last { $0.isHittable } ?? all[all.count - 1]).tap()
+    }
+
+    func goBack() {
+        let back = app.navigationBars.buttons.element(boundBy: 0)
+        if back.waitForExistence(timeout: 10) { back.tap() }
+    }
+
+    /// Picks an option from a menu-style picker.
+    func choose(_ option: String, in identifier: String, file: StaticString = #filePath, line: UInt = #line) {
+        tap(identifier, file: file, line: line)
+        let item = app.buttons[option].firstMatch
+        waitFor(item, "the “\(option)” option", timeout: 15, file: file, line: line)
+        item.tap()
+    }
+
+    /// Turns a switch on by its control, not its label.
+    func toggleOn(_ identifier: String, file: StaticString = #filePath, line: UInt = #line) {
+        let toggle = app.switches[identifier].firstMatch
+        scroll(to: toggle, identifier, file: file, line: line)
+        if (toggle.value as? String) == "1" { return }
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        if (toggle.value as? String) != "1" { toggle.switches.firstMatch.tap() }
+        XCTAssertEqual(toggle.value as? String, "1", "\(identifier) should be on", file: file, line: line)
+    }
+
+    func capture(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    func signIn(email: String = Fixtures.ownerEmail, password: String = Fixtures.password) {
+        type(email, into: "signin-email")
+        type(password, into: "signin-password")
+        tap("signin-submit")
+    }
+
+    func pair(code: String) {
+        tap("go-pair")
+        type(code, into: "pair-code")
+        tap("pair-submit")
+    }
+
+    func unlock(_ person: (name: String, pin: String)) {
+        tap("staff-\(person.name)", timeout: 40)
+        type(person.pin, into: "unlock-pin")
+        tap("unlock-submit")
+    }
+
+    func lockDevice() {
+        tap("lock-device")
+        waitFor(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'staff-'")).firstMatch, "the locked screen", timeout: 30)
+    }
+
+    enum ScrollDirection { case up, down }
+
+    /// Scrolls a lazily built list until the element exists and can be tapped.
+    func scroll(to target: XCUIElement, _ what: String, direction: ScrollDirection = .up, maxSwipes: Int = 8, file: StaticString = #filePath, line: UInt = #line) {
+        var swipes = 0
+        while !(target.exists && target.isHittable), swipes < maxSwipes {
+            if direction == .up { app.swipeUp() } else { app.swipeDown() }
+            swipes += 1
+        }
+        if !target.exists {
+            capture("failure-\(what)")
+            XCTFail("Did not find \(what)", file: file, line: line)
+        }
+    }
+
+    func openTab(_ name: String) {
+        let tabBarButton = app.tabBars.buttons[name]
+        if tabBarButton.waitForExistence(timeout: 5) {
+            tabBarButton.tap()
+        } else {
+            let button = app.buttons[name].firstMatch
+            waitFor(button, "the \(name) tab")
+            button.tap()
+        }
+    }
+
+    /// Reads stock from the server until it matches, then records what was observed.
+    func checkpoint(_ label: String, api: OwnerAPI, beef: Stock, buns: Stock, file: StaticString = #filePath, line: UInt = #line) {
+        var observedBeef = Stock("", "", "")
+        var observedBuns = Stock("", "", "")
+        let deadline = Date().addingTimeInterval(25)
+        repeat {
+            observedBeef = (try? api.stock("Ground beef")) ?? observedBeef
+            observedBuns = (try? api.stock("Burger buns")) ?? observedBuns
+            if observedBeef == beef, observedBuns == buns { break }
+            Thread.sleep(forTimeInterval: 0.5)
+        } while Date() < deadline
+        let text = "Checkpoint \(label): beef \(observedBeef) | buns \(observedBuns)"
+        checkpoints.append(text)
+        print(text)
+        XCTAssertEqual(observedBeef, beef, "Ground beef at “\(label)”", file: file, line: line)
+        XCTAssertEqual(observedBuns, buns, "Burger buns at “\(label)”", file: file, line: line)
+    }
+}

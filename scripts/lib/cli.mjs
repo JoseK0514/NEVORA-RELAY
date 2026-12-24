@@ -3,8 +3,8 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
-import { dropDatabase, findPgBin, LOCAL, PG_PORT, ROOT } from './pg.mjs';
-import { API_PORT, BACKEND, down, nodeOk, runNode, SIM_PORT, say, status, up } from './stack.mjs';
+import { dropDatabase, ensureCluster, findPgBin, LOCAL, PG_PORT, ROOT } from './pg.mjs';
+import { API_PORT, BACKEND, down, ensureDependencies, ensurePostgresBinaries, nodeOk, runNode, SIM_PORT, say, status, up } from './stack.mjs';
 
 const [cmd, ...args] = process.argv.slice(2);
 const has = (f) => args.includes(f);
@@ -122,6 +122,10 @@ try {
     dropDatabase('relay_control_dev');
     say('Synthetic development data deleted. Run ./scripts/dev-up to start fresh.');
   } else if (cmd === 'verify') {
+    // Tests create and drop their own databases (relay_test_*) in the project-owned PostgreSQL.
+    ensureDependencies();
+    ensurePostgresBinaries();
+    ensureCluster();
     const steps = [
       ['Type check', 'npx', ['tsc', '--noEmit', '-p', 'tsconfig.json']],
       ['Lint and format', 'npx', ['biome', 'check', 'src', 'test', 'scripts']],

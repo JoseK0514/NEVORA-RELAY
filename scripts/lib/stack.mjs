@@ -88,37 +88,49 @@ export async function up({ seed = true } = {}) {
   if (runNode(['scripts/migrate.ts']).status !== 0) throw new Error('Database migration failed.');
   mkdirSync(RUN, { recursive: true });
   mkdirSync(LOGS, { recursive: true });
-  for (const s of SERVICES) {
-    if (pidOf(s.name)) continue;
-    const log = openSync(join(LOGS, `${s.name}.log`), 'a');
-    const child = spawn(process.execPath, [s.entry], { cwd: BACKEND, detached: true, stdio: ['ignore', log, log], env: { ...process.env, RELAY_ENV: 'development' } });
-    writeFileSync(join(RUN, `${s.name}.pid`), `${child.pid}\n`);
-    child.unref();
-    if (s.health) await waitHealthy(s.name, s.health);
-  }
+  for (const s of SERVICES) await startService(s.name);
   if (seed && runNode(['scripts/seed.ts']).status !== 0) throw new Error('Seeding synthetic fixtures failed.');
+}
+
+/** Starts one service of the stack if it is not already running, and waits until it is healthy. */
+export async function startService(name) {
+  const s = SERVICES.find((x) => x.name === name);
+  if (!s) throw new Error(`Unknown service ${name}`);
+  if (pidOf(s.name)) return;
+  mkdirSync(RUN, { recursive: true });
+  mkdirSync(LOGS, { recursive: true });
+  const log = openSync(join(LOGS, `${s.name}.log`), 'a');
+  const child = spawn(process.execPath, [s.entry], { cwd: BACKEND, detached: true, stdio: ['ignore', log, log], env: { ...process.env, RELAY_ENV: 'development' } });
+  writeFileSync(join(RUN, `${s.name}.pid`), `${child.pid}\n`);
+  child.unref();
+  if (s.health) await waitHealthy(s.name, s.health);
+}
+
+/** Stops one service this stack started (found by its pid file). Returns false if it was not running. */
+export async function stopService(name) {
+  const pid = pidOf(name);
+  if (!pid) return false;
+  try {
+    process.kill(pid, 'SIGTERM');
+  } catch {
+    /* already gone */
+  }
+  const until = Date.now() + 8000;
+  while (Date.now() < until && pidOf(name)) await new Promise((r) => setTimeout(r, 150));
+  if (pidOf(name)) {
+    try {
+      process.kill(pid, 'SIGKILL');
+    } catch {
+      /* already gone */
+    }
+  }
+  rmSync(join(RUN, `${name}.pid`), { force: true });
+  return true;
 }
 
 export async function down({ keepDatabase = false } = {}) {
   for (const s of [...SERVICES].reverse()) {
-    const pid = pidOf(s.name);
-    if (!pid) continue;
-    try {
-      process.kill(pid, 'SIGTERM');
-    } catch {
-      /* already gone */
-    }
-    const until = Date.now() + 8000;
-    while (Date.now() < until && pidOf(s.name)) await new Promise((r) => setTimeout(r, 150));
-    if (pidOf(s.name)) {
-      try {
-        process.kill(pid, 'SIGKILL');
-      } catch {
-        /* already gone */
-      }
-    }
-    rmSync(join(RUN, `${s.name}.pid`), { force: true });
-    say(`Stopped ${s.name}.`);
+    if (await stopService(s.name)) say(`Stopped ${s.name}.`);
   }
   if (!keepDatabase && stopCluster()) say('Stopped the project PostgreSQL.');
 }

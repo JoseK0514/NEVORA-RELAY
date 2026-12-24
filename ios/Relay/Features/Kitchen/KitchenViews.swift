@@ -411,6 +411,7 @@ struct ExpediterTicket: View {
                             .foregroundStyle(.secondary)
                     }
                 }
+                .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("handoffs-\(order.displayReference)")
             }
             actions

@@ -254,6 +254,16 @@ extension View {
         }
     }
 
+    /// Tells the system what a credential field holds so passwords can be filled and saved.
+    /// Left off under UI tests, where the system's password prompts would cover the form.
+    @ViewBuilder func credentialType(_ type: UITextContentType) -> some View {
+        if AppConfig.isUITesting {
+            self
+        } else {
+            textContentType(type)
+        }
+    }
+
     /// A card surface for tickets and summary tiles.
     func card() -> some View {
         padding(14)
@@ -282,6 +292,7 @@ struct ActionButton: View {
         }
         .controlSize(.large)
         .disabled(disabled || pending)
+        .accessibilityValue(pending ? Text("Sending") : Text(""))
     }
 
     private var button: some View {
@@ -355,7 +366,6 @@ struct StockFigures: View {
             Text(Quantity.display(value, unit: unit))
                 .font(.title3.weight(.semibold))
                 .monospacedDigit()
-                .accessibilityIdentifier(id)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)

@@ -7,6 +7,8 @@ on:
     paths:
       - "ios/**"
       - "contracts/**"
+      - "backend/**"
+      - "scripts/**"
       - ".github/workflows/ios.yml"
 
 concurrency:
@@ -74,3 +76,29 @@ jobs:
           path: |
             ios/*.log
           retention-days: 14
+
+  ui:
+    name: Two-simulator acceptance and UI tests
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: xcodebuild -version && node -v
+      - name: Run UI tests against the local stack
+        run: ./scripts/ios-test ui
+      - name: Stack logs
+        if: always()
+        run: |
+          mkdir -p ios/build/evidence/stack-logs
+          cp .local/logs/*.log ios/build/evidence/stack-logs/ 2>/dev/null || true
+          ./scripts/dev-down || true
+      - name: Keep evidence (screenshots, recordings, logs, observed totals)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-ui-evidence
+          path: |
+            ios/build/evidence
+            !ios/build/evidence/**/*.xcresult
+          retention-days: 30

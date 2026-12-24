@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Runs iOS unit and UI tests on simulators (macOS with Xcode). See scripts/lib/ios-test.mjs.
+set -euo pipefail
+exec node "$(cd "$(dirname "$0")" && pwd)/lib/ios-test.mjs" "$@"
