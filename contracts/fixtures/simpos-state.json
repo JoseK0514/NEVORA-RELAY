@@ -1,0 +1,241 @@
+{
+  "simulated": true,
+  "merchantId": "m_example",
+  "name": "Synthetic restaurant e3fe6efd",
+  "deliveryMode": "auto",
+  "credentialsValid": true,
+  "locations": [
+    {
+      "id": "m_012cb66fd6_main",
+      "name": "Main dining room"
+    },
+    {
+      "id": "m_012cb66fd6_patio",
+      "name": "Patio bar"
+    }
+  ],
+  "catalog": {
+    "items": [
+      {
+        "id": "itm_brisket",
+        "variationId": "",
+        "title": "Brisket by weight",
+        "soldBy": "WEIGHT"
+      },
+      {
+        "id": "itm_burger",
+        "variationId": "",
+        "title": "Burger",
+        "soldBy": "UNIT"
+      },
+      {
+        "id": "itm_fries",
+        "variationId": "",
+        "title": "Fries",
+        "soldBy": "UNIT"
+      },
+      {
+        "id": "itm_salad",
+        "variationId": "",
+        "title": "House salad",
+        "soldBy": "UNIT"
+      },
+      {
+        "id": "itm_soda",
+        "variationId": "",
+        "title": "Soda",
+        "soldBy": "UNIT"
+      },
+      {
+        "id": "itm_special",
+        "variationId": "",
+        "title": "Chef special",
+        "soldBy": "UNIT"
+      }
+    ],
+    "modifiers": [
+      {
+        "id": "mod_cheese",
+        "title": "Add cheese",
+        "group": "Burger extras"
+      },
+      {
+        "id": "mod_extra_patty",
+        "title": "Extra patty",
+        "group": "Burger extras"
+      },
+      {
+        "id": "mod_gluten_free",
+        "title": "Gluten-free bun",
+        "group": "Burger extras"
+      },
+      {
+        "id": "mod_no_bun",
+        "title": "No bun",
+        "group": "Burger extras"
+      },
+      {
+        "id": "mod_well_done",
+        "title": "Well done",
+        "group": "Cooking"
+      }
+    ]
+  },
+  "orders": [
+    {
+      "id": "ord_000003",
+      "rev": 1,
+      "items": [
+        {
+          "qty": "1",
+          "uid": "li_1",
+          "hold": {
+            "type": "NONE",
+            "fire_at": null
+          },
+          "mods": [],
+          "title": "Burger",
+          "voided": false,
+          "fired_qty": "1",
+          "catalog_id": "itm_burger",
+          "variation_id": ""
+        }
+      ],
+      "table": "3",
+      "status": "OPEN",
+      "ticket": "0044",
+      "channel": "DINE_IN",
+      "payment": "UNPAID",
+      "location": "m_012cb66fd6_main",
+      "merchant": "m_example",
+      "opened_at": "2026-01-15T17:30:00.000Z",
+      "updated_at": "2026-01-15T17:30:00.000Z"
+    },
+    {
+      "id": "ord_000002",
+      "rev": 1,
+      "items": [
+        {
+          "qty": "1",
+          "uid": "li_1",
+          "hold": {
+            "type": "NONE",
+            "fire_at": null
+          },
+          "mods": [],
+          "title": "Chef special",
+          "voided": false,
+          "fired_qty": "1",
+          "catalog_id": "itm_special",
+          "variation_id": ""
+        },
+        {
+          "qty": "1",
+          "uid": "li_2",
+          "hold": {
+            "type": "NONE",
+            "fire_at": null
+          },
+          "mods": [],
+          "title": "Burger",
+          "voided": false,
+          "fired_qty": "1",
+          "catalog_id": "itm_burger",
+          "variation_id": ""
+        }
+      ],
+      "status": "OPEN",
+      "ticket": "0043",
+      "channel": "TAKEOUT",
+      "payment": "UNPAID",
+      "location": "m_012cb66fd6_main",
+      "merchant": "m_example",
+      "opened_at": "2026-01-15T17:30:00.000Z",
+      "updated_at": "2026-01-15T17:30:00.000Z",
+      "pickup_name": "Sam"
+    },
+    {
+      "id": "ord_000001",
+      "rev": 3,
+      "items": [
+        {
+          "qty": "2",
+          "uid": "li_1",
+          "hold": {
+            "type": "NONE",
+            "fire_at": null
+          },
+          "mods": [
+            {
+              "id": "mod_gluten_free",
+              "qty": "1",
+              "title": "Gluten-free bun"
+            }
+          ],
+          "note": "No onions",
+          "title": "Burger",
+          "voided": false,
+          "fired_qty": "2",
+          "catalog_id": "itm_burger",
+          "variation_id": ""
+        }
+      ],
+      "table": "12",
+      "status": "OPEN",
+      "ticket": "0042",
+      "channel": "DINE_IN",
+      "payment": "UNPAID",
+      "location": "m_012cb66fd6_main",
+      "merchant": "m_example",
+      "opened_at": "2026-01-15T17:30:00.000Z",
+      "updated_at": "2026-01-15T17:30:00.000Z"
+    }
+  ],
+  "events": [
+    {
+      "id": "evt_000005",
+      "orderId": "ord_000003",
+      "rev": 1,
+      "summary": "Ticket 0044 created",
+      "status": "delivered",
+      "attempts": 1,
+      "lastResponse": "HTTP 200"
+    },
+    {
+      "id": "evt_000004",
+      "orderId": "ord_000002",
+      "rev": 1,
+      "summary": "Ticket 0043 created",
+      "status": "delivered",
+      "attempts": 1,
+      "lastResponse": "HTTP 200"
+    },
+    {
+      "id": "evt_000003",
+      "orderId": "ord_000001",
+      "rev": 3,
+      "summary": "Burger modifiers changed",
+      "status": "delivered",
+      "attempts": 1,
+      "lastResponse": "HTTP 200"
+    },
+    {
+      "id": "evt_000002",
+      "orderId": "ord_000001",
+      "rev": 2,
+      "summary": "Released the whole order",
+      "status": "delivered",
+      "attempts": 1,
+      "lastResponse": "HTTP 200"
+    },
+    {
+      "id": "evt_000001",
+      "orderId": "ord_000001",
+      "rev": 1,
+      "summary": "Ticket 0042 created",
+      "status": "delivered",
+      "attempts": 1,
+      "lastResponse": "HTTP 200"
+    }
+  ]
+}

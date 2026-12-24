@@ -1,0 +1,67 @@
+{
+  "steps": [
+    {
+      "key": "location",
+      "title": "Restaurant and location",
+      "done": true,
+      "detail": "Main · America/New_York · day ends 04:00"
+    },
+    {
+      "key": "pos_connect",
+      "title": "Connect the POS",
+      "done": true,
+      "detail": "Simulated POS connected"
+    },
+    {
+      "key": "pos_map",
+      "title": "Choose the POS location",
+      "done": true,
+      "detail": "Mapped and verified by a received order"
+    },
+    {
+      "key": "menu",
+      "title": "Import the menu",
+      "done": true,
+      "detail": "6 items"
+    },
+    {
+      "key": "stations",
+      "title": "Create stations",
+      "done": true,
+      "detail": "2 stations"
+    },
+    {
+      "key": "ingredients",
+      "title": "Add ingredients and opening counts",
+      "done": true,
+      "detail": "2 ingredients"
+    },
+    {
+      "key": "recipes",
+      "title": "Publish a recipe",
+      "done": true,
+      "detail": "1 recipes"
+    },
+    {
+      "key": "mapping",
+      "title": "Map menu items to recipes and stations",
+      "done": true,
+      "detail": "1 of 6 items ready"
+    },
+    {
+      "key": "team",
+      "title": "Invite staff",
+      "done": true,
+      "detail": "2 staff · 1 pending"
+    },
+    {
+      "key": "device",
+      "title": "Pair a kitchen device",
+      "done": true,
+      "detail": "2 devices"
+    }
+  ],
+  "complete": true,
+  "nextStep": null,
+  "completedCount": 10
+}

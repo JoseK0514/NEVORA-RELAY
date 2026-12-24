@@ -1,0 +1,11 @@
+{
+  "error": {
+    "code": "PERMISSION_DENIED",
+    "message": "Your access does not allow this at this location.",
+    "retryable": false,
+    "correlationId": "req_example",
+    "required": [
+      "team.manage"
+    ]
+  }
+}

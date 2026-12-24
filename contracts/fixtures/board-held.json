@@ -1,0 +1,53 @@
+{
+  "cursor": "00000000-0000-4000-8000-000000000003:1:20",
+  "authority": {
+    "mode": "central",
+    "epoch": 1,
+    "status": "active"
+  },
+  "serverTime": "2026-01-15T17:30:00.000Z",
+  "wholeKitchen": true,
+  "stations": [
+    {
+      "id": "00000000-0000-4000-8000-000000000009",
+      "label": "Grill",
+      "sortOrder": 1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000017",
+      "label": "Assembly",
+      "sortOrder": 2
+    }
+  ],
+  "orders": [
+    {
+      "id": "00000000-0000-4000-8000-000000000018",
+      "displayReference": "0042",
+      "serviceType": "dine_in",
+      "tableRef": "12",
+      "pickupRef": null,
+      "version": 2,
+      "kitchenState": "held",
+      "commercialState": "open",
+      "placedAt": "2026-01-15T17:30:00.000Z",
+      "firstReleasedAt": null,
+      "revisionNo": 1,
+      "run": null,
+      "readiness": "held",
+      "blockedReasons": [],
+      "changes": [],
+      "portions": [],
+      "heldLines": [
+        {
+          "orderLineId": "00000000-0000-4000-8000-000000000019",
+          "name": "Burger",
+          "heldQuantity": "2",
+          "hold": "held",
+          "scheduledFor": null
+        }
+      ],
+      "blockedLines": [],
+      "handoffs": []
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "commandId": "00000000-0000-4000-8000-000000000020",
+  "type": "kitchen.startTask",
+  "status": "APPLIED",
+  "replayed": false,
+  "authority": {
+    "mode": "central",
+    "epoch": 1
+  },
+  "committedAt": "2026-01-15T17:30:00.000Z",
+  "eventCursor": "00000000-0000-4000-8000-000000000003:1:26",
+  "result": {
+    "orderId": "00000000-0000-4000-8000-000000000018",
+    "orderVersion": 3,
+    "fulfillmentRunId": "00000000-0000-4000-8000-000000000021",
+    "runVersion": 3,
+    "runState": "active",
+    "attemptId": "00000000-0000-4000-8000-000000000022",
+    "attemptVersion": 2,
+    "attemptState": "preparing",
+    "taskId": "00000000-0000-4000-8000-000000000023",
+    "taskState": "preparing",
+    "inventoryEffectRecorded": true
+  }
+}

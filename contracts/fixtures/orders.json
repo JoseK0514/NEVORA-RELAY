@@ -1,0 +1,56 @@
+{
+  "orders": [
+    {
+      "id": "00000000-0000-4000-8000-000000000026",
+      "displayReference": "0044",
+      "externalOrderId": "ord_000003",
+      "serviceType": "dine_in",
+      "tableRef": "3",
+      "pickupRef": null,
+      "kitchenState": "handed_off",
+      "commercialState": "open",
+      "paymentState": "unpaid",
+      "placedAt": "2026-01-15T17:30:00.000Z",
+      "serviceDay": "2026-12-24",
+      "revisionNo": 1,
+      "runs": 1,
+      "openChanges": 0,
+      "summary": "1 × Burger"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000044",
+      "displayReference": "0043",
+      "externalOrderId": "ord_000002",
+      "serviceType": "takeout",
+      "tableRef": null,
+      "pickupRef": "Sam",
+      "kitchenState": "active",
+      "commercialState": "open",
+      "paymentState": "unpaid",
+      "placedAt": "2026-01-15T17:30:00.000Z",
+      "serviceDay": "2026-12-24",
+      "revisionNo": 1,
+      "runs": 1,
+      "openChanges": 0,
+      "summary": "1 × Chef special, 1 × Burger"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000018",
+      "displayReference": "0042",
+      "externalOrderId": "ord_000001",
+      "serviceType": "dine_in",
+      "tableRef": "12",
+      "pickupRef": null,
+      "kitchenState": "active",
+      "commercialState": "open",
+      "paymentState": "unpaid",
+      "placedAt": "2026-01-15T17:30:00.000Z",
+      "serviceDay": "2026-12-24",
+      "revisionNo": 3,
+      "runs": 1,
+      "openChanges": 1,
+      "summary": "2 × Burger"
+    }
+  ],
+  "nextBefore": null
+}

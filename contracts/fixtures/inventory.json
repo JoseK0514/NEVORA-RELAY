@@ -1,0 +1,66 @@
+{
+  "ingredients": [
+    {
+      "id": "00000000-0000-4000-8000-000000000036",
+      "name": "Burger buns",
+      "baseUnit": "each",
+      "dimension": "count",
+      "onHand": "15.000000",
+      "reserved": "2.000000",
+      "available": "13.000000",
+      "lowStockThreshold": "4.000000",
+      "status": "ok",
+      "quarantined": false,
+      "openCountId": null,
+      "lastMovementAt": "2026-01-15T17:30:00.000Z",
+      "estimated": true
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000032",
+      "name": "Ground beef",
+      "baseUnit": "kg",
+      "dimension": "mass",
+      "onHand": "4.700000",
+      "reserved": "0.300000",
+      "available": "4.400000",
+      "lowStockThreshold": "1.000000",
+      "status": "ok",
+      "quarantined": false,
+      "openCountId": "00000000-0000-4000-8000-000000000071",
+      "lastMovementAt": "2026-01-15T17:30:00.000Z",
+      "estimated": true
+    }
+  ],
+  "missingCoverage": [
+    {
+      "menuItemId": "00000000-0000-4000-8000-000000000072",
+      "name": "Brisket by weight",
+      "missingRecipe": true,
+      "unrouted": true
+    },
+    {
+      "menuItemId": "00000000-0000-4000-8000-000000000073",
+      "name": "Chef special",
+      "missingRecipe": true,
+      "unrouted": true
+    },
+    {
+      "menuItemId": "00000000-0000-4000-8000-000000000074",
+      "name": "Fries",
+      "missingRecipe": true,
+      "unrouted": true
+    },
+    {
+      "menuItemId": "00000000-0000-4000-8000-000000000075",
+      "name": "House salad",
+      "missingRecipe": true,
+      "unrouted": true
+    },
+    {
+      "menuItemId": "00000000-0000-4000-8000-000000000076",
+      "name": "Soda",
+      "missingRecipe": true,
+      "unrouted": true
+    }
+  ]
+}

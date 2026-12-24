@@ -1,0 +1,47 @@
+{
+  "serviceDay": "2026-12-24",
+  "isToday": true,
+  "window": {
+    "startAt": "2026-01-15T17:30:00.000Z",
+    "endAt": "2026-01-15T17:30:00.000Z",
+    "timezone": "America/New_York",
+    "cutoff": "04:00"
+  },
+  "kitchen": {
+    "orders": 3,
+    "canceledOrders": 0,
+    "handoffs": 1,
+    "replacementRuns": 0,
+    "remakes": 0,
+    "portionsStarted": 2,
+    "averagePrepSeconds": 0
+  },
+  "exceptions": {
+    "opened": 2,
+    "stillOpen": 1
+  },
+  "usage": [
+    {
+      "ingredientId": "00000000-0000-4000-8000-000000000036",
+      "name": "Burger buns",
+      "baseUnit": "each",
+      "consumed": "2.000000",
+      "received": "8.000000",
+      "spoiled": "0",
+      "adjusted": "-1.000000"
+    },
+    {
+      "ingredientId": "00000000-0000-4000-8000-000000000032",
+      "name": "Ground beef",
+      "baseUnit": "kg",
+      "consumed": "0.300000",
+      "received": "0",
+      "spoiled": "0.250000",
+      "adjusted": "0.250000"
+    }
+  ],
+  "preparedFood": {
+    "dispositions": [],
+    "unclassified": 0
+  }
+}

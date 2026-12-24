@@ -1,0 +1,1 @@
+../../../RelayTests/ContractTests.swift

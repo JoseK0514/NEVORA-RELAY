@@ -1,0 +1,33 @@
+{
+  "device": {
+    "id": "00000000-0000-4000-8000-000000000007",
+    "businessId": "00000000-0000-4000-8000-000000000008",
+    "locationId": "00000000-0000-4000-8000-000000000003",
+    "label": "Grill tablet",
+    "mode": "station",
+    "stationIds": [
+      "00000000-0000-4000-8000-000000000009"
+    ],
+    "status": "active"
+  },
+  "businessName": "Contract Kitchen",
+  "locationName": "Main",
+  "stations": [
+    {
+      "id": "00000000-0000-4000-8000-000000000009",
+      "label": "Grill"
+    }
+  ],
+  "staff": [
+    {
+      "membershipId": "00000000-0000-4000-8000-000000000010",
+      "displayName": "Eli Expediter",
+      "role": "expediter"
+    },
+    {
+      "membershipId": "00000000-0000-4000-8000-000000000011",
+      "displayName": "Gary Grill",
+      "role": "kitchen"
+    }
+  ]
+}

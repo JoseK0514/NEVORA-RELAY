@@ -1,0 +1,51 @@
+{
+  "devices": [
+    {
+      "id": "00000000-0000-4000-8000-000000000016",
+      "label": "Pass tablet",
+      "mode": "expediter",
+      "stationIds": [],
+      "status": "active",
+      "enrolledAt": "2026-01-15T17:30:00.000Z",
+      "enrolledBy": "Olivia Owner",
+      "lastSeenAt": "2026-01-15T17:30:00.000Z",
+      "revokedAt": null,
+      "unlockedBy": "Eli Expediter"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000007",
+      "label": "Grill tablet",
+      "mode": "station",
+      "stationIds": [
+        "00000000-0000-4000-8000-000000000009"
+      ],
+      "status": "active",
+      "enrolledAt": "2026-01-15T17:30:00.000Z",
+      "enrolledBy": "Olivia Owner",
+      "lastSeenAt": "2026-01-15T17:30:00.000Z",
+      "revokedAt": null,
+      "unlockedBy": "Gary Grill"
+    }
+  ],
+  "pendingEnrollments": [
+    {
+      "id": "00000000-0000-4000-8000-000000000006",
+      "label": "Spare tablet",
+      "mode": "station",
+      "stationIds": [
+        "00000000-0000-4000-8000-000000000017"
+      ],
+      "expiresAt": "2026-01-15T17:30:00.000Z"
+    }
+  ],
+  "stations": [
+    {
+      "id": "00000000-0000-4000-8000-000000000009",
+      "label": "Grill"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000017",
+      "label": "Assembly"
+    }
+  ]
+}

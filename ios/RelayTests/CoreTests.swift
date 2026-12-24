@@ -1,0 +1,89 @@
+import Foundation
+import XCTest
+@testable import Relay
+
+final class QuantityTests: XCTestCase {
+    private let us = Locale(identifier: "en_US")
+    private let germany = Locale(identifier: "de_DE")
+
+    func testWeightsKeepThreePlacesAndCountsDropZeros() {
+        XCTAssertEqual(Quantity.display("4.850000", unit: "kg", locale: us), "4.850 kg")
+        XCTAssertEqual(Quantity.display("5.000000", unit: "kg", locale: us), "5.000 kg")
+        XCTAssertEqual(Quantity.display("9.000000", unit: "each", locale: us), "9 each")
+        XCTAssertEqual(Quantity.display("0.150000", unit: "kg", locale: us), "0.150 kg")
+    }
+
+    func testDisplayFollowsLocale() {
+        XCTAssertEqual(Quantity.display("4.850000", unit: "kg", locale: germany), "4,850 kg")
+    }
+
+    func testSignedChanges() {
+        XCTAssertEqual(Quantity.signed("-0.150000", unit: "kg", locale: us), "−0.150 kg")
+        XCTAssertEqual(Quantity.signed("1.000000", unit: "each", locale: us), "+1 each")
+    }
+
+    func testExactArithmetic() throws {
+        // 5.000 − 0.150 − 0.150 − 0.150 is exactly 4.550, which binary floating point cannot promise.
+        var beef = try XCTUnwrap(Quantity.decimal("5.000000"))
+        let portion = try XCTUnwrap(Quantity.decimal("0.150000"))
+        for _ in 0 ..< 3 { beef -= portion }
+        XCTAssertEqual(beef, Quantity.decimal("4.550000"))
+    }
+
+    func testInputParsing() {
+        XCTAssertEqual(Quantity.parseInput("4.8", locale: us), "4.8")
+        XCTAssertEqual(Quantity.parseInput("4,8", locale: germany), "4.8")
+        XCTAssertEqual(Quantity.parseInput(" 12 ", locale: us), "12")
+        XCTAssertEqual(Quantity.parseInput("1,000.5", locale: us), "1000.5")
+        XCTAssertNil(Quantity.parseInput("abc", locale: us))
+        XCTAssertNil(Quantity.parseInput("-1", locale: us))
+        XCTAssertNil(Quantity.parseInput("", locale: us))
+        XCTAssertNil(Quantity.parseInput("1.2345678", locale: us))
+    }
+}
+
+final class ServerEventParserTests: XCTestCase {
+    func testParsesEventsSplitAcrossChunks() {
+        var parser = ServerEventParser()
+        var events = parser.feed(Array("event: stream.open\nid: 7\ndata: {\"cur".utf8))
+        XCTAssertTrue(events.isEmpty)
+        events = parser.feed(Array("sor\":\"a:1:7\"}\n\n".utf8))
+        XCTAssertEqual(events, [ServerEvent(name: "stream.open", id: "7", data: "{\"cursor\":\"a:1:7\"}")])
+    }
+
+    func testIgnoresCommentsAndHandlesCarriageReturns() {
+        var parser = ServerEventParser()
+        let events = parser.feed(Array(": keep-alive\r\n\r\nevent: heartbeat\r\ndata: {}\r\n\r\n".utf8))
+        XCTAssertEqual(events, [ServerEvent(name: "heartbeat", id: nil, data: "{}")])
+    }
+
+    func testJoinsMultipleDataLinesAndResetsBetweenEvents() {
+        var parser = ServerEventParser()
+        let events = parser.feed(Array("data: a\ndata: b\n\nevent: x\ndata: c\n\n".utf8))
+        XCTAssertEqual(events, [ServerEvent(name: "message", id: nil, data: "a\nb"), ServerEvent(name: "x", id: nil, data: "c")])
+    }
+}
+
+final class StreamCursorTests: XCTestCase {
+    func testParsesLocationEpochAndSequence() throws {
+        let cursor = try XCTUnwrap(StreamCursor("00000000-0000-4000-8000-000000000003:2:57"))
+        XCTAssertEqual(cursor.locationId, "00000000-0000-4000-8000-000000000003")
+        XCTAssertEqual(cursor.epoch, 2)
+        XCTAssertEqual(cursor.sequence, 57)
+        XCTAssertNil(StreamCursor("not-a-cursor"))
+    }
+}
+
+final class JSONValueTests: XCTestCase {
+    func testRoundTripsCommandPayloads() throws {
+        let payload: JSONValue = ["taskId": "t1", "expectedOrderVersion": 3, "nested": ["flag": true, "none": nil], "list": [1, "two"]]
+        let data = try RelayJSON.encoder.encode(payload)
+        XCTAssertEqual(try RelayJSON.decoder.decode(JSONValue.self, from: data), payload)
+    }
+
+    func testDatesWithAndWithoutFractions() {
+        XCTAssertNotNil(RelayJSON.parseDate("2026-01-15T17:30:00.000Z"))
+        XCTAssertNotNil(RelayJSON.parseDate("2026-01-15T17:30:00Z"))
+        XCTAssertNil(RelayJSON.parseDate("yesterday"))
+    }
+}

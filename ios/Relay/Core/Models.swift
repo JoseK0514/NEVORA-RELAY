@@ -1,0 +1,940 @@
+import Foundation
+
+// Shapes returned by the API. Every quantity arrives as a decimal string and stays exact.
+// These types carry no restaurant rules; the server decides what is allowed and what happens.
+
+struct TokenResponse: Decodable {
+    let token: String
+    let expiresAt: Date
+}
+
+struct RedeemResponse: Decodable {
+    let token: String?
+    let requiresDevice: Bool
+    let role: String
+    let displayName: String
+}
+
+struct EnrollResponse: Decodable {
+    struct Device: Decodable {
+        let id: String
+        let label: String
+        let mode: String
+    }
+    let deviceToken: String
+    let device: Device
+    let locationName: String
+    let businessName: String
+}
+
+struct CreatedBusiness: Decodable {
+    let businessId: String
+    let locationId: String
+}
+
+struct ServerMeta: Decodable {
+    struct Environment: Decodable {
+        let name: String
+        let label: String
+        let synthetic: Bool
+    }
+    struct Provider: Decodable {
+        let name: String
+        let label: String
+        let real: Bool
+    }
+    let apiVersion: Int
+    let environment: Environment
+    let provider: Provider
+    let developmentControls: Bool
+    let minimumPasswordLength: Int
+}
+
+struct SessionOverview: Decodable {
+    struct User: Decodable {
+        let id: String
+        let displayName: String
+        let email: String?
+    }
+    struct Device: Decodable {
+        let id: String
+        let label: String
+        let mode: String
+        let locationId: String
+        let stationIds: [String]
+    }
+    struct Location: Decodable, Identifiable, Hashable {
+        let id: String
+        let name: String
+        let timezone: String
+        let serviceDayCutoff: String
+        let authorityEpoch: Int
+        let status: String
+        let permissions: [String]
+        let stationIds: [String]?
+    }
+    struct Business: Decodable, Identifiable {
+        let id: String
+        let name: String
+        let synthetic: Bool
+        let role: String
+        let membershipId: String
+        let locations: [Location]
+    }
+    struct Environment: Decodable {
+        let name: String
+        let label: String
+        let synthetic: Bool
+    }
+    let user: User
+    let sessionKind: String
+    let expiresAt: Date
+    let device: Device?
+    let businesses: [Business]
+    let environment: Environment
+    let idleLockSeconds: Int
+}
+
+struct DeviceContext: Decodable {
+    struct Device: Decodable {
+        let id: String
+        let label: String
+        let mode: String
+        let stationIds: [String]
+        let status: String
+    }
+    struct Staff: Decodable, Identifiable {
+        let membershipId: String
+        let displayName: String
+        let role: String
+        var id: String { membershipId }
+    }
+    let device: Device
+    let businessName: String
+    let locationName: String
+    let stations: [StationRef]
+    let staff: [Staff]
+}
+
+struct StationRef: Decodable, Identifiable, Hashable {
+    let id: String
+    let label: String
+}
+
+struct AuthorityRef: Decodable, Equatable {
+    let epoch: Int
+    let status: String?
+}
+
+struct CommandReceipt: Decodable {
+    let commandId: String
+    let type: String
+    let status: String
+    let replayed: Bool
+    let authority: AuthorityRef
+    let committedAt: Date
+    let eventCursor: String?
+    let result: JSONValue
+
+    /// One-time codes (pairing, invitations) are returned to the first caller only.
+    var shownOnceCode: String? { result["shownOnce"]?["code"]?.stringValue }
+}
+
+// MARK: - Live kitchen
+
+struct Board: Decodable {
+    let cursor: String
+    let authority: AuthorityRef
+    let serverTime: Date
+    let wholeKitchen: Bool
+    let stations: [StationRef]
+    let orders: [BoardOrder]
+}
+
+struct BoardOrder: Decodable, Identifiable, Equatable {
+    struct Run: Decodable, Equatable {
+        let id: String
+        let generation: Int
+        let kind: String
+        let state: String
+        let version: Int
+        let reason: String?
+    }
+    struct Change: Decodable, Identifiable, Equatable {
+        let id: String
+        let kind: String
+        let summary: String
+        let attemptId: String?
+        let orderLineId: String?
+        let sourceRevisionNo: Int
+        let createdAt: Date
+        let allowedDecisions: [String]
+    }
+    struct HeldLine: Decodable, Equatable, Identifiable {
+        let orderLineId: String
+        let name: String
+        let heldQuantity: String
+        let hold: String
+        let scheduledFor: Date?
+        var id: String { orderLineId }
+    }
+    struct BlockedLine: Decodable, Equatable, Identifiable {
+        let orderLineId: String
+        let name: String
+        let reason: String
+        let quantity: String
+        var id: String { orderLineId }
+    }
+    struct Handoff: Decodable, Equatable {
+        let generation: Int
+        let kind: String
+        let committedAt: Date
+        let by: String?
+    }
+
+    let id: String
+    let displayReference: String
+    let serviceType: String
+    let tableRef: String?
+    let pickupRef: String?
+    let version: Int
+    let kitchenState: String
+    let commercialState: String
+    let placedAt: Date
+    let firstReleasedAt: Date?
+    let revisionNo: Int
+    let run: Run?
+    let readiness: String
+    let blockedReasons: [String]
+    let changes: [Change]
+    let portions: [Portion]
+    let heldLines: [HeldLine]
+    let blockedLines: [BlockedLine]
+    let handoffs: [Handoff]
+}
+
+struct Portion: Decodable, Identifiable, Equatable {
+    struct Modifier: Decodable, Equatable {
+        let name: String
+        let quantity: String
+    }
+    struct Task: Decodable, Identifiable, Equatable {
+        let id: String
+        let stationId: String
+        let stationLabel: String
+        let state: String
+        let startedAt: Date?
+        let readyAt: Date?
+        let startedBy: String?
+        let mine: Bool
+    }
+
+    let attemptId: String
+    let orderLineId: String
+    let portionNo: Int
+    let attemptNumber: Int
+    let version: Int
+    let state: String
+    let quantity: String
+    let itemName: String
+    let variationName: String?
+    let modifiers: [Modifier]
+    let note: String?
+    let coverage: String
+    let isRemake: Bool
+    let remakeReason: String?
+    let hasOpenChange: Bool
+    let startedAt: Date?
+    let readyAt: Date?
+    let tasks: [Task]
+
+    var id: String { attemptId }
+}
+
+// MARK: - Owner and manager
+
+struct SetupProgress: Decodable {
+    struct Step: Decodable, Identifiable {
+        let key: String
+        let title: String
+        let done: Bool
+        let detail: String
+        var id: String { key }
+    }
+    let steps: [Step]
+    let complete: Bool
+    let nextStep: String?
+    let completedCount: Int
+}
+
+struct Overview: Decodable {
+    struct Kitchen: Decodable {
+        let cooking: Int
+        let ready: Int
+        let held: Int
+        let needsDecision: Int
+        let handedOffToday: Int
+        let ordersToday: Int
+        let oldestOpenAt: Date?
+    }
+    struct Station: Decodable, Identifiable {
+        let id: String
+        let label: String
+        let queued: Int
+        let preparing: Int
+        let oldestAt: Date?
+    }
+    struct Inventory: Decodable {
+        let negative: Int
+        let low: Int
+        let incompleteCoverage: Int
+    }
+    struct ExceptionSummary: Decodable {
+        struct Item: Decodable, Identifiable {
+            let id: String
+            let type: String
+            let summary: String
+            let orderId: String?
+            let createdAt: Date
+        }
+        let open: Int
+        let latest: [Item]
+    }
+    struct Integration: Decodable {
+        let connectionId: String
+        let status: String
+        let displayName: String
+        let lastEventAt: Date?
+        let lastAppliedAt: Date?
+        let lastError: String?
+    }
+    let serviceDay: String
+    let kitchen: Kitchen
+    let stations: [Station]
+    let inventory: Inventory
+    let exceptions: ExceptionSummary
+    let integration: Integration?
+    let authority: AuthorityRef
+}
+
+struct OrderList: Decodable {
+    struct Row: Decodable, Identifiable, Hashable {
+        let id: String
+        let displayReference: String
+        let serviceType: String
+        let tableRef: String?
+        let pickupRef: String?
+        let kitchenState: String
+        let commercialState: String
+        let paymentState: String
+        let placedAt: Date
+        let serviceDay: String
+        let runs: Int
+        let openChanges: Int
+        let summary: String
+    }
+    let orders: [Row]
+    let nextBefore: String?
+}
+
+struct OrderDetail: Decodable {
+    struct Header: Decodable {
+        let id: String
+        let displayReference: String
+        let externalOrderId: String
+        let serviceType: String
+        let tableRef: String?
+        let pickupRef: String?
+        let kitchenState: String
+        let commercialState: String
+        let paymentState: String
+        let placedAt: Date
+        let serviceDay: String
+        let revisionNo: Int
+        let version: Int
+        let recoveryRequired: Bool
+    }
+    struct LineModifier: Decodable {
+        let name: String?
+        let quantity: String?
+    }
+    struct Line: Decodable, Identifiable {
+        let id: String
+        let name: String
+        let orderedQuantity: String
+        let releasedQuantity: String
+        let hold: String
+        let scheduledFor: Date?
+        let canceled: Bool
+        let modifiers: [LineModifier]?
+        let note: String?
+        let blockedReason: String?
+    }
+    struct RecipeRef: Decodable {
+        let name: String?
+        let versionNumber: Int?
+    }
+    struct Component: Decodable {
+        let ingredientName: String?
+        let baseUnit: String?
+        let total: String?
+    }
+    struct Task: Decodable, Identifiable {
+        let id: String
+        let stationId: String
+        let stationLabel: String
+        let state: String
+        let startedAt: Date?
+        let startedBy: String?
+        let readyAt: Date?
+        let readyBy: String?
+    }
+    struct Reservation: Decodable {
+        let ingredient: String
+        let baseUnit: String
+        let initialQuantity: String
+        let remainingQuantity: String
+        let state: String
+    }
+    struct Movement: Decodable, Identifiable {
+        let id: String
+        let ingredientId: String
+        let ingredient: String
+        let baseUnit: String
+        let quantity: String
+        let kind: String
+        let onHandAfter: String
+        let sequence: Int
+        let occurredAt: Date
+        let actor: String?
+    }
+    struct Disposition: Decodable {
+        let classification: String
+        let quantity: String
+        let reason: String?
+        let actor: String?
+    }
+    struct Attempt: Decodable, Identifiable {
+        let id: String
+        let orderLineId: String
+        let portionNo: Int
+        let attemptNumber: Int
+        let current: Bool
+        let state: String
+        let version: Int
+        let quantity: String
+        let itemName: String
+        let modifiers: [LineModifier]?
+        let note: String?
+        let recipe: RecipeRef?
+        let components: [Component]?
+        let coverage: String
+        let consumed: Bool
+        let remakeOfId: String?
+        let remakeReason: String?
+        let disposition: String?
+        let canceledReason: String?
+        let startedAt: Date?
+        let readyAt: Date?
+        let tasks: [Task]
+        let reservations: [Reservation]
+        let movements: [Movement]
+        let dispositionRecord: Disposition?
+    }
+    struct Run: Decodable, Identifiable {
+        let id: String
+        let generation: Int
+        let kind: String
+        let state: String
+        let version: Int
+        let reason: String?
+        let openedAt: Date
+        let openedBy: String?
+        let attempts: [Attempt]
+    }
+    struct Decision: Decodable {
+        let decision: String
+        let disposition: String?
+        let reason: String
+        let actor: String?
+        let status: String
+        let at: Date
+    }
+    struct Change: Decodable, Identifiable {
+        let id: String
+        let kind: String
+        let summary: String
+        let status: String
+        let attemptId: String?
+        let sourceRevisionNo: Int
+        let createdAt: Date
+        let closedAt: Date?
+        let decisions: [Decision]
+    }
+    struct Handoff: Decodable, Identifiable {
+        let id: String
+        let generation: Int
+        let committedAt: Date
+        let actor: String?
+    }
+    struct TimelineEntry: Decodable, Identifiable {
+        let at: Date
+        let kind: String
+        let text: String
+        let actor: String?
+        let refId: String?
+        var id: String { "\(kind)-\(refId ?? "")-\(at.timeIntervalSince1970)-\(text)" }
+    }
+
+    let order: Header
+    let lines: [Line]
+    let runs: [Run]
+    let changes: [Change]
+    let handoffs: [Handoff]
+    let timeline: [TimelineEntry]
+}
+
+struct InventoryList: Decodable {
+    struct Ingredient: Decodable, Identifiable, Hashable {
+        let id: String
+        let name: String
+        let baseUnit: String
+        let dimension: String
+        let onHand: String
+        let reserved: String
+        let available: String
+        let lowStockThreshold: String?
+        let status: String
+        let quarantined: Bool
+        let openCountId: String?
+        let lastMovementAt: Date?
+        let estimated: Bool
+    }
+    struct MissingCoverage: Decodable, Identifiable {
+        let menuItemId: String
+        let name: String
+        let missingRecipe: Bool
+        let unrouted: Bool
+        var id: String { menuItemId }
+    }
+    let ingredients: [Ingredient]
+    let missingCoverage: [MissingCoverage]
+}
+
+struct IngredientDetail: Decodable {
+    struct Ingredient: Decodable {
+        let id: String
+        let name: String
+        let baseUnit: String
+        let dimension: String
+        let lowStockThreshold: String?
+        let active: Bool
+        let onHand: String
+        let reserved: String
+        let available: String
+        let status: String
+        let quarantined: Bool
+        let estimated: Bool
+    }
+    struct Conversion: Decodable, Identifiable {
+        let id: String
+        let fromUnit: String
+        let kind: String
+        let basePerUnit: String
+        let version: Int
+    }
+    struct Reservation: Decodable, Identifiable {
+        let id: String
+        let quantity: String
+        let attemptId: String
+        let orderId: String
+        let orderReference: String
+        let itemName: String?
+        let portionNo: Int
+    }
+    struct Movement: Decodable, Identifiable {
+        let id: String
+        let kind: String
+        let quantity: String
+        let onHandAfter: String
+        let sequence: Int
+        let occurredAt: Date
+        let reason: String?
+        let enteredQuantity: String?
+        let enteredUnit: String?
+        let actor: String?
+        let device: String?
+        let orderId: String?
+        let orderReference: String?
+        let attemptId: String?
+        let attemptNumber: Int?
+        let portionNo: Int?
+        let itemName: String?
+        let correctsMovementId: String?
+        let correctedByMovementId: String?
+    }
+    struct Count: Decodable, Identifiable {
+        let id: String
+        let status: String
+        let cutoffSequence: Int
+        let expectedAtCutoff: String
+        let observedQuantity: String?
+        let timing: String?
+        let adjustment: String?
+        let statusReason: String?
+        let openedBy: String?
+        let finalizedBy: String?
+        let finalizedAt: Date?
+    }
+    struct RecipeUse: Decodable, Identifiable {
+        let id: String
+        let name: String
+    }
+    let ingredient: Ingredient
+    let conversions: [Conversion]
+    let reservations: [Reservation]
+    let movements: [Movement]
+    let nextBeforeSequence: Int?
+    let counts: [Count]
+    let usedByRecipes: [RecipeUse]
+}
+
+struct RecipeList: Decodable {
+    struct Component: Decodable {
+        let ingredientId: String
+        let ingredient: String
+        let baseUnit: String
+        let baseQuantity: String
+        let enteredQuantity: String
+        let enteredUnit: String
+    }
+    struct ModifierRule: Decodable {
+        let externalModifierId: String
+        let effect: String
+        let ingredientId: String?
+        let ingredient: String?
+        let baseUnit: String?
+        let deltaBaseQuantity: String?
+        let modifierName: String?
+    }
+    struct MenuItemRef: Decodable {
+        let menuItemId: String
+        let name: String
+    }
+    struct Recipe: Decodable, Identifiable {
+        let id: String
+        let name: String
+        let currentVersionId: String?
+        let versionNumber: Int?
+        let versions: Int
+        let publishedAt: Date?
+        let publishedBy: String?
+        let components: [Component]
+        let modifierRules: [ModifierRule]
+        let menuItems: [MenuItemRef]
+    }
+    let recipes: [Recipe]
+}
+
+struct RecipeVersions: Decodable {
+    struct Component: Decodable {
+        let ingredient: String
+        let baseUnit: String
+        let baseQuantity: String
+    }
+    struct Version: Decodable, Identifiable {
+        let id: String
+        let versionNumber: Int
+        let current: Bool
+        let publishedAt: Date
+        let publishedBy: String?
+        let components: [Component]
+        let openTickets: Int
+    }
+    let versions: [Version]
+}
+
+struct MenuCatalog: Decodable {
+    struct Item: Decodable, Identifiable {
+        let id: String
+        let externalItemId: String
+        let name: String
+        let variationName: String?
+        let quantityKind: String
+        let recipeId: String?
+        let recipeName: String?
+        let stationIds: [String]
+        let ready: Bool
+    }
+    struct Modifier: Decodable, Identifiable {
+        let id: String
+        let externalModifierId: String
+        let name: String
+        let groupName: String?
+    }
+    let items: [Item]
+    let modifiers: [Modifier]
+    let stations: [StationRef]
+}
+
+struct Team: Decodable {
+    struct Member: Decodable, Identifiable {
+        let membershipId: String
+        let displayName: String
+        let email: String
+        let role: String
+        let hasPin: Bool
+        let permissions: [String]?
+        let stationIds: [String]?
+        let reason: String?
+        let expiresAt: Date?
+        let expired: Bool
+        let isYou: Bool
+        var id: String { membershipId }
+    }
+    struct Invitation: Decodable, Identifiable {
+        let id: String
+        let displayName: String
+        let email: String
+        let role: String
+        let expiresAt: Date
+        let reason: String?
+        let accessEndsAt: Date?
+        let createdBy: String
+    }
+    /// What the signed-in person may grant for each role. Decided by the server.
+    struct RoleOption: Decodable {
+        let role: String
+        let defaults: [String]
+        let allowed: [String]
+    }
+    let members: [Member]
+    let invitations: [Invitation]
+    let roles: [RoleOption]
+    let stations: [StationRef]
+}
+
+struct DeviceList: Decodable {
+    struct Device: Decodable, Identifiable {
+        let id: String
+        let label: String
+        let mode: String
+        let stationIds: [String]
+        let status: String
+        let enrolledAt: Date
+        let enrolledBy: String
+        let lastSeenAt: Date?
+        let revokedAt: Date?
+        let unlockedBy: String?
+    }
+    struct Pending: Decodable, Identifiable {
+        let id: String
+        let label: String
+        let mode: String
+        let expiresAt: Date
+    }
+    let devices: [Device]
+    let pendingEnrollments: [Pending]
+    let stations: [StationRef]
+}
+
+struct IntegrationStatus: Decodable {
+    struct Connection: Decodable {
+        let id: String
+        let provider: String
+        let displayName: String
+        let status: String
+        let externalLocationId: String?
+        let externalLocationName: String?
+        let lastEventAt: Date?
+        let lastAppliedAt: Date?
+        let lastReconciledAt: Date?
+        let lastError: String?
+        let verifiedAt: Date?
+    }
+    struct Capabilities: Decodable {
+        let displayName: String
+        let supportLevel: String
+        let reconciliation: String?
+        let fulfillmentWriteBack: Bool
+        let limitations: [String]
+    }
+    struct Intake: Decodable {
+        let applied: Int
+        let duplicate: Int
+        let stale: Int
+        let failed: Int
+        let pending: Int
+    }
+    struct Event: Decodable, Identifiable {
+        let id: String
+        let providerEventId: String
+        let eventType: String
+        let externalOrderId: String?
+        let state: String
+        let outcome: String?
+        let receivedAt: Date
+    }
+    struct FailedWork: Decodable, Identifiable {
+        let id: String
+        let type: String
+        let state: String
+        let attempts: Int
+        let maxAttempts: Int
+        let lastError: String?
+        let createdAt: Date
+    }
+    let connection: Connection?
+    let capabilities: Capabilities?
+    let intake: Intake?
+    let recentEvents: [Event]
+    let failedWork: [FailedWork]
+}
+
+struct ExceptionList: Decodable {
+    struct Item: Decodable, Identifiable {
+        let id: String
+        let type: String
+        let summary: String
+        let orderId: String?
+        let orderReference: String?
+        let sourceType: String?
+        let sourceId: String?
+        let status: String
+        let resolution: String?
+        let resolutionNote: String?
+        let resolvedBy: String?
+        let resolvedAt: Date?
+        let createdAt: Date
+    }
+    let exceptions: [Item]
+}
+
+struct AuditLog: Decodable {
+    struct Event: Decodable, Identifiable {
+        let id: String
+        let action: String
+        let objectType: String
+        let actor: String
+        let device: String?
+        let reason: String?
+        let at: Date
+    }
+    let events: [Event]
+    let nextBefore: String?
+}
+
+struct DailyReview: Decodable {
+    struct Window: Decodable {
+        let startAt: Date
+        let endAt: Date
+        let timezone: String
+        let cutoff: String
+    }
+    struct Kitchen: Decodable {
+        let orders: Int
+        let canceledOrders: Int
+        let handoffs: Int
+        let replacementRuns: Int
+        let remakes: Int
+        let portionsStarted: Int
+        let averagePrepSeconds: Int?
+    }
+    struct Exceptions: Decodable {
+        let opened: Int
+        let stillOpen: Int
+    }
+    struct Usage: Decodable, Identifiable {
+        let ingredientId: String
+        let name: String
+        let baseUnit: String
+        let consumed: String
+        let received: String
+        let spoiled: String
+        let adjusted: String
+        var id: String { ingredientId }
+    }
+    struct PreparedFood: Decodable {
+        struct Disposition: Decodable {
+            let classification: String
+            let portions: Int
+        }
+        let dispositions: [Disposition]
+        let unclassified: Int
+    }
+    let serviceDay: String
+    let isToday: Bool
+    let window: Window
+    let kitchen: Kitchen
+    let exceptions: Exceptions
+    let usage: [Usage]
+    let preparedFood: PreparedFood
+}
+
+struct RecoveryStatus: Decodable {
+    struct Case: Decodable {
+        let id: String
+        let status: String
+        let oldEpoch: Int
+        let newEpoch: Int
+        let openedAt: Date
+    }
+    struct Order: Decodable, Identifiable {
+        let id: String
+        let displayReference: String
+        let kitchenState: String
+    }
+    struct Balance: Decodable, Identifiable {
+        let ingredientId: String
+        let name: String
+        let baseUnit: String
+        let onHand: String
+        let reserved: String
+        var id: String { ingredientId }
+    }
+    struct Decision: Decodable {
+        let subjectType: String
+        let subjectId: String
+        let decision: String
+        let note: String
+        let actor: String?
+        let at: Date
+    }
+    let recoveryCase: Case?
+    let orders: [Order]
+    let balances: [Balance]
+    let decisions: [Decision]?
+
+    enum CodingKeys: String, CodingKey {
+        case recoveryCase = "case"
+        case orders
+        case balances
+        case decisions
+    }
+}
+
+// MARK: - Stream
+
+struct StreamPayload: Decodable {
+    let cursor: String?
+    let previousCursor: String?
+    let orderId: String?
+    let reason: String?
+    let authority: AuthorityRef?
+    let epoch: Int?
+}
+
+/// A position in a location's event stream: "<location>:<epoch>:<sequence>".
+struct StreamCursor: Equatable {
+    let locationId: String
+    let epoch: Int
+    let sequence: Int
+
+    init?(_ text: String) {
+        let parts = text.split(separator: ":")
+        guard parts.count == 3, let epoch = Int(parts[1]), let sequence = Int(parts[2]) else { return nil }
+        locationId = String(parts[0])
+        self.epoch = epoch
+        self.sequence = sequence
+    }
+}

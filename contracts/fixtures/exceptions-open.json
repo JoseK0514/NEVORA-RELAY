@@ -1,0 +1,36 @@
+{
+  "exceptions": [
+    {
+      "id": "00000000-0000-4000-8000-000000000057",
+      "type": "UNROUTED_ITEM",
+      "summary": "Chef special on order 0043 is not mapped to a station, so no ticket was created. Map it, then reprocess the order.",
+      "orderId": "00000000-0000-4000-8000-000000000044",
+      "orderReference": "0043",
+      "sourceType": "order_line",
+      "sourceId": "00000000-0000-4000-8000-000000000051",
+      "assignedRole": "expediter",
+      "status": "open",
+      "resolution": null,
+      "resolutionNote": null,
+      "resolvedBy": null,
+      "resolvedAt": null,
+      "createdAt": "2026-01-15T17:30:00.000Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000058",
+      "type": "UNMAPPED_MODIFIER",
+      "summary": "Burger has a modifier with no recipe rule. Kitchen work continues; its stock estimate is incomplete.",
+      "orderId": "00000000-0000-4000-8000-000000000018",
+      "orderReference": "0042",
+      "sourceType": "order_line",
+      "sourceId": "00000000-0000-4000-8000-000000000019",
+      "assignedRole": "manager",
+      "status": "open",
+      "resolution": null,
+      "resolutionNote": null,
+      "resolvedBy": null,
+      "resolvedAt": null,
+      "createdAt": "2026-01-15T17:30:00.000Z"
+    }
+  ]
+}

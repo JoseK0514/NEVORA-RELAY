@@ -1,0 +1,19 @@
+{
+  "commandId": "00000000-0000-4000-8000-000000000002",
+  "type": "access.invite",
+  "status": "APPLIED",
+  "replayed": false,
+  "authority": {
+    "mode": "central",
+    "epoch": 1
+  },
+  "committedAt": "2026-01-15T17:30:00.000Z",
+  "eventCursor": "00000000-0000-4000-8000-000000000003:1:13",
+  "result": {
+    "invitationId": "00000000-0000-4000-8000-000000000004",
+    "expiresAt": "2026-01-15T17:30:00.000Z",
+    "shownOnce": {
+      "code": "GW8C-ZNLC-HPWL"
+    }
+  }
+}

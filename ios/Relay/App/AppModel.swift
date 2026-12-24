@@ -1,0 +1,361 @@
+import Foundation
+import SwiftUI
+
+/// The location a person is working in, with exactly the access the server granted them there.
+struct Workspace: Equatable {
+    let businessId: String
+    let businessName: String
+    let role: String
+    let location: SessionOverview.Location
+    let deviceMode: String?
+    let deviceLabel: String?
+    let userName: String
+
+    var locationId: String { location.id }
+    var timeZone: TimeZone { TimeZone(identifier: location.timezone) ?? .current }
+    func can(_ permission: String) -> Bool { location.permissions.contains(permission) }
+    func canAny(_ permissions: [String]) -> Bool { permissions.contains(where: can) }
+    var isSharedDevice: Bool { deviceMode != nil }
+}
+
+/// Session, device pairing and routing between the app's top-level states.
+@MainActor
+final class AppModel: ObservableObject {
+    enum Phase: Equatable {
+        case launching
+        /// A release build with no approved server environment.
+        case notConfigured
+        case unreachable
+        case signedOut
+        /// This device is paired with a restaurant and waiting for a staff PIN.
+        case deviceLocked
+        case ready
+    }
+
+    @Published private(set) var phase: Phase = .launching
+    @Published private(set) var session: SessionOverview?
+    @Published private(set) var deviceContext: DeviceContext?
+    @Published private(set) var meta: ServerMeta?
+    @Published private(set) var live: LiveStore?
+    @Published private(set) var selectedLocationId: String?
+    /// Shown on the sign-in or unlock screen after access ends (revoked, locked, signed out elsewhere).
+    @Published var notice: String?
+
+    let api: APIClient?
+
+    private static let sessionKey = "session-token"
+    private static let deviceKey = "device-token"
+
+    init(api: APIClient? = AppConfig.apiBaseURL.map { APIClient(baseURL: $0) }) {
+        self.api = api
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["RELAY_UI_RESET"] == "1" {
+            Keychain.set(nil, for: Self.sessionKey)
+            Keychain.set(nil, for: Self.deviceKey)
+            UserDefaults.standard.removeObject(forKey: "selectedLocationId")
+        }
+        #endif
+    }
+
+    var environmentLabel: String? { session?.environment.label ?? meta?.environment.label }
+    var isPaired: Bool { api?.deviceToken != nil }
+
+    var workspace: Workspace? {
+        guard let session else { return nil }
+        for business in session.businesses {
+            for location in business.locations where location.id == selectedLocationId {
+                return Workspace(businessId: business.id, businessName: business.name, role: business.role, location: location,
+                                 deviceMode: session.device?.mode, deviceLabel: session.device?.label, userName: session.user.displayName)
+            }
+        }
+        return nil
+    }
+
+    // MARK: Launch
+
+    func start() async {
+        guard let api else {
+            phase = .notConfigured
+            return
+        }
+        api.sessionToken = Keychain.get(Self.sessionKey)
+        api.deviceToken = Keychain.get(Self.deviceKey)
+        selectedLocationId = UserDefaults.standard.string(forKey: "selectedLocationId")
+        phase = .launching
+        do {
+            meta = try await api.get("/meta", credential: .none)
+        } catch {
+            phase = .unreachable
+            return
+        }
+        if api.sessionToken != nil {
+            do {
+                try await loadSession()
+                return
+            } catch let error as APIError where error.isSessionEnded || error.isLocked {
+                setSessionToken(nil)
+            } catch {
+                phase = .unreachable
+                return
+            }
+        }
+        await showSignedOutOrLocked()
+    }
+
+    private func showSignedOutOrLocked() async {
+        guard let api else { return }
+        session = nil
+        if api.deviceToken != nil {
+            do {
+                deviceContext = try await api.get("/auth/device", credential: .device)
+                phase = .deviceLocked
+                return
+            } catch let error as APIError where error.status == 401 || error.status == 404 {
+                // The pairing was revoked by a manager.
+                setDeviceToken(nil)
+                deviceContext = nil
+                notice = String(localized: "This device is no longer paired with the restaurant. Ask a manager for a new pairing code.")
+            } catch {
+                phase = .unreachable
+                return
+            }
+        }
+        phase = .signedOut
+    }
+
+    private func loadSession() async throws {
+        guard let api else { throw APIError.notConfigured }
+        let overview: SessionOverview = try await api.get("/session")
+        session = overview
+        let locations = overview.businesses.flatMap(\.locations)
+        if let pinned = overview.device?.locationId, locations.contains(where: { $0.id == pinned }) {
+            select(locationId: pinned)
+        } else if let current = selectedLocationId, locations.contains(where: { $0.id == current }) {
+            select(locationId: current)
+        } else if let first = locations.first {
+            select(locationId: first.id)
+        } else {
+            select(locationId: nil)
+        }
+        notice = nil
+        phase = .ready
+    }
+
+    /// Re-reads access after something changed it (a new restaurant, an updated grant).
+    func reloadSession() async {
+        do {
+            try await loadSession()
+        } catch let error as APIError where error.isSessionEnded || error.isLocked {
+            accessLost(error)
+        } catch {
+            // Keep the current session on a transient failure.
+        }
+    }
+
+    func select(locationId: String?) {
+        if locationId != selectedLocationId || live == nil || live?.locationId != locationId {
+            // Nothing from one location or business is carried into another.
+            live?.clear()
+            live = nil
+            selectedLocationId = locationId
+            UserDefaults.standard.set(locationId, forKey: "selectedLocationId")
+            if let locationId, let api {
+                let store = LiveStore(api: api, locationId: locationId) { [weak self] error in self?.accessLost(error) }
+                live = store
+                store.start()
+            }
+        }
+    }
+
+    // MARK: Signing in and out
+
+    func signIn(email: String, password: String) async throws {
+        guard let api else { throw APIError.notConfigured }
+        let token: TokenResponse = try await api.post("/auth/signin", body: ["email": .string(email), "password": .string(password)], credential: .none)
+        setSessionToken(token.token)
+        try await loadSession()
+    }
+
+    func signUp(name: String, email: String, password: String) async throws {
+        guard let api else { throw APIError.notConfigured }
+        let token: TokenResponse = try await api.post("/auth/signup", body: ["displayName": .string(name), "email": .string(email), "password": .string(password)], credential: .none)
+        setSessionToken(token.token)
+        try await loadSession()
+    }
+
+    /// Accepts an invitation. Kitchen staff get no session here: they unlock a paired device with their PIN.
+    func redeemInvitation(code: String, password: String, pin: String?) async throws -> RedeemResponse {
+        guard let api else { throw APIError.notConfigured }
+        var body: [String: JSONValue] = ["code": .string(code), "password": .string(password)]
+        if let pin, !pin.isEmpty { body["pin"] = .string(pin) }
+        let response: RedeemResponse = try await api.post("/auth/invitations/redeem", body: .object(body), credential: .none)
+        if let token = response.token {
+            setSessionToken(token)
+            try await loadSession()
+        }
+        return response
+    }
+
+    func createRestaurant(businessName: String, locationName: String, timezone: String, cutoff: String) async throws {
+        guard let api else { throw APIError.notConfigured }
+        let created: CreatedBusiness = try await api.post("/businesses", body: [
+            "businessName": .string(businessName), "locationName": .string(locationName), "timezone": .string(timezone), "serviceDayCutoff": .string(cutoff),
+        ])
+        selectedLocationId = created.locationId
+        try await loadSession()
+    }
+
+    func pairDevice(code: String) async throws {
+        guard let api else { throw APIError.notConfigured }
+        let response: EnrollResponse = try await api.post("/auth/devices/enroll", body: ["code": .string(code)], credential: .none)
+        // A paired device belongs to the restaurant: any personal sign-in on it ends.
+        if api.sessionToken != nil { await endSessionOnServer() }
+        setSessionToken(nil)
+        setDeviceToken(response.deviceToken)
+        notice = nil
+        await showSignedOutOrLocked()
+    }
+
+    func unlock(membershipId: String, pin: String) async throws {
+        guard let api else { throw APIError.notConfigured }
+        let token: TokenResponse = try await api.post("/auth/device/unlock", body: ["membershipId": .string(membershipId), "pin": .string(pin)], credential: .device)
+        setSessionToken(token.token)
+        try await loadSession()
+    }
+
+    /// Locks a shared device so the next person must enter their own PIN.
+    func lock() async {
+        guard let api else { return }
+        let _: JSONValue? = try? await api.post("/auth/lock")
+        leaveSession(message: nil)
+    }
+
+    func signOut() async {
+        await endSessionOnServer()
+        leaveSession(message: nil)
+    }
+
+    /// Removes the pairing from this device. A manager can also revoke it from the Devices screen.
+    func forgetDevice() async {
+        await endSessionOnServer()
+        setDeviceToken(nil)
+        deviceContext = nil
+        leaveSession(message: nil)
+    }
+
+    private func endSessionOnServer() async {
+        guard let api, api.sessionToken != nil else { return }
+        let _: JSONValue? = try? await api.post("/auth/signout")
+    }
+
+    /// Called from anywhere a request reports that this session ended or was locked.
+    func accessLost(_ error: APIError) {
+        guard phase == .ready else { return }
+        let message: String
+        if error.isLocked {
+            message = String(localized: "This device was locked. Enter your PIN to continue.")
+        } else if isPaired {
+            message = String(localized: "Your session on this device ended. Enter your PIN to continue.")
+        } else {
+            message = String(localized: "Your access ended. Sign in again to continue.")
+        }
+        leaveSession(message: message)
+    }
+
+    private func leaveSession(message: String?) {
+        // Drop everything scoped to the person and place before showing anything else.
+        live?.clear()
+        live = nil
+        session = nil
+        selectedLocationId = nil
+        UserDefaults.standard.removeObject(forKey: "selectedLocationId")
+        setSessionToken(nil)
+        notice = message
+        phase = .launching
+        Task { await showSignedOutOrLocked() }
+    }
+
+    private func setSessionToken(_ token: String?) {
+        api?.sessionToken = token
+        Keychain.set(token, for: Self.sessionKey)
+    }
+
+    private func setDeviceToken(_ token: String?) {
+        api?.deviceToken = token
+        Keychain.set(token, for: Self.deviceKey)
+    }
+
+    // MARK: Foreground and background
+
+    func enteredBackground() {
+        live?.stop()
+    }
+
+    func becameActive() async {
+        guard phase == .ready else {
+            if phase == .unreachable { await start() }
+            return
+        }
+        // Access may have changed while the app was away.
+        await reloadSession()
+        live?.start()
+        await live?.refresh()
+    }
+
+    // MARK: Requests scoped to the current location
+
+    func get<T: Decodable>(_ path: String, query: [String: String?] = [:]) async throws -> T {
+        guard let api, let locationId = selectedLocationId else { throw APIError.notConfigured }
+        do {
+            return try await api.get("/locations/\(locationId)\(path)", query: query)
+        } catch let error as APIError where error.isSessionEnded || error.isLocked {
+            accessLost(error)
+            throw error
+        }
+    }
+
+    func post<T: Decodable>(_ path: String, body: JSONValue = .object([:])) async throws -> T {
+        guard let api, let locationId = selectedLocationId else { throw APIError.notConfigured }
+        do {
+            return try await api.post("/locations/\(locationId)\(path)", body: body)
+        } catch let error as APIError where error.isSessionEnded || error.isLocked {
+            accessLost(error)
+            throw error
+        }
+    }
+
+    func download(_ path: String, query: [String: String?] = [:]) async throws -> URL {
+        guard let api, let locationId = selectedLocationId else { throw APIError.notConfigured }
+        let file = try await api.download("/locations/\(locationId)\(path)", query: query)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(file.filename)
+        try file.data.write(to: url, options: [.atomic, .completeFileProtection])
+        return url
+    }
+
+    /// Sends one command. The same command ID is reused for every retry, so a lost response can
+    /// never apply the action twice: the server returns the original outcome.
+    @discardableResult
+    func command(_ type: String, _ payload: JSONValue) async throws -> CommandReceipt {
+        guard let api, let locationId = selectedLocationId else { throw APIError.notConfigured }
+        let commandId = UUID().uuidString.lowercased()
+        let body: JSONValue = ["commandId": .string(commandId), "type": .string(type), "payload": payload]
+        var attempt = 0
+        while true {
+            do {
+                let receipt: CommandReceipt = try await api.post("/locations/\(locationId)/commands", body: body)
+                return receipt
+            } catch APIError.unreachable {
+                attempt += 1
+                // The answer was lost, or the request never arrived. Ask what happened before sending again.
+                if let known: CommandReceipt = try? await api.get("/locations/\(locationId)/commands/\(commandId)") {
+                    return known
+                }
+                if attempt >= 3 { throw APIError.unreachable }
+                try await Task.sleep(for: .seconds(Double(attempt)))
+            } catch let error as APIError where error.isSessionEnded || error.isLocked {
+                accessLost(error)
+                throw error
+            }
+        }
+    }
+}

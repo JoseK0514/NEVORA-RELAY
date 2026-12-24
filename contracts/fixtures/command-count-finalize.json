@@ -1,0 +1,22 @@
+{
+  "commandId": "00000000-0000-4000-8000-000000000033",
+  "type": "inventory.finalizeCount",
+  "status": "APPLIED",
+  "replayed": false,
+  "authority": {
+    "mode": "central",
+    "epoch": 1
+  },
+  "committedAt": "2026-01-15T17:30:00.000Z",
+  "eventCursor": "00000000-0000-4000-8000-000000000003:1:53",
+  "result": {
+    "countId": "00000000-0000-4000-8000-000000000034",
+    "status": "finalized",
+    "adjustment": "-1.000000",
+    "movementId": "00000000-0000-4000-8000-000000000035",
+    "ingredientId": "00000000-0000-4000-8000-000000000036",
+    "onHand": "15.000000",
+    "reserved": "2.000000",
+    "available": "13.000000"
+  }
+}

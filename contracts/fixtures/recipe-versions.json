@@ -1,0 +1,48 @@
+{
+  "recipe": {
+    "id": "00000000-0000-4000-8000-000000000060",
+    "name": "Burger"
+  },
+  "versions": [
+    {
+      "id": "00000000-0000-4000-8000-000000000061",
+      "versionNumber": 2,
+      "current": true,
+      "publishedAt": "2026-01-15T17:30:00.000Z",
+      "publishedBy": "Olivia Owner",
+      "components": [
+        {
+          "ingredient": "Burger buns",
+          "baseUnit": "each",
+          "baseQuantity": "1.000000"
+        },
+        {
+          "ingredient": "Ground beef",
+          "baseUnit": "kg",
+          "baseQuantity": "0.150000"
+        }
+      ],
+      "openTickets": 3
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000087",
+      "versionNumber": 1,
+      "current": false,
+      "publishedAt": "2026-01-15T17:30:00.000Z",
+      "publishedBy": "Olivia Owner",
+      "components": [
+        {
+          "ingredient": "Burger buns",
+          "baseUnit": "each",
+          "baseQuantity": "1.000000"
+        },
+        {
+          "ingredient": "Ground beef",
+          "baseUnit": "kg",
+          "baseQuantity": "0.150000"
+        }
+      ],
+      "openTickets": 0
+    }
+  ]
+}

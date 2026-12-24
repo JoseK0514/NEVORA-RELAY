@@ -1,0 +1,99 @@
+{
+  "connection": {
+    "id": "00000000-0000-4000-8000-000000000059",
+    "provider": "simulated",
+    "displayName": "Simulated POS",
+    "status": "verified",
+    "externalMerchantId": "m_example",
+    "externalLocationId": "m_012cb66fd6_main",
+    "externalLocationName": "Main dining room",
+    "lastEventAt": "2026-01-15T17:30:00.000Z",
+    "lastAppliedAt": "2026-01-15T17:30:00.000Z",
+    "lastReconciledAt": null,
+    "lastError": null,
+    "verifiedAt": "2026-01-15T17:30:00.000Z",
+    "createdAt": "2026-01-15T17:30:00.000Z"
+  },
+  "capabilities": {
+    "provider": "simulated",
+    "displayName": "Simulated POS",
+    "interfaceVersion": 1,
+    "supportLevel": "simulated",
+    "releaseSemantics": "explicit_released_quantity",
+    "revisionMode": "monotonic",
+    "stableLineIdentity": true,
+    "modifiers": true,
+    "holdAndSchedule": true,
+    "reconciliation": "cursor",
+    "webhookVerification": "hmac_sha256_raw_body",
+    "menuImport": true,
+    "fulfillmentWriteBack": false,
+    "availabilityWriteBack": false,
+    "localFeed": false,
+    "limitations": [
+      "Synthetic provider for development and verification only.",
+      "Proves RELAY intake, kitchen and stock behavior; says nothing about a real POS.",
+      "No payments, taxes, discounts, customer data or write-back."
+    ]
+  },
+  "intake": {
+    "applied": 5,
+    "duplicate": 0,
+    "stale": 0,
+    "failed": 0,
+    "pending": 0
+  },
+  "recentEvents": [
+    {
+      "id": "00000000-0000-4000-8000-000000000093",
+      "providerEventId": "evt_000005",
+      "eventType": "order.created",
+      "externalOrderId": "ord_000003",
+      "state": "applied",
+      "outcome": "APPLIED",
+      "receivedAt": "2026-01-15T17:30:00.000Z",
+      "processedAt": "2026-01-15T17:30:00.000Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000094",
+      "providerEventId": "evt_000004",
+      "eventType": "order.created",
+      "externalOrderId": "ord_000002",
+      "state": "applied",
+      "outcome": "APPLIED",
+      "receivedAt": "2026-01-15T17:30:00.000Z",
+      "processedAt": "2026-01-15T17:30:00.000Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000095",
+      "providerEventId": "evt_000003",
+      "eventType": "order.updated",
+      "externalOrderId": "ord_000001",
+      "state": "applied",
+      "outcome": "APPLIED",
+      "receivedAt": "2026-01-15T17:30:00.000Z",
+      "processedAt": "2026-01-15T17:30:00.000Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000096",
+      "providerEventId": "evt_000002",
+      "eventType": "order.updated",
+      "externalOrderId": "ord_000001",
+      "state": "applied",
+      "outcome": "APPLIED",
+      "receivedAt": "2026-01-15T17:30:00.000Z",
+      "processedAt": "2026-01-15T17:30:00.000Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000097",
+      "providerEventId": "evt_000001",
+      "eventType": "order.created",
+      "externalOrderId": "ord_000001",
+      "state": "applied",
+      "outcome": "APPLIED",
+      "receivedAt": "2026-01-15T17:30:00.000Z",
+      "processedAt": "2026-01-15T17:30:00.000Z"
+    }
+  ],
+  "failedWork": []
+}

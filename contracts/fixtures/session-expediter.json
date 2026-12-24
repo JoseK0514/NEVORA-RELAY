@@ -1,0 +1,50 @@
+{
+  "user": {
+    "id": "00000000-0000-4000-8000-000000000015",
+    "displayName": "Eli Expediter",
+    "email": null
+  },
+  "sessionKind": "pin",
+  "expiresAt": "2026-01-15T17:30:00.000Z",
+  "device": {
+    "id": "00000000-0000-4000-8000-000000000016",
+    "label": "Pass tablet",
+    "mode": "expediter",
+    "locationId": "00000000-0000-4000-8000-000000000003",
+    "stationIds": []
+  },
+  "businesses": [
+    {
+      "id": "00000000-0000-4000-8000-000000000008",
+      "name": "Contract Kitchen",
+      "synthetic": true,
+      "role": "expediter",
+      "membershipId": "00000000-0000-4000-8000-000000000010",
+      "locations": [
+        {
+          "id": "00000000-0000-4000-8000-000000000003",
+          "name": "Main",
+          "timezone": "America/New_York",
+          "serviceDayCutoff": "04:00",
+          "authorityEpoch": 1,
+          "status": "active",
+          "permissions": [
+            "expedite.view",
+            "kitchen.handoff",
+            "kitchen.view",
+            "orders.view"
+          ],
+          "stationIds": null
+        }
+      ]
+    }
+  ],
+  "environment": {
+    "name": "test",
+    "label": "Verification · synthetic data",
+    "synthetic": true,
+    "simulatedPos": true
+  },
+  "idleLockSeconds": 900,
+  "serverTime": "2026-01-15T17:30:00.000Z"
+}

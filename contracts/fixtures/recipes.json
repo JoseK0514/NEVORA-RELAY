@@ -1,0 +1,48 @@
+{
+  "recipes": [
+    {
+      "id": "00000000-0000-4000-8000-000000000060",
+      "name": "Burger",
+      "currentVersionId": "00000000-0000-4000-8000-000000000061",
+      "versionNumber": 2,
+      "versions": 2,
+      "publishedAt": "2026-01-15T17:30:00.000Z",
+      "publishedBy": "Olivia Owner",
+      "components": [
+        {
+          "ingredientId": "00000000-0000-4000-8000-000000000036",
+          "ingredient": "Burger buns",
+          "baseUnit": "each",
+          "baseQuantity": "1.000000",
+          "enteredQuantity": "1.000000",
+          "enteredUnit": "each"
+        },
+        {
+          "ingredientId": "00000000-0000-4000-8000-000000000032",
+          "ingredient": "Ground beef",
+          "baseUnit": "kg",
+          "baseQuantity": "0.150000",
+          "enteredQuantity": "0.150000",
+          "enteredUnit": "kg"
+        }
+      ],
+      "modifierRules": [
+        {
+          "externalModifierId": "mod_well_done",
+          "effect": "none",
+          "ingredientId": null,
+          "ingredient": null,
+          "baseUnit": null,
+          "deltaBaseQuantity": null,
+          "modifierName": "Well done"
+        }
+      ],
+      "menuItems": [
+        {
+          "menuItemId": "00000000-0000-4000-8000-000000000086",
+          "name": "Burger"
+        }
+      ]
+    }
+  ]
+}

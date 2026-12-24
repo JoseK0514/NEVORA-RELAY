@@ -1,0 +1,175 @@
+{
+  "members": [
+    {
+      "membershipId": "00000000-0000-4000-8000-000000000013",
+      "displayName": "Olivia Owner",
+      "email": "owner1.b22e9f@example.test",
+      "role": "owner",
+      "hasPin": false,
+      "permissions": null,
+      "stationIds": null,
+      "reason": null,
+      "expiresAt": null,
+      "expired": false,
+      "isYou": true
+    },
+    {
+      "membershipId": "00000000-0000-4000-8000-000000000010",
+      "displayName": "Eli Expediter",
+      "email": "eli.expediter@example.test",
+      "role": "expediter",
+      "hasPin": true,
+      "permissions": [
+        "expedite.view",
+        "kitchen.view",
+        "orders.view",
+        "kitchen.handoff"
+      ],
+      "stationIds": null,
+      "reason": null,
+      "expiresAt": null,
+      "expired": false,
+      "isYou": false
+    },
+    {
+      "membershipId": "00000000-0000-4000-8000-000000000011",
+      "displayName": "Gary Grill",
+      "email": "gary.grill@example.test",
+      "role": "kitchen",
+      "hasPin": true,
+      "permissions": [
+        "kitchen.work"
+      ],
+      "stationIds": [
+        "00000000-0000-4000-8000-000000000009"
+      ],
+      "reason": null,
+      "expiresAt": null,
+      "expired": false,
+      "isYou": false
+    }
+  ],
+  "invitations": [
+    {
+      "id": "00000000-0000-4000-8000-000000000004",
+      "displayName": "Pat Pending",
+      "email": "pat.pending@example.test",
+      "role": "manager",
+      "permissions": [
+        "devices.manage",
+        "config.manage",
+        "recipes.manage",
+        "inventory.view",
+        "inventory.manage",
+        "inventory.correct",
+        "kitchen.view",
+        "kitchen.work",
+        "expedite.view",
+        "kitchen.handoff",
+        "kitchen.resolve",
+        "kitchen.remake",
+        "orders.view",
+        "exceptions.manage",
+        "audit.view",
+        "export.run",
+        "diagnostics.view"
+      ],
+      "stationIds": null,
+      "expiresAt": "2026-01-15T17:30:00.000Z",
+      "reason": null,
+      "accessEndsAt": null,
+      "createdBy": "Olivia Owner",
+      "createdAt": "2026-01-15T17:30:00.000Z"
+    }
+  ],
+  "roles": [
+    {
+      "role": "manager",
+      "defaults": [
+        "devices.manage",
+        "config.manage",
+        "recipes.manage",
+        "inventory.view",
+        "inventory.manage",
+        "inventory.correct",
+        "kitchen.view",
+        "kitchen.work",
+        "expedite.view",
+        "kitchen.handoff",
+        "kitchen.resolve",
+        "kitchen.remake",
+        "orders.view",
+        "exceptions.manage",
+        "audit.view",
+        "export.run",
+        "diagnostics.view"
+      ],
+      "allowed": [
+        "devices.manage",
+        "config.manage",
+        "recipes.manage",
+        "inventory.view",
+        "inventory.manage",
+        "inventory.correct",
+        "kitchen.view",
+        "kitchen.work",
+        "expedite.view",
+        "kitchen.handoff",
+        "kitchen.resolve",
+        "kitchen.remake",
+        "orders.view",
+        "exceptions.manage",
+        "audit.view",
+        "export.run",
+        "diagnostics.view",
+        "team.manage",
+        "pos.manage"
+      ]
+    },
+    {
+      "role": "kitchen",
+      "defaults": [
+        "kitchen.work"
+      ],
+      "allowed": [
+        "kitchen.work",
+        "kitchen.view"
+      ]
+    },
+    {
+      "role": "expediter",
+      "defaults": [
+        "expedite.view",
+        "kitchen.view",
+        "orders.view",
+        "kitchen.handoff"
+      ],
+      "allowed": [
+        "expedite.view",
+        "kitchen.view",
+        "orders.view",
+        "kitchen.handoff",
+        "kitchen.resolve",
+        "kitchen.remake",
+        "kitchen.work"
+      ]
+    },
+    {
+      "role": "support",
+      "defaults": [],
+      "allowed": [
+        "diagnostics.view"
+      ]
+    }
+  ],
+  "stations": [
+    {
+      "id": "00000000-0000-4000-8000-000000000009",
+      "label": "Grill"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000017",
+      "label": "Assembly"
+    }
+  ]
+}

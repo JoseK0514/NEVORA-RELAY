@@ -1,0 +1,76 @@
+name: iOS
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [development]
+    paths:
+      - "ios/**"
+      - "contracts/**"
+      - ".github/workflows/ios.yml"
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and unit tests
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: xcodebuild -version && swift --version
+      - name: Core contract tests (Swift package)
+        working-directory: ios/CoreCheck
+        run: swift test 2>&1 | tail -40
+      - name: Build app and tests for the simulator
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing \
+            -project Relay.xcodeproj -scheme Relay -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | xcbeautify --renderer github-actions --quiet
+      - name: Release configuration compiles without development code
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project Relay.xcodeproj -scheme Relay -configuration Release \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/DerivedDataRelease \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee release.log | xcbeautify --renderer github-actions --quiet
+          # Development-only screens and fixtures must not be present in a release binary.
+          app=build/DerivedDataRelease/Build/Products/Release-iphonesimulator/Relay.app
+          if strings "$app/Relay" | grep -q "Simulated POS · synthetic tickets only"; then
+            echo "::error::Development control panel text found in the release binary"; exit 1
+          fi
+          if /usr/libexec/PlistBuddy -c "Print :NSAppTransportSecurity" "$app/Info.plist" 2>/dev/null; then
+            echo "::error::Release build carries a transport security exception"; exit 1
+          fi
+      - name: Unit tests on a simulator
+        working-directory: ios
+        run: |
+          set -o pipefail
+          udid=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; c=[x for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')]; print(c[0]['udid'])")
+          xcodebuild test-without-building \
+            -project Relay.xcodeproj -scheme Relay \
+            -destination "platform=iOS Simulator,id=$udid" \
+            -derivedDataPath build/DerivedData \
+            -only-testing:RelayTests \
+            -resultBundlePath build/unit.xcresult \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee unit.log | xcbeautify --renderer github-actions --quiet
+      - name: Keep logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-build-logs
+          path: |
+            ios/*.log
+          retention-days: 14

@@ -1,0 +1,305 @@
+{
+  "cursor": "00000000-0000-4000-8000-000000000003:1:54",
+  "authority": {
+    "mode": "central",
+    "epoch": 1,
+    "status": "active"
+  },
+  "serverTime": "2026-01-15T17:30:00.000Z",
+  "wholeKitchen": false,
+  "stations": [
+    {
+      "id": "00000000-0000-4000-8000-000000000009",
+      "label": "Grill",
+      "sortOrder": 1
+    }
+  ],
+  "orders": [
+    {
+      "id": "00000000-0000-4000-8000-000000000018",
+      "displayReference": "0042",
+      "serviceType": "dine_in",
+      "tableRef": "12",
+      "pickupRef": null,
+      "version": 4,
+      "kitchenState": "active",
+      "commercialState": "open",
+      "placedAt": "2026-01-15T17:30:00.000Z",
+      "firstReleasedAt": "2026-01-15T17:30:00.000Z",
+      "revisionNo": 3,
+      "run": {
+        "id": "00000000-0000-4000-8000-000000000021",
+        "generation": 1,
+        "kind": "original",
+        "state": "active",
+        "version": 3,
+        "reason": null
+      },
+      "readiness": "blocked",
+      "blockedReasons": [],
+      "changes": [
+        {
+          "id": "00000000-0000-4000-8000-000000000037",
+          "kind": "modifier_changed",
+          "summary": "Burger changed after cooking started: now Gluten-free bun · “No onions”. Review before handoff.",
+          "attemptId": "00000000-0000-4000-8000-000000000022",
+          "orderLineId": "00000000-0000-4000-8000-000000000019",
+          "sourceRevisionNo": 3,
+          "createdAt": "2026-01-15T17:30:00.000Z",
+          "allowedDecisions": [
+            "retain",
+            "replace"
+          ]
+        }
+      ],
+      "portions": [
+        {
+          "attemptId": "00000000-0000-4000-8000-000000000022",
+          "workUnitId": "00000000-0000-4000-8000-000000000038",
+          "orderLineId": "00000000-0000-4000-8000-000000000019",
+          "portionNo": 1,
+          "attemptNumber": 1,
+          "version": 2,
+          "state": "preparing",
+          "quantity": "1",
+          "itemName": "Burger",
+          "variationName": null,
+          "modifiers": [
+            {
+              "name": "Well done",
+              "quantity": "1"
+            }
+          ],
+          "note": "No onions",
+          "coverage": "complete",
+          "isRemake": false,
+          "remakeReason": null,
+          "hasOpenChange": true,
+          "startedAt": "2026-01-15T17:30:00.000Z",
+          "readyAt": null,
+          "tasks": [
+            {
+              "id": "00000000-0000-4000-8000-000000000039",
+              "stationId": "00000000-0000-4000-8000-000000000017",
+              "stationLabel": "Assembly",
+              "state": "queued",
+              "startedAt": null,
+              "readyAt": null,
+              "startedBy": null,
+              "mine": false
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000023",
+              "stationId": "00000000-0000-4000-8000-000000000009",
+              "stationLabel": "Grill",
+              "state": "preparing",
+              "startedAt": "2026-01-15T17:30:00.000Z",
+              "readyAt": null,
+              "startedBy": "Gary Grill",
+              "mine": true
+            }
+          ]
+        },
+        {
+          "attemptId": "00000000-0000-4000-8000-000000000040",
+          "workUnitId": "00000000-0000-4000-8000-000000000041",
+          "orderLineId": "00000000-0000-4000-8000-000000000019",
+          "portionNo": 2,
+          "attemptNumber": 1,
+          "version": 2,
+          "state": "queued",
+          "quantity": "1",
+          "itemName": "Burger",
+          "variationName": null,
+          "modifiers": [
+            {
+              "name": "Gluten-free bun",
+              "quantity": "1"
+            }
+          ],
+          "note": "No onions",
+          "coverage": "unmapped_modifier",
+          "isRemake": false,
+          "remakeReason": null,
+          "hasOpenChange": false,
+          "startedAt": null,
+          "readyAt": null,
+          "tasks": [
+            {
+              "id": "00000000-0000-4000-8000-000000000042",
+              "stationId": "00000000-0000-4000-8000-000000000017",
+              "stationLabel": "Assembly",
+              "state": "queued",
+              "startedAt": null,
+              "readyAt": null,
+              "startedBy": null,
+              "mine": false
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000043",
+              "stationId": "00000000-0000-4000-8000-000000000009",
+              "stationLabel": "Grill",
+              "state": "queued",
+              "startedAt": null,
+              "readyAt": null,
+              "startedBy": null,
+              "mine": true
+            }
+          ]
+        }
+      ],
+      "heldLines": [],
+      "blockedLines": [],
+      "handoffs": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000044",
+      "displayReference": "0043",
+      "serviceType": "takeout",
+      "tableRef": null,
+      "pickupRef": "Sam",
+      "version": 2,
+      "kitchenState": "active",
+      "commercialState": "open",
+      "placedAt": "2026-01-15T17:30:00.000Z",
+      "firstReleasedAt": "2026-01-15T17:30:00.000Z",
+      "revisionNo": 1,
+      "run": {
+        "id": "00000000-0000-4000-8000-000000000045",
+        "generation": 1,
+        "kind": "original",
+        "state": "active",
+        "version": 2,
+        "reason": null
+      },
+      "readiness": "blocked",
+      "blockedReasons": [],
+      "changes": [],
+      "portions": [
+        {
+          "attemptId": "00000000-0000-4000-8000-000000000046",
+          "workUnitId": "00000000-0000-4000-8000-000000000047",
+          "orderLineId": "00000000-0000-4000-8000-000000000048",
+          "portionNo": 1,
+          "attemptNumber": 1,
+          "version": 1,
+          "state": "queued",
+          "quantity": "1",
+          "itemName": "Burger",
+          "variationName": null,
+          "modifiers": [],
+          "note": null,
+          "coverage": "complete",
+          "isRemake": false,
+          "remakeReason": null,
+          "hasOpenChange": false,
+          "startedAt": null,
+          "readyAt": null,
+          "tasks": [
+            {
+              "id": "00000000-0000-4000-8000-000000000049",
+              "stationId": "00000000-0000-4000-8000-000000000017",
+              "stationLabel": "Assembly",
+              "state": "queued",
+              "startedAt": null,
+              "readyAt": null,
+              "startedBy": null,
+              "mine": false
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000050",
+              "stationId": "00000000-0000-4000-8000-000000000009",
+              "stationLabel": "Grill",
+              "state": "queued",
+              "startedAt": null,
+              "readyAt": null,
+              "startedBy": null,
+              "mine": true
+            }
+          ]
+        }
+      ],
+      "heldLines": [],
+      "blockedLines": [],
+      "handoffs": []
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000026",
+      "displayReference": "0044",
+      "serviceType": "dine_in",
+      "tableRef": "3",
+      "pickupRef": null,
+      "version": 3,
+      "kitchenState": "handed_off",
+      "commercialState": "open",
+      "placedAt": "2026-01-15T17:30:00.000Z",
+      "firstReleasedAt": "2026-01-15T17:30:00.000Z",
+      "revisionNo": 1,
+      "run": {
+        "id": "00000000-0000-4000-8000-000000000027",
+        "generation": 1,
+        "kind": "original",
+        "state": "handed_off",
+        "version": 4,
+        "reason": null
+      },
+      "readiness": "handed_off",
+      "blockedReasons": [],
+      "changes": [],
+      "portions": [
+        {
+          "attemptId": "00000000-0000-4000-8000-000000000052",
+          "workUnitId": "00000000-0000-4000-8000-000000000053",
+          "orderLineId": "00000000-0000-4000-8000-000000000054",
+          "portionNo": 1,
+          "attemptNumber": 1,
+          "version": 6,
+          "state": "handed_off",
+          "quantity": "1",
+          "itemName": "Burger",
+          "variationName": null,
+          "modifiers": [],
+          "note": null,
+          "coverage": "complete",
+          "isRemake": false,
+          "remakeReason": null,
+          "hasOpenChange": false,
+          "startedAt": "2026-01-15T17:30:00.000Z",
+          "readyAt": "2026-01-15T17:30:00.000Z",
+          "tasks": [
+            {
+              "id": "00000000-0000-4000-8000-000000000055",
+              "stationId": "00000000-0000-4000-8000-000000000017",
+              "stationLabel": "Assembly",
+              "state": "ready",
+              "startedAt": "2026-01-15T17:30:00.000Z",
+              "readyAt": "2026-01-15T17:30:00.000Z",
+              "startedBy": "Olivia Owner",
+              "mine": false
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000056",
+              "stationId": "00000000-0000-4000-8000-000000000009",
+              "stationLabel": "Grill",
+              "state": "ready",
+              "startedAt": "2026-01-15T17:30:00.000Z",
+              "readyAt": "2026-01-15T17:30:00.000Z",
+              "startedBy": "Olivia Owner",
+              "mine": true
+            }
+          ]
+        }
+      ],
+      "heldLines": [],
+      "blockedLines": [],
+      "handoffs": [
+        {
+          "generation": 1,
+          "kind": "original",
+          "committedAt": "2026-01-15T17:30:00.000Z",
+          "by": "Eli Expediter"
+        }
+      ]
+    }
+  ]
+}

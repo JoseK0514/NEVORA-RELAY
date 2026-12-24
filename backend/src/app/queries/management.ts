@@ -1,7 +1,7 @@
 // Owner and manager read models. Everything is read from committed state inside one snapshot.
 import type { PosAdapter } from '../../contracts/provider.ts';
 import type { Tx } from '../../db/pool.ts';
-import type { Scope } from '../../domain/permissions.ts';
+import { ROLE_CEILING, ROLE_DEFAULTS, type Role, type Scope } from '../../domain/permissions.ts';
 import { notFound, unprocessable } from '../../errors.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -677,6 +677,14 @@ export async function team(tx: Tx, scope: Scope): Promise<Record<string, unknown
       createdBy: i.created_by,
       createdAt: i.created_at,
     })),
+    // What this person may offer when inviting or changing access: the role's ceiling, limited to
+    // what they hold themselves. The command handler enforces the same rule.
+    roles: (['manager', 'kitchen', 'expediter', 'support'] as Role[]).map((role) => ({
+      role,
+      defaults: ROLE_DEFAULTS[role].filter((p) => scope.permissions.has(p)),
+      allowed: ROLE_CEILING[role].filter((p) => scope.permissions.has(p)),
+    })),
+    stations: await activeStations(tx, scope.locationId),
   };
 }
 
@@ -709,6 +717,7 @@ export async function devices(tx: Tx, scope: Scope): Promise<Record<string, unkn
       unlockedBy: d.unlocked_by,
     })),
     pendingEnrollments: pending.map((e) => ({ id: e.id, label: e.label, mode: e.mode, stationIds: e.station_ids, expiresAt: e.expires_at })),
+    stations: await activeStations(tx, scope.locationId),
   };
 }
 
@@ -942,4 +951,11 @@ export async function exportCsv(tx: Tx, scope: Scope, kind: string, serviceDay?:
   }
   const csv = `${[header, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n')}\r\n`;
   return { filename: `relay-${kind}-${day}.csv`, csv, rows: rows.length };
+}
+
+async function activeStations(tx: Tx, locationId: string): Promise<Array<{ id: string; label: string }>> {
+  return (await tx.query(`SELECT id, label FROM stations WHERE location_id = $1 AND status = 'active' ORDER BY sort_order, label`, [locationId])).rows as Array<{
+    id: string;
+    label: string;
+  }>;
 }

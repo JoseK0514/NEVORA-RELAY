@@ -1,0 +1,473 @@
+import SwiftUI
+
+/// Meaning of a status. Every tone pairs a colour with a symbol and words, so nothing depends on colour alone.
+enum Tone {
+    case neutral, info, good, warning, critical
+
+    var color: Color {
+        switch self {
+        case .neutral: return .secondary
+        case .info: return .accentColor
+        case .good: return .green
+        case .warning: return .orange
+        case .critical: return .red
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .neutral: return "circle"
+        case .info: return "info.circle.fill"
+        case .good: return "checkmark.circle.fill"
+        case .warning: return "exclamationmark.triangle.fill"
+        case .critical: return "xmark.octagon.fill"
+        }
+    }
+}
+
+/// A short status with a symbol and text.
+struct StatusBadge: View {
+    let text: String
+    var tone: Tone = .neutral
+    var symbol: String?
+
+    var body: some View {
+        Label {
+            Text(text)
+        } icon: {
+            Image(systemName: symbol ?? tone.symbol)
+        }
+        .font(.subheadline.weight(.semibold))
+        .foregroundStyle(tone == .neutral ? Color.primary : tone.color)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background((tone == .neutral ? Color.secondary : tone.color).opacity(0.14), in: Capsule())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Marks non-production builds and synthetic data wherever staff could mistake them for the real thing.
+struct EnvironmentBadge: View {
+    let label: String
+
+    var body: some View {
+        Text(label)
+            .font(.caption.weight(.semibold))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(Color.orange.opacity(0.2), in: Capsule())
+            .overlay(Capsule().strokeBorder(Color.orange.opacity(0.6), lineWidth: 1))
+            .accessibilityLabel(Text("Environment: \(label)"))
+            .accessibilityIdentifier("environment-badge")
+    }
+}
+
+/// A full-width notice at the top of a screen.
+struct Banner: View {
+    let text: String
+    var tone: Tone = .warning
+    var actionTitle: String?
+    var action: (() -> Void)?
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: tone.symbol)
+                .foregroundStyle(tone.color)
+                .accessibilityHidden(true)
+            Text(text)
+                .font(.subheadline)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let actionTitle, let action {
+                Button(actionTitle, action: action)
+                    .font(.subheadline.weight(.semibold))
+                    .frame(minHeight: 44)
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(tone.color.opacity(0.14), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct LoadingState: View {
+    var label: String = String(localized: "Loading…")
+
+    var body: some View {
+        VStack(spacing: 12) {
+            ProgressView()
+            Text(label).font(.subheadline).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct ErrorState: View {
+    let message: String
+    let retry: () -> Void
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("Couldn’t load", systemImage: "wifi.exclamationmark")
+        } description: {
+            Text(message)
+        } actions: {
+            Button("Try again", action: retry)
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+        }
+    }
+}
+
+/// Loads one server response and keeps the last good copy while it reloads.
+@MainActor
+final class Loader<Value>: ObservableObject {
+    @Published private(set) var value: Value?
+    @Published private(set) var error: String?
+    @Published private(set) var denied = false
+    @Published private(set) var loading = false
+    /// True when the copy on screen could not be refreshed.
+    @Published private(set) var stale = false
+
+    func load(_ fetch: () async throws -> Value) async {
+        loading = true
+        defer { loading = false }
+        do {
+            value = try await fetch()
+            error = nil
+            denied = false
+            stale = false
+        } catch is CancellationError {
+            // The screen went away or a newer load replaced this one.
+        } catch let apiError as APIError where apiError.status == 403 {
+            value = nil
+            denied = true
+            error = apiError.message
+        } catch {
+            self.error = error.userMessage
+            stale = value != nil
+        }
+    }
+}
+
+/// Standard screen body: loading, failed with retry, permission denied, or content (kept visible
+/// and marked when a refresh fails).
+struct LoadedContent<Value, Content: View>: View {
+    @ObservedObject var loader: Loader<Value>
+    let retry: () async -> Void
+    @ViewBuilder let content: (Value) -> Content
+
+    var body: some View {
+        if let value = loader.value {
+            content(value)
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if loader.stale {
+                        Banner(text: String(localized: "Showing the last loaded information. It may be out of date."), tone: .warning,
+                               actionTitle: String(localized: "Retry")) { Task { await retry() } }
+                            .padding(.horizontal)
+                            .padding(.vertical, 6)
+                            .background(.bar)
+                    }
+                }
+        } else if loader.denied {
+            ContentUnavailableView {
+                Label("No access", systemImage: "lock.fill")
+            } description: {
+                Text(loader.error ?? String(localized: "Your role doesn’t include this. Ask an owner or manager."))
+            }
+        } else if let error = loader.error {
+            ErrorState(message: error) { Task { await retry() } }
+        } else {
+            LoadingState()
+        }
+    }
+}
+
+/// Runs one action at a time for a screen: tracks what is pending and what failed.
+@MainActor
+final class ActionRunner: ObservableObject {
+    @Published private(set) var pending: String?
+    @Published var failure: Failure?
+    @Published var successMessage: String?
+
+    struct Failure: Identifiable {
+        let id = UUID()
+        let title: String
+        let message: String
+        let reasons: [String]
+    }
+
+    func isPending(_ key: String) -> Bool { pending == key }
+    var busy: Bool { pending != nil }
+
+    /// Returns true when the action was committed by the server.
+    @discardableResult
+    func run(_ key: String, success: String? = nil, _ operation: () async throws -> Void) async -> Bool {
+        guard pending == nil else { return false }
+        pending = key
+        defer { pending = nil }
+        do {
+            try await operation()
+            if let success { successMessage = success }
+            return true
+        } catch is CancellationError {
+            return false
+        } catch let error as APIError {
+            if error.isSessionEnded || error.isLocked { return false }
+            let title: String
+            if error.isConflict {
+                title = String(localized: "This changed on another device")
+            } else if error.status == 403 {
+                title = String(localized: "Not allowed")
+            } else if case .unreachable = error {
+                title = String(localized: "Not sent")
+            } else {
+                title = String(localized: "Couldn’t do that")
+            }
+            let reasons: [String]
+            if case let .server(_, _, _, serverReasons, _) = error { reasons = serverReasons } else { reasons = [] }
+            failure = Failure(title: title, message: error.message, reasons: reasons)
+            return false
+        } catch {
+            failure = Failure(title: String(localized: "Couldn’t do that"), message: error.userMessage, reasons: [])
+            return false
+        }
+    }
+}
+
+extension View {
+    /// Presents an action's failure, and confirms success to VoiceOver users.
+    func actionFeedback(_ runner: ActionRunner) -> some View {
+        alert(runner.failure?.title ?? "", isPresented: Binding(get: { runner.failure != nil }, set: { if !$0 { runner.failure = nil } }), presenting: runner.failure) { _ in
+            Button("OK", role: .cancel) {}
+        } message: { failure in
+            if failure.reasons.count > 1 {
+                Text(failure.reasons.joined(separator: "\n"))
+            } else {
+                Text(failure.message)
+            }
+        }
+        .onChange(of: runner.successMessage) { _, message in
+            guard let message else { return }
+            AccessibilityNotification.Announcement(message).post()
+        }
+    }
+
+    /// A card surface for tickets and summary tiles.
+    func card() -> some View {
+        padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+}
+
+/// A large action button with a visible pending state. At least 44 points tall.
+struct ActionButton: View {
+    let title: String
+    var symbol: String?
+    var role: ButtonRole?
+    var prominent = true
+    var pending = false
+    var disabled = false
+    let action: () -> Void
+
+    var body: some View {
+        Group {
+            if prominent {
+                button.buttonStyle(.borderedProminent)
+            } else {
+                button.buttonStyle(.bordered)
+            }
+        }
+        .controlSize(.large)
+        .disabled(disabled || pending)
+    }
+
+    private var button: some View {
+        Button(role: role, action: action) {
+            HStack(spacing: 8) {
+                if pending {
+                    ProgressView()
+                } else if let symbol {
+                    Image(systemName: symbol).accessibilityHidden(true)
+                }
+                Text(pending ? String(localized: "Sending…") : title)
+                    .fontWeight(.semibold)
+            }
+            .frame(maxWidth: .infinity, minHeight: 28)
+        }
+    }
+}
+
+/// A label and value on one row that stacks vertically at large text sizes.
+struct ValueRow: View {
+    let label: String
+    let value: String
+    var tone: Tone = .neutral
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(label).foregroundStyle(.secondary)
+                    valueText
+                }
+            } else {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(label)
+                    Spacer(minLength: 12)
+                    valueText.multilineTextAlignment(.trailing)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var valueText: some View {
+        Text(value)
+            .foregroundStyle(tone == .neutral ? Color.secondary : tone.color)
+            .monospacedDigit()
+    }
+}
+
+/// On hand, reserved and available, always shown as three separate numbers.
+struct StockFigures: View {
+    let onHand: String
+    let reserved: String
+    let available: String
+    let unit: String
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+        layout {
+            figure(String(localized: "On hand"), onHand, id: "stock-on-hand")
+            figure(String(localized: "Reserved"), reserved, id: "stock-reserved")
+            figure(String(localized: "Available"), available, id: "stock-available")
+        }
+    }
+
+    private func figure(_ label: String, _ value: String, id: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(Quantity.display(value, unit: unit))
+                .font(.title3.weight(.semibold))
+                .monospacedDigit()
+                .accessibilityIdentifier(id)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(id)
+    }
+}
+
+/// Elapsed time that keeps counting without an animation.
+struct ElapsedLabel: View {
+    let since: Date
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 15)) { context in
+            Label(Format.elapsed(since: since, now: context.date), systemImage: "clock")
+                .font(.subheadline)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+                .accessibilityLabel(Text("Waiting \(Format.elapsed(since: since, now: context.date))"))
+        }
+    }
+}
+
+/// A sheet form with Cancel and a confirming action, used for every reasoned change.
+struct FormSheet<Content: View>: View {
+    let title: String
+    let confirmTitle: String
+    var confirmDisabled = false
+    @ObservedObject var runner: ActionRunner
+    let confirm: () async -> Bool
+    @ViewBuilder let content: () -> Content
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form { content() }
+                .navigationTitle(title)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { dismiss() }
+                    }
+                    ToolbarItem(placement: .confirmationAction) {
+                        if runner.busy {
+                            ProgressView()
+                        } else {
+                            Button(confirmTitle) {
+                                Task { if await confirm() { dismiss() } }
+                            }
+                            .disabled(confirmDisabled)
+                            .accessibilityIdentifier("sheet-confirm")
+                        }
+                    }
+                }
+                .actionFeedback(runner)
+                .interactiveDismissDisabled(runner.busy)
+        }
+    }
+}
+
+/// Shows a one-time code (pairing, invitation) that the server will not show again.
+struct OneTimeCodeView: View {
+    let title: String
+    let explanation: String
+    let code: String
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 20) {
+                Text(explanation)
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.secondary)
+                Text(code)
+                    .font(.system(.largeTitle, design: .monospaced).weight(.semibold))
+                    .textSelection(.enabled)
+                    .minimumScaleFactor(0.5)
+                    .lineLimit(2)
+                    .padding()
+                    .frame(maxWidth: .infinity)
+                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .accessibilityLabel(Text("Code \(code.map(String.init).joined(separator: " "))"))
+                    .accessibilityIdentifier("one-time-code")
+                Text("This code is shown once. It can’t be recovered after you close this screen.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                ShareLink(item: code) {
+                    Label("Share code", systemImage: "square.and.arrow.up")
+                        .frame(maxWidth: .infinity, minHeight: 28)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                Spacer()
+            }
+            .padding()
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }.accessibilityIdentifier("code-done")
+                }
+            }
+        }
+    }
+}
+
+struct IdentifiedText: Identifiable {
+    let id = UUID()
+    let text: String
+}
+
+struct SharedFile: Identifiable {
+    let id = UUID()
+    let url: URL
+}

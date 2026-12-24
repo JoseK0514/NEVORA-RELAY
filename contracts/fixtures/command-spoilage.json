@@ -1,0 +1,20 @@
+{
+  "commandId": "00000000-0000-4000-8000-000000000030",
+  "type": "inventory.recordSpoilage",
+  "status": "APPLIED",
+  "replayed": false,
+  "authority": {
+    "mode": "central",
+    "epoch": 1
+  },
+  "committedAt": "2026-01-15T17:30:00.000Z",
+  "eventCursor": "00000000-0000-4000-8000-000000000003:1:46",
+  "result": {
+    "movementId": "00000000-0000-4000-8000-000000000031",
+    "baseQuantity": "0.250000",
+    "ingredientId": "00000000-0000-4000-8000-000000000032",
+    "onHand": "4.450000",
+    "reserved": "0.300000",
+    "available": "4.150000"
+  }
+}

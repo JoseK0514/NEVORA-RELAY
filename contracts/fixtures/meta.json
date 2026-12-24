@@ -1,0 +1,15 @@
+{
+  "apiVersion": 1,
+  "environment": {
+    "name": "test",
+    "label": "Verification · synthetic data",
+    "synthetic": true
+  },
+  "provider": {
+    "name": "simulated",
+    "label": "Simulated POS",
+    "real": false
+  },
+  "developmentControls": true,
+  "minimumPasswordLength": 10
+}

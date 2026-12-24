@@ -1,0 +1,129 @@
+{
+  "items": [
+    {
+      "id": "00000000-0000-4000-8000-000000000072",
+      "externalItemId": "itm_brisket",
+      "externalVariationId": "",
+      "name": "Brisket by weight",
+      "variationName": null,
+      "quantityKind": "weighed",
+      "recipeId": null,
+      "recipeName": null,
+      "stationIds": [],
+      "routingVersion": 0,
+      "ready": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000086",
+      "externalItemId": "itm_burger",
+      "externalVariationId": "",
+      "name": "Burger",
+      "variationName": null,
+      "quantityKind": "count",
+      "recipeId": "00000000-0000-4000-8000-000000000060",
+      "recipeName": "Burger",
+      "stationIds": [
+        "00000000-0000-4000-8000-000000000009",
+        "00000000-0000-4000-8000-000000000017"
+      ],
+      "routingVersion": 1,
+      "ready": true
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000073",
+      "externalItemId": "itm_special",
+      "externalVariationId": "",
+      "name": "Chef special",
+      "variationName": null,
+      "quantityKind": "count",
+      "recipeId": null,
+      "recipeName": null,
+      "stationIds": [],
+      "routingVersion": 0,
+      "ready": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000074",
+      "externalItemId": "itm_fries",
+      "externalVariationId": "",
+      "name": "Fries",
+      "variationName": null,
+      "quantityKind": "count",
+      "recipeId": null,
+      "recipeName": null,
+      "stationIds": [],
+      "routingVersion": 0,
+      "ready": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000075",
+      "externalItemId": "itm_salad",
+      "externalVariationId": "",
+      "name": "House salad",
+      "variationName": null,
+      "quantityKind": "count",
+      "recipeId": null,
+      "recipeName": null,
+      "stationIds": [],
+      "routingVersion": 0,
+      "ready": false
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000076",
+      "externalItemId": "itm_soda",
+      "externalVariationId": "",
+      "name": "Soda",
+      "variationName": null,
+      "quantityKind": "count",
+      "recipeId": null,
+      "recipeName": null,
+      "stationIds": [],
+      "routingVersion": 0,
+      "ready": false
+    }
+  ],
+  "modifiers": [
+    {
+      "id": "00000000-0000-4000-8000-000000000088",
+      "externalModifierId": "mod_cheese",
+      "name": "Add cheese",
+      "groupName": "Burger extras"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000089",
+      "externalModifierId": "mod_extra_patty",
+      "name": "Extra patty",
+      "groupName": "Burger extras"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000090",
+      "externalModifierId": "mod_gluten_free",
+      "name": "Gluten-free bun",
+      "groupName": "Burger extras"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000091",
+      "externalModifierId": "mod_no_bun",
+      "name": "No bun",
+      "groupName": "Burger extras"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000092",
+      "externalModifierId": "mod_well_done",
+      "name": "Well done",
+      "groupName": "Cooking"
+    }
+  ],
+  "stations": [
+    {
+      "id": "00000000-0000-4000-8000-000000000009",
+      "label": "Grill",
+      "sortOrder": 1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000017",
+      "label": "Assembly",
+      "sortOrder": 2
+    }
+  ]
+}

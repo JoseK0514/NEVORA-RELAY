@@ -10,3 +10,6 @@ xcuserdata/
 *.xcresult
 .DS_Store
 evidence/tmp/
+
+# Swift package build output
+.build/

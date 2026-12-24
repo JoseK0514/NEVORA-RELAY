@@ -1,0 +1,573 @@
+import SwiftUI
+
+/// Recipes say what one portion uses. Publishing never changes tickets already released.
+struct RecipesScreen: View {
+    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var live: LiveStore
+    @StateObject private var loader = Loader<RecipeList>()
+    let workspace: Workspace
+    @State private var creating = false
+
+    var body: some View {
+        LoadedContent(loader: loader, retry: load) { list in
+            List {
+                if list.recipes.isEmpty {
+                    ContentUnavailableView {
+                        Label("No recipes yet", systemImage: "book")
+                    } description: {
+                        Text("A recipe lists the ingredients one portion uses, so selling it reserves and uses the right stock.")
+                    }
+                } else {
+                    ForEach(list.recipes) { recipe in
+                        NavigationLink {
+                            RecipeDetailScreen(workspace: workspace, recipeId: recipe.id)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(recipe.name).font(.headline)
+                                Text(recipe.components.map { "\(Quantity.display($0.enteredQuantity)) \(Quantity.unitLabel($0.enteredUnit)) \($0.ingredient)" }.joined(separator: " · "))
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                                if let version = recipe.versionNumber {
+                                    Text("Version \(version)" + (recipe.menuItems.isEmpty ? " · " + String(localized: "not on the menu yet") : ""))
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            .accessibilityElement(children: .combine)
+                        }
+                        .accessibilityIdentifier("recipe-\(recipe.name)")
+                    }
+                }
+            }
+            .refreshable { await load() }
+        }
+        .navigationTitle("Recipes")
+        .managerToolbar()
+        .toolbar {
+            if workspace.can("recipes.manage") {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { creating = true } label: { Label("New recipe", systemImage: "plus") }
+                        .accessibilityIdentifier("add-recipe")
+                }
+            }
+        }
+        .sheet(isPresented: $creating) {
+            RecipeEditorSheet(existing: nil) { Task { await load() } }
+        }
+        .task(id: live.changeCount) { await load() }
+    }
+
+    private func load() async {
+        await loader.load { try await model.get("/recipes") }
+    }
+}
+
+struct RecipeDetailScreen: View {
+    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var live: LiveStore
+    @StateObject private var loader = Loader<RecipeList>()
+    @State private var versions: RecipeVersions?
+    let workspace: Workspace
+    let recipeId: String
+    @State private var editing = false
+
+    var body: some View {
+        LoadedContent(loader: loader, retry: load) { list in
+            if let recipe = list.recipes.first(where: { $0.id == recipeId }) {
+                List {
+                    Section("One portion uses") {
+                        ForEach(recipe.components, id: \.ingredientId) { component in
+                            ValueRow(label: component.ingredient, value: "\(Quantity.display(component.enteredQuantity)) \(Quantity.unitLabel(component.enteredUnit))")
+                        }
+                    }
+                    if !recipe.modifierRules.isEmpty {
+                        Section("Modifiers") {
+                            ForEach(recipe.modifierRules, id: \.externalModifierId) { rule in
+                                ValueRow(label: rule.modifierName ?? rule.externalModifierId, value: ruleText(rule))
+                            }
+                        }
+                    }
+                    Section("On the menu as") {
+                        if recipe.menuItems.isEmpty {
+                            Text("Not linked to a menu item yet.").foregroundStyle(.secondary)
+                        }
+                        ForEach(recipe.menuItems, id: \.menuItemId) { Text($0.name) }
+                    }
+                    if let versions {
+                        Section {
+                            ForEach(versions.versions) { version in
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack {
+                                        Text("Version \(version.versionNumber)").font(.headline)
+                                        if version.current { StatusBadge(text: String(localized: "Current"), tone: .good) }
+                                    }
+                                    Text(version.components.map { "\(Quantity.display($0.baseQuantity, unit: $0.baseUnit)) \($0.ingredient)" }.joined(separator: " · "))
+                                        .font(.subheadline)
+                                    Text("Published \(Format.dateTime(version.publishedAt, timeZone: workspace.timeZone))" + (version.publishedBy.map { " · \($0)" } ?? ""))
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                    if version.openTickets > 0 {
+                                        Label("\(version.openTickets) open portions still use this version", systemImage: "pin.fill")
+                                            .font(.caption)
+                                    }
+                                }
+                                .accessibilityElement(children: .combine)
+                            }
+                        } header: {
+                            Text("Versions")
+                        } footer: {
+                            Text("A ticket keeps the version it was released with. A new version applies to tickets released after it is published.")
+                        }
+                    }
+                }
+                .refreshable { await load() }
+                .toolbar {
+                    if workspace.can("recipes.manage") {
+                        ToolbarItem(placement: .primaryAction) {
+                            Button("Edit") { editing = true }.accessibilityIdentifier("edit-recipe")
+                        }
+                    }
+                }
+                .sheet(isPresented: $editing) {
+                    RecipeEditorSheet(existing: recipe) { Task { await load() } }
+                }
+                .navigationTitle(recipe.name)
+            } else {
+                ContentUnavailableView("Recipe not found", systemImage: "book")
+            }
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .task(id: live.changeCount) { await load() }
+    }
+
+    private func ruleText(_ rule: RecipeList.ModifierRule) -> String {
+        guard rule.effect == "adjust", let delta = rule.deltaBaseQuantity, let ingredient = rule.ingredient else {
+            return String(localized: "No stock change")
+        }
+        return "\(Quantity.signed(delta, unit: rule.baseUnit)) \(ingredient)"
+    }
+
+    private func load() async {
+        await loader.load { try await model.get("/recipes") }
+        versions = try? await model.get("/recipes/\(recipeId)/versions")
+    }
+}
+
+/// Publishes a new recipe version. The server validates units and quantities.
+struct RecipeEditorSheet: View {
+    @EnvironmentObject private var model: AppModel
+    @StateObject private var runner = ActionRunner()
+    let existing: RecipeList.Recipe?
+    let done: () -> Void
+
+    struct ComponentDraft: Identifiable {
+        let id = UUID()
+        var ingredientId = ""
+        var quantity = ""
+        var unit = ""
+    }
+
+    struct RuleDraft {
+        var effect = "unset"
+        var ingredientId = ""
+        var quantity = ""
+    }
+
+    @State private var name = ""
+    @State private var components: [ComponentDraft] = []
+    @State private var rules: [String: RuleDraft] = [:]
+    @State private var ingredients: [InventoryList.Ingredient] = []
+    @State private var modifiers: [MenuCatalog.Modifier] = []
+    @State private var loadError: String?
+    @State private var loaded = false
+
+    private var valid: Bool {
+        guard !name.trimmingCharacters(in: .whitespaces).isEmpty, !components.isEmpty else { return false }
+        let componentsValid = components.allSatisfy { !$0.ingredientId.isEmpty && Quantity.parseInput($0.quantity) != nil }
+        let rulesValid = rules.values.allSatisfy { rule in
+            !["add", "remove"].contains(rule.effect) || (!rule.ingredientId.isEmpty && Quantity.parseInput(rule.quantity) != nil)
+        }
+        return componentsValid && rulesValid
+    }
+
+    var body: some View {
+        FormSheet(title: existing == nil ? String(localized: "New recipe") : String(localized: "New version"),
+                  confirmTitle: String(localized: "Publish"), confirmDisabled: !valid, runner: runner, confirm: submit) {
+            if let loadError {
+                Section { Banner(text: loadError, tone: .critical) }
+            }
+            Section {
+                TextField("Recipe name", text: $name).accessibilityIdentifier("recipe-name")
+            } footer: {
+                if existing != nil {
+                    Text("Publishing creates a new version. Tickets already released keep the version they started with.")
+                }
+            }
+            Section("One portion uses") {
+                ForEach($components) { $component in
+                    VStack(alignment: .leading) {
+                        Picker("Ingredient", selection: $component.ingredientId) {
+                            Text("Choose…").tag("")
+                            ForEach(ingredients) { Text($0.name).tag($0.id) }
+                        }
+                        .onChange(of: component.ingredientId) { _, id in
+                            component.unit = ingredients.first { $0.id == id }?.baseUnit ?? ""
+                        }
+                        .accessibilityIdentifier("component-ingredient")
+                        HStack {
+                            TextField("Amount", text: $component.quantity)
+                                .keyboardType(.decimalPad)
+                                .accessibilityIdentifier("component-amount")
+                            Text(Quantity.unitLabel(component.unit)).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .onDelete { components.remove(atOffsets: $0) }
+                Button {
+                    components.append(ComponentDraft())
+                } label: {
+                    Label("Add ingredient", systemImage: "plus")
+                }
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("add-component")
+            }
+            if !modifiers.isEmpty {
+                Section {
+                    ForEach(modifiers) { modifier in
+                        ruleEditor(modifier)
+                    }
+                } header: {
+                    Text("Modifiers")
+                } footer: {
+                    Text("A modifier left as “Not decided” blocks tickets that use it until someone decides, so stock is never guessed.")
+                }
+            }
+        }
+        .task { await prepare() }
+    }
+
+    @ViewBuilder private func ruleEditor(_ modifier: MenuCatalog.Modifier) -> some View {
+        let binding = Binding<RuleDraft>(get: { rules[modifier.externalModifierId] ?? RuleDraft() }, set: { rules[modifier.externalModifierId] = $0 })
+        VStack(alignment: .leading) {
+            Picker(modifier.name, selection: binding.effect) {
+                Text("Not decided").tag("unset")
+                Text("No stock change").tag("none")
+                Text("Adds an ingredient").tag("add")
+                Text("Removes an ingredient").tag("remove")
+            }
+            .accessibilityIdentifier("rule-\(modifier.externalModifierId)")
+            if ["add", "remove"].contains(binding.wrappedValue.effect) {
+                Picker("Ingredient", selection: binding.ingredientId) {
+                    Text("Choose…").tag("")
+                    ForEach(ingredients) { Text($0.name).tag($0.id) }
+                }
+                HStack {
+                    TextField("Amount", text: binding.quantity).keyboardType(.decimalPad)
+                    Text(Quantity.unitLabel(ingredients.first { $0.id == binding.wrappedValue.ingredientId }?.baseUnit ?? "")).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private func prepare() async {
+        guard !loaded else { return }
+        loaded = true
+        do {
+            let inventory: InventoryList = try await model.get("/inventory")
+            ingredients = inventory.ingredients
+            if let menu: MenuCatalog = try? await model.get("/menu") { modifiers = menu.modifiers }
+        } catch {
+            loadError = error.userMessage
+        }
+        if let existing {
+            name = existing.name
+            components = existing.components.map {
+                ComponentDraft(ingredientId: $0.ingredientId, quantity: Quantity.inputText($0.enteredQuantity), unit: $0.enteredUnit)
+            }
+            for rule in existing.modifierRules {
+                if rule.effect == "adjust", let delta = rule.deltaBaseQuantity, let value = Quantity.decimal(delta), let ingredientId = rule.ingredientId {
+                    rules[rule.externalModifierId] = RuleDraft(effect: value < 0 ? "remove" : "add", ingredientId: ingredientId, quantity: Quantity.inputText("\(value.magnitude)"))
+                } else {
+                    rules[rule.externalModifierId] = RuleDraft(effect: "none")
+                }
+            }
+        } else if components.isEmpty {
+            components = [ComponentDraft()]
+        }
+    }
+
+    private func submit() async -> Bool {
+        var payload: [String: JSONValue] = ["name": .string(name.trimmingCharacters(in: .whitespaces))]
+        if let existing { payload["recipeId"] = .string(existing.id) }
+        payload["components"] = .array(components.compactMap { component in
+            guard let quantity = Quantity.parseInput(component.quantity) else { return nil }
+            return ["ingredientId": .string(component.ingredientId), "quantity": .string(quantity), "unit": .string(component.unit)]
+        })
+        var ruleValues: [JSONValue] = []
+        for (modifierId, rule) in rules.sorted(by: { $0.key < $1.key }) {
+            switch rule.effect {
+            case "none":
+                ruleValues.append(["externalModifierId": .string(modifierId), "effect": "none"])
+            case "add", "remove":
+                guard let quantity = Quantity.parseInput(rule.quantity), let unit = ingredients.first(where: { $0.id == rule.ingredientId })?.baseUnit else { continue }
+                ruleValues.append([
+                    "externalModifierId": .string(modifierId), "effect": "adjust", "ingredientId": .string(rule.ingredientId),
+                    "quantity": .string(quantity), "unit": .string(unit), "direction": .string(rule.effect),
+                ])
+            default:
+                continue
+            }
+        }
+        payload["modifierRules"] = .array(ruleValues)
+        let ok = await runner.run("publish", success: String(localized: "Recipe published")) {
+            try await model.command("config.publishRecipe", .object(payload))
+        }
+        if ok { done() }
+        return ok
+    }
+}
+
+// MARK: - Menu and routing
+
+/// Links each POS menu item to a recipe and to the stations that must each mark it ready.
+struct MenuRoutingScreen: View {
+    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var live: LiveStore
+    @StateObject private var loader = Loader<MenuCatalog>()
+    let workspace: Workspace
+    @State private var editing: MenuCatalog.Item?
+
+    var body: some View {
+        LoadedContent(loader: loader, retry: load) { menu in
+            List {
+                if menu.items.isEmpty {
+                    ContentUnavailableView {
+                        Label("No menu items", systemImage: "menucard")
+                    } description: {
+                        Text("Connect the POS and import its menu first.")
+                    }
+                } else {
+                    Section {
+                        ForEach(menu.items) { item in
+                            Button {
+                                editing = item
+                            } label: {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack {
+                                        Text(item.variationName.map { "\(item.name) (\($0))" } ?? item.name).font(.headline).foregroundStyle(.primary)
+                                        Spacer()
+                                        if item.ready {
+                                            StatusBadge(text: String(localized: "Ready"), tone: .good)
+                                        } else {
+                                            StatusBadge(text: String(localized: "Not set up"), tone: .warning)
+                                        }
+                                    }
+                                    Text(item.recipeName.map { String(localized: "Recipe: \($0)") } ?? String(localized: "No recipe · stock not tracked"))
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                    Text(stationText(item, menu))
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                    if item.quantityKind == "weighed" {
+                                        Text("Sold by weight").font(.caption).foregroundStyle(.secondary)
+                                    }
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .disabled(!workspace.canAny(["config.manage", "recipes.manage"]))
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("menu-\(item.name)")
+                        }
+                    } footer: {
+                        Text("An item with more than one station is ready only when every station has marked it ready.")
+                    }
+                }
+            }
+            .refreshable { await load() }
+            .sheet(item: $editing) { item in
+                MenuItemSheet(item: item, stations: menu.stations) { Task { await load() } }
+            }
+        }
+        .navigationTitle("Menu and routing")
+        .managerToolbar()
+        .task(id: live.changeCount) { await load() }
+    }
+
+    private func stationText(_ item: MenuCatalog.Item, _ menu: MenuCatalog) -> String {
+        let labels = item.stationIds.compactMap { id in menu.stations.first { $0.id == id }?.label }
+        return labels.isEmpty ? String(localized: "No station · tickets will be blocked") : String(localized: "Stations: \(labels.joined(separator: " + "))")
+    }
+
+    private func load() async {
+        await loader.load { try await model.get("/menu") }
+    }
+}
+
+struct MenuItemSheet: View {
+    @EnvironmentObject private var model: AppModel
+    @StateObject private var runner = ActionRunner()
+    let item: MenuCatalog.Item
+    let stations: [StationRef]
+    let done: () -> Void
+    @State private var recipeId = ""
+    @State private var stationIds: Set<String> = []
+    @State private var quantityKind = "count"
+    @State private var recipes: [RecipeList.Recipe] = []
+
+    var body: some View {
+        FormSheet(title: item.name, confirmTitle: String(localized: "Save"), runner: runner, confirm: submit) {
+            Section {
+                Picker("Recipe", selection: $recipeId) {
+                    Text("None").tag("")
+                    ForEach(recipes) { Text($0.name).tag($0.id) }
+                }
+                .accessibilityIdentifier("menu-recipe")
+            } footer: {
+                Text("Without a recipe, selling this item doesn’t reserve or use stock.")
+            }
+            Section {
+                if stations.isEmpty {
+                    Text("Add stations first.").foregroundStyle(.secondary)
+                }
+                ForEach(stations) { station in
+                    Toggle(station.label, isOn: Binding(
+                        get: { stationIds.contains(station.id) },
+                        set: { if $0 { stationIds.insert(station.id) } else { stationIds.remove(station.id) } }
+                    ))
+                    .accessibilityIdentifier("menu-station-\(station.label)")
+                }
+            } header: {
+                Text("Stations that prepare it")
+            }
+            Section {
+                Picker("Sold", selection: $quantityKind) {
+                    Text("By the portion").tag("count")
+                    Text("By weight").tag("weighed")
+                }
+            } footer: {
+                Text("By weight: the ticket’s quantity multiplies the recipe, and the item is prepared as one piece.")
+            }
+        }
+        .task {
+            recipeId = item.recipeId ?? ""
+            stationIds = Set(item.stationIds)
+            quantityKind = item.quantityKind
+            if let list: RecipeList = try? await model.get("/recipes") { recipes = list.recipes.filter { $0.currentVersionId != nil } }
+        }
+    }
+
+    private func submit() async -> Bool {
+        let ordered = stations.map(\.id).filter(stationIds.contains)
+        let ok = await runner.run("map") {
+            try await model.command("config.mapMenuItem", [
+                "menuItemId": .string(item.id),
+                "recipeId": recipeId.isEmpty ? .null : .string(recipeId),
+                "stationIds": .array(ordered.map { .string($0) }),
+                "quantityKind": .string(quantityKind),
+            ])
+        }
+        if ok { done() }
+        return ok
+    }
+}
+
+// MARK: - Stations
+
+struct StationsScreen: View {
+    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var live: LiveStore
+    @StateObject private var loader = Loader<MenuCatalog>()
+    @StateObject private var runner = ActionRunner()
+    let workspace: Workspace
+    @State private var adding = false
+    @State private var newLabel = ""
+    @State private var renaming: StationRef?
+
+    var body: some View {
+        LoadedContent(loader: loader, retry: load) { menu in
+            List {
+                if menu.stations.isEmpty {
+                    ContentUnavailableView {
+                        Label("No stations yet", systemImage: "square.grid.2x2")
+                    } description: {
+                        Text("Stations are where food is prepared, like Grill or Assembly. Each gets its own ticket screen.")
+                    }
+                } else {
+                    Section {
+                        ForEach(menu.stations) { station in
+                            Text(station.label)
+                                .frame(minHeight: 32)
+                                .swipeActions {
+                                    if workspace.can("config.manage") {
+                                        Button("Remove", role: .destructive) { Task { await archive(station) } }
+                                        Button("Rename") {
+                                            newLabel = station.label
+                                            renaming = station
+                                        }
+                                    }
+                                }
+                                .accessibilityIdentifier("station-\(station.label)")
+                        }
+                    } footer: {
+                        Text("Swipe a station to rename or remove it. A station with open tickets or routed items can’t be removed.")
+                    }
+                }
+            }
+            .refreshable { await load() }
+        }
+        .navigationTitle("Stations")
+        .managerToolbar()
+        .toolbar {
+            if workspace.can("config.manage") {
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        newLabel = ""
+                        adding = true
+                    } label: {
+                        Label("Add station", systemImage: "plus")
+                    }
+                    .accessibilityIdentifier("add-station")
+                }
+            }
+        }
+        .alert("New station", isPresented: $adding) {
+            TextField("Name, e.g. Grill", text: $newLabel).accessibilityIdentifier("station-name")
+            Button("Add") {
+                let label = newLabel.trimmingCharacters(in: .whitespaces)
+                guard !label.isEmpty else { return }
+                Task {
+                    await runner.run("add-station") { try await model.command("config.createStation", ["label": .string(label)]) }
+                    await load()
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        }
+        .alert("Rename station", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { station in
+            TextField("Name", text: $newLabel)
+            Button("Save") {
+                let label = newLabel.trimmingCharacters(in: .whitespaces)
+                guard !label.isEmpty else { return }
+                Task {
+                    await runner.run("rename-station") {
+                        try await model.command("config.updateStation", ["stationId": .string(station.id), "label": .string(label)])
+                    }
+                    await load()
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        }
+        .task(id: live.changeCount) { await load() }
+        .actionFeedback(runner)
+    }
+
+    private func archive(_ station: StationRef) async {
+        await runner.run("archive-station") {
+            try await model.command("config.updateStation", ["stationId": .string(station.id), "active": false])
+        }
+        await load()
+    }
+
+    private func load() async {
+        await loader.load { try await model.get("/menu") }
+    }
+}

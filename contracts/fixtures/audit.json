@@ -1,0 +1,389 @@
+{
+  "events": [
+    {
+      "id": "00000000-0000-4000-8000-000000000098",
+      "action": "exception.resolved",
+      "objectType": "operational_exception",
+      "objectId": "00000000-0000-4000-8000-000000000057",
+      "actor": "Olivia Owner",
+      "device": null,
+      "reason": "Seen and handled at the pass",
+      "detail": {
+        "resolution": "accepted",
+        "exceptionType": "UNROUTED_ITEM"
+      },
+      "at": "2026-01-15T17:30:00.000Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000099",
+      "action": "inventory.count.opened",
+      "objectType": "stock_count",
+      "objectId": "00000000-0000-4000-8000-000000000071",
+      "actor": "Olivia Owner",
+      "device": null,
+      "reason": null,
+      "detail": {
+        "ingredientId": "00000000-0000-4000-8000-000000000032",
+        "cutoffSequence": 54,
+        "expectedAtCutoff": "4.700000"
+      },
+      "at": "2026-01-15T17:30:00.000Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000100",
+      "action": "inventory.count.finalized",
+      "objectType": "stock_count",
+      "objectId": "00000000-0000-4000-8000-000000000034",
+      "actor": "Olivia Owner",
+      "device": null,
+      "reason": null,
+      "detail": {
+        "adjustment": "-1.000000",
+        "movementId": "00000000-0000-4000-8000-000000000035",
+        "ingredientId": "00000000-0000-4000-8000-000000000036"
+      },
+      "at": "2026-01-15T17:30:00.000Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000101",
+      "action": "inventory.count.recorded",
+      "objectType": "stock_count",
+      "objectId": "00000000-0000-4000-8000-000000000034",
+      "actor": "Olivia Owner",
+      "device": null,
+      "reason": null,
+      "detail": {
+        "timing": "confirmed",
+        "observed": "15.000000"
+      },
+      "at": "2026-01-15T17:30:00.000Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000102",
+      "action": "inventory.count.opened",
+      "objectType": "stock_count",
+      "objectId": "00000000-0000-4000-8000-000000000034",
+      "actor": "Olivia Owner",
+      "device": null,
+      "reason": null,
+      "detail": {
+        "ingredientId": "00000000-0000-4000-8000-000000000036",
+        "cutoffSequence": 49,
+        "expectedAtCutoff": "16.000000"
+      },
+      "at": "2026-01-15T17:30:00.000Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000103",
+      "action": "inventory.movement.corrected",
+      "objectType": "stock_movement",
+      "objectId": "00000000-0000-4000-8000-000000000031",
+      "actor": "Olivia Owner",
+      "device": null,
+      "reason": "Entered against the wrong ingredient",
+      "detail": {
+        "ingredientId": "00000000-0000-4000-8000-000000000032",
+        "correctionMovementId": "00000000-0000-4000-8000-000000000079"
+      },
+      "at": "2026-01-15T17:30:00.000Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000104",
+      "action": "inventory.spoilage.recorded",
+      "objectType": "ingredient",
+      "objectId": "00000000-0000-4000-8000-000000000032",
+      "actor": "Olivia Owner",
+      "device": null,
+      "reason": "Left out overnight",
+      "detail": {
+        "unit": "kg",
+        "quantity": "0.250",
+        "movementId": "00000000-0000-4000-8000-000000000031",
+        "baseQuantity": "0.250000"
+      },
+      "at": "2026-01-15T17:30:00.000Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000105",
+      "action": "inventory.received",
+      "objectType": "ingredient",
+      "objectId": "00000000-0000-4000-8000-000000000036",
+      "actor": "Olivia Owner",
+      "device": null,
+      "reason": null,
+      "detail": {
+        "unit": "bag",
+        "quantity": "1",
+        "movementId": "00000000-0000-4000-8000-000000000084",
+        "baseQuantity": "8.000000"
+      },
+      "at": "2026-01-15T17:30:00.000Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000106",
+      "action": "kitchen.handoff.committed",
+      "objectType": "fulfillment_run",
+      "objectId": "00000000-0000-4000-8000-000000000027",
+      "actor": "Eli Expediter",
+      "device": "Pass tablet",
+      "reason": null,
+      "detail": {
+        "orderId": "00000000-0000-4000-8000-000000000026",
+        "handoffId": "00000000-0000-4000-8000-000000000028",
+        "generation": 1
+      },
+      "at": "2026-01-15T17:30:00.000Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000107",
+      "action": "kitchen.task.ready",
+      "objectType": "station_task",
+      "objectId": "00000000-0000-4000-8000-000000000055",
+      "actor": "Olivia Owner",
+      "device": null,
+      "reason": null,
+      "detail": {
+        "orderId": "00000000-0000-4000-8000-000000000026",
+        "attemptId": "00000000-0000-4000-8000-000000000052",
+        "stationId": "00000000-0000-4000-8000-000000000017"
+      },
+      "at": "2026-01-15T17:30:00.000Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000108",
+      "action": "kitchen.task.ready",
+      "objectType": "station_task",
+      "objectId": "00000000-0000-4000-8000-000000000056",
+      "actor": "Olivia Owner",
+      "device": null,
+      "reason": null,
+      "detail": {
+        "orderId": "00000000-0000-4000-8000-000000000026",
+        "attemptId": "00000000-0000-4000-8000-000000000052",
+        "stationId": "00000000-0000-4000-8000-000000000009"
+      },
+      "at": "2026-01-15T17:30:00.000Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000109",
+      "action": "kitchen.task.started",
+      "objectType": "station_task",
+      "objectId": "00000000-0000-4000-8000-000000000055",
+      "actor": "Olivia Owner",
+      "device": null,
+      "reason": null,
+      "detail": {
+        "orderId": "00000000-0000-4000-8000-000000000026",
+        "attemptId": "00000000-0000-4000-8000-000000000052",
+        "stationId": "00000000-0000-4000-8000-000000000017",
+        "inventoryEffectRecorded": false
+      },
+      "at": "2026-01-15T17:30:00.000Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000110",
+      "action": "kitchen.task.started",
+      "objectType": "station_task",
+      "objectId": "00000000-0000-4000-8000-000000000056",
+      "actor": "Olivia Owner",
+      "device": null,
+      "reason": null,
+      "detail": {
+        "orderId": "00000000-0000-4000-8000-000000000026",
+        "attemptId": "00000000-0000-4000-8000-000000000052",
+        "stationId": "00000000-0000-4000-8000-000000000009",
+        "inventoryEffectRecorded": true
+      },
+      "at": "2026-01-15T17:30:00.000Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000111",
+      "action": "order.revision.applied",
+      "objectType": "order",
+      "objectId": "00000000-0000-4000-8000-000000000026",
+      "actor": "POS intake",
+      "device": null,
+      "reason": null,
+      "detail": {
+        "source": "webhook",
+        "revision": 1,
+        "externalOrderId": "ord_000003"
+      },
+      "at": "2026-01-15T17:30:00.000Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000112",
+      "action": "order.revision.applied",
+      "objectType": "order",
+      "objectId": "00000000-0000-4000-8000-000000000044",
+      "actor": "POS intake",
+      "device": null,
+      "reason": null,
+      "detail": {
+        "source": "webhook",
+        "revision": 1,
+        "externalOrderId": "ord_000002"
+      },
+      "at": "2026-01-15T17:30:00.000Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000113",
+      "action": "order.revision.applied",
+      "objectType": "order",
+      "objectId": "00000000-0000-4000-8000-000000000018",
+      "actor": "POS intake",
+      "device": null,
+      "reason": null,
+      "detail": {
+        "source": "webhook",
+        "revision": 3,
+        "externalOrderId": "ord_000001"
+      },
+      "at": "2026-01-15T17:30:00.000Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000114",
+      "action": "kitchen.task.started",
+      "objectType": "station_task",
+      "objectId": "00000000-0000-4000-8000-000000000023",
+      "actor": "Gary Grill",
+      "device": "Grill tablet",
+      "reason": null,
+      "detail": {
+        "orderId": "00000000-0000-4000-8000-000000000018",
+        "attemptId": "00000000-0000-4000-8000-000000000022",
+        "stationId": "00000000-0000-4000-8000-000000000009",
+        "inventoryEffectRecorded": true
+      },
+      "at": "2026-01-15T17:30:00.000Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000115",
+      "action": "order.revision.applied",
+      "objectType": "order",
+      "objectId": "00000000-0000-4000-8000-000000000018",
+      "actor": "POS intake",
+      "device": null,
+      "reason": null,
+      "detail": {
+        "source": "webhook",
+        "revision": 2,
+        "externalOrderId": "ord_000001"
+      },
+      "at": "2026-01-15T17:30:00.000Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000116",
+      "action": "order.revision.applied",
+      "objectType": "order",
+      "objectId": "00000000-0000-4000-8000-000000000018",
+      "actor": "POS intake",
+      "device": null,
+      "reason": null,
+      "detail": {
+        "source": "webhook",
+        "revision": 1,
+        "externalOrderId": "ord_000001"
+      },
+      "at": "2026-01-15T17:30:00.000Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000117",
+      "action": "access.enrollment.created",
+      "objectType": "device_enrollment",
+      "objectId": "00000000-0000-4000-8000-000000000006",
+      "actor": "Olivia Owner",
+      "device": null,
+      "reason": null,
+      "detail": {
+        "mode": "station",
+        "label": "Spare tablet",
+        "stationIds": [
+          "00000000-0000-4000-8000-000000000017"
+        ]
+      },
+      "at": "2026-01-15T17:30:00.000Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000118",
+      "action": "access.device.enrolled",
+      "objectType": "device",
+      "objectId": "00000000-0000-4000-8000-000000000016",
+      "actor": "Pass tablet",
+      "device": "Pass tablet",
+      "reason": null,
+      "detail": {
+        "mode": "expediter",
+        "stationIds": []
+      },
+      "at": "2026-01-15T17:30:00.000Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000119",
+      "action": "access.enrollment.created",
+      "objectType": "device_enrollment",
+      "objectId": "00000000-0000-4000-8000-000000000120",
+      "actor": "Olivia Owner",
+      "device": null,
+      "reason": null,
+      "detail": {
+        "mode": "expediter",
+        "label": "Pass tablet",
+        "stationIds": []
+      },
+      "at": "2026-01-15T17:30:00.000Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000121",
+      "action": "access.invitation.redeemed",
+      "objectType": "invitation",
+      "objectId": "00000000-0000-4000-8000-000000000122",
+      "actor": "Eli Expediter",
+      "device": null,
+      "reason": null,
+      "detail": {
+        "role": "expediter",
+        "membershipId": "00000000-0000-4000-8000-000000000010"
+      },
+      "at": "2026-01-15T17:30:00.000Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000123",
+      "action": "access.invitation.created",
+      "objectType": "invitation",
+      "objectId": "00000000-0000-4000-8000-000000000122",
+      "actor": "Olivia Owner",
+      "device": null,
+      "reason": null,
+      "detail": {
+        "role": "expediter",
+        "stationIds": null,
+        "accessHours": null,
+        "permissions": [
+          "expedite.view",
+          "kitchen.view",
+          "orders.view",
+          "kitchen.handoff"
+        ]
+      },
+      "at": "2026-01-15T17:30:00.000Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000124",
+      "action": "access.device.enrolled",
+      "objectType": "device",
+      "objectId": "00000000-0000-4000-8000-000000000007",
+      "actor": "Grill tablet",
+      "device": "Grill tablet",
+      "reason": null,
+      "detail": {
+        "mode": "station",
+        "stationIds": [
+          "00000000-0000-4000-8000-000000000009"
+        ]
+      },
+      "at": "2026-01-15T17:30:00.000Z"
+    }
+  ],
+  "nextBefore": "2026-01-15T17:30:00.000Z"
+}

@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "ATTEMPT_VERSION_CONFLICT",
+    "message": "This portion changed on another device. Review its current state before acting.",
+    "retryable": false,
+    "correlationId": "req_example",
+    "currentAttemptVersion": 2,
+    "attemptState": "preparing"
+  }
+}

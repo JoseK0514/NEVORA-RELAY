@@ -1,0 +1,64 @@
+{
+  "serviceDay": "2026-12-24",
+  "kitchen": {
+    "cooking": 2,
+    "ready": 0,
+    "held": 0,
+    "needsDecision": 1,
+    "handedOffToday": 1,
+    "ordersToday": 3,
+    "oldestOpenAt": "2026-01-15T17:30:00.000Z"
+  },
+  "stations": [
+    {
+      "id": "00000000-0000-4000-8000-000000000009",
+      "label": "Grill",
+      "queued": 2,
+      "preparing": 1,
+      "oldestAt": "2026-01-15T17:30:00.000Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000017",
+      "label": "Assembly",
+      "queued": 3,
+      "preparing": 0,
+      "oldestAt": "2026-01-15T17:30:00.000Z"
+    }
+  ],
+  "inventory": {
+    "negative": 0,
+    "low": 0,
+    "incompleteCoverage": 1
+  },
+  "exceptions": {
+    "open": 2,
+    "latest": [
+      {
+        "id": "00000000-0000-4000-8000-000000000057",
+        "type": "UNROUTED_ITEM",
+        "summary": "Chef special on order 0043 is not mapped to a station, so no ticket was created. Map it, then reprocess the order.",
+        "orderId": "00000000-0000-4000-8000-000000000044",
+        "createdAt": "2026-01-15T17:30:00.000Z"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000058",
+        "type": "UNMAPPED_MODIFIER",
+        "summary": "Burger has a modifier with no recipe rule. Kitchen work continues; its stock estimate is incomplete.",
+        "orderId": "00000000-0000-4000-8000-000000000018",
+        "createdAt": "2026-01-15T17:30:00.000Z"
+      }
+    ]
+  },
+  "integration": {
+    "connectionId": "00000000-0000-4000-8000-000000000059",
+    "status": "verified",
+    "displayName": "Simulated POS",
+    "lastEventAt": "2026-01-15T17:30:00.000Z",
+    "lastAppliedAt": "2026-01-15T17:30:00.000Z",
+    "lastError": null
+  },
+  "authority": {
+    "status": "active",
+    "epoch": 1
+  }
+}

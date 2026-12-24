@@ -73,7 +73,7 @@ async function control(method: 'GET' | 'POST', path: string, body?: unknown): Pr
     console.error('The Simulated POS service is not running. Start it with ./scripts/dev-up.');
     process.exit(1);
   }
-  const out = await res.json();
+  const out = (await res.json()) as any;
   if (res.status !== 200) {
     console.error(`Simulated POS refused: ${out.error ?? res.status}`);
     process.exit(1);

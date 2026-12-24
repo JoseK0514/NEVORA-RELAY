@@ -11,8 +11,10 @@ interface Subscriber {
   scope: Scope;
   res: ServerResponse;
   epoch: number;
-  /** Highest sequence this client has been told about (delivered or advanced past). */
+  /** Highest sequence the server has read for this client (delivered, filtered or advanced past). */
   sequence: number;
+  /** The last cursor actually sent to the client; every message names it so the client can prove continuity. */
+  told: number;
   draining: boolean;
   again: boolean;
   closed: boolean;
@@ -113,6 +115,7 @@ export class EventHub {
       res,
       epoch: rt.authority_epoch,
       sequence: rt.last_sequence,
+      told: rt.last_sequence,
       draining: false,
       again: false,
       closed: false,
@@ -133,6 +136,7 @@ export class EventHub {
     } else if (parsed) {
       sub.sequence = parsed.sequence;
     }
+    sub.told = sub.sequence;
     this.send(sub, 'stream.open', {
       cursor: cursorOf(scope.locationId, sub.epoch, sub.sequence),
       heartbeatMs: this.deps.config.heartbeatMs,
@@ -195,6 +199,7 @@ export class EventHub {
         if (rt.authority_epoch !== sub.epoch) {
           sub.epoch = rt.authority_epoch;
           sub.sequence = rt.last_sequence;
+          sub.told = sub.sequence;
           const c = cursorOf(sub.scope.locationId, sub.epoch, sub.sequence);
           this.send(sub, 'authority.changed', { epoch: rt.authority_epoch, status: rt.status, cursor: c });
           this.send(sub, 'reset.required', { reason: 'authority_changed', cursor: c });
@@ -202,10 +207,13 @@ export class EventHub {
         }
         let accessChanged = false;
         for (const e of events) {
-          const previous = cursorOf(sub.scope.locationId, sub.epoch, sub.sequence);
           sub.sequence = e.sequence;
           if (e.event_type === 'access.changed') accessChanged = true;
+          // Events outside this client's scope are skipped; the next message still names the last
+          // cursor the client was told, so a filtered predecessor never looks like a gap.
           if (!this.visible(sub, e)) continue;
+          const previous = cursorOf(sub.scope.locationId, sub.epoch, sub.told);
+          sub.told = e.sequence;
           const cursor = cursorOf(sub.scope.locationId, sub.epoch, e.sequence);
           // previousCursor lets the client prove it missed nothing it was entitled to see.
           this.send(
@@ -216,10 +224,11 @@ export class EventHub {
           );
         }
         if (events.length === 500) sub.again = true;
-        else if (sub.sequence < rt.last_sequence) {
+        else if (sub.told < rt.last_sequence) {
           // Sequences used by stock movements or filtered events: move the cursor without content.
-          const previous = cursorOf(sub.scope.locationId, sub.epoch, sub.sequence);
+          const previous = cursorOf(sub.scope.locationId, sub.epoch, sub.told);
           sub.sequence = rt.last_sequence;
+          sub.told = sub.sequence;
           this.send(sub, 'cursor.advance', { cursor: cursorOf(sub.scope.locationId, sub.epoch, sub.sequence), previousCursor: previous });
         }
         if (accessChanged && !(await this.checkAccess(sub))) return;
@@ -244,7 +253,7 @@ export class EventHub {
     for (const set of this.subs.values()) {
       for (const sub of set) {
         void this.checkAccess(sub).then((ok) => {
-          if (ok) this.send(sub, 'heartbeat', { cursor: cursorOf(sub.scope.locationId, sub.epoch, sub.sequence), serverTime: new Date().toISOString() });
+          if (ok) this.send(sub, 'heartbeat', { cursor: cursorOf(sub.scope.locationId, sub.epoch, sub.told), serverTime: new Date().toISOString() });
         });
       }
     }

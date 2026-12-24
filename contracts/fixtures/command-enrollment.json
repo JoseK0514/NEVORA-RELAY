@@ -1,0 +1,19 @@
+{
+  "commandId": "00000000-0000-4000-8000-000000000005",
+  "type": "access.createEnrollment",
+  "status": "APPLIED",
+  "replayed": false,
+  "authority": {
+    "mode": "central",
+    "epoch": 1
+  },
+  "committedAt": "2026-01-15T17:30:00.000Z",
+  "eventCursor": "00000000-0000-4000-8000-000000000003:1:18",
+  "result": {
+    "enrollmentId": "00000000-0000-4000-8000-000000000006",
+    "expiresAt": "2026-01-15T17:30:00.000Z",
+    "shownOnce": {
+      "code": "3KST-2PC4-7JKU"
+    }
+  }
+}

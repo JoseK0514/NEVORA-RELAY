@@ -1,0 +1,137 @@
+import SwiftUI
+
+@main
+struct RelayApp: App {
+    @StateObject private var model = AppModel()
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environmentObject(model)
+                .task { await model.start() }
+                .onChange(of: scenePhase) { _, phase in
+                    switch phase {
+                    case .active:
+                        Task { await model.becameActive() }
+                    case .background:
+                        model.enteredBackground()
+                    default:
+                        break
+                    }
+                }
+        }
+    }
+}
+
+/// Chooses the top-level screen from what the server says this session may do.
+struct RootView: View {
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        Group {
+            switch model.phase {
+            case .launching:
+                LoadingState(label: String(localized: "Connecting…"))
+            case .notConfigured:
+                ContentUnavailableView {
+                    Label("Not connected to a server", systemImage: "icloud.slash")
+                } description: {
+                    Text("This build has no hosted environment yet. Development builds connect to the local stack.")
+                }
+            case .unreachable:
+                UnreachableView()
+            case .signedOut:
+                WelcomeView()
+            case .deviceLocked:
+                DeviceUnlockView()
+            case .ready:
+                ReadyView()
+            }
+        }
+        .animation(nil, value: model.phase)
+    }
+}
+
+private struct UnreachableView: View {
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("Can’t reach the server", systemImage: "wifi.exclamationmark")
+        } description: {
+            VStack(spacing: 6) {
+                Text("Check that this device is connected, then try again.")
+                #if DEBUG
+                if let url = model.api?.baseURL {
+                    Text("Development server: \(url.absoluteString). Start it with ./scripts/dev-up.")
+                        .font(.footnote)
+                }
+                #endif
+            }
+        } actions: {
+            Button("Try again") { Task { await model.start() } }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .accessibilityIdentifier("retry-connection")
+        }
+    }
+}
+
+/// Signed in: route by the device's purpose first, then by what the person may do.
+private struct ReadyView: View {
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        if let workspace = model.workspace, let live = model.live {
+            Group {
+                switch workspace.deviceMode {
+                case "station":
+                    KitchenShell(workspace: workspace, mode: .station)
+                case "expediter":
+                    KitchenShell(workspace: workspace, mode: .expediter)
+                default:
+                    if Self.isManagement(workspace) {
+                        ManagerShell(workspace: workspace)
+                    } else if workspace.canAny(["expedite.view", "kitchen.handoff"]) {
+                        KitchenShell(workspace: workspace, mode: .expediter)
+                    } else if workspace.can("kitchen.work") {
+                        KitchenShell(workspace: workspace, mode: .station)
+                    } else {
+                        ManagerShell(workspace: workspace)
+                    }
+                }
+            }
+            .environmentObject(live)
+            .id(workspace.locationId)
+        } else if model.session?.businesses.isEmpty == false {
+            NoLocationAccessView()
+        } else {
+            CreateRestaurantView()
+        }
+    }
+
+    static func isManagement(_ workspace: Workspace) -> Bool {
+        workspace.canAny(["config.manage", "team.manage", "inventory.view", "inventory.manage", "pos.manage", "business.manage", "audit.view", "diagnostics.view", "exceptions.manage"])
+    }
+}
+
+/// A member whose work happens on a paired kitchen device, or whose access has no location yet.
+private struct NoLocationAccessView: View {
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        NavigationStack {
+            ContentUnavailableView {
+                Label("Use a kitchen device", systemImage: "ipad.and.iphone")
+            } description: {
+                Text("Your account works on a device the restaurant has paired. Open Relay on that device and enter your PIN.")
+            } actions: {
+                Button("Sign out") { Task { await model.signOut() } }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+            }
+            .navigationTitle("Relay")
+        }
+    }
+}

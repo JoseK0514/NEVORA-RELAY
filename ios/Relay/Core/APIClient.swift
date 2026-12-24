@@ -1,0 +1,310 @@
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+/// Where the app's server lives. Debug builds default to the local development stack; a release
+/// build has no environment until a hosted one is approved and configured.
+enum AppConfig {
+    static var apiBaseURL: URL? {
+        #if DEBUG
+        if let value = ProcessInfo.processInfo.environment["RELAY_API_BASE_URL"], let url = URL(string: value) {
+            return url
+        }
+        if let value = UserDefaults.standard.string(forKey: "debug.apiBaseURL"), !value.isEmpty, let url = URL(string: value) {
+            return url
+        }
+        #endif
+        guard let value = Bundle.main.object(forInfoDictionaryKey: "RelayAPIBaseURL") as? String,
+              let url = URL(string: value), url.host != "relay.invalid" else { return nil }
+        return url
+    }
+
+    static var isUITesting: Bool {
+        #if DEBUG
+        return ProcessInfo.processInfo.environment["RELAY_UI_TESTING"] == "1"
+        #else
+        return false
+        #endif
+    }
+}
+
+/// A failure the person can act on. Server messages are already written for staff.
+enum APIError: Error, Equatable {
+    /// The server refused the request and said why.
+    case server(status: Int, code: String, message: String, reasons: [String], retryAfterSeconds: Int?)
+    /// The request may or may not have reached the server.
+    case unreachable
+    /// The server answered with something this build cannot read.
+    case unreadable(String)
+    case notConfigured
+
+    var code: String? {
+        if case let .server(_, code, _, _, _) = self { return code }
+        return nil
+    }
+
+    var status: Int? {
+        if case let .server(status, _, _, _, _) = self { return status }
+        return nil
+    }
+
+    var isConflict: Bool { status == 409 }
+    var isSessionEnded: Bool { status == 401 }
+    var isLocked: Bool { status == 423 }
+
+    var message: String {
+        switch self {
+        case let .server(_, _, message, _, _):
+            return message
+        case .unreachable:
+            return String(localized: "Can’t reach the server. Check the connection and try again.")
+        case .unreadable:
+            return String(localized: "The server sent something this version of the app can’t read. Update the app or try again.")
+        case .notConfigured:
+            return String(localized: "This build isn’t connected to a server.")
+        }
+    }
+}
+
+extension Error {
+    /// Text suitable for showing to staff.
+    var userMessage: String {
+        if let api = self as? APIError { return api.message }
+        if self is CancellationError { return "" }
+        return String(localized: "Something went wrong. Try again.")
+    }
+}
+
+private struct ErrorEnvelope: Decodable {
+    struct Body: Decodable {
+        let code: String
+        let message: String
+        let reasons: [String]?
+        let retryAfterSeconds: Int?
+    }
+    let error: Body
+}
+
+enum RelayJSON {
+    static let decoder: JSONDecoder = {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .custom { decoder in
+            let container = try decoder.singleValueContainer()
+            let text = try container.decode(String.self)
+            if let date = parseDate(text) { return date }
+            throw DecodingError.dataCorruptedError(in: container, debugDescription: "Unrecognized date \(text)")
+        }
+        return decoder
+    }()
+
+    static let encoder: JSONEncoder = {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        return encoder
+    }()
+
+    static func parseDate(_ text: String) -> Date? {
+        let withFraction = ISO8601DateFormatter()
+        withFraction.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = withFraction.date(from: text) { return date }
+        let plain = ISO8601DateFormatter()
+        plain.formatOptions = [.withInternetDateTime]
+        return plain.date(from: text)
+    }
+}
+
+enum Credential {
+    case none
+    case session
+    case device
+}
+
+/// Typed access to the RELAY API. Holds no restaurant rules: it sends requests and decodes answers.
+final class APIClient: @unchecked Sendable {
+    let baseURL: URL
+    private let urlSession: URLSession
+    private let lock = NSLock()
+    private var _sessionToken: String?
+    private var _deviceToken: String?
+
+    init(baseURL: URL, urlSession: URLSession? = nil) {
+        self.baseURL = baseURL
+        if let urlSession {
+            self.urlSession = urlSession
+        } else {
+            let configuration = URLSessionConfiguration.ephemeral
+            configuration.timeoutIntervalForRequest = 15
+            // Nothing from the API is written to a shared disk cache.
+            configuration.urlCache = nil
+            configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+            self.urlSession = URLSession(configuration: configuration)
+        }
+    }
+
+    var sessionToken: String? {
+        get { lock.lock(); defer { lock.unlock() }; return _sessionToken }
+        set { lock.lock(); _sessionToken = newValue; lock.unlock() }
+    }
+
+    var deviceToken: String? {
+        get { lock.lock(); defer { lock.unlock() }; return _deviceToken }
+        set { lock.lock(); _deviceToken = newValue; lock.unlock() }
+    }
+
+    func url(_ path: String, query: [String: String?] = [:]) -> URL {
+        var components = URLComponents(url: baseURL.appendingPathComponent("api/v1" + path), resolvingAgainstBaseURL: false)!
+        let items = query.compactMap { key, value in value.map { URLQueryItem(name: key, value: $0) } }
+        if !items.isEmpty { components.queryItems = items.sorted { $0.name < $1.name } }
+        return components.url!
+    }
+
+    func request(_ method: String, _ path: String, query: [String: String?] = [:], body: Data? = nil, credential: Credential = .session) -> URLRequest {
+        var request = URLRequest(url: url(path, query: query))
+        request.httpMethod = method
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let body {
+            request.httpBody = body
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
+        switch credential {
+        case .none:
+            break
+        case .session:
+            if let token = sessionToken { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        case .device:
+            if let token = deviceToken { request.setValue(token, forHTTPHeaderField: "X-Relay-Device") }
+        }
+        return request
+    }
+
+    func send(_ request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+        let data: Data
+        let response: URLResponse
+        do {
+            (data, response) = try await urlSession.data(for: request)
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()
+        } catch {
+            throw APIError.unreachable
+        }
+        guard let http = response as? HTTPURLResponse else { throw APIError.unreadable("no HTTP response") }
+        guard (200 ..< 300).contains(http.statusCode) else {
+            if let envelope = try? RelayJSON.decoder.decode(ErrorEnvelope.self, from: data) {
+                throw APIError.server(status: http.statusCode, code: envelope.error.code, message: envelope.error.message,
+                                      reasons: envelope.error.reasons ?? [], retryAfterSeconds: envelope.error.retryAfterSeconds)
+            }
+            throw APIError.server(status: http.statusCode, code: "HTTP_\(http.statusCode)",
+                                  message: String(localized: "The server couldn’t complete that. Try again."), reasons: [], retryAfterSeconds: nil)
+        }
+        return (data, http)
+    }
+
+    func decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
+        do {
+            return try RelayJSON.decoder.decode(type, from: data)
+        } catch {
+            throw APIError.unreadable(String(describing: error))
+        }
+    }
+
+    func get<T: Decodable>(_ path: String, query: [String: String?] = [:], credential: Credential = .session) async throws -> T {
+        let (data, _) = try await send(request("GET", path, query: query, credential: credential))
+        return try decode(T.self, from: data)
+    }
+
+    func post<T: Decodable>(_ path: String, body: JSONValue = .object([:]), credential: Credential = .session) async throws -> T {
+        let encoded = try RelayJSON.encoder.encode(body)
+        let (data, _) = try await send(request("POST", path, body: encoded, credential: credential))
+        return try decode(T.self, from: data)
+    }
+
+    /// Raw download used for exports: the file bytes and the name the server suggests.
+    func download(_ path: String, query: [String: String?] = [:]) async throws -> (data: Data, filename: String) {
+        var request = request("GET", path, query: query)
+        request.setValue("text/csv", forHTTPHeaderField: "Accept")
+        let (data, http) = try await send(request)
+        let disposition = http.value(forHTTPHeaderField: "Content-Disposition") ?? ""
+        let name = disposition.components(separatedBy: "filename=").last?.trimmingCharacters(in: CharacterSet(charactersIn: "\" ")) ?? "relay-export.csv"
+        return (data, name)
+    }
+}
+
+/// A JSON value for command payloads and for loosely-typed parts of responses.
+enum JSONValue: Codable, Equatable, Sendable {
+    case string(String)
+    case int(Int)
+    case double(Double)
+    case bool(Bool)
+    case null
+    case array([JSONValue])
+    case object([String: JSONValue])
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        if container.decodeNil() {
+            self = .null
+        } else if let value = try? container.decode(Bool.self) {
+            self = .bool(value)
+        } else if let value = try? container.decode(Int.self) {
+            self = .int(value)
+        } else if let value = try? container.decode(Double.self) {
+            self = .double(value)
+        } else if let value = try? container.decode(String.self) {
+            self = .string(value)
+        } else if let value = try? container.decode([JSONValue].self) {
+            self = .array(value)
+        } else {
+            self = .object(try container.decode([String: JSONValue].self))
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        switch self {
+        case let .string(value): try container.encode(value)
+        case let .int(value): try container.encode(value)
+        case let .double(value): try container.encode(value)
+        case let .bool(value): try container.encode(value)
+        case .null: try container.encodeNil()
+        case let .array(value): try container.encode(value)
+        case let .object(value): try container.encode(value)
+        }
+    }
+
+    subscript(key: String) -> JSONValue? {
+        if case let .object(dictionary) = self { return dictionary[key] }
+        return nil
+    }
+
+    var stringValue: String? {
+        if case let .string(value) = self { return value }
+        return nil
+    }
+
+    var intValue: Int? {
+        if case let .int(value) = self { return value }
+        return nil
+    }
+
+    var boolValue: Bool? {
+        if case let .bool(value) = self { return value }
+        return nil
+    }
+
+    var arrayValue: [JSONValue]? {
+        if case let .array(value) = self { return value }
+        return nil
+    }
+}
+
+extension JSONValue: ExpressibleByStringLiteral, ExpressibleByIntegerLiteral, ExpressibleByBooleanLiteral, ExpressibleByArrayLiteral, ExpressibleByDictionaryLiteral, ExpressibleByNilLiteral {
+    init(stringLiteral value: String) { self = .string(value) }
+    init(integerLiteral value: Int) { self = .int(value) }
+    init(booleanLiteral value: Bool) { self = .bool(value) }
+    init(arrayLiteral elements: JSONValue...) { self = .array(elements) }
+    init(dictionaryLiteral elements: (String, JSONValue)...) { self = .object(Dictionary(elements, uniquingKeysWith: { _, last in last })) }
+    init(nilLiteral: ()) { self = .null }
+}

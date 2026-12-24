@@ -1,0 +1,177 @@
+{
+  "ingredient": {
+    "id": "00000000-0000-4000-8000-000000000036",
+    "name": "Burger buns",
+    "baseUnit": "each",
+    "dimension": "count",
+    "lowStockThreshold": "4.000000",
+    "active": true,
+    "onHand": "15.000000",
+    "reserved": "2.000000",
+    "available": "13.000000",
+    "status": "ok",
+    "quarantined": false,
+    "estimated": true
+  },
+  "conversions": [
+    {
+      "id": "00000000-0000-4000-8000-000000000081",
+      "fromUnit": "bag",
+      "kind": "pack",
+      "basePerUnit": "8.000000",
+      "version": 1
+    }
+  ],
+  "reservations": [
+    {
+      "id": "00000000-0000-4000-8000-000000000082",
+      "quantity": "1.000000",
+      "attemptId": "00000000-0000-4000-8000-000000000040",
+      "orderId": "00000000-0000-4000-8000-000000000018",
+      "orderReference": "0042",
+      "itemName": "Burger",
+      "portionNo": 2,
+      "createdAt": "2026-01-15T17:30:00.000Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000083",
+      "quantity": "1.000000",
+      "attemptId": "00000000-0000-4000-8000-000000000046",
+      "orderId": "00000000-0000-4000-8000-000000000044",
+      "orderReference": "0043",
+      "itemName": "Burger",
+      "portionNo": 1,
+      "createdAt": "2026-01-15T17:30:00.000Z"
+    }
+  ],
+  "movements": [
+    {
+      "id": "00000000-0000-4000-8000-000000000035",
+      "kind": "count_adjustment",
+      "quantity": "-1.000000",
+      "onHandAfter": "15.000000",
+      "sequence": 51,
+      "occurredAt": "2026-01-15T17:30:00.000Z",
+      "reason": "Count: observed 15.000000, expected 16.000000 at cutoff",
+      "enteredQuantity": null,
+      "enteredUnit": null,
+      "actor": "Olivia Owner",
+      "device": null,
+      "orderId": null,
+      "orderReference": null,
+      "attemptId": null,
+      "attemptNumber": null,
+      "portionNo": null,
+      "itemName": null,
+      "correctsMovementId": null,
+      "correctedByMovementId": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000084",
+      "kind": "receipt",
+      "quantity": "8.000000",
+      "onHandAfter": "16.000000",
+      "sequence": 43,
+      "occurredAt": "2026-01-15T17:30:00.000Z",
+      "reason": "Morning delivery",
+      "enteredQuantity": "1.000000",
+      "enteredUnit": "bag",
+      "actor": "Olivia Owner",
+      "device": null,
+      "orderId": null,
+      "orderReference": null,
+      "attemptId": null,
+      "attemptNumber": null,
+      "portionNo": null,
+      "itemName": null,
+      "correctsMovementId": null,
+      "correctedByMovementId": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000063",
+      "kind": "consumption",
+      "quantity": "-1.000000",
+      "onHandAfter": "8.000000",
+      "sequence": 36,
+      "occurredAt": "2026-01-15T17:30:00.000Z",
+      "reason": null,
+      "enteredQuantity": null,
+      "enteredUnit": null,
+      "actor": "Olivia Owner",
+      "device": null,
+      "orderId": "00000000-0000-4000-8000-000000000026",
+      "orderReference": "0044",
+      "attemptId": "00000000-0000-4000-8000-000000000052",
+      "attemptNumber": 1,
+      "portionNo": 1,
+      "itemName": "Burger",
+      "correctsMovementId": null,
+      "correctedByMovementId": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000067",
+      "kind": "consumption",
+      "quantity": "-1.000000",
+      "onHandAfter": "9.000000",
+      "sequence": 24,
+      "occurredAt": "2026-01-15T17:30:00.000Z",
+      "reason": null,
+      "enteredQuantity": null,
+      "enteredUnit": null,
+      "actor": "Gary Grill",
+      "device": "Grill tablet",
+      "orderId": "00000000-0000-4000-8000-000000000018",
+      "orderReference": "0042",
+      "attemptId": "00000000-0000-4000-8000-000000000022",
+      "attemptNumber": 1,
+      "portionNo": 1,
+      "itemName": "Burger",
+      "correctsMovementId": null,
+      "correctedByMovementId": null
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000085",
+      "kind": "opening",
+      "quantity": "10.000000",
+      "onHandAfter": "10.000000",
+      "sequence": 8,
+      "occurredAt": "2026-01-15T17:30:00.000Z",
+      "reason": "Opening count",
+      "enteredQuantity": "10.000000",
+      "enteredUnit": "each",
+      "actor": "Olivia Owner",
+      "device": null,
+      "orderId": null,
+      "orderReference": null,
+      "attemptId": null,
+      "attemptNumber": null,
+      "portionNo": null,
+      "itemName": null,
+      "correctsMovementId": null,
+      "correctedByMovementId": null
+    }
+  ],
+  "nextBeforeSequence": null,
+  "counts": [
+    {
+      "id": "00000000-0000-4000-8000-000000000034",
+      "status": "finalized",
+      "cutoffSequence": 48,
+      "cutoffAt": "2026-01-15T17:30:00.000Z",
+      "expectedAtCutoff": "16.000000",
+      "observedQuantity": "15.000000",
+      "timing": "confirmed",
+      "adjustment": "-1.000000",
+      "statusReason": null,
+      "openedBy": "Olivia Owner",
+      "finalizedBy": "Olivia Owner",
+      "finalizedAt": "2026-01-15T17:30:00.000Z"
+    }
+  ],
+  "usedByRecipes": [
+    {
+      "id": "00000000-0000-4000-8000-000000000060",
+      "name": "Burger"
+    }
+  ]
+}

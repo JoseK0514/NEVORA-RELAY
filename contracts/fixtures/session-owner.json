@@ -1,0 +1,60 @@
+{
+  "user": {
+    "id": "00000000-0000-4000-8000-000000000012",
+    "displayName": "Olivia Owner",
+    "email": "owner1.b22e9f@example.test"
+  },
+  "sessionKind": "password",
+  "expiresAt": "2026-01-15T17:30:00.000Z",
+  "device": null,
+  "businesses": [
+    {
+      "id": "00000000-0000-4000-8000-000000000008",
+      "name": "Contract Kitchen",
+      "synthetic": true,
+      "role": "owner",
+      "membershipId": "00000000-0000-4000-8000-000000000013",
+      "locations": [
+        {
+          "id": "00000000-0000-4000-8000-000000000003",
+          "name": "Main",
+          "timezone": "America/New_York",
+          "serviceDayCutoff": "04:00",
+          "authorityEpoch": 1,
+          "status": "active",
+          "permissions": [
+            "audit.view",
+            "business.manage",
+            "config.manage",
+            "devices.manage",
+            "diagnostics.view",
+            "exceptions.manage",
+            "expedite.view",
+            "export.run",
+            "inventory.correct",
+            "inventory.manage",
+            "inventory.view",
+            "kitchen.handoff",
+            "kitchen.remake",
+            "kitchen.resolve",
+            "kitchen.view",
+            "kitchen.work",
+            "orders.view",
+            "pos.manage",
+            "recipes.manage",
+            "team.manage"
+          ],
+          "stationIds": null
+        }
+      ]
+    }
+  ],
+  "environment": {
+    "name": "test",
+    "label": "Verification · synthetic data",
+    "synthetic": true,
+    "simulatedPos": true
+  },
+  "idleLockSeconds": 900,
+  "serverTime": "2026-01-15T17:30:00.000Z"
+}

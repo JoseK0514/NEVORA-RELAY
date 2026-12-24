@@ -1,0 +1,51 @@
+{
+  "user": {
+    "id": "00000000-0000-4000-8000-000000000014",
+    "displayName": "Gary Grill",
+    "email": null
+  },
+  "sessionKind": "pin",
+  "expiresAt": "2026-01-15T17:30:00.000Z",
+  "device": {
+    "id": "00000000-0000-4000-8000-000000000007",
+    "label": "Grill tablet",
+    "mode": "station",
+    "locationId": "00000000-0000-4000-8000-000000000003",
+    "stationIds": [
+      "00000000-0000-4000-8000-000000000009"
+    ]
+  },
+  "businesses": [
+    {
+      "id": "00000000-0000-4000-8000-000000000008",
+      "name": "Contract Kitchen",
+      "synthetic": true,
+      "role": "kitchen",
+      "membershipId": "00000000-0000-4000-8000-000000000011",
+      "locations": [
+        {
+          "id": "00000000-0000-4000-8000-000000000003",
+          "name": "Main",
+          "timezone": "America/New_York",
+          "serviceDayCutoff": "04:00",
+          "authorityEpoch": 1,
+          "status": "active",
+          "permissions": [
+            "kitchen.work"
+          ],
+          "stationIds": [
+            "00000000-0000-4000-8000-000000000009"
+          ]
+        }
+      ]
+    }
+  ],
+  "environment": {
+    "name": "test",
+    "label": "Verification · synthetic data",
+    "synthetic": true,
+    "simulatedPos": true
+  },
+  "idleLockSeconds": 900,
+  "serverTime": "2026-01-15T17:30:00.000Z"
+}

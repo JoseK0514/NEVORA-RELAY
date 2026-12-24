@@ -1,0 +1,159 @@
+{
+  "order": {
+    "id": "00000000-0000-4000-8000-000000000044",
+    "displayReference": "0043",
+    "externalOrderId": "ord_000002",
+    "serviceType": "takeout",
+    "tableRef": null,
+    "pickupRef": "Sam",
+    "kitchenState": "active",
+    "commercialState": "open",
+    "paymentState": "unpaid",
+    "placedAt": "2026-01-15T17:30:00.000Z",
+    "serviceDay": "2026-12-24",
+    "revisionNo": 1,
+    "version": 2,
+    "recoveryRequired": false
+  },
+  "lines": [
+    {
+      "id": "00000000-0000-4000-8000-000000000051",
+      "name": "Chef special",
+      "orderedQuantity": "1.000000",
+      "releasedQuantity": "1.000000",
+      "hold": "none",
+      "scheduledFor": null,
+      "canceled": false,
+      "modifiers": [],
+      "note": null,
+      "blockedReason": "unrouted"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000048",
+      "name": "Burger",
+      "orderedQuantity": "1.000000",
+      "releasedQuantity": "1.000000",
+      "hold": "none",
+      "scheduledFor": null,
+      "canceled": false,
+      "modifiers": [],
+      "note": null,
+      "blockedReason": null
+    }
+  ],
+  "runs": [
+    {
+      "id": "00000000-0000-4000-8000-000000000045",
+      "generation": 1,
+      "kind": "original",
+      "state": "active",
+      "version": 2,
+      "reason": null,
+      "openedAt": "2026-01-15T17:30:00.000Z",
+      "openedBy": null,
+      "attempts": [
+        {
+          "id": "00000000-0000-4000-8000-000000000046",
+          "orderLineId": "00000000-0000-4000-8000-000000000048",
+          "portionNo": 1,
+          "attemptNumber": 1,
+          "current": true,
+          "state": "queued",
+          "version": 1,
+          "quantity": "1.000000",
+          "itemName": "Burger",
+          "modifiers": [],
+          "note": null,
+          "recipe": {
+            "name": "Burger",
+            "recipeId": "00000000-0000-4000-8000-000000000060",
+            "versionNumber": 2,
+            "recipeVersionId": "00000000-0000-4000-8000-000000000061"
+          },
+          "components": [
+            {
+              "total": "0.150000",
+              "baseUnit": "kg",
+              "qtyPerUnit": "0.150000",
+              "ingredientId": "00000000-0000-4000-8000-000000000032",
+              "ingredientName": "Ground beef"
+            },
+            {
+              "total": "1.000000",
+              "baseUnit": "each",
+              "qtyPerUnit": "1.000000",
+              "ingredientId": "00000000-0000-4000-8000-000000000036",
+              "ingredientName": "Burger buns"
+            }
+          ],
+          "coverage": "complete",
+          "consumed": false,
+          "remakeOfId": null,
+          "remakeReason": null,
+          "disposition": null,
+          "canceledReason": null,
+          "startedAt": null,
+          "readyAt": null,
+          "tasks": [
+            {
+              "id": "00000000-0000-4000-8000-000000000050",
+              "stationId": "00000000-0000-4000-8000-000000000009",
+              "stationLabel": "Grill",
+              "state": "queued",
+              "startedAt": null,
+              "startedBy": null,
+              "readyAt": null,
+              "readyBy": null
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000049",
+              "stationId": "00000000-0000-4000-8000-000000000017",
+              "stationLabel": "Assembly",
+              "state": "queued",
+              "startedAt": null,
+              "startedBy": null,
+              "readyAt": null,
+              "readyBy": null
+            }
+          ],
+          "reservations": [
+            {
+              "ingredient": "Burger buns",
+              "baseUnit": "each",
+              "initialQuantity": "1.000000",
+              "remainingQuantity": "1.000000",
+              "state": "active"
+            },
+            {
+              "ingredient": "Ground beef",
+              "baseUnit": "kg",
+              "initialQuantity": "0.150000",
+              "remainingQuantity": "0.150000",
+              "state": "active"
+            }
+          ],
+          "movements": [],
+          "dispositionRecord": null
+        }
+      ]
+    }
+  ],
+  "changes": [],
+  "handoffs": [],
+  "timeline": [
+    {
+      "at": "2026-01-15T17:30:00.000Z",
+      "kind": "pos_revision",
+      "text": "POS revision 1 received (webhook)",
+      "actor": null,
+      "refId": "00000000-0000-4000-8000-000000000065"
+    },
+    {
+      "at": "2026-01-15T17:30:00.000Z",
+      "kind": "run_opened",
+      "text": "Kitchen run 1 opened",
+      "actor": null,
+      "refId": "00000000-0000-4000-8000-000000000045"
+    }
+  ]
+}

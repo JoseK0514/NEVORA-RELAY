@@ -1,0 +1,1593 @@
+{
+  "commands": [
+    {
+      "type": "kitchen.startTask",
+      "permissions": [
+        "kitchen.work"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "taskId",
+          "expectedOrderVersion",
+          "expectedRunVersion",
+          "expectedAttemptVersion"
+        ],
+        "properties": {
+          "taskId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "expectedOrderVersion": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "expectedRunVersion": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "expectedAttemptVersion": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "type": "kitchen.readyTask",
+      "permissions": [
+        "kitchen.work"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "taskId",
+          "expectedOrderVersion",
+          "expectedRunVersion",
+          "expectedAttemptVersion"
+        ],
+        "properties": {
+          "taskId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "expectedOrderVersion": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "expectedRunVersion": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "expectedAttemptVersion": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "type": "kitchen.recallTask",
+      "permissions": [
+        "kitchen.work"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "taskId",
+          "expectedOrderVersion",
+          "expectedRunVersion",
+          "expectedAttemptVersion"
+        ],
+        "properties": {
+          "taskId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "expectedOrderVersion": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "expectedRunVersion": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "expectedAttemptVersion": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "type": "kitchen.handoff",
+      "permissions": [
+        "kitchen.handoff"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "runId",
+          "expectedOrderVersion",
+          "expectedRunVersion"
+        ],
+        "properties": {
+          "runId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "expectedOrderVersion": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "expectedRunVersion": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "type": "kitchen.remake",
+      "permissions": [
+        "kitchen.remake"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "attemptId",
+          "reason",
+          "disposition",
+          "expectedOrderVersion",
+          "expectedRunVersion",
+          "expectedAttemptVersion"
+        ],
+        "properties": {
+          "attemptId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "reason": {
+            "minLength": 3,
+            "maxLength": 300,
+            "type": "string"
+          },
+          "disposition": {
+            "anyOf": [
+              {
+                "const": "waste",
+                "type": "string"
+              },
+              {
+                "const": "comped",
+                "type": "string"
+              },
+              {
+                "const": "staff_meal",
+                "type": "string"
+              },
+              {
+                "const": "served_anyway",
+                "type": "string"
+              }
+            ]
+          },
+          "expectedOrderVersion": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "expectedRunVersion": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "expectedAttemptVersion": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "type": "kitchen.resolveChange",
+      "permissions": [
+        "kitchen.resolve"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "changeId",
+          "decision",
+          "reason",
+          "expectedOrderVersion"
+        ],
+        "properties": {
+          "changeId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "const": "retain",
+                "type": "string"
+              },
+              {
+                "const": "cancel",
+                "type": "string"
+              },
+              {
+                "const": "replace",
+                "type": "string"
+              },
+              {
+                "const": "dismiss",
+                "type": "string"
+              }
+            ]
+          },
+          "disposition": {
+            "anyOf": [
+              {
+                "const": "waste",
+                "type": "string"
+              },
+              {
+                "const": "comped",
+                "type": "string"
+              },
+              {
+                "const": "staff_meal",
+                "type": "string"
+              },
+              {
+                "const": "served_anyway",
+                "type": "string"
+              }
+            ]
+          },
+          "reason": {
+            "minLength": 3,
+            "maxLength": 300,
+            "type": "string"
+          },
+          "expectedOrderVersion": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "type": "kitchen.openReplacementRun",
+      "permissions": [
+        "kitchen.remake"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "orderId",
+          "items",
+          "reason",
+          "expectedOrderVersion"
+        ],
+        "properties": {
+          "orderId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "items": {
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "orderLineId",
+                "quantity"
+              ],
+              "properties": {
+                "orderLineId": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "reason": {
+            "minLength": 3,
+            "maxLength": 300,
+            "type": "string"
+          },
+          "expectedOrderVersion": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "type": "inventory.createIngredient",
+      "permissions": [
+        "inventory.manage"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "baseUnit"
+        ],
+        "properties": {
+          "name": {
+            "minLength": 1,
+            "maxLength": 120,
+            "type": "string"
+          },
+          "baseUnit": {
+            "minLength": 1,
+            "maxLength": 40,
+            "type": "string"
+          },
+          "lowStockThreshold": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "maxLength": 24,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "openingQuantity": {
+            "minLength": 1,
+            "maxLength": 24,
+            "type": "string"
+          },
+          "openingUnit": {
+            "minLength": 1,
+            "maxLength": 40,
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "type": "inventory.updateIngredient",
+      "permissions": [
+        "inventory.manage"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ingredientId"
+        ],
+        "properties": {
+          "ingredientId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "minLength": 1,
+            "maxLength": 120,
+            "type": "string"
+          },
+          "lowStockThreshold": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "maxLength": 24,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "active": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    {
+      "type": "inventory.setConversion",
+      "permissions": [
+        "inventory.manage"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ingredientId",
+          "fromUnit",
+          "basePerUnit"
+        ],
+        "properties": {
+          "ingredientId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "fromUnit": {
+            "minLength": 1,
+            "maxLength": 40,
+            "type": "string"
+          },
+          "basePerUnit": {
+            "minLength": 1,
+            "maxLength": 24,
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "type": "inventory.receive",
+      "permissions": [
+        "inventory.manage"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ingredientId",
+          "quantity",
+          "unit"
+        ],
+        "properties": {
+          "ingredientId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "quantity": {
+            "minLength": 1,
+            "maxLength": 24,
+            "type": "string"
+          },
+          "unit": {
+            "minLength": 1,
+            "maxLength": 40,
+            "type": "string"
+          },
+          "note": {
+            "maxLength": 300,
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "type": "inventory.recordSpoilage",
+      "permissions": [
+        "inventory.manage"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ingredientId",
+          "quantity",
+          "unit",
+          "reason"
+        ],
+        "properties": {
+          "ingredientId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "quantity": {
+            "minLength": 1,
+            "maxLength": 24,
+            "type": "string"
+          },
+          "unit": {
+            "minLength": 1,
+            "maxLength": 40,
+            "type": "string"
+          },
+          "reason": {
+            "minLength": 3,
+            "maxLength": 300,
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "type": "inventory.correctMovement",
+      "permissions": [
+        "inventory.correct"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "movementId",
+          "reason"
+        ],
+        "properties": {
+          "movementId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "reason": {
+            "minLength": 3,
+            "maxLength": 300,
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "type": "inventory.openCount",
+      "permissions": [
+        "inventory.manage"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ingredientId"
+        ],
+        "properties": {
+          "ingredientId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "type": "inventory.recordCount",
+      "permissions": [
+        "inventory.manage"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "countId",
+          "observedQuantity",
+          "unit",
+          "timing"
+        ],
+        "properties": {
+          "countId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "observedQuantity": {
+            "minLength": 1,
+            "maxLength": 24,
+            "type": "string"
+          },
+          "unit": {
+            "minLength": 1,
+            "maxLength": 40,
+            "type": "string"
+          },
+          "timing": {
+            "anyOf": [
+              {
+                "const": "confirmed",
+                "type": "string"
+              },
+              {
+                "const": "ambiguous",
+                "type": "string"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "type": "inventory.finalizeCount",
+      "permissions": [
+        "inventory.correct"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "countId"
+        ],
+        "properties": {
+          "countId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "type": "inventory.voidCount",
+      "permissions": [
+        "inventory.manage"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "countId",
+          "reason"
+        ],
+        "properties": {
+          "countId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "reason": {
+            "minLength": 3,
+            "maxLength": 300,
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "type": "config.createStation",
+      "permissions": [
+        "config.manage"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label"
+        ],
+        "properties": {
+          "label": {
+            "minLength": 1,
+            "maxLength": 60,
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "type": "config.updateStation",
+      "permissions": [
+        "config.manage"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "stationId"
+        ],
+        "properties": {
+          "stationId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "label": {
+            "minLength": 1,
+            "maxLength": 60,
+            "type": "string"
+          },
+          "active": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    {
+      "type": "config.publishRecipe",
+      "permissions": [
+        "recipes.manage"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "components"
+        ],
+        "properties": {
+          "recipeId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "name": {
+            "minLength": 1,
+            "maxLength": 120,
+            "type": "string"
+          },
+          "components": {
+            "minItems": 1,
+            "maxItems": 60,
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "ingredientId",
+                "quantity",
+                "unit"
+              ],
+              "properties": {
+                "ingredientId": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "quantity": {
+                  "minLength": 1,
+                  "maxLength": 24,
+                  "type": "string"
+                },
+                "unit": {
+                  "minLength": 1,
+                  "maxLength": 40,
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "modifierRules": {
+            "maxItems": 200,
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "externalModifierId",
+                "effect"
+              ],
+              "properties": {
+                "externalModifierId": {
+                  "minLength": 1,
+                  "maxLength": 120,
+                  "type": "string"
+                },
+                "effect": {
+                  "anyOf": [
+                    {
+                      "const": "none",
+                      "type": "string"
+                    },
+                    {
+                      "const": "adjust",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "ingredientId": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "quantity": {
+                  "minLength": 1,
+                  "maxLength": 24,
+                  "type": "string"
+                },
+                "unit": {
+                  "minLength": 1,
+                  "maxLength": 40,
+                  "type": "string"
+                },
+                "direction": {
+                  "anyOf": [
+                    {
+                      "const": "add",
+                      "type": "string"
+                    },
+                    {
+                      "const": "remove",
+                      "type": "string"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "config.mapMenuItem",
+      "permissions": [
+        "config.manage",
+        "recipes.manage"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "menuItemId"
+        ],
+        "properties": {
+          "menuItemId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "recipeId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stationIds": {
+            "maxItems": 12,
+            "uniqueItems": true,
+            "type": "array",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          "quantityKind": {
+            "anyOf": [
+              {
+                "const": "count",
+                "type": "string"
+              },
+              {
+                "const": "weighed",
+                "type": "string"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "type": "config.updateLocation",
+      "permissions": [
+        "config.manage"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {
+          "name": {
+            "minLength": 1,
+            "maxLength": 120,
+            "type": "string"
+          },
+          "timezone": {
+            "minLength": 1,
+            "maxLength": 64,
+            "type": "string"
+          },
+          "serviceDayCutoff": {
+            "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "type": "exceptions.resolve",
+      "permissions": [
+        "exceptions.manage"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "exceptionId",
+          "resolution",
+          "note"
+        ],
+        "properties": {
+          "exceptionId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "resolution": {
+            "anyOf": [
+              {
+                "const": "fixed",
+                "type": "string"
+              },
+              {
+                "const": "dismissed",
+                "type": "string"
+              },
+              {
+                "const": "accepted",
+                "type": "string"
+              }
+            ]
+          },
+          "note": {
+            "minLength": 3,
+            "maxLength": 300,
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "type": "access.invite",
+      "permissions": [
+        "team.manage"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "displayName",
+          "email",
+          "role"
+        ],
+        "properties": {
+          "displayName": {
+            "minLength": 1,
+            "maxLength": 120,
+            "type": "string"
+          },
+          "email": {
+            "minLength": 3,
+            "maxLength": 254,
+            "type": "string"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "const": "manager",
+                "type": "string"
+              },
+              {
+                "const": "kitchen",
+                "type": "string"
+              },
+              {
+                "const": "expediter",
+                "type": "string"
+              },
+              {
+                "const": "support",
+                "type": "string"
+              }
+            ]
+          },
+          "permissions": {
+            "uniqueItems": true,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "const": "business.manage",
+                  "type": "string"
+                },
+                {
+                  "const": "team.manage",
+                  "type": "string"
+                },
+                {
+                  "const": "devices.manage",
+                  "type": "string"
+                },
+                {
+                  "const": "pos.manage",
+                  "type": "string"
+                },
+                {
+                  "const": "config.manage",
+                  "type": "string"
+                },
+                {
+                  "const": "recipes.manage",
+                  "type": "string"
+                },
+                {
+                  "const": "inventory.view",
+                  "type": "string"
+                },
+                {
+                  "const": "inventory.manage",
+                  "type": "string"
+                },
+                {
+                  "const": "inventory.correct",
+                  "type": "string"
+                },
+                {
+                  "const": "kitchen.view",
+                  "type": "string"
+                },
+                {
+                  "const": "kitchen.work",
+                  "type": "string"
+                },
+                {
+                  "const": "expedite.view",
+                  "type": "string"
+                },
+                {
+                  "const": "kitchen.handoff",
+                  "type": "string"
+                },
+                {
+                  "const": "kitchen.resolve",
+                  "type": "string"
+                },
+                {
+                  "const": "kitchen.remake",
+                  "type": "string"
+                },
+                {
+                  "const": "orders.view",
+                  "type": "string"
+                },
+                {
+                  "const": "exceptions.manage",
+                  "type": "string"
+                },
+                {
+                  "const": "audit.view",
+                  "type": "string"
+                },
+                {
+                  "const": "export.run",
+                  "type": "string"
+                },
+                {
+                  "const": "diagnostics.view",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "stationIds": {
+            "anyOf": [
+              {
+                "uniqueItems": true,
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "minLength": 10,
+            "maxLength": 300,
+            "type": "string"
+          },
+          "accessHours": {
+            "minimum": 1,
+            "maximum": 72,
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "type": "access.revokeInvitation",
+      "permissions": [
+        "team.manage"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "invitationId"
+        ],
+        "properties": {
+          "invitationId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "type": "access.updateGrant",
+      "permissions": [
+        "team.manage"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "membershipId",
+          "permissions"
+        ],
+        "properties": {
+          "membershipId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "permissions": {
+            "uniqueItems": true,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "const": "business.manage",
+                  "type": "string"
+                },
+                {
+                  "const": "team.manage",
+                  "type": "string"
+                },
+                {
+                  "const": "devices.manage",
+                  "type": "string"
+                },
+                {
+                  "const": "pos.manage",
+                  "type": "string"
+                },
+                {
+                  "const": "config.manage",
+                  "type": "string"
+                },
+                {
+                  "const": "recipes.manage",
+                  "type": "string"
+                },
+                {
+                  "const": "inventory.view",
+                  "type": "string"
+                },
+                {
+                  "const": "inventory.manage",
+                  "type": "string"
+                },
+                {
+                  "const": "inventory.correct",
+                  "type": "string"
+                },
+                {
+                  "const": "kitchen.view",
+                  "type": "string"
+                },
+                {
+                  "const": "kitchen.work",
+                  "type": "string"
+                },
+                {
+                  "const": "expedite.view",
+                  "type": "string"
+                },
+                {
+                  "const": "kitchen.handoff",
+                  "type": "string"
+                },
+                {
+                  "const": "kitchen.resolve",
+                  "type": "string"
+                },
+                {
+                  "const": "kitchen.remake",
+                  "type": "string"
+                },
+                {
+                  "const": "orders.view",
+                  "type": "string"
+                },
+                {
+                  "const": "exceptions.manage",
+                  "type": "string"
+                },
+                {
+                  "const": "audit.view",
+                  "type": "string"
+                },
+                {
+                  "const": "export.run",
+                  "type": "string"
+                },
+                {
+                  "const": "diagnostics.view",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "stationIds": {
+            "anyOf": [
+              {
+                "uniqueItems": true,
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "type": "access.revokeMember",
+      "permissions": [
+        "team.manage"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "membershipId",
+          "reason"
+        ],
+        "properties": {
+          "membershipId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "reason": {
+            "minLength": 3,
+            "maxLength": 300,
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "type": "access.setPin",
+      "permissions": null,
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "pin"
+        ],
+        "properties": {
+          "membershipId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "pin": {
+            "minLength": 4,
+            "maxLength": 8,
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "type": "access.createEnrollment",
+      "permissions": [
+        "devices.manage"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "label",
+          "mode"
+        ],
+        "properties": {
+          "label": {
+            "minLength": 1,
+            "maxLength": 60,
+            "type": "string"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "const": "station",
+                "type": "string"
+              },
+              {
+                "const": "expediter",
+                "type": "string"
+              },
+              {
+                "const": "manager",
+                "type": "string"
+              }
+            ]
+          },
+          "stationIds": {
+            "uniqueItems": true,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "access.revokeDevice",
+      "permissions": [
+        "devices.manage"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "deviceId"
+        ],
+        "properties": {
+          "deviceId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "type": "pos.connect",
+      "permissions": [
+        "pos.manage"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "provider"
+        ],
+        "properties": {
+          "provider": {
+            "const": "simulated",
+            "type": "string"
+          },
+          "merchantId": {
+            "minLength": 3,
+            "maxLength": 60,
+            "type": "string"
+          },
+          "apiKey": {
+            "minLength": 8,
+            "maxLength": 200,
+            "type": "string"
+          },
+          "signingSecret": {
+            "minLength": 8,
+            "maxLength": 200,
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "type": "pos.mapLocation",
+      "permissions": [
+        "pos.manage"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "connectionId",
+          "externalLocationId"
+        ],
+        "properties": {
+          "connectionId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "externalLocationId": {
+            "minLength": 1,
+            "maxLength": 120,
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "type": "pos.importMenu",
+      "permissions": [
+        "pos.manage",
+        "config.manage"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "connectionId"
+        ],
+        "properties": {
+          "connectionId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "type": "pos.disconnect",
+      "permissions": [
+        "pos.manage"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "connectionId",
+          "reason"
+        ],
+        "properties": {
+          "connectionId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "reason": {
+            "minLength": 3,
+            "maxLength": 300,
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "type": "pos.reconcile",
+      "permissions": [
+        "pos.manage",
+        "exceptions.manage"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "connectionId"
+        ],
+        "properties": {
+          "connectionId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "type": "pos.retryJob",
+      "permissions": [
+        "exceptions.manage"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "jobId"
+        ],
+        "properties": {
+          "jobId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "type": "orders.reprocess",
+      "permissions": [
+        "exceptions.manage",
+        "kitchen.resolve"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "orderId"
+        ],
+        "properties": {
+          "orderId": {
+            "format": "uuid",
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "type": "recovery.decide",
+      "permissions": [
+        "inventory.correct",
+        "exceptions.manage"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "caseId",
+          "subjectType",
+          "subjectId",
+          "decision",
+          "note"
+        ],
+        "properties": {
+          "caseId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "subjectType": {
+            "anyOf": [
+              {
+                "const": "order",
+                "type": "string"
+              },
+              {
+                "const": "stock",
+                "type": "string"
+              }
+            ]
+          },
+          "subjectId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "const": "confirm_state",
+                "type": "string"
+              },
+              {
+                "const": "accept_balance",
+                "type": "string"
+              },
+              {
+                "const": "set_counted",
+                "type": "string"
+              }
+            ]
+          },
+          "countedQuantity": {
+            "maxLength": 24,
+            "type": "string"
+          },
+          "note": {
+            "minLength": 3,
+            "maxLength": 300,
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "type": "recovery.resume",
+      "permissions": [
+        "business.manage",
+        "exceptions.manage"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "caseId",
+          "note"
+        ],
+        "properties": {
+          "caseId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "note": {
+            "minLength": 3,
+            "maxLength": 300,
+            "type": "string"
+          }
+        }
+      }
+    }
+  ]
+}

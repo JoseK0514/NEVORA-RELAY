@@ -1,0 +1,14 @@
+{
+  "error": {
+    "code": "HANDOFF_BLOCKED",
+    "message": "Burger changed after cooking started: now Gluten-free bun · “No onions”. Review before handoff.",
+    "retryable": false,
+    "correlationId": "req_example",
+    "reasons": [
+      "Burger changed after cooking started: now Gluten-free bun · “No onions”. Review before handoff.",
+      "Waiting for Grill · 2 Burger",
+      "Waiting for Assembly · 2 Burger"
+    ],
+    "runState": "active"
+  }
+}
