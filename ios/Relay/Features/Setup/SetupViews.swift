@@ -85,6 +85,8 @@ struct CreateRestaurantView: View {
                 }
             }
             .actionFeedback(runner)
+            // Not while the answer is on its way: it could no longer be shown.
+            .interactiveDismissDisabled(runner.busy)
         }
     }
 

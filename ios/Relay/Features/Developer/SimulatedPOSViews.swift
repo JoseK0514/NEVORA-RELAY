@@ -282,9 +282,11 @@ struct SimOrderSheet: View {
             .navigationTitle(Text(verbatim: "#\(order.ticket)"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.disabled(runner.busy) }
             }
             .actionFeedback(runner)
+            // Not while the answer is on its way: it could no longer be shown.
+            .interactiveDismissDisabled(runner.busy)
         }
     }
 
