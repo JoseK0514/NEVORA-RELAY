@@ -209,7 +209,11 @@ final class OwnerTourTests: RelayUITestCase {
         tap("export-orders", timeout: 30)
         waitFor(element("export-share"), "the share button for the export", timeout: 40)
         capture("\(number)-export-ready")
+        // The sheet first: Setup is still on the export screen until that is left as well.
+        app.buttons["Done"].firstMatch.tap()
+        waitUntil("the export sheet closes", timeout: 20) { !self.element("export-share").exists }
         goBack()
+        waitFor(element("more-export"), "Setup again after the export", timeout: 20)
 
         try closeLateTicket(ticket, api)
         try addLocationAndComeBack("Annex \(ticket)", api)
