@@ -204,10 +204,30 @@ export interface NewAttempt {
   revisionNo: number;
   remakeOfId?: string | null;
   remakeReason?: string | null;
+  /** Where the ticket is now. Without it, or when one of them closed, the menu says where it goes. */
+  stationIds?: string[] | null;
+}
+
+/** The stations a portion is at, or null when one of them no longer exists. */
+export async function stationsOf(ctx: LocationCtx, attemptId: string): Promise<string[] | null> {
+  const rows = (
+    await ctx.tx.query<{ id: string; status: string }>(
+      `SELECT s.id, s.status FROM station_tasks t JOIN stations s ON s.id = t.station_id WHERE t.attempt_id = $1 AND t.state <> 'canceled' ORDER BY s.id`,
+      [attemptId],
+    )
+  ).rows;
+  return rows.length > 0 && rows.every((r) => r.status === 'active') ? rows.map((r) => r.id) : null;
+}
+
+/** A ticket in the kitchen stays at its stations; without this it goes where the menu says. */
+function keepStations(frozen: Frozen, stationIds: string[] | null | undefined): Frozen {
+  if (!stationIds) return frozen;
+  const routing = { ...(frozen.snapshot.routing as Record<string, unknown>), stationIds };
+  return { ...frozen, stationIds, snapshot: { ...frozen.snapshot, routing } };
 }
 
 export async function createAttempt(ctx: LocationCtx, a: NewAttempt): Promise<string> {
-  const frozen = await freeze(ctx, a.line, a.qty, a.revisionNo);
+  const frozen = keepStations(await freeze(ctx, a.line, a.qty, a.revisionNo), a.stationIds);
   const row = await ctx.tx.one<{ id: string }>(
     `INSERT INTO preparation_attempts (business_id, location_id, order_id, run_id, work_unit_id, attempt_number, qty, snapshot, prep_signature, coverage, remake_of_id, remake_reason)
      VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
@@ -278,17 +298,26 @@ export async function createPortion(
   return attemptId;
 }
 
-/** Replace the frozen snapshot, tasks and reservations of a still-queued attempt atomically. */
+/**
+ * Replace the frozen snapshot, tasks and reservations of a still-queued attempt atomically. It
+ * stays at the stations it is at: changing a dish's stations is for new orders. It moves only when
+ * the item itself is another one, or a person asked for the order to be tried again
+ * (`stations: 'menu'`), and never to nowhere.
+ */
 export async function refreezeQueuedAttempt(
   ctx: LocationCtx,
   attempt: { id: string; order_id: string; work_unit_id: string },
   line: LineRow,
   qty: Micro,
   revisionNo: number,
+  stations: 'keep' | 'menu' = 'keep',
 ): Promise<void> {
   const balances = txBalances(ctx);
   await releaseReservations(ctx, balances, attempt.id);
-  const frozen = await freeze(ctx, line, qty, revisionNo);
+  const now = await freeze(ctx, line, qty, revisionNo);
+  const was = await ctx.tx.one<{ item: string | null }>(`SELECT snapshot->>'menuItemId' AS item FROM preparation_attempts WHERE id = $1`, [attempt.id]);
+  const stay = now.stationIds.length === 0 || (stations === 'keep' && was.item === line.menu_item_id);
+  const frozen = keepStations(now, stay ? await stationsOf(ctx, attempt.id) : null);
   await ctx.tx.query(
     `UPDATE preparation_attempts SET snapshot = $2, prep_signature = $3, coverage = $4, qty = $5, accepted_signature = NULL, version = version + 1 WHERE id = $1`,
     [attempt.id, JSON.stringify(frozen.snapshot), line.prep_signature, frozen.coverage, formatQty(qty)],

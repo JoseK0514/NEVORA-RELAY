@@ -124,11 +124,14 @@ async function targetMember(ctx: CommandCtx, membershipId: string): Promise<Reco
   return m;
 }
 
-/** A manager without full team access looks after the kitchen and pass staff of their own location. */
-async function checkKitchenStaffOnly(ctx: CommandCtx, member: { id: string; role: string }): Promise<void> {
-  if (ctx.scope.permissions.has('team.manage')) return;
+/**
+ * People are looked after where they work: someone at another location of the restaurant is not
+ * found here. A manager without full team access looks after kitchen and pass staff only.
+ */
+async function checkMayManage(ctx: CommandCtx, member: { id: string; role: string }): Promise<void> {
   const here = await ctx.tx.maybeOne('SELECT 1 FROM location_grants WHERE membership_id = $1 AND location_id = $2 AND revoked_at IS NULL', [member.id, ctx.locationId]);
   if (!here) throw notFound('Team member');
+  if (ctx.scope.permissions.has('team.manage')) return;
   if (member.role !== 'kitchen' && member.role !== 'expediter') throw forbidden('PERMISSION_DENIED', 'You can do this for kitchen and pass staff only. Ask the owner.');
 }
 
@@ -139,6 +142,7 @@ export const updateGrant = defineHandler({
   async handle(ctx, p) {
     const m = await targetMember(ctx, p.membershipId);
     if (m.status !== 'active') throw conflict('MEMBER_REVOKED', 'This person no longer has access. Invite them again.');
+    await checkMayManage(ctx, m as never);
     const permissions = p.permissions as Permission[];
     if (permissions.length === 0) throw unprocessable('NO_PERMISSIONS', 'Choose at least one permission, or remove the person’s access.');
     checkGrant(ctx, m.role, permissions);
@@ -165,7 +169,7 @@ export const revokeMember = defineHandler({
   permissions: ['team.manage', 'team.kitchen'],
   async handle(ctx, p) {
     const m = await targetMember(ctx, p.membershipId);
-    await checkKitchenStaffOnly(ctx, m as never);
+    await checkMayManage(ctx, m as never);
     if ((await ctx.tx.one('SELECT auth_works_elsewhere($1, $2) AS elsewhere', [p.membershipId, ctx.locationId])).elsewhere) {
       // They still work at another location of this restaurant: only this one ends. Their screens
       // here are signed out, and their own sign-in no longer opens this location.
@@ -218,7 +222,7 @@ export const setPin = defineHandler({
       const m = await ctx.tx.maybeOne('SELECT id, role, status FROM memberships WHERE id = $1', [target]);
       if (!m) throw notFound('Team member');
       if (m.role === 'owner') throw forbidden('OWNER_PROTECTED', 'The owner sets their own PIN.');
-      await checkKitchenStaffOnly(ctx, m as never);
+      await checkMayManage(ctx, m as never);
       if (m.status !== 'active') throw conflict('MEMBER_REVOKED', 'This person no longer has access. Invite them again.');
     }
     checkPin(p.pin);
@@ -292,6 +296,7 @@ export const createPasswordReset = defineHandler({
   async handle(ctx, p) {
     const m = await targetMember(ctx, p.membershipId);
     if (m.status !== 'active') throw conflict('MEMBER_REVOKED', 'This person no longer has access. Invite them again.');
+    await checkMayManage(ctx, m as never);
     if (m.role === 'kitchen' || m.role === 'expediter') throw unprocessable('USES_A_PIN', 'Kitchen and pass staff use a PIN. Set a new PIN instead.');
     const elsewhere = await ctx.tx.one<{ elsewhere: boolean }>('SELECT auth_account_elsewhere($1, $2) AS elsewhere', [m.user_id, ctx.businessId]);
     if (elsewhere.elsewhere) throw conflict('ACCOUNT_NOT_YOURS', 'This person’s account is not used only here, so its password cannot be changed from here.');
