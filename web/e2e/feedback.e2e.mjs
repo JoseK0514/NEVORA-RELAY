@@ -463,8 +463,10 @@ async function kitchen(browser, server) {
       ['tablet upright, dark', { ...TABLET, viewport: { width: 820, height: 1180 }, colorScheme: 'dark' }, browser, true],
       ['phone', PHONE, browser, true],
       ['small phone, dark', { ...small320, colorScheme: 'dark' }, browser, true],
+      ['phone sideways', { ...PHONE, viewport: { width: 844, height: 390 } }, browser, true],
       ['tablet, text 200%', TABLET, large, true],
       ['phone, text 200%', PHONE, large, true],
+      ['phone sideways, text 200%', { ...PHONE, viewport: { width: 844, height: 390 } }, large, true],
     ]) {
       // Its event stream never comes through; everything else does.
       const down = await screen({ ...options, locale: spanish ? 'es-US' : 'en-US' }, `Down ${what}`.slice(0, 40), { mode: 'station', stationIds: [stations.Grill] }, 'Gary Grill', '4827', { on, before: (page) => page.route((url) => url.pathname.endsWith('/events'), (route) => route.abort()) });

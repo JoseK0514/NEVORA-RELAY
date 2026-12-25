@@ -2,7 +2,7 @@
 // ingredient's base unit exactly, and every change is an append-only journal movement.
 import { Type } from '@sinclair/typebox';
 import { formatQty, fromDb, type Micro, parseQty } from '../../domain/decimal.ts';
-import { BASE_UNITS, type Dimension, dimensionOf, type PackConversion, STANDARD_UNITS, toBase } from '../../domain/units.ts';
+import { BASE_UNITS, type Dimension, dimensionOf, type PackConversion, plainAmount, STANDARD_UNITS, toBase } from '../../domain/units.ts';
 import { conflict, notFound, unprocessable } from '../../errors.ts';
 import { type CommandCtx, defineHandler } from '../executor.ts';
 import { lockBalances, postMovement } from '../stock.ts';
@@ -159,6 +159,12 @@ export const setConversion = defineHandler({
     return { conversionId: row.id, version: v.n, kind };
   },
 });
+
+/** What the stock history says about a count: "Count: 4.2 kg counted, 4.35 kg expected". */
+function countReason(label: string, counted: Micro, expected: Micro, unit: string): string {
+  const plain = (v: Micro) => plainAmount(formatQty(v), unit);
+  return `${label}: ${plain(counted)} counted, ${plain(expected)} expected`;
+}
 
 export const receive = defineHandler({
   type: 'inventory.receive',
@@ -321,7 +327,7 @@ export const finalizeCount = defineHandler({
       `SELECT 1 FROM stock_movements WHERE ingredient_id = $1 AND location_sequence > $2 AND kind IN ('correction', 'count_adjustment', 'recovery_adjustment') LIMIT 1`,
       [ing.id, count.cutoff_sequence],
     );
-    if (rewrite) return needsRecount('The ledger for this ingredient was corrected after the count started, so the expected quantity is no longer reliable. Count again.');
+    if (rewrite) return needsRecount('An earlier entry for this ingredient was corrected during the count. Count again.');
     // Observed minus the frozen expected-at-cutoff, applied to the current balance: later
     // receipts and consumption stay in place and open reservations are untouched.
     const adjustment = fromDb(count.observed_qty) - fromDb(count.expected_at_cutoff);
@@ -334,7 +340,7 @@ export const finalizeCount = defineHandler({
         effectKey: `count:${p.countId}`,
         sourceType: 'count',
         sourceId: p.countId,
-        reason: `Count: observed ${formatQty(fromDb(count.observed_qty))}, expected ${formatQty(fromDb(count.expected_at_cutoff))} at cutoff`,
+        reason: countReason('Count', fromDb(count.observed_qty), fromDb(count.expected_at_cutoff), ing.baseUnit),
       });
       movementId = m.id;
     }
@@ -418,7 +424,7 @@ async function countOnce(ctx: CommandCtx, balances: Awaited<ReturnType<typeof lo
       effectKey: `count:${count.id}`,
       sourceType: 'count',
       sourceId: count.id,
-      reason: `${label}: observed ${formatQty(observed)}, expected ${formatQty(expected)} at cutoff`,
+      reason: countReason(label, observed, expected, ing.baseUnit),
     });
     movementId = m.id;
   }

@@ -2,6 +2,7 @@
 import type { PosAdapter } from '../../contracts/provider.ts';
 import type { Tx } from '../../db/pool.ts';
 import { ROLE_CEILING, ROLE_DEFAULTS, type Role, type Scope } from '../../domain/permissions.ts';
+import { plainAmount } from '../../domain/units.ts';
 import { notFound, unprocessable } from '../../errors.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -273,13 +274,13 @@ export async function orderDetail(tx: Tx, scope: Scope, orderId: string): Promis
 
   // A single ordered timeline linking POS revisions, kitchen actions, decisions and stock movements.
   const timeline: Array<{ at: string; kind: string; text: string; actor: string | null; refId: string | null }> = [];
-  for (const r of revisions)
-    timeline.push({ at: r.received_at, kind: 'pos_revision', text: `POS revision ${r.provider_revision} received (${r.source})`, actor: null, refId: r.id });
+  for (const [i, r] of revisions.entries())
+    timeline.push({ at: r.received_at, kind: 'pos_revision', text: i === 0 ? 'Order received from the POS' : 'Order updated from the POS', actor: null, refId: r.id });
   for (const r of runs)
     timeline.push({
       at: r.opened_at,
       kind: 'run_opened',
-      text: r.kind === 'replacement' ? `Replacement run ${r.generation} opened: ${r.reason}` : `Kitchen run ${r.generation} opened`,
+      text: r.kind === 'replacement' ? `Replacement sent to the kitchen: ${r.reason}` : 'Sent to the kitchen',
       actor: r.opened_by_name,
       refId: r.id,
     });
@@ -293,10 +294,7 @@ export async function orderDetail(tx: Tx, scope: Scope, orderId: string): Promis
     timeline.push({
       at: m.occurred_at,
       kind: 'stock_movement',
-      // A consumption with a positive quantity is a Start that was taken back.
-      text: `${m.kind === 'consumption' ? (String(m.signed_qty).startsWith('-') ? 'Consumed' : 'Start undone: returned') : m.kind} ${String(m.signed_qty)
-        .replace(/^-/, '')
-        .replace(/\.?0+$/, '')} ${m.base_unit} ${m.ingredient}`,
+      text: movementText(m),
       actor: m.actor,
       refId: m.id,
     });
@@ -305,11 +303,12 @@ export async function orderDetail(tx: Tx, scope: Scope, orderId: string): Promis
     timeline.push({
       at: d.created_at,
       kind: 'change_decided',
-      text: `Decision: ${String(d.decision).replace(/_/g, ' ')}${d.disposition ? ` (${String(d.disposition).replace(/_/g, ' ')})` : ''} — ${d.reason}${d.status === 'superseded' ? ' · superseded by a later POS change' : ''}`,
+      text: decisionText(d),
       actor: d.actor,
       refId: d.change_id,
     });
-  for (const h of handoffs) timeline.push({ at: h.committed_at, kind: 'handoff', text: `Run ${h.generation} handed off`, actor: h.actor, refId: h.id });
+  for (const h of handoffs)
+    timeline.push({ at: h.committed_at, kind: 'handoff', text: h.generation > 1 ? 'Replacement handed off' : 'Order handed off', actor: h.actor, refId: h.id });
   timeline.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
 
   return {
@@ -428,6 +427,30 @@ export async function orderDetail(tx: Tx, scope: Scope, orderId: string): Promis
     handoffs: handoffs.map((h) => ({ id: h.id, generation: h.generation, committedAt: h.committed_at, actor: h.actor })),
     timeline,
   };
+}
+
+/** One stock change in an order's timeline, in the words a manager would use. */
+function movementText(m: Record<string, any>): string {
+  const taken = String(m.signed_qty).startsWith('-');
+  const what = `${plainAmount(String(m.signed_qty).replace(/^-/, ''), m.base_unit)} ${m.ingredient}`;
+  // A consumption with a positive quantity is a Start that was taken back.
+  if (m.kind === 'consumption') return taken ? `Used ${what}` : `Start undone: ${what} back in stock`;
+  if (m.kind === 'spoilage') return `Waste recorded: ${what}`;
+  return `Stock corrected: ${taken ? '−' : '+'}${what}`;
+}
+
+const DECISIONS: Record<string, string> = {
+  retain: 'Kept as made',
+  cancel: 'Item stopped',
+  replace: 'Remade with the change',
+  dismiss: 'Change acknowledged',
+  open_replacement_run: 'Replacement sent',
+};
+const FOOD: Record<string, string> = { waste: 'thrown away', comped: 'comped to guest', staff_meal: 'staff meal', served_anyway: 'served anyway' };
+
+function decisionText(d: Record<string, any>): string {
+  const food = FOOD[d.disposition] ? ` (${FOOD[d.disposition]})` : '';
+  return `${DECISIONS[d.decision] ?? 'Decided'}${food}: ${d.reason}${d.status === 'superseded' ? ' · replaced by a later change in the POS' : ''}`;
 }
 
 function stockStatus(onHand: number, reserved: number, threshold: string | null): 'negative' | 'low' | 'ok' {

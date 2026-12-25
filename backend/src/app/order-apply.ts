@@ -84,7 +84,7 @@ export async function applyOrderRevision(ctx: LocationCtx, connectionId: string,
         type: 'AMBIGUOUS_REVISION',
         dedupeKey: `ambiguous-revision:${order.id}:${snap.revision}`,
         orderId: order.id,
-        summary: `Order ${order.display_reference} arrived twice as revision ${snap.revision} with different content. Reconcile with the POS before acting on it.`,
+        summary: `The POS sent two different versions of order ${order.display_reference}. Check it in the POS before acting on it.`,
         detail: { revision: snap.revision },
       });
       return { status: 'AMBIGUOUS', orderId: order.id, revisionNo: order.current_revision_no, kitchenChanged: false };
@@ -230,7 +230,7 @@ export async function applyOrderRevision(ctx: LocationCtx, connectionId: string,
         ctx,
         prev.rows.map((r) => r.id),
       );
-      const summary = `Order ${snap.displayReference} changed in the POS after handoff. Review it: dismiss, or open a replacement run.`;
+      const summary = `Order ${snap.displayReference} changed in the POS after it was handed off. Acknowledge the change, or send a replacement.`;
       await openChange(ctx, { orderId, runId: null, attemptId: null, lineId: null, revisionId, revisionNo: snap.revision, kind: 'late_change_after_handoff', summary });
       await openException(ctx, {
         type: 'LATE_CHANGE_AFTER_HANDOFF',
@@ -378,8 +378,8 @@ export async function applyOrderRevision(ctx: LocationCtx, connectionId: string,
           kind: target === 0n ? 'line_canceled' : 'quantity_reduced',
           summary:
             target === 0n
-              ? `${line.name} was canceled in the POS after cooking started. Keep it for handoff or cancel it with a disposition.`
-              : `${line.name} quantity was reduced in the POS after cooking started. Keep the extra portion or cancel it with a disposition.`,
+              ? `${line.name} was canceled in the POS after cooking started. Keep it for this order, or stop it and say what happened to the food.`
+              : `The POS lowered the quantity of ${line.name} after cooking started. Keep the extra portion, or stop it and say what happened to the food.`,
         });
         need -= fromDb(p.qty);
       }
@@ -405,7 +405,7 @@ export async function applyOrderRevision(ctx: LocationCtx, connectionId: string,
         orderId,
         sourceType: 'order_line',
         sourceId: s.order_line_id,
-        summary: `${s.name} started cooking before its recipe mapping was fixed. Its stock estimate is incomplete; correct it with a count.`,
+        summary: `${s.name} was started before its recipe was set up, so its stock use is incomplete. Count the ingredients to correct it.`,
       });
     }
   }

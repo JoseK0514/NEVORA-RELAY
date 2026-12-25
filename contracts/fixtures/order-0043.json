@@ -75,18 +75,18 @@
           },
           "components": [
             {
-              "total": "0.150000",
-              "baseUnit": "kg",
-              "qtyPerUnit": "0.150000",
-              "ingredientId": "00000000-0000-4000-8000-000000000032",
-              "ingredientName": "Ground beef"
-            },
-            {
               "total": "1.000000",
               "baseUnit": "each",
               "qtyPerUnit": "1.000000",
               "ingredientId": "00000000-0000-4000-8000-000000000036",
               "ingredientName": "Burger buns"
+            },
+            {
+              "total": "0.150000",
+              "baseUnit": "kg",
+              "qtyPerUnit": "0.150000",
+              "ingredientId": "00000000-0000-4000-8000-000000000032",
+              "ingredientName": "Ground beef"
             }
           ],
           "coverage": "complete",
@@ -147,14 +147,14 @@
     {
       "at": "2026-01-15T17:30:00.000Z",
       "kind": "pos_revision",
-      "text": "POS revision 1 received (webhook)",
+      "text": "Order received from the POS",
       "actor": null,
       "refId": "00000000-0000-4000-8000-000000000065"
     },
     {
       "at": "2026-01-15T17:30:00.000Z",
       "kind": "run_opened",
-      "text": "Kitchen run 1 opened",
+      "text": "Sent to the kitchen",
       "actor": null,
       "refId": "00000000-0000-4000-8000-000000000045"
     }

@@ -311,7 +311,7 @@ export async function runNextJob(
         await openException(ctx, {
           type: job.type === 'ingest' ? 'ORDER_INTAKE_FAILED' : 'RECONCILIATION_FAILED',
           dedupeKey: `job:${job.id}`,
-          summary: job.type === 'ingest' ? `A POS order update could not be processed: ${message}` : `POS reconciliation failed: ${message}`,
+          summary: job.type === 'ingest' ? `An order update from the POS could not be read: ${message}` : `The check for missed tickets failed: ${message}`,
           sourceType: 'job',
           sourceId: job.id,
           detail: { attempts: job.attempts },

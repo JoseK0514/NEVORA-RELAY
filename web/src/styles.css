@@ -894,12 +894,6 @@ button {
 }
 /* While Undo is offered the name gives up room, so the two buttons stay on its line and the row
    keeps its height when Undo leaves. It gives up no more than its longest word needs. */
-.row-main:has(.undo) {
-  column-gap: 6px;
-}
-.row-main:has(.undo) > .disclosure {
-  gap: 4px;
-}
 .row-main:has(.undo, .badge + .button) > .prep,
 .row-main:has(.undo, .badge + .button) > .disclosure {
   flex-basis: min-content;
@@ -919,6 +913,11 @@ button {
   .undo {
     width: 44px;
     padding: 0;
+  }
+  /* For that short time the name gets the room of the arrow, so that its words stay whole. The row
+     still opens, and nothing beside the arrow moves. */
+  .row-main:has(.undo) > .disclosure > span:last-child {
+    display: none;
   }
   .undo > span {
     position: absolute;
