@@ -87,10 +87,10 @@ final class OwnerTourTests: RelayUITestCase {
         tap("ingredient-Ground beef")
         tap("action-receive", timeout: 30)
         type("2", into: "quantity-field")
-        tap("unit-picker")
-        let pounds = waitFor(app.buttons["lb"].firstMatch, "pounds in the unit menu", timeout: 10)
-        capture("05-unit-menu")
-        press(pounds)
+        // The units are beside the amount, one tap each, with the keyboard still open.
+        tap("unit-lb")
+        XCTAssertTrue(element("unit-lb").isSelected, "lb is chosen")
+        capture("05-units")
         tap("sheet-confirm")
         let beefAfter = beefBefore + (try XCTUnwrap(Decimal(string: "0.907185")))
         waitUntil("two pounds arrive as 0.907185 kg", timeout: 30) { Decimal(string: (try? api.stock("Ground beef").onHand) ?? "") == beefAfter }

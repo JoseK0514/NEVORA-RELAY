@@ -176,6 +176,32 @@ enum KitchenWork {
             .sorted { $0.stationLabel.localizedStandardCompare($1.stationLabel) == .orderedAscending }
     }
 
+    /// Where a ticket stands on the board. What a ticket says is always the server's latest; where it
+    /// stands changes only at a calm moment.
+    struct Place: Equatable, Identifiable {
+        let order: BoardOrder
+        /// No longer on the board: its place is held, with nothing in it to press.
+        let gone: Bool
+        var id: String { order.id }
+    }
+
+    /// The places for what is on the board now, moving nothing that was there `before`: a ticket that
+    /// left keeps its place empty, one that moved up the list stays where it was, and new ones go last.
+    static func places(before: [Place], now: [BoardOrder]) -> [Place] {
+        // Nothing left standing to hold still.
+        if !now.isEmpty, before.allSatisfy(\.gone) { return settled(now) }
+        var latest: [String: BoardOrder] = [:]
+        for order in now { latest[order.id] = order }
+        let held = before.map { place -> Place in
+            let fresh = latest.removeValue(forKey: place.id)
+            return Place(order: fresh ?? place.order, gone: fresh == nil)
+        }
+        return held + now.filter { latest[$0.id] != nil }.map { Place(order: $0, gone: false) }
+    }
+
+    /// Every ticket in its proper place.
+    static func settled(_ now: [BoardOrder]) -> [Place] { now.map { Place(order: $0, gone: false) } }
+
     /// One row on a pass ticket: every portion of the same preparation, whatever step each is at.
     struct PassGroup: Equatable, Identifiable {
         let id: String

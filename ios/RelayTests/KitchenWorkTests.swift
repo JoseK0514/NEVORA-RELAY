@@ -234,4 +234,34 @@ final class KitchenWorkTests: XCTestCase {
             }
         }
     }
+
+    // MARK: Where tickets stand
+
+    private func standing(_ places: [KitchenWork.Place]) -> [String] {
+        places.map { $0.gone ? "(\($0.order.displayReference))" : $0.order.displayReference }
+    }
+
+    func testATicketThatLeavesKeepsItsPlaceUntilACalmMoment() throws {
+        let a = try order("A", [Spec()]), b = try order("B", [Spec()]), c = try order("C", [Spec()])
+        let before = KitchenWork.settled([a, b])
+        let held = KitchenWork.places(before: before, now: [b, c])
+        XCTAssertEqual(standing(held), ["(A)", "B", "C"])
+        XCTAssertEqual(KitchenWork.places(before: held, now: [b, c]), held, "Working it out again changes nothing")
+        XCTAssertEqual(standing(KitchenWork.places(before: held, now: [a, b, c])), ["A", "B", "C"], "A ticket that comes back takes its own place")
+        XCTAssertEqual(standing(KitchenWork.settled([b, c])), ["B", "C"])
+    }
+
+    func testANewOrMovedTicketMovesNoOther() throws {
+        let a = try order("A", [Spec()]), b = try order("B", [Spec()]), n = try order("N", [Spec()])
+        XCTAssertEqual(standing(KitchenWork.places(before: KitchenWork.settled([a, b]), now: [n, b, a])), ["A", "B", "N"])
+    }
+
+    func testAnEmptyBoardHoldsNothing() throws {
+        let a = try order("A", [Spec()]), b = try order("B", [Spec()])
+        XCTAssertEqual(standing(KitchenWork.places(before: [], now: [a, b])), ["A", "B"])
+        let last = KitchenWork.places(before: KitchenWork.settled([a]), now: [])
+        XCTAssertEqual(standing(last), ["(A)"])
+        XCTAssertEqual(KitchenWork.places(before: last, now: []), last)
+        XCTAssertEqual(standing(KitchenWork.places(before: last, now: [b])), ["B"], "Nothing is left standing, so nothing has to hold still")
+    }
 }

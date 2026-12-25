@@ -670,6 +670,9 @@ struct FormSheet<Content: View>: View {
     let title: String
     let confirmTitle: String
     var confirmDisabled = false
+    /// For a form that is typed into and also has menus. On an iPad a small sheet moves when the
+    /// keyboard comes or goes, and a menu opened at that moment closes again; a full-height one stays.
+    var holdsMenus = false
     @ObservedObject var runner: ActionRunner
     let confirm: () async -> Bool
     @ViewBuilder let content: () -> Content
@@ -701,6 +704,80 @@ struct FormSheet<Content: View>: View {
                 .actionFeedback(runner)
                 .interactiveDismissDisabled()
         }
+        .fullHeight(holdsMenus)
+    }
+}
+
+private extension View {
+    @ViewBuilder func fullHeight(_ wanted: Bool) -> some View {
+        if wanted { presentationSizing(.page) } else { self }
+    }
+}
+
+/// The units an amount can be in, side by side: one tap, with the keyboard still open. (A menu
+/// would close the keyboard first, and on an iPad the tap that opens it would be lost.)
+struct UnitButtons: View {
+    var label: String?
+    let units: [String]
+    @Binding var unit: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let label { Text(label).font(.subheadline).foregroundStyle(.secondary) }
+            WrappingRow(spacing: 6) {
+                ForEach(units, id: \.self) { option in
+                    let chosen = option == unit
+                    Button { unit = option } label: {
+                        Text(Quantity.unitLabel(option))
+                            .font(.body.weight(chosen ? .semibold : .regular))
+                            .foregroundStyle(chosen ? Color.white : Color.primary)
+                            .padding(.horizontal, 10)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .background(chosen ? Color.actionFill : Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12))
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(chosen ? .isSelected : [])
+                    .accessibilityIdentifier("unit-\(option)")
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text(label ?? String(localized: "Unit")))
+    }
+}
+
+/// Lays its views out in a row and starts another row when the next one does not fit.
+struct WrappingRow: Layout {
+    var spacing: CGFloat = 8
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        places(in: proposal.width ?? .infinity, subviews).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (subview, place) in zip(subviews, places(in: bounds.width, subviews).frames) {
+            subview.place(at: CGPoint(x: bounds.minX + place.minX, y: bounds.minY + place.minY), proposal: ProposedViewSize(place.size))
+        }
+    }
+
+    private func places(in width: CGFloat, _ subviews: Subviews) -> (frames: [CGRect], size: CGSize) {
+        var frames: [CGRect] = []
+        var x: CGFloat = 0, y: CGFloat = 0, rowHeight: CGFloat = 0, widest: CGFloat = 0
+        for subview in subviews {
+            var size = subview.sizeThatFits(.unspecified)
+            if size.width > width { size = subview.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
+            if x > 0, x + size.width > width + 0.5 {
+                x = 0
+                y += rowHeight + spacing
+                rowHeight = 0
+            }
+            frames.append(CGRect(origin: CGPoint(x: x, y: y), size: size))
+            widest = max(widest, x + size.width)
+            x += size.width + spacing
+            rowHeight = max(rowHeight, size.height)
+        }
+        return (frames, CGSize(width: widest, height: y + rowHeight))
     }
 }
 

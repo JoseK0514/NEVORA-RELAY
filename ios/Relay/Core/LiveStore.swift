@@ -41,6 +41,9 @@ final class LiveStore: ObservableObject {
     /// The last position the stream told this client. Only the stream moves it.
     private var streamCursor: String?
     private var needsSnapshot = true
+    /// Snapshots are numbered as they are asked for, so a slow answer never replaces a newer one.
+    private var asked = 0
+    private var shown = 0
 
     init(api: APIClient, locationId: String, onAccessLost: @escaping (APIError) -> Void) {
         self.api = api
@@ -132,14 +135,25 @@ final class LiveStore: ObservableObject {
         }
     }
 
-    private func loadSnapshot(adoptCursor: Bool) async throws {
+    /// `gently`: not while a finger is on the screen, so nothing changes under a tap on its way.
+    private func loadSnapshot(adoptCursor: Bool, gently: Bool = false) async throws {
+        asked += 1
+        let turn = asked
         do {
             let fresh: Board = try await api.get("/locations/\(locationId)/board")
-            board = fresh
-            boardError = nil
-            boardAvailable = true
-            lastSyncedAt = Date()
-            serverClockOffset = fresh.serverTime.timeIntervalSinceNow
+            let received = Date()
+            if gently {
+                await Hands.shared.lifted()
+                try Task.checkCancellation()
+            }
+            if turn > shown {
+                shown = turn
+                board = fresh
+                boardError = nil
+                boardAvailable = true
+                lastSyncedAt = received
+                serverClockOffset = fresh.serverTime.timeIntervalSince(received)
+            }
             if adoptCursor {
                 streamCursor = fresh.cursor
                 needsSnapshot = false
@@ -241,7 +255,7 @@ final class LiveStore: ObservableObject {
             guard !Task.isCancelled, let self else { return }
             guard self.boardAvailable else { return }
             do {
-                try await self.loadSnapshot(adoptCursor: false)
+                try await self.loadSnapshot(adoptCursor: false, gently: true)
             } catch let error as APIError where error.isSessionEnded || error.isLocked {
                 self.onAccessLost(error)
             } catch {

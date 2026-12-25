@@ -68,6 +68,9 @@ struct BoardScreen: View {
     @State private var showsHandedOff = false
     @State private var knownTickets: Set<String>?
     @State private var newTicketCue = 0
+    /// Where the open tickets stand. It changes only while nobody is touching the screen.
+    @State private var places: [KitchenWork.Place] = []
+    @State private var showsInterrupted = false
     /// The preparation whose total was tapped; its tickets are outlined until it is tapped again.
     @State private var highlighted: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -104,8 +107,11 @@ struct BoardScreen: View {
             }
         }
         .background(Color(.systemGroupedBackground))
+        .background(TouchWatcher().accessibilityHidden(true))
         .safeAreaInset(edge: .top, spacing: 0) { statusBar }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: live.interrupted)
+        .onChange(of: liveOrders, initial: true) { _, now in places = KitchenWork.places(before: places, now: now) }
+        .task(id: liveOrders.map(\.id)) { await settleTickets() }
+        .task(id: live.interrupted) { await showConnectionNotice() }
         .onChange(of: openTickets, initial: true) { _, now in noteTickets(now) }
         .onChange(of: live.board == nil) { _, _ in noteTickets(openTickets) }
         .sensoryFeedback(.impact(weight: .heavy), trigger: newTicketCue)
@@ -124,6 +130,24 @@ struct BoardScreen: View {
             }
         }
         .actionFeedback(runner, felt: false)
+    }
+
+    private var liveOrders: [BoardOrder] { live.board.map(visibleOrders) ?? [] }
+
+    /// Every ticket takes its proper place at the first calm moment, and not before one that left
+    /// has been seen leaving. They glide there; without motion they change at once.
+    private func settleTickets() async {
+        guard places.map(\.id) != liveOrders.map(\.id) || places.contains(where: \.gone) else { return }
+        do { try await Hands.shared.calm(quiet: 0.9, atLeast: 0.26) } catch { return }
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { places = KitchenWork.settled(liveOrders) }
+    }
+
+    /// The notice stands above the tickets and moves them down, so it too waits for a calm moment,
+    /// though never long: a cook has to know that the tickets are old.
+    private func showConnectionNotice() async {
+        guard showsInterrupted != live.interrupted else { return }
+        do { try await Hands.shared.calm(quiet: 0.9, atMost: 2) } catch { return }
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { showsInterrupted = live.interrupted }
     }
 
     /// While the link is down the tickets on screen are old, and the banner says how old.
@@ -151,12 +175,12 @@ struct BoardScreen: View {
     /// Shown only while there is something to say; an empty bar would still draw its background.
     @ViewBuilder private var statusBar: some View {
         let totals = self.totals
-        let hasNotice = live.interrupted || live.authorityNotice != nil
+        let hasNotice = showsInterrupted || live.authorityNotice != nil
         if hasNotice || !totals.isEmpty || nothingLeft {
             VStack(spacing: 6) {
                 if hasNotice {
                     VStack(spacing: 6) {
-                        if live.interrupted {
+                        if showsInterrupted {
                             Banner(text: connectionText, tone: .warning)
                                 .accessibilityIdentifier("connection-banner")
                         }
@@ -210,7 +234,7 @@ struct BoardScreen: View {
                             PassSummary(orders: orders)
                         }
                     }
-                    grid(orders)
+                    grid(KitchenWork.places(before: places, now: orders))
                     if !done.isEmpty {
                         Button {
                             showsHandedOff.toggle()
@@ -222,7 +246,7 @@ struct BoardScreen: View {
                         .buttonStyle(.bordered)
                         .accessibilityHint(Text("Handed-off tickets stay here for replacements"))
                         .accessibilityIdentifier("handed-off-toggle")
-                        if showsHandedOff { grid(done) }
+                        if showsHandedOff { grid(KitchenWork.settled(done)) }
                     }
                 }
                 .padding()
@@ -230,30 +254,38 @@ struct BoardScreen: View {
                 .padding(.bottom, 56)
             }
             .refreshable { await live.refresh() }
+            .onScrollPhaseChange { _, phase in Hands.shared.scrolling = phase != .idle }
         }
     }
 
-    private func grid(_ orders: [BoardOrder]) -> some View {
+    private func grid(_ places: [KitchenWork.Place]) -> some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 330, maximum: 560), spacing: 14, alignment: .top)], spacing: 14) {
-            ForEach(orders) { order in
-                switch mode {
-                case .station:
-                    StationTicket(order: order, runner: runner,
-                                  highlighted: highlighted.map { KitchenWork.contributes(order, to: $0) } ?? false,
-                                  canReport: workspace.can("kitchen.work"),
-                                  serverClockOffset: live.serverClockOffset,
-                                  act: { task, type in Task { await send(type, order: order, task: task) } },
-                                  report: { sheet = .mistake(order, $0) })
-                case .expediter:
-                    ExpediterTicket(order: order, workspace: workspace, runner: runner,
-                                    handoff: { Task { await handoff(order) } },
-                                    present: { sheet = $0 })
-                }
+            ForEach(places) { place in
+                ticket(place.order)
+                    // A ticket that left keeps its place, faded out, with nothing in it to press.
+                    .opacity(place.gone ? 0 : 1)
+                    .allowsHitTesting(!place.gone)
+                    .accessibilityHidden(place.gone)
+                    .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: place.gone)
             }
             .transition(.opacity)
         }
-        // Tickets glide to their new places when one before them leaves. Without motion they change at once.
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: orders.map(\.id))
+    }
+
+    @ViewBuilder private func ticket(_ order: BoardOrder) -> some View {
+        switch mode {
+        case .station:
+            StationTicket(order: order, runner: runner,
+                          highlighted: highlighted.map { KitchenWork.contributes(order, to: $0) } ?? false,
+                          canReport: workspace.can("kitchen.work"),
+                          serverClockOffset: live.serverClockOffset,
+                          act: { task, type in Task { await send(type, order: order, task: task) } },
+                          report: { sheet = .mistake(order, $0) })
+        case .expediter:
+            ExpediterTicket(order: order, workspace: workspace, runner: runner,
+                            handoff: { Task { await handoff(order) } },
+                            present: { sheet = $0 })
+        }
     }
 
     /// References of the tickets with open work on this board.

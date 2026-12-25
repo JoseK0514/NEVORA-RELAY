@@ -436,9 +436,14 @@ class RelayUITestCase: XCTestCase {
         type(email, into: "signin-email")
         type(password, into: "signin-password")
         tap("signin-submit")
+        // iOS offers to save the password some 10 to 20 seconds later, over whatever is then on
+        // screen. Answered here, it cannot come up under a later tap.
+        if app.buttons["Not Now"].waitForExistence(timeout: 40) { answerPasswordPrompt() }
     }
 
     func pair(code: String) {
+        // At a large text size the last rows of the sign-in screen are below the fold.
+        scroll(to: element("go-pair"), "Pair this device")
         tap("go-pair", opening: "pair-code")
         type(code, into: "pair-code")
         tap("pair-submit")

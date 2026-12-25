@@ -239,7 +239,7 @@ struct RecipeEditorSheet: View {
 
     var body: some View {
         FormSheet(title: sheetTitle,
-                  confirmTitle: String(localized: "Publish"), confirmDisabled: !valid || !lookupsReady, runner: runner, confirm: submit) {
+                  confirmTitle: String(localized: "Publish"), confirmDisabled: !valid || !lookupsReady, holdsMenus: true, runner: runner, confirm: submit) {
             if let loadError {
                 Section {
                     Banner(text: loadError, tone: .critical)
@@ -299,7 +299,6 @@ struct RecipeEditorSheet: View {
                                 .accessibilityIdentifier("component-amount")
                         } unit: {
                             UnitChoice(unit: $component.unit, baseUnit: baseUnit(component.ingredientId))
-                                .accessibilityIdentifier("component-unit")
                         }
                     }
                 }
@@ -335,10 +334,7 @@ struct RecipeEditorSheet: View {
         VStack(alignment: .leading, spacing: 8) {
             TextField("New ingredient name", text: $newIngredientName)
                 .accessibilityIdentifier("new-ingredient-name")
-            Picker("Tracked in", selection: $newIngredientUnit) {
-                ForEach(Self.units, id: \.self) { Text(Quantity.unitLabel($0)).tag($0) }
-            }
-            .accessibilityIdentifier("new-ingredient-unit")
+            UnitButtons(label: String(localized: "Tracked in"), units: Self.units, unit: $newIngredientUnit)
             if taken {
                 Text("\(name) is already in the list. Choose it above.").font(.footnote).foregroundStyle(Color.statusWarning)
             }
@@ -391,7 +387,6 @@ struct RecipeEditorSheet: View {
                     TextField("Amount", text: binding.quantity).keyboardType(.decimalPad)
                 } unit: {
                     UnitChoice(unit: binding.unit, baseUnit: baseUnit(binding.wrappedValue.ingredientId))
-                        .accessibilityIdentifier("rule-unit-\(modifier.externalModifierId)")
                 }
                 if lookupsReady, !binding.wrappedValue.ingredientId.isEmpty, !knows(binding.wrappedValue.ingredientId) {
                     Label("The ingredient this rule used is no longer in Inventory. Choose another one, or change what this modifier does.", systemImage: "exclamationmark.triangle.fill")
@@ -836,7 +831,6 @@ private struct AmountAndUnit<Amount: View, Unit: View>: View {
 /// The unit beside an amount: a choice when the ingredient can be measured more than one way
 /// (kg, g, lb, oz), plain text when it cannot ("each").
 private struct UnitChoice: View {
-    @Environment(\.dynamicTypeSize) private var typeSize
     @Binding var unit: String
     let baseUnit: String
 
@@ -848,12 +842,7 @@ private struct UnitChoice: View {
 
     var body: some View {
         if units.count > 1 {
-            Picker("Unit", selection: Binding(get: { unit.isEmpty ? baseUnit : unit }, set: { unit = $0 })) {
-                ForEach(units, id: \.self) { Text(Quantity.unitLabel($0)).tag($0) }
-            }
-            .labelsHidden()
-            .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
-            .frame(minHeight: 44)
+            UnitButtons(units: units, unit: Binding(get: { unit.isEmpty ? baseUnit : unit }, set: { unit = $0 }))
         } else {
             Text(Quantity.unitLabel(unit.isEmpty ? baseUnit : unit)).foregroundStyle(.secondary)
         }
