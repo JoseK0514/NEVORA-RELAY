@@ -1,16 +1,16 @@
 {
   "simulated": true,
   "merchantId": "m_example",
-  "name": "Synthetic restaurant 695b5955",
+  "name": "Synthetic restaurant a2eb2cba",
   "deliveryMode": "auto",
   "credentialsValid": true,
   "locations": [
     {
-      "id": "m_382c1b9eb2_main",
+      "id": "m_24be7bf412_main",
       "name": "Main dining room"
     },
     {
-      "id": "m_382c1b9eb2_patio",
+      "id": "m_24be7bf412_patio",
       "name": "Patio bar"
     }
   ],
@@ -106,7 +106,7 @@
       "ticket": "0044",
       "channel": "DINE_IN",
       "payment": "UNPAID",
-      "location": "m_382c1b9eb2_main",
+      "location": "m_24be7bf412_main",
       "merchant": "m_example",
       "opened_at": "2026-01-15T17:30:00.000Z",
       "updated_at": "2026-01-15T17:30:00.000Z"
@@ -148,7 +148,7 @@
       "ticket": "0043",
       "channel": "TAKEOUT",
       "payment": "UNPAID",
-      "location": "m_382c1b9eb2_main",
+      "location": "m_24be7bf412_main",
       "merchant": "m_example",
       "opened_at": "2026-01-15T17:30:00.000Z",
       "updated_at": "2026-01-15T17:30:00.000Z",
@@ -185,7 +185,7 @@
       "ticket": "0042",
       "channel": "DINE_IN",
       "payment": "UNPAID",
-      "location": "m_382c1b9eb2_main",
+      "location": "m_24be7bf412_main",
       "merchant": "m_example",
       "opened_at": "2026-01-15T17:30:00.000Z",
       "updated_at": "2026-01-15T17:30:00.000Z"

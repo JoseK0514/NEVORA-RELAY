@@ -16,6 +16,7 @@ import {
   portionsFor,
   recomputeRun,
   revertPreparation,
+  stationsOf,
   touchOrder,
   UNDO_START_SECONDS,
 } from '../kitchen.ts';
@@ -149,10 +150,10 @@ export const undoStart = defineHandler({
     if (task.undo_expired) {
       throw conflict('UNDO_WINDOW_CLOSED', `Start can be undone for ${UNDO_START_SECONDS} seconds. If the food will not be served, report a mistake.`, { taskState: task.state });
     }
-    const others = await ctx.tx.one<{ n: number }>(`SELECT count(*)::int AS n FROM station_tasks WHERE attempt_id = $1 AND id <> $2 AND state <> 'queued'`, [
-      g.attempt.id,
-      p.taskId,
-    ]);
+    const others = await ctx.tx.one<{ n: number }>(
+      `SELECT count(*)::int AS n FROM station_tasks WHERE attempt_id = $1 AND id <> $2 AND state <> 'queued' AND NOT (state = 'canceled' AND started_at IS NULL)`,
+      [g.attempt.id, p.taskId],
+    );
     if (others.n > 0)
       throw conflict('UNDO_OTHER_STATION_STARTED', 'Another station has already started this portion, so Start can no longer be undone.', { taskState: task.state });
     await ctx.tx.query(`UPDATE station_tasks SET state = 'queued', started_by = NULL, started_at = NULL, version = version + 1 WHERE id = $1`, [p.taskId]);
@@ -404,15 +405,18 @@ async function lineOf(ctx: CommandCtx, workUnitId: string): Promise<LineRow & Re
 }
 
 async function replaceAttempt(ctx: CommandCtx, g: Graph, reason: string, disposition: string, deciding: string | null = null): Promise<string> {
+  const stationIds = await stationsOf(ctx, g.attempt.id);
   // The old attempt stays in history with its consumption; the new one reserves and consumes on its own.
   await cancelAttempt(ctx, g.attempt as never, { reason, disposition, keepRequirement: true });
   const line = await lineOf(ctx, g.attempt.work_unit_id);
   const unit = await ctx.tx.one<{ quantity_kind: string; stands_in: boolean }>(
-    `SELECT coalesce(m.quantity_kind, 'count') AS quantity_kind, EXISTS (SELECT 1 FROM preparation_attempts f WHERE f.work_unit_id = w.id AND f.attempt_number = 1 AND f.remake_of_id IS NOT NULL) AS stands_in
+    `SELECT CASE WHEN EXISTS (SELECT 1 FROM work_units x WHERE x.order_line_id = w.order_line_id AND x.id <> w.id AND x.run_id = w.run_id AND x.state <> 'canceled') THEN 'count'
+              ELSE coalesce(m.quantity_kind, 'count') END AS quantity_kind, EXISTS (SELECT 1 FROM preparation_attempts f WHERE f.work_unit_id = w.id AND f.attempt_number = 1 AND f.remake_of_id IS NOT NULL) AS stands_in
      FROM work_units w JOIN order_lines l ON l.id = w.order_line_id LEFT JOIN menu_items m ON m.id = l.menu_item_id WHERE w.id = $1`,
     [g.attempt.work_unit_id],
   );
-  // A weighed item is cooked again at the weight the order has now, not the one it started with.
+  // A weighed item is cooked again at the weight the order has now, not the one it started with. A
+  // line that is in the kitchen as several portions stays counted: each is its own portion.
   const weight = fromDb(line.released_qty);
   const qty = unit.quantity_kind === 'weighed' && !unit.stands_in && weight > 0n ? weight : parseQty(g.attempt.qty);
   const next = await ctx.tx.one<{ n: number }>('SELECT max(attempt_number) + 1 AS n FROM preparation_attempts WHERE work_unit_id = $1', [g.attempt.work_unit_id]);
@@ -426,6 +430,7 @@ async function replaceAttempt(ctx: CommandCtx, g: Graph, reason: string, disposi
     revisionNo: g.order.current_revision_no,
     remakeOfId: g.attempt.id,
     remakeReason: reason,
+    stationIds,
   });
   if (qty !== parseQty(g.attempt.qty)) {
     await ctx.tx.query('UPDATE work_units SET qty = $2, version = version + 1 WHERE id = $1', [g.attempt.work_unit_id, formatQty(qty)]);

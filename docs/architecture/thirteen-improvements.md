@@ -37,7 +37,9 @@ someone taps to act.
   deducted stays deducted in both.
 - `runs[].canClose` in the order detail says whether to offer it; `closedOutcome` and `closedBy`
   say what happened. A closed ticket has no time (`seconds` and `late` are null) and does not count
-  in averages. A later change in the POS asks a person and never sends the whole order again.
+  in averages. A later change in the POS never sends the whole order again: more food asks a
+  person, and so does any change to food that was cooked. Taking away or changing what was never
+  cooked needs no answer.
 - `GET …/today`: `oldTickets` lists open tickets from an earlier day; `tickets[].closedByManager`.
 
 ## 3. A second location
@@ -53,6 +55,9 @@ leaves the others (`stillAtAnotherLocation`).
   and sends every order of the last 18 hours that waits for it, plus this one. `ordersSent` says how
   many. `ITEM_NOT_IN_MENU` means: refresh the menu first (`menuItemId` is null in the list).
 - `config.mapMenuItem` and `config.routeCategory` do the same for waiting orders (`ordersUpdated`).
+- Only what was waiting changes. Tickets in the kitchen stay at their stations and keep their number
+  of portions, and an item someone settled another way stays settled. New orders follow the new setup.
+  `orders.reprocess`, asked for by a person, uses the menu's stations as they are now.
 - A dish without a recipe is one problem (`MISSING_RECIPE`), and one with an undecided modifier is
   one (`UNMAPPED_MODIFIER`). It clears itself when the recipe covers it. Portions nobody started take
   the new recipe; those already started keep what they used.
@@ -80,7 +85,8 @@ only that permission lists only those people, without emails (`canManageAll` fal
   hour, to hand over in person. `POST /auth/password/reset {code, password}` uses it and signs in.
   Refused when the account also belongs to another restaurant.
 - `POST /auth/invitations/redeem` takes `newPassword: true` from someone who worked here before and
-  no longer has access anywhere.
+  no longer has access anywhere, and from kitchen and pass staff invited to a second location, who
+  only ever type a PIN.
 - Limit: an owner who forgets their own password has no way back without email, which is not approved.
 
 ## 9. Moving a station's work

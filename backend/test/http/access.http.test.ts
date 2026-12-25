@@ -144,6 +144,30 @@ describe('Passwords, locations and screens left alone', () => {
       true,
     );
 
+    // Even a manager with full team access looks after people where they work, not elsewhere.
+    const full = await redeem({
+      code: (
+        await s.cmd(r.owner, r.locationId, 'access.invite', {
+          displayName: 'Full Manager',
+          email: 'full@example.test',
+          role: 'manager',
+          permissions: ['team.manage', 'kitchen.view'],
+        })
+      ).result.shownOnce.code,
+      password: 'full-managers-password',
+    });
+    const boss = { token: full.body.token as string };
+    assert.equal(code(await s.tryCmd(boss, r.locationId, 'access.setPin', { membershipId, pin: '4827' })), 'NOT_FOUND');
+    assert.equal(code(await s.tryCmd(boss, r.locationId, 'access.updateGrant', { membershipId, permissions: ['kitchen.view'] })), 'NOT_FOUND');
+    assert.equal(code(await s.tryCmd(r.owner, r.locationId, 'access.revokeMember', { membershipId, reason: 'Not here any more' })), 'NOT_FOUND');
+
+    // A cook only ever typed a PIN. Invited to a second kitchen, they may choose a new password.
+    const cook = 'cook.two@example.test';
+    await redeem({ code: await invite(r, cook, 'kitchen'), password: 'cooks-first-password', pin: '482715' });
+    const c = await invite(r, cook, 'kitchen', harbor);
+    const both = await redeem({ code: c, password: 'cooks-second-password', pin: '482715', newPassword: true });
+    assert.equal(both.status, 200, JSON.stringify(both.body));
+
     const stranger = await burgerRestaurant(s, 'Nosy Bistro');
     assert.equal((await add(stranger.owner, { ...good, locationName: 'Not mine' })).status, 404);
   });

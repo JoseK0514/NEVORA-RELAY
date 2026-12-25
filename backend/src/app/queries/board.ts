@@ -82,7 +82,9 @@ export async function board(tx: Tx, scope: Scope): Promise<Record<string, unknow
   const tasks = (
     await tx.query(
       `SELECT t.id, t.attempt_id, t.station_id, t.state, t.started_at, t.ready_at, u.display_name AS started_by, t.started_by AS started_by_id,
-              CASE WHEN t.state = 'preparing' AND t.started_at + make_interval(secs => $2) > now() THEN t.started_at + make_interval(secs => $2) END AS undo_until,
+              -- Not when work of another station that had started was moved into this one.
+              CASE WHEN t.state = 'preparing' AND t.started_at + make_interval(secs => $2) > now()
+                AND NOT EXISTS (SELECT 1 FROM station_tasks x WHERE x.attempt_id = t.attempt_id AND x.state = 'canceled' AND x.started_at IS NOT NULL) THEN t.started_at + make_interval(secs => $2) END AS undo_until,
               t.ready_by AS ready_by_id, CASE WHEN t.state = 'ready' AND t.ready_at + make_interval(secs => $2) > now() THEN t.ready_at + make_interval(secs => $2) END AS undo_ready_until
        FROM station_tasks t LEFT JOIN users u ON u.id = t.started_by
        WHERE t.attempt_id = ANY($1::uuid[]) AND t.state <> 'canceled'`,

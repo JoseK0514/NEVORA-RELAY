@@ -494,10 +494,11 @@ export async function redeemInvitation(
         // Only for someone this restaurant knows: an invitation from a stranger never touches an account.
         if (!(await tx.maybeOne('SELECT 1 FROM memberships WHERE user_id = $1', [user.id])))
           throw conflict('ACCOUNT_IN_USE', 'This email already has a RELAY account, so it needs its current password.');
-        // Someone who worked here before and no longer has access anywhere may choose a new one: the
-        // account opens nothing, so whoever holds the code gains only what this invitation gives.
+        // Someone who worked here before and no longer has access anywhere may choose a new one, and so
+        // may kitchen and pass staff of this restaurant, who only ever type a PIN. Whoever holds the
+        // code gains no more than this invitation gives.
         const open = await tx.one<{ open: boolean }>(
-          `SELECT auth_account_elsewhere($1, $2) OR EXISTS (SELECT 1 FROM memberships WHERE user_id = $1 AND status = 'active') AS open`,
+          `SELECT auth_account_elsewhere($1, $2) OR EXISTS (SELECT 1 FROM memberships WHERE user_id = $1 AND status = 'active' AND role NOT IN ('kitchen', 'expediter')) AS open`,
           [user.id, inv.business_id],
         );
         if (open.open) throw conflict('ACCOUNT_IN_USE', 'This account is still in use, so it needs its current password. If you forgot it, ask the owner for a password code.');
