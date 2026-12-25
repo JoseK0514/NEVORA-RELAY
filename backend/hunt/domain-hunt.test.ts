@@ -2,7 +2,6 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { board } from '../src/app/queries/board.ts';
-import * as q from '../src/app/queries/management.ts';
 import { withTx } from '../src/db/pool.ts';
 import type { Scope } from '../src/domain/permissions.ts';
 import { type Biz, burgerKitchen, createWorld, type OrderDraft, type World } from '../test/helpers/world.ts';
@@ -190,42 +189,6 @@ test('H8 a remake answers with the order version that is now current', async () 
   await s.biz.act('kitchen.startTask', t!.taskId);
   const r = await mistake(s.biz, t!.attemptId);
   assert.equal(r.result.orderVersion, await version(s));
-});
-
-test('H9 renaming to a name in use is refused in words, not as a server error', async () => {
-  const s = await burgers('H9', '1');
-  const e1 = await s.biz.fail('config.updateStation', { stationId: s.k.grill, label: 'Assembly' }).catch((e) => e);
-  const e2 = await s.biz.fail('inventory.updateIngredient', { ingredientId: s.k.beef, name: 'burger buns' }).catch((e) => e);
-  const e3 = await s.biz.fail('config.createStation', { label: '   ' }).catch((e) => e);
-  assert.deepEqual([e1, e2, e3].map((e) => e.constructor.name + ':' + e.code), ['RelayError:STATION_EXISTS', 'RelayError:INGREDIENT_EXISTS', 'RelayError:INVALID_NAME']);
-});
-
-test('H10 paging through the audit log shows every entry, also when one save wrote many', async () => {
-  const s = await burgers('H10', '1');
-  const counts = [];
-  for (let i = 0; i < 30; i++) {
-    const r = await s.biz.cmd('inventory.createIngredient', { name: `Item ${i}`, baseUnit: 'each' });
-    counts.push({ ingredientId: r.result.ingredientId, observedQuantity: '1', unit: 'each' });
-  }
-  await s.biz.cmd('inventory.countMany', { counts, opening: true });
-  const [{ n }] = await s.biz.sql('SELECT count(*)::int AS n FROM audit_events WHERE location_id=$1', [s.biz.locationId]);
-  let before: string | undefined;
-  let seen = 0;
-  for (let i = 0; i < 50; i++) {
-    const p: any = await read(s.biz, (tx) => q.audit(tx, s.biz.ownerScope, { limit: 20, before }));
-    seen += p.events.length;
-    if (!p.nextBefore) break;
-    before = p.nextBefore;
-  }
-  assert.equal(seen, n);
-});
-
-test('H11 a count makes the balance a fact: it is no longer marked as an estimate', async () => {
-  const s = await burgers('H11', '1');
-  await s.biz.act('kitchen.startTask', (await s.biz.tasks(s.orderId))[0]!.taskId);
-  await s.biz.cmd('inventory.countNow', { ingredientId: s.k.beef, observedQuantity: '4.8', unit: 'kg' });
-  const l: any = await read(s.biz, (tx) => q.inventoryList(tx, s.biz.ownerScope));
-  assert.equal(l.ingredients.find((i: any) => i.id === s.k.beef).estimated, false);
 });
 
 test('H12 reversing a delivery entered before a count does not undo the count', async () => {

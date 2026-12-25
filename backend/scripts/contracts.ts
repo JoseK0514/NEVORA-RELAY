@@ -21,7 +21,7 @@ const stable = (text: string): string =>
       if (!ids.has(m)) ids.set(m, `00000000-0000-4000-8000-${String(ids.size + 1).padStart(12, '0')}`);
       return ids.get(m) as string;
     })
-    .replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z/g, '2026-01-15T17:30:00.000Z')
+    .replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}(\d{3})?Z/g, '2026-01-15T17:30:00.000Z')
     .replace(/"(serviceDay|service_day)":(\s*)"\d{4}-\d{2}-\d{2}"/g, '"$1":$2"2026-01-15"')
     .replace(/\b(rl[pds]_)[A-Za-z0-9_-]{20,}/g, '$1EXAMPLE')
     .replace(/\bm_[0-9a-f]{10}\b/g, 'm_example')

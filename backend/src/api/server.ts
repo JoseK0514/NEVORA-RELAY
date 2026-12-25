@@ -296,7 +296,7 @@ export async function buildApi(deps: ApiDeps): Promise<Api> {
             return read(scope, (tx) => fn(tx, scope, req));
           },
         );
-      const Paging = { limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 200 })), before: Type.Optional(Type.String({ maxLength: 40 })) };
+      const Paging = { limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 200 })), before: Type.Optional(Type.String({ maxLength: 80 })) };
       get('/setup', ['config.manage', 'business.manage'], (tx, scope) => q.setupProgress(tx, scope));
       get('/overview', ['orders.view', 'kitchen.view'], (tx, scope) => q.overview(tx, scope));
       get('/today', ['orders.view', 'kitchen.view'], (tx, scope) => today(tx, scope));

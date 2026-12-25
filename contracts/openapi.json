@@ -2240,7 +2240,7 @@
           },
           {
             "schema": {
-              "maxLength": 40,
+              "maxLength": 80,
               "type": "string"
             },
             "in": "query",
@@ -3679,7 +3679,7 @@
           },
           {
             "schema": {
-              "maxLength": 40,
+              "maxLength": 80,
               "type": "string"
             },
             "in": "query",

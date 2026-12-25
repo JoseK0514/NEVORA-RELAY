@@ -307,6 +307,22 @@ describe('Access, devices and sessions', () => {
     await last.waitFor((e) => e.event === 'session.revoked', 3000);
   });
 
+  it('the audit log can be read page by page over the API', async () => {
+    const all = (await s.get(r.owner, `${L(r)}/audit?limit=200`)).events.map((e: any) => e.id);
+    const seen: string[] = [];
+    let before = '';
+    for (;;) {
+      const page = await s.get(r.owner, `${L(r)}/audit?limit=7${before && `&before=${encodeURIComponent(before)}`}`);
+      seen.push(...page.events.map((e: any) => e.id));
+      if (!page.nextBefore || seen.length >= all.length) break;
+      before = page.nextBefore;
+    }
+    assert.deepEqual(seen.slice(0, all.length), all);
+    const bad = await s.http('GET', `${L(r)}/audit?before=yesterday`, r.owner);
+    assert.equal(bad.status, 422);
+    assert.equal(code(bad), 'INVALID_CURSOR');
+  });
+
   it('a pairing is removed from the lock screen only with the PIN of someone who manages devices, and the server forgets the device too', async () => {
     const fay = await staffOnDevice(
       s,
