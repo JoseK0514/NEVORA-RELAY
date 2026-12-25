@@ -1167,7 +1167,7 @@ struct ExpediterTicket: View {
                 Divider()
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(Array(handoffs.enumerated()), id: \.offset) { _, entry in
-                        Label(handoffText(entry), systemImage: "checkmark.seal.fill")
+                        Label(handoffText(entry), systemImage: entry.closedByManager == true ? "checkmark.seal" : "checkmark.seal.fill")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
@@ -1222,7 +1222,10 @@ struct ExpediterTicket: View {
                 badge = (String(localized: "Blocked"), .critical, "hand.raised.fill")
             }
         case "ready": badge = (String(localized: "Ready to hand off"), .good, "checkmark.circle.fill")
-        case "handed_off": badge = (String(localized: "Handed off"), .info, "checkmark.seal.fill")
+        case "handed_off":
+            badge = KitchenWork.isClosedByManager(order)
+                ? (String(localized: "Closed by a manager"), .neutral, "checkmark.seal")
+                : (String(localized: "Handed off"), .info, "checkmark.seal.fill")
         default: badge = (String(localized: "Nothing to prepare"), .neutral, "circle")
         }
         return StatusBadge(text: badge.0, tone: badge.1, symbol: badge.2)
@@ -1251,9 +1254,12 @@ struct ExpediterTicket: View {
     private func handoffText(_ entry: BoardOrder.Handoff) -> String {
         let who = entry.by ?? String(localized: "someone")
         let time = Format.time(entry.committedAt, timeZone: workspace.timeZone)
-        if let name = tripName(KitchenWork.Trip(generation: entry.generation, kind: entry.kind)) {
-            return String(localized: "\(name) handed off at \(time) by \(who)")
+        let name = tripName(KitchenWork.Trip(generation: entry.generation, kind: entry.kind))
+        if entry.closedByManager == true {
+            if let name { return String(localized: "\(name) closed by a manager at \(time): \(who)") }
+            return String(localized: "Closed by a manager at \(time): \(who)")
         }
+        if let name { return String(localized: "\(name) handed off at \(time) by \(who)") }
         return String(localized: "Handed off at \(time) by \(who)")
     }
 

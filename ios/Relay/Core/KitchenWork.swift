@@ -87,6 +87,11 @@ enum KitchenWork {
         return until > serverNow
     }
 
+    /// Whether what is on the ticket now was closed by a manager, and so handed off by nobody.
+    static func isClosedByManager(_ order: BoardOrder) -> Bool {
+        order.readiness == "handed_off" && order.handoffs.contains { $0.generation == order.run?.generation && $0.closedByManager == true }
+    }
+
     /// The tickets in front of the pass, and the ones that are done. Food that is ready leaves first;
     /// everything else stays oldest first, as the server sends it. A ticket that was just handed off
     /// stays where it is while that can be undone, so Undo is where the finger was.
