@@ -203,6 +203,21 @@ export async function buildApi(deps: ApiDeps): Promise<Api> {
         async (req) => auth.resetPassword(authDeps, req.body as any, req.ip),
       );
       api.post(
+        '/auth/recovery-code',
+        { schema: { body: Type.Object({ password: Type.String({ maxLength: 200 }) }, { additionalProperties: false }), response: responses() } },
+        async (req) => auth.createRecoveryCode(authDeps, await session(req), req.body as any),
+      );
+      api.post(
+        '/auth/recovery-code/use',
+        {
+          schema: {
+            body: Type.Composite([Credentials, Type.Object({ code: Type.String({ minLength: 6, maxLength: 40 }) })], { additionalProperties: false }),
+            response: responses(),
+          },
+        },
+        async (req) => auth.recoverAccount(authDeps, req.body as any, req.ip),
+      );
+      api.post(
         '/auth/devices/enroll',
         { schema: { body: Type.Object({ code: Type.String({ minLength: 6, maxLength: 40 }) }, { additionalProperties: false }), response: responses() } },
         async (req) => auth.enrollDevice(authDeps, req.body as any, req.ip),

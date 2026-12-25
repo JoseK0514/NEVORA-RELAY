@@ -8,6 +8,17 @@ struct TokenResponse: Decodable {
     let expiresAt: Date
 }
 
+/// A sign-in that comes with the owner's next recovery code. The server does not show that code again.
+struct TokenAndCode: Decodable {
+    let token: String
+    let recoveryCode: String
+}
+
+struct RecoveryCode: Decodable {
+    let recoveryCode: String
+    let createdAt: Date
+}
+
 struct RedeemResponse: Decodable {
     let token: String?
     let requiresDevice: Bool
@@ -62,6 +73,9 @@ struct SessionOverview: Decodable {
         let id: String
         let displayName: String
         let email: String?
+        /// When the owner's way back in without the password was made. Nil without one, on a shared
+        /// device, and from an older server.
+        let recoveryCodeCreatedAt: Date?
     }
     struct Device: Decodable {
         let id: String

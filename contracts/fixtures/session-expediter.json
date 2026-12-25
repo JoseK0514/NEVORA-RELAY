@@ -2,7 +2,8 @@
   "user": {
     "id": "00000000-0000-4000-8000-000000000015",
     "displayName": "Eli Expediter",
-    "email": null
+    "email": null,
+    "recoveryCodeCreatedAt": null
   },
   "sessionKind": "pin",
   "expiresAt": "2026-01-15T17:30:00.000Z",

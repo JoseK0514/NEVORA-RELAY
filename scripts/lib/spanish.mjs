@@ -241,6 +241,17 @@ export const SPANISH = {
   'The owner of the restaurant makes the code under Setup, then Team, and gives it to you in person. It works once, for one hour.':
     'El dueño del restaurante crea el código en Setup (configuración) y luego Team (equipo), y te lo da en persona. Sirve una sola vez, durante una hora.',
   'New password': 'Contraseña nueva',
+  'I’m the owner and forgot my password': 'Soy el dueño y olvidé mi contraseña',
+  'Recovery code': 'Código de recuperación',
+  'It’s the code you saved when you created your account, or the last one you made under Setup. It works once, and you’ll get a new one to save.':
+    'Es el código que guardaste al crear tu cuenta, o el último que creaste en Setup (configuración). Sirve una sola vez, y recibirás uno nuevo para guardar.',
+  'That email and recovery code don’t match. Check both. A code stops working once it is used, or once you make a new one.':
+    'Ese correo y ese código de recuperación no coinciden. Revisa los dos. Un código deja de servir cuando se usa o cuando creas uno nuevo.',
+  'Save your recovery code': 'Guarda tu código',
+  'If you forget your password, this code gets you back in. Nobody can look it up for you, so write it down and keep it somewhere safe, away from this device.':
+    'Si olvidas tu contraseña, este código te deja entrar de nuevo. Nadie puede buscarlo por ti, así que anótalo y guárdalo en un lugar seguro, lejos de este dispositivo.',
+  'It’s shown only now. You can make a new one under Setup.': 'Solo se muestra ahora. Puedes crear uno nuevo en Setup (configuración).',
+  'I saved it': 'Ya lo guardé',
   'At least %lld characters. You are signed out everywhere else you signed in with your password.':
     'Al menos %lld caracteres. Se cierra tu sesión en los demás lugares donde entraste con tu contraseña.',
   'Save and sign in': 'Guardar e iniciar sesión',

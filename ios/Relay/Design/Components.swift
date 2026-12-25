@@ -930,16 +930,7 @@ struct OneTimeCodeView: View {
                 Text(explanation)
                     .multilineTextAlignment(.center)
                     .foregroundStyle(.secondary)
-                Text(code)
-                    .font(.system(.largeTitle, design: .monospaced).weight(.semibold))
-                    .textSelection(.enabled)
-                    .minimumScaleFactor(0.5)
-                    .lineLimit(2)
-                    .padding()
-                    .frame(maxWidth: .infinity)
-                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .accessibilityLabel(Text("Code \(code.map(String.init).joined(separator: " "))"))
-                    .accessibilityIdentifier("one-time-code")
+                CodeCard(code: code)
                 Text("This code is shown once. It can’t be recovered after you close this screen.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -963,6 +954,24 @@ struct OneTimeCodeView: View {
         }
         // The code cannot be shown again, so only "Done" closes this.
         .interactiveDismissDisabled()
+    }
+}
+
+/// A code to copy by hand: large, on one line where it fits, and read out letter by letter.
+struct CodeCard: View {
+    let code: String
+
+    var body: some View {
+        Text(code)
+            .font(.system(.largeTitle, design: .monospaced).weight(.semibold))
+            .textSelection(.enabled)
+            .minimumScaleFactor(0.5)
+            .lineLimit(2)
+            .padding()
+            .frame(maxWidth: .infinity)
+            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .accessibilityLabel(Text("Code \(code.map(String.init).joined(separator: " "))"))
+            .accessibilityIdentifier("one-time-code")
     }
 }
 

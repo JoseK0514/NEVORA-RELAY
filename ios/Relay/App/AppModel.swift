@@ -40,6 +40,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var meta: ServerMeta?
     @Published private(set) var live: LiveStore?
     @Published private(set) var selectedLocationId: String?
+    /// Made with the account or by using the one before; on screen until its owner says it is saved.
+    @Published private(set) var recoveryCode: String?
     /// Shown on the sign-in or unlock screen after access ends (revoked, locked, signed out elsewhere).
     @Published var notice: String?
 
@@ -236,9 +238,51 @@ final class AppModel: ObservableObject {
 
     func signUp(name: String, email: String, password: String) async throws {
         guard let api else { throw APIError.notConfigured }
-        let token: TokenResponse = try await api.post("/auth/signup", body: ["displayName": .string(name), "email": .string(email), "password": .string(password)], credential: .none)
-        setSessionToken(token.token)
-        try await loadSession()
+        let answer: TokenAndCode = try await api.post("/auth/signup", body: ["displayName": .string(name), "email": .string(email), "password": .string(password)], credential: .none)
+        await showCode(answer)
+    }
+
+    /// For an owner who forgot the password: a new one, with their email and the code they saved.
+    func recover(email: String, code: String, password: String) async throws {
+        guard let api else { throw APIError.notConfigured }
+        let answer: TokenAndCode
+        do {
+            answer = try await api.post("/auth/recovery-code/use", body: ["email": .string(email), "code": .string(code), "password": .string(password)], credential: .none)
+        } catch let error as APIError {
+            throw error.worded(for: .recovery)
+        }
+        await showCode(answer)
+    }
+
+    /// The recovery code is never sent again, so it is shown before anything else, whatever happens
+    /// to the connection meanwhile. What comes after it loads behind it.
+    private func showCode(_ answer: TokenAndCode) async {
+        setSessionToken(answer.token)
+        recoveryCode = answer.recoveryCode
+        phase = .launching
+        do {
+            try await loadSession()
+        } catch {
+            phase = .unreachable
+        }
+    }
+
+    func recoveryCodeSaved() { recoveryCode = nil }
+
+    /// A new recovery code in place of the one before. It is shown once.
+    func createRecoveryCode(password: String) async throws -> String {
+        guard let api else { throw APIError.notConfigured }
+        let made: RecoveryCode
+        do {
+            made = try await api.post("/auth/recovery-code", body: ["password": .string(password)])
+        } catch let error as APIError where error.isSessionEnded || error.isLocked {
+            accessLost(error)
+            throw error
+        } catch let error as APIError {
+            throw error.worded(for: .password)
+        }
+        Task { await reloadSession() }
+        return made.recoveryCode
     }
 
     /// Accepts an invitation. Kitchen staff get no session here: they unlock a paired device with their PIN.

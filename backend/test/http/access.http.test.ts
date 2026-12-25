@@ -75,6 +75,68 @@ describe('Passwords, locations and screens left alone', () => {
     assert.ok(!JSON.stringify(await s.get(r.owner, `${L(r.locationId)}/audit?limit=50`)).includes(late));
   });
 
+  it('an owner who forgot the password gets back in with the recovery code, once, and is given the next one', async () => {
+    const o = await burgerRestaurant(s, 'Recovery Bistro');
+    const make = (password: string, who: { token: string } = o.owner) => s.http('POST', '/api/v1/auth/recovery-code', { ...who, body: { password } });
+    const use = (email: string, c: string, password: string) => s.http('POST', '/api/v1/auth/recovery-code/use', { body: { email, code: c, password } });
+    const madeAt = async (token: string) => (await s.http('GET', '/api/v1/session', { token })).body.user.recoveryCodeCreatedAt as string | null;
+
+    // One comes with the account, and a new one takes its place.
+    const account = await s.http('POST', '/api/v1/auth/signup', { body: { email: 'fresh.owner@example.test', password: 'the-first-password', displayName: 'Fresh Owner' } });
+    assert.match(account.body.recoveryCode, /^[A-Z2-9]{4}(-[A-Z2-9]{4}){3}$/);
+    assert.ok(await madeAt(account.body.token));
+    assert.equal(code(await make('not-the-password')), 'WRONG_PASSWORD', 'being signed in is not enough to make one');
+    const first = (await make(o.password)).body.recoveryCode as string;
+    const second = (await make(o.password)).body.recoveryCode as string;
+
+    const before = { token: (await signIn(o.email, o.password)).body.token as string };
+    assert.equal(code(await use(o.email, first, 'owners-second-password')), 'INVALID_RECOVERY_CODE', 'a newer code replaces the one before');
+    assert.equal(code(await use('fresh.owner@example.test', second, 'owners-second-password')), 'INVALID_RECOVERY_CODE', 'and works only with its own email');
+    assert.equal(code(await use('nobody@example.test', second, 'owners-second-password')), 'INVALID_RECOVERY_CODE', 'an unknown account is answered the same way');
+    assert.equal((await use(o.email, second, 'short')).status, 422, 'a password that is too short does not use it up');
+
+    // Forgetting a password usually ends in too many tries at sign-in; the code still works then.
+    for (let i = 0; i < 5; i++) await signIn(o.email, 'some-wrong-guess');
+    assert.equal(code(await signIn(o.email, o.password)), 'RATE_LIMITED');
+    const typed = ` ${second.toLowerCase().replaceAll('-', ' ')} `;
+    const both = await Promise.all([use(o.email.toUpperCase(), typed, 'owners-second-password'), use(o.email, second, 'owners-other-password')]);
+    assert.deepEqual(both.map((x) => x.status).sort(), [200, 422], 'two uses at once: one of them works');
+    const done = both.find((x) => x.status === 200) as HttpResult;
+    const chosen = both[0]?.status === 200 ? 'owners-second-password' : 'owners-other-password';
+    assert.equal((await s.http('GET', '/api/v1/session', { token: done.body.token })).status, 200);
+    assert.equal((await s.http('GET', '/api/v1/session', before)).status, 401, 'signed out everywhere else');
+    assert.equal((await signIn(o.email, chosen)).status, 200, 'the wait at sign-in is over too');
+    assert.equal((await signIn(o.email, o.password)).status, 401);
+    assert.equal(code(await use(o.email, second, 'owners-third-password')), 'INVALID_RECOVERY_CODE', 'it works once');
+
+    // Changing the password while signed in leaves the code on paper working.
+    const now = { token: done.body.token as string };
+    assert.equal((await s.http('POST', '/api/v1/auth/password', { ...now, body: { currentPassword: chosen, newPassword: 'owners-own-choice' } })).status, 200);
+    const next = done.body.recoveryCode as string;
+    assert.equal((await use(o.email, next, 'owners-last-password')).status, 200, 'the next code came with the answer');
+
+    // Neither stored nor listed; that it was used can be read by the restaurant.
+    const again = { token: (await signIn(o.email, 'owners-last-password')).body.token as string };
+    const audit = await s.get(again, `${L(o.locationId)}/audit?limit=50`);
+    assert.ok(JSON.stringify(audit).includes('access.recovery_code.used'));
+    assert.ok(JSON.stringify(audit).includes('access.recovery_code.created'));
+    const kept = JSON.stringify([audit, await s.sql('SELECT * FROM users'), await s.sql('SELECT * FROM audit_events')]);
+    for (const c of [first, second, next]) assert.ok(!kept.includes(c) && !kept.includes(c.replaceAll('-', '')));
+    assert.ok(!JSON.stringify(await s.get(r.owner, `${L(r.locationId)}/audit?limit=50`)).includes('recovery_code'), 'and by no other restaurant');
+  });
+
+  it('recovery codes are for owners, and guessing one is slowed down', async () => {
+    const email = 'manny.nocode@example.test';
+    const joined = await redeem({ code: await invite(r, email, 'manager'), password: 'managers-first-password' });
+    const manager = { token: joined.body.token as string };
+    assert.equal(code(await s.http('POST', '/api/v1/auth/recovery-code', { ...manager, body: { password: 'managers-first-password' } })), 'OWNERS_ONLY');
+    const guess = () => s.http('POST', '/api/v1/auth/recovery-code/use', { body: { email: r.email, code: 'AAAA-BBBB-CCCC-DDDD', password: 'somebody-elses-password' } });
+    for (let i = 0; i < 5; i++) await guess();
+    assert.equal((await guess()).status, 429);
+    assert.equal((await signIn(r.email, r.password)).status, 200, 'the owner can still sign in');
+    await s.sql(`DELETE FROM auth_throttle WHERE key LIKE 'redeem:%' OR key LIKE 'recover:%'`);
+  });
+
   it('an owner cannot reach an account that also belongs to another restaurant', async () => {
     const other = await burgerRestaurant(s, 'Other Bistro');
     const membership = async (email: string) => (await members(r.locationId)).find((m) => m.email === email).membershipId;

@@ -43,6 +43,11 @@ export function newCode(): string {
   return out;
 }
 
+/** Kept on paper for years, so longer than a code that is used the same day: K7M2-9QXD-4TRW-B6HN (80 bits). */
+export function newRecoveryCode(): string {
+  return `${newCode()}-${newCode().slice(0, 4)}`;
+}
+
 export function normalizeCode(code: string): string {
   return code.toUpperCase().replace(/[^A-Z0-9]/g, '');
 }

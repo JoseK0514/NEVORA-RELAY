@@ -240,7 +240,7 @@ export function rounds(browsers, now, out, { only = () => true, misfit, shots = 
     /** Nothing on any list yet, and what comes before a restaurant. */
     async beginnings(size) {
       const page = await open(size, `a new owner ${size}`);
-      for (const [path, name] of [['/', 'sign in'], ['/sign-up', 'sign up'], ['/invitation', 'invitation'], ['/password-code', 'password code']]) {
+      for (const [path, name] of [['/', 'sign in'], ['/sign-up', 'sign up'], ['/invitation', 'invitation'], ['/password-code', 'password code'], ['/recovery-code', 'recovery code']]) {
         if (!only(name)) continue;
         await page.goto(`${OWNER}${path}`);
         await page.locator('form').waitFor();

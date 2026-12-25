@@ -102,8 +102,8 @@ export interface OneTimeCode {
   code: string;
 }
 
-/** A pairing or invitation code the server will not show again, so only Done closes it. */
-export function OneTimeCodeSheet({ title, explanation, code, onDone }: OneTimeCode & { onDone: () => void }) {
+/** A code the server will not show again, and copying it. `also` goes beside the button that copies. */
+export function CodeToKeep({ code, note, also }: { code: string; note?: string; also?: ReactNode }) {
   const [copied, setCopied] = useState<'copied' | 'refused' | null>(null);
   useEffect(() => {
     if (!copied) return;
@@ -119,8 +119,7 @@ export function OneTimeCodeSheet({ title, explanation, code, onDone }: OneTimeCo
     }
   };
   return (
-    <Sheet title={title} onClose={() => {}} testId="code-sheet">
-      <p className="quiet">{explanation}</p>
+    <>
       <p className="d-code">
         <span aria-hidden="true" data-secret="" data-testid="one-time-code">
           {code}
@@ -129,15 +128,25 @@ export function OneTimeCodeSheet({ title, explanation, code, onDone }: OneTimeCo
           Code {[...code].join(' ')}
         </span>
       </p>
-      <p className="quiet small">This code is shown once. It can’t be recovered after you close this screen.</p>
+      {note ? <p className="quiet small">{note}</p> : null}
       <div className="sheet-actions">
         <ActionButton title={copied === 'copied' ? 'Copied' : 'Copy code'} icon={copied === 'copied' ? 'check' : 'copy'} kind="plain" onClick={() => void copy()} testId="code-copy" />
-        <ActionButton title="Done" onClick={onDone} testId="code-done" />
+        {also}
       </div>
       <p className="sr-only" role="status">
         {copied === 'copied' ? 'Code copied' : ''}
       </p>
       {copied === 'refused' ? <p className="error">The browser didn’t allow copying. Select the code and copy it.</p> : null}
+    </>
+  );
+}
+
+/** A pairing or invitation code the server will not show again, so only Done closes it. */
+export function OneTimeCodeSheet({ title, explanation, code, onDone }: OneTimeCode & { onDone: () => void }) {
+  return (
+    <Sheet title={title} onClose={() => {}} testId="code-sheet">
+      <p className="quiet">{explanation}</p>
+      <CodeToKeep code={code} note="This code is shown once. It can’t be recovered after you close this screen." also={<ActionButton title="Done" onClick={onDone} testId="code-done" />} />
     </Sheet>
   );
 }

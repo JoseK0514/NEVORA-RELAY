@@ -25,6 +25,7 @@ final class OnboardingTests: RelayUITestCase {
         type(ownerEmail, into: "signup-email")
         type(ownerPassword, into: "signup-password")
         tap("signup-submit")
+        tap("recovery-saved", timeout: 60)
         type("Fresh Fork \(stamp)", into: "business-name", timeout: 40)
         type("Main kitchen", into: "location-name")
         capture("02-create-restaurant")

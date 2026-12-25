@@ -6,13 +6,13 @@ import { TESTING_TOOLS } from '../../tools.ts';
 import { ActionButton, Icon } from '../../ui/parts.tsx';
 import { DemoSection, OpenDemoSection } from '../demo.tsx';
 import { useMessages } from '../../ui/messages.tsx';
-import { ConfirmSheet, Field, FormSheet, Row, Screen, Section, useActions, useOwner } from '../kit.tsx';
+import { ConfirmSheet, Empty, Field, FormSheet, Row, Screen, Section, useActions, useOwner } from '../kit.tsx';
 import { placesOf } from '../model.ts';
 import { navigate } from '../router.tsx';
 import { toSetup, useBackToSetup } from '../setup.ts';
-import { Fact, ZoneField } from './parts.tsx';
+import { Fact, OneTimeCodeSheet, ZoneField } from './parts.tsx';
 import { mayLeadSetup, mayReview, maySeePos } from './today.tsx';
-import { dash, join, pinWellFormed } from './words.ts';
+import { dash, dateTime, join, pinWellFormed } from './words.ts';
 
 export function SetupScreen() {
   const owner = useOwner();
@@ -60,6 +60,8 @@ export function SetupScreen() {
       <Section title="My account">
         <Row to="/setup/pin" icon="pin" title="My PIN" testId="more-pin" />
         <Row to="/setup/password" icon="lock" title="Change password" testId="more-password" />
+        {/* A manager who forgets the password gets a code from the owner. */}
+        {place.role === 'owner' ? <Row to="/setup/recovery-code" icon="firstAid" title="Recovery code" detail={session.user.recoveryCodeCreatedAt ? null : 'Not saved yet. You need it if you forget your password.'} testId="more-recovery-code" /> : null}
       </Section>
       {lead || (real && owner.canAny(maySeePos)) ? (
         <Section title={real ? 'POS and restaurant' : 'Restaurant'}>
@@ -290,6 +292,51 @@ export function PasswordScreen() {
           </p>
         </div>
       </form>
+    </Screen>
+  );
+}
+
+/** The owner's way back in without the password. Making a code takes the password: an open screen is not enough. */
+export function RecoveryCodeScreen() {
+  const owner = useOwner();
+  const runner = useActions();
+  const [password, setPassword] = useState('');
+  const [code, setCode] = useState<string | null>(null);
+  const made = owner.state.session?.user.recoveryCodeCreatedAt ?? null;
+  if (owner.state.place?.role !== 'owner') {
+    return (
+      <Screen title="Recovery code" back={toSetup}>
+        <div className="o-card">
+          <Empty title="Recovery codes are for owners" icon="lock">If you forget your password, ask the owner for a password code.</Empty>
+        </div>
+      </Screen>
+    );
+  }
+  const make = () =>
+    void runner.run('recovery-code', async () => {
+      setCode(await owner.createRecoveryCode(password));
+      setPassword('');
+    });
+  return (
+    <Screen title="Recovery code" back={toSetup} runner={runner} testId="recovery-code">
+      <form
+        className="o-card d-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (password) make();
+        }}
+      >
+        <p data-testid="recovery-code-made">{made ? `You made your recovery code on ${dateTime(made, owner.state.place.location.timezone)}.` : 'You don’t have a recovery code yet.'}</p>
+        <p className="quiet">If you forget your password, this code and your email get you back in. {made ? 'If you lost it, make a new one: the old one stops working.' : 'Keep it somewhere safe, away from this device.'}</p>
+        <Secret label="Your password" complete="current-password" value={password} onChange={setPassword} testId="recovery-code-password" />
+        <div className="d-save">
+          <button type="submit" className="button button-action" disabled={!password || runner.isPending('recovery-code')} aria-busy={runner.isPending('recovery-code') || undefined} data-testid="recovery-code-make">
+            {runner.isPending('recovery-code') ? <span className="spinner" aria-hidden="true" /> : null}
+            <span>{made ? 'Make a new code' : 'Make a recovery code'}</span>
+          </button>
+        </div>
+      </form>
+      {code ? <OneTimeCodeSheet title="Recovery code" explanation="Write it down and keep it somewhere safe. It works once, together with your email." code={code} onDone={() => setCode(null)} /> : null}
     </Screen>
   );
 }

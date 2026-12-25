@@ -30,6 +30,17 @@ struct RootView: View {
 
     var body: some View {
         Group {
+            if let code = model.recoveryCode {
+                SaveRecoveryCodeView(code: code)
+            } else {
+                screen
+            }
+        }
+        .animation(nil, value: model.phase)
+    }
+
+    private var screen: some View {
+        Group {
             switch model.phase {
             case .launching:
                 LoadingState(label: String(localized: "Connecting…"))
@@ -49,7 +60,6 @@ struct RootView: View {
                 ReadyView()
             }
         }
-        .animation(nil, value: model.phase)
     }
 }
 

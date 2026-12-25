@@ -6,7 +6,7 @@ import { OrderDetailScreen, OrdersScreen, PortionScreen } from './orders.tsx';
 import { DevicesScreen, TeamScreen } from './people.tsx';
 import { PosScreen } from './pos.tsx';
 import { AuditScreen, ExportScreen, ProblemsScreen, RecoveryScreen } from './records.tsx';
-import { LocationScreen, PasswordScreen, PinScreen, RestaurantScreen, SetupScreen } from './setup.tsx';
+import { LocationScreen, PasswordScreen, PinScreen, RecoveryCodeScreen, RestaurantScreen, SetupScreen } from './setup.tsx';
 import { SimulatedPosScreen } from './simpos.tsx';
 import { type TodayList, TodayListScreen, TodayScreen } from './today.tsx';
 import './day.css';
@@ -29,6 +29,7 @@ export const dayRoutes: OwnerRoute[] = [
   { path: '/setup/devices', render: () => <DevicesScreen /> },
   { path: '/setup/pin', render: () => <PinScreen /> },
   { path: '/setup/password', render: () => <PasswordScreen /> },
+  { path: '/setup/recovery-code', render: () => <RecoveryCodeScreen /> },
   { path: '/setup/pos', render: () => <PosScreen /> },
   { path: '/setup/restaurant', render: () => <RestaurantScreen /> },
   { path: '/setup/problems', render: () => <ProblemsScreen /> },

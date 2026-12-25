@@ -983,6 +983,12 @@ async function newRestaurant(browser, watch) {
   await id(page, 'signup-password').fill(PASSWORD);
   await measure(page, 'sign up, phone');
   await id(page, 'signup-submit').click();
+  await id(page, 'save-recovery-code').waitFor();
+  const firstCode = await text(page, 'one-time-code');
+  check(/^[A-Z2-9]{4}(-[A-Z2-9]{4}){3}$/.test(firstCode), 'the recovery code is shown before anything else');
+  await measure(page, 'save the recovery code, phone');
+  await shot(page, '12-recovery-code-phone');
+  await id(page, 'recovery-saved').click();
   await id(page, 'business-name').fill('Taller Verde');
   await id(page, 'location-name').fill('Main kitchen');
   check((await text(page, 'zone')).includes('America/Chicago'), 'the time zone starts as the browser’s own');
@@ -1049,6 +1055,54 @@ async function newRestaurant(browser, watch) {
   const signin = (password) => fetch(`${API}/auth/signin`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'nico@taller.example.test', password }) }).then((r) => r.status);
   same([await signin(PASSWORD), await signin('relay-changed-2026')].join(), '401,200', 'signing in with the old password, and with the new one');
 
+  say('== The new owner makes another recovery code');
+  await id(page, 'tab-setup').click();
+  await id(page, 'more-recovery-code').click();
+  check((await text(page, 'recovery-code-made')).startsWith('You made your recovery code on '), 'it says when the code was made');
+  await id(page, 'recovery-code-password').fill('not-the-password');
+  await id(page, 'recovery-code-make').click();
+  await page.getByText('That isn’t your current password').waitFor();
+  await page.keyboard.press('Escape');
+  await id(page, 'refusal').waitFor({ state: 'detached' });
+  await id(page, 'recovery-code-password').fill('relay-changed-2026');
+  await measure(page, 'recovery code, phone');
+  await shot(page, '13-recovery-code-phone');
+  await id(page, 'recovery-code-make').click();
+  await id(page, 'code-sheet').waitFor();
+  const newCode = await text(page, 'one-time-code');
+  await measure(page, 'new recovery code, phone');
+  await shot(page, '13-recovery-code-new-phone');
+  await id(page, 'code-done').click();
+  check(newCode !== firstCode && !(await page.content()).includes(newCode), 'another code, and nowhere on the page after Done');
+
+  await id(page, 'tab-setup').click();
+  await id(page, 'sign-out').click();
+  await id(page, 'confirm-yes').click();
+  await id(page, 'signin-email').waitFor();
+
+  say('== The new owner forgets the password');
+  await shot(page, '14-sign-in-phone');
+  await id(page, 'go-recovery-code').click();
+  await id(page, 'recover-email').fill('nico@taller.example.test');
+  await id(page, 'recover-code').fill(firstCode);
+  await id(page, 'recover-password').fill('relay-recovered-2026');
+  await id(page, 'recover-submit').click();
+  await id(page, 'signin-refusal').waitFor();
+  check((await text(page, 'signin-refusal')).includes('once you make a new one'), 'the code from before is refused, and it says why that can be');
+  await measure(page, 'use the recovery code, phone');
+  await shot(page, '14-use-recovery-code-phone');
+  // As it may be typed from paper.
+  await id(page, 'recover-code').fill(newCode.toLowerCase().replaceAll('-', ' '));
+  await id(page, 'recover-submit').click();
+  await id(page, 'save-recovery-code').waitFor();
+  check(!(await text(page, 'one-time-code')).includes(newCode), 'the code was used, and the next one is shown to save');
+  await id(page, 'recovery-saved').click();
+  await id(page, 'tab-setup').waitFor();
+  same([await signin('relay-changed-2026'), await signin('relay-recovered-2026')].join(), '401,200', 'signing in with the forgotten password, and with the new one');
+  await id(page, 'tab-setup').click();
+  await id(page, 'more-audit').click();
+  await page.getByText('Password changed with a recovery code').first().waitFor();
+  check(true, 'the audit log says that it happened');
   await id(page, 'tab-setup').click();
   await id(page, 'sign-out').click();
   await id(page, 'confirm-yes').click();
@@ -1120,7 +1174,7 @@ async function paging(page, api) {
   await eventually(async () => Math.abs((await page.evaluate(() => window.scrollY)) - at) < 5, true, 'and the list is where it was left');
 }
 
-const SCREENS = ['/today', '/today/completed', '/today/times', '/today/late', '/today/old', '/today/remakes', '/today/low', '/today/waste', '/orders', '/overview', '/days', '/kitchen', '/setup', '/setup/team', '/setup/devices', '/setup/pin', '/setup/password', '/setup/pos', '/setup/restaurant', '/setup/problems', '/setup/audit', '/setup/export', '/setup/recovery', '/setup/simulated-pos', '/setup/nothing-here'];
+const SCREENS = ['/today', '/today/completed', '/today/times', '/today/late', '/today/old', '/today/remakes', '/today/low', '/today/waste', '/orders', '/overview', '/days', '/kitchen', '/setup', '/setup/team', '/setup/devices', '/setup/pin', '/setup/password', '/setup/recovery-code', '/setup/pos', '/setup/restaurant', '/setup/problems', '/setup/audit', '/setup/export', '/setup/recovery', '/setup/simulated-pos', '/setup/nothing-here'];
 
 /** Every screen on one kind of device, in light and in dark. */
 async function everyScreen(browser, device, name, orderId, watch) {

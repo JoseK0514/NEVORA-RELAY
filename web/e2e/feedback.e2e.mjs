@@ -622,6 +622,7 @@ async function once(browser) {
   await id(page, 'signup-email').fill('nora@feedback.example.test');
   await id(page, 'signup-password').fill('synthetic-feedback-owner');
   await id(page, 'signup-submit').click();
+  await id(page, 'recovery-saved').click();
   await id(page, 'open-demo').click();
   await id(page, 'today').waitFor();
   await go(page, '/setup');

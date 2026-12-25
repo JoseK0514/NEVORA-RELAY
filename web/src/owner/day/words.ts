@@ -181,6 +181,8 @@ const AUDIT: Record<string, string> = {
   'access.member.revoked': 'Access removed',
   'access.password_reset.created': 'Password code created',
   'access.password_reset.used': 'Password changed with a code',
+  'access.recovery_code.created': 'Recovery code created',
+  'access.recovery_code.used': 'Password changed with a recovery code',
   'access.pin.set': 'PIN changed',
   'business.created': 'Restaurant created',
   'config.location.updated': 'Location settings changed',

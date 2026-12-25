@@ -951,6 +951,16 @@
         }
       }
     },
+    "I saved it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya lo guardé"
+          }
+        }
+      }
+    },
     "I worked here before and forgot my password" : {
       "localizations" : {
         "es" : {
@@ -967,6 +977,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Si este correo ya tiene una cuenta de Relay, escribe la contraseña que ya usas."
+          }
+        }
+      }
+    },
+    "If you forget your password, this code gets you back in. Nobody can look it up for you, so write it down and keep it somewhere safe, away from this device." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si olvidas tu contraseña, este código te deja entrar de nuevo. Nadie puede buscarlo por ti, así que anótalo y guárdalo en un lugar seguro, lejos de este dispositivo."
           }
         }
       }
@@ -997,6 +1017,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Código de invitación"
+          }
+        }
+      }
+    },
+    "It’s shown only now. You can make a new one under Setup." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo se muestra ahora. Puedes crear uno nuevo en Setup (configuración)."
+          }
+        }
+      }
+    },
+    "It’s the code you saved when you created your account, or the last one you made under Setup. It works once, and you’ll get a new one to save." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es el código que guardaste al crear tu cuenta, o el último que creaste en Setup (configuración). Sirve una sola vez, y recibirás uno nuevo para guardar."
+          }
+        }
+      }
+    },
+    "I’m the owner and forgot my password" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soy el dueño y olvidé mi contraseña"
           }
         }
       }
@@ -1741,6 +1791,16 @@
         }
       }
     },
+    "Recovery code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Código de recuperación"
+          }
+        }
+      }
+    },
     "Relay" : {
       "localizations" : {
         "es" : {
@@ -1907,6 +1967,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Guardar e iniciar sesión"
+          }
+        }
+      }
+    },
+    "Save your recovery code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guarda tu código"
           }
         }
       }
@@ -2267,6 +2337,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No coincide"
+          }
+        }
+      }
+    },
+    "That email and recovery code don’t match. Check both. A code stops working once it is used, or once you make a new one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese correo y ese código de recuperación no coinciden. Revisa los dos. Un código deja de servir cuando se usa o cuando creas uno nuevo."
           }
         }
       }

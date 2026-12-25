@@ -9,7 +9,7 @@ struct WelcomeView: View {
     @State private var path: [Route] = []
 
     enum Route: Hashable {
-        case signUp, invitation, pair, passwordCode
+        case signUp, invitation, pair, passwordCode, recoveryCode
     }
 
     var body: some View {
@@ -57,6 +57,10 @@ struct WelcomeView: View {
                     .accessibilityIdentifier("signin-submit")
                 }
                 Section {
+                    NavigationLink(value: Route.recoveryCode) {
+                        Label("I’m the owner and forgot my password", systemImage: "lifepreserver")
+                    }
+                    .accessibilityIdentifier("go-recovery-code")
                     NavigationLink(value: Route.passwordCode) {
                         Label("Forgot your password? I have a code", systemImage: "key")
                     }
@@ -89,6 +93,7 @@ struct WelcomeView: View {
                 case .invitation: RedeemInvitationView()
                 case .pair: PairDeviceView()
                 case .passwordCode: ResetPasswordView()
+                case .recoveryCode: UseRecoveryCodeView(email: email.trimmingCharacters(in: .whitespaces))
                 }
             }
             .actionFeedback(runner)
@@ -266,6 +271,98 @@ struct ResetPasswordView: View {
         .navigationTitle("New password")
         .navigationBarTitleDisplayMode(.inline)
         .actionFeedback(runner)
+    }
+}
+
+/// An owner has nobody to ask for a code, and uses the one they saved when they made the account.
+struct UseRecoveryCodeView: View {
+    @EnvironmentObject private var model: AppModel
+    @StateObject private var runner = ActionRunner()
+    @State var email: String
+    @State private var code = ""
+    @State private var password = ""
+
+    private var minimumLength: Int { model.meta?.minimumPasswordLength ?? 10 }
+    private var cleanCode: String { code.trimmingCharacters(in: .whitespaces) }
+    private var valid: Bool { email.contains("@") && cleanCode.count >= 6 && password.count >= minimumLength }
+
+    var body: some View {
+        Form {
+            Section {
+                TextField("Email", text: $email)
+                    .credentialType(.username)
+                    .keyboardType(.emailAddress)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .accessibilityIdentifier("recover-email")
+                TextField("Recovery code", text: $code)
+                    .textInputAutocapitalization(.characters)
+                    .autocorrectionDisabled()
+                    .font(.body.monospaced())
+                    .accessibilityIdentifier("recover-code")
+            } footer: {
+                Text("It’s the code you saved when you created your account, or the last one you made under Setup. It works once, and you’ll get a new one to save.")
+            }
+            Section {
+                SecureField("New password", text: $password)
+                    .credentialType(.newPassword)
+                    .accessibilityIdentifier("recover-password")
+            } footer: {
+                Text("At least \(minimumLength) characters. You are signed out everywhere else you signed in with your password.")
+            }
+            Section {
+                ActionButton(title: String(localized: "Save and sign in"), pending: runner.isPending("recover"), disabled: !valid) {
+                    Task {
+                        await runner.run("recover") {
+                            try await model.recover(email: email.trimmingCharacters(in: .whitespaces), code: cleanCode, password: password)
+                        }
+                    }
+                }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .accessibilityIdentifier("recover-submit")
+            }
+        }
+        .navigationTitle("Recovery code")
+        .navigationBarTitleDisplayMode(.inline)
+        .actionFeedback(runner)
+    }
+}
+
+/// Shown once, right after the account is made or the last code was used. Only its button goes on.
+struct SaveRecoveryCodeView: View {
+    let code: String
+    @EnvironmentObject private var model: AppModel
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 20) {
+                    Text("If you forget your password, this code gets you back in. Nobody can look it up for you, so write it down and keep it somewhere safe, away from this device.")
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    CodeCard(code: code)
+                    ShareLink(item: code) {
+                        Label("Share code", systemImage: "square.and.arrow.up")
+                            .frame(maxWidth: .infinity, minHeight: 28)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+                    Text("It’s shown only now. You can make a new one under Setup.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    ActionButton(title: String(localized: "I saved it"), pending: false, disabled: false) { model.recoveryCodeSaved() }
+                        .accessibilityIdentifier("recovery-saved")
+                }
+                .padding()
+                .frame(maxWidth: 560)
+                .frame(maxWidth: .infinity)
+            }
+            .background(Color(.systemGroupedBackground))
+            .navigationTitle("Save your recovery code")
+            .navigationBarTitleDisplayMode(.inline)
+        }
     }
 }
 

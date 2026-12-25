@@ -22,6 +22,10 @@ final class ContractTests: XCTestCase {
         let expediter = try Fixture.decode(SessionOverview.self, "session-expediter")
         XCTAssertEqual(expediter.device?.mode, "expediter")
 
+        XCTAssertNotNil(owner.user.recoveryCodeCreatedAt)
+        XCTAssertNil(station.user.recoveryCodeCreatedAt, "A shared device says nothing about its person's account")
+        XCTAssertEqual(try Fixture.decode(RecoveryCode.self, "recovery-code").recoveryCode, "ABCD-EFGH-JKLM-NPQR")
+
         _ = try Fixture.decode(TokenResponse.self, "signin")
         _ = try Fixture.decode(ServerMeta.self, "meta")
         let device = try Fixture.decode(DeviceContext.self, "device-context")

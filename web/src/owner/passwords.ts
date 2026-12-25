@@ -9,7 +9,7 @@ function waitFor(message: string): string {
   return `Too many tries. Wait ${minutes === 1 ? 'a minute' : `${minutes} minutes`}, then try again.`;
 }
 
-export type PasswordStep = 'change' | 'code' | 'invitation';
+export type PasswordStep = 'change' | 'code' | 'invitation' | 'recovery';
 
 /** `null` for anything the server already says plainly. */
 export function passwordWords(step: PasswordStep, code: string, message: string): string | null {
@@ -22,6 +22,8 @@ export function passwordWords(step: PasswordStep, code: string, message: string)
       return 'The new password is the same as the current one. Choose a different one.';
     case 'NOT_FOUND':
       return step === 'change' ? null : 'That code isn’t right. Check every letter and number, and try again.';
+    case 'INVALID_RECOVERY_CODE':
+      return 'That email and recovery code don’t match. Check both. A code stops working once it is used, or once you make a new one.';
     case 'CODE_USED':
       return 'This code was already used. Ask the owner for a new one.';
     case 'CODE_EXPIRED':

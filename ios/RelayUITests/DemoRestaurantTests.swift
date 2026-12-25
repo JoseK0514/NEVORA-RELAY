@@ -15,6 +15,7 @@ final class DemoRestaurantTests: RelayUITestCase {
         type(email, into: "signup-email")
         type(password, into: "signup-password")
         tap("signup-submit")
+        tap("recovery-saved", timeout: 60)
 
         tap("open-demo", timeout: 60)
         waitFor(element("demo-send"), "the demo restaurant's Today screen", timeout: 60)

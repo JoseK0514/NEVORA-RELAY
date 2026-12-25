@@ -155,6 +155,7 @@ final class OwnerWordsTests: XCTestCase {
         XCTAssertTrue(refused("INVALID_CREDENTIALS", status: 401).worded(for: .invitation).message.contains("already use"))
         XCTAssertTrue(refused("ROLE_DIFFERS").worded(for: .invitation).message.contains("same role"))
         XCTAssertNotEqual(refused("RATE_LIMITED", status: 429, wait: 600).worded(for: .password).message, "The server's words")
+        XCTAssertTrue(refused("INVALID_RECOVERY_CODE", status: 422).worded(for: .recovery).message.contains("Check both"))
         // The code stays, so the app still knows what kind of refusal it is.
         XCTAssertEqual(refused("CODE_USED").worded(for: .passwordCode).code, "CODE_USED")
         XCTAssertEqual(refused("CODE_EXPIRED").worded(for: .passwordCode).message, "The server's words", "already plain")

@@ -47,6 +47,7 @@ async function signUpAndSetUp(page) {
   await id(page, 'signup-email').fill(PERSON.email);
   await id(page, 'signup-password').fill(PERSON.password);
   await id(page, 'signup-submit').click();
+  await id(page, 'recovery-saved').click();
   await id(page, 'business-name').fill(PLACE);
   await id(page, 'location-name').fill('Main kitchen');
   await id(page, 'create-restaurant').click();

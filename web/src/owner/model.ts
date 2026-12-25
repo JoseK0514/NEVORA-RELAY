@@ -43,6 +43,13 @@ export interface OwnerState {
   openingDemo: 'open' | 'over' | null;
   /** Goes up when the restaurant being looked at was closed to this person and another took its place. */
   moves: number;
+  /** Made with the account or by using the one before; on screen until its owner says it is saved. */
+  recoveryCode: string | null;
+}
+
+interface TokenAndCode {
+  token: string;
+  recoveryCode: string;
 }
 
 /**
@@ -98,7 +105,7 @@ export function placesOf(session: SessionOverview): Place[] {
 }
 
 export class OwnerModel {
-  state: OwnerState = { phase: 'launching', meta: null, session: null, place: null, notice: null, live: null, changes: 0, elsewhere: false, openingDemo: null, moves: 0 };
+  state: OwnerState = { phase: 'launching', meta: null, session: null, place: null, notice: null, live: null, changes: 0, elsewhere: false, openingDemo: null, moves: 0, recoveryCode: null };
   readonly api: ApiClient;
   private readonly listeners = new Set<() => void>();
   private retry: ReturnType<typeof setTimeout> | null = null;
@@ -248,9 +255,34 @@ export class OwnerModel {
   }
 
   async signUp(displayName: string, email: string, password: string): Promise<void> {
-    const { token } = await this.api.post<{ token: string }>('/auth/signup', { displayName, email, password }, 'none');
+    this.enterWithCode(await this.api.post<TokenAndCode>('/auth/signup', { displayName, email, password }, 'none'));
+  }
+
+  /** For an owner who forgot the password: a new one, with their email and the code they saved. */
+  async recover(email: string, code: string, password: string): Promise<void> {
+    this.enterWithCode(await plainly('recovery', () => this.api.post<TokenAndCode>('/auth/recovery-code/use', { email, code, password }, 'none')));
+  }
+
+  /**
+   * The answer holds a recovery code that is never sent again, so it is shown before anything else,
+   * whatever happens to the connection meanwhile. What comes after it loads behind it.
+   */
+  private enterWithCode({ token, recoveryCode }: TokenAndCode): void {
     this.api.sessionToken = token;
-    await this.loadSession();
+    this.set({ recoveryCode, phase: 'launching' });
+    void this.start(true);
+  }
+
+  codeSaved(): void {
+    this.set({ recoveryCode: null });
+  }
+
+  /** A new recovery code in place of the one before. It is shown once. */
+  async createRecoveryCode(password: string): Promise<string> {
+    const { recoveryCode, createdAt } = await this.guarded(() => plainly('change', () => this.api.post<{ recoveryCode: string; createdAt: string }>('/auth/recovery-code', { password })));
+    const { session } = this.state;
+    if (session) this.set({ session: { ...session, user: { ...session.user, recoveryCodeCreatedAt: createdAt } } });
+    return recoveryCode;
   }
 
   /**

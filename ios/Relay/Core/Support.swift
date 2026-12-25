@@ -189,6 +189,8 @@ enum Format {
         case "access.member.revoked": return String(localized: "Access removed")
         case "access.password_reset.created": return String(localized: "Password code created")
         case "access.password_reset.used": return String(localized: "Password changed with a code")
+        case "access.recovery_code.created": return String(localized: "Recovery code created")
+        case "access.recovery_code.used": return String(localized: "Password changed with a recovery code")
         case "access.pin.set": return String(localized: "PIN changed")
         case "business.created": return String(localized: "Restaurant created")
         case "config.location.updated": return String(localized: "Location settings changed")

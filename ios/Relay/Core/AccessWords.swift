@@ -2,7 +2,7 @@ import Foundation
 
 /// The forms outside the restaurant: a code, a password, an invitation.
 enum AccessForm {
-    case invitation, passwordCode, password
+    case invitation, passwordCode, password, recovery
 }
 
 extension APIError {
@@ -25,6 +25,8 @@ extension APIError {
             return String(localized: "This code was already used. If you have just chosen a new password, sign in with it. If not, ask the owner for a new code.")
         case (.passwordCode, "ACCOUNT_NOT_YOURS"):
             return String(localized: "This account is also used at another restaurant, so this code can’t change its password.")
+        case (.recovery, "INVALID_RECOVERY_CODE"):
+            return String(localized: "That email and recovery code don’t match. Check both. A code stops working once it is used, or once you make a new one.")
         case (.invitation, "INVITATION_USED"):
             return String(localized: "This invitation was already used. If it was you, you already have access. If not, ask for a new one.")
         case (.invitation, "INVALID_CREDENTIALS"):

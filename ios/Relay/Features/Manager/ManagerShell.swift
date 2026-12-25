@@ -186,6 +186,26 @@ struct SetupTabScreen: View {
                         Label("My password", systemImage: "key")
                     }
                     .accessibilityIdentifier("my-password")
+                    // A manager who forgets the password gets a code from the owner.
+                    if workspace.role == "owner" {
+                        NavigationLink {
+                            RecoveryCodeScreen()
+                        } label: {
+                            Label {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Recovery code")
+                                    if model.session?.user.recoveryCodeCreatedAt == nil {
+                                        Text("Not saved yet. You need it if you forget your password.")
+                                            .font(.footnote)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                            } icon: {
+                                Image(systemName: "lifepreserver")
+                            }
+                        }
+                        .accessibilityIdentifier("my-recovery-code")
+                    }
                 }
             }
             if workspace.canAny(["pos.manage", "diagnostics.view", "config.manage", "business.manage"]) {
@@ -387,6 +407,61 @@ struct ChangePinScreen: View {
         .navigationTitle("My PIN")
         .managerToolbar()
         .actionFeedback(runner)
+    }
+}
+
+/// The owner's way back in without the password. Making a code takes the password: a phone left open
+/// is not enough.
+struct RecoveryCodeScreen: View {
+    @EnvironmentObject private var model: AppModel
+    @StateObject private var runner = ActionRunner()
+    @State private var password = ""
+    @State private var code: IdentifiedText?
+
+    private var made: Date? { model.session?.user.recoveryCodeCreatedAt }
+
+    var body: some View {
+        Form {
+            Section {
+                if let made {
+                    LabeledContent("Made", value: Format.dateTime(made, timeZone: model.workspace?.timeZone))
+                        .accessibilityIdentifier("recovery-code-made")
+                } else {
+                    Text("You don’t have a recovery code yet.").accessibilityIdentifier("recovery-code-made")
+                }
+            } footer: {
+                Text(made == nil
+                    ? "If you forget your password, this code and your email get you back in. Keep it somewhere safe, away from this device."
+                    : "If you forget your password, this code and your email get you back in. If you lost it, make a new one: the old one stops working.")
+            }
+            Section {
+                SecureField("Your password", text: $password)
+                    .credentialType(.password)
+                    .accessibilityIdentifier("recovery-code-password")
+            }
+            Section {
+                ActionButton(title: made == nil ? String(localized: "Make a recovery code") : String(localized: "Make a new code"),
+                             pending: runner.isPending("recovery-code"), disabled: password.isEmpty) {
+                    Task {
+                        await runner.run("recovery-code") {
+                            code = IdentifiedText(text: try await model.createRecoveryCode(password: password))
+                        }
+                        password = ""
+                    }
+                }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .accessibilityIdentifier("recovery-code-make")
+            }
+        }
+        .navigationTitle("Recovery code")
+        .managerToolbar()
+        .actionFeedback(runner)
+        .sheet(item: $code) { code in
+            OneTimeCodeView(title: String(localized: "Recovery code"),
+                            explanation: String(localized: "Write it down and keep it somewhere safe. It works once, together with your email."),
+                            code: code.text)
+        }
     }
 }
 

@@ -27,6 +27,7 @@ const stable = (text: string): string =>
     .replace(/\bm_[0-9a-f]{10}\b/g, 'm_example')
     .replace(/req_00000000-[0-9a-f-]+/g, 'req_example')
     .replace(/[a-z.]+\.[0-9a-f]{6}@example\.test/g, (m) => m.replace(/\.[0-9a-f]{6}@/, '@'))
+    .replace(/"recoveryCode":(\s*)"[A-Z0-9-]{19}"/g, '"recoveryCode":$1"ABCD-EFGH-JKLM-NPQR"')
     .replace(/"code":(\s*)"[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}"/g, '"code":$1"ABCD-EFGH-JKLM"');
 const save = (name: string, body: unknown) => writeFileSync(join(fixtures, `${name}.json`), `${stable(JSON.stringify(body, null, 2))}\n`);
 
@@ -38,6 +39,7 @@ try {
 
   save('meta', await get('/api/v1/meta', {}));
   save('signin', (await s.http('POST', '/api/v1/auth/signin', { body: { email: r.email, password: r.password } })).body);
+  save('recovery-code', (await s.http('POST', '/api/v1/auth/recovery-code', { ...r.owner, body: { password: r.password } })).body);
   save('error-invalid-credentials', (await s.http('POST', '/api/v1/auth/signin', { body: { email: r.email, password: 'wrong-password-1' } })).body);
   save('setup-in-progress', await get(`${L}/setup`));
 

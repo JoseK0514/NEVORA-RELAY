@@ -76,6 +76,7 @@ await run({ name: 'demo', database: 'relay_test_webdemo', seed: false, folders: 
   await id(page, 'signup-email').fill(PERSON.email);
   await id(page, 'signup-password').fill(PERSON.password);
   await id(page, 'signup-submit').click();
+  await id(page, 'recovery-saved').click();
   await id(page, 'open-demo').waitFor();
   same(await page.getByTestId('open-demo').locator('.o-row-title').innerText(), 'Try the demo restaurant', 'the offer');
   await shot(page, '01-offer');

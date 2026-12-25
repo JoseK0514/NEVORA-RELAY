@@ -15,7 +15,7 @@ import { Empty, NoticePlace, OwnerContext, Screen } from './kit.tsx';
 import { OwnerModel, placesOf } from './model.ts';
 import { lastStep, Link, match, navigate, usePath, useTab } from './router.tsx';
 import { toSetup } from './setup.ts';
-import { SignedOut } from './SignIn.tsx';
+import { SaveRecoveryCode, SignedOut } from './SignIn.tsx';
 import { stockRoutes } from './stock/routes.tsx';
 
 const routes = [...dayRoutes, ...stockRoutes];
@@ -32,7 +32,7 @@ const TABS: { path: string; label: string; icon: IconName; needs: string[] | nul
 const NOT_IN_DEMO = new Set(['/setup/checklist', '/setup/test-ticket', '/setup/pos', '/setup/simulated-pos']);
 
 /** Addresses that only mean something before signing in. */
-const BEFORE = new Set(['/', '/sign-up', '/invitation', '/password-code']);
+const BEFORE = new Set(['/', '/sign-up', '/invitation', '/password-code', '/recovery-code']);
 
 /** Around everything, signed in or not: what confirms an action outlives the screen it was done on. */
 export default function OwnerApp() {
@@ -103,6 +103,7 @@ function Rooms({ model }: { model: OwnerModel }) {
     shown.current = ready ? path : null;
   }, [ready, path]);
 
+  if (state.recoveryCode) return <SaveRecoveryCode model={model} state={state} code={state.recoveryCode} />;
   if (state.phase !== 'ready' || !state.place) return <SignedOut model={model} state={state} />;
   if (BEFORE.has(path)) return null;
 

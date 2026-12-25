@@ -8,6 +8,7 @@ import { RelayMark } from '../ui/mark.tsx';
 import { useMessages } from '../ui/messages.tsx';
 import { Banner, EnvironmentBadge, Icon } from '../ui/parts.tsx';
 import { Retry, SlowNote } from '../ui/wait.tsx';
+import { CodeToKeep } from './day/parts.tsx';
 import { pinWellFormed } from './day/words.ts';
 import { OpenDemoRow } from './demo.tsx';
 import { ConfirmSheet, Field } from './kit.tsx';
@@ -109,6 +110,7 @@ export function SignedOut({ model, state }: Props) {
     default:
       if (path === '/sign-up') return <SignUp model={model} state={state} />;
       if (path === '/invitation') return <Invitation model={model} state={state} />;
+      if (path === '/recovery-code') return <RecoveryCode model={model} state={state} />;
       if (path === '/password-code') return <PasswordCode model={model} state={state} />;
       return <SignIn model={model} state={state} />;
   }
@@ -131,7 +133,10 @@ function SignIn({ model, state }: Props) {
         <Refused text={refusal?.message} />
         <Submit title="Sign in" busy={busy} disabled={!email || !password} testId="signin-submit" />
         <p className="o-forgot">
-          Forgot your password?{' '}
+          <span>Forgot your password?</span>
+          <Link to="/recovery-code" className="link" data-testid="go-recovery-code">
+            I’m the owner
+          </Link>
           <Link to="/password-code" className="link" data-testid="go-password-code">
             I have a password code
           </Link>
@@ -211,6 +216,58 @@ function PasswordCode({ model, state }: Props) {
         <Refused text={refusal?.message} />
         <Submit title="Save and sign in" busy={busy} disabled={!valid} testId="reset-submit" />
       </form>
+    </Frame>
+  );
+}
+
+/** An owner has nobody to ask for a code, and uses the one they saved when they made the account. */
+function RecoveryCode({ model, state }: Props) {
+  const [email, setEmail] = useState('');
+  const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
+  const { busy, refusal, send } = useSend();
+  const least = state.meta?.minimumPasswordLength ?? 10;
+  const valid = email.includes('@') && code.trim().length >= 6 && password.length >= least;
+  return (
+    <Frame state={state} title="Use your recovery code" back>
+      <p className="quiet">It’s the code you saved when you created your account, or the last one you made under Setup.</p>
+      <form className="o-form" onSubmit={onSubmit(() => valid && void send(() => model.recover(email.trim(), code.trim(), password)))} noValidate>
+        <Field label="Email">
+          {(id) => <input id={id} type="email" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} data-testid="recover-email" />}
+        </Field>
+        <Field label="Recovery code" hint="It works once. You’ll get a new one to save.">
+          {(id, describedBy) => (
+            <input id={id} className="d-mono" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} maxLength={40} aria-describedby={describedBy} value={code} onChange={(e) => setCode(e.target.value)} data-testid="recover-code" />
+          )}
+        </Field>
+        <Field label="New password" hint={`At least ${least} characters. You’ll be signed out everywhere else.`}>
+          {(id, describedBy) => <input id={id} type="password" autoComplete="new-password" maxLength={200} aria-describedby={describedBy} value={password} onChange={(e) => setPassword(e.target.value)} data-testid="recover-password" />}
+        </Field>
+        <Refused text={refusal?.message} />
+        <Submit title="Save and sign in" busy={busy} disabled={!valid} testId="recover-submit" />
+      </form>
+    </Frame>
+  );
+}
+
+/** Shown once, right after the account is made or the last code was used. Only its button goes on. */
+export function SaveRecoveryCode({ model, state, code }: Props & { code: string }) {
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    title.current?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }, []);
+  return (
+    <Frame state={state}>
+      <h2 ref={title} tabIndex={-1} data-testid="save-recovery-code">
+        Save your recovery code
+      </h2>
+      <p className="quiet">If you forget your password, this code gets you back in. Nobody can look it up for you, so write it down and keep it somewhere safe, away from this device.</p>
+      <CodeToKeep code={code} />
+      <p className="quiet small">It’s shown only now. You can make a new one under Setup.</p>
+      <button type="button" className="button button-action" onClick={() => model.codeSaved()} data-testid="recovery-saved">
+        <span>I saved it</span>
+      </button>
     </Frame>
   );
 }
