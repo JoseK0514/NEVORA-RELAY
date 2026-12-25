@@ -16,7 +16,7 @@ import { API_PORT, down, startService, stopService, up } from '../../scripts/lib
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const HERE = dirname(fileURLToPath(import.meta.url));
-const OUT = join(HERE, 'out');
+const OUT = join(HERE, 'out', 'kitchen');
 const WEB_PORT = Number(process.env.RELAY_WEB_PORT ?? 4320);
 const API = `http://127.0.0.1:${API_PORT}/api/v1`;
 const WEB = `http://127.0.0.1:${WEB_PORT}`;
