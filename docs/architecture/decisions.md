@@ -12,7 +12,7 @@ execution and platform scope.
 
 | Decision | Detail |
 | --- | --- |
-| Client | One native iOS app (Swift, SwiftUI). iPhone first; the same app adapts to iPad. No web, Android or desktop client. |
+| Client | One native iOS app (Swift, SwiftUI): iPhone first, and the same app adapts to iPad. A web app (`web/`) on the same server for every other tablet, phone and computer. No native Android or desktop client. |
 | Backend | One Fastify (TypeScript) API, one background worker, PostgreSQL. Runs locally. |
 | POS | A deterministic **Simulated POS** behind the same adapter boundary a real provider will use. No real provider is contacted. |
 | Data | Synthetic only. The app and the API both label themselves "Development". |

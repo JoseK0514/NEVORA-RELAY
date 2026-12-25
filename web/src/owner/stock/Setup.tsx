@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { TESTING_TOOLS } from '../../tools.ts';
 import { ActionButton, Badge, Icon } from '../../ui/parts.tsx';
 import { DrawnCheck } from '../../ui/messages.tsx';
 import { Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
@@ -106,7 +107,7 @@ export function TestTicketScreen() {
               )}
             </div>
           </Section>
-          {owner.can('pos.manage') && owner.state.meta?.developmentControls === true ? (
+          {TESTING_TOOLS && owner.can('pos.manage') && owner.state.meta?.developmentControls === true ? (
             <Section title="Testing tools" footer="Sends one synthetic ticket from the Simulated POS through the same intake path a real POS uses.">
               <div className="s-inset">
                 <ActionButton title="Send a test ticket" icon="send" kind={arrived ? 'plain' : 'action'} pending={runner.isPending('test-ticket')} onClick={() => void runner.run('test-ticket', send, arrived ? 'Another test ticket sent. It appears on the Kitchen tab.' : 'Test ticket sent to the kitchen')} testId="send-test-ticket" />

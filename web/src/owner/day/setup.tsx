@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { role } from '../../format.ts';
 import { defaultTargetMinutes } from '../../kitchen.ts';
+import { TESTING_TOOLS } from '../../tools.ts';
 import { ActionButton, Icon } from '../../ui/parts.tsx';
 import { DemoSection, OpenDemoSection } from '../demo.tsx';
 import { ConfirmSheet, Field, Row, Screen, Section, useActions, useOwner } from '../kit.tsx';
@@ -67,7 +68,7 @@ export function SetupScreen() {
         </Section>
       ) : null}
       <OpenDemoSection runner={runner} />
-      {real && owner.can('pos.manage') && meta?.developmentControls ? (
+      {TESTING_TOOLS && real && owner.can('pos.manage') && meta?.developmentControls ? (
         <Section title="Testing tools" footer="Sends synthetic tickets through the same intake path a real POS would use.">
           <Row to="/setup/simulated-pos" icon="hammer" title="Simulated POS" testId="more-simpos" />
         </Section>

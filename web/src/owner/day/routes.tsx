@@ -1,3 +1,4 @@
+import { TESTING_TOOLS } from '../../tools.ts';
 import type { OwnerRoute } from '../router.tsx';
 import { DaysScreen } from './days.tsx';
 import { KitchenScreen, OverviewScreen } from './now.tsx';
@@ -33,5 +34,5 @@ export const dayRoutes: OwnerRoute[] = [
   { path: '/setup/audit', render: () => <AuditScreen /> },
   { path: '/setup/export', render: () => <ExportScreen /> },
   { path: '/setup/recovery', render: () => <RecoveryScreen /> },
-  { path: '/setup/simulated-pos', render: () => <SimulatedPosScreen /> },
+  ...(TESTING_TOOLS ? [{ path: '/setup/simulated-pos', render: () => <SimulatedPosScreen /> }] : []),
 ];

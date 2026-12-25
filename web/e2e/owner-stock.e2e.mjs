@@ -4,7 +4,7 @@
 // Two owners at once: one running a stocked restaurant on a tablet, one setting up a new one on a
 // phone. Every number on a screen is compared with the number the server holds.
 //
-//   npm run build && node e2e/owner-stock.e2e.mjs            (both parts)
+//   npm run build:development && node e2e/owner-stock.e2e.mjs            (both parts)
 //   node e2e/owner-stock.e2e.mjs stock | setup               (one part)
 //
 // A stack already running on the same ports is stopped first and is not restarted afterwards.

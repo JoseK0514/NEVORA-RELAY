@@ -3,7 +3,7 @@
 // its PostgreSQL and the Simulated POS, on a disposable test database (relay_test_webkitchen).
 // Two browsers at once, a line screen and a pass screen, as two tablets in a kitchen.
 //
-//   npm run build && npm run e2e
+//   npm run build:development && npm run e2e
 //
 // A running development stack is stopped first and is not restarted afterwards.
 import { join } from 'node:path';

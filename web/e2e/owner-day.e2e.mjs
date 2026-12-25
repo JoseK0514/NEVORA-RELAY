@@ -3,7 +3,7 @@
 // the real local stack: the real server, its PostgreSQL and the Simulated POS, on a disposable
 // test database (relay_test_webday). Every number on screen is compared with the server's answer.
 //
-//   npm run build && npm run e2e:owner-day
+//   npm run build:development && npm run e2e:owner-day
 //
 // A development stack running on the same ports is stopped first and is not restarted afterwards.
 import { readFileSync } from 'node:fs';

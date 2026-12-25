@@ -15,7 +15,7 @@ This starts the local stack, loads Harbor Street Grill and opens the Xcode proje
 2. Run it on an **iPad** simulator. This will be the pass.
 3. Run it again on an **iPhone** simulator. This will be the grill and assembly line.
 
-Both simulators show "Development" at the top. That label is always there in this build.
+The iPad shows "Development · synthetic data" at the top and the iPhone "Dev". That label is always there in this build.
 
 ## 1. Sign in as the owner (iPad)
 

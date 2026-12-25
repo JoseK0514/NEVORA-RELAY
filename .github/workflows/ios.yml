@@ -56,9 +56,14 @@ jobs:
             CODE_SIGNING_ALLOWED=NO 2>&1 | tee release.log | xcbeautify --renderer github-actions --quiet
           # Development-only screens and fixtures must not be present in a release binary.
           app=build/DerivedDataRelease/Build/Products/Release-iphonesimulator/Relay.app
-          if strings "$app/Relay" | grep -q "Simulated POS · synthetic tickets only"; then
-            echo "::error::Development control panel text found in the release binary"; exit 1
-          fi
+          # Each text is looked for in the Debug app first, so the check cannot pass by finding nothing.
+          debug=build/DerivedData/Build/Products/Debug-iphonesimulator/Relay.app
+          for text in "synthetic tickets only" "scripts/dev-up"; do
+            LC_ALL=C grep -raqF -- "$text" "$debug" || { echo "::error::'$text' is not in the Debug app, so this check proves nothing"; exit 1; }
+            if LC_ALL=C grep -raqF -- "$text" "$app"; then
+              echo "::error::Development text '$text' found in the release app"; exit 1
+            fi
+          done
           if /usr/libexec/PlistBuddy -c "Print :NSAppTransportSecurity" "$app/Info.plist" 2>/dev/null; then
             echo "::error::Release build carries a transport security exception"; exit 1
           fi

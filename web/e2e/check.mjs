@@ -92,7 +92,10 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
   });
 }
 
-let passed = (await Promise.all([npm('types', 'typecheck'), npm('unit', 'test'), step('build', process.execPath, [join('node_modules', 'vite', 'bin', 'vite.js'), 'build'])])).every(Boolean);
+/** Two builds: the release, which must carry no testing tools, and the one the browser runs use. */
+const build = (name, ...args) => step(name, process.execPath, [join('node_modules', 'vite', 'bin', 'vite.js'), 'build', ...args]);
+let passed = (await Promise.all([npm('types', 'typecheck'), npm('unit', 'test'), build('build'), build('build-dev', '--mode', 'development')])).every(Boolean);
+if (passed && !stopping) passed = await step('release', process.execPath, [join('e2e', 'release.mjs')]);
 if (passed && !stopping) {
   try {
     ensureDependencies();

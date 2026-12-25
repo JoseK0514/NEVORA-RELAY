@@ -5,7 +5,7 @@
 // back where it was. On a tablet and on a phone, light and dark, and with reduced motion
 // (relay_test_webfeedback).
 //
-//   npm run build && npm run e2e:feedback
+//   npm run build:development && npm run e2e:feedback
 import { join } from 'node:path';
 import { misfits } from './fit.mjs';
 import { twice } from './layout.e2e.mjs';

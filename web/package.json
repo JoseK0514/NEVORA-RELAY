@@ -10,7 +10,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit -p tsconfig.json && vite build",
-    "preview": "vite preview",
+    "build:development": "tsc --noEmit -p tsconfig.json && vite build --mode development",
+    "preview": "vite preview --mode development",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "node --test 'test/**/*.test.ts'",
     "check": "node e2e/check.mjs",

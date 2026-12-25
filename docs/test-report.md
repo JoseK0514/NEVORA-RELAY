@@ -29,9 +29,9 @@ PostgreSQL database created for the run and dropped afterwards.
 | --- | --- |
 | Type check | Passed |
 | Lint and format | Passed |
-| Backend tests | 148 passed, 0 failed |
+| Backend tests | 149 passed, 0 failed |
 
-The 148 tests:
+The 149 tests:
 
 | File | Tests | What it proves |
 | --- | --- | --- |
@@ -42,7 +42,7 @@ The 148 tests:
 | `backend/test/domain/awkward-moments.test.ts` | 22 | The faults the bug hunt found: changes during a replacement, items released after a handoff, counts between Start and Undo, more than 150 recent orders |
 | `backend/test/domain/setup.test.ts` | 8 | The two-part setup, categories to stations, the opening count, the test ticket, names refused in words |
 | `backend/test/domain/today.test.ts` | 10 | The Today figures and the lists behind them |
-| `backend/test/domain/service-pace.test.ts` | 10 | Undo Start: who, for how long, and the stock it returns; the target time and late orders |
+| `backend/test/domain/service-pace.test.ts` | 11 | Start, Ready, Done in that order only; Undo Start: who, for how long, and the stock it returns; the target time and late orders |
 | `backend/test/domain/units.test.ts` | 4 | Pounds and ounces to kilograms and back, how amounts are written, and that a weight never becomes a count or a volume |
 | `backend/test/domain/pin-rules.test.ts` | 2 | Easy PINs are refused, ordinary ones accepted |
 | `backend/test/http/demo-restaurant.http.test.ts` | 10 | The demo restaurant opens ready and stays apart from real ones |
@@ -91,7 +91,7 @@ backup used where `pg_dump` is not installed (`RELAY_BACKUP_MODE=copy`).
 | --- | --- |
 | Debug build for the simulator | Passed |
 | Release build | Passed |
-| Release build contains no developer code (Simulated POS, fixture sign-in, local server address) | Passed |
+| Release build is compiled without `DEBUG`, which the Simulated POS screens and the local server address depend on; two texts from them are looked for in both apps | Passed |
 | Unit and contract tests on an iPhone simulator (71 tests) | Passed |
 
 The contract tests decode the 46 recorded server responses in `contracts/fixtures`, so the app
@@ -192,6 +192,7 @@ against the real local server.
 | Other states | 49 |
 | Demo restaurant | 52 |
 | Two screens at once | 46 |
+| Release build carries no testing tools, fixture password, local address or source maps | 12 |
 
 All passed. Not tried in Safari or Firefox, on a real tablet or phone, or with a screen reader.
 

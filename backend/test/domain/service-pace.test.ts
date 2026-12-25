@@ -160,6 +160,28 @@ test('a task that was not started, or is already ready, has nothing to undo', as
   assert.equal(ready.code, 'UNDO_NOT_AVAILABLE');
 });
 
+test('the order is Start, Ready, Done: a step out of turn is refused and moves no stock', async () => {
+  const t = await ticket();
+  const [grill, assembly] = [t.grill[0]!.taskId, t.assembly[0]!.taskId];
+  const code = (type: 'kitchen.startTask' | 'kitchen.readyTask', taskId: string, as: Scope) =>
+    biz.act(type, taskId, { as }).then(
+      () => 'allowed',
+      (e) => (e as { code: string }).code,
+    );
+  const before = { beef: await biz.stock(k.beef), buns: await biz.stock(k.buns) };
+  assert.equal(await code('kitchen.readyTask', grill, grillCook), 'TASK_NOT_STARTED');
+  assert.deepEqual({ beef: await biz.stock(k.beef), buns: await biz.stock(k.buns) }, before);
+  const [task] = await biz.sql('SELECT state, ready_at FROM station_tasks WHERE id = $1', [grill]);
+  assert.deepEqual(task, { state: 'queued', ready_at: null });
+
+  assert.equal(await code('kitchen.startTask', grill, grillCook), 'allowed');
+  assert.equal(await code('kitchen.readyTask', assembly, assemblyCook), 'TASK_NOT_STARTED', 'another station having started changes nothing');
+  assert.equal(await code('kitchen.readyTask', grill, grillCook), 'allowed');
+  const used = { beef: await biz.stock(k.beef), buns: await biz.stock(k.buns) };
+  assert.equal(await code('kitchen.readyTask', grill, grillCook), 'TASK_ALREADY_READY');
+  assert.deepEqual({ beef: await biz.stock(k.beef), buns: await biz.stock(k.buns) }, used);
+});
+
 test('the second of two portions can be undone without touching the first', async () => {
   const t = await ticket('2');
   await biz.act('kitchen.startTask', t.grill[0]!.taskId, { as: grillCook });

@@ -4,7 +4,7 @@
 // line of stock history to the order that used it (relay_test_webjoined). Then what the parts
 // share: live updates that leave typing alone, focus, messages on a phone, the page's language.
 //
-//   npm run build && npm run e2e:joined
+//   npm run build:development && npm run e2e:joined
 import { join } from 'node:path';
 import { check, eventually, id, measure, openKitchenScreen, OWNER, ownerServer, PHONE, run, say, sleep, TABLET, text, twoBurgersAndAReplacement, WEB, watch } from './lib.mjs';
 

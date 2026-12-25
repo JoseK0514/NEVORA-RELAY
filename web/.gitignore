@@ -1,4 +1,5 @@
 node_modules
 dist
+dist-development
 *.local
 e2e/out

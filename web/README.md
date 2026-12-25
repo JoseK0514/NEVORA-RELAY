@@ -54,7 +54,7 @@ The browser runs need Playwright 1.63.0 and its Chromium where Node finds them:
 `npm install --global playwright@1.63.0 && playwright install chromium`, with `NODE_PATH` set to
 `npm root --global`.
 
-One at a time, after `npm run build`. A run started this way stops a development stack that is
+One at a time, after `npm run build:development`. A run started this way stops a development stack that is
 running and leaves it stopped:
 
 | Command | Database | What it walks through |

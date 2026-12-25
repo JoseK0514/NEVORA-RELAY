@@ -2,7 +2,7 @@
 // The demo restaurant (relay_test_webdemo): opened by someone without a restaurant, used to train,
 // started over, left for a real restaurant and opened again from it.
 //
-//   npm run build && npm run e2e:demo
+//   npm run build:development && npm run e2e:demo
 import { join } from 'node:path';
 import { API, check, eventually, http, id, measure, openKitchenScreen, OWNER, ownerServer, PHONE, run, say, sleep, TABLET, text, twoBurgersAndAReplacement, watch } from './lib.mjs';
 

@@ -24,7 +24,7 @@ step.
 - [x] iOS app: access, setup, station board, pass board, manager areas, inventory, recipes,
       team and devices, exceptions, audit, export, recovery screen, Simulated POS (debug only).
 - [x] Acceptance A at engine and HTTP level with the exact totals.
-- [x] Acceptance B at engine level (25 tests) and HTTP level (20 tests), including the
+- [x] Acceptance B at engine level (28 tests) and HTTP level (32 tests), including the
       recovery drill.
 - [x] CI: backend workflow (Linux) and iOS workflow (macOS): Debug and Release build, Release
       free of developer code, unit tests on a simulator.
@@ -34,8 +34,8 @@ step.
 
 ## In progress
 
-- [ ] UI tests on GitHub macOS simulators: two-simulator Acceptance A, onboarding, owner tour,
-      reconnect and revocation, accessibility audit. Written; iterating until they pass.
+- [x] UI tests on GitHub macOS simulators: two-simulator Acceptance A, onboarding, owner tour,
+      reconnect and revocation, accessibility audit. All passed in run 51753219612. History:
       - Run 51635149454: simulators and test runners failed to start (no test verdicts).
       - Run 51642470237: every test ran and failed at a specific step. Causes found and fixed:
         app start under load showed "Can't reach the server" with no automatic retry (now
@@ -313,7 +313,7 @@ step.
       confirmation states, nothing cut off, nothing jumping). Hosting, deployment and hardened
       browser sign-in are still not approved. Checked in Chromium only.
 - [x] Kilograms and pounds: every amount can be entered in kg, g, lb or oz where the ingredient is
-      weighed; the server converts exactly (2 lb = 0.907185 kg). The unit is one tap beside the
+      weighed; the server converts, to six decimals (2 lb = 0.907185 kg). The unit is one tap beside the
       amount. The lb step passed on the iPhone simulator; on the iPad see the run below.
 - [x] Bug hunt by a separate reviewer: 25 findings, 22 proved with failing tests. All 25 have a
       fix, and the tests are now part of the normal suites. The rules that changed are in
@@ -340,8 +340,15 @@ step.
       Run 51750960640 before it failed once: the test ran across 4:00 in New York, when the
       restaurant's day ends. Test runs now keep that hour away from the present.
 - [x] iPhone: the "Development" badge cut off long titles; it now reads "Dev" there.
-- [ ] Simulator run 51770238531 on the final commit (`0fbb83b`), and certification by the
-      connecting engineer. Then a gap review and a user experience review (both report only).
+- [x] Certification at `0fbb83b` by the connecting engineer: certified with exceptions. Fixed since:
+      - The web release build contained the Simulated POS screen (hidden, not reachable without the
+        server's development controls). It is now left out, with the source maps, and
+        `web/e2e/release.mjs` checks it on every run.
+      - The iOS check for developer text in the release app could not be shown to work. It must now
+        find the text in the Debug app first.
+      - No test said that Ready before Start is refused. One does now.
+- [ ] Simulator run on the commit with those fixes, and the certificate completed for it. Then a gap
+      review and a user experience review (both report only).
 - [ ] Set the app up in the simulators on José's Mac once phase 1 passes (he agreed). The
       Mac has Xcode 27.2, Node 24 and both simulators; its `Relay-cb2b8bd` folder is not a
       Git checkout, so this means a fresh clone in a new folder, after showing him the

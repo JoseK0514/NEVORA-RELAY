@@ -4,7 +4,7 @@
 // in English and in Spanish, half of it in dark. No text cut off or shortened, nothing on top of something else,
 // nothing left behind a bar, nothing wider than the screen.
 //
-//   npm run build && npm run e2e:layout
+//   npm run build:development && npm run e2e:layout
 //
 // The long names are put into the server's answers on their way to the page: the screens are what
 // is looked at here, and what they do is checked in the other runs.

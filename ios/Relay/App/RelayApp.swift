@@ -64,7 +64,7 @@ private struct UnreachableView: View {
                 Text("Check that this device is connected. Relay keeps trying on its own.")
                 #if DEBUG
                 if let url = model.api?.baseURL {
-                    Text("Development server: \(url.absoluteString). Start it with ./scripts/dev-up.")
+                    Text(verbatim: "Development server: \(url.absoluteString). Start it with ./scripts/dev-up.")
                         .font(.footnote)
                 }
                 #endif

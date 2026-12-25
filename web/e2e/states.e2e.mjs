@@ -3,7 +3,7 @@
 // held back on purpose; the browser's own layout-shift measurement and the places of the buttons
 // say whether anything moved.
 //
-//   npm run build && npm run e2e:states
+//   npm run build:development && npm run e2e:states
 import { join } from 'node:path';
 import { startService, stopService } from '../../scripts/lib/stack.mjs';
 import { API, check, eventually, http, id, measure, OWNER, PHONE, run, say, sleep, TABLET, text, WEB, watch } from './lib.mjs';
