@@ -23,6 +23,7 @@ final class ContractTests: XCTestCase {
         XCTAssertEqual(expediter.device?.mode, "expediter")
 
         XCTAssertNotNil(owner.user.recoveryCodeCreatedAt)
+        XCTAssertNil(owner.user.savedRecoveryCode, "A code nobody confirmed is not called saved")
         XCTAssertNil(station.user.recoveryCodeCreatedAt, "A shared device says nothing about its person's account")
         XCTAssertEqual(try Fixture.decode(RecoveryCode.self, "recovery-code").recoveryCode, "ABCD-EFGH-JKLM-NPQR")
 

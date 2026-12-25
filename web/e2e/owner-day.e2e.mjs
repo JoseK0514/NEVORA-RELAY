@@ -988,7 +988,9 @@ async function newRestaurant(browser, watch) {
   check(/^[A-Z2-9]{4}(-[A-Z2-9]{4}){3}$/.test(firstCode), 'the recovery code is shown before anything else');
   await measure(page, 'save the recovery code, phone');
   await shot(page, '12-recovery-code-phone');
-  await id(page, 'recovery-saved').click();
+  // Closed before it was written down: the code cannot be shown again, and Relay does not say that it is saved.
+  await page.reload();
+  await id(page, 'business-name').waitFor();
   await id(page, 'business-name').fill('Taller Verde');
   await id(page, 'location-name').fill('Main kitchen');
   check((await text(page, 'zone')).includes('America/Chicago'), 'the time zone starts as the browser’s own');
@@ -1032,6 +1034,8 @@ async function newRestaurant(browser, watch) {
   same(await id(page, 'cutoff').inputValue(), '05:00', 'the service day starts when the new owner said');
 
   say('== The new owner changes the password');
+  await go(page, '/setup');
+  check((await text(page, 'more-recovery-code')).includes('Not saved yet'), 'a code that was never confirmed is asked for under Setup');
   await go(page, '/setup/password');
   const field = (name) => id(page, `password-${name}`);
   same([await field('current').getAttribute('autocomplete'), await field('new').getAttribute('autocomplete')].join(), 'current-password,new-password', 'what a password manager is told');
@@ -1050,6 +1054,12 @@ async function newRestaurant(browser, watch) {
   same(await field('new').inputValue(), 'relay-changed-2026', 'the new password is still there to send again');
   await field('current').fill(PASSWORD);
   await id(page, 'password-save').click();
+  await id(page, 'code-sheet').waitFor();
+  const changedCode = await text(page, 'one-time-code');
+  check(changedCode !== firstCode && (await id(page, 'code-sheet').innerText()).includes('no longer works'), 'a new password comes with a new recovery code, and says so');
+  await measure(page, 'the code after a new password, phone');
+  await shot(page, '13-password-code-phone');
+  await id(page, 'code-done').click();
   await id(page, 'password-saved').waitFor();
   same((await field('current').inputValue()) + (await field('new').inputValue()), '', 'passwords left on screen once saved');
   const signin = (password) => fetch(`${API}/auth/signin`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'nico@taller.example.test', password }) }).then((r) => r.status);
@@ -1057,6 +1067,7 @@ async function newRestaurant(browser, watch) {
 
   say('== The new owner makes another recovery code');
   await id(page, 'tab-setup').click();
+  await eventually(async () => (await text(page, 'more-recovery-code')).includes('Not saved yet'), false, 'Setup does not remind of a code that was saved');
   await id(page, 'more-recovery-code').click();
   check((await text(page, 'recovery-code-made')).startsWith('You made your recovery code on '), 'it says when the code was made');
   await id(page, 'recovery-code-password').fill('not-the-password');
@@ -1073,7 +1084,7 @@ async function newRestaurant(browser, watch) {
   await measure(page, 'new recovery code, phone');
   await shot(page, '13-recovery-code-new-phone');
   await id(page, 'code-done').click();
-  check(newCode !== firstCode && !(await page.content()).includes(newCode), 'another code, and nowhere on the page after Done');
+  check(newCode !== changedCode && !(await page.content()).includes(newCode), 'another code, and nowhere on the page after Done');
 
   await id(page, 'tab-setup').click();
   await id(page, 'sign-out').click();
@@ -1084,11 +1095,11 @@ async function newRestaurant(browser, watch) {
   await shot(page, '14-sign-in-phone');
   await id(page, 'go-recovery-code').click();
   await id(page, 'recover-email').fill('nico@taller.example.test');
-  await id(page, 'recover-code').fill(firstCode);
+  await id(page, 'recover-code').fill(changedCode);
   await id(page, 'recover-password').fill('relay-recovered-2026');
   await id(page, 'recover-submit').click();
   await id(page, 'signin-refusal').waitFor();
-  check((await text(page, 'signin-refusal')).includes('once you make a new one'), 'the code from before is refused, and it says why that can be');
+  check((await text(page, 'signin-refusal')).includes('Only your newest code works'), 'the code from before is refused, and it says why that can be');
   await measure(page, 'use the recovery code, phone');
   await shot(page, '14-use-recovery-code-phone');
   // As it may be typed from paper.
@@ -1098,6 +1109,7 @@ async function newRestaurant(browser, watch) {
   check(!(await text(page, 'one-time-code')).includes(newCode), 'the code was used, and the next one is shown to save');
   await id(page, 'recovery-saved').click();
   await id(page, 'tab-setup').waitFor();
+  await eventually(() => page.evaluate(() => document.activeElement?.tagName), 'H1', 'after the code, reading starts at the title of the screen');
   same([await signin('relay-changed-2026'), await signin('relay-recovered-2026')].join(), '401,200', 'signing in with the forgotten password, and with the new one');
   await id(page, 'tab-setup').click();
   await id(page, 'more-audit').click();

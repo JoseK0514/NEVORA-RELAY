@@ -2341,12 +2341,12 @@
         }
       }
     },
-    "That email and recovery code don’t match. Check both. A code stops working once it is used, or once you make a new one." : {
+    "That email and recovery code don’t match. Check both. Only your newest code works, and only once. If you have just chosen a new password, sign in with it." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ese correo y ese código de recuperación no coinciden. Revisa los dos. Un código deja de servir cuando se usa o cuando creas uno nuevo."
+            "value" : "Ese correo y ese código de recuperación no coinciden. Revisa los dos. Solo sirve tu código más reciente, y una sola vez. Si acabas de elegir una contraseña nueva, inicia sesión con ella."
           }
         }
       }

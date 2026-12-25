@@ -273,15 +273,32 @@ export class OwnerModel {
     void this.start(true);
   }
 
+  /** The code on screen is written down. */
   codeSaved(): void {
+    const code = this.state.recoveryCode;
     this.set({ recoveryCode: null });
+    if (code) void this.confirmCode(code);
+  }
+
+  /** Tells the server that its owner has this code. When that does not arrive, Setup goes on reminding them. */
+  async confirmCode(code: string): Promise<void> {
+    try {
+      const { saved } = await this.api.post<{ saved: boolean }>('/auth/recovery-code/saved', { code });
+      if (saved) this.noteCode({ recoveryCodeSaved: true });
+    } catch {
+      // See above.
+    }
+  }
+
+  private noteCode(news: Partial<SessionOverview['user']>): void {
+    const { session } = this.state;
+    if (session) this.set({ session: { ...session, user: { ...session.user, ...news } } });
   }
 
   /** A new recovery code in place of the one before. It is shown once. */
   async createRecoveryCode(password: string): Promise<string> {
-    const { recoveryCode, createdAt } = await this.guarded(() => plainly('change', () => this.api.post<{ recoveryCode: string; createdAt: string }>('/auth/recovery-code', { password })));
-    const { session } = this.state;
-    if (session) this.set({ session: { ...session, user: { ...session.user, recoveryCodeCreatedAt: createdAt } } });
+    const { recoveryCode, createdAt } = await this.guarded(() => plainly('make', () => this.api.post<{ recoveryCode: string; createdAt: string }>('/auth/recovery-code', { password })));
+    this.noteCode({ recoveryCodeCreatedAt: createdAt, recoveryCodeSaved: false });
     return recoveryCode;
   }
 
@@ -305,9 +322,14 @@ export class OwnerModel {
     await this.loadSession();
   }
 
-  /** This sign-in stays; every other one with the old password ends. */
-  async changePassword(currentPassword: string, newPassword: string): Promise<void> {
-    await this.guarded(() => plainly('change', () => this.api.post('/auth/password', { currentPassword, newPassword })));
+  /**
+   * This sign-in stays; every other one with the old password ends. An owner's recovery code ends too,
+   * and the next one is the answer. A manager has none.
+   */
+  async changePassword(currentPassword: string, newPassword: string): Promise<string | null> {
+    const { recoveryCode } = await this.guarded(() => plainly('change', () => this.api.post<{ recoveryCode?: string | null }>('/auth/password', { currentPassword, newPassword })));
+    if (recoveryCode) this.noteCode({ recoveryCodeCreatedAt: new Date().toISOString(), recoveryCodeSaved: false });
+    return recoveryCode ?? null;
   }
 
   async createRestaurant(names: { businessName: string; locationName: string; timezone: string; serviceDayCutoff: string }): Promise<void> {

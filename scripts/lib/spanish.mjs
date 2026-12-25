@@ -245,8 +245,8 @@ export const SPANISH = {
   'Recovery code': 'Código de recuperación',
   'It’s the code you saved when you created your account, or the last one you made under Setup. It works once, and you’ll get a new one to save.':
     'Es el código que guardaste al crear tu cuenta, o el último que creaste en Setup (configuración). Sirve una sola vez, y recibirás uno nuevo para guardar.',
-  'That email and recovery code don’t match. Check both. A code stops working once it is used, or once you make a new one.':
-    'Ese correo y ese código de recuperación no coinciden. Revisa los dos. Un código deja de servir cuando se usa o cuando creas uno nuevo.',
+  'That email and recovery code don’t match. Check both. Only your newest code works, and only once. If you have just chosen a new password, sign in with it.':
+    'Ese correo y ese código de recuperación no coinciden. Revisa los dos. Solo sirve tu código más reciente, y una sola vez. Si acabas de elegir una contraseña nueva, inicia sesión con ella.',
   'Save your recovery code': 'Guarda tu código',
   'If you forget your password, this code gets you back in. Nobody can look it up for you, so write it down and keep it somewhere safe, away from this device.':
     'Si olvidas tu contraseña, este código te deja entrar de nuevo. Nadie puede buscarlo por ti, así que anótalo y guárdalo en un lugar seguro, lejos de este dispositivo.',

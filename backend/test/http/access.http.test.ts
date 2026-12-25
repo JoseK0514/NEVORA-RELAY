@@ -1,6 +1,6 @@
 // Passwords, a second location, and a kitchen screen that was left alone, over HTTP as the apps use them.
 import assert from 'node:assert/strict';
-import { after, before, describe, it } from 'node:test';
+import { after, before, beforeEach, describe, it } from 'node:test';
 import { burgerRestaurant, createStack, type HttpResult, type Restaurant, type Stack, sendTicket, staffOnDevice } from '../helpers/stack.ts';
 
 describe('Passwords, locations and screens left alone', () => {
@@ -13,11 +13,14 @@ describe('Passwords, locations and screens left alone', () => {
   const redeem = (body: Record<string, unknown>) => s.http('POST', '/api/v1/auth/invitations/redeem', { body });
   const members = async (locationId: string) => (await s.get(r.owner, `/api/v1/locations/${locationId}/team`)).members as any[];
   const L = (id: string) => `/api/v1/locations/${id}`;
+  /** Every request in these tests comes from one address; the tries of one test are not held against the next. */
+  const forget = () => s.sql(`DELETE FROM auth_throttle WHERE key LIKE 'redeem:%'`);
 
   before(async () => {
     s = await createStack();
     r = await burgerRestaurant(s, 'Access Bistro');
   });
+  beforeEach(() => forget());
   after(async () => {
     await s.close();
   });
@@ -95,6 +98,7 @@ describe('Passwords, locations and screens left alone', () => {
     assert.equal(code(await use('nobody@example.test', second, 'owners-second-password')), 'INVALID_RECOVERY_CODE', 'an unknown account is answered the same way');
     assert.equal((await use(o.email, second, 'short')).status, 422, 'a password that is too short does not use it up');
 
+    await forget();
     // Forgetting a password usually ends in too many tries at sign-in; the code still works then.
     for (let i = 0; i < 5; i++) await signIn(o.email, 'some-wrong-guess');
     assert.equal(code(await signIn(o.email, o.password)), 'RATE_LIMITED');
@@ -109,11 +113,18 @@ describe('Passwords, locations and screens left alone', () => {
     assert.equal((await signIn(o.email, o.password)).status, 401);
     assert.equal(code(await use(o.email, second, 'owners-third-password')), 'INVALID_RECOVERY_CODE', 'it works once');
 
-    // Changing the password while signed in leaves the code on paper working.
+    await forget();
+    // A new password always comes with a new code: somebody who knew the old one may have made the last.
     const now = { token: done.body.token as string };
-    assert.equal((await s.http('POST', '/api/v1/auth/password', { ...now, body: { currentPassword: chosen, newPassword: 'owners-own-choice' } })).status, 200);
-    const next = done.body.recoveryCode as string;
-    assert.equal((await use(o.email, next, 'owners-last-password')).status, 200, 'the next code came with the answer');
+    const changed = await s.http('POST', '/api/v1/auth/password', { ...now, body: { currentPassword: chosen, newPassword: 'owners-own-choice' } });
+    assert.equal(changed.status, 200);
+    assert.equal(code(await use(o.email, done.body.recoveryCode, 'a-thiefs-password')), 'INVALID_RECOVERY_CODE', 'the code from before stops working');
+    const next = changed.body.recoveryCode as string;
+    // It counts as saved only once its owner says so.
+    const saved = async () => (await s.http('GET', '/api/v1/session', now)).body.user.recoveryCodeSaved;
+    const confirm = async (c: string) => (await s.http('POST', '/api/v1/auth/recovery-code/saved', { ...now, body: { code: c } })).body.saved;
+    assert.deepEqual([await saved(), await confirm(second), await saved(), await confirm(next), await saved()], [false, false, false, true, true]);
+    assert.equal((await use(o.email, next, 'owners-last-password')).status, 200, 'the code that came with the answer works');
 
     // Neither stored nor listed; that it was used can be read by the restaurant.
     const again = { token: (await signIn(o.email, 'owners-last-password')).body.token as string };
@@ -122,7 +133,7 @@ describe('Passwords, locations and screens left alone', () => {
     assert.ok(JSON.stringify(audit).includes('access.recovery_code.created'));
     const kept = JSON.stringify([audit, await s.sql('SELECT * FROM users'), await s.sql('SELECT * FROM audit_events')]);
     for (const c of [first, second, next]) assert.ok(!kept.includes(c) && !kept.includes(c.replaceAll('-', '')));
-    assert.ok(!JSON.stringify(await s.get(r.owner, `${L(r.locationId)}/audit?limit=50`)).includes('recovery_code'), 'and by no other restaurant');
+    assert.ok(!JSON.stringify(await s.get(r.owner, `${L(r.locationId)}/audit?limit=50`)).includes('recovery_code.used'), 'and by no other restaurant');
   });
 
   it('recovery codes are for owners, and guessing one is slowed down', async () => {
@@ -134,7 +145,77 @@ describe('Passwords, locations and screens left alone', () => {
     for (let i = 0; i < 5; i++) await guess();
     assert.equal((await guess()).status, 429);
     assert.equal((await signIn(r.email, r.password)).status, 200, 'the owner can still sign in');
-    await s.sql(`DELETE FROM auth_throttle WHERE key LIKE 'redeem:%' OR key LIKE 'recover:%'`);
+    const counted = await s.sql(`SELECT key FROM auth_throttle WHERE key LIKE '%' || $1`, [r.email]);
+    assert.deepEqual(counted, [], 'nothing is counted against the email: that would let anybody shut its owner out');
+    // A code of one's own that works does not wipe out the count.
+    await s.sql(`UPDATE auth_throttle SET blocked_until = NULL WHERE key LIKE 'redeem:%'`);
+    const own = await s.http('POST', '/api/v1/auth/signup', { body: { email: 'guesser@example.test', password: 'the-first-password', displayName: 'Guesser' } });
+    assert.equal(
+      (await s.http('POST', '/api/v1/auth/recovery-code/use', { body: { email: 'guesser@example.test', code: own.body.recoveryCode, password: 'the-second-password' } })).status,
+      200,
+    );
+    await guess();
+    assert.equal((await guess()).status, 429);
+  });
+
+  it('a manager keeps no way around the owner: neither a code from before joining, nor one through the demo', async () => {
+    const email = 'early.manager@example.test';
+    const account = await s.http('POST', '/api/v1/auth/signup', { body: { email, password: 'an-early-password', displayName: 'Early Manager' } });
+    const early = { token: account.body.token as string };
+    assert.equal((await redeem({ code: await invite(r, email, 'manager'), password: 'an-early-password' })).status, 200);
+    const use = (c: string) => s.http('POST', '/api/v1/auth/recovery-code/use', { body: { email, code: c, password: 'a-thiefs-password' } });
+    const make = (who: { token: string }, password: string) => s.http('POST', '/api/v1/auth/recovery-code', { ...who, body: { password } });
+    assert.equal(code(await use(account.body.recoveryCode)), 'OWNERS_ONLY');
+    assert.equal((await s.http('POST', '/api/v1/demo-restaurant', { ...early, body: { timezone: 'America/New_York' } })).status, 200);
+    assert.equal(code(await make(early, 'an-early-password')), 'OWNERS_ONLY', 'owning a demo restaurant does not count');
+    // The owner's code replaces the password, and leaves no recovery code behind.
+    const membershipId = (await members(r.locationId)).find((m) => m.email === email).membershipId;
+    const reset = (await s.cmd(r.owner, r.locationId, 'access.createPasswordReset', { membershipId })).result.shownOnce.code as string;
+    const back = await s.http('POST', '/api/v1/auth/password/reset', { body: { code: reset, password: 'chosen-after-reset' } });
+    assert.equal(back.status, 200);
+    const changed = await s.http('POST', '/api/v1/auth/password', { token: back.body.token, body: { currentPassword: 'chosen-after-reset', newPassword: 'chosen-once-more' } });
+    assert.deepEqual(changed.body, { changed: true, recoveryCode: null });
+    assert.deepEqual(await s.sql('SELECT recovery_code_hash, recovery_code_created_at FROM users WHERE email = $1', [email]), [
+      { recovery_code_hash: null, recovery_code_created_at: null },
+    ]);
+  });
+
+  it('a sign-in or a password change on its way does not outlive a recovery', async () => {
+    const o = await burgerRestaurant(s, 'Race Bistro');
+    let password = o.password;
+    let next = (await s.http('POST', '/api/v1/auth/recovery-code', { ...o.owner, body: { password } })).body.recoveryCode as string;
+    for (let round = 0; round < 6; round++) {
+      const old = password;
+      password = `recovered-password-${round}`;
+      const session = { token: (await signIn(o.email, old)).body.token as string };
+      const late = Array.from({ length: 8 }, async (_, i) => {
+        await new Promise((resolve) => setTimeout(resolve, i * 12));
+        return signIn(o.email, old);
+      });
+      const thief = (async () => {
+        await new Promise((resolve) => setTimeout(resolve, round * 10));
+        return s.http('POST', '/api/v1/auth/password', { ...session, body: { currentPassword: old, newPassword: 'the-thiefs-password' } });
+      })();
+      const back = await s.http('POST', '/api/v1/auth/recovery-code/use', { body: { email: o.email, code: next, password } });
+      const others = await Promise.all(late);
+      const stolen = await thief;
+      if (back.status !== 200) {
+        // The change came first and replaced the code. That order cannot be told apart from an owner's own change.
+        assert.equal(stolen.status, 200, JSON.stringify(back.body));
+        assert.equal(code(back), 'INVALID_RECOVERY_CODE');
+        password = 'the-thiefs-password';
+        next = stolen.body.recoveryCode;
+      } else {
+        assert.notEqual(stolen.status, 200, 'a change that was checked against the old password is not stored after the new one');
+        next = back.body.recoveryCode;
+        assert.equal((await s.http('GET', '/api/v1/session', { token: back.body.token })).status, 200);
+      }
+      for (const x of others.filter((y) => y.status === 200)) {
+        assert.equal((await s.http('GET', '/api/v1/session', { token: x.body.token })).status, 401, 'signed in with the old password, and still in');
+      }
+      await s.sql('DELETE FROM auth_throttle');
+      assert.equal((await signIn(o.email, password)).status, 200);
+    }
   });
 
   it('an owner cannot reach an account that also belongs to another restaurant', async () => {

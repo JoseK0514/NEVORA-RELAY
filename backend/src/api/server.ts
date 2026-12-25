@@ -208,6 +208,11 @@ export async function buildApi(deps: ApiDeps): Promise<Api> {
         async (req) => auth.createRecoveryCode(authDeps, await session(req), req.body as any),
       );
       api.post(
+        '/auth/recovery-code/saved',
+        { schema: { body: Type.Object({ code: Type.String({ minLength: 6, maxLength: 40 }) }, { additionalProperties: false }), response: responses() } },
+        async (req) => auth.confirmRecoveryCode(authDeps, await session(req), req.body as any),
+      );
+      api.post(
         '/auth/recovery-code/use',
         {
           schema: {

@@ -922,6 +922,9 @@ struct OneTimeCodeView: View {
     let title: String
     let explanation: String
     let code: String
+    var done = String(localized: "Done")
+    /// Runs when the person says that they have the code.
+    var onDone: () -> Void = {}
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -948,11 +951,15 @@ struct OneTimeCodeView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }.accessibilityIdentifier("code-done")
+                    Button(done) {
+                        onDone()
+                        dismiss()
+                    }
+                    .accessibilityIdentifier("code-done")
                 }
             }
         }
-        // The code cannot be shown again, so only "Done" closes this.
+        // The code cannot be shown again, so only this button closes it.
         .interactiveDismissDisabled()
     }
 }

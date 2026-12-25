@@ -2,8 +2,9 @@
   "user": {
     "id": "00000000-0000-4000-8000-000000000012",
     "displayName": "Olivia Owner",
-    "email": "owner1.dba052@example.test",
-    "recoveryCodeCreatedAt": "2026-01-15T17:30:00.000Z"
+    "email": "owner1.5530b3@example.test",
+    "recoveryCodeCreatedAt": "2026-01-15T17:30:00.000Z",
+    "recoveryCodeSaved": false
   },
   "sessionKind": "password",
   "expiresAt": "2026-01-15T17:30:00.000Z",

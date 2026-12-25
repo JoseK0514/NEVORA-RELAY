@@ -14,6 +14,15 @@ struct TokenAndCode: Decodable {
     let recoveryCode: String
 }
 
+struct PasswordChanged: Decodable {
+    /// An owner's next recovery code: a new password ends the one before. A manager has none.
+    let recoveryCode: String?
+}
+
+struct CodeSaved: Decodable {
+    let saved: Bool
+}
+
 struct RecoveryCode: Decodable {
     let recoveryCode: String
     let createdAt: Date
@@ -76,6 +85,10 @@ struct SessionOverview: Decodable {
         /// When the owner's way back in without the password was made. Nil without one, on a shared
         /// device, and from an older server.
         let recoveryCodeCreatedAt: Date?
+        /// Whether its owner said that the code is written down. One that was made may never have been seen.
+        let recoveryCodeSaved: Bool?
+        /// The date of a code that its owner has.
+        var savedRecoveryCode: Date? { recoveryCodeSaved == true ? recoveryCodeCreatedAt : nil }
     }
     struct Device: Decodable {
         let id: String

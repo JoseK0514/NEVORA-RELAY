@@ -9,7 +9,7 @@ function waitFor(message: string): string {
   return `Too many tries. Wait ${minutes === 1 ? 'a minute' : `${minutes} minutes`}, then try again.`;
 }
 
-export type PasswordStep = 'change' | 'code' | 'invitation' | 'recovery';
+export type PasswordStep = 'change' | 'code' | 'invitation' | 'recovery' | 'make';
 
 /** `null` for anything the server already says plainly. */
 export function passwordWords(step: PasswordStep, code: string, message: string): string | null {
@@ -21,9 +21,9 @@ export function passwordWords(step: PasswordStep, code: string, message: string)
     case 'SAME_PASSWORD':
       return 'The new password is the same as the current one. Choose a different one.';
     case 'NOT_FOUND':
-      return step === 'change' ? null : 'That code isn’t right. Check every letter and number, and try again.';
+      return step === 'change' || step === 'make' ? null : 'That code isn’t right. Check every letter and number, and try again.';
     case 'INVALID_RECOVERY_CODE':
-      return 'That email and recovery code don’t match. Check both. A code stops working once it is used, or once you make a new one.';
+      return 'That email and recovery code don’t match. Check both. Only your newest code works, and only once. If you have just chosen a new password, sign in with it.';
     case 'CODE_USED':
       return 'This code was already used. Ask the owner for a new one.';
     case 'CODE_EXPIRED':
@@ -42,7 +42,9 @@ export async function plainly<T>(step: PasswordStep, work: () => Promise<T>): Pr
   try {
     return await work();
   } catch (error) {
-    const words = error instanceof ApiError ? passwordWords(step, error.code, error.message) : null;
+    // The answer that got lost held the new code, and the one before it may have ended.
+    const lost = step === 'make' && error instanceof ApiError && error.kind === 'unreachable';
+    const words = lost ? 'Relay didn’t answer, so the code you had may no longer work. Make a new one once you’re connected.' : error instanceof ApiError ? passwordWords(step, error.code, error.message) : null;
     throw words && error instanceof ApiError ? new ApiError(error.kind, words, error.status, error.code, error.reasons) : error;
   }
 }

@@ -153,11 +153,11 @@ export function CodeToKeep({ code, note, also }: { code: string; note?: string; 
 }
 
 /** A pairing or invitation code the server will not show again, so only Done closes it. */
-export function OneTimeCodeSheet({ title, explanation, code, onDone }: OneTimeCode & { onDone: () => void }) {
+export function OneTimeCodeSheet({ title, explanation, code, done = 'Done', onDone }: OneTimeCode & { done?: string; onDone: () => void }) {
   return (
     <Sheet title={title} onClose={() => {}} testId="code-sheet">
       <p className="quiet">{explanation}</p>
-      <CodeToKeep code={code} note="This code is shown once. It can’t be recovered after you close this screen." also={<ActionButton title="Done" onClick={onDone} testId="code-done" />} />
+      <CodeToKeep code={code} note="This code is shown once. It can’t be recovered after you close this screen." also={<ActionButton title={done} onClick={onDone} testId="code-done" />} />
     </Sheet>
   );
 }

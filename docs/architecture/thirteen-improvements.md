@@ -96,8 +96,14 @@ only that permission lists only those people, without emails (`canManageAll` fal
   It comes with `POST /auth/signup`, is shown once and only its hash is kept. `POST
   /auth/recovery-code/use {email, code, password}` signs in with a new password, ends the other
   password sign-ins and answers with the next code. `POST /auth/recovery-code {password}` makes a new
-  one in place of the last. Tries are counted per email and per address, apart from those at sign-in.
-  Changing the password while signed in leaves the code on paper working.
+  one in place of the last. `POST /auth/recovery-code/saved {code}` records that its owner wrote it
+  down; until then Setup says "Not saved yet". Tries are counted per address, not per email, so that
+  nobody can shut an owner out by guessing.
+- A new password always ends the code before it, because somebody who knew the old password may have
+  made it. An owner who changes the password is shown the next code in the answer. A manager has none:
+  not from an account made before joining, and not through a demo restaurant.
+- A sign-in or a password change that was checked against the old password is refused once that
+  password has been replaced, also when both happen at the same moment.
 - Limit: an owner who loses both the password and the code has no way back without email, which is not
   approved.
 

@@ -61,7 +61,7 @@ export function SetupScreen() {
         <Row to="/setup/pin" icon="pin" title="My PIN" testId="more-pin" />
         <Row to="/setup/password" icon="lock" title="Change password" testId="more-password" />
         {/* A manager who forgets the password gets a code from the owner. */}
-        {place.role === 'owner' ? <Row to="/setup/recovery-code" icon="firstAid" title="Recovery code" detail={session.user.recoveryCodeCreatedAt ? null : 'Not saved yet. You need it if you forget your password.'} testId="more-recovery-code" /> : null}
+        {place.role === 'owner' ? <Row to="/setup/recovery-code" icon="firstAid" title="Recovery code" detail={session.user.recoveryCodeSaved ? null : 'Not saved yet. You need it if you forget your password.'} testId="more-recovery-code" /> : null}
       </Section>
       {lead || (real && owner.canAny(maySeePos)) ? (
         <Section title={real ? 'POS and restaurant' : 'Restaurant'}>
@@ -249,12 +249,16 @@ export function PasswordScreen() {
   const [next, setNext] = useState('');
   const [again, setAgain] = useState('');
   const [saved, setSaved] = useState(false);
+  const [code, setCode] = useState<string | null>(null);
   const least = owner.state.meta?.minimumPasswordLength ?? 10;
   const differs = again !== '' && next.length >= least && next !== again;
   const ready = current !== '' && next.length >= least && next === again;
   const save = async () => {
     if (!ready) return;
-    if (await runner.run('password', () => owner.changePassword(current, next))) {
+    const changed = await runner.run('password', async () => {
+      setCode(await owner.changePassword(current, next));
+    });
+    if (changed) {
       setCurrent('');
       setNext('');
       setAgain('');
@@ -292,8 +296,19 @@ export function PasswordScreen() {
           </p>
         </div>
       </form>
+      {code ? <RecoveryCodeSheet explanation="Your password changed, so your old recovery code no longer works. Write this one down and keep it somewhere safe." code={code} onDone={() => setCode(null)} /> : null}
     </Screen>
   );
+}
+
+/** Done says that it is written down, which ends the reminder under Setup. */
+function RecoveryCodeSheet({ explanation, code, onDone }: { explanation: string; code: string; onDone: () => void }) {
+  const owner = useOwner();
+  const done = () => {
+    void owner.confirmCode(code);
+    onDone();
+  };
+  return <OneTimeCodeSheet title="Save your recovery code" explanation={explanation} code={code} done="I saved it" onDone={done} />;
 }
 
 /** The owner's way back in without the password. Making a code takes the password: an open screen is not enough. */
@@ -302,7 +317,9 @@ export function RecoveryCodeScreen() {
   const runner = useActions();
   const [password, setPassword] = useState('');
   const [code, setCode] = useState<string | null>(null);
-  const made = owner.state.session?.user.recoveryCodeCreatedAt ?? null;
+  const user = owner.state.session?.user;
+  // One that nobody said was written down may never have been seen.
+  const made = user?.recoveryCodeSaved ? (user.recoveryCodeCreatedAt ?? null) : null;
   if (owner.state.place?.role !== 'owner') {
     return (
       <Screen title="Recovery code" back={toSetup}>
@@ -326,7 +343,7 @@ export function RecoveryCodeScreen() {
           if (password) make();
         }}
       >
-        <p data-testid="recovery-code-made">{made ? `You made your recovery code on ${dateTime(made, owner.state.place.location.timezone)}.` : 'You don’t have a recovery code yet.'}</p>
+        <p data-testid="recovery-code-made">{made ? `You made your recovery code on ${dateTime(made, owner.state.place.location.timezone)}.` : 'You don’t have a saved recovery code.'}</p>
         <p className="quiet">If you forget your password, this code and your email get you back in. {made ? 'If you lost it, make a new one: the old one stops working.' : 'Keep it somewhere safe, away from this device.'}</p>
         <Secret label="Your password" complete="current-password" value={password} onChange={setPassword} testId="recovery-code-password" />
         <div className="d-save">
@@ -336,7 +353,7 @@ export function RecoveryCodeScreen() {
           </button>
         </div>
       </form>
-      {code ? <OneTimeCodeSheet title="Recovery code" explanation="Write it down and keep it somewhere safe. It works once, together with your email." code={code} onDone={() => setCode(null)} /> : null}
+      {code ? <RecoveryCodeSheet explanation="Write it down and keep it somewhere safe. It works once, together with your email." code={code} onDone={() => setCode(null)} /> : null}
     </Screen>
   );
 }

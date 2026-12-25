@@ -194,7 +194,7 @@ struct SetupTabScreen: View {
                             Label {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("Recovery code")
-                                    if model.session?.user.recoveryCodeCreatedAt == nil {
+                                    if model.session?.user.savedRecoveryCode == nil {
                                         Text("Not saved yet. You need it if you forget your password.")
                                             .font(.footnote)
                                             .foregroundStyle(.secondary)
@@ -418,7 +418,10 @@ struct RecoveryCodeScreen: View {
     @State private var password = ""
     @State private var code: IdentifiedText?
 
-    private var made: Date? { model.session?.user.recoveryCodeCreatedAt }
+    /// The last try to make one got no answer.
+    @State private var unsure = false
+
+    private var made: Date? { model.session?.user.savedRecoveryCode }
 
     var body: some View {
         Form {
@@ -427,12 +430,19 @@ struct RecoveryCodeScreen: View {
                     LabeledContent("Made", value: Format.dateTime(made, timeZone: model.workspace?.timeZone))
                         .accessibilityIdentifier("recovery-code-made")
                 } else {
-                    Text("You don’t have a recovery code yet.").accessibilityIdentifier("recovery-code-made")
+                    Text("You don’t have a saved recovery code.").accessibilityIdentifier("recovery-code-made")
                 }
             } footer: {
                 Text(made == nil
                     ? "If you forget your password, this code and your email get you back in. Keep it somewhere safe, away from this device."
                     : "If you forget your password, this code and your email get you back in. If you lost it, make a new one: the old one stops working.")
+            }
+            if unsure {
+                Section {
+                    Banner(text: String(localized: "Relay didn’t answer, so the code you had may no longer work. Make a new one once you’re connected."), tone: .warning)
+                        .listRowInsets(EdgeInsets())
+                        .accessibilityIdentifier("recovery-code-unsure")
+                }
             }
             Section {
                 SecureField("Your password", text: $password)
@@ -444,7 +454,13 @@ struct RecoveryCodeScreen: View {
                              pending: runner.isPending("recovery-code"), disabled: password.isEmpty) {
                     Task {
                         await runner.run("recovery-code") {
-                            code = IdentifiedText(text: try await model.createRecoveryCode(password: password))
+                            do {
+                                code = IdentifiedText(text: try await model.createRecoveryCode(password: password))
+                                unsure = false
+                            } catch let error as APIError {
+                                if error.isUnreachable { unsure = true }
+                                throw error
+                            }
                         }
                         password = ""
                     }
@@ -460,7 +476,7 @@ struct RecoveryCodeScreen: View {
         .sheet(item: $code) { code in
             OneTimeCodeView(title: String(localized: "Recovery code"),
                             explanation: String(localized: "Write it down and keep it somewhere safe. It works once, together with your email."),
-                            code: code.text)
+                            code: code.text, done: String(localized: "I saved it")) { model.confirmRecoveryCode(code.text) }
         }
     }
 }
@@ -472,6 +488,7 @@ struct ChangePasswordScreen: View {
     @State private var current = ""
     @State private var new = ""
     @State private var saved = false
+    @State private var code: IdentifiedText?
 
     private var minimumLength: Int { model.meta?.minimumPasswordLength ?? 10 }
     private var valid: Bool { !current.isEmpty && new.count >= minimumLength }
@@ -499,7 +516,7 @@ struct ChangePasswordScreen: View {
                 ActionButton(title: String(localized: "Change password"), pending: runner.isPending("password"), disabled: !valid) {
                     Task {
                         let ok = await runner.run("password", success: String(localized: "Password changed")) {
-                            try await model.changePassword(current: current, new: new)
+                            code = try await model.changePassword(current: current, new: new).map(IdentifiedText.init(text:))
                         }
                         if ok {
                             current = ""
@@ -524,5 +541,10 @@ struct ChangePasswordScreen: View {
         .navigationTitle("My password")
         .managerToolbar()
         .actionFeedback(runner)
+        .sheet(item: $code) { code in
+            OneTimeCodeView(title: String(localized: "Recovery code"),
+                            explanation: String(localized: "Your password changed, so your old recovery code no longer works. Write this one down and keep it somewhere safe."),
+                            code: code.text, done: String(localized: "I saved it")) { model.confirmRecoveryCode(code.text) }
+        }
     }
 }

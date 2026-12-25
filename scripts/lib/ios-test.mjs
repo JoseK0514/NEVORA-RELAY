@@ -409,8 +409,9 @@ async function main() {
         results.push(await runTests('kitchen-spanish-iphone', phone, ['RelayUITests/KitchenSpanishTests'], out, env));
         say('== A cook takes back a Start tapped by mistake (iPhone)');
         results.push(await runTests('undo-start-iphone', phone, ['RelayUITests/UndoStartTests'], out, env));
-        say('== A station screen left alone (iPhone)');
+        say('== An owner who forgot the password (iPhone)');
         results.push(await runTests('recovery-code-iphone', phone, ['RelayUITests/RecoveryCodeTests'], out, env));
+        say('== A station screen left alone (iPhone)');
         results.push(await runTests('left-alone-iphone', phone, ['RelayUITests/LeftAloneTests'], out, env));
       }
       if (inGroup('owner')) {

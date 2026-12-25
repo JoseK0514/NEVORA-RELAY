@@ -98,10 +98,16 @@ function Rooms({ model }: { model: OwnerModel }) {
   // A new screen is announced and read from its title, as a new page would be.
   const main = useRef<HTMLElement>(null);
   const shown = useRef<string | null>(null);
+  const saving = state.recoveryCode !== null;
   useEffect(() => {
+    // The code to save covers what is behind it; that is a new screen once it goes.
+    if (saving) {
+      shown.current = '';
+      return;
+    }
     if (ready && shown.current !== null && shown.current !== path) main.current?.querySelector('h1')?.focus({ preventScroll: true });
     shown.current = ready ? path : null;
-  }, [ready, path]);
+  }, [ready, path, saving]);
 
   if (state.recoveryCode) return <SaveRecoveryCode model={model} state={state} code={state.recoveryCode} />;
   if (state.phase !== 'ready' || !state.place) return <SignedOut model={model} state={state} />;

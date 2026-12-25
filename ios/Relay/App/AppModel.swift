@@ -267,7 +267,22 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func recoveryCodeSaved() { recoveryCode = nil }
+    /// The code on screen is written down.
+    func recoveryCodeSaved() {
+        guard let code = recoveryCode else { return }
+        recoveryCode = nil
+        confirmRecoveryCode(code)
+    }
+
+    /// Tells the server that its owner has this code. When that does not arrive, Setup goes on
+    /// reminding them.
+    func confirmRecoveryCode(_ code: String) {
+        guard let api else { return }
+        Task {
+            let answer: CodeSaved? = try? await api.post("/auth/recovery-code/saved", body: ["code": .string(code)])
+            if answer?.saved == true, phase == .ready { await reloadSession() }
+        }
+    }
 
     /// A new recovery code in place of the one before. It is shown once.
     func createRecoveryCode(password: String) async throws -> String {
@@ -281,7 +296,6 @@ final class AppModel: ObservableObject {
         } catch let error as APIError {
             throw error.worded(for: .password)
         }
-        Task { await reloadSession() }
         return made.recoveryCode
     }
 
@@ -325,11 +339,13 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// This sign-in stays; every other one of this account ends.
-    func changePassword(current: String, new: String) async throws {
+    /// This sign-in stays; every other one of this account ends. An owner's recovery code ends too, and
+    /// the next one is the answer.
+    func changePassword(current: String, new: String) async throws -> String? {
         guard let api else { throw APIError.notConfigured }
         do {
-            let _: JSONValue = try await api.post("/auth/password", body: ["currentPassword": .string(current), "newPassword": .string(new)])
+            let changed: PasswordChanged = try await api.post("/auth/password", body: ["currentPassword": .string(current), "newPassword": .string(new)])
+            return changed.recoveryCode
         } catch let error as APIError where error.isSessionEnded || error.isLocked {
             accessLost(error)
             throw error

@@ -141,7 +141,13 @@ export async function signIn(deps: AuthDeps, input: { email: string; password: s
     throw unauthorized('INVALID_CREDENTIALS', 'That email and password do not match an account.');
   }
   await throttleClear(direct(deps.pool), key);
-  const s = await createSession(db, deps.config, u.id, 'password', null);
+  const s = await withTx(deps.pool, { businessId: null }, async (tx) => {
+    // The password may have been replaced while this one was being checked. Holding on to the row until
+    // the sign-in is stored lets whoever replaces it end this sign-in too.
+    const still = await tx.maybeOne(`SELECT 1 FROM users WHERE id = $1 AND password_hash = $2 AND status = 'active' FOR SHARE`, [u.id, u.password_hash]);
+    return still ? createSession(tx, deps.config, u.id, 'password', null) : null;
+  });
+  if (!s) throw unauthorized('INVALID_CREDENTIALS', 'That email and password do not match an account.');
   return { token: s.token, expiresAt: s.expiresAt };
 }
 
@@ -387,20 +393,33 @@ export async function createLocation(
 // ---- Passwords ----
 
 /**
- * A new password ends every other password sign-in of that account, and every code somebody else made
- * to replace it. Unlocked kitchen screens are left alone. So is the owner's own recovery code: it is
- * on paper somewhere, and must not stop working without a word.
+ * A new password ends every other password sign-in of that account, and every code that could replace
+ * it, the recovery code too: somebody who knew the old password may have made it. Whoever may have a
+ * recovery code is given the next one here, to be shown with the answer. Unlocked kitchen screens are
+ * left alone.
  */
-async function storePassword(tx: Tx, userId: string, passwordHash: string, keepSession: string | null): Promise<void> {
-  await tx.query('UPDATE users SET password_hash = $2 WHERE id = $1', [userId, passwordHash]);
+async function storePassword(tx: Tx, userId: string, passwordHash: string, keepSession: string | null): Promise<{ recoveryCode: string | null }> {
+  const { may } = await tx.one<{ may: boolean }>('SELECT auth_may_have_recovery_code($1) AS may', [userId]);
+  const recoveryCode = may ? newRecoveryCode() : null;
+  await tx.query(
+    `UPDATE users SET password_hash = $2, recovery_code_hash = $3, recovery_code_created_at = CASE WHEN $3::text IS NULL THEN NULL ELSE now() END, recovery_code_saved_at = NULL WHERE id = $1`,
+    [userId, passwordHash, recoveryCode && codeHash(recoveryCode)],
+  );
   await tx.query('SELECT auth_end_password_resets($1)', [userId]);
   await tx.query(
     `UPDATE sessions SET revoked_at = now(), revoked_reason = 'password_changed' WHERE user_id = $1 AND kind = 'password' AND revoked_at IS NULL AND id IS DISTINCT FROM $2::uuid`,
     [userId, keepSession],
   );
+  return { recoveryCode };
 }
 
-export async function changePassword(deps: AuthDeps, session: SessionInfo, input: { currentPassword: string; newPassword: string }): Promise<{ changed: true }> {
+const passwordChanged = () => conflict('PASSWORD_CHANGED', 'Your password was changed a moment ago. Try again with the new one.');
+
+export async function changePassword(
+  deps: AuthDeps,
+  session: SessionInfo,
+  input: { currentPassword: string; newPassword: string },
+): Promise<{ changed: true; recoveryCode: string | null }> {
   if (session.device || session.kind !== 'password') throw forbidden('PERMISSION_DENIED', 'Change your password from your own sign-in, not a shared device.');
   checkPassword(input.newPassword);
   const db = direct(deps.pool);
@@ -413,8 +432,14 @@ export async function changePassword(deps: AuthDeps, session: SessionInfo, input
   }
   await throttleClear(db, key);
   if (input.newPassword === input.currentPassword) throw unprocessable('SAME_PASSWORD', 'Choose a password different from the current one.');
-  await storePassword(db, session.userId, await hashSecret(input.newPassword), session.sessionId);
-  return { changed: true };
+  const passwordHash = await hashSecret(input.newPassword);
+  return withTx(deps.pool, { businessId: null }, async (tx) => {
+    // The password must still be the one just checked: it may have been replaced meanwhile.
+    if (!(await tx.maybeOne('SELECT 1 FROM users WHERE id = $1 AND password_hash = $2 FOR UPDATE', [session.userId, u.password_hash]))) throw passwordChanged();
+    const { recoveryCode } = await storePassword(tx, session.userId, passwordHash, session.sessionId);
+    if (recoveryCode) await auditForOwner(tx, session.userId, session.userName, 'access.recovery_code.created');
+    return { changed: true as const, recoveryCode };
+  });
 }
 
 /** Uses a code the owner handed over (`access.createPasswordReset`) to choose a new password. */
@@ -429,7 +454,9 @@ export async function resetPassword(deps: AuthDeps, input: { code: string; passw
   }
   checkPassword(input.password);
   const passwordHash = await hashSecret(input.password);
-  const userId = await withTx(deps.pool, { businessId: ref.business_id, locationId: ref.location_id }, async (tx) => {
+  const s = await withTx(deps.pool, { businessId: ref.business_id, locationId: ref.location_id }, async (tx) => {
+    // The person first and then the code, in the order in which a new password takes them.
+    await tx.query('SELECT 1 FROM users WHERE id = (SELECT user_id FROM password_resets WHERE id = $1) FOR UPDATE', [ref.id]);
     const r = await tx.one(
       `SELECT r.*, r.expires_at < now() AS expired, m.status AS member_status, u.email, u.display_name FROM password_resets r JOIN memberships m ON m.id = r.membership_id JOIN users u ON u.id = r.user_id
        WHERE r.id = $1 FOR UPDATE OF r`,
@@ -447,10 +474,9 @@ export async function resetPassword(deps: AuthDeps, input: { code: string; passw
       `INSERT INTO audit_events (business_id, location_id, actor_user_id, actor_label, action, object_type, object_id, detail) VALUES ($1,$2,$3,$4,'access.password_reset.used','membership',$5,'{}')`,
       [r.business_id, r.location_id, r.user_id, r.display_name, r.membership_id],
     );
-    return r.user_id as string;
+    return createSession(tx, deps.config, r.user_id, 'password', null);
   });
   await throttleClear(db, throttle);
-  const s = await createSession(db, deps.config, userId, 'password', null);
   return { token: s.token, expiresAt: s.expiresAt };
 }
 
@@ -469,6 +495,8 @@ async function auditForOwner(tx: Tx, userId: string, userName: string, action: s
   }
 }
 
+const ownersOnly = () => forbidden('OWNERS_ONLY', 'Recovery codes are for owners. If you forget your password, ask the owner for a password code.');
+
 /**
  * A new recovery code, shown once, in place of the one before. The password is asked for again: a
  * phone left open must not be enough to take an account over. A manager gets back in with a code
@@ -485,28 +513,34 @@ export async function createRecoveryCode(deps: AuthDeps, session: SessionInfo, i
     throw unprocessable('WRONG_PASSWORD', 'That password is not right.');
   }
   await throttleClear(db, key);
-  const places = (await db.query('SELECT role, status FROM auth_memberships($1)', [session.userId])).rows.filter((m) => m.status === 'active');
-  if (places.length > 0 && !places.some((m) => m.role === 'owner')) {
-    throw forbidden('OWNERS_ONLY', 'Recovery codes are for owners. If you forget your password, ask the owner for a password code.');
-  }
+  if (!(await db.one('SELECT auth_may_have_recovery_code($1) AS may', [session.userId])).may) throw ownersOnly();
   const recoveryCode = newRecoveryCode();
   const createdAt = await withTx(deps.pool, { businessId: null }, async (tx) => {
     // The password must still be the one just checked.
     const r = await tx.maybeOne<{ at: string }>(
-      'UPDATE users SET recovery_code_hash = $2, recovery_code_created_at = now() WHERE id = $1 AND password_hash = $3 RETURNING recovery_code_created_at AS at',
+      'UPDATE users SET recovery_code_hash = $2, recovery_code_created_at = now(), recovery_code_saved_at = NULL WHERE id = $1 AND password_hash = $3 RETURNING recovery_code_created_at AS at',
       [session.userId, codeHash(recoveryCode), u.password_hash],
     );
-    if (!r) throw conflict('PASSWORD_CHANGED', 'Your password was changed a moment ago. Try again with the new one.');
+    if (!r) throw passwordChanged();
     await auditForOwner(tx, session.userId, session.userName, 'access.recovery_code.created');
     return r.at;
   });
   return { recoveryCode, createdAt };
 }
 
+/** Its owner says that this code is written down. Until then Relay goes on reminding them. */
+export async function confirmRecoveryCode(deps: AuthDeps, session: SessionInfo, input: { code: string }): Promise<{ saved: boolean }> {
+  if (session.device || session.kind !== 'password') throw forbidden('PERMISSION_DENIED', 'Do this from your own sign-in, not a shared device.');
+  const r = await direct(deps.pool).query('UPDATE users SET recovery_code_saved_at = now() WHERE id = $1 AND recovery_code_hash = $2', [session.userId, codeHash(input.code)]);
+  return { saved: r.rowCount === 1 };
+}
+
 /**
  * An owner who forgot the password chooses a new one with their email and recovery code. The code
  * works once; the answer carries the next one. Its tries are counted apart from those at sign-in:
- * whoever forgot a password has usually used those up.
+ * whoever forgot a password has usually used those up. They are counted per address and not per
+ * email, or anybody who knows the email could shut its owner out; the code is far too long to guess.
+ * Success does not clear the count, because everybody can make codes of their own that work.
  */
 export async function recoverAccount(
   deps: AuthDeps,
@@ -515,34 +549,38 @@ export async function recoverAccount(
 ): Promise<{ token: string; expiresAt: string; recoveryCode: string }> {
   const db = direct(deps.pool);
   const email = input.email.trim().toLowerCase();
-  const throttles = [`recover:${email}`, `redeem:${clientKey}`];
-  for (const key of throttles) await throttleCheck(db, key);
+  const throttle = `redeem:${clientKey}`;
+  await throttleCheck(db, throttle);
   const given = codeHash(input.code);
   const refuse = async (): Promise<never> => {
-    for (const key of throttles) await throttleFail(db, key);
+    await throttleFail(db, throttle);
     // One message for an unknown account, a wrong code and a used one.
     throw unprocessable('INVALID_RECOVERY_CODE', 'That email and recovery code do not match.');
   };
-  const known = await db.maybeOne(`SELECT 1 FROM users WHERE email = $1 AND identity_issuer = 'local' AND status = 'active' AND recovery_code_hash = $2`, [email, given]);
+  const known = await db.maybeOne(
+    `SELECT auth_may_have_recovery_code(id) AS may FROM users WHERE email = $1 AND identity_issuer = 'local' AND status = 'active' AND recovery_code_hash = $2`,
+    [email, given],
+  );
   if (!known) return refuse();
+  // Somebody who joined a restaurant as a manager after making the account still has its code.
+  if (!known.may) throw ownersOnly();
   checkPassword(input.password);
   const passwordHash = await hashSecret(input.password);
-  const recoveryCode = newRecoveryCode();
   const s = await withTx(deps.pool, { businessId: null }, async (tx) => {
-    // The code is exchanged for the next one in the same step, so of two uses at once one finds it gone.
+    // Of two uses at once, the second waits here and then finds the code replaced.
     const u = await tx.maybeOne<{ id: string; display_name: string }>(
-      `UPDATE users SET recovery_code_hash = $3, recovery_code_created_at = now()
-       WHERE email = $1 AND identity_issuer = 'local' AND status = 'active' AND recovery_code_hash = $2 RETURNING id, display_name`,
-      [email, given, codeHash(recoveryCode)],
+      `SELECT id, display_name FROM users WHERE email = $1 AND identity_issuer = 'local' AND status = 'active' AND recovery_code_hash = $2 FOR UPDATE`,
+      [email, given],
     );
     if (!u) return null;
-    await storePassword(tx, u.id, passwordHash, null);
+    const { recoveryCode } = await storePassword(tx, u.id, passwordHash, null);
+    if (!recoveryCode) throw ownersOnly();
     await auditForOwner(tx, u.id, u.display_name, 'access.recovery_code.used');
-    for (const key of [...throttles, passwordKey(email)]) await throttleClear(tx, key);
-    return createSession(tx, deps.config, u.id, 'password', null);
+    await throttleClear(tx, passwordKey(email));
+    return { ...(await createSession(tx, deps.config, u.id, 'password', null)), recoveryCode };
   });
   if (!s) return refuse();
-  return { token: s.token, expiresAt: s.expiresAt, recoveryCode };
+  return { token: s.token, expiresAt: s.expiresAt, recoveryCode: s.recoveryCode };
 }
 
 // ---- Invitations (local redemption; nothing is sent) ----
@@ -587,7 +625,8 @@ export async function redeemInvitation(
     if (new Date(inv.expires_at).getTime() < Date.now()) throw conflict('INVITATION_EXPIRED', 'This invitation expired. Ask for a new one.');
     const role = inv.role as Role;
     if ((role === 'kitchen' || role === 'expediter') && !pinHash) throw unprocessable('PIN_REQUIRED', 'Choose a PIN to unlock kitchen devices.');
-    let user = await tx.maybeOne('SELECT id, password_hash FROM users WHERE email = $1', [inv.email]);
+    // Kept until the sign-in below is stored, so that a password changed meanwhile ends that sign-in too.
+    let user = await tx.maybeOne('SELECT id, password_hash FROM users WHERE email = $1 FOR UPDATE', [inv.email]);
     if (user) {
       // An existing account joins with its own password. A guess here is a guess at that account, so
       // it counts together with the guesses at sign-in.
@@ -607,6 +646,8 @@ export async function redeemInvitation(
         );
         if (open.open) throw conflict('ACCOUNT_IN_USE', 'This account is still in use, so it needs its current password. If you forgot it, ask the owner for a password code.');
         await storePassword(tx, user.id, passwordHash, null);
+        // Joining somebody else's restaurant: no recovery code, and nobody is shown one.
+        await tx.query('UPDATE users SET recovery_code_hash = NULL, recovery_code_created_at = NULL, recovery_code_saved_at = NULL WHERE id = $1', [user.id]);
       } else {
         await throttleCheck(tx, key);
         if (!(await verifySecret(input.password, user.password_hash))) {
@@ -661,14 +702,14 @@ export async function redeemInvitation(
       `INSERT INTO audit_events (business_id, location_id, actor_user_id, actor_label, action, object_type, object_id, detail) VALUES ($1,$2,$3,$4,'access.invitation.redeemed','invitation',$5,$6)`,
       [inv.business_id, inv.location_id, user.id, inv.display_name, inv.id, JSON.stringify({ role, membershipId })],
     );
-    return { userId: user.id as string, role, displayName: inv.display_name as string, businessId: inv.business_id as string, locationId: inv.location_id as string };
+    // Kitchen and pass staff work on a paired device, with their PIN.
+    const s = role === 'kitchen' || role === 'expediter' ? null : await createSession(tx, deps.config, user.id, 'password', null);
+    return { userId: user.id as string, role, displayName: inv.display_name as string, businessId: inv.business_id as string, locationId: inv.location_id as string, s };
   });
   if (!out) throw unauthorized('INVALID_CREDENTIALS', 'This email already has an account. Enter its current password to accept.');
   await announceAccess(deps, out.businessId, out.locationId, { area: 'grants', userId: out.userId });
   await throttleClear(direct(deps.pool), throttle);
-  if (out.role === 'kitchen' || out.role === 'expediter') return { token: null, expiresAt: null, requiresDevice: true, role: out.role, displayName: out.displayName };
-  const s = await createSession(direct(deps.pool), deps.config, out.userId, 'password', null);
-  return { token: s.token, expiresAt: s.expiresAt, requiresDevice: false, role: out.role, displayName: out.displayName };
+  return { token: out.s?.token ?? null, expiresAt: out.s?.expiresAt ?? null, requiresDevice: !out.s, role: out.role, displayName: out.displayName };
 }
 
 // ---- Device enrollment and staff unlock ----
@@ -927,11 +968,19 @@ export async function sessionOverview(deps: AuthDeps, session: SessionInfo): Pro
       locations: visible,
     });
   }
-  const recoveryCodeCreatedAt = session.device ? null : (await db.one('SELECT recovery_code_created_at AS at FROM users WHERE id = $1', [session.userId])).at;
+  const code = session.device
+    ? null
+    : await db.one('SELECT recovery_code_created_at AS at, recovery_code_saved_at IS NOT NULL AS saved FROM users WHERE id = $1', [session.userId]);
   // A person's own restaurants come first: a client that opens the first one never lands in the demo by accident.
   businesses.sort((a, b) => Number(a.demo) - Number(b.demo));
   return {
-    user: { id: session.userId, displayName: session.userName, email: session.device ? null : session.email, recoveryCodeCreatedAt },
+    user: {
+      id: session.userId,
+      displayName: session.userName,
+      email: session.device ? null : session.email,
+      recoveryCodeCreatedAt: code?.at ?? null,
+      recoveryCodeSaved: code?.saved ?? null,
+    },
     sessionKind: session.kind,
     expiresAt: session.expiresAt,
     device: session.device

@@ -25,8 +25,11 @@ export interface SessionLocation {
 }
 
 export interface SessionOverview {
-  /** `recoveryCodeCreatedAt`: when the owner's way back in without the password was made. Null without one, and on a shared device. */
-  user: { id: string; displayName: string; recoveryCodeCreatedAt?: string | null };
+  /**
+   * `recoveryCodeCreatedAt`: when the owner's way back in without the password was made, and whether they
+   * said that it is written down. Null without a code, and on a shared device.
+   */
+  user: { id: string; displayName: string; recoveryCodeCreatedAt?: string | null; recoveryCodeSaved?: boolean | null };
   sessionKind: string;
   device: { id: string; label: string; mode: string; locationId: string; stationIds: string[] } | null;
   businesses: { id: string; name: string; role: string; demo?: boolean; locations: SessionLocation[] }[];
