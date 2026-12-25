@@ -137,7 +137,11 @@ step.
 - [x] Direction review asked for by José (Codex's competitive investigation against the
       code): delivered as a document, verdict "go on the simplified direction, not into a
       restaurant until one real POS has been observed and the kitchen screen is simpler".
-      José then approved phases 0 and 1 of its plan. Phases 2 to 4 are not approved.
+      José then approved phases 0 and 1 of its plan, and later phases 2 and 3 ("Approve
+      phases 2 and 3"). Phase 4 (a real POS) is not approved and needs its own approval.
+      Order of work: phase 0, phase 1, web kitchen and pass screens, phase 2, phase 3, then
+      the owner screens on web once phases 2 and 3 have settled their layout. The web order
+      (kitchen first) is the recommendation given to José; he has not answered it yet.
 - [ ] Phase 0: the simulator suite fully passing, Acceptance A to its final state.
 - [ ] Phase 1, "a kitchen a cook reads in one look". Written and checked as far as Linux
       allows (server tests, shared Swift logic, translations); **the SwiftUI screens are not
