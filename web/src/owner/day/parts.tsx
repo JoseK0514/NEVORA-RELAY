@@ -287,11 +287,19 @@ export function ZoneField({ value, onChange }: { value: string; onChange: (zone:
 }
 
 /** One of a few choices, all visible. */
-export function Choices({ legend, options, value, onChange, testId }: { legend: string; options: readonly (readonly [string, string])[]; value: string; onChange: (next: string) => void; testId?: string }) {
+export function Choices({ legend, titled = false, options, value, onChange, testId }: {
+  legend: string;
+  /** The heading above already says it: the legend is only read aloud. */
+  titled?: boolean;
+  options: readonly (readonly [string, string])[];
+  value: string;
+  onChange: (next: string) => void;
+  testId?: string;
+}) {
   const name = `choice-${legend.replace(/\W+/g, '-').toLowerCase()}`;
   return (
     <fieldset className="choices" data-testid={testId}>
-      <legend>{legend}</legend>
+      <legend className={titled ? 'sr-only' : undefined}>{legend}</legend>
       {options.map(([key, label]) => (
         <label key={key} className="choice">
           <input type="radio" name={name} value={key} checked={value === key} onChange={() => onChange(key)} />

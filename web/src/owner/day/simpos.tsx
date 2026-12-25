@@ -52,6 +52,7 @@ export function SimulatedPosScreen() {
             <div className="o-row d-stack">
               <Choices
                 legend="Delivery"
+                titled
                 options={[
                   ['auto', 'Deliver immediately'],
                   ['hold', 'Hold events'],

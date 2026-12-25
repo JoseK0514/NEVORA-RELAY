@@ -1,10 +1,10 @@
 // People with access, invitations, and the kitchen's paired devices. The server decides who may
 // be given what; these screens only offer what it offered.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { CommandReceipt } from '../../api.ts';
 import { role as roleName } from '../../format.ts';
 import type { ActionRunner } from '../../model.ts';
-import { ActionButton, Badge, Banner, Icon } from '../../ui/parts.tsx';
+import { ActionButton, Banner, Icon } from '../../ui/parts.tsx';
 import { Field, FormSheet, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
 import { Checks, Choices, ConfirmSheet, Fact, Note, type OneTimeCode, OneTimeCodeSheet, ReasonField, ReasonSheet, useZone } from './parts.tsx';
 import { Stepper, toSetup } from './setup.tsx';
@@ -28,6 +28,21 @@ async function codeFrom(runner: ActionRunner, done: (code: string) => void, send
   return false;
 }
 
+/**
+ * A code is used on another device, before that device has a session, and the server does not
+ * announce it. While one is waiting, the list is read again by itself, so whoever handed the code
+ * over sees it arrive.
+ */
+function useWatchWhile(waiting: boolean, reload: () => Promise<void>): void {
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState === 'visible') void reload();
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [waiting, reload]);
+}
+
 const listStations = (ids: readonly string[] | null, stations: readonly StationRef[]): string => stations.filter((s) => ids?.includes(s.id)).map((s) => s.label).join(', ');
 
 type TeamSheet = { kind: 'invite' } | { kind: 'member'; member: Member } | { kind: 'cancel'; invitation: Invitation } | { kind: 'code'; code: OneTimeCode };
@@ -40,6 +55,7 @@ export function TeamScreen() {
   const [sheet, setSheet] = useState<TeamSheet | null>(null);
   const close = () => setSheet(null);
   const team = load.data;
+  useWatchWhile((team?.invitations.length ?? 0) > 0, load.reload);
   return (
     <Screen
       title="Team"
@@ -128,16 +144,14 @@ function MemberRow({ member, team, open }: { member: Member; team: Team; open: (
           </span>
         ) : null}
         {member.reason ? <span className="o-row-detail">Reason: {member.reason}</span> : null}
-        <span className="d-badges">
-          <Badge text={roleName(member.role)} tone="neutral" icon="person" />
-        </span>
       </span>
+      <span className="d-role">{roleName(member.role)}</span>
     </>
   );
   // An owner's access, and one's own, is not changed here.
-  if (fixed) return <div className="o-row" data-testid={`member-${member.displayName}`}>{inside}</div>;
+  if (fixed) return <div className="o-row d-member" data-testid={`member-${member.displayName}`}>{inside}</div>;
   return (
-    <button type="button" className="o-row o-row-link" onClick={open} data-testid={`member-${member.displayName}`}>
+    <button type="button" className="o-row o-row-link d-member" onClick={open} data-testid={`member-${member.displayName}`}>
       {inside}
       <Icon name="chevron" size={16} />
     </button>
@@ -273,7 +287,9 @@ function MemberSheet({ member, team, done, onClose }: { member: Member; team: Te
         ) : null}
       </div>
       <div className="d-block">
-        <ActionButton title="Remove access" kind="plain" small onClick={() => setRemoving(true)} testId="remove-access" />
+        <span className="d-danger">
+          <ActionButton title="Remove access" kind="plain" small onClick={() => setRemoving(true)} testId="remove-access" />
+        </span>
         <p className="o-note">Takes effect immediately on every device.</p>
       </div>
     </FormSheet>
@@ -290,6 +306,7 @@ export function DevicesScreen() {
   const runner = useActions();
   const load = useLoad<DeviceList>('/devices');
   const [sheet, setSheet] = useState<DeviceSheet | null>(null);
+  useWatchWhile((load.data?.pendingEnrollments.length ?? 0) > 0, load.reload);
   const close = () => setSheet(null);
   return (
     <Screen

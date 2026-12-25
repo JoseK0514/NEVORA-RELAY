@@ -51,6 +51,11 @@
 .o-notice { max-width: 860px; margin: 0 auto 20px; }
 .o-good { display: flex; align-items: center; gap: 8px; color: var(--good); font-weight: 600; }
 
+/* A long form keeps its two answers in reach; what is under them fades out instead of being cut. */
+.sheet:has(> .o-form) { scroll-padding-bottom: 96px; }
+.sheet .o-form > .sheet-actions { position: sticky; bottom: -16px; z-index: 1; margin: 0 -16px -16px; padding: 4px 16px 16px; background: var(--surface); }
+.sheet .o-form > .sheet-actions::before { content: ""; position: absolute; inset: -18px 0 100%; background: linear-gradient(to top, var(--surface), transparent); pointer-events: none; }
+
 /* Before a restaurant is open. */
 .o-access .o-form { padding-inline: 6px; }
 .o-access .o-back { margin: -8px 0 -8px 6px; }
@@ -66,4 +71,8 @@
   .o-nav ul { grid-template-columns: repeat(4, 1fr); }
   .o-nav li a { flex-direction: column; justify-content: center; gap: 2px; min-height: 52px; padding: 0; font-size: 0.75rem; }
   .o-main { padding-bottom: 110px; }
+}
+@media (max-width: 760px) {
+  /* Above the tabs, which sit at the bottom here. */
+  .o-shell .toast { bottom: calc(92px + env(safe-area-inset-bottom)); }
 }

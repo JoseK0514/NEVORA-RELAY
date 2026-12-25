@@ -95,11 +95,14 @@
 .d-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; }
 .d-tools:empty { display: none; }
 .d-tool { display: grid; align-content: space-between; gap: 16px; padding: 18px; }
-.d-tool .button { width: 100%; }
+.d-tool .button { width: 100%; text-align: start; }
 .d-limits { display: grid; gap: 12px; padding: 16px 18px; }
 .d-limits li { display: flex; gap: 10px; color: var(--quiet); font-size: 0.94rem; }
 
 .d-initials { flex: none; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%; background: var(--tint); color: var(--accent); font-size: 0.9rem; font-weight: 700; }
+.d-role { flex: none; padding: 5px 12px; border-radius: 999px; background: var(--neutral-fill); font-size: 0.88rem; font-weight: 600; }
+.d-danger { display: contents; }
+.d-danger .button { background-color: var(--critical-fill); color: var(--critical); }
 .d-current { display: inline-flex; }
 .d-mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: 0.04em; }
 .d-code { padding: 24px 12px; border-radius: var(--r-control); background: var(--inset); text-align: center; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: clamp(1.35rem, 6.4vw, 1.9rem); font-weight: 650; letter-spacing: 0.04em; user-select: all; overflow-wrap: anywhere; }
@@ -108,4 +111,11 @@
 @media (max-width: 480px) {
   .d-days strong { font-size: 0.96rem; }
   .d-timeline li { gap: 12px; }
+}
+@media (max-width: 560px) {
+  /* The role goes under the name, so an email address keeps its line. */
+  .d-member { display: grid; grid-template-columns: auto 1fr auto; column-gap: 14px; row-gap: 8px; }
+  .d-member .d-role { grid-column: 2; grid-row: 2; justify-self: start; }
+  .d-member > .d-initials, .d-member > .icon { grid-row: 1 / span 2; }
+  .d-member > .icon { grid-column: 3; }
 }
