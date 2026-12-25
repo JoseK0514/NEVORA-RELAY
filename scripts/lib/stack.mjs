@@ -107,6 +107,8 @@ export async function startService(name) {
   const s = SERVICES.find((x) => x.name === name);
   if (!s) throw new Error(`Unknown service ${name}`);
   if (pidOf(s.name)) return;
+  // Another stack on this port would answer in its place, with its own data, until it stops.
+  if (s.health && (await healthy(s.health))) throw new Error(`Another server already answers at ${s.health}. Stop it, or choose other ports.`);
   mkdirSync(RUN, { recursive: true });
   mkdirSync(LOGS, { recursive: true });
   const log = openSync(join(LOGS, `${s.name}.log`), 'a');

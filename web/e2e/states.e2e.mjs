@@ -353,6 +353,7 @@ await run({ name: 'states', database: 'relay_test_webstates', folders: ['loading
     await measure(owner, `opening the demo, ${name}, ${colorScheme}`);
     await id(owner, 'waiting-room').waitFor({ state: 'detached', timeout: 40_000 });
     await id(owner, 'today').waitFor();
+    await settled(owner);
     check((await text(owner, 'today')).includes('Send a sample order'), `on a ${name} the demo opens on Today`);
     await done();
     await owner.context().close();

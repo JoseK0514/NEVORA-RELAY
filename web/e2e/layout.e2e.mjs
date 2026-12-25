@@ -180,15 +180,18 @@ const ownerSheets = (now) => [
 
 export function rounds(browsers, now, out, { only = () => true, misfit, shots = false }) {
   let looked = 0;
+  const oneShape = async (page, name, shape) => {
+    for (const what of await misfits(page)) misfit(`${name}, ${shape}`, what);
+    if (shots) await page.screenshot({ path: join(out, `${`${name}-${shape}`.replace(/[^\w%]+/g, '-')}.png`) });
+    looked += 1;
+  };
   /** One screen as it is open now, at every size. */
   const everyShape = async (page, name) => {
     for (const [shape, [width, height]] of Object.entries(SHAPES)) {
       // 320 wide is a phone at 200% already, or a computer at 400%: nobody has both.
       if (shape === 'small phone' && name.includes('200%')) continue;
       await page.setViewportSize({ width, height });
-      for (const what of await misfits(page)) misfit(`${name}, ${shape}`, what);
-      if (shots) await page.screenshot({ path: join(out, `${`${name}-${shape}`.replace(/[^\w%]+/g, '-')}.png`) });
-      looked += 1;
+      await oneShape(page, name, shape);
     }
   };
   const open = async (size, who, { long = false, locale = 'en-US' } = {}) => {
@@ -292,6 +295,141 @@ export function rounds(browsers, now, out, { only = () => true, misfit, shots = 
       }
       await page.context().close();
     },
+    /** What is there for a moment only: the shape of a screen that loads, a long wait, a failure, a
+        refresh that failed, a connection that is down, a message, and a sheet on its way out. */
+    async moments(size) {
+      if (!only(`moments ${size}`)) return;
+      const page = await open(size, `moments ${size}`);
+      await signIn(page, HARBOR);
+      await page.getByTestId('setup').waitFor();
+      const ofPlace = (url) => /\/api\/v1\/locations\/[^/]+\/(?!events)/.test(url.pathname);
+      for (const path of ['/today', '/orders', '/overview', `/orders/${now.orders['8201']}`, '/inventory', `/inventory/${now.beef}`, `/inventory/${now.beef}/details`, '/recipes', `/recipes/${now.recipe}`, '/setup/menu', '/setup/team', '/setup/pos', '/setup/audit']) {
+        const name = path.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, 'one');
+        const letGo = await holdBack(page, ofPlace);
+        await page.setViewportSize({ width: 1180, height: 820 });
+        await page.goto(`${OWNER}${path}`);
+        await page.locator('.o-loading').first().waitFor();
+        await sleep(250);
+        await everyShape(page, `${name} while it loads, ${size}`);
+        if (['/today', '/inventory'].includes(path)) {
+          await page.locator('.o-loading .slow').waitFor({ timeout: 20_000 });
+          await everyShape(page, `${name} after a long wait, ${size}`);
+        }
+        await letGo();
+      }
+
+      const refuse = (route) => (route.request().method() === 'GET' ? route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":{"code":"INTERNAL","message":"Synthetic failure."}}' }) : route.fallback());
+      await page.goto(`${OWNER}/inventory`);
+      await settled(page);
+      await page.route(ofPlace, refuse);
+      await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await page.getByTestId('load-error').waitFor();
+      await everyShape(page, `a refresh that failed, ${size}`);
+      await page.goto(`${OWNER}/inventory`);
+      await page.getByTestId('load-error').waitFor();
+      await everyShape(page, `nothing could be loaded, ${size}`);
+      await page.unroute(ofPlace, refuse);
+
+      // A message goes by itself, so each shape gets its own.
+      for (const down of [false, true]) {
+        const cut = (route) => route.abort();
+        if (down) await page.route((url) => url.pathname.endsWith('/events'), cut);
+        await page.goto(`${OWNER}/setup/pos`);
+        await settled(page);
+        if (down) await page.locator('.o-notices > *').first().waitFor({ timeout: 45_000 });
+        for (const [shape, view] of Object.entries(SHAPES)) {
+          if (shape === 'small phone' && size.includes('200%')) continue;
+          await page.locator('.toast').waitFor({ state: 'detached' });
+          await page.setViewportSize({ width: view[0], height: view[1] });
+          await page.getByTestId('import-menu').click();
+          await page.locator('.toast').waitFor();
+          await oneShape(page, `a message${down ? ' while the connection is down' : ''}, ${size}`, shape);
+          check(await page.locator('.toast').isVisible(), `${size}, ${shape}: the message${down ? ' beside the notice' : ''} was there while it was measured`);
+        }
+      }
+
+      // The picture of a sheet that leaves is held at its first moment: every part where it was.
+      await page.goto(`${OWNER}/inventory/${now.buns}`);
+      await settled(page);
+      await page.evaluate(() => {
+        const animate = Element.prototype.animate;
+        Element.prototype.animate = function (...args) {
+          const run = animate.apply(this, args);
+          if (this.matches('.sheet-leaving')) run.pause();
+          return run;
+        };
+      });
+      for (const [shape, view] of Object.entries(SHAPES)) {
+        if (shape === 'small phone' && size.includes('200%')) continue;
+        await page.setViewportSize({ width: view[0], height: view[1] });
+        await page.getByTestId('action-receive').click();
+        await sheet(page).waitFor();
+        await sleep(400);
+        const inside = (of) => page.evaluate((of) => [...[...document.querySelectorAll(of)].pop().querySelectorAll('*')].map((el) => {
+          const { x, y, width, height } = el.getBoundingClientRect();
+          return [x, y, width, height].map(Math.round).join();
+        }), of);
+        const before = await inside('dialog[open]');
+        await page.keyboard.press('Escape');
+        await sheet(page).waitFor({ state: 'detached' });
+        const after = await inside('.sheet-leaving');
+        const apart = before.filter((place, i) => place !== after[i]).length + Math.abs(before.length - after.length);
+        if (apart) misfit(`a sheet on its way out, ${size}, ${shape}`, `${apart} of its ${before.length} parts are not where they were`);
+        looked += 1;
+        await page.evaluate(() => document.querySelectorAll('.sheet-leaving').forEach((el) => el.remove()));
+      }
+      await page.context().close();
+    },
+    /** The same for a paired screen: the board on its way, a long wait, the connection down. */
+    async kitchenMoments(size, mode, locale) {
+      const kind = `${mode === 'station' ? 'line' : 'pass'}, ${locale.slice(0, 2)}, ${size}`;
+      if (!only(`kitchen moments ${kind}`)) return;
+      const code = await now.screen(`Moments ${kind}`.slice(0, 60), mode);
+      const page = await open(size, `kitchen moments ${kind}`, { locale });
+      await page.route((url) => url.pathname.endsWith('/events'), (route) => route.abort());
+      await page.goto(WEB);
+      await page.getByTestId('pairing-code').fill(code);
+      await page.getByTestId('pair-submit').click();
+      await first(page, 'staff-').waitFor();
+      await page.locator('[data-testid^="staff-"]').last().click();
+      for (const digit of '9051') await page.getByRole('button', { name: new RegExp(`(Digit|Dígito) ${digit}$`) }).click();
+      const board = await holdBack(page, (url) => url.pathname.endsWith('/board'));
+      await page.getByTestId('unlock').click();
+      await page.locator('.board-loading').waitFor();
+      await sleep(250);
+      await everyShape(page, `the board while it loads, ${kind}`);
+      await page.locator('.board-loading .slow').waitFor({ timeout: 20_000 });
+      await everyShape(page, `the board after a long wait, ${kind}`);
+      await board();
+      await first(page, 'ticket-').waitFor();
+      await page.getByTestId('connection-banner').waitFor({ timeout: 45_000 });
+      await everyShape(page, `the connection down, ${kind}`);
+      if (mode === 'station') {
+        // Never sent on: the tickets stay as they are for the other rounds.
+        await holdBack(page, (url) => url.pathname.endsWith('/commands'), 'POST');
+        await first(page, 'start-group-').click();
+        await page.getByTestId('slow-note').waitFor({ timeout: 20_000 });
+        await everyShape(page, `a step that takes long, ${kind}`);
+      }
+      await page.context().close();
+    },
+  };
+}
+
+/** Keeps answers back until the returned function is called. */
+async function holdBack(page, which, method = 'GET') {
+  let open;
+  const gate = new Promise((done) => {
+    open = done;
+  });
+  const hold = async (route) => {
+    if (route.request().method() === method) await gate;
+    await route.continue().catch(() => {});
+  };
+  await page.route(which, hold);
+  return async () => {
+    open();
+    await page.unroute(which, hold);
   };
 }
 
@@ -314,7 +452,7 @@ if (process.argv[1] === import.meta.filename) {
       // One after the other: it is the same person's demo.
       const queue = [() => go.demo('text 100%').then(() => go.demo('text 200%'))];
       for (const size of ['text 100%', 'text 200%']) {
-        queue.push(() => go.owner(size, true), () => go.owner(size, false), () => go.beginnings(size));
+        queue.push(() => go.owner(size, true), () => go.owner(size, false), () => go.beginnings(size), () => go.moments(size), () => go.kitchenMoments(size, 'station', 'es-US'), () => go.kitchenMoments(size, 'expediter', 'en-US'));
         for (const mode of ['station', 'expediter']) for (const locale of ['en-US', 'es-US']) queue.push(() => go.kitchen(size, mode, locale, locale === 'es-US'));
       }
       await Promise.all([0, 1, 2].map(async () => {

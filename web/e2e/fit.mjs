@@ -23,7 +23,7 @@ function look(end) {
   };
   /** What stays put while the rest scrolls. A message is on top for a moment and goes by itself: it hides nothing for good. */
   const layers = [...scope.querySelectorAll('*')].filter((el) => ['fixed', 'sticky'].includes(style(el).position) && shown(el) && el.getBoundingClientRect().height > 0);
-  const bars = layers.filter((el) => !el.matches('.toast'));
+  const bars = layers.filter((el) => !el.matches('.toast, .slow'));
   const barOf = (el) => layers.find((bar) => bar.contains(el)) ?? null;
   /** Rolled out of sight in a list or a strip that scrolls by itself. */
   const rolledAway = (el, r) => {
@@ -140,7 +140,7 @@ function look(end) {
     const low = b.top + b.height / 2 > H / 2;
     if (b.height > H * 0.8 ? false : low !== end) continue;
     for (const thing of [...lines, ...controls]) {
-      if (thing.bar !== bar && !thing.bar?.matches('.toast') && !(thing.bar && !end) && !thing.el.contains(bar) && meets(b, thing)) out.add(`behind a bar for good: ${short(thing.words)}`);
+      if (thing.bar !== bar && !thing.bar?.matches('.toast, .slow') && !(thing.bar && !end) && !thing.el.contains(bar) && meets(b, thing)) out.add(`behind a bar for good: ${short(thing.words)}`);
     }
     // What passes under a bar must not be readable through it. One without a colour of its own may
     // be all button: then that is what is seen.
@@ -151,7 +151,7 @@ function look(end) {
   }
 
   // A message lies over the page for a moment, but never on the words of the tabs or of another bar.
-  for (const message of layers.filter((el) => el.matches('.toast'))) {
+  for (const message of layers.filter((el) => el.matches('.toast, .slow'))) {
     const m = message.getBoundingClientRect();
     for (const line of lines) if (line.bar && line.bar !== message && meets(m, line)) out.add(`a message covers: ${short(line.words)}`);
   }
