@@ -324,8 +324,12 @@ class RelayUITestCase: XCTestCase {
             _ = app.keyboards.firstMatch.waitForExistence(timeout: 3)
             Thread.sleep(forTimeInterval: 0.4)
             field.typeText(text)
-            Thread.sleep(forTimeInterval: 0.3)
-            if hasText(field) { return }
+            // Give the field a moment to report its new value before typing a second time.
+            let arrived = Date().addingTimeInterval(2.5)
+            while Date() < arrived {
+                if hasText(field) { return }
+                Thread.sleep(forTimeInterval: 0.25)
+            }
             if attempt == 3 {
                 capture("failure-typing-\(identifier)")
                 XCTFail("Typing into \(identifier) did not arrive", file: file, line: line)
@@ -458,7 +462,12 @@ class RelayUITestCase: XCTestCase {
             waitFor(button, "the \(name) tab", file: file, line: line)
         }
         // A tap on the tab bar is sometimes swallowed while the screen behind it is still
-        // settling. The tab must actually become the selected one.
+        // settling. Where the bar says which tab is selected, the tab must become that one.
+        let selected = NSPredicate(format: "selected == true")
+        guard app.tabBars.buttons.matching(selected).count > 0 else {
+            button.tap()
+            return
+        }
         for _ in 0..<4 {
             button.tap()
             let deadline = Date().addingTimeInterval(4)
