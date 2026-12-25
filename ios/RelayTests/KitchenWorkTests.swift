@@ -305,8 +305,13 @@ final class KitchenWorkTests: XCTestCase {
         let base = try order("0042", [Spec(), Spec()])
         let open = change(base)
         let saw = ticket(base, changes: [open])
-        XCTAssertEqual(KitchenWork.decisionCheck(now: saw, saw: saw, change: open, decision: "retain"), .send(version: 1))
-        XCTAssertEqual(KitchenWork.decisionCheck(now: ticket(base, version: 5, changes: [open]), saw: saw, change: open, decision: "retain"), .send(version: 5))
+        XCTAssertEqual(KitchenWork.decisionCheck(now: saw, saw: saw, change: open, decision: "retain"), .send(version: 1, changeId: open.id))
+        XCTAssertEqual(KitchenWork.decisionCheck(now: ticket(base, version: 5, changes: [open]), saw: saw, change: open, decision: "retain"), .send(version: 5, changeId: open.id))
+        // An update to another item makes the server list this change again, under a new id.
+        let again = change(base)
+        XCTAssertNotEqual(again.id, open.id)
+        XCTAssertEqual(KitchenWork.decisionCheck(now: ticket(base, version: 6, changes: [change(base, portion: 1), again]), saw: saw, change: open, decision: "retain"),
+                       .send(version: 6, changeId: again.id))
     }
 
     func testADecisionIsNotSentAboutAChangeThePersonHasNotRead() throws {
@@ -333,7 +338,11 @@ final class KitchenWorkTests: XCTestCase {
         let now = ticket(base, version: 3, changes: [open], dropping: 1)
         XCTAssertEqual(KitchenWork.decisionCheck(now: now, saw: saw, change: open, decision: "retain"), .remade)
         // Once seen, the change is still open and still has to be decided.
-        XCTAssertEqual(KitchenWork.decisionCheck(now: now, saw: now, change: open, decision: "retain"), .send(version: 3))
+        XCTAssertEqual(KitchenWork.decisionCheck(now: now, saw: now, change: open, decision: "retain"), .send(version: 3, changeId: open.id))
+        // The server may move the change along to the portion that is made instead.
+        let moved = ticket(base, version: 3, changes: [change(base, portion: 1, id: open.id)], dropping: 1)
+        XCTAssertEqual(KitchenWork.decisionCheck(now: moved, saw: saw, change: open, decision: "retain"), .remade)
+        XCTAssertEqual(KitchenWork.decisionCheck(now: moved, saw: moved, change: open, decision: "retain"), .send(version: 3, changeId: open.id))
     }
 
     func testAReplacementCarriesTheVersionOnTheBoardNowAndWaitsWhenTheTicketMovedOnUnseen() throws {

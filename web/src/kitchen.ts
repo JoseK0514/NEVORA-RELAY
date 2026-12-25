@@ -198,7 +198,7 @@ export function tripName(trip: Trip, all: readonly Trip[]): string | null {
 
 /** Whether a decision may be sent, going by the ticket on the board now. */
 export type DecisionCheck =
-  | { state: 'send'; version: number }
+  | { state: 'send'; version: number; changeId: string }
   /** The item changed again: this is the change that is open now, and nobody has decided about it yet. */
   | { state: 'changed'; change: Change }
   /** The portion was remade meanwhile, though its change is still open. */
@@ -206,24 +206,28 @@ export type DecisionCheck =
   /** Someone else decided, or the change went away. */
   | { state: 'closed' };
 
-const sameChange = (a: Change, b: Change) =>
-  JSON.stringify([a.id, a.kind, a.summary, a.newModifiers ?? null, a.newNote ?? null, a.attemptId]) === JSON.stringify([b.id, b.kind, b.summary, b.newModifiers ?? null, b.newNote ?? null, b.attemptId]);
+/** What a person reads of a change. */
+const wording = (c: Change) => JSON.stringify([c.kind, c.summary, c.newModifiers ?? null, c.newNote ?? null]);
+
+const sameItem = (a: Change, b: Change) => (b.attemptId ? a.attemptId === b.attemptId : !a.attemptId && b.orderLineId !== null && a.orderLineId === b.orderLineId);
+
+/** An update to another item makes the server list this change again under a new id, saying the same. */
+const isSame = (a: Change, b: Change) => wording(a) === wording(b) && (a.id === b.id || sameItem(a, b));
 
 const holds = (order: BoardOrder, attemptId: string | null) => order.portions.some((p) => p.attemptId === attemptId);
 
 /**
- * A decision carries the version of the ticket on the board `now`, so an update to another item
- * does not refuse it. It is sent only about what the person read: `change`, on the ticket as they
- * last `saw` it.
+ * A decision carries the version of the ticket on the board `now`, and the id its change has there,
+ * so an update to another item does not refuse it. It is sent only about what the person read:
+ * `change`, on the ticket as they last `saw` it.
  */
 export function decisionCheck(now: BoardOrder | undefined, saw: BoardOrder, change: Change, decision: string): DecisionCheck {
-  const same = now?.changes.find((c) => c.id === change.id);
-  if (!now) return { state: 'closed' };
-  if (same && sameChange(same, change) && same.allowedDecisions.includes(decision)) {
+  const same = now?.changes.find((c) => isSame(c, change));
+  if (now && same?.allowedDecisions.includes(decision)) {
     if (change.attemptId && holds(saw, change.attemptId) && !holds(now, change.attemptId)) return { state: 'remade' };
-    return { state: 'send', version: now.version };
+    return { state: 'send', version: now.version, changeId: same.id };
   }
-  const newer = same ?? now.changes.find((c) => (change.attemptId ? c.attemptId === change.attemptId : !c.attemptId && c.orderLineId === change.orderLineId));
+  const newer = same ?? now?.changes.find((c) => c.id === change.id) ?? now?.changes.find((c) => sameItem(c, change));
   return newer?.allowedDecisions.includes(decision) ? { state: 'changed', change: newer } : { state: 'closed' };
 }
 
@@ -239,6 +243,6 @@ export type ReplacementCheck =
 export function replacementCheck(now: BoardOrder | undefined, saw: BoardOrder): ReplacementCheck {
   if (!now) return { state: 'send', version: saw.version };
   if (now.run?.id !== saw.run?.id) return { state: 'reopened' };
-  const changes = now.changes.filter((c) => !saw.changes.some((s) => s.id === c.id));
+  const changes = now.changes.filter((c) => !saw.changes.some((s) => isSame(c, s)));
   return changes.length > 0 ? { state: 'changed', changes } : { state: 'send', version: now.version };
 }

@@ -209,8 +209,12 @@ test('a decision carries the version on the board now, not the one its sheet ope
   const base = order('0042', [{}, {}]);
   const change = changeOn(base);
   const saw = { ...base, changes: [change] };
-  assert.deepEqual(decisionCheck(saw, saw, change, 'retain'), { state: 'send', version: 1 });
-  assert.deepEqual(decisionCheck({ ...saw, version: 5 }, saw, change, 'retain'), { state: 'send', version: 5 });
+  assert.deepEqual(decisionCheck(saw, saw, change, 'retain'), { state: 'send', version: 1, changeId: change.id });
+  assert.deepEqual(decisionCheck({ ...saw, version: 5 }, saw, change, 'retain'), { state: 'send', version: 5, changeId: change.id });
+  // An update to another item makes the server list this change again, under a new id.
+  const again = { ...change, id: uid() };
+  const elsewhere = changeOn(base, { attemptId: base.portions[1]!.attemptId });
+  assert.deepEqual(decisionCheck({ ...saw, version: 6, changes: [elsewhere, again] }, saw, change, 'retain'), { state: 'send', version: 6, changeId: again.id });
 });
 
 test('a decision is not sent about a change the person has not read', () => {
@@ -236,7 +240,11 @@ test('a decision about a portion that was remade meanwhile is not sent until tha
   const now = { ...saw, version: 3, portions: base.portions.slice(1) };
   assert.deepEqual(decisionCheck(now, saw, change, 'retain'), { state: 'remade' });
   // Once seen, the change is still open and still has to be decided.
-  assert.deepEqual(decisionCheck(now, now, change, 'retain'), { state: 'send', version: 3 });
+  assert.deepEqual(decisionCheck(now, now, change, 'retain'), { state: 'send', version: 3, changeId: change.id });
+  // The server may move the change along to the portion that is made instead.
+  const moved = { ...now, changes: [{ ...change, attemptId: base.portions[1]!.attemptId }] };
+  assert.deepEqual(decisionCheck(moved, saw, change, 'retain'), { state: 'remade' });
+  assert.deepEqual(decisionCheck(moved, moved, change, 'retain'), { state: 'send', version: 3, changeId: change.id });
 });
 
 test('a replacement carries the version on the board now, and waits when the ticket moved on unseen', () => {
@@ -247,6 +255,8 @@ test('a replacement carries the version on the board now, and waits when the tic
   const now = { ...saw, version: 2, changes: [late] };
   assert.deepEqual(replacementCheck(now, saw), { state: 'changed', changes: [late] });
   assert.deepEqual(replacementCheck(now, now), { state: 'send', version: 2 });
+  const read = { ...saw, changes: [changeOn(saw)] };
+  assert.deepEqual(replacementCheck({ ...read, version: 3, changes: [{ ...read.changes[0]!, id: uid() }] }, read), { state: 'send', version: 3 }, 'a change listed again was read before');
   assert.deepEqual(replacementCheck({ ...saw, version: 2, run: { ...saw.run!, id: uid(), generation: 2 } }, saw), { state: 'reopened' });
 });
 

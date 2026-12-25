@@ -1289,9 +1289,9 @@ struct DecisionSheet: View {
         case let .changed(newer):
             change = newer
             try runner.refuse(String(localized: "This item changed again while this was open. Read the change, then send your decision."))
-        case let .send(version):
+        case let .send(version, changeId):
             var payload: [String: JSONValue] = [
-                "changeId": .string(change.id), "decision": .string(decision),
+                "changeId": .string(changeId), "decision": .string(decision),
                 "reason": .string(ReasonField.clean(reason)), "expectedOrderVersion": .int(version),
             ]
             if needsDisposition { payload["disposition"] = .string(disposition) }

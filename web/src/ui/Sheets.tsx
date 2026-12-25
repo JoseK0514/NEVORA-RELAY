@@ -157,7 +157,7 @@ export function DecisionSheet({ order, change: opened, decision, ctx }: { order:
         setChange(check.change);
         return refuse(runner, t('This item changed again while this was open. Read the change, then send your decision.'));
       case 'send': {
-        const payload: Record<string, unknown> = { changeId: change.id, decision, reason: reason.trim(), expectedOrderVersion: check.version };
+        const payload: Record<string, unknown> = { changeId: check.changeId, decision, reason: reason.trim(), expectedOrderVersion: check.version };
         if (needsDisposition) payload.disposition = disposition;
         return ctx.model.command('kitchen.resolveChange', payload);
       }

@@ -154,12 +154,16 @@ async function serverSide() {
   const get = (path) => http('GET', `${at}${path}`, { token });
   const command = async (type, payload) => (await http('POST', `${at}/commands`, { token, body: { commandId: crypto.randomUUID(), type, payload } })).result;
   const order = async (ticket) => (await get('/board')).orders.find((o) => o.displayReference === ticket);
+  const lines = {};
   return {
     get,
     command,
+    /** The POS's own names for the lines of a ticket sent here. */
+    lines,
     async ticket(ticket, items) {
       const sent = await http('POST', `${at}/dev/simpos/orders`, { token, body: { ticket, table: '4', items: items.map(([catalogId, qty]) => ({ catalogId, qty, hold: 'NONE' })) } });
       for (let i = 0; i < 80 && !(await order(ticket))?.portions.length; i++) await sleep(100);
+      lines[ticket] = sent.order.items.map((item) => item.uid);
       return sent.order.id;
     },
     inPos: (simId, body) => http('POST', `${at}/dev/simpos/orders/${simId}/actions`, { token, body }),
@@ -322,6 +326,19 @@ async function owner(browser, server, options, shape) {
     await id(page, 'pack-name').fill('bag');
     await id(page, 'pack-amount').fill('5');
     await saysOnce(page, 'a pack size', 'Pack size saved: 1 bag is 5.000 kg', send);
+    await page.locator('[data-testid^="reverse-"]').first().click();
+    await id(page, 'reason-choice-Entered twice').click();
+    await send();
+    await id(page, 'form-refusal').waitFor();
+    check((await text(page, 'form-refusal')).startsWith('This ingredient was counted after this entry, so the count already put the amount right.'), 'an entry from before a count is not reversed, and the sheet says why');
+    await shot(page, 'reverse-before-a-count');
+    await page.keyboard.press('Escape');
+    await id(page, 'reason-sheet').waitFor({ state: 'detached' });
+    await id(page, 'back').click();
+    await id(page, 'action-receive').click();
+    await id(page, 'quantity-field').fill('1');
+    await saysOnce(page, 'stock added after the count', 'Stock added. 4.000 kg on hand now.', send);
+    await id(page, 'ingredient-details').click();
     await page.locator('[data-testid^="reverse-"]').first().click();
     await id(page, 'reason-choice-Entered twice').click();
     await saysOnce(page, 'an entry reversed', /^Entry reversed\. \d\.\d{3} kg on hand now\.$/, send);
@@ -514,6 +531,33 @@ async function kitchen(browser, server) {
   await id(pass, 'decision-cancel-7106').click();
   await id(pass, 'reason').fill('Guest left');
   await saysOnce(pass, 'an item stopped', 'Ticket 7106: item stopped', () => id(pass, 'sheet-confirm').click());
+
+  say('== A decision while the ticket changes');
+  const busy = await server.ticket('7111', [['itm_burger', '1'], ['itm_burger', '1']]);
+  const [one, two] = server.lines['7111'];
+  const change = (uid, mod) => server.inPos(busy, { action: 'set_mods', uid, mods: [{ id: mod }] });
+  await server.work('7111', 'start');
+  await change(one, 'mod_no_bun');
+  const notices = pass.locator('[data-testid="change-7111"]');
+  await notices.first().waitFor();
+  await id(pass, 'decision-retain-7111').first().click();
+  await id(pass, 'reason').fill('Already plated');
+  await change(two, 'mod_no_bun');
+  await pass.waitForFunction(() => document.querySelectorAll('[data-testid="change-7111"]').length === 2);
+  await saysOnce(pass, 'a decision made while the other item changed', 'Ticket 7111: kept as made', () => id(pass, 'sheet-confirm').click());
+  await pass.waitForFunction(() => document.querySelectorAll('[data-testid="change-7111"]').length === 1);
+  await id(pass, 'decision-retain-7111').click();
+  await id(pass, 'reason').fill('Guest is happy');
+  await change(two, 'mod_well_done');
+  await pass.waitForFunction(() => /well done/i.test(document.querySelector('[data-testid="change-7111"]')?.innerText ?? ''));
+  check(!/well done/i.test(await text(pass, 'decision-sheet')), 'the sheet still asks about the first change');
+  await id(pass, 'sheet-confirm').click();
+  await id(pass, 'sheet-error').waitFor();
+  check((await text(pass, 'sheet-error')).includes('This item changed again while this was open.'), 'a decision about a change that is no longer the open one is not sent, and says so');
+  check(/well done/i.test(await text(pass, 'decision-sheet')), 'the sheet shows the change that is open now');
+  same(await id(pass, 'reason').inputValue(), 'Guest is happy', 'the reason typed before');
+  await shot(pass, 'decision-changed-again');
+  await saysOnce(pass, 'the decision about the new change', 'Ticket 7111: kept as made', () => id(pass, 'sheet-confirm').click());
   await server.work('7101', 'start');
   await server.work('7101', 'ready');
   await pass.waitForFunction(() => document.querySelector('[data-testid="handoff-7101"]')?.disabled === false);
