@@ -11,7 +11,8 @@ final class LiveStore: ObservableObject {
     enum Connection: Equatable {
         case connecting
         case live
-        /// The stream dropped. What is on screen is the last known state.
+        /// The stream dropped, or it reported a change and the board cannot be read. What is on
+        /// screen is the last known state.
         case reconnecting
     }
 
@@ -36,14 +37,13 @@ final class LiveStore: ObservableObject {
     private let onAccessLost: (APIError) -> Void
     private let streamSession: URLSession
     private var runner: Task<Void, Never>?
-    private var refresher: Task<Void, Never>?
     private var noticeTimer: Task<Void, Never>?
     /// The last position the stream told this client. Only the stream moves it.
     private var streamCursor: String?
     private var needsSnapshot = true
-    /// Snapshots are numbered as they are asked for, so a slow answer never replaces a newer one.
-    private var asked = 0
-    private var shown = 0
+    /// Reads the board again after a change until it is on screen.
+    private let reads = BoardReads()
+    private var streamOpen = false
 
     init(api: APIClient, locationId: String, onAccessLost: @escaping (APIError) -> Void) {
         self.api = api
@@ -55,6 +55,8 @@ final class LiveStore: ObservableObject {
         configuration.timeoutIntervalForResource = 60 * 60 * 12
         configuration.urlCache = nil
         streamSession = URLSession(configuration: configuration)
+        reads.read = { [weak self] in try await self?.loadSnapshot(adoptCursor: false, gently: true) }
+        reads.failed = { [weak self] error in self?.readFailed(error) ?? false }
     }
 
     var isStale: Bool { connection != .live }
@@ -72,11 +74,18 @@ final class LiveStore: ObservableObject {
     func stop() {
         runner?.cancel()
         runner = nil
-        refresher?.cancel()
-        refresher = nil
+        reads.stop()
+        streamOpen = false
         if connection == .live { connection = .reconnecting }
         noticeTimer?.cancel()
         noticeTimer = nil
+    }
+
+    /// Live means that the stream is up and that what it reported is on screen, or is being read.
+    private func showConnection() {
+        guard streamOpen else { return }
+        let now: Connection = reads.failing ? .reconnecting : .live
+        if connection != now { connection = now }
     }
 
     private func connectionChanged() {
@@ -97,6 +106,7 @@ final class LiveStore: ObservableObject {
     /// Forget everything held for this location.
     func clear() {
         stop()
+        reads.forget()
         board = nil
         streamCursor = nil
         needsSnapshot = true
@@ -129,6 +139,7 @@ final class LiveStore: ObservableObject {
                 // A dropped connection or timeout: fall through and reconnect.
             }
             if Task.isCancelled { return }
+            streamOpen = false
             connection = .reconnecting
             try? await Task.sleep(for: .seconds(delay))
             delay = min(delay * 2, 10)
@@ -137,8 +148,7 @@ final class LiveStore: ObservableObject {
 
     /// `gently`: not while a finger is on the screen, so nothing changes under a tap on its way.
     private func loadSnapshot(adoptCursor: Bool, gently: Bool = false) async throws {
-        asked += 1
-        let turn = asked
+        let turn = reads.ask()
         do {
             let fresh: Board = try await api.get("/locations/\(locationId)/board")
             let received = Date()
@@ -146,13 +156,13 @@ final class LiveStore: ObservableObject {
                 await Hands.shared.lifted()
                 try Task.checkCancellation()
             }
-            if turn > shown {
-                shown = turn
+            if reads.show(turn) {
                 board = fresh
                 boardError = nil
                 boardAvailable = true
                 lastSyncedAt = received
                 serverClockOffset = fresh.serverTime.timeIntervalSince(received)
+                showConnection()
             }
             if adoptCursor {
                 streamCursor = fresh.cursor
@@ -160,8 +170,12 @@ final class LiveStore: ObservableObject {
             }
         } catch let error as APIError where error.status == 403 {
             // No kitchen access: the stream still reports changes for the screens this person can see.
-            boardAvailable = false
-            board = nil
+            if reads.show(turn) {
+                reads.forget()
+                boardAvailable = false
+                board = nil
+                showConnection()
+            }
             if adoptCursor {
                 streamCursor = nil
                 needsSnapshot = false
@@ -200,10 +214,12 @@ final class LiveStore: ObservableObject {
         let payload = (try? RelayJSON.decoder.decode(StreamPayload.self, from: Data(event.data.utf8)))
         switch event.name {
         case "stream.open":
-            connection = .live
+            streamOpen = true
+            showConnection()
             if let cursor = payload?.cursor { streamCursor = cursor }
+            reads.resume()
         case "heartbeat":
-            connection = .live
+            showConnection()
         case "cursor.advance":
             accept(payload)
         case "reset.required":
@@ -214,6 +230,7 @@ final class LiveStore: ObservableObject {
         case "authority.changed":
             streamCursor = payload?.cursor ?? streamCursor
             authorityNotice = String(localized: "This location was recovered from a backup. Review open orders and stock before continuing.")
+            reads.discard()
             board = nil
             scheduleRefresh()
             changeCount += 1
@@ -247,20 +264,19 @@ final class LiveStore: ObservableObject {
         return true
     }
 
-    /// Coalesces bursts of events into one snapshot reload.
     private func scheduleRefresh() {
-        refresher?.cancel()
-        refresher = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(120))
-            guard !Task.isCancelled, let self else { return }
-            guard self.boardAvailable else { return }
-            do {
-                try await self.loadSnapshot(adoptCursor: false, gently: true)
-            } catch let error as APIError where error.isSessionEnded || error.isLocked {
-                self.onAccessLost(error)
-            } catch {
-                // The stream loop notices a dead connection and reconnects; the stale banner covers this.
-            }
+        guard boardAvailable else { return }
+        reads.need()
+    }
+
+    /// Answers whether to try again.
+    private func readFailed(_ error: Error) -> Bool {
+        if let error = error as? APIError, error.isSessionEnded || error.isLocked {
+            onAccessLost(error)
+            return false
         }
+        if board == nil { boardError = error.userMessage }
+        showConnection()
+        return true
     }
 }

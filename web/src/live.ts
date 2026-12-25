@@ -157,8 +157,13 @@ export class LiveStore {
         this.failedReads = 0;
         this.set({ board: fresh, boardError: null, boardAvailable: true, lastSyncedAt: Date.now(), serverClockOffset: Number.isFinite(offset) ? offset : 0 });
         this.showConnection();
-        // Reads work, but this one was asked for before the last change.
-        if (this.behind && !this.catchingUp) this.catchUpIn(SETTLE_MS);
+        if (!this.catchingUp) {
+          // Reads work, so there is no pause left to wait out. This one may still have been asked
+          // for before the last change.
+          if (this.refreshTimer) clearTimeout(this.refreshTimer);
+          this.refreshTimer = null;
+          if (this.behind) this.catchUpIn(SETTLE_MS);
+        }
       }
       if (adoptCursor) {
         this.streamCursor = fresh.cursor;
