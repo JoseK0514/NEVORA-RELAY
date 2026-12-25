@@ -389,10 +389,13 @@ step.
       - Somebody with full team access at one location sets the PIN of a manager there. If the owner later
         invites that manager to a second location, that PIN opens the screens there too, until it is changed.
       - Several programs started at once in a brand-new folder can fail to create the database (tooling only).
-- [ ] Set the app up in the simulators on José's Mac once phase 1 passes (he agreed). The
-      Mac has Xcode 27.2, Node 24 and both simulators; its `Relay-cb2b8bd` folder is not a
-      Git checkout, so this means a fresh clone in a new folder, after showing him the
-      commit. Nothing on the Mac has been changed yet.
+- [ ] Set the app up on José's Mac. Done with his go: a clone of `1cc5a92` in
+      `~/Documents/Codex/NEVORA-RELAY`, packages installed inside it, the local stack running.
+      Not done: he stopped the first build (Xcode 27.2), and no simulator was made.
+- [x] R00 to R20 marked item by item: `requirements-r00-r20.md`.
+- [ ] `./scripts/demo` builds and opens the app on two simulators, `doctor` checks simulators and space,
+      `verify` runs the UI tests and fails when a part cannot run. Written; being tested on a GitHub Mac.
+- [ ] A way back for an owner who forgot the password. José asked for it, after the checks.
 - [x] `docs/test-report.md`: brought up to date with run 51807181744.
 - Do not push while an iOS run is in progress: a push cancels it.
 

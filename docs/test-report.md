@@ -144,6 +144,8 @@ Other runs since the first complete one:
 | 51795984029 | 287fe80 | Acceptance passed; macOS ended the iPhone accessibility test program before a test began |
 | 51822302095 | ead97c5 | Failed: the owner tour on iPhone stopped before it opened a screen. The test asks the Simulated POS for a ticket, and the server answered 503 after 13 seconds, on a machine with a load of about 250. Everything else passed, the owner tour on iPad included |
 | 51827069950 | 315b261 | First join of the 13 improvements. Failed: the owner tour on both devices, because the test closed the export sheet but stayed on the export screen, so it did not find Add location. Everything else passed. Corrected in the test |
+| 51837111333 | 89d96dc | Failed: the screen left alone. The recording shows the line about the PIN; the test read the lock beside it instead of the words. Everything else passed. The line is one element now |
+| 51850097058 | 87f2c7f | Failed: the same test, and the owner tour on iPhone, where the test tapped a row that lay under the title bar. Everything else passed. The test now scrolls the row clear |
 
 #### The slow PIN unlock
 
@@ -263,7 +265,7 @@ exceptions, and `6bb0aeb`, where all eight findings were closed, without; the iO
 that its simulator run passes. What changed after that, and what was left as it is, stands in
 `BUILD-STATUS.md`.
 
-The requirement list R00 to R20 has not been marked: it is only in the master prompt on José's Mac.
+The requirement list R00 to R20 is marked item by item in `requirements-r00-r20.md`.
 
 ## Evidence
 
