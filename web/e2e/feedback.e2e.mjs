@@ -485,6 +485,15 @@ async function kitchen(browser, server) {
       await shot(down, `both-at-once-${what.replace(/[^\w]+/g, '-')}`);
       same(JSON.stringify(await places(down)), JSON.stringify(first), `${what}: where the bar and the tickets are while both show`);
       same((await misfits(down)).join(' | ') || 'none', 'none', `${what}: what does not fit`);
+      // The longest thing the kitchen says, with a long number, in the same place.
+      await id(down, 'start-group-7104-1').click();
+      await undo.click();
+      await down.locator('.toast').waitFor();
+      await down.evaluate((words) => {
+        document.querySelector('.toast-words > span').textContent = words;
+      }, spanish ? 'Reposición de la orden 710433 enviada a la cocina' : 'Replacement for ticket 710433 sent to the kitchen');
+      same((await misfits(down)).join(' | ') || 'none', 'none', `${what}: what does not fit with the longest message`);
+      check(await down.locator('.toast').isVisible(), `${what}: the longest message was there while it was measured`);
       await down.context().close();
     }
   } finally {

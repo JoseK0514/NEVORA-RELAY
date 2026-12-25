@@ -1370,8 +1370,8 @@ button {
     margin-bottom: max(12px, env(safe-area-inset-bottom));
   }
 }
-/* The smallest phones: three short lines still fit beside Lock. */
-@media (max-width: 22em) and (min-height: 32.01em) {
+/* On a phone three short lines still fit beside Lock, clear of the line under it. */
+@media (max-width: 30em) and (min-height: 32.01em) {
   .bar > .toast-region {
     inset-block: -6px;
   }
@@ -1381,6 +1381,15 @@ button {
   }
   .bar .toast-words {
     gap: 6px;
+  }
+}
+/* On the smallest phones the words need the room of the mark. */
+@media (max-width: 22em) and (min-height: 32.01em) {
+  .bar .toast {
+    padding-inline: 12px;
+  }
+  .bar .toast-words > :is(.icon, .drawn-check) {
+    display: none;
   }
 }
 /* On a low screen, or with very large text, the tickets need the height more than the bars do. */
