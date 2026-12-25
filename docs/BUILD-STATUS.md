@@ -353,11 +353,28 @@ step.
       changed since: the kitchen browser run also uses the release build, a crash or a failed check
       is never run again, slow unlocks are reported, the unlock helper looks once, documents fixed.
 - [x] Gap review and user experience review (both report only). One list: `docs/review-list.md`.
-- [ ] José chooses from that list. Nothing on it is started.
+- [x] José approved items 1 to 13 of that list on December 25, 2026 (14 to 18 are not approved). His
+      two rules: tickets stay visible on a quiet kitchen screen and acting takes a PIN; only a manager
+      or an owner closes an old ticket, and says whether it was cooked.
 - [x] Web: a row that slides to a new place takes no taps while it moves, and that ended only when
       the browser finished the movement. In one web check the row stayed dead. It now ends on time
       by itself, and so does the picture of a closed sheet. A browser check covers both.
-- [ ] Simulator run on the commit with these changes.
+- [x] Simulator run 51822302095 (`ead97c5`): everything passed except the owner tour on iPhone, on a
+      runner with a load near 250. Details in `docs/test-report.md`.
+- [x] The 13 items: server, iPhone, iPad and web, joined on the branch `thirteen-join`.
+      `docs/architecture/thirteen-improvements.md` says how each works.
+- [x] Reviews of that work: two of the server and one each of the web owner and web kitchen screens.
+      What they found in the server, iOS and the web owner screens is fixed. The ones that mattered most:
+      - Two quick taps on Hand off handed the order off and took it back. A button that takes another's
+        place now takes no tap for 0.7 seconds.
+      - After a PIN and a failed answer, a step could be recorded for somebody the screen did not name.
+      - A remake or an order changed at the POS could go to the menu's station of today instead of the
+        one the food was sent to, and a weighed portion could be cut again.
+- [ ] The same review's fixes on the web kitchen screens.
+- [x] Simulator run 51827069950 (`315b261`, first join): everything passed on iPhone and iPad except the
+      owner tour, whose test stayed on the export screen. Corrected in the test.
+- [ ] Simulator run on the join with every fix, then on `development`.
+- [ ] Certificate for the 13 items.
 - [ ] Set the app up in the simulators on José's Mac once phase 1 passes (he agreed). The
       Mac has Xcode 27.2, Node 24 and both simulators; its `Relay-cb2b8bd` folder is not a
       Git checkout, so this means a fresh clone in a new folder, after showing him the
