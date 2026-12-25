@@ -1,0 +1,234 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Banner } from '../../ui/parts.tsx';
+import { Field, FormSheet, useActions, useOwner } from '../kit.tsx';
+import { UnitField } from './Inventory.tsx';
+import { Act, AmountField, Remark, Select, TextField } from './parts.tsx';
+import { type ComponentDraft, draftOf, emptyComponent, NO_RULE, publishable, type RecipeDraft, RecipePublisher, type RuleDraft, type RuleEffect } from './recipe.ts';
+import type { InventoryIngredient, InventoryList, MenuCatalog, MenuItem, Recipe } from './types.ts';
+
+const EFFECTS: { value: RuleEffect; label: string }[] = [
+  { value: 'unset', label: 'Not decided' },
+  { value: 'none', label: 'No stock change' },
+  { value: 'add', label: 'Adds an ingredient' },
+  { value: 'remove', label: 'Removes an ingredient' },
+];
+
+interface Lookups {
+  ingredients: InventoryIngredient[];
+  modifiers: { externalModifierId: string; name: string }[];
+}
+
+/**
+ * Publishes a new recipe or a new version of one. With `menuItem`, publishing also links the two,
+ * so the item tracks stock from the next ticket on. The server checks units and quantities.
+ */
+export function RecipeEditor({ existing, menuItem = null, onClose, done }: { existing: Recipe | null; menuItem?: MenuItem | null; onClose: () => void; done: () => void }) {
+  const owner = useOwner();
+  const runner = useActions();
+  const [draft, setDraft] = useState<RecipeDraft>(() => draftOf(existing, menuItem));
+  const [publisher] = useState(() => new RecipePublisher((type, payload) => owner.command(type, payload), existing?.id ?? null, menuItem?.id ?? null));
+  // Publishing waits for the ingredients and the POS modifiers: a version published without them
+  // would leave out rules this screen could not show.
+  const [lookups, setLookups] = useState<Lookups | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [creatingFor, setCreatingFor] = useState<number | null>(null);
+  const top = useRef<HTMLDivElement>(null);
+
+  const loadLookups = useCallback(async () => {
+    setLoadError(null);
+    try {
+      const [inventory, menu] = await Promise.all([owner.get<InventoryList>('/inventory'), owner.get<MenuCatalog>('/menu')]);
+      setLookups({ ingredients: inventory.ingredients, modifiers: menu.modifiers });
+    } catch (error) {
+      setLoadError(error instanceof Error ? error.message : String(error));
+    }
+  }, [owner]);
+  useEffect(() => void loadLookups(), [loadLookups]);
+
+  // A refusal is written at the top of the sheet, which may be scrolled out of sight.
+  const refused = runner.feedback?.kind === 'error' ? runner.feedback.id : null;
+  useEffect(() => {
+    if (refused !== null) top.current?.closest('dialog')?.scrollTo({ top: 0 });
+  }, [refused]);
+
+  const ingredients = lookups?.ingredients ?? [];
+  // A rule for a modifier that has left the POS menu is still part of this recipe: show it too.
+  const modifiers = useMemo(() => {
+    const listed = lookups?.modifiers ?? [];
+    const known = new Set(listed.map((m) => m.externalModifierId));
+    const gone = (existing?.modifierRules ?? []).filter((r) => !known.has(r.externalModifierId)).map((r) => ({ externalModifierId: r.externalModifierId, name: r.modifierName ?? r.externalModifierId }));
+    return lookups ? [...listed, ...gone] : [];
+  }, [lookups, existing]);
+
+  const change = (key: number, patch: Partial<ComponentDraft>) => setDraft((d) => ({ ...d, components: d.components.map((c) => (c.key === key ? { ...c, ...patch } : c)) }));
+  const setRule = (id: string, patch: Partial<RuleDraft>) => setDraft((d) => ({ ...d, rules: { ...d.rules, [id]: { ...(d.rules[id] ?? NO_RULE), ...patch } } }));
+
+  const createIngredient = async (key: number, name: string, baseUnit: string) => {
+    const ok = await runner.run('create-ingredient', async () => {
+      const receipt = await owner.command('inventory.createIngredient', { name, baseUnit });
+      const inventory = await owner.get<InventoryList>('/inventory');
+      setLookups((l) => l && { ...l, ingredients: inventory.ingredients });
+      const id = receipt.result?.ingredientId;
+      if (typeof id === 'string') change(key, { ingredientId: id, unit: baseUnit });
+    });
+    if (ok) setCreatingFor(null);
+  };
+
+  const submit = async () => {
+    const ok = await runner.run('publish', () => publisher.publish(draft, ingredients));
+    if (ok) done();
+    return ok;
+  };
+
+  const options = [{ value: '', label: 'Choose…' }, ...ingredients.map((i) => ({ value: i.id, label: i.name }))];
+  const nameHint = existing
+    ? 'Publishing creates a new version. Tickets already released keep the version they started with.'
+    : menuItem
+      ? `Publishing links this recipe to ${menuItem.name}, so selling it reserves and uses the stock below.`
+      : undefined;
+
+  return (
+    <FormSheet
+      title={menuItem?.name ?? (existing ? 'New version' : 'New recipe')}
+      confirm="Publish"
+      disabled={!lookups || !publishable(draft, ingredients)}
+      runner={runner}
+      submit={submit}
+      onClose={onClose}
+      testId="recipe-editor"
+    >
+      <div className="s-editor" ref={top}>
+        {loadError ? (
+          <div className="s-blocked">
+            <Banner tone="critical" text={loadError} action="Try again" onAction={() => void loadLookups()} testId="recipe-lookups-error" />
+            <p className="o-note">Publishing is off until the ingredients and modifiers load, so nothing is left out of the new version.</p>
+          </div>
+        ) : !lookups ? (
+          <p className="quiet" role="status">
+            <span className="spinner" aria-hidden="true" /> Loading ingredients and modifiers…
+          </p>
+        ) : null}
+
+        <TextField label="Recipe name" value={draft.name} onChange={(name) => setDraft((d) => ({ ...d, name }))} hint={nameHint} testId="recipe-name" />
+
+        <section className="s-part" aria-labelledby="editor-uses">
+          <h3 id="editor-uses">One portion uses</h3>
+          {draft.components.map((component, i) => {
+            const chosen = ingredients.find((x) => x.id === component.ingredientId);
+            return (
+              <div key={component.key} className="s-component" role="group" aria-label={chosen?.name ?? `Ingredient ${i + 1}`} data-testid="component">
+                <div className="s-pair">
+                  <Field label="Ingredient">
+                    {(id) => (
+                      <Select
+                        id={id}
+                        value={component.ingredientId}
+                        onChange={(ingredientId) => change(component.key, { ingredientId, unit: ingredients.find((x) => x.id === ingredientId)?.baseUnit ?? '' })}
+                        // Before the list is here, or if it has left the list, the line keeps the name it came with.
+                        options={component.ingredientId && !chosen ? [...options, { value: component.ingredientId, label: existing?.components.find((c) => c.ingredientId === component.ingredientId)?.ingredient ?? 'Ingredient' }] : options}
+                        testId="component-ingredient"
+                      />
+                    )}
+                  </Field>
+                  <AmountField label="Amount" value={component.quantity} onChange={(quantity) => change(component.key, { quantity })} unit={component.unit} testId="component-amount" />
+                </div>
+                {creatingFor === component.key ? (
+                  <NewIngredient
+                    taken={ingredients.map((x) => x.name)}
+                    pending={runner.isPending('create-ingredient')}
+                    onCreate={(name, unit) => void createIngredient(component.key, name, unit)}
+                    onCancel={() => setCreatingFor(null)}
+                  />
+                ) : (
+                  <div className="s-component-foot">
+                    {/* An ingredient that is not in Inventory yet is created here, with its unit. */}
+                    {!component.ingredientId && lookups && owner.can('inventory.manage') ? <Act title="Not in the list? Create it" glyph="add" kind="plain" small onClick={() => setCreatingFor(component.key)} testId="component-new" /> : <span />}
+                    {draft.components.length > 1 ? (
+                      <Act title="Remove" label={`Remove ${chosen?.name ?? `ingredient ${i + 1}`}`} glyph="remove" kind="plain" small onClick={() => setDraft((d) => ({ ...d, components: d.components.filter((c) => c.key !== component.key) }))} testId="component-remove" />
+                    ) : null}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          <div>
+            <Act title="Add ingredient" glyph="add" kind="plain" small onClick={() => setDraft((d) => ({ ...d, components: [...d.components, emptyComponent()] }))} testId="add-component" />
+          </div>
+        </section>
+
+        {modifiers.length > 0 ? (
+          <section className="s-part" aria-labelledby="editor-modifiers">
+            <h3 id="editor-modifiers">Modifiers</h3>
+            <p className="o-note">A modifier left as “Not decided” blocks tickets that use it until someone decides, so stock is never guessed.</p>
+            {modifiers.map((modifier) => (
+              <RuleEditor key={modifier.externalModifierId} modifier={modifier} rule={draft.rules[modifier.externalModifierId] ?? NO_RULE} ingredients={ingredients} options={options} onChange={(patch) => setRule(modifier.externalModifierId, patch)} />
+            ))}
+          </section>
+        ) : null}
+      </div>
+    </FormSheet>
+  );
+}
+
+function RuleEditor({ modifier, rule, ingredients, options, onChange }: {
+  modifier: { externalModifierId: string; name: string };
+  rule: RuleDraft;
+  ingredients: InventoryIngredient[];
+  options: { value: string; label: string }[];
+  onChange: (patch: Partial<RuleDraft>) => void;
+}) {
+  const adjusts = rule.effect === 'add' || rule.effect === 'remove';
+  const ingredient = ingredients.find((i) => i.id === rule.ingredientId);
+  const missing = adjusts && rule.ingredientId !== '' && !ingredient;
+  return (
+    <div className="s-component" role="group" aria-label={modifier.name}>
+      <Field label={modifier.name}>
+        {(id) => <Select id={id} value={rule.effect} onChange={(effect) => onChange({ effect: effect as RuleEffect })} options={EFFECTS} testId={`rule-${modifier.externalModifierId}`} />}
+      </Field>
+      {adjusts ? (
+        <div className="s-pair">
+          <Field label="Ingredient">
+            {(id) => <Select id={id} value={missing ? '' : rule.ingredientId} onChange={(ingredientId) => onChange({ ingredientId })} options={options} testId={`rule-ingredient-${modifier.externalModifierId}`} />}
+          </Field>
+          <AmountField label="Amount" value={rule.quantity} onChange={(quantity) => onChange({ quantity })} unit={ingredient?.baseUnit ?? ''} testId={`rule-amount-${modifier.externalModifierId}`} />
+        </div>
+      ) : null}
+      {missing ? <Remark glyph="question" tone="warning">The ingredient this rule used is no longer in Inventory. Choose another one, or change what this modifier does.</Remark> : null}
+    </div>
+  );
+}
+
+/**
+ * Name and unit for an ingredient that does not exist yet. What is on the shelf is typed later,
+ * in the opening count, so nothing here guesses a quantity.
+ */
+function NewIngredient({ taken, pending, onCreate, onCancel }: { taken: string[]; pending: boolean; onCreate: (name: string, unit: string) => void; onCancel: () => void }) {
+  const [name, setName] = useState('');
+  const [unit, setUnit] = useState('kg');
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => box.current?.querySelector('input')?.focus(), []);
+  const wanted = name.trim();
+  const exists = taken.some((n) => n.toLocaleLowerCase() === wanted.toLocaleLowerCase());
+  const ready = wanted !== '' && !exists && !pending;
+  return (
+    <div
+      className="s-new"
+      ref={box}
+      onKeyDown={(event) => {
+        // Return creates the ingredient; it must not publish the recipe around it.
+        if (event.key !== 'Enter' || !(event.target instanceof HTMLInputElement)) return;
+        event.preventDefault();
+        if (ready) onCreate(wanted, unit);
+      }}
+    >
+      <div className="s-pair">
+        <TextField label="New ingredient name" value={name} onChange={setName} error={exists ? `${wanted} is already in the list. Choose it above.` : null} testId="new-ingredient-name" />
+        <UnitField value={unit} onChange={setUnit} testId="new-ingredient-unit" />
+      </div>
+      <div className="s-inset-row">
+        <Act title="Create ingredient" small pending={pending} disabled={!ready} onClick={() => onCreate(wanted, unit)} testId="new-ingredient-create" />
+        <Act title="Cancel" kind="plain" small onClick={onCancel} />
+      </div>
+    </div>
+  );
+}
