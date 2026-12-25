@@ -10,7 +10,7 @@
 // A stack already running on the same ports is stopped first and is not restarted afterwards.
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import { API, check, http, id, measure, PHONE as PHONE_SCREEN, run, say, sleep, TABLET as TABLET_SCREEN, text, WEB, watch } from './lib.mjs';
+import { API, check, eventually, http, id, measure, PHONE as PHONE_SCREEN, run, say, sleep, TABLET as TABLET_SCREEN, text, WEB, watch } from './lib.mjs';
 
 let OUT;
 const OWNER = { email: 'owner@harbor.example.test', password: 'relay-demo-2026' };
@@ -151,7 +151,7 @@ async function stockPart(browser) {
   await save(page, 'add-ingredient-sheet');
   await toast(page, 'Ingredient added');
   same(Number((await server.ingredient('Red onions')).onHand), 2.5, 'Red onions on the server');
-  check((await text(page, 'ingredient-Red onions')).includes('Low'), 'below its warning level, it is marked low in words');
+  await eventually(async () => (await text(page, 'ingredient-Red onions')).includes('Low'), true, 'below its warning level, it is marked low in words');
   await id(page, 'inventory-filter-attention').check();
   check((await page.locator('[data-testid^="ingredient-"]').count()) === 1, 'stock alerts lists only Red onions');
   await id(page, 'inventory-filter-all').check();
@@ -396,7 +396,7 @@ async function stockPart(browser) {
   await toast(page, 'Chef special now tracks stock');
   const recipesNow = (await server.get('/recipes')).recipes.filter((r) => r.name === 'Chef special');
   same([recipesNow.length, recipesNow[0].versionNumber, recipesNow[0].menuItems.length], [1, 1, 1], 'Chef special on the server: recipes, version, menu items linked');
-  same(await text(page, 'coverage-summary'), '6 of 6 items track stock', 'the best sellers screen');
+  await eventually(() => text(page, 'coverage-summary'), '6 of 6 items track stock', 'the best sellers screen');
 
   say('== Sending a category to its stations, checked item by item');
   const before = await server.routing();
@@ -587,7 +587,7 @@ async function setupPart(browser) {
   await toast(page, 'Burger now tracks stock');
   const { recipes } = await server.get('/recipes');
   same(recipes.map((r) => [r.name, Object.fromEntries(r.components.map((c) => [c.ingredient, `${Number(c.enteredQuantity)} ${c.enteredUnit}`]).sort())]), [['Burger', { 'Beef patties': '1 each', Buns: '1 each', Cheddar: '25 g' }]], 'the recipe on the server');
-  same(await text(page, 'coverage-summary'), '1 of 6 items tracks stock', 'the best sellers screen');
+  await eventually(() => text(page, 'coverage-summary'), '1 of 6 items tracks stock', 'the best sellers screen');
 
   await go(page, '/setup/opening-count');
   await id(page, 'opening-Buns').waitFor();
