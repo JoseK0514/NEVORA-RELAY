@@ -695,6 +695,37 @@
       }
     },
     {
+      "type": "inventory.countNow",
+      "permissions": [
+        "inventory.correct"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ingredientId",
+          "observedQuantity",
+          "unit"
+        ],
+        "properties": {
+          "ingredientId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "observedQuantity": {
+            "minLength": 1,
+            "maxLength": 24,
+            "type": "string"
+          },
+          "unit": {
+            "minLength": 1,
+            "maxLength": 40,
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
       "type": "inventory.voidCount",
       "permissions": [
         "inventory.manage"

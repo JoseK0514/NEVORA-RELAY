@@ -11,7 +11,9 @@
     "available": "13.000000",
     "status": "ok",
     "quarantined": false,
-    "estimated": true
+    "estimated": true,
+    "usedToday": "2.000000",
+    "wastedToday": "0"
   },
   "conversions": [
     {

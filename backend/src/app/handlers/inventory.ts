@@ -347,6 +347,63 @@ export const finalizeCount = defineHandler({
   },
 });
 
+/**
+ * A count in one step: the counted quantity replaces the books' quantity now. The count, the
+ * expected quantity and the adjustment are recorded exactly as a three-step count records them;
+ * the difference is that the cutoff is this moment, inside one transaction, so nothing can move
+ * between the expected quantity being read and the adjustment being written. Stock held for open
+ * tickets is untouched.
+ */
+export const countNow = defineHandler({
+  type: 'inventory.countNow',
+  schema: obj({ ingredientId: Id, observedQuantity: Qty, unit: Unit }),
+  permissions: ['inventory.correct'],
+  async handle(ctx, p) {
+    const ing = await loadIngredient(ctx, p.ingredientId);
+    const balances = await lockBalances(ctx, [ing.id]);
+    const open = await ctx.tx.maybeOne(`SELECT id FROM stock_counts WHERE ingredient_id = $1 AND status = 'open'`, [ing.id]);
+    if (open) throw conflict('COUNT_ALREADY_OPEN', `A count for ${ing.name} is already open. Finish or cancel it first.`, { countId: open.id });
+    const observed = convert(ing, p.observedQuantity, p.unit, { allowZero: true }).base;
+    const expected = balances.get(ing.id)?.onHand ?? 0n;
+    const adjustment = observed - expected;
+    const count = await ctx.tx.one<{ id: string }>(
+      `INSERT INTO stock_counts (business_id, location_id, ingredient_id, cutoff_sequence, expected_at_cutoff, observed_qty, timing, opened_by)
+       VALUES ($1,$2,$3,$4,$5,$6,'confirmed',$7) RETURNING id`,
+      [ctx.businessId, ctx.locationId, ing.id, ctx.currentSeq(), formatQty(expected), formatQty(observed), ctx.scope.userId],
+    );
+    let movementId: string | null = null;
+    if (adjustment !== 0n) {
+      const m = await postMovement(ctx, balances, {
+        ingredientId: ing.id,
+        signedQty: adjustment,
+        kind: 'count_adjustment',
+        effectKey: `count:${count.id}`,
+        sourceType: 'count',
+        sourceId: count.id,
+        reason: `Count: observed ${formatQty(observed)}, expected ${formatQty(expected)} at cutoff`,
+      });
+      movementId = m.id;
+    }
+    await ctx.tx.query(`UPDATE stock_counts SET status = 'finalized', adjustment_qty = $2, adjustment_movement_id = $3, finalized_by = $4, finalized_at = now() WHERE id = $1`, [
+      count.id,
+      formatQty(adjustment),
+      movementId,
+      ctx.scope.userId,
+    ]);
+    ctx.emit({ type: 'inventory.count.changed', audience: 'management', payload: { countId: count.id, ingredientId: ing.id } });
+    ctx.audit('inventory.count.finalized', 'stock_count', count.id, { ingredientId: ing.id, adjustment: formatQty(adjustment), movementId, oneStep: true });
+    return {
+      countId: count.id,
+      status: 'finalized',
+      expectedQuantity: formatQty(expected),
+      observedQuantity: formatQty(observed),
+      adjustment: formatQty(adjustment),
+      movementId,
+      ...(await balanceView(ctx, ing.id)),
+    };
+  },
+});
+
 export const voidCount = defineHandler({
   type: 'inventory.voidCount',
   schema: obj({ countId: Id, reason: Reason }),
@@ -365,4 +422,16 @@ export const voidCount = defineHandler({
   },
 });
 
-export const inventoryHandlers = [createIngredient, updateIngredient, setConversion, receive, recordSpoilage, correctMovement, openCount, recordCount, finalizeCount, voidCount];
+export const inventoryHandlers = [
+  createIngredient,
+  updateIngredient,
+  setConversion,
+  receive,
+  recordSpoilage,
+  correctMovement,
+  openCount,
+  recordCount,
+  finalizeCount,
+  countNow,
+  voidCount,
+];

@@ -145,6 +145,7 @@ try {
   save('exceptions-resolved', await get(`${L}/exceptions?status=resolved`));
   save('audit', await get(`${L}/audit?limit=25`));
   save('daily-review', await get(`${L}/daily-review`));
+  save('today', await get(`${L}/today`));
   save('recovery-none', await get(`${L}/recovery`));
   save('simpos-state', await get(`${L}/dev/simpos/state`));
   save('error-permission-denied', (await s.http('GET', `${L}/team`, expo)).body);

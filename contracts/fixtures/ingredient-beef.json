@@ -11,7 +11,9 @@
     "available": "4.400000",
     "status": "ok",
     "quarantined": false,
-    "estimated": true
+    "estimated": true,
+    "usedToday": "0.300000",
+    "wastedToday": "0"
   },
   "conversions": [],
   "reservations": [

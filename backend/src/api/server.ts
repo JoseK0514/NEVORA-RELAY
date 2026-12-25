@@ -11,6 +11,7 @@ import { providerLocations } from '../app/handlers/integration.ts';
 import { acceptWebhook } from '../app/integration.ts';
 import { board } from '../app/queries/board.ts';
 import * as q from '../app/queries/management.ts';
+import { today } from '../app/queries/today.ts';
 import { recoveryStatus } from '../app/recovery.ts';
 import type { SimulatorClient } from '../app/simulator-client.ts';
 import type { Config } from '../config.ts';
@@ -287,6 +288,7 @@ export async function buildApi(deps: ApiDeps): Promise<Api> {
       const Paging = { limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 200 })), before: Type.Optional(Type.String({ maxLength: 40 })) };
       get('/setup', ['config.manage', 'business.manage'], (tx, scope) => q.setupProgress(tx, scope));
       get('/overview', ['orders.view', 'kitchen.view'], (tx, scope) => q.overview(tx, scope));
+      get('/today', ['orders.view'], (tx, scope) => today(tx, scope));
       get(
         '/orders',
         ['orders.view'],

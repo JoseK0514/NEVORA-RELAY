@@ -1,0 +1,66 @@
+{
+  "serviceDay": "2026-12-24",
+  "timezone": "America/New_York",
+  "targetTicketMinutes": 10,
+  "numbers": {
+    "ordersCompleted": 1,
+    "averageTicketSeconds": 0,
+    "lateOrders": 0,
+    "remakes": 0,
+    "runningLow": 0,
+    "wasted": 0
+  },
+  "attention": {
+    "needsDecision": 1,
+    "openExceptions": 1,
+    "unclassifiedPortions": 0,
+    "pos": {
+      "status": "verified",
+      "displayName": "Simulated POS"
+    }
+  },
+  "tickets": [
+    {
+      "runId": "00000000-0000-4000-8000-000000000027",
+      "orderId": "00000000-0000-4000-8000-000000000026",
+      "displayReference": "0044",
+      "serviceType": "dine_in",
+      "tableRef": "3",
+      "pickupRef": null,
+      "replacement": false,
+      "openedAt": "2026-01-15T17:30:00.000Z",
+      "handedOffAt": "2026-01-15T17:30:00.000Z",
+      "seconds": 0,
+      "late": false
+    },
+    {
+      "runId": "00000000-0000-4000-8000-000000000045",
+      "orderId": "00000000-0000-4000-8000-000000000044",
+      "displayReference": "0043",
+      "serviceType": "takeout",
+      "tableRef": null,
+      "pickupRef": "Sam",
+      "replacement": false,
+      "openedAt": "2026-01-15T17:30:00.000Z",
+      "handedOffAt": null,
+      "seconds": 1,
+      "late": false
+    },
+    {
+      "runId": "00000000-0000-4000-8000-000000000021",
+      "orderId": "00000000-0000-4000-8000-000000000018",
+      "displayReference": "0042",
+      "serviceType": "dine_in",
+      "tableRef": "12",
+      "pickupRef": null,
+      "replacement": false,
+      "openedAt": "2026-01-15T17:30:00.000Z",
+      "handedOffAt": null,
+      "seconds": 1,
+      "late": false
+    }
+  ],
+  "remakes": [],
+  "low": [],
+  "waste": []
+}

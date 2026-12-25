@@ -435,6 +435,16 @@ export async function ingredientDetail(tx: Tx, scope: Scope, ingredientId: strin
     [ingredientId, scope.locationId],
   );
   if (!i) throw notFound('Ingredient');
+  // What this ingredient did today, by the restaurant's own service day. An undone Start is a
+  // consumption with the opposite sign, so "used" is what was really used.
+  const day = await tx.one(
+    `SELECT coalesce(-sum(m.signed_qty) FILTER (WHERE m.kind = 'consumption'), 0)::text AS used, coalesce(-sum(m.signed_qty) FILTER (WHERE m.kind = 'spoilage'), 0)::text AS wasted
+     FROM locations l LEFT JOIN stock_movements m ON m.location_id = l.id AND m.ingredient_id = $1
+       AND m.occurred_at >= ((${SERVICE_DAY_NOW} + l.service_day_cutoff) AT TIME ZONE l.timezone)
+       AND NOT (m.kind = 'spoilage' AND EXISTS (SELECT 1 FROM stock_movements c WHERE c.corrects_movement_id = m.id))
+     WHERE l.id = $2 GROUP BY l.id`,
+    [ingredientId, scope.locationId],
+  );
   const limit = Math.min(200, Math.max(1, f.limit ?? 60));
   const movements = (
     await tx.query(
@@ -489,6 +499,8 @@ export async function ingredientDetail(tx: Tx, scope: Scope, ingredientId: strin
       status: stockStatus(Number(i.on_hand), Number(i.reserved), i.low_stock_threshold),
       quarantined: i.quarantined,
       estimated: movements.some((m) => m.kind === 'consumption'),
+      usedToday: day.used,
+      wastedToday: day.wasted,
     },
     conversions: conversions.map((c) => ({ id: c.id, fromUnit: c.from_unit, kind: c.kind, basePerUnit: c.base_per_unit, version: c.version })),
     reservations: reservations.map((r) => ({
