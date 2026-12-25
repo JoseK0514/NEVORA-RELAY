@@ -225,7 +225,7 @@ export const reconcile = defineHandler({
   async handle(ctx, p) {
     const row = await ctx.tx.maybeOne('SELECT id, status FROM pos_connections WHERE id = $1 FOR UPDATE', [p.connectionId]);
     if (!row) throw notFound('POS connection');
-    if (!['mapped', 'verified', 'degraded'].includes(row.status)) throw conflict('CONNECTION_NOT_READY', 'Map this connection to a POS location before reconciling.');
+    if (!['mapped', 'verified', 'degraded'].includes(row.status)) throw conflict('CONNECTION_NOT_READY', 'Choose the POS location for this connection first.');
     await enqueueJob(ctx.tx, {
       businessId: ctx.businessId,
       locationId: ctx.locationId,

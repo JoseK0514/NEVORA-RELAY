@@ -167,7 +167,7 @@ test('a count in one step sets the books to what was counted and keeps what tick
   assert.deepEqual(count, { status: 'finalized', timing: 'confirmed', observed: 4.2, moved: true });
   const [m] = await biz.sql(`SELECT kind, reason FROM stock_movements WHERE source_type = 'count' AND source_id = $1`, [counted.result.countId]);
   assert.equal(m.kind, 'count_adjustment');
-  assert.match(m.reason, /observed 4\.2.* expected/);
+  assert.match(m.reason, /: 4\.2 kg counted, [\d.]+ kg expected$/);
 
   // Counting the same number again records the count and moves nothing.
   const same = await biz.cmd('inventory.countNow', { ingredientId: k.beef, observedQuantity: '4.2', unit: 'kg' });
