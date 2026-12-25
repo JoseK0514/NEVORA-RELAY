@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Relay">
+  <rect width="1024" height="1024" fill="#184A54"/>
+  <rect x="232" y="300" width="561" height="121" rx="38" fill="#FFFFFF"/>
+  <rect x="232" y="452" width="561" height="121" rx="38" fill="#FFFFFF"/>
+  <rect x="232" y="604" width="329" height="121" rx="38" fill="#FFC457"/>
+</svg>

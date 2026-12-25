@@ -6,14 +6,24 @@ import type { AppModel, AppState } from '../model.ts';
 import type { DeviceContext } from '../types.ts';
 import { ActionButton, Banner, EnvironmentBadge, Icon, Sheet } from './parts.tsx';
 
+/** The Relay logo: two tickets and a short amber one, on teal. Same drawing as the app icon. */
+function RelayMark() {
+  return (
+    <svg className="brand-mark" viewBox="0 0 1024 1024" aria-hidden="true" focusable="false">
+      <rect width="1024" height="1024" fill="#184a54" />
+      <rect x="232" y="300" width="561" height="121" rx="38" fill="#fff" />
+      <rect x="232" y="452" width="561" height="121" rx="38" fill="#fff" />
+      <rect x="232" y="604" width="329" height="121" rx="38" fill="#ffc457" />
+    </svg>
+  );
+}
+
 function Frame({ state, children }: { state: AppState; children: React.ReactNode }) {
   return (
     <main className="access">
       <div className="access-card">
         <h1 className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            <Icon name="flame" size={22} />
-          </span>
+          <RelayMark />
           Relay
         </h1>
         {children}

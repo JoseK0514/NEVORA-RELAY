@@ -23,6 +23,12 @@ struct WelcomeView: View {
                     }
                 }
                 Section {
+                    RelayMark(size: 72)
+                        .frame(maxWidth: .infinity)
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                }
+                Section {
                     TextField("Email", text: $email)
                         .credentialType(.username)
                         .keyboardType(.emailAddress)

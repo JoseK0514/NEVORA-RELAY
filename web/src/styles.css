@@ -465,13 +465,9 @@ button {
 .brand-mark {
   width: 44px;
   height: 44px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 13px;
-  color: #fff;
-  background-color: var(--action);
-  background-image: var(--sheen);
+  flex: none;
+  display: block;
+  border-radius: 10px;
   box-shadow: var(--shadow-solid);
 }
 .access h2 {
