@@ -336,7 +336,7 @@ struct TicketHeader: View {
     let order: BoardOrder
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
+        NameAndMore {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: "#\(order.displayReference)")
                     .font(.title2.weight(.bold))
@@ -346,7 +346,7 @@ struct TicketHeader: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
-            Spacer()
+        } more: {
             if let start = order.firstReleasedAt, order.readiness != "handed_off" {
                 ElapsedLabel(since: start, escalates: true)
             }

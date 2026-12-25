@@ -387,7 +387,7 @@ struct TodayListScreen: View {
                 Text(verbatim: "#\(ticket.displayReference)").font(.headline).monospacedDigit()
                 Text(place(ticket)).font(.subheadline).foregroundStyle(.secondary)
                 if ticket.replacement || ticket.late {
-                    HStack(spacing: 6) {
+                    SideBySide {
                         if ticket.late { StatusBadge(text: String(localized: "Late"), tone: .warning, symbol: "exclamationmark.circle.fill") }
                         if ticket.replacement { StatusBadge(text: String(localized: "Replacement"), tone: .info, symbol: "arrow.triangle.2.circlepath") }
                     }
@@ -462,12 +462,12 @@ struct TodayListScreen: View {
                     NavigationLink {
                         IngredientDetailScreen(workspace: workspace, ingredientId: item.ingredientId)
                     } label: {
-                        HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        NameAndMore {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(item.name).font(.headline)
                                 StockStatusBadge(status: item.status)
                             }
-                            Spacer(minLength: 12)
+                        } more: {
                             VStack(alignment: .trailing, spacing: 4) {
                                 Text(Quantity.display(item.onHand, unit: item.baseUnit)).font(.body.weight(.semibold)).monospacedDigit()
                                 if let level = item.lowStockThreshold {
@@ -504,9 +504,9 @@ struct TodayListScreen: View {
 
     @ViewBuilder private func wasteRow(_ item: Today.WasteItem) -> some View {
         let label = VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline) {
+            NameAndMore {
                 Text(item.name ?? String(localized: "Item")).font(.headline)
-                Spacer(minLength: 12)
+            } more: {
                 Text(Quantity.display(item.quantity, unit: item.unit)).monospacedDigit().foregroundStyle(.secondary)
             }
             Text(verbatim: line([item.kind == "prepared" ? item.reason.map(KitchenWords.remakeReason) : item.reason, item.displayReference.map { "#\($0)" }, item.by, Format.time(item.at, timeZone: workspace.timeZone)]))

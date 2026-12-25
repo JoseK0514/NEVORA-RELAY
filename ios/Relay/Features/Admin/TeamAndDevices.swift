@@ -133,10 +133,12 @@ struct TeamScreen: View {
 
     private func memberRow(_ member: Team.Member, _ team: Team) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(member.displayName).font(.headline).foregroundStyle(.primary)
-                if member.isYou { Text("You").font(.caption).foregroundStyle(.secondary) }
-                Spacer()
+            NameAndMore {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(member.displayName).font(.headline).foregroundStyle(.primary)
+                    if member.isYou { Text("You").font(.caption).foregroundStyle(.secondary) }
+                }
+            } more: {
                 StatusBadge(text: Format.role(member.role), tone: .neutral, symbol: "person.fill")
             }
             Text(member.email).font(.subheadline).foregroundStyle(.secondary)

@@ -135,9 +135,9 @@ struct IngredientRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline) {
+            NameAndMore {
                 Text(ingredient.name).font(.headline)
-                Spacer()
+            } more: {
                 // Only a level that needs attention gets a badge; a list of "In stock" says nothing.
                 if ingredient.status == "negative" || ingredient.status == "low" {
                     StockStatusBadge(status: ingredient.status)
@@ -259,7 +259,7 @@ struct IngredientDetailScreen: View {
                 if mode == .summary {
                     Section {
                         StockFigures(onHand: ingredient.onHand, reserved: ingredient.reserved, available: ingredient.available, unit: ingredient.baseUnit)
-                        HStack {
+                        SideBySide(spacing: 8) {
                             StockStatusBadge(status: ingredient.status)
                             if ingredient.quarantined { StatusBadge(text: String(localized: "Needs recovery review"), tone: .critical) }
                         }
@@ -273,11 +273,16 @@ struct IngredientDetailScreen: View {
                                 .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                         }
                         if let used = ingredient.usedToday, let wasted = ingredient.wastedToday {
-                            Text("Used today \(Quantity.display(used, unit: ingredient.baseUnit)) · Wasted today \(Quantity.display(wasted, unit: ingredient.baseUnit))")
-                                .font(.subheadline)
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
-                                .accessibilityIdentifier("stock-today")
+                            // Two facts, not one sentence: no dot is left hanging when they take two lines.
+                            SideBySide(spacing: 16) {
+                                Text("Used today \(Quantity.display(used, unit: ingredient.baseUnit))")
+                                Text("Wasted today \(Quantity.display(wasted, unit: ingredient.baseUnit))")
+                            }
+                            .font(.subheadline)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("stock-today")
                         }
                     } footer: {
                         if ingredient.estimated {
@@ -425,9 +430,9 @@ struct IngredientDetailScreen: View {
                     Section("Past counts") {
                         ForEach(closed) { count in
                             VStack(alignment: .leading, spacing: 4) {
-                                HStack {
+                                NameAndMore {
                                     countBadge(count)
-                                    Spacer()
+                                } more: {
                                     if let at = count.finalizedAt {
                                         Text(Format.dateTime(at, timeZone: workspace.timeZone)).font(.caption).foregroundStyle(.secondary)
                                     }
@@ -538,7 +543,7 @@ struct IngredientDetailScreen: View {
         Button(action: action) {
             VStack(spacing: 4) {
                 Image(systemName: symbol).font(.title3).accessibilityHidden(true)
-                Text(title).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                Text(title).font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity, minHeight: 52)
         }
@@ -580,9 +585,9 @@ struct IngredientDetailScreen: View {
 
     @ViewBuilder private func movementRow(_ movement: IngredientDetail.Movement, unit: String) -> some View {
         let content = VStack(alignment: .leading, spacing: 3) {
-            HStack(alignment: .firstTextBaseline) {
+            NameAndMore {
                 Text(movementTitle(movement)).font(.headline)
-                Spacer()
+            } more: {
                 Text(Quantity.signed(movement.quantity, unit: unit)).monospacedDigit().font(.headline)
             }
             Text(trace(movement)).font(.subheadline).foregroundStyle(.secondary)

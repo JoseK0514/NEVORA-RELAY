@@ -103,7 +103,7 @@ struct RecipeDetailScreen: View {
                         Section {
                             ForEach(versions.versions) { version in
                                 VStack(alignment: .leading, spacing: 4) {
-                                    HStack {
+                                    SideBySide(spacing: 8) {
                                         Text("Version \(version.versionNumber)").font(.headline)
                                         if version.current { StatusBadge(text: String(localized: "Current"), tone: .good) }
                                     }
@@ -513,9 +513,9 @@ struct MenuRoutingScreen: View {
                                 editing = item
                             } label: {
                                 VStack(alignment: .leading, spacing: 4) {
-                                    HStack {
+                                    NameAndMore {
                                         Text(item.variationName.map { "\(item.name) (\($0))" } ?? item.name).font(.headline).foregroundStyle(.primary)
-                                        Spacer()
+                                    } more: {
                                         if item.ready {
                                             // "Ready" means food at the pass everywhere else in Relay.
                                             StatusBadge(text: String(localized: "Set up"), tone: .good)
