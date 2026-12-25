@@ -1,0 +1,111 @@
+// The shapes the server sends. They mirror ios/Relay/Core/Models.swift and the recorded
+// responses in contracts/fixtures, which the tests in this folder decode.
+
+export interface Meta {
+  apiVersion: number;
+  environment: { name: string; label: string; synthetic: boolean };
+  provider: { name: string; label: string; real: boolean };
+}
+
+export interface DeviceContext {
+  device: { id: string; label: string; mode: string; locationId: string; stationIds: string[]; status: string };
+  businessName: string;
+  locationName: string;
+  stations: { id: string; label: string }[];
+  staff: { membershipId: string; displayName: string; role: string }[];
+  canUnpair: { membershipId: string; displayName: string; role: string }[];
+}
+
+export interface SessionLocation {
+  id: string;
+  name: string;
+  timezone: string;
+  permissions: string[];
+  stationIds: string[];
+}
+
+export interface SessionOverview {
+  user: { id: string; displayName: string };
+  sessionKind: string;
+  device: { id: string; label: string; mode: string; locationId: string; stationIds: string[] } | null;
+  businesses: { id: string; name: string; role: string; locations: SessionLocation[] }[];
+  environment: { name: string; label: string; synthetic: boolean };
+  idleLockSeconds: number;
+}
+
+export interface Modifier {
+  name: string;
+  quantity: string;
+}
+
+export interface Task {
+  id: string;
+  stationId: string;
+  stationLabel: string;
+  state: string;
+  mine: boolean;
+}
+
+export interface Portion {
+  attemptId: string;
+  orderLineId: string;
+  portionNo: number;
+  version: number;
+  state: string;
+  quantity: string;
+  itemName: string;
+  variationName: string | null;
+  modifiers: Modifier[];
+  note: string | null;
+  isRemake: boolean;
+  remakeReason: string | null;
+  hasOpenChange: boolean;
+  tasks: Task[];
+}
+
+export interface Change {
+  id: string;
+  kind: string;
+  summary: string;
+  itemName?: string | null;
+  newModifiers?: Modifier[] | null;
+  newNote?: string | null;
+  attemptId: string | null;
+  orderLineId: string | null;
+  allowedDecisions: string[];
+}
+
+export interface Run {
+  id: string;
+  generation: number;
+  kind: string;
+  state: string;
+  version: number;
+  reason: string | null;
+}
+
+export interface BoardOrder {
+  id: string;
+  displayReference: string;
+  serviceType: string;
+  tableRef: string | null;
+  pickupRef: string | null;
+  version: number;
+  firstReleasedAt: string | null;
+  run: Run | null;
+  readiness: string;
+  recoveryRequired?: boolean | null;
+  changes: Change[];
+  portions: Portion[];
+  heldLines: { orderLineId: string; name: string; heldQuantity: string; hold: string; scheduledFor: string | null }[];
+  blockedLines: { orderLineId: string; name: string; reason: string; quantity: string }[];
+  handoffs: { generation: number; kind: string; committedAt: string; by: string | null }[];
+}
+
+export interface Board {
+  cursor: string;
+  serverTime: string;
+  wholeKitchen: boolean;
+  stations: { id: string; label: string }[];
+  orders: BoardOrder[];
+}

@@ -1,0 +1,297 @@
+import { useState } from 'react';
+import { change as changeText, displayName, disposition as dispositionName, oneLine, remakeReason } from '../format.ts';
+import { t } from '../i18n.ts';
+import { shownNote } from '../kitchen.ts';
+import { ActionRunner, type AppModel } from '../model.ts';
+import type { LiveStore } from '../live.ts';
+import type { BoardOrder, Change, Portion } from '../types.ts';
+import { ActionButton, type IconName, Sheet, useStore } from './parts.tsx';
+
+export interface SheetContext {
+  model: AppModel;
+  live: LiveStore;
+  /** The board's own runner, for the words that confirm an action after its sheet has closed. */
+  board: ActionRunner;
+  close: () => void;
+}
+
+const DISPOSITIONS = ['waste', 'comped', 'staff_meal', 'served_anyway'];
+const reasonValid = (text: string) => text.trim().length >= 3;
+
+function useRunner(): ActionRunner {
+  const [runner] = useState(() => new ActionRunner());
+  useStore(runner, runner.getVersion);
+  return runner;
+}
+
+function Refusal({ runner }: { runner: ActionRunner }) {
+  const feedback = runner.feedback;
+  if (!feedback || feedback.kind !== 'error') return null;
+  return (
+    <p className="error" role="alert" data-testid="sheet-error">
+      <strong>{feedback.title}</strong> {feedback.message}
+    </p>
+  );
+}
+
+function ReasonField({ value, onChange, suggestions }: { value: string; onChange: (next: string) => void; suggestions: string[] }) {
+  return (
+    <div className="reason">
+      <label className="field">
+        <span>{t('Reason')}</span>
+        <input value={value} onChange={(event) => onChange(event.target.value)} maxLength={200} aria-describedby="reason-help" data-testid="reason" />
+      </label>
+      <div className="chips">
+        {suggestions.map((suggestion) => (
+          <button type="button" key={suggestion} className="chip" aria-pressed={value === suggestion} onClick={() => onChange(suggestion)}>
+            {suggestion}
+          </button>
+        ))}
+      </div>
+      <p id="reason-help" className="quiet small">
+        {t('At least three characters. The reason is kept in the history.')}
+      </p>
+    </div>
+  );
+}
+
+function DispositionPicker({ value, onChange }: { value: string; onChange: (next: string) => void }) {
+  return (
+    <fieldset className="choices" data-testid="disposition-picker">
+      <legend>{t('What happened to the food already made?')}</legend>
+      {DISPOSITIONS.map((choice) => (
+        <label key={choice} className="choice">
+          <input type="radio" name="disposition" value={choice} checked={value === choice} onChange={() => onChange(choice)} />
+          <span>{dispositionName(choice)}</span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+function FormActions({ confirm, disabled, pending, onConfirm, onCancel }: { confirm: string; disabled: boolean; pending: boolean; onConfirm: () => void; onCancel: () => void }) {
+  return (
+    <div className="sheet-actions">
+      <ActionButton title={t('Cancel')} kind="plain" disabled={pending} onClick={onCancel} />
+      <ActionButton title={confirm} pending={pending} disabled={disabled} testId="sheet-confirm" onClick={onConfirm} />
+    </div>
+  );
+}
+
+export function decisionTitle(decision: string): string {
+  switch (decision) {
+    case 'retain':
+      return t('Keep as made');
+    case 'cancel':
+      return t('Stop this item');
+    case 'replace':
+      return t('Remake with change');
+    case 'dismiss':
+      return t('Acknowledge');
+    default:
+      return decision;
+  }
+}
+
+function decisionReasons(decision: string): string[] {
+  switch (decision) {
+    case 'retain':
+      return [t('Guest is happy to keep it'), t('Already plated')];
+    case 'cancel':
+      return [t('Guest cancelled it'), t('Out of stock'), t('Entered by mistake')];
+    case 'replace':
+      return [t('Guest changed the order'), t('Allergy'), t('Entered by mistake')];
+    default:
+      return [t('Seen, nothing to change')];
+  }
+}
+
+/** Resolves a change that arrived after cooking started. The server applies the decision. */
+export function DecisionSheet({ order, change, decision, ctx }: { order: BoardOrder; change: Change; decision: string; ctx: SheetContext }) {
+  const runner = useRunner();
+  const [reason, setReason] = useState('');
+  const [disposition, setDisposition] = useState('waste');
+  const needsDisposition = decision === 'cancel' || decision === 'replace';
+
+  async function submit() {
+    const payload: Record<string, unknown> = { changeId: change.id, decision, reason: reason.trim(), expectedOrderVersion: order.version };
+    if (needsDisposition) payload.disposition = disposition;
+    const ok = await runner.run('decision', () => ctx.model.command('kitchen.resolveChange', payload));
+    await ctx.live.refresh();
+    if (ok) ctx.close();
+  }
+
+  return (
+    <Sheet title={decisionTitle(decision)} onClose={ctx.close} testId="decision-sheet">
+      <h3>{t('Change on ticket %@', order.displayReference)}</h3>
+      <p>{changeText(change)}</p>
+      {needsDisposition ? <DispositionPicker value={disposition} onChange={setDisposition} /> : null}
+      <ReasonField value={reason} onChange={setReason} suggestions={decisionReasons(decision)} />
+      <p className="quiet small">{t('The reason is kept with the order history.')}</p>
+      <Refusal runner={runner} />
+      <FormActions confirm={t('Confirm')} disabled={!reasonValid(reason)} pending={runner.isPending('decision')} onConfirm={() => void submit()} onCancel={ctx.close} />
+    </Sheet>
+  );
+}
+
+interface Choice {
+  id: string;
+  /** What is kept with the order history. Always the same words, whatever language is shown. */
+  stored: string;
+  icon: IconName;
+}
+
+/**
+ * One tap says what went wrong with a portion and sends its remake. The spoiled portion is
+ * recorded as waste and stays used; the new one uses stock when it is started. A cook sees the
+ * two mistakes a cook can report. The pass also has a guest's change, and a way to the full form.
+ */
+export function MistakeSheet({ order, portion, atPass, other, ctx }: { order: BoardOrder; portion: Portion; atPass: boolean; other: () => void; ctx: SheetContext }) {
+  const runner = useRunner();
+  const choices: Choice[] = [
+    { id: 'dropped', stored: 'Dropped', icon: 'dropped' },
+    { id: 'made_wrong', stored: 'Made wrong', icon: 'wrong' },
+  ];
+  if (atPass) choices.push({ id: 'guest_change', stored: 'Guest change', icon: 'pencil' });
+  const busy = runner.pending.size > 0;
+
+  async function send(choice: Choice) {
+    // The versions sent are the ones the board holds now, not the ones this sheet opened with.
+    const now = ctx.live.getState().board?.orders.find((o) => o.id === order.id);
+    const current = now?.portions.find((p) => p.attemptId === portion.attemptId);
+    if (!now?.run || !current) {
+      // The portion left the board while this was open: there is nothing to remake any more.
+      await ctx.live.refresh();
+      ctx.close();
+      return;
+    }
+    const payload: Record<string, unknown> = { attemptId: current.attemptId, expectedOrderVersion: now.version, expectedRunVersion: now.run.version, expectedAttemptVersion: current.version };
+    if (atPass) {
+      payload.reason = choice.stored;
+      payload.disposition = 'waste';
+    } else {
+      payload.kind = choice.id;
+    }
+    const ok = await runner.run(choice.id, () => ctx.model.command(atPass ? 'kitchen.remake' : 'kitchen.reportMistake', payload));
+    await ctx.live.refresh();
+    if (ok) {
+      ctx.board.confirm(t('Remake sent for ticket %@', order.displayReference));
+      ctx.close();
+    }
+  }
+
+  return (
+    <Sheet title={t('Ticket %@', order.displayReference)} onClose={ctx.close} testId="mistake-sheet">
+      <h3>{t('What happened to 1 %@?', displayName(portion))}</h3>
+      {portion.modifiers.length > 0 || shownNote(portion) ? <p className="quiet">{oneLine(portion)}</p> : null}
+      <div className="stack">
+        {choices.map((choice) => (
+          <ActionButton key={choice.id} title={remakeReason(choice.stored)} icon={choice.icon} kind="plain" pending={runner.isPending(choice.id)} disabled={busy} testId={`mistake-choice-${choice.id}`} onClick={() => void send(choice)} />
+        ))}
+        {atPass ? <ActionButton title={t('Something else…')} icon="dots" kind="plain" disabled={busy} hint={t('Type a reason or choose what happened to the food')} testId="mistake-choice-other" onClick={other} /> : null}
+      </div>
+      <p className="quiet small">{t('The first one is recorded as waste. A new one goes to the kitchen and uses stock when it is started.')}</p>
+      <Refusal runner={runner} />
+      <div className="sheet-actions">
+        <ActionButton title={t('Cancel')} kind="plain" disabled={busy} onClick={ctx.close} />
+      </div>
+    </Sheet>
+  );
+}
+
+/** The full remake form, for a reason or an outcome the one-tap choices do not cover. */
+export function RemakeSheet({ order, portion, ctx }: { order: BoardOrder; portion: Portion; ctx: SheetContext }) {
+  const runner = useRunner();
+  const [reason, setReason] = useState('');
+  const [disposition, setDisposition] = useState('waste');
+
+  async function submit() {
+    const now = ctx.live.getState().board?.orders.find((o) => o.id === order.id);
+    const current = now?.portions.find((p) => p.attemptId === portion.attemptId);
+    if (!now?.run || !current) {
+      await ctx.live.refresh();
+      ctx.close();
+      return;
+    }
+    const ok = await runner.run('remake', () =>
+      ctx.model.command('kitchen.remake', {
+        attemptId: current.attemptId,
+        reason: reason.trim(),
+        disposition,
+        expectedOrderVersion: now.version,
+        expectedRunVersion: now.run?.version,
+        expectedAttemptVersion: current.version,
+      }),
+    );
+    await ctx.live.refresh();
+    if (ok) {
+      ctx.board.confirm(t('Remake sent for ticket %@', order.displayReference));
+      ctx.close();
+    }
+  }
+
+  return (
+    <Sheet title={t('Remake')} onClose={ctx.close} testId="remake-sheet">
+      <h3>{t('Ticket %@', order.displayReference)}</h3>
+      <p>{oneLine(portion)}</p>
+      <DispositionPicker value={disposition} onChange={setDisposition} />
+      <ReasonField value={reason} onChange={setReason} suggestions={[t('Dropped'), t('Overcooked'), t('Undercooked'), t('Made wrong'), t('Sent back by guest')]} />
+      <p className="quiet small">{t('A new portion is queued and uses stock again when it is started.')}</p>
+      <Refusal runner={runner} />
+      <FormActions confirm={t('Remake')} disabled={!reasonValid(reason)} pending={runner.isPending('remake')} onConfirm={() => void submit()} onCancel={ctx.close} />
+    </Sheet>
+  );
+}
+
+/** Opens a new run for an order that was already handed off. The first handoff stays in the history. */
+export function ReplacementSheet({ order, ctx }: { order: BoardOrder; ctx: SheetContext }) {
+  const runner = useRunner();
+  const [reason, setReason] = useState('');
+  const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const lines: { id: string; name: string; max: number }[] = [];
+  for (const portion of order.portions) {
+    const line = lines.find((l) => l.id === portion.orderLineId);
+    if (line) line.max += 1;
+    else lines.push({ id: portion.orderLineId, name: portion.itemName, max: 1 });
+  }
+  const total = Object.values(quantities).reduce((sum, n) => sum + n, 0);
+  const set = (id: string, value: number) => setQuantities((q) => ({ ...q, [id]: value }));
+
+  async function submit() {
+    const items = Object.entries(quantities)
+      .filter(([, n]) => n > 0)
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([orderLineId, n]) => ({ orderLineId, quantity: String(n) }));
+    const ok = await runner.run('replacement', () => ctx.model.command('kitchen.openReplacementRun', { orderId: order.id, items, reason: reason.trim(), expectedOrderVersion: order.version }));
+    await ctx.live.refresh();
+    if (ok) ctx.close();
+  }
+
+  return (
+    <Sheet title={t('Open replacement')} onClose={ctx.close} testId="replacement-sheet">
+      <h3>{t('What needs to be made again for ticket %@?', order.displayReference)}</h3>
+      <ul className="steppers">
+        {lines.map((line) => {
+          const value = quantities[line.id] ?? 0;
+          return (
+            <li key={line.id} data-testid={`replacement-qty-${line.name}`}>
+              <span aria-live="polite">{t('%lld × %@', value, line.name)}</span>
+              <span className="stepper">
+                <button type="button" className="key key-quiet" aria-label={`${t('Fewer')}: ${line.name}`} disabled={value <= 0} onClick={() => set(line.id, value - 1)}>
+                  −
+                </button>
+                <button type="button" className="key key-quiet" aria-label={`${t('More')}: ${line.name}`} disabled={value >= line.max} onClick={() => set(line.id, value + 1)}>
+                  +
+                </button>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      <ReasonField value={reason} onChange={setReason} suggestions={[t('Dropped by guest'), t('Sent back by guest'), t('Wrong item served'), t('Missing from the order')]} />
+      <p className="quiet small">{t('The kitchen makes these again for the same sale, and they use stock again when started. The first handoff stays in the order history.')}</p>
+      <Refusal runner={runner} />
+      <FormActions confirm={t('Send to kitchen')} disabled={total === 0 || !reasonValid(reason)} pending={runner.isPending('replacement')} onConfirm={() => void submit()} onCancel={ctx.close} />
+    </Sheet>
+  );
+}

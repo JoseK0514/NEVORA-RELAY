@@ -140,8 +140,9 @@ step.
       José then approved phases 0 and 1 of its plan, and later phases 2 and 3 ("Approve
       phases 2 and 3"). Phase 4 (a real POS) is not approved and needs its own approval.
       Order of work, set by José: phases 0 to 3 in the iOS app first ("lets get them done in
-      iOS first, once done let me know"); tell him when they are done; the web version comes
-      after that, on his word.
+      iOS first, once done let me know"); tell him when they are done. He then agreed to
+      build the web kitchen and pass screens during the waits for simulator runs ("Start web
+      kitchen"), with iOS results always handled first.
 - [ ] Phase 0: the simulator suite fully passing, Acceptance A to its final state.
       Run 51695309418 (commit 9e9ff0a, the code before phase 1): build and unit tests passed;
       the UI job failed. Passed: reconnect (iPad), owner tour (iPad and iPhone). Failed:
@@ -167,9 +168,10 @@ step.
       the machine's load to come down before the first test, reruns the warm-up, reruns a
       stage when the runner could not read the app, and the summary records how many runs
       each stage took; the audit report says where an unnamed finding is.
-- [ ] Phase 1, "a kitchen a cook reads in one look". Written and checked as far as Linux
-      allows (server tests, shared Swift logic, translations); **the SwiftUI screens are not
-      yet compiled or run on a simulator**.
+- [ ] Phase 1, "a kitchen a cook reads in one look". Compiled for the first time in run
+      51708166107 (commit ef797cd): the build passed, all 41 unit tests passed, and the
+      compiler's own list of kitchen strings is fully covered by the Spanish table. **The
+      simulator run of these screens has not finished yet.**
       - Station ticket: one row for each different thing to make, with its count and one
         button. The button acts on every portion in the row, each still sent as its own
         action in order. Tapping the row opens it to act on one portion. Removed from the
@@ -199,10 +201,23 @@ step.
       - New simulator test `KitchenSpanishTests` (stage "kitchen-spanish-iphone"): the
         station in Spanish, a dropped burger reported from the cook's device, beef on hand
         checked after each step.
-- [ ] Web version: José wants one (a second front end in the browser on the same server, so
-      Android tablets and phones, iPads and laptops can use RELAY), but only after phases 0
-      to 3 are done in iOS and he has been told. Not started; no plan written. Hosting is
-      still a separate approval.
+- [ ] Web version, `web/` (see `web/README.md`). Approved so far: the kitchen and pass
+      screens only, built while simulator runs are in progress. Not approved or started:
+      owner and manager screens, hosting, deployment, hardened browser sign-in.
+      - Done and checked in this container: pairing, PIN unlock, station ticket, pass
+        ticket, mistakes and remakes, hand off, live updates, catching up after an outage,
+        English and Spanish from the same table as iOS, light and dark.
+      - Checks: type check; 32 unit tests (`npm test`); one end-to-end run in Chromium against
+        the real server and PostgreSQL (`npm run e2e`), 37 checks, including the stock numbers
+        of Acceptance A's core (two burgers, one dropped and remade: beef 5.000 → 4.700 →
+        4.550, three portions, never four) and, on every screen, button sizes of at least 44
+        by 44 and WCAG AA text contrast measured from the rendered page.
+      - Design: José found the first version's icons and components sloppy. Redone to the
+        iPad app's standard: one solid icon family (Phosphor, MIT), layered shadows, tinted
+        quiet buttons, count tiles, PIN dots, frosted bars. José's instruction for web work:
+        use the design critique skill, and do not use the stop-slop skill.
+      - Not done: Safari and Firefox are untested; no test on a real tablet; no CI run yet
+        (`.github/workflows/web.yml` is written and has not run); Rams did not check this code.
 - [ ] Set the app up in the simulators on José's Mac once phase 1 passes (he agreed). The
       Mac has Xcode 27.2, Node 24 and both simulators; its `Relay-cb2b8bd` folder is not a
       Git checkout, so this means a fresh clone in a new folder, after showing him the

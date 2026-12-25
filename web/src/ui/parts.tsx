@@ -1,0 +1,197 @@
+import { type ReactNode, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  ArrowBendDownRight,
+  ArrowCounterClockwise,
+  ArrowLineDown,
+  ArrowsClockwise,
+  Backspace,
+  CaretRight,
+  ChatText,
+  Check,
+  CheckCircle,
+  CircleDashed,
+  Clock,
+  DotsThreeCircle,
+  Fire,
+  Hourglass,
+  type IconWeight,
+  Info,
+  Lock,
+  LockOpen,
+  PauseCircle,
+  PencilSimple,
+  type Icon as PhosphorIcon,
+  Prohibit,
+  TrayArrowUp,
+  Warning,
+  WarningCircle,
+  X,
+  XCircle,
+} from '@phosphor-icons/react';
+import { elapsed } from '../format.ts';
+import { t } from '../i18n.ts';
+
+export type Tone = 'neutral' | 'info' | 'good' | 'warning' | 'critical';
+
+// One icon family for every screen (Phosphor, MIT). Solid shapes on buttons and badges, as the
+// iPad app's symbols are; heavy strokes for the small marks that sit inside a line of text.
+const ICONS = {
+  check: [Check, 'bold'],
+  chevron: [CaretRight, 'bold'],
+  lock: [Lock, 'fill'],
+  unlock: [LockOpen, 'fill'],
+  dropped: [ArrowLineDown, 'bold'],
+  wrong: [XCircle, 'fill'],
+  clock: [Clock, 'bold'],
+  alert: [Warning, 'fill'],
+  alertCircle: [WarningCircle, 'fill'],
+  undo: [ArrowCounterClockwise, 'bold'],
+  pause: [PauseCircle, 'fill'],
+  pencil: [PencilSimple, 'fill'],
+  flame: [Fire, 'fill'],
+  handoff: [TrayArrowUp, 'fill'],
+  hourglass: [Hourglass, 'fill'],
+  info: [Info, 'fill'],
+  stop: [Prohibit, 'bold'],
+  note: [ChatText, 'fill'],
+  modifier: [ArrowBendDownRight, 'bold'],
+  done: [CheckCircle, 'fill'],
+  again: [ArrowsClockwise, 'bold'],
+  circle: [CircleDashed, 'bold'],
+  close: [X, 'bold'],
+  erase: [Backspace, 'fill'],
+  dots: [DotsThreeCircle, 'fill'],
+} as const satisfies Record<string, readonly [PhosphorIcon, IconWeight]>;
+
+export type IconName = keyof typeof ICONS;
+
+/** Decorative: every icon sits next to the words that say the same thing. */
+export function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
+  const [Shape, weight] = ICONS[name];
+  return <Shape className="icon" size={size} weight={weight} aria-hidden="true" focusable="false" />;
+}
+
+const TONE_ICON: Record<Tone, IconName> = { neutral: 'circle', info: 'info', good: 'done', warning: 'alert', critical: 'stop' };
+
+/** A status in words, with a symbol and a colour: nothing depends on colour alone. */
+export function Badge({ text, tone, icon, testId }: { text: string; tone: Tone; icon?: IconName; testId?: string }) {
+  return (
+    <span className={`badge tone-${tone}`} data-testid={testId}>
+      <Icon name={icon ?? TONE_ICON[tone]} size={16} />
+      {text}
+    </span>
+  );
+}
+
+interface ActionButtonProps {
+  title: string;
+  icon?: IconName;
+  kind?: 'action' | 'ready' | 'plain' | 'danger';
+  pending?: boolean;
+  disabled?: boolean;
+  label?: string;
+  hint?: string;
+  testId?: string;
+  small?: boolean;
+  onClick: () => void;
+}
+
+/** A main action. While it is being sent it says so and cannot be pressed twice. */
+export function ActionButton({ title, icon, kind = 'action', pending = false, disabled = false, label, hint, testId, small = false, onClick }: ActionButtonProps) {
+  return (
+    <button
+      type="button"
+      className={`button button-${kind}${small ? ' button-small' : ''}`}
+      disabled={disabled || pending}
+      aria-busy={pending || undefined}
+      aria-label={pending ? `${label ?? title}, ${t('Sending…')}` : label}
+      title={hint}
+      data-testid={testId}
+      onClick={onClick}
+    >
+      {pending ? <span className="spinner" aria-hidden="true" /> : icon ? <Icon name={icon} /> : null}
+      <span>{title}</span>
+    </button>
+  );
+}
+
+export function useStore<T>(store: { subscribe: (listener: () => void) => () => void }, read: () => T): T {
+  return useSyncExternalStore(store.subscribe, read);
+}
+
+function useNow(everyMs: number): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), everyMs);
+    return () => clearInterval(timer);
+  }, [everyMs]);
+  return now;
+}
+
+/** How long a ticket has waited. It stands out after 10 minutes, and again after 20. */
+export function Elapsed({ since }: { since: string }) {
+  const now = useNow(15_000);
+  const { text, minutes } = elapsed(since, now);
+  const tone: Tone = minutes >= 20 ? 'critical' : minutes >= 10 ? 'warning' : 'neutral';
+  let spoken = t('Waiting %@', text);
+  if (tone === 'critical') spoken += `, ${t('a long wait')}`;
+  if (tone === 'warning') spoken += `, ${t('getting long')}`;
+  return (
+    <span className={`elapsed tone-${tone}`} role="img" aria-label={spoken}>
+      <Icon name={tone === 'critical' ? 'alertCircle' : 'clock'} size={16} />
+      <span aria-hidden="true">{text}</span>
+    </span>
+  );
+}
+
+export function Banner({ text, tone, action, onAction, testId }: { text: string; tone: Tone; action?: string; onAction?: () => void; testId?: string }) {
+  return (
+    <div className={`banner tone-${tone}`} role="status" data-testid={testId}>
+      <Icon name={tone === 'critical' ? 'stop' : 'alert'} />
+      <span>{text}</span>
+      {action && onAction ? (
+        <button type="button" className="button button-plain button-small" onClick={onAction}>
+          {action}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * A sheet over the board. It closes by its Cancel button, by Escape, or by finishing; a stray tap
+ * outside never throws away what was typed.
+ */
+export function Sheet({ title, onClose, children, testId, alert = false }: { title: string; onClose: () => void; children: ReactNode; testId?: string; alert?: boolean }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  useEffect(() => {
+    const dialog = ref.current;
+    if (dialog && !dialog.open) dialog.showModal();
+    return () => dialog?.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      className="sheet"
+      role={alert ? 'alertdialog' : undefined}
+      aria-labelledby={titleId}
+      data-testid={testId}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+    >
+      <h2 id={titleId}>{title}</h2>
+      {children}
+    </dialog>
+  );
+}
+
+export function EnvironmentBadge({ label }: { label: string }) {
+  return (
+    <span className="environment" role="img" aria-label={t('Environment: %@', label)} data-testid="environment">
+      {label}
+    </span>
+  );
+}

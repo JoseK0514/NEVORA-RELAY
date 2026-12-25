@@ -1,0 +1,158 @@
+// How the kitchen screens put a ticket's portions together. The same rules as
+// ios/Relay/Core/KitchenWork.swift, and tested against the same recorded boards. Nothing here
+// changes what the server holds or what is sent to it: every portion is still its own action.
+import type { BoardOrder, Portion, Task } from './types.ts';
+
+const UNIT = '\u001f';
+const GROUP = '\u001c';
+
+/** Two portions with the same key are the same food, made the same way. */
+export function preparationKey(portion: Portion): string {
+  const parts = [portion.itemName, portion.variationName ?? '', portion.quantity];
+  for (const m of portion.modifiers) parts.push(`${m.name}\u001e${m.quantity}`);
+  parts.push(`\u001d${(portion.note ?? '').trim()}`);
+  return parts.join(UNIT);
+}
+
+/** The note, when there is one worth showing. */
+export function shownNote(portion: Portion): string | null {
+  const text = (portion.note ?? '').trim();
+  return text === '' ? null : text;
+}
+
+const flags = (portion: Portion) => [portion.isRemake ? `remake:${portion.remakeReason ?? ''}` : '', portion.hasOpenChange ? 'changed' : ''];
+
+export const pendingStates = new Set(['queued', 'preparing']);
+
+export interface Entry {
+  portion: Portion;
+  task: Task;
+}
+
+/** One row on a station ticket: identical portions whose work at this station is at the same step. */
+export interface StationGroup {
+  id: string;
+  state: string;
+  stationId: string;
+  stationLabel: string;
+  entries: Entry[];
+  portion: Portion;
+  count: number;
+}
+
+/** The reader's rows for a ticket, in ticket order. */
+export function stationGroups(order: BoardOrder): StationGroup[] {
+  const byKey = new Map<string, Entry[]>();
+  for (const portion of order.portions) {
+    for (const task of portion.tasks) {
+      if (!task.mine) continue;
+      const key = [preparationKey(portion), task.stationId, task.state, ...flags(portion)].join(GROUP);
+      const entries = byKey.get(key);
+      if (entries) entries.push({ portion, task });
+      else byKey.set(key, [{ portion, task }]);
+    }
+  }
+  const groups: StationGroup[] = [];
+  for (const [id, entries] of byKey) {
+    const first = entries[0];
+    if (!first) continue;
+    groups.push({ id, state: first.task.state, stationId: first.task.stationId, stationLabel: first.task.stationLabel, entries, portion: first.portion, count: entries.length });
+  }
+  return groups;
+}
+
+/** True when the reader works more than one station on this ticket, so rows name their station. */
+export function spansStations(groups: StationGroup[]): boolean {
+  return new Set(groups.map((g) => g.stationId)).size > 1;
+}
+
+const isPendingForReader = (portion: Portion) => portion.tasks.some((t) => t.mine && pendingStates.has(t.state));
+
+export interface Total {
+  key: string;
+  portion: Portion;
+  count: number;
+}
+
+/**
+ * What is not finished yet at the reader's stations, over every open ticket. A portion counts
+ * once, however many of the reader's stations it passes through. Oldest ticket's items first.
+ */
+export function totals(orders: BoardOrder[]): Total[] {
+  const found = new Map<string, Total>();
+  for (const order of orders) {
+    if (order.readiness === 'handed_off') continue;
+    for (const portion of order.portions) {
+      if (!isPendingForReader(portion)) continue;
+      const key = preparationKey(portion);
+      const total = found.get(key);
+      if (total) total.count += 1;
+      else found.set(key, { key, portion, count: 1 });
+    }
+  }
+  return [...found.values()];
+}
+
+/** Whether a ticket holds any of the unfinished work a total counts. */
+export function contributes(order: BoardOrder, key: string): boolean {
+  return order.readiness !== 'handed_off' && order.portions.some((p) => preparationKey(p) === key && isPendingForReader(p));
+}
+
+export interface Missing {
+  stationId: string;
+  stationLabel: string;
+  items: { portion: Portion; count: number }[];
+}
+
+/** Every station that has not finished its part of the order, and what it still has to finish. */
+export function missing(order: BoardOrder, nameOf: (portion: Portion) => string): Missing[] {
+  const stations = new Map<string, { label: string; items: Map<string, { portion: Portion; count: number }> }>();
+  for (const portion of order.portions) {
+    for (const task of portion.tasks) {
+      if (!pendingStates.has(task.state)) continue;
+      let station = stations.get(task.stationId);
+      if (!station) {
+        station = { label: task.stationLabel, items: new Map() };
+        stations.set(task.stationId, station);
+      }
+      const name = nameOf(portion);
+      const item = station.items.get(name);
+      if (item) item.count += 1;
+      else station.items.set(name, { portion, count: 1 });
+    }
+  }
+  return [...stations.entries()]
+    .map(([stationId, s]) => ({ stationId, stationLabel: s.label, items: [...s.items.values()] }))
+    .sort((a, b) => a.stationLabel.localeCompare(b.stationLabel, undefined, { numeric: true, sensitivity: 'base' }));
+}
+
+/** One row on a pass ticket: every portion of the same preparation, whatever step each is at. */
+export interface PassGroup {
+  id: string;
+  portions: Portion[];
+  portion: Portion;
+  count: number;
+}
+
+export function passGroups(order: BoardOrder): PassGroup[] {
+  const byKey = new Map<string, Portion[]>();
+  for (const portion of order.portions) {
+    const key = [preparationKey(portion), ...flags(portion)].join(GROUP);
+    const list = byKey.get(key);
+    if (list) list.push(portion);
+    else byKey.set(key, [portion]);
+  }
+  const groups: PassGroup[] = [];
+  for (const [id, portions] of byKey) {
+    const first = portions[0];
+    if (first) groups.push({ id, portions, portion: first, count: portions.length });
+  }
+  return groups;
+}
+
+/** Live work only; handed-off tickets are listed separately at the pass. */
+export function visibleOrders(orders: BoardOrder[], mode: 'station' | 'expediter'): BoardOrder[] {
+  const open = orders.filter((o) => o.readiness !== 'handed_off');
+  if (mode === 'expediter') return [...open.filter((o) => o.readiness === 'ready'), ...open.filter((o) => o.readiness !== 'ready')];
+  return open.filter((o) => o.portions.some((p) => p.tasks.some((t) => t.mine)));
+}

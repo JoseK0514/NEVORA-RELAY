@@ -1,0 +1,38 @@
+name: Web
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [development]
+    paths:
+      - "web/**"
+      - "scripts/lib/spanish.mjs"
+      - "scripts/lib/spanish.d.mts"
+      - "contracts/fixtures/**"
+      - ".github/workflows/web.yml"
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Type check, unit tests and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.x"
+      - name: Install
+        run: cd web && npm ci
+      - name: Type check
+        run: cd web && npm run typecheck
+      - name: Unit tests
+        run: cd web && npm test
+      - name: Build
+        run: cd web && npm run build
