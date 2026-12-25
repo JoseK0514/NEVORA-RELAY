@@ -6,12 +6,12 @@ import { OrderDetailScreen, OrdersScreen, PortionScreen } from './orders.tsx';
 import { DevicesScreen, TeamScreen } from './people.tsx';
 import { PosScreen } from './pos.tsx';
 import { AuditScreen, ExportScreen, ProblemsScreen, RecoveryScreen } from './records.tsx';
-import { LocationScreen, PinScreen, RestaurantScreen, SetupScreen } from './setup.tsx';
+import { LocationScreen, PasswordScreen, PinScreen, RestaurantScreen, SetupScreen } from './setup.tsx';
 import { SimulatedPosScreen } from './simpos.tsx';
 import { type TodayList, TodayListScreen, TodayScreen } from './today.tsx';
 import './day.css';
 
-const lists: TodayList[] = ['completed', 'times', 'late', 'remakes', 'low', 'waste'];
+const lists: TodayList[] = ['old', 'completed', 'times', 'late', 'remakes', 'low', 'waste'];
 
 /** The owner's day, the live kitchen, and what is set up once: people, devices, POS and records. */
 export const dayRoutes: OwnerRoute[] = [
@@ -28,6 +28,7 @@ export const dayRoutes: OwnerRoute[] = [
   { path: '/setup/team', render: () => <TeamScreen /> },
   { path: '/setup/devices', render: () => <DevicesScreen /> },
   { path: '/setup/pin', render: () => <PinScreen /> },
+  { path: '/setup/password', render: () => <PasswordScreen /> },
   { path: '/setup/pos', render: () => <PosScreen /> },
   { path: '/setup/restaurant', render: () => <RestaurantScreen /> },
   { path: '/setup/problems', render: () => <ProblemsScreen /> },

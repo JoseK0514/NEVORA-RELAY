@@ -12,7 +12,7 @@ import { dayRoutes } from './day/routes.tsx';
 import { time } from './day/words.ts';
 import { DemoLabel } from './demo.tsx';
 import { Empty, NoticePlace, OwnerContext, Screen } from './kit.tsx';
-import { OwnerModel } from './model.ts';
+import { OwnerModel, placesOf } from './model.ts';
 import { lastStep, Link, match, navigate, usePath, useTab } from './router.tsx';
 import { toSetup } from './setup.ts';
 import { SignedOut } from './SignIn.tsx';
@@ -32,7 +32,7 @@ const TABS: { path: string; label: string; icon: IconName; needs: string[] | nul
 const NOT_IN_DEMO = new Set(['/setup/checklist', '/setup/test-ticket', '/setup/pos', '/setup/simulated-pos']);
 
 /** Addresses that only mean something before signing in. */
-const BEFORE = new Set(['/', '/sign-up', '/invitation']);
+const BEFORE = new Set(['/', '/sign-up', '/invitation', '/password-code']);
 
 /** Around everything, signed in or not: what confirms an action outlives the screen it was done on. */
 export default function OwnerApp() {
@@ -114,6 +114,7 @@ function Rooms({ model }: { model: OwnerModel }) {
     break;
   }
   const { demo } = state.place;
+  const several = state.session !== null && placesOf(state.session).length > 1;
   if (demo && NOT_IN_DEMO.has(path)) {
     screen = (
       <Screen title="Not in the demo" back={toSetup}>
@@ -152,6 +153,12 @@ function Rooms({ model }: { model: OwnerModel }) {
         {/* A new place starts every screen afresh: nothing of one restaurant shows under another. */}
         <main className="o-main" ref={main} key={`${state.place.location.id} ${path}`} data-step={lastStep()}>
           {demo ? <DemoLabel place="top" /> : null}
+          {/* On a phone the tabs have no room for it, and with two locations each screen says whose it is. */}
+          {!demo && several ? (
+            <p className="o-here">
+              <Icon name="place" size={16} /> {state.place.location.name === state.place.businessName ? state.place.businessName : `${state.place.businessName} · ${state.place.location.name}`}
+            </p>
+          ) : null}
           <NoticePlace.Provider value={notices}>
             {screen ?? (
               <Screen title="Not found">

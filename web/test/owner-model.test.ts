@@ -10,6 +10,7 @@ const names = { businessName: 'Harbor', locationName: 'Main', timezone: 'UTC', s
 /** A server with one restaurant, where the session can stop loading. */
 function fakeServer() {
   const made: string[] = ['loc-1'];
+  const sent: unknown[] = [];
   let sessionDown = false;
   const fetcher = (async (url: string, init?: RequestInit) => {
     const path = url.replace('/api/v1', '');
@@ -22,9 +23,15 @@ function fakeServer() {
       made.push(`loc-${made.length + 1}`);
       return Response.json({ locationId: made.at(-1) });
     }
+    if (path === '/businesses/b-loc-1/locations' && init?.method === 'POST') {
+      sent.push(JSON.parse(String(init.body)));
+      made.push(`loc-${made.length + 1}`);
+      return Response.json({ locationId: made.at(-1) });
+    }
+    if (path === '/auth/password') return Response.json({ error: { code: 'WRONG_PASSWORD', message: 'Your current password is not right.' } }, { status: 422 });
     throw new TypeError('Failed to fetch');
   }) as unknown as typeof fetch;
-  return { fetcher, made, setSessionDown: (value: boolean) => (sessionDown = value) };
+  return { fetcher, made, sent, setSessionDown: (value: boolean) => (sessionDown = value) };
 }
 
 test('when the session cannot be read after a restaurant was created, one stays put and trying again opens that restaurant', async () => {
@@ -43,6 +50,30 @@ test('when the session cannot be read after a restaurant was created, one stays 
   // The same names again are another restaurant.
   await model.createRestaurant(names);
   assert.equal(server.made.length, 3);
+  model.state.live?.stop();
+});
+
+test('a location is added to the restaurant being looked at, once, and then opened', async () => {
+  const server = fakeServer();
+  const model = new OwnerModel(new ApiClient('/api/v1', tokens, server.fetcher));
+  await model.start();
+  const place = { locationName: 'Riverside', timezone: 'UTC', serviceDayCutoff: '05:00' };
+  server.setSessionDown(true);
+  await assert.rejects(model.createLocation(place));
+  assert.equal(model.state.place?.location.id, 'loc-1', 'one stays where one was');
+  server.setSessionDown(false);
+  await model.createLocation(place);
+  assert.equal(model.state.place?.location.id, 'loc-2');
+  assert.deepEqual(server.sent, [place], 'it was made once');
+  model.state.live?.stop();
+});
+
+test('a wrong current password is said plainly and does not sign anyone out', async () => {
+  const server = fakeServer();
+  const model = new OwnerModel(new ApiClient('/api/v1', tokens, server.fetcher));
+  await model.start();
+  await assert.rejects(model.changePassword('wrong', 'long-enough-1'), { message: 'That isn’t your current password. Check it and try again.' });
+  assert.equal(model.state.phase, 'ready');
   model.state.live?.stop();
 });
 

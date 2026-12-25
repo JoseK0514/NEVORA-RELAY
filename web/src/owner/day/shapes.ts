@@ -10,7 +10,7 @@ export interface Today {
   serviceDay: string;
   targetTicketMinutes: number;
   numbers: { ordersCompleted: number; averageTicketSeconds: number | null; lateOrders: number; remakes: number; runningLow: number; wasted: number };
-  attention: { needsDecision: number; openExceptions: number; unclassifiedPortions: number; inRecovery: boolean; pos: { status: string; displayName: string } | null };
+  attention: { lateNow: number; oldTickets: number; needsDecision: number; openExceptions: number; unclassifiedPortions: number; inRecovery: boolean; pos: { status: string; displayName: string } | null };
   tickets: {
     runId: string;
     orderId: string;
@@ -21,9 +21,13 @@ export interface Today {
     replacement: boolean;
     openedAt: string;
     handedOffAt: string | null;
-    seconds: number;
-    late: boolean;
+    /** Null for a ticket a manager closed: nobody tapped it, so its time is not known. */
+    seconds: number | null;
+    late: boolean | null;
+    closedByManager: boolean;
   }[];
+  /** Still open from an earlier service day, and not among today's. */
+  oldTickets: { runId: string; orderId: string; displayReference: string; serviceType: string; tableRef: string | null; pickupRef: string | null; openedAt: string }[];
   remakes: { attemptId: string; orderId: string; displayReference: string; itemName: string | null; reason: string | null; at: string }[];
   low: { ingredientId: string; name: string; baseUnit: string; onHand: string; available: string; lowStockThreshold: string | null; status: string }[];
   waste: {
@@ -102,6 +106,13 @@ export interface OrderRun {
   seconds: number | null;
   late: boolean | null;
   attempts: Attempt[];
+  openedAt: string | null;
+  version: number;
+  /** This person may close the ticket: it is late and still open. */
+  canClose: boolean;
+  /** How a manager closed it, when it was never finished on a screen. */
+  closedOutcome: 'cooked' | 'not_cooked' | null;
+  closedBy: string | null;
 }
 
 export interface OrderDetail {
@@ -117,6 +128,7 @@ export interface OrderDetail {
     paymentState: string;
     placedAt: string;
     revisionNo: number;
+    version: number;
     recoveryRequired: boolean;
   };
   lines: { id: string; name: string; orderedQuantity: string; releasedQuantity: string; canceled: boolean; modifiers: { name: string | null }[] | null; note: string | null; blockedReason: string | null }[];
@@ -139,7 +151,8 @@ export interface DailyReview {
 export interface Member {
   membershipId: string;
   displayName: string;
-  email: string;
+  /** Null when only kitchen and pass staff may be managed. */
+  email: string | null;
   role: string;
   hasPin: boolean;
   permissions: string[] | null;
@@ -148,6 +161,10 @@ export interface Member {
   expiresAt: string | null;
   expired: boolean;
   isYou: boolean;
+  canSetPin: boolean;
+  canRemove: boolean;
+  /** Only for the owner, and only for someone who signs in with a password. */
+  canResetPassword: boolean;
 }
 
 export interface Invitation {
@@ -161,6 +178,8 @@ export interface Invitation {
 }
 
 export interface Team {
+  /** False for a manager who looks after the kitchen and pass staff only: their PINs, and removing them. */
+  canManageAll: boolean;
   members: Member[];
   invitations: Invitation[];
   /** What the signed-in person may grant for each role. The server decides. */
@@ -217,6 +236,12 @@ export interface ExceptionItem {
   summary: string;
   orderId: string | null;
   orderReference: string | null;
+  sourceType: string | null;
+  sourceId: string | null;
+  /** The dish it is about. An item with a name and no `menuItemId` is not in the menu yet. */
+  itemName: string | null;
+  menuItemId: string | null;
+  recipeId: string | null;
   status: string;
   resolution: string | null;
   resolutionNote: string | null;
