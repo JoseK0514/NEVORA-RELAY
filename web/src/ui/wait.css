@@ -150,6 +150,8 @@
     translate: -50% 0;
     transition: translate 200ms ease-out;
   }
+}
+@media (min-width: 30.01em) and (min-height: 32.01em) {
   /* A message said meanwhile takes the place of the name, never that of the notice. */
   .bar-old > .toast-region {
     inset-block: 1px 1.12rem;
@@ -173,10 +175,16 @@
     inset: auto 12px 3px;
     min-height: calc(1.47rem + 10px);
     font-size: min(0.82rem, 5.2vw);
+    display: block;
+    align-content: center;
     line-height: 1.2;
     text-align: center;
     text-wrap: balance;
     white-space: normal;
+  }
+  .bar-notice > .icon {
+    display: inline;
+    vertical-align: -0.16em;
   }
   .bar-old .environment {
     visibility: hidden;

@@ -69,6 +69,8 @@ const CONTROLS = 'main :is(button:not(.o-row), input, select, textarea, .button)
 
 /** How far to rise so that no button or field is covered; it stays at `now` while that is free. */
 function clearance(pill: HTMLElement, now: number): number {
+  // In a bar it has a place of its own.
+  if (getComputedStyle(pill).position !== 'fixed') return 0;
   // Where it rests, whatever its entrance is doing and however far it has risen.
   const { offsetLeft: left, offsetTop: top, offsetWidth: width, offsetHeight: height } = pill;
   const blocks = [...document.querySelectorAll(CONTROLS)].filter((el) => !el.closest('dialog')).map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0 && r.right > left && r.left < left + width);

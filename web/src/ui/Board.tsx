@@ -164,7 +164,7 @@ export function Board({ model, live, workspace, mode, environment, lock }: Board
       <div className="board">
         <div className="board-top">
           {lock ? (
-            <TopBar live={live} timeZone={workspace.location.timezone} title={title} known={mode === 'expediter' || !waiting} environment={environment} toast={page ? null : <Toast messages={own} />}>
+            <TopBar live={live} timeZone={workspace.location.timezone} title={title} known={mode === 'expediter' || !waiting} environment={environment} toast={page ? null : <Toast messages={own} rises />}>
               <ActionButton title={t('Lock')} icon="lock" kind="plain" small pending={locking} testId="lock-device" onClick={leave} />
             </TopBar>
           ) : null}
@@ -279,7 +279,8 @@ interface StatusBarProps {
 function TopBar({ live, timeZone, title, known, environment, toast, children }: { live: LiveStore; timeZone: string; title: string; known: boolean; environment: string | null; toast: ReactNode; children: ReactNode }) {
   const { board, lastSyncedAt } = useStore(live, live.getState);
   const old = useInterrupted(live);
-  const text = !board ? t('Connecting to the kitchen…') : lastSyncedAt ? t('Reconnecting. Last updated at %@.', clock(new Date(lastSyncedAt).toISOString(), timeZone)) : t('Reconnecting…');
+  // “12:50 a. m.” brings its own full stop.
+  const text = !board ? t('Connecting to the kitchen…') : lastSyncedAt ? t('Reconnecting. Last updated at %@.', clock(new Date(lastSyncedAt).toISOString(), timeZone)).replace(/\.\.$/, '.') : t('Reconnecting…');
   return (
     <header className={`bar${old ? ' bar-old' : ''}${title.length > 48 ? ' bar-long' : ''}`}>
       {children}
