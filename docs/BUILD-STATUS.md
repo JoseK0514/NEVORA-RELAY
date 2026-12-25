@@ -171,6 +171,12 @@ step.
       - New simulator test `KitchenSpanishTests` (stage "kitchen-spanish-iphone"): the
         station in Spanish, a dropped burger reported from the cook's device, beef on hand
         checked after each step.
+- [ ] Web version, approved by José to start after phases 0 and 1 are green ("go with the
+      web version after phases 0 and 1"). A second front end in the browser on the same
+      server, so Android tablets and phones, iPads and laptops can use RELAY. Not started;
+      no plan written yet. Hosting is still a separate approval. He also agreed to have the
+      app set up in the simulators on his Mac once phase 1 passes; nothing on the Mac has
+      been changed yet.
 - [ ] `docs/test-report.md`: written; UI results to be completed after the next run.
 - Do not push while an iOS run is in progress: a push cancels it.
 
