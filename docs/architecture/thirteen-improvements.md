@@ -94,4 +94,6 @@ portion, it does both, and the portion is ready only when all of it is.
   made" in a calm colour and turns amber only when the order is late.
 - 12: Today starts with one sentence from `attention`: `lateNow`, `oldTickets`, `needsDecision` and
   the rest, or that nothing needs attention.
-- 13: iOS types the PIN on a large keypad, as the web does, and unlocks without a second button.
+- 13: iOS types the PIN on a large keypad with Unlock under it, as the web does. Unlock works from four
+  digits. It is never sent by itself: PINs have 4 to 8 digits, and sending early would count as a
+  failed try for people with a longer one.
