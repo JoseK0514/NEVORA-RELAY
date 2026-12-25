@@ -169,6 +169,9 @@ struct RecipeEditorSheet: View {
     @EnvironmentObject private var model: AppModel
     @StateObject private var runner = ActionRunner()
     let existing: RecipeList.Recipe?
+    /// Set when the recipe is being written for one menu item: publishing links the two, so the
+    /// item tracks stock from the next ticket on.
+    var menuItem: MenuCatalog.Item?
     let done: () -> Void
 
     struct ComponentDraft: Identifiable {
@@ -194,6 +197,19 @@ struct RecipeEditorSheet: View {
     /// True once the ingredient list and the POS modifiers are both here. Publishing waits for
     /// this: a version published without them would leave out rules this screen could not show.
     @State private var lookupsReady = false
+    /// The line a new ingredient is being created for, and what has been typed for it.
+    @State private var creatingFor: UUID?
+    @State private var newIngredientName = ""
+    @State private var newIngredientUnit = "kg"
+    /// The recipe this sheet has already published, kept so a retry does not publish it twice.
+    @State private var publishedRecipeId: String?
+
+    private static let units = ["kg", "g", "l", "ml", "each"]
+
+    private var sheetTitle: String {
+        if let menuItem { return menuItem.name }
+        return existing == nil ? String(localized: "New recipe") : String(localized: "New version")
+    }
 
     private var valid: Bool {
         guard !name.trimmingCharacters(in: .whitespaces).isEmpty, !components.isEmpty else { return false }
@@ -207,7 +223,7 @@ struct RecipeEditorSheet: View {
     private func knows(_ ingredientId: String) -> Bool { ingredients.contains { $0.id == ingredientId } }
 
     var body: some View {
-        FormSheet(title: existing == nil ? String(localized: "New recipe") : String(localized: "New version"),
+        FormSheet(title: sheetTitle,
                   confirmTitle: String(localized: "Publish"), confirmDisabled: !valid || !lookupsReady, runner: runner, confirm: submit) {
             if let loadError {
                 Section {
@@ -232,6 +248,8 @@ struct RecipeEditorSheet: View {
             } footer: {
                 if existing != nil {
                     Text("Publishing creates a new version. Tickets already released keep the version they started with.")
+                } else if let menuItem {
+                    Text("Publishing links this recipe to \(menuItem.name), so selling it reserves and uses the stock below.")
                 }
             }
             Section("One portion uses") {
@@ -245,6 +263,21 @@ struct RecipeEditorSheet: View {
                             component.unit = ingredients.first { $0.id == id }?.baseUnit ?? ""
                         }
                         .accessibilityIdentifier("component-ingredient")
+                        if creatingFor == component.id {
+                            newIngredientFields(for: component.id)
+                        } else if component.ingredientId.isEmpty, lookupsReady {
+                            // An ingredient that is not in Inventory yet is created here, with its unit.
+                            Button {
+                                newIngredientName = ""
+                                newIngredientUnit = "kg"
+                                creatingFor = component.id
+                            } label: {
+                                Label("Not in the list? Create it", systemImage: "plus.circle")
+                            }
+                            .buttonStyle(.borderless)
+                            .frame(minHeight: 44)
+                            .accessibilityIdentifier("component-new")
+                        }
                         HStack {
                             TextField("Amount", text: $component.quantity)
                                 .keyboardType(.decimalPad)
@@ -275,6 +308,49 @@ struct RecipeEditorSheet: View {
             }
         }
         .task { await prepare() }
+    }
+
+    /// Name and unit for an ingredient that does not exist yet. What is on the shelf is typed
+    /// later, in the opening count, so nothing here guesses a quantity.
+    @ViewBuilder private func newIngredientFields(for componentId: UUID) -> some View {
+        let name = newIngredientName.trimmingCharacters(in: .whitespaces)
+        let taken = ingredients.contains { $0.name.compare(name, options: .caseInsensitive) == .orderedSame }
+        VStack(alignment: .leading, spacing: 8) {
+            TextField("New ingredient name", text: $newIngredientName)
+                .accessibilityIdentifier("new-ingredient-name")
+            Picker("Tracked in", selection: $newIngredientUnit) {
+                ForEach(Self.units, id: \.self) { Text(Quantity.unitLabel($0)).tag($0) }
+            }
+            .accessibilityIdentifier("new-ingredient-unit")
+            if taken {
+                Text("\(name) is already in the list. Choose it above.").font(.footnote).foregroundStyle(Color.statusWarning)
+            }
+            HStack {
+                Button("Create ingredient") { Task { await createIngredient(for: componentId) } }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(name.isEmpty || taken || runner.busy)
+                    .accessibilityIdentifier("new-ingredient-create")
+                Button("Cancel") { creatingFor = nil }
+                    .buttonStyle(.borderless)
+            }
+            .frame(minHeight: 44)
+        }
+    }
+
+    private func createIngredient(for componentId: UUID) async {
+        let name = newIngredientName.trimmingCharacters(in: .whitespaces)
+        let unit = newIngredientUnit
+        var createdId: String?
+        let ok = await runner.run("create-ingredient") {
+            let receipt = try await model.command("inventory.createIngredient", ["name": .string(name), "baseUnit": .string(unit)])
+            createdId = receipt.result["ingredientId"]?.stringValue
+            let inventory: InventoryList = try await model.get("/inventory")
+            ingredients = inventory.ingredients
+        }
+        guard ok, let createdId, let index = components.firstIndex(where: { $0.id == componentId }) else { return }
+        components[index].ingredientId = createdId
+        components[index].unit = unit
+        creatingFor = nil
     }
 
     @ViewBuilder private func ruleEditor(_ modifier: MenuCatalog.Modifier) -> some View {
@@ -340,12 +416,13 @@ struct RecipeEditorSheet: View {
             }
         } else if components.isEmpty {
             components = [ComponentDraft()]
+            if let menuItem { name = menuItem.name }
         }
     }
 
     private func submit() async -> Bool {
         var payload: [String: JSONValue] = ["name": .string(name.trimmingCharacters(in: .whitespaces))]
-        if let existing { payload["recipeId"] = .string(existing.id) }
+        if let existing { payload["recipeId"] = .string(existing.id) } else if let publishedRecipeId { payload["recipeId"] = .string(publishedRecipeId) }
         payload["components"] = .array(components.compactMap { component in
             guard let quantity = Quantity.parseInput(component.quantity) else { return nil }
             return ["ingredientId": .string(component.ingredientId), "quantity": .string(quantity), "unit": .string(component.unit)]
@@ -374,10 +451,21 @@ struct RecipeEditorSheet: View {
         }
         payload["modifierRules"] = .array(ruleValues)
         let ok = await runner.run("publish") {
-            try await model.command("config.publishRecipe", .object(payload))
+            let receipt = try await model.command("config.publishRecipe", .object(payload))
+            publishedRecipeId = receipt.result["recipeId"]?.stringValue
         }
-        if ok { done() }
-        return ok
+        guard ok else { return false }
+        // Written for a menu item: link the two. If only the link fails, the recipe is kept and
+        // a second tap on Publish retries the link instead of publishing a second recipe.
+        if let menuItem {
+            guard let recipeId = publishedRecipeId else { return false }
+            let linked = await runner.run("link") {
+                try await model.command("config.mapMenuItem", ["menuItemId": .string(menuItem.id), "recipeId": .string(recipeId)])
+            }
+            guard linked else { return false }
+        }
+        done()
+        return true
     }
 }
 
@@ -548,10 +636,14 @@ struct StationsScreen: View {
         LoadedContent(loader: loader, retry: load) { menu in
             List {
                 if menu.stations.isEmpty {
-                    ContentUnavailableView {
-                        Label("No stations yet", systemImage: "square.grid.2x2")
-                    } description: {
-                        Text("Stations are where food is prepared, like Grill or Assembly. Each gets its own ticket screen.")
+                    Section {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("No stations yet").font(.headline)
+                            Text("Stations are where food is prepared. Each gets its own ticket screen.")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
+                        .accessibilityElement(children: .combine)
                     }
                 } else {
                     Section {
@@ -584,6 +676,27 @@ struct StationsScreen: View {
                         Text("A station with open tickets or routed items can’t be removed.")
                     }
                 }
+                let presets = StationPresets.missing(from: menu.stations)
+                if workspace.can("config.manage"), !presets.isEmpty {
+                    Section {
+                        ForEach(presets, id: \.self) { name in
+                            Button {
+                                Task { await add(name) }
+                            } label: {
+                                Label(name, systemImage: "plus.circle")
+                                    .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                                    .contentShape(Rectangle())
+                            }
+                            .disabled(runner.busy)
+                            .accessibilityLabel(Text("Add \(name)"))
+                            .accessibilityIdentifier("preset-\(name)")
+                        }
+                    } header: {
+                        Text("Ready-made")
+                    } footer: {
+                        Text("Tap to add one. Rename it afterwards, or use + for a station with your own name.")
+                    }
+                }
             }
             .refreshable { await load() }
         }
@@ -610,12 +723,7 @@ struct StationsScreen: View {
                     nameMissing(String(localized: "Station not added"))
                     return
                 }
-                Task {
-                    await runner.run("add-station", success: String(localized: "\(label) added")) {
-                        try await model.command("config.createStation", ["label": .string(label)])
-                    }
-                    await load()
-                }
+                Task { await add(label) }
             }
             Button("Cancel", role: .cancel) {}
         } message: {
@@ -647,6 +755,13 @@ struct StationsScreen: View {
         }
         .task(id: live.changeCount) { await load() }
         .actionFeedback(runner)
+    }
+
+    private func add(_ label: String) async {
+        await runner.run("add-station", success: String(localized: "\(label) added")) {
+            try await model.command("config.createStation", ["label": .string(label)])
+        }
+        await load()
     }
 
     private func rename(_ station: StationRef) {

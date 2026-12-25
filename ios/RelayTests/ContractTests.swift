@@ -109,7 +109,26 @@ final class ContractTests: XCTestCase {
         let setup = try Fixture.decode(SetupProgress.self, "setup-in-progress")
         XCTAssertFalse(setup.complete)
         XCTAssertNotNil(setup.nextStep)
-        XCTAssertTrue(try Fixture.decode(SetupProgress.self, "setup-complete").complete)
+        // Setup is two parts: the kitchen first, stock afterwards.
+        XCTAssertEqual(setup.parts.map(\.key), ["kitchen", "stock"])
+        XCTAssertEqual(setup.parts.flatMap { $0.steps.map(\.key) }, setup.steps.map(\.key))
+        XCTAssertEqual(setup.parts[0].steps.map(\.key), ["location", "pos_connect", "pos_map", "menu", "stations", "routing", "device", "team", "test_ticket"])
+        XCTAssertEqual(setup.parts[1].steps.map(\.key), ["recipes", "opening_count"])
+        XCTAssertFalse(setup.kitchenLive)
+        XCTAssertEqual(setup.completedCount, setup.steps.filter(\.done).count)
+        XCTAssertLessThan(setup.coverage.tracked, setup.coverage.total)
+        let complete = try Fixture.decode(SetupProgress.self, "setup-complete")
+        XCTAssertTrue(complete.complete)
+        XCTAssertTrue(complete.kitchenLive)
+        XCTAssertTrue(complete.parts.allSatisfy(\.done))
+        // The menu carries the POS's categories, each with how far it is routed.
+        XCTAssertEqual(menu.categories.reduce(0) { $0 + $1.items }, menu.items.count)
+        XCTAssertEqual(menu.categories.last?.name, nil, "Items filed under no category come last")
+        for category in menu.categories {
+            let items = menu.items.filter { $0.category == category.name }
+            XCTAssertEqual(items.count, category.items)
+            XCTAssertEqual(items.filter { !$0.stationIds.isEmpty }.count, category.routed)
+        }
     }
 
     func testOperationsResponses() throws {
@@ -131,6 +150,8 @@ final class ContractTests: XCTestCase {
         XCTAssertEqual(today.tickets.filter(\.late).count, today.numbers.lateOrders)
         XCTAssertEqual(today.remakes.count, today.numbers.remakes)
         XCTAssertEqual(today.low.count, today.numbers.runningLow)
+        XCTAssertLessThanOrEqual(today.coverage.tracked, today.coverage.total)
+        XCTAssertGreaterThan(today.coverage.total, 0)
         XCTAssertEqual(today.waste.count, today.numbers.wasted)
         XCTAssertFalse(today.attention.inRecovery)
         XCTAssertNotNil(today.attention.pos)

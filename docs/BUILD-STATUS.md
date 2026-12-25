@@ -236,6 +236,41 @@ step.
         Today, one of its lists and the ingredient's Details.
       - Not done in phase 2: the web owner screens (not approved). Owner screens are English
         only, as before.
+- [ ] Phase 3, "setup in two parts". Written; server parts tested here; **the iOS screens
+      have not been compiled or run on a simulator yet**. The demo restaurant is **not
+      started**: decision 8 goes to José first.
+      - Server (95 tests pass): the setup checklist is two parts, "The kitchen is live"
+        (restaurant, POS, POS location, menu, stations, routing, a kitchen screen, staff, a
+        first ticket) and "Every ingredient accounted for" (recipes for the best sellers, the
+        opening count), with `kitchenLive` and `coverage` ("N of M items track stock"). Menu
+        items keep the category their POS files them under (migration 008); the Simulated POS
+        sends Mains, Sides, Drinks and one item with none. `config.routeCategory` sends a
+        whole category to its stations in one step. `inventory.countMany` counts a list of
+        ingredients in one step, all applied or none. Tests: `setup.test.ts` (6) and the
+        setup walk in `acceptance-b.http.test.ts`.
+      - iOS, new screens: Stations offers Grill, Fryer, Prep and Pickup ready-made (rename
+        and + as before). "Send the menu to stations" lists the POS categories; one sheet
+        sends a category to its stations; "One item at a time" is the old routing screen.
+        "Send a test ticket" waits for the first ticket; in the debug build a button sends one
+        from the Simulated POS, in any other build the owner rings one up on the POS.
+        "Recipes for your best sellers" lists the menu, items without a recipe first; tapping
+        one writes its recipe and links it. In the recipe editor, "Not in the list? Create it"
+        makes the ingredient with its unit on the spot. "Opening count" is one list of every
+        ingredient with one Save. Today shows "N of M items track stock" while some of the
+        menu has no recipe.
+      - The old steps "Add ingredients" and "Map menu items" are gone from the checklist;
+        their screens are still there (Inventory → +, Setup → Menu and routing).
+      - Simulator test `OnboardingTests` rewritten for the new order, with the same checks
+        (progress kept across a restart, invitation, pairing, wrong PIN) and new ones: every
+        item routed where its category was sent, exactly one test ticket and the kitchen part
+        done, the recipe linked without changing routing, a new ingredient at 0 until
+        counted, 5.000 after the opening count, and the cook seeing the test ticket.
+- [x] Logo. José supplied the official logo (25 Dec). It is pixel-for-pixel the image the iOS
+      app icon already used, so the icon is unchanged. Added: `docs/brand/relay-logo-1024.png`
+      (his file) and `relay-logo.svg` (redrawn; differs from his file only at the rounded
+      corners' edge pixels), the web tab icon and home-screen icon, the mark on the web
+      sign-in screens (was a flame), and the mark on the iOS sign-in screen (`RelayMark`,
+      **not compiled yet**).
 - [ ] Web version, `web/` (see `web/README.md`). Approved so far: the kitchen and pass
       screens only, built while simulator runs are in progress. Not approved or started:
       owner and manager screens, hosting, deployment, hardened browser sign-in.

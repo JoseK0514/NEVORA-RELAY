@@ -111,6 +111,12 @@ Ticket 0042, two burgers, held at the POS. The command prints the order id (`ord
 - **The day so far.** **Today** shows orders completed, average time, late orders, remakes,
   items running low and items wasted. Tap a number to see the list behind it. The target time
   that makes an order late is under **Setup → Restaurant settings**.
+- **A new restaurant, from nothing.** Sign out, **Set up a restaurant**. The checklist has two
+  parts. Part 1 gets the kitchen live: connect the POS, add stations (Grill, Fryer, Prep and
+  Pickup are one tap each), send each menu category to its stations, pair a screen, send a test
+  ticket. Part 2 is stock, and can wait: write a recipe for a best seller (an ingredient that
+  is not in the list is created right there), then type what is on the shelf in **Opening
+  count**. **Today** shows how many menu items track stock.
 - **A lost connection.** `./scripts/dev-down` while the app is open. A banner says
   **Reconnecting** and gives the time the screen was last updated. `./scripts/dev-up` and it
   catches up.

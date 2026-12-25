@@ -117,6 +117,12 @@ struct SetupTabScreen: View {
                     }
                     .accessibilityIdentifier("more-menu")
                     NavigationLink {
+                        CategoryRoutingScreen(workspace: workspace)
+                    } label: {
+                        Label("Routing by category", systemImage: "rectangle.3.group")
+                    }
+                    .accessibilityIdentifier("more-categories")
+                    NavigationLink {
                         StationsScreen(workspace: workspace)
                     } label: {
                         Label("Stations", systemImage: "square.grid.2x2")

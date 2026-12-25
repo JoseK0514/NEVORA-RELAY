@@ -100,16 +100,34 @@ struct SetupScreen: View {
                         ProgressView(value: Double(setup.completedCount), total: Double(max(setup.steps.count, 1)))
                             .accessibilityLabel(Text("Setup progress"))
                             .accessibilityValue(Text("\(setup.completedCount) of \(setup.steps.count) steps done"))
-                        Text(setup.complete ? String(localized: "Setup is complete. The kitchen is ready for tickets.") : String(localized: "\(setup.completedCount) of \(setup.steps.count) steps done"))
+                        Text(Self.summary(setup))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .accessibilityIdentifier("setup-progress")
                     }
                 }
-                Section {
-                    ForEach(setup.steps) { step in
-                        stepRow(step, isNext: step.key == setup.nextStep)
+                ForEach(setup.parts) { part in
+                    Section {
+                        ForEach(part.steps) { step in
+                            stepRow(step, isNext: step.key == setup.nextStep)
+                        }
+                    } header: {
+                        HStack {
+                            Text(Self.partTitle(part))
+                            Spacer()
+                            if part.done {
+                                Label("Done", systemImage: "checkmark.circle.fill").labelStyle(.titleAndIcon).foregroundStyle(Color.statusGood)
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("setup-part-\(part.key)")
+                    } footer: {
+                        Text(part.key == "kitchen"
+                            ? String(localized: "Enough for tickets to reach your kitchen screens today.")
+                            : String(localized: "Grows item by item. An item without a recipe still goes through the kitchen; it just doesn’t change stock."))
                     }
+                }
+                Section {
                 } footer: {
                     Text("You can leave at any point. Progress is saved as you go.")
                 }
@@ -166,12 +184,28 @@ struct SetupScreen: View {
         switch key {
         case "pos_connect", "pos_map", "menu": IntegrationScreen(workspace: workspace)
         case "stations": StationsScreen(workspace: workspace)
-        case "ingredients": InventoryScreen(workspace: workspace)
-        case "recipes": RecipesScreen(workspace: workspace)
-        case "mapping": MenuRoutingScreen(workspace: workspace)
+        case "routing": CategoryRoutingScreen(workspace: workspace)
+        case "test_ticket": TestTicketScreen(workspace: workspace)
+        case "recipes": BestSellersScreen(workspace: workspace)
+        case "opening_count": OpeningCountScreen(workspace: workspace)
         case "team": TeamScreen(workspace: workspace)
         case "device": DevicesScreen(workspace: workspace)
         default: LocationSettingsScreen(workspace: workspace)
+        }
+    }
+
+    /// One line for where setup stands: the kitchen first, then stock.
+    static func summary(_ setup: SetupProgress) -> String {
+        if setup.complete { return String(localized: "Setup is complete. The kitchen is live and stock is being tracked.") }
+        if setup.kitchenLive { return String(localized: "The kitchen is live. Stock is next: \(setup.completedCount) of \(setup.steps.count) steps done.") }
+        return String(localized: "\(setup.completedCount) of \(setup.steps.count) steps done")
+    }
+
+    static func partTitle(_ part: SetupProgress.Part) -> String {
+        switch part.key {
+        case "kitchen": String(localized: "Part 1 · The kitchen is live")
+        case "stock": String(localized: "Part 2 · Every ingredient accounted for")
+        default: part.title
         }
     }
 

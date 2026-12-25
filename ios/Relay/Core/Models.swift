@@ -276,10 +276,28 @@ struct SetupProgress: Decodable {
         let detail: String
         var id: String { key }
     }
+    /// Setup comes in two parts: the kitchen first, stock afterwards.
+    struct Part: Decodable, Identifiable {
+        let key: String
+        let title: String
+        let steps: [Step]
+        let done: Bool
+        var id: String { key }
+    }
+    /// How many menu items have a recipe, out of all of them.
+    struct Coverage: Decodable, Equatable {
+        let tracked: Int
+        let total: Int
+    }
+    let parts: [Part]
+    /// Every step of both parts, in order.
     let steps: [Step]
+    /// True once every step of the kitchen part is done, whatever the state of stock.
+    let kitchenLive: Bool
     let complete: Bool
     let nextStep: String?
     let completedCount: Int
+    let coverage: Coverage
 }
 
 /// The owner's day: six numbers and the list behind each.
@@ -361,6 +379,8 @@ struct Today: Decodable {
     let remakes: [Remake]
     let low: [LowItem]
     let waste: [WasteItem]
+    /// How many menu items have a recipe, so selling them changes stock.
+    let coverage: SetupProgress.Coverage
 }
 
 struct Overview: Decodable {
@@ -769,6 +789,18 @@ struct MenuCatalog: Decodable {
         let recipeName: String?
         let stationIds: [String]
         let ready: Bool
+        /// The category the POS files the item under, if it has one.
+        let category: String?
+    }
+    /// A POS category and how far its items are routed.
+    struct Category: Decodable, Identifiable {
+        /// Nil for the items the POS files under no category.
+        let name: String?
+        let items: Int
+        let routed: Int
+        /// The stations every item in the category shares; nil when its items differ.
+        let stationIds: [String]?
+        var id: String { name ?? "\u{0}none" }
     }
     struct Modifier: Decodable, Identifiable {
         let id: String
@@ -779,6 +811,7 @@ struct MenuCatalog: Decodable {
     let items: [Item]
     let modifiers: [Modifier]
     let stations: [StationRef]
+    let categories: [Category]
 }
 
 struct Team: Decodable {

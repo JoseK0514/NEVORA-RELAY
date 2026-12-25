@@ -1,9 +1,11 @@
 import XCTest
 
-/// A brand-new restaurant, set up end to end through the app: account, restaurant, Simulated POS,
-/// stations, ingredients with opening counts, a recipe, routing, a staff invitation and a paired
-/// kitchen device. Midway the app is closed and reopened to prove setup progress is kept by the
-/// server. It finishes with the invited cook unlocking the paired device.
+/// A brand-new restaurant, set up end to end through the app, in the two parts the owner sees.
+/// Part 1, the kitchen: account, restaurant, Simulated POS, stations (one ready-made), the menu
+/// routed a category at a time, a paired kitchen device, a staff invitation and a first ticket.
+/// Part 2, stock: a recipe for a best seller with its ingredient created in the editor, then the
+/// opening count. Midway the app is closed and reopened to prove setup progress is kept by the
+/// server. It finishes with the invited cook seeing the test ticket on the paired device.
 final class OnboardingTests: RelayUITestCase {
     func testFreshRestaurantSetupResumeInviteAndPair() throws {
         let stamp = Int(Date().timeIntervalSince1970)
@@ -47,60 +49,63 @@ final class OnboardingTests: RelayUITestCase {
         capture("04-pos-connected")
         goBack()
 
-        // Stations.
+        // Part 1, the kitchen. Stations: one ready-made, one with the owner's own name.
         tap("setup-stations")
-        for station in ["Grill", "Assembly"] {
-            tap("add-station")
-            type(station, into: "station-name")
-            app.alerts.buttons["Add"].tap()
-            waitFor(element("station-\(station)"), "the \(station) station", timeout: 20)
-        }
+        tap("preset-Grill")
+        waitFor(element("station-Grill"), "the Grill station from the ready-made list", timeout: 20)
+        XCTAssertFalse(element("preset-Grill").exists, "A ready-made station already added is no longer offered")
+        tap("add-station")
+        type("Assembly", into: "station-name")
+        app.alerts.buttons["Add"].tap()
+        waitFor(element("station-Assembly"), "the Assembly station", timeout: 20)
+        capture("05-stations")
         goBack()
-        waitForSetup(api, nextStep: "ingredients")
-
-        // An ingredient with its opening count.
-        tap("setup-ingredients")
-        tap("add-ingredient")
-        type("Ground beef", into: "ingredient-name")
-        type("5", into: "ingredient-opening")
-        tap("sheet-confirm")
-        waitFor(element("ingredient-Ground beef"), "the new ingredient", timeout: 30)
-        goBack()
-        waitForSetup(api, nextStep: "recipes")
+        waitForSetup(api, nextStep: "routing")
 
         // Close the app in the middle of setup. Reopening continues where it stopped.
         app.terminate()
         launch(reset: false)
         tap("overview-setup", timeout: 60)
         waitFor(element("setup-progress"), "the setup checklist after reopening", timeout: 30)
-        XCTAssertEqual(try api.setupNextStep(), "recipes", "Setup resumes at the recipe step")
+        XCTAssertEqual(try api.setupNextStep(), "routing", "Setup resumes at the routing step")
         capture("05-setup-resumed")
 
-        // A recipe: one portion uses 0.15 kg of beef.
-        tap("setup-recipes")
-        tap("add-recipe")
-        type("House burger", into: "recipe-name")
-        if !element("component-ingredient").exists { tap("add-component") }
-        choose("Ground beef", in: "component-ingredient")
-        type("0.15", into: "component-amount")
-        capture("06-recipe-editor")
-        tap("sheet-confirm")
-        waitFor(element("recipe-House burger"), "the published recipe", timeout: 30)
+        // Routing: each POS category goes to its stations in one step. Mains need both.
+        tap("setup-routing")
+        route("Mains", to: ["Grill", "Assembly"])
+        capture("06-category-routing")
+        route("Sides", to: ["Assembly"])
+        route("Drinks", to: ["Assembly"])
+        route("none", to: ["Grill"])
+        waitForSetup(api, nextStep: "device")
+        let routedMenu = try api.get("/menu")
+        let stationIds = try api.stations()
+        for item in (routedMenu["items"] as? [[String: Any]]) ?? [] {
+            let name = item["name"] as? String ?? ""
+            let expected: Set<String>
+            switch item["category"] as? String {
+            case "Mains": expected = [stationIds["Grill"] ?? "", stationIds["Assembly"] ?? ""]
+            case "Sides", "Drinks": expected = [stationIds["Assembly"] ?? ""]
+            default: expected = [stationIds["Grill"] ?? ""]
+            }
+            XCTAssertEqual(Set((item["stationIds"] as? [String]) ?? []), expected, "\(name) should go where its category was sent")
+        }
         goBack()
-        waitForSetup(api, nextStep: "mapping")
 
-        // Routing: the imported Burger uses that recipe and needs both stations.
-        tap("setup-mapping")
-        tap("menu-Burger", timeout: 30)
-        choose("House burger", in: "menu-recipe")
-        toggleOn("menu-station-Grill")
-        toggleOn("menu-station-Assembly")
-        capture("07-menu-routing")
+        // Pair a kitchen screen for Grill.
+        reveal("setup-device", "the device step")
+        tap("setup-device")
+        tap("pair-device")
+        type("Grill tablet", into: "device-label")
+        toggleOn("station-toggle-Grill")
         tap("sheet-confirm")
-        waitForSetup(api, nextStep: "team")
+        let pairingCode = readOneTimeCode()
+        tap("code-done")
         goBack()
+        waitForSetup(api, nextStep: "team")
 
         // Invite a cook. The code is shown once; nothing is emailed in development.
+        reveal("setup-team", "the team step")
         tap("setup-team")
         tap("invite-person")
         type(cookName, into: "invite-name")
@@ -111,19 +116,58 @@ final class OnboardingTests: RelayUITestCase {
         capture("08-invitation-code")
         tap("code-done")
         goBack()
-        waitForSetup(api, nextStep: "device")
+        waitForSetup(api, nextStep: "test_ticket")
 
-        // Pair a kitchen device for Grill.
-        tap("setup-device")
-        tap("pair-device")
-        type("Grill tablet", into: "device-label")
-        toggleOn("station-toggle-Grill")
+        // A first ticket. It travels from the Simulated POS through the normal intake path.
+        reveal("setup-test_ticket", "the test-ticket step")
+        tap("setup-test_ticket", opening: "test-ticket-waiting")
+        XCTAssertEqual(try (api.get("/orders")["orders"] as? [[String: Any]])?.count, 0, "No ticket has reached this kitchen yet")
+        tap("send-test-ticket")
+        waitFor(element("test-ticket-arrived"), "the screen saying the test ticket arrived", timeout: 90)
+        let orders = try (api.get("/orders")["orders"] as? [[String: Any]]) ?? []
+        XCTAssertEqual(orders.count, 1, "Exactly one test ticket was sent")
+        let testTicket = try XCTUnwrap(orders.first?["displayReference"] as? String, "The test ticket has a number")
+        XCTAssertEqual(try api.get("/setup")["kitchenLive"] as? Bool, true, "With a first ticket, the kitchen part of setup is done")
+        capture("09-test-ticket")
+        goBack()
+        waitForSetup(api, nextStep: "recipes")
+
+        // Part 2, stock. A recipe for a best seller, with its ingredient created inside the editor.
+        reveal("setup-recipes", "the recipes step")
+        tap("setup-recipes", opening: "coverage-summary")
+        XCTAssertEqual(element("coverage-summary").label, "0 of 6 items track stock")
+        tap("bestseller-Burger", opening: "recipe-name")
+        if !element("component-ingredient").exists { tap("add-component") }
+        tap("component-new")
+        type("Ground beef", into: "new-ingredient-name")
+        tap("new-ingredient-create")
+        waitUntil("the new ingredient exists on the server", timeout: 30) {
+            ((try? api.get("/inventory"))?["ingredients"] as? [[String: Any]])?.contains { $0["name"] as? String == "Ground beef" } == true
+        }
+        waitUntil("the create form closes", timeout: 20) { !self.element("new-ingredient-create").exists }
+        type("0.15", into: "component-amount")
+        capture("10-recipe-with-new-ingredient")
         tap("sheet-confirm")
-        let pairingCode = readOneTimeCode()
-        tap("code-done")
+        waitFor(element("tracked-Burger"), "Burger listed as tracking stock", timeout: 40)
+        XCTAssertEqual(element("coverage-summary").label, "1 of 6 items track stock")
+        let menuItems = try (api.get("/menu")["items"] as? [[String: Any]]) ?? []
+        let burger = try XCTUnwrap(menuItems.first { $0["name"] as? String == "Burger" }, "Burger is on the imported menu")
+        XCTAssertEqual(burger["recipeName"] as? String, "Burger", "The recipe written for Burger is linked to it")
+        XCTAssertEqual(Set((burger["stationIds"] as? [String]) ?? []).count, 2, "Linking a recipe leaves the routing alone")
+        XCTAssertEqual(try api.stock("Ground beef").onHand, "0.000", "A new ingredient starts at nothing until it is counted")
+        goBack()
+        waitForSetup(api, nextStep: "opening_count")
+
+        // The opening count: one list, what is on the shelf.
+        reveal("setup-opening_count", "the opening-count step")
+        tap("setup-opening_count", opening: "opening-Ground beef")
+        type("5", into: "opening-Ground beef")
+        capture("11-opening-count")
+        tap("opening-save")
+        waitUntil("the opening count is on the books", timeout: 30) { (try? api.stock("Ground beef").onHand) == "5.000" }
         goBack()
         waitUntil("setup is complete on the server", timeout: 30) { (try? api.setupComplete()) == true }
-        capture("09-setup-complete")
+        capture("12-setup-complete")
 
         // The owner signs out; the cook accepts the invitation and the device is paired.
         goBack()
@@ -139,16 +183,16 @@ final class OnboardingTests: RelayUITestCase {
         type("2468", into: "invite-pin")
         tap("invite-submit")
         waitFor(element("invitation-accepted"), "the invitation confirmation", timeout: 40)
-        capture("10-invitation-accepted")
+        capture("13-invitation-accepted")
         goBack()
 
         pair(code: pairingCode)
         waitFor(element("staff-\(cookName)"), "the cook on the paired device", timeout: 40)
-        capture("11-paired-device-locked")
+        capture("14-paired-device-locked")
         unlock((name: cookName, pin: "2468"))
         waitFor(element("lock-device"), "the Grill board", timeout: 40)
-        waitFor(element("board-empty"), "the empty board message", timeout: 30)
-        capture("12-station-empty-board")
+        waitFor(element("ticket-\(testTicket)"), "the test ticket on the Grill screen", timeout: 40)
+        capture("15-station-with-test-ticket")
 
         // A wrong PIN is refused with a plain message and no access.
         lockDevice()
@@ -156,9 +200,17 @@ final class OnboardingTests: RelayUITestCase {
         type("0000", into: "unlock-pin")
         pressUnlock()
         waitFor(app.alerts.firstMatch, "the wrong-PIN message", timeout: 20)
-        capture("13-wrong-pin")
+        capture("16-wrong-pin")
         app.alerts.buttons.firstMatch.tap()
         XCTAssertFalse(element("lock-device").exists, "A wrong PIN must not unlock the device")
+    }
+
+    /// Sends one menu category to stations, from the category routing screen.
+    private func route(_ category: String, to stations: [String], file: StaticString = #filePath, line: UInt = #line) {
+        tap("category-\(category)", opening: "category-station-\(stations[0])", file: file, line: line)
+        for station in stations { toggleOn("category-station-\(station)", file: file, line: line) }
+        tap("sheet-confirm", file: file, line: line)
+        waitUntil("the \(category) sheet closes", timeout: 30, file: file, line: line) { !self.element("sheet-confirm").exists }
     }
 
     private func waitForSetup(_ api: OwnerAPI, nextStep: String, file: StaticString = #filePath, line: UInt = #line) {

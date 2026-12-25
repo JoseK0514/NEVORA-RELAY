@@ -40,6 +40,29 @@ struct TodayScreen: View {
                 } header: {
                     Text(Format.serviceDay(today.serviceDay))
                 }
+                // Stock grows item by item: while some of the menu has no recipe, say how far it
+                // has come and offer the next items.
+                if today.coverage.total > 0, today.coverage.tracked < today.coverage.total, workspace.can("recipes.manage") {
+                    Section {
+                        NavigationLink {
+                            BestSellersScreen(workspace: workspace)
+                        } label: {
+                            Label {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(Self.coverageText(today.coverage))
+                                    Text(today.coverage.tracked == 0
+                                        ? String(localized: "Start with your ten best sellers")
+                                        : String(localized: "Add recipes for your next ten"))
+                                        .font(.footnote)
+                                        .foregroundStyle(.secondary)
+                                }
+                            } icon: {
+                                Image(systemName: "book")
+                            }
+                        }
+                        .accessibilityIdentifier("today-coverage")
+                    }
+                }
                 Section {
                     if workspace.can("orders.view") {
                         NavigationLink {
@@ -81,6 +104,12 @@ struct TodayScreen: View {
         .task(id: live.changeCount) { await load() }
     }
 
+    static func coverageText(_ coverage: SetupProgress.Coverage) -> String {
+        coverage.tracked == 1
+            ? String(localized: "1 of \(coverage.total) items tracks stock")
+            : String(localized: "\(coverage.tracked) of \(coverage.total) items track stock")
+    }
+
     /// Rows that exist only while something needs the owner.
     @ViewBuilder private func attention(_ today: Today) -> some View {
         let a = today.attention
@@ -102,7 +131,9 @@ struct TodayScreen: View {
                         SetupScreen(workspace: workspace)
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {
-                            Label("Finish setting up", systemImage: "checklist").font(.headline)
+                            // The kitchen comes first. Once it is live, what is left is stock.
+                            Label(setup.kitchenLive ? String(localized: "The kitchen is live. Next: stock") : String(localized: "Finish setting up the kitchen"),
+                                  systemImage: "checklist").font(.headline)
                             Text("\(setup.completedCount) of \(setup.steps.count) steps done")
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
