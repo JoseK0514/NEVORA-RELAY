@@ -22,6 +22,8 @@ export interface Shown {
   tickets: readonly BoardOrder[];
   /** Tickets the board still holds without showing them, such as those handed off. */
   others?: readonly BoardOrder[];
+  /** Replacements this screen sends for itself: the ticket, and the run it had before. Whoever sent one knows about it. */
+  own?: ReadonlyMap<string, number>;
   reader: number;
   serverTime: string;
 }
@@ -43,7 +45,8 @@ export function arrivals(before: Seen | null, now: Shown, clock: number): Seen {
     // A held order that is released had no run: it is the same ticket, now with its first.
     const known = last !== undefined && runOf(order) <= Math.max(last, 1);
     const received = before?.reader === now.reader || (before !== null && order.firstReleasedAt !== null && Date.parse(order.firstReleasedAt) > Date.parse(before.serverTime));
-    if (before && !known && received) arrived.push(order);
+    const mine = now.own?.get(order.id) === runOf(order) - 1;
+    if (before && !known && received && !mine) arrived.push(order);
   }
   for (const order of [...now.tickets, ...(now.others ?? [])]) runs.set(order.id, Math.max(runOf(order), runs.get(order.id) ?? 0));
 

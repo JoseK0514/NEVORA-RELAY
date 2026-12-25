@@ -49,6 +49,18 @@ test('the first ticket on an empty board is new', () => {
   assert.deepEqual(ids(show([ticket('A')])), ['A']);
 });
 
+test('a replacement is new, but not on the screen that sent it', () => {
+  const pass = (own?: Map<string, number>) => {
+    const seen = arrivals(null, { tickets: [], others: [ticket('A')], own, reader: 1, serverTime: at(0) }, START);
+    return (tickets: BoardOrder[]) => arrivals(seen, { tickets, own, reader: 1, serverTime: at(5) }, START + 5000);
+  };
+  assert.deepEqual(ids(pass()([ticket('A', { generation: 2 })])), ['A'], 'the stations, and another pass, hear it');
+  const sender = pass(new Map([['A', 1]]))([ticket('A', { generation: 2 }), ticket('B')]);
+  assert.deepEqual(ids(sender), ['B'], 'a ticket that comes at the same moment is still heard');
+  assert.equal(sender.marks.has('A'), false);
+  assert.deepEqual(ids(pass(new Map([['A', 1]]))([ticket('A', { generation: 3 })])), ['A'], 'a later one, sent by somebody else, is news again');
+});
+
 test('a ticket that comes back is not new', () => {
   const show = screen();
   show([ticket('A'), ticket('B')]);
