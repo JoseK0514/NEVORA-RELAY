@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { FormSheet, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
-import { Act, ConfirmSheet, Glyph, TextField } from './parts.tsx';
+import { Act, ConfirmSheet, Glyph, TextField, useReturnFocus } from './parts.tsx';
 import type { MenuCatalog, Station } from './types.ts';
 import { missingPresets } from './words.ts';
 
@@ -89,6 +89,7 @@ export function StationsScreen() {
 }
 
 function NameSheet({ title, label, confirm, start, hint, send, done, onClose }: { title: string; label: string; confirm: string; start: string; hint?: string; send: (name: string) => Promise<unknown>; done: (name: string) => void; onClose: () => void }) {
+  useReturnFocus();
   const runner = useActions();
   const [name, setName] = useState(start);
   const wanted = name.trim();

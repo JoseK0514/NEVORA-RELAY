@@ -297,6 +297,15 @@ async function stockPart(browser) {
   say('== Add stock, waste and count on Ground beef');
   await id(page, 'ingredient-Ground beef').click();
   await id(page, 'stock-on-hand').waitFor();
+  const focused = () => page.evaluate(() => document.activeElement?.getAttribute('data-testid'));
+  await id(page, 'action-receive').focus();
+  await page.keyboard.press('Enter');
+  await id(page, 'stock-sheet').waitFor();
+  same(await focused(), 'quantity-field', 'opened from the keyboard, the sheet starts in its first field');
+  await page.keyboard.press('Escape');
+  await id(page, 'stock-sheet').waitFor({ state: 'detached' });
+  await page.waitForFunction(() => document.activeElement !== document.body);
+  same(await focused(), 'action-receive', 'Escape closes it and goes back to the button that opened it');
   await figures(page, server, 'Ground beef', { onHand: 5, reserved: 0 });
   await id(page, 'action-receive').click();
   await id(page, 'quantity-field').fill('1,5');

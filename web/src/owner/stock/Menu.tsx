@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from 'react';
 import { Badge, Banner, Icon } from '../../ui/parts.tsx';
 import { Field, FormSheet, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
-import { Glyph, type GlyphName, Remark, Segments, Select, StationSwitches } from './parts.tsx';
+import { Glyph, type GlyphName, Remark, Segments, Select, StationSwitches, useReturnFocus } from './parts.tsx';
 import type { MenuCatalog, MenuCategory, MenuItem, RecipeList, Station } from './types.ts';
 import { categoryStations, inOrder, itemStations, itemTitle } from './words.ts';
 
@@ -71,6 +71,7 @@ export function MenuScreen() {
 }
 
 function MenuItemSheet({ item, stations, onClose, done }: { item: MenuItem; stations: Station[]; onClose: () => void; done: () => void }) {
+  useReturnFocus();
   const owner = useOwner();
   const runner = useActions();
   const recipes = useLoad<RecipeList>('/recipes');
@@ -150,6 +151,7 @@ export function CategoriesScreen() {
 }
 
 function CategorySheet({ category, stations, onClose, done }: { category: MenuCategory; stations: Station[]; onClose: () => void; done: () => void }) {
+  useReturnFocus();
   const owner = useOwner();
   const runner = useActions();
   const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set(category.stationIds ?? []));

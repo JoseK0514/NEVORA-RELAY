@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Badge } from '../../ui/parts.tsx';
 import { Empty, Field, FormSheet, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
 import { Link } from '../router.tsx';
-import { Act, Amount, AmountField, Glyph, Remark, Segments, Select, StockBadge, TextField, wrongAmount } from './parts.tsx';
+import { Act, Amount, AmountField, Glyph, Remark, Segments, Select, StockBadge, TextField, wrongAmount, useReturnFocus } from './parts.tsx';
 import { parseInput, unitLabel } from './quantity.ts';
 import type { InventoryIngredient, InventoryList } from './types.ts';
 import { BASE_UNITS, shownIngredients } from './words.ts';
@@ -125,6 +125,7 @@ function IngredientRow({ ingredient }: { ingredient: InventoryIngredient }) {
 }
 
 function AddIngredientSheet({ onClose, done }: { onClose: () => void; done: () => void }) {
+  useReturnFocus();
   const owner = useOwner();
   const runner = useActions();
   const [name, setName] = useState('');

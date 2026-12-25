@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Banner } from '../../ui/parts.tsx';
 import { Field, FormSheet, useActions, useOwner } from '../kit.tsx';
 import { UnitField } from './Inventory.tsx';
-import { Act, AmountField, Glyph, Remark, Select, TextField } from './parts.tsx';
+import { Act, AmountField, Glyph, Remark, Select, TextField, useReturnFocus } from './parts.tsx';
 import { type ComponentDraft, draftOf, emptyComponent, NO_RULE, publishable, type RecipeDraft, RecipePublisher, type RuleDraft, type RuleEffect } from './recipe.ts';
 import type { InventoryIngredient, InventoryList, MenuCatalog, MenuItem, Recipe } from './types.ts';
 
@@ -23,6 +23,7 @@ interface Lookups {
  * so the item tracks stock from the next ticket on. The server checks units and quantities.
  */
 export function RecipeEditor({ existing, menuItem = null, onClose, done }: { existing: Recipe | null; menuItem?: MenuItem | null; onClose: () => void; done: () => void }) {
+  useReturnFocus();
   const owner = useOwner();
   const runner = useActions();
   const [draft, setDraft] = useState<RecipeDraft>(() => draftOf(existing, menuItem));

@@ -26,7 +26,7 @@ import {
   Trash,
   X,
 } from '@phosphor-icons/react';
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useEffect, useId, useState } from 'react';
 import { Badge, Banner, Sheet, type Tone } from '../../ui/parts.tsx';
 import { Field, FormSheet, useActions } from '../kit.tsx';
 import { Link } from '../router.tsx';
@@ -250,6 +250,22 @@ export function Segments({ label, value, onChange, options, testId }: { label: s
   );
 }
 
+/**
+ * When a sheet goes away, the keyboard and the screen reader continue from the control that
+ * opened it instead of the top of the page.
+ */
+export function useReturnFocus(): void {
+  const [opener] = useState(() => document.activeElement);
+  useEffect(
+    () => () => {
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body && opener instanceof HTMLElement && opener.isConnected) opener.focus();
+      });
+    },
+    [opener],
+  );
+}
+
 /** The server needs at least three characters for a reason. */
 export const reasonGiven = (text: string) => text.trim().length >= 3;
 
@@ -281,6 +297,7 @@ export function ReasonSheet({ title, message, confirm, suggestions, send, done, 
   done: () => void;
   onClose: () => void;
 }) {
+  useReturnFocus();
   const runner = useActions();
   const [reason, setReason] = useState('');
   return (
@@ -305,6 +322,7 @@ export function ReasonSheet({ title, message, confirm, suggestions, send, done, 
 
 /** Asks before something is thrown away. A refusal stays in the sheet. */
 export function ConfirmSheet({ title, message, confirm, keep, send, done, onClose }: { title: string; message?: string; confirm: string; keep: string; send: () => Promise<unknown>; done?: () => void; onClose: () => void }) {
+  useReturnFocus();
   const runner = useActions();
   const refusal = runner.feedback?.kind === 'error' ? runner.feedback.message : null;
   const go = async () => {
