@@ -235,6 +235,8 @@ struct RecipeEditorSheet: View {
         }
     }
 
+    private func hasChoice(_ ingredientId: String) -> Bool { Quantity.entryUnits(for: baseUnit(ingredientId)).count > 1 }
+
     private func knows(_ ingredientId: String) -> Bool { ingredients.contains { $0.id == ingredientId } }
 
     var body: some View {
@@ -293,7 +295,7 @@ struct RecipeEditorSheet: View {
                             .frame(minHeight: 44)
                             .accessibilityIdentifier("component-new")
                         }
-                        AmountAndUnit {
+                        AmountAndUnit(stacked: hasChoice(component.ingredientId)) {
                             TextField("Amount", text: $component.quantity)
                                 .keyboardType(.decimalPad)
                                 .accessibilityIdentifier("component-amount")
@@ -383,7 +385,7 @@ struct RecipeEditorSheet: View {
                 .onChange(of: binding.wrappedValue.ingredientId) { _, id in
                     binding.wrappedValue.unit = baseUnit(id)
                 }
-                AmountAndUnit {
+                AmountAndUnit(stacked: hasChoice(binding.wrappedValue.ingredientId)) {
                     TextField("Amount", text: binding.quantity).keyboardType(.decimalPad)
                 } unit: {
                     UnitChoice(unit: binding.unit, baseUnit: baseUnit(binding.wrappedValue.ingredientId))
@@ -815,12 +817,14 @@ struct StationsScreen: View {
 /// with a long name never takes the room the number is typed in.
 private struct AmountAndUnit<Amount: View, Unit: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// Unit buttons take a line of their own under the amount; a plain unit stays beside it.
+    let stacked: Bool
     @ViewBuilder let amount: () -> Amount
     @ViewBuilder let unit: () -> Unit
 
     var body: some View {
         // One layout that changes its direction: the field keeps its focus and what was typed.
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
+        let layout = stacked || typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
         layout {
             amount()
             unit()
