@@ -61,7 +61,7 @@ export function SetupScreen() {
         <Row to="/setup/pin" icon="pin" title="My PIN" testId="more-pin" />
         <Row to="/setup/password" icon="lock" title="Change password" testId="more-password" />
         {/* A manager who forgets the password gets a code from the owner. */}
-        {place.role === 'owner' ? <Row to="/setup/recovery-code" icon="firstAid" title="Recovery code" detail={session.user.recoveryCodeSaved ? null : 'Not saved yet. You need it if you forget your password.'} testId="more-recovery-code" /> : null}
+        {typeof session.user.recoveryCodeSaved === 'boolean' ? <Row to="/setup/recovery-code" icon="firstAid" title="Recovery code" detail={session.user.recoveryCodeSaved ? null : 'Not saved yet. You need it if you forget your password.'} testId="more-recovery-code" /> : null}
       </Section>
       {lead || (real && owner.canAny(maySeePos)) ? (
         <Section title={real ? 'POS and restaurant' : 'Restaurant'}>

@@ -118,6 +118,9 @@ export class OwnerModel {
   /** A location asked for without an answer, and the locations there were before: any other one with its name is it. */
   private unanswered: { wanted: string; before: ReadonlySet<string> } | null = null;
 
+  /** When the recovery code was made that its owner last said is written down. */
+  private savedCode: string | null = null;
+
   constructor(api: ApiClient = new ApiClient('/api/v1', ownerTokens)) {
     this.api = api;
   }
@@ -155,7 +158,10 @@ export class OwnerModel {
     this.enter(await this.api.get<SessionOverview>('/session'), goTo);
   }
 
-  private enter(session: SessionOverview, goTo?: string): void {
+  private enter(answer: SessionOverview, goTo?: string): void {
+    // Asked before the code was confirmed, and answered after.
+    const known = this.savedCode !== null && answer.user.recoveryCodeCreatedAt === this.savedCode;
+    const session = known ? { ...answer, user: { ...answer.user, recoveryCodeSaved: true } } : answer;
     const places = placesOf(session);
     const current = this.state.place;
     const wanted = goTo ?? current?.location.id ?? rememberedPlace();
@@ -283,8 +289,10 @@ export class OwnerModel {
   /** Tells the server that its owner has this code. When that does not arrive, Setup goes on reminding them. */
   async confirmCode(code: string): Promise<void> {
     try {
-      const { saved } = await this.api.post<{ saved: boolean }>('/auth/recovery-code/saved', { code });
-      if (saved) this.noteCode({ recoveryCodeSaved: true });
+      const { createdAt } = await this.api.post<{ createdAt: string | null }>('/auth/recovery-code/saved', { code });
+      if (!createdAt) return;
+      this.savedCode = createdAt;
+      this.noteCode({ recoveryCodeCreatedAt: createdAt, recoveryCodeSaved: true });
     } catch {
       // See above.
     }

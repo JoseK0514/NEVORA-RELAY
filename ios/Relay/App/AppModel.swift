@@ -42,6 +42,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var selectedLocationId: String?
     /// Made with the account or by using the one before; on screen until its owner says it is saved.
     @Published private(set) var recoveryCode: String?
+    /// When the code was made that its owner last said is written down.
+    @Published private var confirmedCode: Date?
     /// Shown on the sign-in or unlock screen after access ends (revoked, locked, signed out elsewhere).
     @Published var notice: String?
 
@@ -280,8 +282,16 @@ final class AppModel: ObservableObject {
         guard let api else { return }
         Task {
             let answer: CodeSaved? = try? await api.post("/auth/recovery-code/saved", body: ["code": .string(code)])
-            if answer?.saved == true, phase == .ready { await reloadSession() }
+            if let createdAt = answer?.createdAt { confirmedCode = createdAt }
+            if phase == .ready { await reloadSession() }
         }
+    }
+
+    /// When the code was made that its owner has written down. Nil when there is none.
+    var savedRecoveryCode: Date? {
+        guard let user = session?.user, let made = user.recoveryCodeCreatedAt else { return nil }
+        // The session may have been asked for before the code was confirmed, and answered after.
+        return user.recoveryCodeSaved == true || made == confirmedCode ? made : nil
     }
 
     /// A new recovery code in place of the one before. It is shown once.

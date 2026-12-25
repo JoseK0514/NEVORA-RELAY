@@ -168,6 +168,7 @@ describe('Passwords, locations and screens left alone', () => {
     assert.equal(code(await use(account.body.recoveryCode)), 'OWNERS_ONLY');
     assert.equal((await s.http('POST', '/api/v1/demo-restaurant', { ...early, body: { timezone: 'America/New_York' } })).status, 200);
     assert.equal(code(await make(early, 'an-early-password')), 'OWNERS_ONLY', 'owning a demo restaurant does not count');
+    assert.equal((await s.http('GET', '/api/v1/session', early)).body.user.recoveryCodeSaved, null, 'and the screens do not offer one');
     // The owner's code replaces the password, and leaves no recovery code behind.
     const membershipId = (await members(r.locationId)).find((m) => m.email === email).membershipId;
     const reset = (await s.cmd(r.owner, r.locationId, 'access.createPasswordReset', { membershipId })).result.shownOnce.code as string;
@@ -178,6 +179,30 @@ describe('Passwords, locations and screens left alone', () => {
     assert.deepEqual(await s.sql('SELECT recovery_code_hash, recovery_code_created_at FROM users WHERE email = $1', [email]), [
       { recovery_code_hash: null, recovery_code_created_at: null },
     ]);
+  });
+
+  it('a password code made while the manager changes the password holds up neither of them', async () => {
+    const email = 'busy.manager@example.test';
+    let password = 'manager-password-start';
+    assert.equal((await redeem({ code: await invite(r, email, 'manager'), password })).status, 200);
+    const membershipId = (await members(r.locationId)).find((m) => m.email === email).membershipId;
+    const make = () => s.tryCmd(r.owner, r.locationId, 'access.createPasswordReset', { membershipId });
+    // Holds the person where a password change does. The owner's new code must get past that.
+    const token = (await signIn(email, password)).body.token as string;
+    assert.equal((await make()).status, 200);
+    for (let round = 0; round < 30; round++) {
+      const next = `manager-password-${round}`;
+      const change = s.http('POST', '/api/v1/auth/password', { token, body: { currentPassword: password, newPassword: next } });
+      await new Promise((resolve) => setTimeout(resolve, 60 + (round % 10) * 6));
+      const made = await Promise.all([make(), make(), make()]);
+      const changed = await change;
+      assert.equal(changed.status, 200, JSON.stringify(changed.body));
+      assert.deepEqual(
+        made.map((m) => m.status),
+        [200, 200, 200],
+      );
+      password = next;
+    }
   });
 
   it('a sign-in or a password change on its way does not outlive a recovery', async () => {

@@ -20,7 +20,8 @@ struct PasswordChanged: Decodable {
 }
 
 struct CodeSaved: Decodable {
-    let saved: Bool
+    /// When the code was made. Nil when it is no longer the newest one.
+    let createdAt: Date?
 }
 
 struct RecoveryCode: Decodable {
@@ -85,10 +86,9 @@ struct SessionOverview: Decodable {
         /// When the owner's way back in without the password was made. Nil without one, on a shared
         /// device, and from an older server.
         let recoveryCodeCreatedAt: Date?
-        /// Whether its owner said that the code is written down. One that was made may never have been seen.
+        /// Whether its owner said that the code is written down. One that was made may never have been
+        /// seen. Nil for somebody who cannot have a code, such as a manager.
         let recoveryCodeSaved: Bool?
-        /// The date of a code that its owner has.
-        var savedRecoveryCode: Date? { recoveryCodeSaved == true ? recoveryCodeCreatedAt : nil }
     }
     struct Device: Decodable {
         let id: String

@@ -27,7 +27,8 @@ export interface SessionLocation {
 export interface SessionOverview {
   /**
    * `recoveryCodeCreatedAt`: when the owner's way back in without the password was made, and whether they
-   * said that it is written down. Null without a code, and on a shared device.
+   * said that it is written down. Both are null on a shared device; the second one also for somebody who
+   * cannot have a code, such as a manager.
    */
   user: { id: string; displayName: string; recoveryCodeCreatedAt?: string | null; recoveryCodeSaved?: boolean | null };
   sessionKind: string;

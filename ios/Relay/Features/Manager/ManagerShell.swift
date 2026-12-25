@@ -187,14 +187,14 @@ struct SetupTabScreen: View {
                     }
                     .accessibilityIdentifier("my-password")
                     // A manager who forgets the password gets a code from the owner.
-                    if workspace.role == "owner" {
+                    if model.session?.user.recoveryCodeSaved != nil {
                         NavigationLink {
                             RecoveryCodeScreen()
                         } label: {
                             Label {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("Recovery code")
-                                    if model.session?.user.savedRecoveryCode == nil {
+                                    if model.savedRecoveryCode == nil {
                                         Text("Not saved yet. You need it if you forget your password.")
                                             .font(.footnote)
                                             .foregroundStyle(.secondary)
@@ -421,7 +421,7 @@ struct RecoveryCodeScreen: View {
     /// The last try to make one got no answer.
     @State private var unsure = false
 
-    private var made: Date? { model.session?.user.savedRecoveryCode }
+    private var made: Date? { model.savedRecoveryCode }
 
     var body: some View {
         Form {

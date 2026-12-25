@@ -268,3 +268,37 @@ test('starting the demo over here is not mistaken for losing it', async () => {
   assert.equal(server.sessions(), before + 1);
   model.state.live?.stop();
 });
+
+test('a recovery code confirmed while the session is still on its way counts as saved, and a newer code does not', async () => {
+  let made = '2026-01-15T17:30:00.000Z';
+  let answer: (() => void) | null = null;
+  const session = () => ({
+    user: { id: 'u', displayName: 'Olivia', recoveryCodeCreatedAt: made, recoveryCodeSaved: false },
+    businesses: [{ id: 'b', name: 'Harbor', role: 'owner', locations: [{ id: 'loc-1', name: 'Main', timezone: 'UTC', permissions: [], stationIds: [] }] }],
+  });
+  const fetcher = (async (url: string) => {
+    if (url.endsWith('/meta')) return Response.json({ apiVersion: 1 });
+    if (url.endsWith('/auth/recovery-code/saved')) return Response.json({ saved: true, createdAt: made });
+    if (url.endsWith('/session')) {
+      const asked = session();
+      await new Promise<void>((resolve) => (answer = resolve));
+      return Response.json(asked);
+    }
+    throw new TypeError('Failed to fetch');
+  }) as unknown as typeof fetch;
+  const model = new OwnerModel(new ApiClient('/api/v1', tokens, fetcher));
+  const load = async (between: () => Promise<void> = async () => {}) => {
+    answer = null;
+    const loading = model.start();
+    while (!answer) await new Promise((resolve) => setTimeout(resolve, 1));
+    await between();
+    (answer as () => void)();
+    await loading;
+    return model.state.session?.user.recoveryCodeSaved;
+  };
+  assert.equal(await load(), false);
+  assert.equal(await load(() => model.confirmCode('ABCD-EFGH-JKMN-PQRS')), true);
+  made = '2026-01-16T09:00:00.000Z';
+  assert.equal(await load(), false, 'a code made since then has not been confirmed');
+  model.state.live?.stop();
+});
