@@ -562,7 +562,7 @@ struct OrderDetailScreen: View {
             }
             .refreshable { await load() }
         }
-        .navigationTitle(loader.value.map { "#\($0.order.displayReference)" } ?? String(localized: "Order"))
+        .navigationTitle(loader.value.map { "#\($0.order.displayReference)" } ?? (loader.error == nil ? "" : String(localized: "Order")))
         .navigationBarTitleDisplayMode(.inline)
         .managerToolbar()
         .sheet(item: $deciding) { item in

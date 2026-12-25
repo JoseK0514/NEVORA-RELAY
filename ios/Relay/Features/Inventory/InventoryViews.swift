@@ -485,7 +485,7 @@ struct IngredientDetailScreen: View {
                 }
             }
         }
-        .navigationTitle(mode == .records ? String(localized: "Details") : loader.value?.ingredient.name ?? String(localized: "Ingredient"))
+        .navigationTitle(mode == .records ? String(localized: "Details") : loader.value?.ingredient.name ?? (loader.error == nil ? "" : String(localized: "Ingredient")))
         .navigationBarTitleDisplayMode(.inline)
         .managerToolbar()
         .task(id: live.changeCount) { await load() }

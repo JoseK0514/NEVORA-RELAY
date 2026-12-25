@@ -210,9 +210,13 @@ struct TodayScreen: View {
     }
 
     private func load() async {
-        await loader.load { try await model.get("/today") }
-        if workspace.canAny(["config.manage", "business.manage"]) {
-            setup = try? await model.get("/setup")
+        await loader.load {
+            let today: Today = try await model.get("/today")
+            // Before the numbers show: its row above them would push them down a moment later.
+            if workspace.canAny(["config.manage", "business.manage"]) {
+                setup = try? await model.get("/setup")
+            }
+            return today
         }
     }
 }
