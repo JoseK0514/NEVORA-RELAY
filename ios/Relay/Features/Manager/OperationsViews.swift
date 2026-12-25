@@ -86,7 +86,7 @@ struct IntegrationScreen: View {
                                     if workspace.can("exceptions.manage") {
                                         Button("Try again") {
                                             Task {
-                                                await runner.run("retry-\(job.id)") { try await model.command("pos.retryJob", ["jobId": .string(job.id)]) }
+                                                await runner.run("retry-\(job.id)", success: String(localized: "Trying again")) { try await model.command("pos.retryJob", ["jobId": .string(job.id)]) }
                                                 await load()
                                             }
                                         }
