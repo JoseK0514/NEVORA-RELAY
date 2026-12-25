@@ -449,6 +449,8 @@ await run({ name: 'kitchen', database: 'relay_test_webkitchen' }, async (browser
   check(await spanish.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'nothing overflows sideways on a phone');
   await shot(spanish, '08-spanish-phone');
   await measure(spanish, 'phone, Spanish');
+  const rowHeight = () => id(spanish, `ticket-${later}`).evaluate((el) => Math.round(el.getBoundingClientRect().height));
+  const atStart = await rowHeight();
   await empezar.click();
   const deshacer = id(spanish, `undo-${later}-1`);
   await deshacer.waitFor();
@@ -456,6 +458,8 @@ await run({ name: 'kitchen', database: 'relay_test_webkitchen' }, async (browser
   check(await spanish.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'Undo beside Ready still fits a phone');
   await shot(spanish, '08b-spanish-phone-undo');
   await measure(spanish, 'phone, Spanish, undo offered');
+  const atReady = await rowHeight();
+  check(atReady === atStart, `the ticket keeps its height from Empezar to Listo (${atStart}, ${atReady})`);
   await deshacer.click();
   await empezar.waitFor();
   check((await id(spanish, 'toast').innerText()).includes('Inicio deshecho'), 'the undo is confirmed in Spanish');
