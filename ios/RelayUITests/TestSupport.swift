@@ -668,10 +668,20 @@ class RelayUITestCase: XCTestCase {
 
     enum ScrollDirection { case up, down }
 
+    /// Whether the element lies under a title bar. The rows of a list scroll through under it, and
+    /// the system still calls them tappable there, but the tap goes to the bar.
+    private func isUnderTitleBar(_ target: XCUIElement) -> Bool {
+        let frame = target.frame
+        return app.navigationBars.allElementsBoundByIndex.map(\.frame).contains { bar in
+            // The status bar above it covers as much.
+            bar.minX <= frame.midX && frame.midX <= bar.maxX && frame.midY < bar.maxY && frame.midY > bar.minY - 70
+        }
+    }
+
     /// Scrolls a lazily built list until the element exists and can be tapped.
     func scroll(to target: XCUIElement, _ what: String, direction: ScrollDirection = .up, maxSwipes: Int = 8, file: StaticString = #filePath, line: UInt = #line) {
         var swipes = 0
-        while !(target.exists && target.isHittable), swipes < maxSwipes {
+        while !(target.exists && target.isHittable && !isUnderTitleBar(target)), swipes < maxSwipes {
             if answerPasswordPrompt() { continue }
             swipes += 1
             // Already in the list: go to where it is, up or down. A swipe could fling past it.
