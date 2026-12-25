@@ -131,9 +131,10 @@ final class OwnerTourTests: RelayUITestCase {
         // Everything under Setup opens and loads from the server.
         openTab("Setup")
         let areas: [(id: String, name: String)] = [
-            ("more-setup", "setup"), ("more-menu", "menu-routing"), ("more-stations", "stations"),
-            ("more-team", "team"), ("more-devices", "devices"), ("more-daily", "daily-review"), ("more-exceptions", "exceptions"),
-            ("more-audit", "audit"), ("more-integration", "integration"), ("more-settings", "settings"), ("more-simpos", "simulated-pos"),
+            // In the order they are on screen, so the list only ever has to scroll one way.
+            ("more-setup", "setup"), ("more-menu", "menu-routing"), ("more-categories", "category-routing"), ("more-stations", "stations"),
+            ("more-team", "team"), ("more-devices", "devices"), ("more-integration", "integration"), ("more-settings", "settings"),
+            ("more-daily", "daily-review"), ("more-exceptions", "exceptions"), ("more-audit", "audit"), ("more-simpos", "simulated-pos"),
         ]
         var number = 7
         for area in areas {

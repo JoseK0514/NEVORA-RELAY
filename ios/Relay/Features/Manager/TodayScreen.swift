@@ -505,7 +505,7 @@ struct TodayListScreen: View {
                 Spacer(minLength: 12)
                 Text(Quantity.display(item.quantity, unit: item.unit)).monospacedDigit().foregroundStyle(.secondary)
             }
-            Text(verbatim: line([item.reason, item.displayReference.map { "#\($0)" }, item.by, Format.time(item.at, timeZone: workspace.timeZone)]))
+            Text(verbatim: line([item.kind == "prepared" ? item.reason.map(KitchenWords.remakeReason) : item.reason, item.displayReference.map { "#\($0)" }, item.by, Format.time(item.at, timeZone: workspace.timeZone)]))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
         }

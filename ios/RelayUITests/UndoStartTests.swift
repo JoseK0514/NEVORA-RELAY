@@ -35,10 +35,14 @@ final class UndoStartTests: RelayUITestCase {
                 XCTAssertTrue(undo.label.contains("Undo"), "The button should say Undo, saw “\(undo.label)”")
                 if attempt == 1 { capture("undo-01-offered") }
                 try expectBeef(api, used: stillStarted + Decimal(string: "0.150")!, from: before, "ticket \(ticket) started")
-                press(undo)
+                // The offer can run out between seeing the button and tapping it.
+                if undo.exists { press(undo) }
                 undone = element("start-\(ticket)-1").waitForExistence(timeout: 25)
             }
             if !undone {
+                // A tap that reached the server too late is refused with a message; close it
+                // so the next ticket can be tried.
+                if app.alerts.firstMatch.exists { app.alerts.buttons.firstMatch.tap() }
                 stillStarted += Decimal(string: "0.150")!
                 checkpoints.append("Ticket \(ticket): the 30 seconds ran out before the simulator tapped Undo; it stays started")
             }
