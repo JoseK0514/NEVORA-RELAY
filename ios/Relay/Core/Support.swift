@@ -108,6 +108,11 @@ enum Format {
         return date.formatted(style)
     }
 
+    /// How long something took: "45 sec", "8 min", "1 hr 5 min".
+    static func duration(seconds: Int) -> String {
+        elapsed(since: Date(timeIntervalSince1970: 0), now: Date(timeIntervalSince1970: TimeInterval(max(0, seconds))))
+    }
+
     /// Elapsed time for a ticket: "45 sec", "12 min", "1 hr 5 min".
     static func elapsed(since start: Date, now: Date = Date()) -> String {
         let seconds = max(0, Int(now.timeIntervalSince(start)))

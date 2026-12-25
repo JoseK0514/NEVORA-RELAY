@@ -382,7 +382,7 @@ struct RemovePairingSheet: View {
                   confirmDisabled: membershipId.isEmpty || pin.count < 4, runner: runner, confirm: submit) {
             if people.isEmpty {
                 Section {
-                    Text("No owner or manager has a PIN yet, so the pairing can’t be removed here. An owner or manager can remove this device from their own phone, under More, then Devices.")
+                    Text("No owner or manager has a PIN yet, so the pairing can’t be removed here. An owner or manager can remove this device from their own phone, under Setup, then Devices.")
                         .accessibilityIdentifier("unpair-unavailable")
                 }
             } else {

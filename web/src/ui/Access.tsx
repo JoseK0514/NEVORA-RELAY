@@ -204,7 +204,7 @@ function RemovePairing({ context, model, onClose }: { context: DeviceContext; mo
   return (
     <Sheet title={t('Remove pairing')} onClose={onClose} testId="remove-pairing">
       {context.canUnpair.length === 0 ? (
-        <p>{t('No owner or manager has a PIN yet, so the pairing can’t be removed here. An owner or manager can remove this device from their own phone, under More, then Devices.')}</p>
+        <p>{t('No owner or manager has a PIN yet, so the pairing can’t be removed here. An owner or manager can remove this device from their own phone, under Setup, then Devices.')}</p>
       ) : person ? (
         <>
           <PinEntry value={pin} onChange={setPin} label={t('Enter PIN for %@', person.displayName)} error={error} testId="unpair-pin" />

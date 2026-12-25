@@ -1,31 +1,28 @@
 import SwiftUI
 
 enum ManagerTab: Hashable {
-    case overview, orders, kitchen, inventory, more
+    case today, kitchen, inventory, setup
 }
 
-/// Owner and manager navigation: five tabs along the bottom on iPhone and iPad.
+/// Owner and manager navigation: four tabs along the bottom on iPhone and iPad. Today is what
+/// happened, Kitchen is what is happening, Inventory is what is on the shelf, and Setup is
+/// everything that is arranged once and then left alone.
 ///
-/// On iPad the system would float the tabs in the title bar, where five of them do not fit beside
-/// a screen's own buttons in portrait (the last ones end up behind a chevron). The tab view is
-/// therefore told it is compact, which keeps the bar at the bottom, and each screen is handed the
-/// real size class back so its own layout still uses the iPad's width.
+/// On iPad the system would float the tabs in the title bar, where they crowd a screen's own
+/// buttons in portrait. The tab view is therefore told it is compact, which keeps the bar at the
+/// bottom, and each screen is handed the real size class back so its own layout still uses the
+/// iPad's width.
 struct ManagerShell: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.horizontalSizeClass) private var sizeClass
     let workspace: Workspace
-    @State private var tab: ManagerTab = .overview
+    @State private var tab: ManagerTab = .today
 
     var body: some View {
         TabView(selection: $tab) {
             if workspace.canAny(["orders.view", "kitchen.view"]) {
-                Tab("Overview", systemImage: "gauge.with.dots.needle.33percent", value: ManagerTab.overview) {
-                    NavigationStack { OverviewScreen(workspace: workspace, tab: $tab) }.environment(\.horizontalSizeClass, sizeClass)
-                }
-            }
-            if workspace.can("orders.view") {
-                Tab("Orders", systemImage: "list.bullet.rectangle", value: ManagerTab.orders) {
-                    NavigationStack { OrdersScreen(workspace: workspace) }.environment(\.horizontalSizeClass, sizeClass)
+                Tab("Today", systemImage: "sun.max", value: ManagerTab.today) {
+                    NavigationStack { TodayScreen(workspace: workspace, tab: $tab) }.environment(\.horizontalSizeClass, sizeClass)
                 }
             }
             if workspace.canAny(["kitchen.view", "expedite.view", "kitchen.work"]) {
@@ -43,8 +40,8 @@ struct ManagerShell: View {
                     NavigationStack { InventoryScreen(workspace: workspace) }.environment(\.horizontalSizeClass, sizeClass)
                 }
             }
-            Tab("More", systemImage: "ellipsis.circle", value: ManagerTab.more) {
-                NavigationStack { MoreScreen(workspace: workspace) }.environment(\.horizontalSizeClass, sizeClass)
+            Tab("Setup", systemImage: "gearshape", value: ManagerTab.setup) {
+                NavigationStack { SetupTabScreen(workspace: workspace) }.environment(\.horizontalSizeClass, sizeClass)
             }
         }
         .tabViewStyle(.tabBarOnly)
@@ -67,15 +64,16 @@ private struct ManagerToolbar: ViewModifier {
         content.toolbar {
             if let label = model.environmentLabel {
                 // An iPhone title bar also holds a screen's own buttons, so it gets the short form.
-                // The full label is on the sign-in screen and at the top of More.
+                // The full label is on the sign-in screen and at the top of Setup.
                 ToolbarItem(placement: .topBarTrailing) { EnvironmentBadge(label: label, compact: sizeClass == .compact) }
             }
         }
     }
 }
 
-/// Everything that is not a daily tab, grouped by the job it serves.
-struct MoreScreen: View {
+/// What is arranged once and then left alone: the menu and its stations, the people and their
+/// devices, the POS, the restaurant's own settings, and the records kept of everything.
+struct SetupTabScreen: View {
     @EnvironmentObject private var model: AppModel
     let workspace: Workspace
     @State private var confirmSignOut = false
@@ -100,9 +98,7 @@ struct MoreScreen: View {
                         Label("Switch location", systemImage: "arrow.left.arrow.right")
                     }
                 }
-            }
-            if workspace.canAny(["config.manage", "business.manage"]) {
-                Section("Setup") {
+                if workspace.canAny(["config.manage", "business.manage"]) {
                     NavigationLink {
                         SetupScreen(workspace: workspace)
                     } label: {
@@ -112,9 +108,23 @@ struct MoreScreen: View {
                 }
             }
             // A section is shown only when this person can open something in it.
-            if workspace.canAny(["recipes.manage", "config.manage", "inventory.view", "pos.manage"]) {
-                Section("Menu and kitchen") {
-                    if workspace.canAny(["recipes.manage", "config.manage", "inventory.view"]) {
+            if workspace.canAny(["recipes.manage", "config.manage", "pos.manage"]) {
+                Section("Menu and stations") {
+                    NavigationLink {
+                        MenuRoutingScreen(workspace: workspace)
+                    } label: {
+                        Label("Menu and routing", systemImage: "arrow.triangle.branch")
+                    }
+                    .accessibilityIdentifier("more-menu")
+                    NavigationLink {
+                        StationsScreen(workspace: workspace)
+                    } label: {
+                        Label("Stations", systemImage: "square.grid.2x2")
+                    }
+                    .accessibilityIdentifier("more-stations")
+                    // Recipes live with the stock they use. They stay here for someone who can
+                    // edit recipes but is not shown the Inventory tab.
+                    if !workspace.can("inventory.view") {
                         NavigationLink {
                             RecipesScreen(workspace: workspace)
                         } label: {
@@ -122,23 +132,9 @@ struct MoreScreen: View {
                         }
                         .accessibilityIdentifier("more-recipes")
                     }
-                    if workspace.canAny(["recipes.manage", "config.manage", "pos.manage"]) {
-                        NavigationLink {
-                            MenuRoutingScreen(workspace: workspace)
-                        } label: {
-                            Label("Menu and routing", systemImage: "arrow.triangle.branch")
-                        }
-                        .accessibilityIdentifier("more-menu")
-                        NavigationLink {
-                            StationsScreen(workspace: workspace)
-                        } label: {
-                            Label("Stations", systemImage: "square.grid.2x2")
-                        }
-                        .accessibilityIdentifier("more-stations")
-                    }
                 }
             }
-            Section("People and devices") {
+            Section("Team and devices") {
                 if workspace.can("team.manage") {
                     NavigationLink {
                         TeamScreen(workspace: workspace)
@@ -161,8 +157,28 @@ struct MoreScreen: View {
                     Label("My PIN", systemImage: "number")
                 }
             }
-            if workspace.canAny(["orders.view", "exceptions.manage", "expedite.view", "diagnostics.view", "audit.view", "export.run"]) {
-                Section("Review") {
+            if workspace.canAny(["pos.manage", "diagnostics.view", "config.manage", "business.manage"]) {
+                Section("POS and restaurant") {
+                    if workspace.canAny(["pos.manage", "diagnostics.view"]) {
+                        NavigationLink {
+                            IntegrationScreen(workspace: workspace)
+                        } label: {
+                            Label("POS connection", systemImage: "point.3.connected.trianglepath.dotted")
+                        }
+                        .accessibilityIdentifier("more-integration")
+                    }
+                    if workspace.canAny(["config.manage", "business.manage"]) {
+                        NavigationLink {
+                            LocationSettingsScreen(workspace: workspace)
+                        } label: {
+                            Label("Restaurant settings", systemImage: "building.2")
+                        }
+                        .accessibilityIdentifier("more-settings")
+                    }
+                }
+            }
+            if workspace.canAny(["orders.view", "exceptions.manage", "expedite.view", "diagnostics.view", "audit.view", "export.run", "business.manage"]) {
+                Section("Records") {
                     if workspace.can("orders.view") {
                         NavigationLink {
                             DailyReviewScreen(workspace: workspace)
@@ -195,32 +211,13 @@ struct MoreScreen: View {
                         }
                         .accessibilityIdentifier("more-export")
                     }
-                }
-            }
-            if workspace.canAny(["pos.manage", "diagnostics.view", "config.manage", "business.manage", "exceptions.manage"]) {
-                Section("System") {
-                    if workspace.canAny(["pos.manage", "diagnostics.view"]) {
-                        NavigationLink {
-                            IntegrationScreen(workspace: workspace)
-                        } label: {
-                            Label("POS connection", systemImage: "point.3.connected.trianglepath.dotted")
-                        }
-                        .accessibilityIdentifier("more-integration")
-                    }
-                    if workspace.canAny(["config.manage", "business.manage"]) {
-                        NavigationLink {
-                            LocationSettingsScreen(workspace: workspace)
-                        } label: {
-                            Label("Location settings", systemImage: "gearshape")
-                        }
-                        .accessibilityIdentifier("more-settings")
-                    }
                     if workspace.canAny(["exceptions.manage", "business.manage", "diagnostics.view"]) {
                         NavigationLink {
                             RecoveryScreen(workspace: workspace)
                         } label: {
                             Label("Recovery", systemImage: "cross.case")
                         }
+                        .accessibilityIdentifier("more-recovery")
                     }
                 }
             }
@@ -259,7 +256,7 @@ struct MoreScreen: View {
                 .accessibilityIdentifier("sign-out")
             }
         }
-        .navigationTitle("More")
+        .navigationTitle("Setup")
         .managerToolbar()
         .confirmationDialog("Sign out of Relay on this device?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button("Sign out", role: .destructive) { Task { await model.signOut() } }

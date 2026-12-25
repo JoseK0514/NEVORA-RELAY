@@ -1,5 +1,5 @@
 {
-  "serviceDay": "2026-12-24",
+  "serviceDay": "2026-01-15",
   "timezone": "America/New_York",
   "targetTicketMinutes": 10,
   "numbers": {
@@ -14,6 +14,7 @@
     "needsDecision": 1,
     "openExceptions": 1,
     "unclassifiedPortions": 0,
+    "inRecovery": false,
     "pos": {
       "status": "verified",
       "displayName": "Simulated POS"

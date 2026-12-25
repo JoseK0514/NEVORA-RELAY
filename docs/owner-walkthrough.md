@@ -20,12 +20,12 @@ Both simulators show "Development" at the top. That label is always there in thi
 ## 1. Sign in as the owner (iPad)
 
 - Email `owner@harbor.example.test`, password `relay-demo-2026`.
-- You land on **Overview**. Open **Inventory**. Ground beef shows on hand 5.000 kg, reserved 0,
+- You land on **Today**. Open **Inventory**. Ground beef shows on hand 5.000 kg, reserved 0,
   available 5.000 kg. Burger buns show 10, 0, 10.
 
 ## 2. Pair the iPhone as a kitchen device
 
-- iPad: **More → Devices → Pair a device**. Name it "Line", leave **Station screen** selected,
+- iPad: **Setup → Devices → Pair a device**. Name it "Line", leave **Station screen** selected,
   switch on Grill and Assembly, tap **Create code**. A pairing code appears once.
 - iPhone: on the sign-in screen tap **Use a kitchen device**, enter the code.
 - iPhone now lists the staff who may use it. Tap **Gary Grill**, PIN `4827`. The board is empty.
@@ -101,12 +101,16 @@ Ticket 0042, two burgers, held at the POS. The command prints the order id (`ord
   replacement**, one burger, pick or type a reason, **Send to kitchen**.
   A second run opens; the first handoff stays in the history. Cook and hand it off: beef ends at
   4.550.
-- **A change mid-cook.** **More → Simulated POS**, open a ticket, change a quantity after
+- **A change mid-cook.** **Setup → Simulated POS**, open a ticket, change a quantity after
   cooking has started. The pass shows a decision to make instead of changing the ticket
   silently.
-- **A count.** **Inventory → an ingredient → Start a count**. The count sheet opens straight
-  away. Enter what is on the shelf.
-  Deliveries recorded before you finalize are carried forward.
+- **A count.** **Inventory → an ingredient → Count**. Enter what is on the shelf; on hand
+  becomes that number and the difference is kept in the history.
+  For a count that takes a while: **Details → Count while stock is moving**. Deliveries
+  recorded before you finalize are carried forward.
+- **The day so far.** **Today** shows orders completed, average time, late orders, remakes,
+  items running low and items wasted. Tap a number to see the list behind it. The target time
+  that makes an order late is under **Setup → Restaurant settings**.
 - **A lost connection.** `./scripts/dev-down` while the app is open. A banner says
   **Reconnecting** and gives the time the screen was last updated. `./scripts/dev-up` and it
   catches up.

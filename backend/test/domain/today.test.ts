@@ -57,6 +57,7 @@ test('a day with nothing in it reads as zeros, not as missing numbers', async ()
     needsDecision: 0,
     openExceptions: 0,
     unclassifiedPortions: 0,
+    inRecovery: false,
     pos: { status: t.attention.pos.status, displayName: t.attention.pos.displayName },
   });
 });

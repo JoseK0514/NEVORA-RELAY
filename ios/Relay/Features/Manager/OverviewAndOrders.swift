@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// What is happening right now, with every number leading to the records behind it.
+/// What is happening right now, station by station, with every number leading to the records
+/// behind it. Opened from Today.
 struct OverviewScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
@@ -175,7 +176,8 @@ struct OverviewScreen: View {
             }
             .refreshable { await load() }
         }
-        .navigationTitle(workspace.location.name)
+        .navigationTitle("Right now")
+        .navigationBarTitleDisplayMode(.inline)
         .managerToolbar()
         .task(id: live.changeCount) { await load() }
     }

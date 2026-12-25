@@ -10,7 +10,7 @@
     "commercialState": "open",
     "paymentState": "unpaid",
     "placedAt": "2026-01-15T17:30:00.000Z",
-    "serviceDay": "2026-12-24",
+    "serviceDay": "2026-01-15",
     "revisionNo": 3,
     "version": 4,
     "recoveryRequired": false
@@ -72,18 +72,18 @@
           },
           "components": [
             {
-              "total": "1.000000",
-              "baseUnit": "each",
-              "qtyPerUnit": "1.000000",
-              "ingredientId": "00000000-0000-4000-8000-000000000036",
-              "ingredientName": "Burger buns"
-            },
-            {
               "total": "0.150000",
               "baseUnit": "kg",
               "qtyPerUnit": "0.150000",
               "ingredientId": "00000000-0000-4000-8000-000000000032",
               "ingredientName": "Ground beef"
+            },
+            {
+              "total": "1.000000",
+              "baseUnit": "each",
+              "qtyPerUnit": "1.000000",
+              "ingredientId": "00000000-0000-4000-8000-000000000036",
+              "ingredientName": "Burger buns"
             }
           ],
           "coverage": "complete",
@@ -135,24 +135,24 @@
           "movements": [
             {
               "id": "00000000-0000-4000-8000-000000000066",
-              "ingredientId": "00000000-0000-4000-8000-000000000036",
-              "ingredient": "Burger buns",
-              "baseUnit": "each",
-              "quantity": "-1.000000",
-              "kind": "consumption",
-              "onHandAfter": "9.000000",
-              "sequence": 23,
-              "occurredAt": "2026-01-15T17:30:00.000Z",
-              "actor": "Gary Grill"
-            },
-            {
-              "id": "00000000-0000-4000-8000-000000000067",
               "ingredientId": "00000000-0000-4000-8000-000000000032",
               "ingredient": "Ground beef",
               "baseUnit": "kg",
               "quantity": "-0.150000",
               "kind": "consumption",
               "onHandAfter": "4.850000",
+              "sequence": 23,
+              "occurredAt": "2026-01-15T17:30:00.000Z",
+              "actor": "Gary Grill"
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000067",
+              "ingredientId": "00000000-0000-4000-8000-000000000036",
+              "ingredient": "Burger buns",
+              "baseUnit": "each",
+              "quantity": "-1.000000",
+              "kind": "consumption",
+              "onHandAfter": "9.000000",
               "sequence": 24,
               "occurredAt": "2026-01-15T17:30:00.000Z",
               "actor": "Gary Grill"
@@ -186,18 +186,18 @@
           },
           "components": [
             {
-              "total": "1.000000",
-              "baseUnit": "each",
-              "qtyPerUnit": "1.000000",
-              "ingredientId": "00000000-0000-4000-8000-000000000036",
-              "ingredientName": "Burger buns"
-            },
-            {
               "total": "0.150000",
               "baseUnit": "kg",
               "qtyPerUnit": "0.150000",
               "ingredientId": "00000000-0000-4000-8000-000000000032",
               "ingredientName": "Ground beef"
+            },
+            {
+              "total": "1.000000",
+              "baseUnit": "each",
+              "qtyPerUnit": "1.000000",
+              "ingredientId": "00000000-0000-4000-8000-000000000036",
+              "ingredientName": "Burger buns"
             }
           ],
           "coverage": "unmapped_modifier",
@@ -298,14 +298,14 @@
     {
       "at": "2026-01-15T17:30:00.000Z",
       "kind": "stock_movement",
-      "text": "Consumed 1 each Burger buns",
+      "text": "Consumed 0.15 kg Ground beef",
       "actor": "Gary Grill",
       "refId": "00000000-0000-4000-8000-000000000066"
     },
     {
       "at": "2026-01-15T17:30:00.000Z",
       "kind": "stock_movement",
-      "text": "Consumed 0.15 kg Ground beef",
+      "text": "Consumed 1 each Burger buns",
       "actor": "Gary Grill",
       "refId": "00000000-0000-4000-8000-000000000067"
     },

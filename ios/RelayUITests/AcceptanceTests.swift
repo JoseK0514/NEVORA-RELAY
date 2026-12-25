@@ -176,7 +176,10 @@ final class AcceptanceLineDeviceTests: RelayUITestCase {
         XCTAssertTrue(element("stock-reserved").label.contains("0.000"), "Reserved should read 0.000 kg, saw “\(element("stock-reserved").label)”")
         XCTAssertTrue(element("stock-available").label.contains("4.550"), "Available should read 4.550 kg")
         capture("09-owner-inventory-detail")
-        // The history lists each use with its ticket; opening one leads to the order and both handoffs.
+        // The history is under Details. It lists each use with its ticket; opening one leads to
+        // the order and both handoffs.
+        scroll(to: element("ingredient-details"), "Details on the ingredient")
+        tap("ingredient-details")
         let usage = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'movement-consumption-'")).firstMatch
         scroll(to: usage, "a ticket use in the beef history")
         usage.tap()

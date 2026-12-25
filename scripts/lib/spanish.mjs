@@ -232,8 +232,8 @@ export const SPANISH = {
   'Pass': 'Pase',
   'Remove pairing': 'Quitar vinculación',
   'Remove': 'Quitar',
-  'No owner or manager has a PIN yet, so the pairing can’t be removed here. An owner or manager can remove this device from their own phone, under More, then Devices.':
-    'Ningún dueño o gerente tiene PIN todavía, así que la vinculación no se puede quitar aquí. Un dueño o gerente puede quitar este dispositivo desde su propio teléfono, en Más y luego Dispositivos.',
+  'No owner or manager has a PIN yet, so the pairing can’t be removed here. An owner or manager can remove this device from their own phone, under Setup, then Devices.':
+    'Ningún dueño o gerente tiene PIN todavía, así que la vinculación no se puede quitar aquí. Un dueño o gerente puede quitar este dispositivo desde su propio teléfono, en Setup (configuración) y luego Devices (dispositivos).',
   'Who is removing it?': '¿Quién la quita?',
   'This device stops showing tickets straight away. Anyone using it is signed out, and it must be paired again with a new code.':
     'Este dispositivo deja de mostrar órdenes de inmediato. Quien lo esté usando sale de la sesión, y hay que vincularlo de nuevo con un código nuevo.',

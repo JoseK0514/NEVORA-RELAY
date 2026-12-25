@@ -20,7 +20,7 @@ step.
 - [x] Kitchen: release, station tasks, start/ready, handoff, changes, cancel, remake.
 - [x] Queries for every screen; live stream with cursors, heartbeat, reset and revocation.
 - [x] Recovery: separate registry, new epoch, fencing, quarantine, recorded decisions, resume.
-- [x] Contracts: OpenAPI, command catalog, 44 recorded responses shared with the iOS app.
+- [x] Contracts: OpenAPI, command catalog, 45 recorded responses shared with the iOS app.
 - [x] iOS app: access, setup, station board, pass board, manager areas, inventory, recipes,
       team and devices, exceptions, audit, export, recovery screen, Simulated POS (debug only).
 - [x] Acceptance A at engine and HTTP level with the exact totals.
@@ -201,14 +201,49 @@ step.
       - New simulator test `KitchenSpanishTests` (stage "kitchen-spanish-iphone"): the
         station in Spanish, a dropped burger reported from the cook's device, beef on hand
         checked after each step.
+- [ ] Phase 2, "an owner who understands the day in a minute". Written; server parts tested
+      here; **the iOS screens have not been compiled or run on a simulator yet** (not pushed
+      while run 51708166107 is in progress).
+      - Server (89 tests pass, `./scripts/verify --backend-only`): undo for Start
+        (`kitchen.undoStart`: 30 seconds, only by the person who tapped Start, only while no
+        other station has started; stock goes back exactly and the journal keeps both
+        entries); one target time per restaurant (`targetTicketMinutes`, default 10, 1 to
+        120); `GET /today` with six numbers and the list behind each; `inventory.countNow`, a
+        count in one step for people who may correct stock (the three-step count is
+        unchanged); an ingredient reports what it used and wasted today.
+        Tests: `service-pace.test.ts` (10), `today.test.ts` (8).
+      - Kitchen, iOS and web: Undo beside Ready for 30 seconds after Start. The web side is
+        checked end to end (stock back to 5.000 / 10 after an undo, the offer gone after 30 s).
+        The iOS side has a new simulator test, `UndoStartTests`, that has not run yet.
+      - Owner navigation, iOS: four tabs, Today, Kitchen, Inventory, Setup (was Overview,
+        Orders, Kitchen, Inventory, More). Nothing was removed; where each screen went:
+        Orders: Today → Orders. Overview: Today → "Right now, station by station". Daily
+        review: Today → "Earlier days", and Setup → Records. Recipes: Inventory → Recipes.
+        Everything else from More is under Setup, grouped as Menu and stations, Team and
+        devices, POS and restaurant, Records.
+      - Today: Orders completed, Average time, Late orders, Remakes, Running low, Wasted.
+        Each opens its list. No charts, no percentages. Rows for "N orders need a decision",
+        "POS not connected", "N problems to review", unfinished setup and recovery appear
+        only while they apply. The lists are read from the same answer as the numbers.
+      - Ingredient: the three figures, then Add stock, Count, Waste, then "Used today ·
+        Wasted today", then Details (warning level, the count that keeps later deliveries,
+        reserved for tickets, history, past counts, pack sizes, recipes). Count is one step
+        for someone who may correct stock; otherwise it starts the three-step count as before.
+      - Restaurant settings (was "Location settings"): target time per order.
+      - Simulator tests updated to the new places, with every earlier check kept: the owner
+        tour now also compares each Today number with the server, opens each list, and does a
+        one-step count after the count-with-a-delivery; the accessibility audit also covers
+        Today, one of its lists and the ingredient's Details.
+      - Not done in phase 2: the web owner screens (not approved). Owner screens are English
+        only, as before.
 - [ ] Web version, `web/` (see `web/README.md`). Approved so far: the kitchen and pass
       screens only, built while simulator runs are in progress. Not approved or started:
       owner and manager screens, hosting, deployment, hardened browser sign-in.
       - Done and checked in this container: pairing, PIN unlock, station ticket, pass
         ticket, mistakes and remakes, hand off, live updates, catching up after an outage,
         English and Spanish from the same table as iOS, light and dark.
-      - Checks: type check; 32 unit tests (`npm test`); one end-to-end run in Chromium against
-        the real server and PostgreSQL (`npm run e2e`), 37 checks, including the stock numbers
+      - Checks: type check; 35 unit tests (`npm test`); one end-to-end run in Chromium against
+        the real server and PostgreSQL (`npm run e2e`), 47 checks, including the stock numbers
         of Acceptance A's core (two burgers, one dropped and remade: beef 5.000 → 4.700 →
         4.550, three portions, never four) and, on every screen, button sizes of at least 44
         by 44 and WCAG AA text contrast measured from the rendered page.

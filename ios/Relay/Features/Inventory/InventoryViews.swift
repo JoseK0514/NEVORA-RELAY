@@ -33,6 +33,14 @@ struct InventoryScreen: View {
                     }
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("inventory-filter")
+                    if workspace.canAny(["recipes.manage", "config.manage", "inventory.view"]) {
+                        NavigationLink {
+                            RecipesScreen(workspace: workspace)
+                        } label: {
+                            Label("Recipes", systemImage: "book")
+                        }
+                        .accessibilityIdentifier("inventory-recipes")
+                    }
                 }
                 let words = search.trimmingCharacters(in: .whitespaces)
                 let shown = inventory.ingredients.filter { ingredient in
@@ -217,20 +225,26 @@ struct IngredientDetailScreen: View {
     @StateObject private var runner = ActionRunner()
     let workspace: Workspace
     let ingredientId: String
+    /// The everyday screen (figures and the three things people record) or the records behind it.
+    var mode: Mode = .summary
     @State private var sheet: StockSheet?
     @State private var correcting: IngredientDetail.Movement?
     @State private var voiding: IngredientDetail.Count?
     /// Earlier history loaded with "Show older entries".
     @State private var older: [IngredientDetail.Movement] = []
     @State private var olderCursor: Int?
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    enum Mode { case summary, records }
 
     enum StockSheet: Identifiable {
-        case receive, spoilage, record(IngredientDetail.Count), conversion, threshold
+        case receive, spoilage, countNow, record(IngredientDetail.Count), conversion, threshold
 
         var id: String {
             switch self {
             case .receive: return "receive"
             case .spoilage: return "spoilage"
+            case .countNow: return "count-now"
             case let .record(count): return "record-\(count.id)"
             case .conversion: return "conversion"
             case .threshold: return "threshold"
@@ -242,59 +256,63 @@ struct IngredientDetailScreen: View {
         LoadedContent(loader: loader, retry: load) { detail in
             let ingredient = detail.ingredient
             List {
-                Section {
-                    StockFigures(onHand: ingredient.onHand, reserved: ingredient.reserved, available: ingredient.available, unit: ingredient.baseUnit)
-                    HStack {
-                        StockStatusBadge(status: ingredient.status)
-                        if ingredient.quarantined { StatusBadge(text: String(localized: "Needs recovery review"), tone: .critical) }
-                    }
-                    if ingredient.status == "negative" {
-                        Label("More was used than recorded as received. Count this ingredient to correct it.", systemImage: "exclamationmark.triangle.fill")
-                            .font(.subheadline)
-                            .foregroundStyle(Color.statusCritical)
-                    }
-                    if let threshold = ingredient.lowStockThreshold {
-                        ValueRow(label: String(localized: "Low-stock warning"), value: String(localized: "Below \(Quantity.display(threshold, unit: ingredient.baseUnit))"))
-                    }
-                    if workspace.can("inventory.manage") {
-                        Button { sheet = .threshold } label: {
-                            Label(ingredient.lowStockThreshold == nil ? "Set a low-stock warning" : "Change low-stock warning", systemImage: "bell")
+                if mode == .summary {
+                    Section {
+                        StockFigures(onHand: ingredient.onHand, reserved: ingredient.reserved, available: ingredient.available, unit: ingredient.baseUnit)
+                        HStack {
+                            StockStatusBadge(status: ingredient.status)
+                            if ingredient.quarantined { StatusBadge(text: String(localized: "Needs recovery review"), tone: .critical) }
                         }
-                        .frame(minHeight: 44)
-                        .accessibilityIdentifier("action-threshold")
+                        if ingredient.status == "negative" {
+                            Label("More was used than recorded as received. Count this ingredient to correct it.", systemImage: "exclamationmark.triangle.fill")
+                                .font(.subheadline)
+                                .foregroundStyle(Color.statusCritical)
+                        }
+                        if workspace.can("inventory.manage") {
+                            recordButtons(detail)
+                                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                        }
+                        if let used = ingredient.usedToday, let wasted = ingredient.wastedToday {
+                            Text("Used today \(Quantity.display(used, unit: ingredient.baseUnit)) · Wasted today \(Quantity.display(wasted, unit: ingredient.baseUnit))")
+                                .font(.subheadline)
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                                .accessibilityIdentifier("stock-today")
+                        }
+                    } footer: {
+                        if ingredient.estimated {
+                            Text("Estimate. Recipe quantities are averages, so the real amount on the shelf can differ until you count.")
+                        }
                     }
-                } footer: {
-                    if ingredient.estimated {
-                        Text("Estimate. Recipe quantities are averages, so the real amount on the shelf can differ until you count.")
+                } else {
+                    Section {
+                        if let threshold = ingredient.lowStockThreshold {
+                            ValueRow(label: String(localized: "Low-stock warning"), value: String(localized: "Below \(Quantity.display(threshold, unit: ingredient.baseUnit))"))
+                        }
+                        if workspace.can("inventory.manage") {
+                            Button { sheet = .threshold } label: {
+                                Label(ingredient.lowStockThreshold == nil ? "Set a low-stock warning" : "Change low-stock warning", systemImage: "bell")
+                            }
+                            .frame(minHeight: 44)
+                            .accessibilityIdentifier("action-threshold")
+                        } else if ingredient.lowStockThreshold == nil {
+                            Text("No warning level set").foregroundStyle(.secondary)
+                        }
+                    } header: {
+                        Text("Warning level")
                     }
-                }
-
-                if workspace.can("inventory.manage") {
-                    Section("Record") {
-                        Button { sheet = .receive } label: { Label("Receive stock", systemImage: "arrow.down.circle") }
-                            .frame(minHeight: 44)
-                            .accessibilityIdentifier("action-receive")
-                        Button { sheet = .spoilage } label: { Label("Record spoilage", systemImage: "trash") }
-                            .frame(minHeight: 44)
-                            .accessibilityIdentifier("action-spoilage")
-                        if !detail.counts.contains(where: { $0.status == "open" }) {
+                    if workspace.can("inventory.manage"), !detail.counts.contains(where: { $0.status == "open" }) {
+                        Section {
                             Button {
-                                Task {
-                                    let started = await runner.run("open-count") {
-                                        try await model.command("inventory.openCount", ["ingredientId": .string(ingredientId)])
-                                    }
-                                    await load()
-                                    // Starting a count is always followed by entering it, so go straight there.
-                                    if started, let count = loader.value?.counts.first(where: { $0.status == "open" }) {
-                                        sheet = .record(count)
-                                    }
-                                }
+                                startLongCount()
                             } label: {
-                                Label("Start a count", systemImage: "number.circle")
+                                Label("Count while stock is moving", systemImage: "number.circle")
                             }
                             .frame(minHeight: 44)
                             .disabled(runner.busy)
-                            .accessibilityIdentifier("action-count")
+                            .accessibilityIdentifier("action-count-long")
+                        } footer: {
+                            Text("For a count that takes a while. Deliveries and tickets recorded after you start are kept when the count is finalized.")
                         }
                     }
                 }
@@ -341,7 +359,23 @@ struct IngredientDetailScreen: View {
                     }
                 }
 
-                if !detail.reservations.isEmpty {
+                if mode == .summary {
+                    Section {
+                        NavigationLink {
+                            IngredientDetailScreen(workspace: workspace, ingredientId: ingredientId, mode: .records)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Details")
+                                Text("History, reserved for tickets, pack sizes, warning level, recipes")
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .accessibilityIdentifier("ingredient-details")
+                    }
+                }
+
+                if mode == .records, !detail.reservations.isEmpty {
                     Section("Reserved for tickets") {
                         ForEach(detail.reservations) { reservation in
                             NavigationLink {
@@ -355,6 +389,7 @@ struct IngredientDetailScreen: View {
                     }
                 }
 
+                if mode == .records {
                 Section {
                     if detail.movements.isEmpty {
                         Text("No stock changes recorded yet.").foregroundStyle(.secondary)
@@ -426,16 +461,21 @@ struct IngredientDetailScreen: View {
                         ForEach(detail.usedByRecipes) { recipe in Text(recipe.name) }
                     }
                 }
+                }
             }
             .refreshable { await load() }
             .sheet(item: $sheet) { sheet in
                 switch sheet {
                 case .receive:
-                    StockEntrySheet(kind: .receive, ingredient: ingredient, conversions: detail.conversions) { saved(String(localized: "Stock received")) }
+                    StockEntrySheet(kind: .receive, ingredient: ingredient, conversions: detail.conversions) { _ in saved(String(localized: "Stock added")) }
                 case .spoilage:
-                    StockEntrySheet(kind: .spoilage, ingredient: ingredient, conversions: detail.conversions) { saved(String(localized: "Spoilage recorded")) }
+                    StockEntrySheet(kind: .spoilage, ingredient: ingredient, conversions: detail.conversions) { _ in saved(String(localized: "Waste recorded")) }
+                case .countNow:
+                    StockEntrySheet(kind: .countNow, ingredient: ingredient, conversions: detail.conversions) { receipt in
+                        saved(Self.countSaved(receipt, unit: ingredient.baseUnit))
+                    }
                 case let .record(count):
-                    StockEntrySheet(kind: .count(count.id), ingredient: ingredient, conversions: detail.conversions) {
+                    StockEntrySheet(kind: .count(count.id), ingredient: ingredient, conversions: detail.conversions) { _ in
                         saved(String(localized: "Counted amount saved. Finalize the count to apply it."))
                     }
                 case .conversion:
@@ -445,7 +485,7 @@ struct IngredientDetailScreen: View {
                 }
             }
         }
-        .navigationTitle(loader.value?.ingredient.name ?? String(localized: "Ingredient"))
+        .navigationTitle(mode == .records ? String(localized: "Details") : loader.value?.ingredient.name ?? String(localized: "Ingredient"))
         .navigationBarTitleDisplayMode(.inline)
         .managerToolbar()
         .task(id: live.changeCount) { await load() }
@@ -470,6 +510,63 @@ struct IngredientDetailScreen: View {
             }
             Button("Keep counting", role: .cancel) {}
         }
+    }
+
+    /// The three things people record about an ingredient, side by side; one under another at the
+    /// largest text sizes, where three labels no longer fit across.
+    @ViewBuilder private func recordButtons(_ detail: IngredientDetail) -> some View {
+        let open = detail.counts.first { $0.status == "open" }
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        layout {
+            recordButton(String(localized: "Add stock"), symbol: "plus.circle", id: "action-receive") { sheet = .receive }
+            recordButton(String(localized: "Count"), symbol: "number.circle", id: "action-count") {
+                if let open {
+                    sheet = .record(open)
+                } else if workspace.can("inventory.correct") {
+                    // Someone who may correct stock counts in one step: what is on the shelf now.
+                    sheet = .countNow
+                } else {
+                    startLongCount()
+                }
+            }
+            recordButton(String(localized: "Waste"), symbol: "trash", id: "action-spoilage") { sheet = .spoilage }
+        }
+        .disabled(runner.busy)
+    }
+
+    private func recordButton(_ title: String, symbol: String, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                Image(systemName: symbol).font(.title3).accessibilityHidden(true)
+                Text(title).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity, minHeight: 52)
+        }
+        .buttonStyle(.bordered)
+        .accessibilityIdentifier(id)
+    }
+
+    /// A count in three steps (start, enter, finalize), for counting while deliveries and tickets
+    /// keep moving stock. Starting one is always followed by entering it, so go straight there.
+    private func startLongCount() {
+        Task {
+            let started = await runner.run("open-count") {
+                try await model.command("inventory.openCount", ["ingredientId": .string(ingredientId)])
+            }
+            await load()
+            if started, let count = loader.value?.counts.first(where: { $0.status == "open" }) {
+                sheet = .record(count)
+            }
+        }
+    }
+
+    /// What a one-step count did, in the words of the person who counted.
+    static func countSaved(_ receipt: CommandReceipt?, unit: String) -> String {
+        guard let adjustment = receipt?.result["adjustment"]?.stringValue, let value = Quantity.decimal(adjustment) else {
+            return String(localized: "Count saved")
+        }
+        if value == 0 { return String(localized: "Count saved. It matched the books.") }
+        return String(localized: "Count saved. On hand changed by \(Quantity.signed(adjustment, unit: unit)).")
     }
 
     @ViewBuilder private func countBadge(_ count: IngredientDetail.Count) -> some View {
@@ -531,7 +628,7 @@ struct IngredientDetailScreen: View {
         switch movement.kind {
         case "consumption": return String(localized: "Used for a ticket")
         case "receipt": return String(localized: "Received")
-        case "spoilage": return String(localized: "Spoilage")
+        case "spoilage": return String(localized: "Waste")
         case "opening": return String(localized: "Opening amount")
         case "count_adjustment": return String(localized: "Count adjustment")
         case "correction": return String(localized: "Correction")
@@ -580,6 +677,8 @@ struct IngredientDetailScreen: View {
 struct StockEntrySheet: View {
     enum Kind {
         case receive, spoilage, count(String)
+        /// A count recorded and applied in one step.
+        case countNow
     }
 
     @EnvironmentObject private var model: AppModel
@@ -587,7 +686,8 @@ struct StockEntrySheet: View {
     let kind: Kind
     let ingredient: IngredientDetail.Ingredient
     let conversions: [IngredientDetail.Conversion]
-    let done: () -> Void
+    /// Called with what the server answered once the entry is saved.
+    let done: (CommandReceipt?) -> Void
     @State private var quantity = ""
     @State private var unit = ""
     @State private var note = ""
@@ -598,9 +698,10 @@ struct StockEntrySheet: View {
 
     private var title: String {
         switch kind {
-        case .receive: return String(localized: "Receive stock")
-        case .spoilage: return String(localized: "Record spoilage")
+        case .receive: return String(localized: "Add stock")
+        case .spoilage: return String(localized: "Record waste")
         case .count: return String(localized: "Counted amount")
+        case .countNow: return String(localized: "Count")
         }
     }
 
@@ -646,6 +747,10 @@ struct StockEntrySheet: View {
                 } footer: {
                     Text("If you’re not sure, the count is marked “Needs recount” instead of guessing.")
                 }
+            case .countNow:
+                Section {} footer: {
+                    Text("Enter what is on the shelf right now. On hand becomes this number, and the difference is recorded in the history. Stock held for open tickets stays held.")
+                }
             }
         }
         .onAppear { if unit.isEmpty { unit = ingredient.baseUnit } }
@@ -653,25 +758,30 @@ struct StockEntrySheet: View {
 
     private func submit() async -> Bool {
         guard let parsed else { return false }
+        var receipt: CommandReceipt?
         let ok = await runner.run("stock") {
             switch kind {
             case .receive:
                 var payload: [String: JSONValue] = ["ingredientId": .string(ingredient.id), "quantity": .string(parsed), "unit": .string(unit)]
                 if !note.isEmpty { payload["note"] = .string(note) }
-                try await model.command("inventory.receive", .object(payload))
+                receipt = try await model.command("inventory.receive", .object(payload))
             case .spoilage:
-                try await model.command("inventory.recordSpoilage", [
+                receipt = try await model.command("inventory.recordSpoilage", [
                     "ingredientId": .string(ingredient.id), "quantity": .string(parsed), "unit": .string(unit),
                     "reason": .string(ReasonField.clean(note)),
                 ])
             case let .count(countId):
-                try await model.command("inventory.recordCount", [
+                receipt = try await model.command("inventory.recordCount", [
                     "countId": .string(countId), "observedQuantity": .string(parsed), "unit": .string(unit),
                     "timing": .string(ambiguous ? "ambiguous" : "confirmed"),
                 ])
+            case .countNow:
+                receipt = try await model.command("inventory.countNow", [
+                    "ingredientId": .string(ingredient.id), "observedQuantity": .string(parsed), "unit": .string(unit),
+                ])
             }
         }
-        if ok { done() }
+        if ok { done(receipt) }
         return ok
     }
 }

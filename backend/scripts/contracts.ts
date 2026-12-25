@@ -22,12 +22,12 @@ const stable = (text: string): string =>
       return ids.get(m) as string;
     })
     .replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z/g, '2026-01-15T17:30:00.000Z')
-    .replace(/"(serviceDay|service_day)":"\d{4}-\d{2}-\d{2}"/g, '"$1":"2026-01-15"')
+    .replace(/"(serviceDay|service_day)":(\s*)"\d{4}-\d{2}-\d{2}"/g, '"$1":$2"2026-01-15"')
     .replace(/\b(rl[pds]_)[A-Za-z0-9_-]{20,}/g, '$1EXAMPLE')
     .replace(/\bm_[0-9a-f]{10}\b/g, 'm_example')
     .replace(/req_00000000-[0-9a-f-]+/g, 'req_example')
     .replace(/[a-z.]+\.[0-9a-f]{6}@example\.test/g, (m) => m.replace(/\.[0-9a-f]{6}@/, '@'))
-    .replace(/"code":"[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}"/g, '"code":"ABCD-EFGH-JKLM"');
+    .replace(/"code":(\s*)"[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}"/g, '"code":$1"ABCD-EFGH-JKLM"');
 const save = (name: string, body: unknown) => writeFileSync(join(fixtures, `${name}.json`), `${stable(JSON.stringify(body, null, 2))}\n`);
 
 const s = await createStack();

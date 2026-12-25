@@ -124,6 +124,19 @@ final class ContractTests: XCTestCase {
         XCTAssertNotNil(resolved.exceptions.first?.resolvedBy)
         XCTAssertFalse(try Fixture.decode(AuditLog.self, "audit").events.isEmpty)
         _ = try Fixture.decode(DailyReview.self, "daily-review")
+        // Today: every number is the length of the list behind it.
+        let today = try Fixture.decode(Today.self, "today")
+        XCTAssertEqual(today.targetTicketMinutes, 10)
+        XCTAssertEqual(Set(today.tickets.filter { $0.handedOffAt != nil }.map(\.orderId)).count, today.numbers.ordersCompleted)
+        XCTAssertEqual(today.tickets.filter(\.late).count, today.numbers.lateOrders)
+        XCTAssertEqual(today.remakes.count, today.numbers.remakes)
+        XCTAssertEqual(today.low.count, today.numbers.runningLow)
+        XCTAssertEqual(today.waste.count, today.numbers.wasted)
+        XCTAssertFalse(today.attention.inRecovery)
+        XCTAssertNotNil(today.attention.pos)
+        let beef = try Fixture.decode(IngredientDetail.self, "ingredient-beef").ingredient
+        XCTAssertNotNil(Quantity.decimal(beef.usedToday), "An ingredient says what it used today")
+        XCTAssertNotNil(Quantity.decimal(beef.wastedToday), "An ingredient says what was wasted today")
         XCTAssertNil(try Fixture.decode(RecoveryStatus.self, "recovery-none").recoveryCase)
     }
 

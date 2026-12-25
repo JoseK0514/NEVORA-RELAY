@@ -68,6 +68,8 @@ struct SessionOverview: Decodable {
         let name: String
         let timezone: String
         let serviceDayCutoff: String
+        /// Minutes a ticket may take before it counts as late. Absent from an older server.
+        let targetTicketMinutes: Int?
         let authorityEpoch: Int
         let status: String
         let permissions: [String]
@@ -278,6 +280,87 @@ struct SetupProgress: Decodable {
     let complete: Bool
     let nextStep: String?
     let completedCount: Int
+}
+
+/// The owner's day: six numbers and the list behind each.
+struct Today: Decodable {
+    struct Numbers: Decodable, Equatable {
+        let ordersCompleted: Int
+        /// Nil until an order has been handed off today.
+        let averageTicketSeconds: Int?
+        let lateOrders: Int
+        let remakes: Int
+        let runningLow: Int
+        let wasted: Int
+    }
+    struct Attention: Decodable {
+        struct POS: Decodable {
+            let status: String
+            let displayName: String
+        }
+        let needsDecision: Int
+        let openExceptions: Int
+        let unclassifiedPortions: Int
+        let inRecovery: Bool
+        let pos: POS?
+    }
+    /// One trip through the kitchen: from reaching it to handoff, or to now while still open.
+    struct Ticket: Decodable, Identifiable {
+        let runId: String
+        let orderId: String
+        let displayReference: String
+        let serviceType: String
+        let tableRef: String?
+        let pickupRef: String?
+        let replacement: Bool
+        let openedAt: Date
+        let handedOffAt: Date?
+        let seconds: Int
+        let late: Bool
+        var id: String { runId }
+    }
+    struct Remake: Decodable, Identifiable {
+        let attemptId: String
+        let orderId: String
+        let displayReference: String
+        let itemName: String?
+        let reason: String?
+        let at: Date
+        var id: String { attemptId }
+    }
+    struct LowItem: Decodable, Identifiable {
+        let ingredientId: String
+        let name: String
+        let baseUnit: String
+        let onHand: String
+        let available: String
+        let lowStockThreshold: String?
+        let status: String
+        var id: String { ingredientId }
+    }
+    struct WasteItem: Decodable, Identifiable {
+        let id: String
+        /// "prepared" for food that was made and thrown away, "ingredient" for stock thrown away unused.
+        let kind: String
+        let name: String?
+        let quantity: String
+        let unit: String?
+        let reason: String?
+        let at: Date
+        let by: String?
+        let orderId: String?
+        let displayReference: String?
+        let ingredientId: String?
+    }
+
+    let serviceDay: String
+    let targetTicketMinutes: Int
+    let numbers: Numbers
+    let attention: Attention
+    let tickets: [Ticket]
+    let remakes: [Remake]
+    let low: [LowItem]
+    let waste: [WasteItem]
 }
 
 struct Overview: Decodable {
@@ -548,6 +631,9 @@ struct IngredientDetail: Decodable {
         let status: String
         let quarantined: Bool
         let estimated: Bool
+        /// Used by tickets and recorded as waste since the service day began. Absent from an older server.
+        let usedToday: String?
+        let wastedToday: String?
     }
     struct Conversion: Decodable, Identifiable {
         let id: String

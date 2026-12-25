@@ -74,7 +74,8 @@ export async function today(tx: Tx, scope: Scope): Promise<Record<string, unknow
     `SELECT
        (SELECT count(DISTINCT c.order_id)::int FROM order_changes c WHERE c.location_id = $1 AND c.status = 'open') AS needs_decision,
        (SELECT count(*)::int FROM operational_exceptions e WHERE e.location_id = $1 AND e.status = 'open') AS open_exceptions,
-       (SELECT count(*)::int FROM preparation_attempts a WHERE a.location_id = $1 AND a.state = 'canceled' AND a.consumed AND a.disposition = 'unclassified') AS unclassified`,
+       (SELECT count(*)::int FROM preparation_attempts a WHERE a.location_id = $1 AND a.state = 'canceled' AND a.consumed AND a.disposition = 'unclassified') AS unclassified,
+       (SELECT r.status FROM location_runtime r WHERE r.location_id = $1) AS runtime_status`,
     [scope.locationId],
   );
   const conn = await tx.maybeOne(`SELECT status, display_name FROM pos_connections WHERE location_id = $1 AND status <> 'disconnected'`, [scope.locationId]);
@@ -97,6 +98,7 @@ export async function today(tx: Tx, scope: Scope): Promise<Record<string, unknow
       needsDecision: also.needs_decision,
       openExceptions: also.open_exceptions,
       unclassifiedPortions: also.unclassified,
+      inRecovery: also.runtime_status === 'recovery',
       pos: conn ? { status: conn.status, displayName: conn.display_name } : null,
     },
     tickets: tickets.map((t) => ({

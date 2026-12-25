@@ -10,7 +10,7 @@
     "commercialState": "open",
     "paymentState": "unpaid",
     "placedAt": "2026-01-15T17:30:00.000Z",
-    "serviceDay": "2026-12-24",
+    "serviceDay": "2026-01-15",
     "revisionNo": 1,
     "version": 2,
     "recoveryRequired": false
@@ -72,18 +72,18 @@
           },
           "components": [
             {
-              "total": "1.000000",
-              "baseUnit": "each",
-              "qtyPerUnit": "1.000000",
-              "ingredientId": "00000000-0000-4000-8000-000000000036",
-              "ingredientName": "Burger buns"
-            },
-            {
               "total": "0.150000",
               "baseUnit": "kg",
               "qtyPerUnit": "0.150000",
               "ingredientId": "00000000-0000-4000-8000-000000000032",
               "ingredientName": "Ground beef"
+            },
+            {
+              "total": "1.000000",
+              "baseUnit": "each",
+              "qtyPerUnit": "1.000000",
+              "ingredientId": "00000000-0000-4000-8000-000000000036",
+              "ingredientName": "Burger buns"
             }
           ],
           "coverage": "complete",

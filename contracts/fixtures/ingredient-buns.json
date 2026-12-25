@@ -12,8 +12,8 @@
     "status": "ok",
     "quarantined": false,
     "estimated": true,
-    "usedToday": "2.000000",
-    "wastedToday": "0"
+    "usedToday": "2.000",
+    "wastedToday": "0.000"
   },
   "conversions": [
     {
@@ -90,11 +90,11 @@
       "correctedByMovementId": null
     },
     {
-      "id": "00000000-0000-4000-8000-000000000062",
+      "id": "00000000-0000-4000-8000-000000000063",
       "kind": "consumption",
       "quantity": "-1.000000",
       "onHandAfter": "8.000000",
-      "sequence": 35,
+      "sequence": 36,
       "occurredAt": "2026-01-15T17:30:00.000Z",
       "reason": null,
       "enteredQuantity": null,
@@ -111,11 +111,11 @@
       "correctedByMovementId": null
     },
     {
-      "id": "00000000-0000-4000-8000-000000000066",
+      "id": "00000000-0000-4000-8000-000000000067",
       "kind": "consumption",
       "quantity": "-1.000000",
       "onHandAfter": "9.000000",
-      "sequence": 23,
+      "sequence": 24,
       "occurredAt": "2026-01-15T17:30:00.000Z",
       "reason": null,
       "enteredQuantity": null,

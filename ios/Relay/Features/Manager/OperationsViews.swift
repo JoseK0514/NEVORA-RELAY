@@ -787,6 +787,7 @@ struct LocationSettingsScreen: View {
     @State private var name = ""
     @State private var timezone = ""
     @State private var cutoff = Date()
+    @State private var targetMinutes = KitchenWork.defaultTargetMinutes
     /// What the server holds, as last loaded or saved. "Saved" is shown only while the form matches it.
     @State private var stored: Draft?
     @State private var savedOnce = false
@@ -795,14 +796,15 @@ struct LocationSettingsScreen: View {
         var name: String
         var timezone: String
         var cutoff: String
+        var targetMinutes: Int
     }
 
-    private var draft: Draft { Draft(name: name.trimmingCharacters(in: .whitespaces), timezone: timezone, cutoff: cutoffText) }
+    private var draft: Draft { Draft(name: name.trimmingCharacters(in: .whitespaces), timezone: timezone, cutoff: cutoffText, targetMinutes: targetMinutes) }
     private var changed: Bool { stored != nil && draft != stored }
 
     var body: some View {
         Form {
-            Section("Location") {
+            Section("Restaurant") {
                 TextField("Name", text: $name).accessibilityIdentifier("location-name")
                 NavigationLink {
                     TimeZonePicker(selection: $timezone)
@@ -818,12 +820,23 @@ struct LocationSettingsScreen: View {
                 Text("Orders placed after midnight but before this time count toward the previous day.")
             }
             Section {
+                Stepper(value: $targetMinutes, in: 1...120) {
+                    LabeledContent("Target time per order") {
+                        Text("\(targetMinutes) min").monospacedDigit()
+                    }
+                }
+                .accessibilityIdentifier("target-minutes")
+            } footer: {
+                Text("From when an order reaches the kitchen until it is handed off. An order that takes longer counts as late on Today, and its clock in the kitchen changes colour at this time.")
+            }
+            Section {
                 ActionButton(title: String(localized: "Save"), pending: runner.isPending("save"), disabled: draft.name.isEmpty || !changed) {
                     let sending = draft
                     Task {
                         let ok = await runner.run("save", success: String(localized: "Settings saved")) {
                             try await model.command("config.updateLocation", [
                                 "name": .string(sending.name), "timezone": .string(sending.timezone), "serviceDayCutoff": .string(sending.cutoff),
+                                "targetTicketMinutes": .int(sending.targetMinutes),
                             ])
                         }
                         if ok {
@@ -849,7 +862,7 @@ struct LocationSettingsScreen: View {
                 ValueRow(label: String(localized: "Data"), value: model.session?.environment.synthetic == true ? String(localized: "Synthetic test data") : String(localized: "Live"))
             }
         }
-        .navigationTitle("Location settings")
+        .navigationTitle("Restaurant settings")
         .managerToolbar()
         .onAppear {
             // Coming back from the time zone list must not throw away what was typed.
@@ -862,8 +875,9 @@ struct LocationSettingsScreen: View {
                 seconds = parts[0] * 3600 + parts[1] * 60
                 cutoff = Date(timeIntervalSince1970: TimeInterval(seconds))
             }
+            targetMinutes = workspace.location.targetTicketMinutes ?? KitchenWork.defaultTargetMinutes
             stored = Draft(name: workspace.location.name.trimmingCharacters(in: .whitespaces), timezone: workspace.location.timezone,
-                           cutoff: String(format: "%02d:%02d", seconds / 3600, (seconds % 3600) / 60))
+                           cutoff: String(format: "%02d:%02d", seconds / 3600, (seconds % 3600) / 60), targetMinutes: targetMinutes)
         }
         .actionFeedback(runner)
     }

@@ -127,7 +127,7 @@ final class OnboardingTests: RelayUITestCase {
 
         // The owner signs out; the cook accepts the invitation and the device is paired.
         goBack()
-        openTab("More")
+        openTab("Setup")
         scroll(to: element("sign-out"), "Sign out")
         tap("sign-out")
         confirmDialog("Sign out")

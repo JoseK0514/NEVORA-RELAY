@@ -438,7 +438,7 @@ export async function ingredientDetail(tx: Tx, scope: Scope, ingredientId: strin
   // What this ingredient did today, by the restaurant's own service day. An undone Start is a
   // consumption with the opposite sign, so "used" is what was really used.
   const day = await tx.one(
-    `SELECT coalesce(-sum(m.signed_qty) FILTER (WHERE m.kind = 'consumption'), 0)::text AS used, coalesce(-sum(m.signed_qty) FILTER (WHERE m.kind = 'spoilage'), 0)::text AS wasted
+    `SELECT round(coalesce(-sum(m.signed_qty) FILTER (WHERE m.kind = 'consumption'), 0), 3)::text AS used, round(coalesce(-sum(m.signed_qty) FILTER (WHERE m.kind = 'spoilage'), 0), 3)::text AS wasted
      FROM locations l LEFT JOIN stock_movements m ON m.location_id = l.id AND m.ingredient_id = $1
        AND m.occurred_at >= ((${SERVICE_DAY_NOW} + l.service_day_cutoff) AT TIME ZONE l.timezone)
        AND NOT (m.kind = 'spoilage' AND EXISTS (SELECT 1 FROM stock_movements c WHERE c.corrects_movement_id = m.id))
