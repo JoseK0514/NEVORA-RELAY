@@ -289,6 +289,36 @@ export async function hurriedTaps(page, control, { at = 0.2, after = [150, 300, 
   }
 }
 
+/** Longer than the page waits for the second tap of a double tap (AGAIN_MS in src/ui/leaving.ts). */
+const NEXT_TAP_MS = 450;
+
+/**
+ * Clicks no faster than a person where a sheet has just opened or closed. The page takes a click
+ * within 0.4 seconds of the last one, on the same spot, for the end of a double tap that was not
+ * meant for what came up there. Nobody sees a new sheet, reads it and answers it in that time; a
+ * test does. What a hurried hand does is tested with `hurriedTaps`, which this leaves alone.
+ */
+async function clickLikeAPerson(browser) {
+  const page = await browser.newPage();
+  const locator = Object.getPrototypeOf(page.locator('html'));
+  await page.close();
+  const last = new WeakMap();
+  const sheets = (on) => on.evaluate(() => [...document.querySelectorAll('dialog[open]')].map((d) => d.dataset.testid ?? d.className).join()).catch(() => '');
+  for (const action of ['click', 'check', 'uncheck']) {
+    const quick = locator[action];
+    locator[action] = async function (...given) {
+      const on = this.page();
+      await this.waitFor({ timeout: given[0]?.timeout }).catch(() => {});
+      const now = await sheets(on);
+      const before = last.get(on);
+      if (before && (before.sheets !== '' || now !== '')) await sleep(Math.max(0, NEXT_TAP_MS - (Date.now() - before.at)));
+      const done = await quick.apply(this, given);
+      last.set(on, { at: Date.now(), sheets: now });
+      return done;
+    };
+  }
+}
+
 /** Where the keyboard is. */
 export const focusOf = (page) => page.evaluate(() => document.activeElement?.dataset.testid ?? document.activeElement?.tagName);
 
@@ -325,6 +355,7 @@ export async function run({ name: given, database: base, seed = true, folders = 
     await waitForWeb(web);
     say(`== Browser build: ${RELEASE ? 'release' : 'development, with the testing tools'}`);
     browser = await chromium.launch();
+    await clickLikeAPerson(browser);
     await work(browser, out);
     check(findings.length === 0, `on ${measured.length} screens and states every control is at least 44 by 44 and named, all text meets WCAG AA contrast, and nothing overflows${findings.length ? `: ${findings.join(' | ')}` : ''}`);
     check(errors.length === 0, `no errors in any browser console${errors.length ? `: ${errors.join(' | ')}` : ''}`);

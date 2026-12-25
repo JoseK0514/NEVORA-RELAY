@@ -955,8 +955,6 @@ async function simulatedPos(page, api) {
   let sent;
   await eventually(async () => Boolean((sent = (await api.get('/orders')).orders.find((o) => o.tableRef === '12' && o.summary.includes('2 × Fries')))), true, 'the ticket reached the server through the POS path');
   await eventually(() => id(page, `simpos-order-${sent.displayReference}`).count(), 1, 'and it is in the panel');
-  // Longer than a double tap: a second tap on the spot of a sheet's button is not for the screen under it.
-  await sleep(500);
   await id(page, `simpos-order-${sent.displayReference}`).click();
   await measure(page, 'simulated ticket sheet');
   await id(page, 'sim-cancel').click();

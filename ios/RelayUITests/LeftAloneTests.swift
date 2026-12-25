@@ -25,7 +25,8 @@ final class LeftAloneTests: RelayUITestCase {
             try Conductor.leaveAlone(device: device)
             _ = line.waitForExistence(timeout: 40)
         }
-        XCTAssertTrue(waitFor(line, "the line about the PIN", timeout: 5).label.contains("The next step asks for a PIN"))
+        let says = waitFor(line, "the line about the PIN", timeout: 5).label
+        XCTAssertTrue(says.contains("The next step asks for a PIN"), "The line should say that a PIN is asked for, saw “\(says)”")
         _ = try api.posSendTicket(ticket: later, table: "4", items: burger)
         reveal("start-\(later)-1", "a new ticket on the screen left alone", timeout: 90)
         XCTAssertTrue(line.exists, "A new ticket is not somebody being there")

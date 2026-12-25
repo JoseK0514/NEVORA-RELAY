@@ -190,6 +190,10 @@ struct BoardScreen: View {
                     .padding(.vertical, 4)
                     .background(.bar)
                     .transition(.opacity)
+                    // One thing to read out: the lock says nothing that the words do not.
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("The next step asks for a PIN")
+                    .accessibilityAddTraits(.isStaticText)
                     .accessibilityIdentifier("pin-line")
             }
         }
