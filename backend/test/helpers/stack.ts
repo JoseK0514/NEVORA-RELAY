@@ -384,6 +384,19 @@ export interface StaffOnDevice {
 }
 
 /**
+ * A random four-digit PIN the server accepts. The server refuses one repeated digit (7777) and
+ * runs up or down (4567, 8765); a random draw lands on one of those about once in 500 times,
+ * so those draws are thrown away here instead of failing a test that is about something else.
+ */
+export function randomStaffPin(): string {
+  for (;;) {
+    const pin = String(2580 + Math.floor(Math.random() * 7000));
+    if (/^(\d)\1+$/.test(pin) || '0123456789'.includes(pin) || '9876543210'.includes(pin)) continue;
+    return pin;
+  }
+}
+
+/**
  * Invite a staff member, redeem the invitation, pair a device with an enrollment code and unlock it
  * with the person's PIN — the complete access path a kitchen tablet goes through.
  */
@@ -393,11 +406,7 @@ export async function staffOnDevice(
   who: { name: string; role: 'kitchen' | 'expediter' | 'manager'; stationIds?: string[] | null; permissions?: string[]; pin?: string },
   device: { label: string; mode: 'station' | 'expediter' | 'manager'; stationIds?: string[] },
 ): Promise<StaffOnDevice> {
-  const pin =
-    who.pin ??
-    String(2580 + Math.floor(Math.random() * 7000))
-      .padStart(4, '0')
-      .replace(/^(\d)\1{3}$/, '4827');
+  const pin = who.pin ?? randomStaffPin();
   const email = `${who.name.toLowerCase().replace(/[^a-z0-9]/g, '.')}.${randomBytes(3).toString('hex')}@example.test`;
   const inv = await s.cmd(r.owner, r.locationId, 'access.invite', {
     displayName: who.name,
