@@ -191,7 +191,7 @@ struct SimTicketSheet: View {
 
     var body: some View {
         FormSheet(title: String(localized: "New ticket"), confirmTitle: String(localized: "Send"),
-                  confirmDisabled: quantities.values.reduce(0, +) == 0, holdsMenus: true, runner: runner, confirm: submit) {
+                  confirmDisabled: quantities.values.reduce(0, +) == 0, staysPut: true, runner: runner, confirm: submit) {
             Section("Items") {
                 ForEach(catalog.items) { item in
                     Stepper(value: Binding(get: { quantities[item.id] ?? 0 }, set: { quantities[item.id] = $0 }), in: 0 ... 20) {

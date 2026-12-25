@@ -89,7 +89,7 @@ final class OwnerTourTests: RelayUITestCase {
         type("2", into: "quantity-field")
         // The units are beside the amount, one tap each, with the keyboard still open.
         tap("unit-lb")
-        XCTAssertTrue(element("unit-lb").isSelected, "lb is chosen")
+        waitUntil("lb is chosen", timeout: 5) { self.element("unit-lb").isSelected }
         capture("05-units")
         tap("sheet-confirm")
         let beefAfter = beefBefore + (try XCTUnwrap(Decimal(string: "0.907185")))

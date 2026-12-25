@@ -179,7 +179,7 @@ struct AddIngredientSheet: View {
     }
 
     var body: some View {
-        FormSheet(title: String(localized: "Add ingredient"), confirmTitle: String(localized: "Add"), confirmDisabled: !valid, runner: runner, confirm: submit) {
+        FormSheet(title: String(localized: "Add ingredient"), confirmTitle: String(localized: "Add"), confirmDisabled: !valid, staysPut: true, runner: runner, confirm: submit) {
             Section {
                 TextField("Name", text: $name).accessibilityIdentifier("ingredient-name")
                 UnitButtons(label: String(localized: "Tracked in"), units: units, unit: $unit)
@@ -742,7 +742,7 @@ struct StockEntrySheet: View {
     }
 
     var body: some View {
-        FormSheet(title: title, confirmTitle: String(localized: "Save"), confirmDisabled: !valid, runner: runner, confirm: submit) {
+        FormSheet(title: title, confirmTitle: String(localized: "Save"), confirmDisabled: !valid, staysPut: true, runner: runner, confirm: submit) {
             Section {
                 TextField("Quantity", text: $quantity)
                     .keyboardType(.decimalPad)

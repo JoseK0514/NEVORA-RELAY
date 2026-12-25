@@ -670,9 +670,10 @@ struct FormSheet<Content: View>: View {
     let title: String
     let confirmTitle: String
     var confirmDisabled = false
-    /// For a form that is typed into and also has menus. On an iPad a small sheet moves when the
-    /// keyboard comes or goes, and a menu opened at that moment closes again; a full-height one stays.
-    var holdsMenus = false
+    /// For a form that is typed into and also has menus or unit buttons. On an iPad a small sheet
+    /// moves when the keyboard comes or goes, away from under the finger, and the tap is lost; a
+    /// full-height one stays where it is.
+    var staysPut = false
     @ObservedObject var runner: ActionRunner
     let confirm: () async -> Bool
     @ViewBuilder let content: () -> Content
@@ -704,7 +705,7 @@ struct FormSheet<Content: View>: View {
                 .actionFeedback(runner)
                 .interactiveDismissDisabled()
         }
-        .fullHeight(holdsMenus)
+        .fullHeight(staysPut)
     }
 }
 

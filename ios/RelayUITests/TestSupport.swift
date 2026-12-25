@@ -349,13 +349,29 @@ class RelayUITestCase: XCTestCase {
         type(text, into: field, named: title, file: file, line: line)
     }
 
+    /// Taps a field until it has the cursor. A tap that lands while the screen is still being laid
+    /// out (a new text size, a sheet on its way in) does not always reach the field.
+    private func focus(_ field: XCUIElement, named identifier: String, file: StaticString, line: UInt) {
+        for _ in 1...4 {
+            field.tap()
+            let end = Date().addingTimeInterval(4)
+            while Date() < end {
+                if field.value(forKey: "hasKeyboardFocus") as? Bool == true {
+                    Thread.sleep(forTimeInterval: 0.4)
+                    return
+                }
+                Thread.sleep(forTimeInterval: 0.25)
+            }
+        }
+        capture("failure-focus-\(identifier)")
+        XCTFail("\(identifier) never got the cursor", file: file, line: line)
+    }
+
     private func type(_ text: String, into field: XCUIElement, named identifier: String, file: StaticString, line: UInt) {
         // On a busy simulator a tap can land before the field takes the keyboard, and the typed
         // text then goes nowhere. Type only once the field has focus, and check it arrived.
         for attempt in 1...3 {
-            field.tap()
-            _ = app.keyboards.firstMatch.waitForExistence(timeout: 3)
-            Thread.sleep(forTimeInterval: 0.4)
+            focus(field, named: identifier, file: file, line: line)
             field.typeText(text)
             // Give the field a moment to report its new value before typing a second time.
             let arrived = Date().addingTimeInterval(2.5)

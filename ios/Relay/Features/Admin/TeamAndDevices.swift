@@ -220,7 +220,7 @@ struct InviteSheet: View {
     }
 
     var body: some View {
-        FormSheet(title: String(localized: "Invite"), confirmTitle: String(localized: "Create code"), confirmDisabled: !valid, holdsMenus: true, runner: runner, confirm: submit) {
+        FormSheet(title: String(localized: "Invite"), confirmTitle: String(localized: "Create code"), confirmDisabled: !valid, staysPut: true, runner: runner, confirm: submit) {
             Section {
                 TextField("Name", text: $name).accessibilityIdentifier("invite-name")
                 TextField("Email", text: $email)
@@ -543,7 +543,7 @@ struct EnrollmentSheet: View {
     }
 
     var body: some View {
-        FormSheet(title: String(localized: "Pair a device"), confirmTitle: String(localized: "Create code"), confirmDisabled: !valid, holdsMenus: true, runner: runner, confirm: submit) {
+        FormSheet(title: String(localized: "Pair a device"), confirmTitle: String(localized: "Create code"), confirmDisabled: !valid, staysPut: true, runner: runner, confirm: submit) {
             Section {
                 TextField("Device name, e.g. Grill tablet", text: $label).accessibilityIdentifier("device-label")
                 Picker("Used as", selection: $mode) {

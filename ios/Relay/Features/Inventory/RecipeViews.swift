@@ -241,7 +241,7 @@ struct RecipeEditorSheet: View {
 
     var body: some View {
         FormSheet(title: sheetTitle,
-                  confirmTitle: String(localized: "Publish"), confirmDisabled: !valid || !lookupsReady, holdsMenus: true, runner: runner, confirm: submit) {
+                  confirmTitle: String(localized: "Publish"), confirmDisabled: !valid || !lookupsReady, staysPut: true, runner: runner, confirm: submit) {
             if let loadError {
                 Section {
                     Banner(text: loadError, tone: .critical)
