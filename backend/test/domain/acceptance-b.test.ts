@@ -839,6 +839,18 @@ test('a person from another business, station or role cannot see or act on this 
   assert.deepEqual(await stock(other), { beef: ['5.000', '0.000', '5.000'], buns: ['10.000', '0.000', '10.000'] });
 });
 
+test('someone removed while their command was on its way is told the place is gone, not that they were signed out', async () => {
+  const own = await world.business('Removed');
+  const mia = await own.staff('Mia Manager', 'manager', ['config.manage'], null);
+  await own.cmd('config.createStation', { label: 'Before' }, { as: mia });
+  // Their access was read just before it ended, and their sign-in still opens another restaurant.
+  await own.sql(`UPDATE memberships SET status = 'revoked' WHERE id = $1`, [mia.membershipId]);
+  assert.equal((await own.fail('config.createStation', { label: 'After' }, { as: mia })).status, 404);
+  await own.sql('UPDATE sessions SET revoked_at = now() WHERE id = $1', [mia.sessionId]);
+  assert.equal((await own.fail('config.createStation', { label: 'After' }, { as: mia })).code, 'SESSION_REVOKED');
+  assert.equal((await own.sql(`SELECT count(*)::int AS n FROM stations WHERE location_id = $1 AND label = 'After'`, [own.locationId]))[0].n, 0);
+});
+
 test('the database itself denies by default: no tenant context, no rows — and contexts do not leak across pooled connections', async () => {
   const a = await burgers('Rows A', '1');
   const b = await burgers('Rows B', '1');

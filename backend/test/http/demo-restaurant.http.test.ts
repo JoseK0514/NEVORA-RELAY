@@ -177,6 +177,24 @@ describe('Demo restaurant', () => {
     assert.equal((await s.get(owner, `${L(second.locationId)}/board`)).orders.length, 2);
   });
 
+  it('starting over closes the old one on the owner’s other screens without signing them out', async () => {
+    const owner = await newOwner(s);
+    const first = (await open(s, owner)).body;
+    const stream = await s.sse(owner, first.locationId);
+    await stream.waitFor((e) => e.event === 'stream.open');
+    const second = (await open(s, owner, { startOver: true })).body;
+    await stream.waitFor((e) => e.event === 'location.closed', 3000);
+    await stream.closed;
+    assert.ok(!stream.events.some((e) => e.event === 'session.revoked' || e.event === 'session.locked'), stream.events.map((e) => e.event).join(', '));
+    // The same sign-in finds the new demo restaurant.
+    const session = await s.get(owner, '/api/v1/session');
+    assert.ok(JSON.stringify(session.businesses).includes(second.locationId));
+    assert.equal((await s.sse(owner, first.locationId)).status, 404);
+    const next = await s.sse(owner, second.locationId);
+    assert.equal(next.status, 200);
+    next.close();
+  });
+
   it('opening it twice at the same moment gives one demo restaurant', async () => {
     const owner = await newOwner(s);
     const both = await Promise.all([open(s, owner), open(s, owner)]);

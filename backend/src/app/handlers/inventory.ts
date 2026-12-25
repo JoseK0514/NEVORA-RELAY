@@ -67,6 +67,7 @@ export const createIngredient = defineHandler({
       throw unprocessable('INVALID_UNIT', `"${p.baseUnit}" is not a supported base unit. Use one of: ${Object.values(BASE_UNITS).flat().join(', ')}.`);
     }
     const name = p.name.trim();
+    if (!name) throw unprocessable('INVALID_NAME', 'Enter a name for the ingredient.');
     const dup = await ctx.tx.maybeOne('SELECT 1 FROM ingredients WHERE location_id = $1 AND lower(name) = lower($2) AND active', [ctx.locationId, name]);
     if (dup) throw conflict('INGREDIENT_EXISTS', `An ingredient named “${name}” already exists at this location.`);
     const threshold = p.lowStockThreshold != null ? formatQty(parseQty(p.lowStockThreshold)) : null;
@@ -117,12 +118,22 @@ export const updateIngredient = defineHandler({
       const used = await ctx.tx.maybeOne(`SELECT 1 FROM stock_reservations WHERE ingredient_id = $1 AND state = 'active' LIMIT 1`, [p.ingredientId]);
       if (used) throw conflict('INGREDIENT_IN_USE', `${ing.name} is reserved for open tickets and cannot be archived yet.`);
     }
+    const name = p.name === undefined ? null : p.name.trim();
+    if (name === '') throw unprocessable('INVALID_NAME', 'Enter a name for the ingredient.');
+    if (name !== null || p.active) {
+      // Two ingredients in use never share a name. That holds for a new name and for one brought back.
+      const dup = await ctx.tx.maybeOne(
+        `SELECT 1 FROM ingredients o JOIN ingredients i ON i.id = $2 WHERE o.location_id = $1 AND o.id <> i.id AND o.active AND coalesce($4, i.active) AND lower(o.name) = lower(coalesce($3, i.name))`,
+        [ctx.locationId, p.ingredientId, name, p.active ?? null],
+      );
+      if (dup) throw conflict('INGREDIENT_EXISTS', `An ingredient named “${name ?? ing.name}” already exists at this location.`);
+    }
     await ctx.tx.query(
       `UPDATE ingredients SET name = coalesce($2, name), low_stock_threshold = CASE WHEN $3 THEN $4::numeric ELSE low_stock_threshold END, active = coalesce($5, active) WHERE id = $1`,
-      [p.ingredientId, p.name?.trim() ?? null, 'lowStockThreshold' in p, p.lowStockThreshold != null ? formatQty(parseQty(p.lowStockThreshold)) : null, p.active ?? null],
+      [p.ingredientId, name, 'lowStockThreshold' in p, p.lowStockThreshold != null ? formatQty(parseQty(p.lowStockThreshold)) : null, p.active ?? null],
     );
     ctx.emit({ type: 'inventory.balance.changed', audience: 'management', payload: { ingredientIds: [p.ingredientId] } });
-    ctx.audit('inventory.ingredient.updated', 'ingredient', p.ingredientId, { name: p.name ?? null, lowStockThreshold: p.lowStockThreshold ?? null, active: p.active ?? null });
+    ctx.audit('inventory.ingredient.updated', 'ingredient', p.ingredientId, { name, lowStockThreshold: p.lowStockThreshold ?? null, active: p.active ?? null });
     return { ingredientId: p.ingredientId };
   },
 });
@@ -134,6 +145,7 @@ export const setConversion = defineHandler({
   async handle(ctx, p) {
     const ing = await loadIngredient(ctx, p.ingredientId);
     const fromUnit = p.fromUnit.trim().toLowerCase();
+    if (!fromUnit) throw unprocessable('INVALID_UNIT', 'Enter a name for the pack, like “case” or “bag”.');
     if (fromUnit === ing.baseUnit) throw unprocessable('INVALID_UNIT', 'A conversion from the base unit to itself is not needed.');
     const std = STANDARD_UNITS[fromUnit];
     if (std && std.dimension === ing.dimension) {

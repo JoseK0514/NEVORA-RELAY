@@ -1,7 +1,7 @@
 // The owner's Today screen: six numbers and the list behind each; and a count in one step.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { ingredientDetail, orderDetail } from '../../src/app/queries/management.ts';
+import { audit, ingredientDetail, inventoryList, orderDetail, ordersList } from '../../src/app/queries/management.ts';
 import { today } from '../../src/app/queries/today.ts';
 import type { Scope } from '../../src/domain/permissions.ts';
 import { type Biz, burgerKitchen, createWorld, type World, withTx } from '../helpers/world.ts';
@@ -200,4 +200,95 @@ test('an ingredient says what it used and what was wasted today', async () => {
   const started = (await biz.sql(`SELECT count(*)::int AS n FROM preparation_attempts WHERE consumed`))[0].n;
   assert.equal(Number(d.ingredient.usedToday), started);
   assert.equal(Number(d.ingredient.wastedToday), 2);
+});
+
+test('a balance is an estimate from the first recipe use after a count until the next count', async () => {
+  const own = await world.business('Estimates');
+  const o = await burgerKitchen(own);
+  const see = <T>(fn: (tx: Parameters<Parameters<typeof withTx>[2]>[0]) => Promise<T>) =>
+    withTx(world.app, { businessId: own.businessId, locationId: own.locationId }, fn, { readOnly: true });
+  /** What the list and the ingredient's own screen say; they must agree, however short the page. */
+  const estimated = async () => {
+    const list = ((await see((tx) => inventoryList(tx, own.ownerScope))) as any).ingredients.find((i: any) => i.id === o.beef).estimated;
+    const detail = ((await see((tx) => ingredientDetail(tx, own.ownerScope, o.beef, { limit: 1 }))) as any).ingredient.estimated;
+    assert.equal(list, detail);
+    return list as boolean;
+  };
+  const grillTask = async (ref: string) => {
+    const { orderId } = await own.deliver(own.order(ref, [{ externalItemId: 'item_burger', name: 'Burger', quantity: '1' }]));
+    return (await own.tasks(orderId)).find((x) => x.station === 'Grill')!.taskId;
+  };
+  assert.equal(await estimated(), false, 'only an opening amount so far');
+  await own.act('kitchen.startTask', await grillTask('E-1'));
+  await own.cmd('inventory.receive', { ingredientId: o.beef, quantity: '1', unit: 'kg' });
+  assert.equal(await estimated(), true);
+
+  // An open count settles nothing yet; use while counting is still an estimate afterwards.
+  const open = await own.cmd('inventory.openCount', { ingredientId: o.beef });
+  assert.equal(await estimated(), true);
+  await own.cmd('inventory.voidCount', { countId: open.result.countId, reason: 'Counting in one step' });
+  assert.equal(await estimated(), true);
+  await own.cmd('inventory.countNow', { ingredientId: o.beef, observedQuantity: '4.8', unit: 'kg' });
+  assert.equal(await estimated(), false);
+
+  // A Start that was undone used nothing.
+  const task = await grillTask('E-2');
+  await own.act('kitchen.startTask', task);
+  assert.equal(await estimated(), true);
+  await own.act('kitchen.undoStart', task);
+  assert.equal(await estimated(), false);
+
+  // A count that finds exactly what was expected settles it as well.
+  await own.act('kitchen.startTask', task);
+  assert.equal(await estimated(), true);
+  const same = await own.cmd('inventory.countNow', { ingredientId: o.beef, observedQuantity: (await own.stock(o.beef))[0], unit: 'kg' });
+  assert.equal(same.result.movementId, null);
+  assert.equal(await estimated(), false);
+});
+
+test('paging through the audit log and the orders shows every entry once, also when many share a time', async () => {
+  const own = await world.business('Pages');
+  await burgerKitchen(own);
+  const counts: Array<Record<string, unknown>> = [];
+  for (let i = 0; i < 30; i++) {
+    const made = await own.cmd('inventory.createIngredient', { name: `Item ${i}`, baseUnit: 'each' });
+    counts.push({ ingredientId: made.result.ingredientId, observedQuantity: '1', unit: 'each' });
+  }
+  await own.cmd('inventory.countMany', { counts, opening: true });
+  for (let i = 0; i < 9; i++) await own.deliver(own.order(`P-${i}`, [{ externalItemId: 'item_burger', name: 'Burger', quantity: '1' }]));
+  // Orders placed within one millisecond of each other, and several at the same instant.
+  await own.sql(`UPDATE commercial_orders SET placed_at = placed_at + interval '200 microseconds' WHERE location_id = $1 AND display_reference IN ('P-1', 'P-2', 'P-3')`, [
+    own.locationId,
+  ]);
+
+  type Page = { rows: Array<{ id: string; at: Date }>; next: string | null };
+  const lists: Record<string, (before?: string, limit?: number) => Promise<Page>> = {
+    audit_events: async (before, limit) => {
+      const p = (await withTx(world.app, own, (tx) => audit(tx, own.ownerScope, { limit, before }), { readOnly: true })) as any;
+      return { rows: p.events, next: p.nextBefore };
+    },
+    commercial_orders: async (before, limit) => {
+      const p = (await withTx(world.app, own, (tx) => ordersList(tx, own.ownerScope, { limit, before }), { readOnly: true })) as any;
+      return { rows: p.orders.map((x: any) => ({ id: x.id, at: x.placedAt })), next: p.nextBefore };
+    },
+  };
+  for (const [table, load] of Object.entries(lists)) {
+    const [{ n: total }] = await own.sql(`SELECT count(*)::int AS n FROM ${table} WHERE location_id = $1`, [own.locationId]);
+    for (const limit of [1, 4, 20]) {
+      const seen: string[] = [];
+      let before: string | undefined;
+      do {
+        const page = await load(before, limit);
+        seen.push(...page.rows.map((x) => x.id));
+        before = page.next ?? undefined;
+      } while (before && seen.length <= total);
+      assert.deepEqual([seen.length, new Set(seen).size], [total, total], `${table}, ${limit} at a time`);
+    }
+    // A screen opened before this version still holds a time only.
+    const newest = (await load(undefined, 1)).rows[0]!;
+    const older = await load(new Date(newest.at).toISOString(), 100);
+    assert.ok(older.rows.every((x) => new Date(x.at) < new Date(newest.at)));
+    for (const bad of ['yesterday', '2026-02-31T00:00:00.000Z', '2026-01-01T00:00:00.000Z_7', '2026-01-01T00:00:00.000Z_', "2026-01-01T00:00:00Z'; --"])
+      await assert.rejects(load(bad), { code: 'INVALID_CURSOR' });
+  }
 });

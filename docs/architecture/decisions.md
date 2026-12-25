@@ -49,7 +49,9 @@ execution and platform scope.
 5. **Invitations are redeemed locally.** The inviter passes the code on in person; no message
    is sent by this build.
 6. **Lock, idle lock, sign out and revocation act on the server.** A revoked session fails its
-   next request and its live stream is closed with `session.revoked`.
+   next request and its live stream is closed with `session.revoked`. Someone removed from one
+   restaurant stays signed in to their others: only that restaurant's stream is closed, with
+   `location.closed`. The same event closes a demo restaurant that was started over.
 7. **Support access** is a separate role limited to diagnostics, requires a reason and an end
    time, and is audited.
 8. **Fixture sign-ins** (`relay-demo-2026`, the seeded PINs) exist only in the disposable local

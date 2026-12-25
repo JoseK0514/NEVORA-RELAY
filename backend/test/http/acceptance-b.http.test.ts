@@ -60,6 +60,61 @@ describe('Access, devices and sessions', () => {
     assert.equal((await s.http('GET', '/api/v1/session', other.owner)).status, 200);
   });
 
+  it('one typo long after a block does not block again, but guessing on right after one does', async () => {
+    const other = await burgerRestaurant(s, 'Typo Bistro');
+    const signIn = (password: string) => s.http('POST', '/api/v1/auth/signin', { body: { email: other.email, password } });
+    for (let i = 0; i < 6; i++) await signIn('x'.repeat(12));
+    assert.equal((await signIn(other.password)).status, 429);
+
+    // The block is over, but the guesses are recent: the next wrong one blocks again.
+    const key = `signin:${other.email}`;
+    await s.sql(`UPDATE auth_throttle SET blocked_until = now() - interval '1 second' WHERE key = $1`, [key]);
+    assert.equal((await signIn('x'.repeat(12))).status, 401);
+    assert.equal((await signIn(other.password)).status, 429);
+
+    await s.sql(`UPDATE auth_throttle SET updated_at = now() - interval '1 day', blocked_until = now() - interval '23 hours' WHERE key = $1`, [key]);
+    assert.equal((await signIn('x'.repeat(12))).status, 401);
+    const right = await signIn(other.password);
+    assert.equal(right.status, 200, code(right));
+  });
+
+  it('guessing an account’s password through an invitation counts together with guessing at sign-in', async () => {
+    const victim = await burgerRestaurant(s, 'Victim Bistro');
+    const invite = async (email: string) => (await s.cmd(r.owner, r.locationId, 'access.invite', { displayName: 'Vic', email, role: 'manager' })).result.shownOnce.code as string;
+    const redeem = (c: string, password: string) => s.http('POST', '/api/v1/auth/invitations/redeem', { body: { code: c, password, pin: '4827' } });
+    const signIn = (password: string) => s.http('POST', '/api/v1/auth/signin', { body: { email: victim.email, password } });
+    const c = await invite(victim.email);
+
+    // Two guesses at sign-in and three through the invitation are five guesses at one password.
+    for (let i = 0; i < 2; i++) assert.equal((await signIn(`wrong-password-${i}`)).status, 401);
+    for (let i = 0; i < 3; i++) {
+      const wrong = await redeem(c, `wrong-password-${i}`);
+      assert.equal(wrong.status, 401);
+      assert.equal(code(wrong), 'INVALID_CREDENTIALS');
+    }
+    const blocked = await redeem(c, victim.password);
+    assert.equal(blocked.status, 429, 'the right password does not skip the wait');
+    assert.equal(code(blocked), 'RATE_LIMITED');
+    assert.equal((await signIn(victim.password)).status, 429, 'sign-in waits too');
+    for (let i = 0; i < 20; i++) assert.equal((await redeem(c, `more-guesses-${i}`)).status, 429);
+
+    // Guesses sent at the same moment are counted one by one.
+    await s.sql('DELETE FROM auth_throttle');
+    const burst = await Promise.all(Array.from({ length: 12 }, (_, i) => redeem(c, `burst-guess-${i}`)));
+    assert.equal(burst.filter((x) => x.status === 401).length, 5);
+    assert.equal(burst.filter((x) => x.status === 429).length, 7);
+
+    // After the wait the invitation still works, and the right password clears the count.
+    await s.sql(`UPDATE auth_throttle SET blocked_until = now() - interval '1 second'`);
+    assert.equal((await redeem(c, victim.password)).status, 200);
+    assert.equal((await s.sql('SELECT 1 FROM auth_throttle WHERE key = $1', [`signin:${victim.email}`])).length, 0);
+
+    // Someone without an account yet has no password to guess, so nobody can block them from joining.
+    const newcomer = `new.${randomBytes(4).toString('hex')}@example.test`;
+    for (let i = 0; i < 6; i++) await s.http('POST', '/api/v1/auth/signin', { body: { email: newcomer, password: 'wrong-password-123' } });
+    assert.equal((await redeem(await invite(newcomer), 'a-brand-new-password')).status, 200);
+  });
+
   it('an invitation works once, can be withdrawn, and expires', async () => {
     const invite = async (name: string) =>
       (
@@ -163,6 +218,117 @@ describe('Access, devices and sessions', () => {
     // A kitchen role cannot sign in with a password to get a wider session.
     const direct = await s.http('POST', '/api/v1/auth/signin', { body: { email: 'gary@example.test', password: 'kitchen-staff-password' } });
     assert.notEqual(direct.status, 200);
+  });
+
+  it('a PIN cannot be changed on a shared kitchen screen, only on a manager’s own', async () => {
+    const unlock = (m: { deviceToken: string; membershipId: string }, pin: string) =>
+      s.http('POST', '/api/v1/auth/device/unlock', { device: m.deviceToken, body: { membershipId: m.membershipId, pin } });
+    const station = await staffOnDevice(
+      s,
+      r,
+      { name: 'Mia Manager', role: 'manager', stationIds: null },
+      { label: 'Shared grill', mode: 'station', stationIds: [r.stations.grill!] },
+    );
+    const pass = await staffOnDevice(s, r, { name: 'Max Manager', role: 'manager', stationIds: null }, { label: 'Shared pass', mode: 'expediter' });
+    for (const m of [station, pass]) {
+      const refused = await s.tryCmd(m, r.locationId, 'access.setPin', { pin: '9173' });
+      assert.equal(refused.status, 403);
+      assert.equal(code(refused), 'PERMISSION_DENIED');
+      assert.equal((await s.tryCmd(m, r.locationId, 'access.setPin', { membershipId: station.membershipId, pin: '9173' })).status, 403, 'nor someone else’s');
+      const unpair = await s.http('POST', '/api/v1/auth/device/unpair', { device: m.deviceToken, body: { membershipId: m.membershipId, pin: '9173' } });
+      assert.notEqual(unpair.status, 200, 'the PIN that was tried opens nothing');
+      assert.equal((await unlock(m, m.pin)).status, 200, 'the old PIN still works');
+    }
+
+    // A manager’s device and a person’s own sign-in change PINs as before, their own and a colleague’s.
+    const office = await staffOnDevice(s, r, { name: 'Mo Manager', role: 'manager', stationIds: null }, { label: 'Office iPad', mode: 'manager' });
+    await s.cmd(office, r.locationId, 'access.setPin', { pin: '9173' });
+    assert.equal((await unlock(office, '9173')).status, 200);
+    await s.cmd(r.owner, r.locationId, 'access.setPin', { membershipId: pass.membershipId, pin: '8264' });
+    const open = (await unlock(pass, '8264')).body.token as string;
+    assert.equal((await s.http('GET', '/api/v1/session', { token: open, device: pass.deviceToken })).status, 200);
+
+    // A new PIN signs the person out of the shared device they were using, and nobody else.
+    await s.cmd(r.owner, r.locationId, 'access.setPin', { membershipId: pass.membershipId, pin: '7391' });
+    assert.equal((await s.http('GET', '/api/v1/session', { token: open, device: pass.deviceToken })).status, 423, 'the device is locked');
+    assert.equal((await s.http('GET', '/api/v1/session', { token: r.owner.token })).status, 200);
+    assert.notEqual((await unlock(pass, '8264')).status, 200);
+    assert.equal((await unlock(pass, '7391')).status, 200);
+  });
+
+  it('removing a person ends their access here at once, and leaves their other restaurant alone', async () => {
+    const other = await burgerRestaurant(s, 'Second Bistro');
+    const inv = await s.cmd(r.owner, r.locationId, 'access.invite', { displayName: 'Bo Both', email: other.email, role: 'manager' });
+    const joined = await s.http('POST', '/api/v1/auth/invitations/redeem', { body: { code: inv.result.shownOnce.code, password: other.password, pin: '4827' } });
+    assert.equal(joined.status, 200);
+    const both = other.owner;
+    const [m] = await s.sql('SELECT m.id FROM memberships m JOIN users u ON u.id = m.user_id WHERE u.email = $1 AND m.business_id = $2', [other.email, r.businessId]);
+    // The same person on a shared screen of each restaurant.
+    const onDevice = async (auth: { token: string }, locationId: string, membershipId: string, pin: string) => {
+      const enr = await s.cmd(auth, locationId, 'access.createEnrollment', { label: 'Pass', mode: 'expediter' });
+      const device = (await s.http('POST', '/api/v1/auth/devices/enroll', { body: { code: enr.result.shownOnce.code } })).body.deviceToken as string;
+      const res = await s.http('POST', '/api/v1/auth/device/unlock', { device, body: { membershipId, pin } });
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      return { token: res.body.token as string };
+    };
+    const [home] = await s.sql('SELECT m.id FROM memberships m JOIN users u ON u.id = m.user_id WHERE u.email = $1 AND m.business_id = $2', [other.email, other.businessId]);
+    await s.cmd(other.owner, other.locationId, 'access.setPin', { pin: '4827' });
+    const here = await onDevice(r.owner, r.locationId, m.id, '4827');
+    const there = await onDevice(other.owner, other.locationId, home.id, '4827');
+    const streams = { own: await s.sse(both, r.locationId), device: await s.sse(here, r.locationId), elsewhere: await s.sse(both, other.locationId) };
+    for (const x of Object.values(streams)) await x.waitFor((e) => e.event === 'stream.open');
+
+    await s.cmd(r.owner, r.locationId, 'access.revokeMember', { membershipId: m.id, reason: 'Left' });
+    assert.equal((await s.http('GET', `${L(r)}/board`, both)).status, 404);
+    assert.equal((await s.tryCmd(both, r.locationId, 'config.createStation', { label: 'Mine' })).status, 404);
+    assert.equal((await s.sse(both, r.locationId)).status, 404);
+    assert.equal((await s.http('GET', `${L(r)}/board`, here)).status, 401);
+    await streams.own.waitFor((e) => e.event === 'location.closed', 3000);
+    await streams.own.closed;
+    assert.ok(!streams.own.events.some((e) => e.event === 'session.revoked'), 'their own sign-in did not end');
+    await streams.device.waitFor((e) => e.event === 'session.revoked', 3000);
+    await streams.device.closed;
+
+    assert.equal((await s.http('GET', `${L(other)}/board`, both)).status, 200);
+    assert.equal((await s.http('GET', `${L(other)}/board`, there)).status, 200, 'also on the shared screen there');
+    const session = await s.get(both, '/api/v1/session');
+    assert.deepEqual(
+      session.businesses.map((b: any) => b.id ?? b.businessId),
+      [other.businessId],
+    );
+    const beats = streams.elsewhere.events.length;
+    await streams.elsewhere.waitFor((e) => e.event === 'heartbeat' && streams.elsewhere.events.indexOf(e) >= beats, 3000);
+    streams.elsewhere.close();
+
+    // With no other restaurant left, the sign-in itself ends.
+    const email = `only.${randomBytes(4).toString('hex')}@example.test`;
+    const only = await s.cmd(r.owner, r.locationId, 'access.invite', { displayName: 'Una Only', email, role: 'manager' });
+    const una = {
+      token: (await s.http('POST', '/api/v1/auth/invitations/redeem', { body: { code: only.result.shownOnce.code, password: 'manager-password-1', pin: '4827' } })).body
+        .token as string,
+    };
+    const [um] = await s.sql('SELECT m.id FROM memberships m JOIN users u ON u.id = m.user_id WHERE u.email = $1', [email]);
+    const last = await s.sse(una, r.locationId);
+    await last.waitFor((e) => e.event === 'stream.open');
+    await s.cmd(r.owner, r.locationId, 'access.revokeMember', { membershipId: um.id, reason: 'Left' });
+    assert.equal((await s.http('GET', '/api/v1/session', una)).status, 401);
+    await last.waitFor((e) => e.event === 'session.revoked', 3000);
+  });
+
+  it('the audit log can be read page by page over the API', async () => {
+    const all = (await s.get(r.owner, `${L(r)}/audit?limit=200`)).events.map((e: any) => e.id);
+    const seen: string[] = [];
+    let before = '';
+    for (;;) {
+      const page = await s.get(r.owner, `${L(r)}/audit?limit=7${before && `&before=${encodeURIComponent(before)}`}`);
+      seen.push(...page.events.map((e: any) => e.id));
+      if (!page.nextBefore || seen.length >= all.length) break;
+      before = page.nextBefore;
+    }
+    assert.deepEqual(seen.slice(0, all.length), all);
+    const bad = await s.http('GET', `${L(r)}/audit?before=yesterday`, r.owner);
+    assert.equal(bad.status, 422);
+    assert.equal(code(bad), 'INVALID_CURSOR');
   });
 
   it('a pairing is removed from the lock screen only with the PIN of someone who manages devices, and the server forgets the device too', async () => {
@@ -508,6 +674,134 @@ describe('POS delivery pipeline', () => {
     await s.cmd(r.owner, r.locationId, 'pos.retryJob', { jobId: job.id });
     await s.drain();
     assert.ok(await boardOrder(s, r.owner, r.locationId, '0407'), 'retried by a person, it applies');
+  });
+
+  describe('connecting a POS again', () => {
+    let q: Restaurant;
+    let merchant: { merchantId: string; apiKey: string; signingSecret: string };
+    const menuOf = async () => (await s.get(q.owner, `${L(q)}/menu`)) as { items: any[]; modifiers: any[] };
+    const burgerOf = async () => (await menuOf()).items.find((i) => i.externalItemId === 'itm_burger');
+    const coverage = async () => (await s.get(q.owner, `${L(q)}/setup`)).coverage;
+    const connect = async (creds: object = merchant) => (await s.cmd(q.owner, q.locationId, 'pos.connect', { provider: 'simulated', ...creds })).result;
+    const map = (c: any, i = 0) => s.cmd(q.owner, q.locationId, 'pos.mapLocation', { connectionId: c.connectionId, externalLocationId: c.locations[i].externalLocationId });
+    const importMenu = async (c: any) => (await s.cmd(q.owner, q.locationId, 'pos.importMenu', { connectionId: c.connectionId })).result;
+    const disconnect = async () => {
+      const id = (await s.get(q.owner, `${L(q)}/integration`)).connection.id as string;
+      await s.cmd(q.owner, q.locationId, 'pos.disconnect', { connectionId: id, reason: 'Connecting again' });
+      return id;
+    };
+    before(async () => {
+      q = await burgerRestaurant(s, 'Reconnect Bistro');
+      merchant = await s.sim('POST', '/control/merchants', { name: 'Same merchant' });
+    });
+
+    it('a different POS replaces the menu, and tickets from the old one can still be cooked', async () => {
+      const size = (await menuOf()).items.length;
+      const modifiers = (await menuOf()).modifiers.length;
+      await sendTicket(s, q, { ticket: '0601', table: '1', items: [burger('1')] });
+      await s.drain();
+      await disconnect();
+      const c = await connect();
+      await map(c);
+      assert.equal((await menuOf()).items.length, 0, 'the old items are not this menu, even before the new one is imported');
+      assert.equal((await importMenu(c)).added, size);
+      assert.equal((await menuOf()).items.length, size);
+      assert.equal((await menuOf()).modifiers.length, modifiers);
+      assert.deepEqual(await coverage(), { tracked: 0, total: size });
+      assert.notEqual((await burgerOf()).id, q.menu.itm_burger);
+
+      // Nothing was deleted, and the open ticket keeps its item, recipe and stations.
+      const [kept] = await s.sql('SELECT recipe_id, connection_id, active FROM menu_items WHERE id = $1', [q.menu.itm_burger]);
+      assert.deepEqual(kept, { recipe_id: q.recipeId, connection_id: q.connectionId, active: false });
+      const old = await boardOrder(s, q.owner, q.locationId, '0601');
+      assert.equal((await s.tryCmd(q.owner, q.locationId, 'orders.reprocess', { orderId: old.id })).status, 200);
+      const again = await boardOrder(s, q.owner, q.locationId, '0601');
+      assert.equal(again.portions.length, 1);
+      const started = await taskCommand(s, q.owner, q.locationId, 'kitchen.startTask', again, again.portions[0], q.stations.grill!);
+      assert.equal(started.status, 200, JSON.stringify(started.body));
+    });
+
+    it('the same POS goes on where it stopped: recipes, stations, tickets and unfinished work', async () => {
+      const { id: burgerId } = await burgerOf();
+      await s.cmd(q.owner, q.locationId, 'config.mapMenuItem', { menuItemId: burgerId, recipeId: q.recipeId, stationIds: [q.stations.grill, q.stations.assembly] });
+      const before = await menuOf();
+      const covered = await coverage();
+      const t = await sendTicket(s, q, { ticket: '0602', table: '2', items: [burger('2')] });
+      await s.drain();
+      const orderId = (await boardOrder(s, q.owner, q.locationId, '0602')).id;
+      // Received, but not read yet when the POS is disconnected.
+      await sendTicket(s, q, { ticket: '0603', table: '3', items: [burger('1')] });
+      const oldId = await disconnect();
+      await s.drain();
+      assert.equal(await boardOrder(s, q.owner, q.locationId, '0603'), null);
+      const [stuck] = await s.sql(`SELECT id FROM jobs WHERE location_id = $1 AND state = 'needs_review'`, [q.locationId]);
+
+      const c = await connect();
+      await map(c);
+      assert.equal((await importMenu(c)).added, 0);
+      assert.deepEqual(await menuOf(), before, 'the same items, with their recipes and stations');
+      assert.deepEqual(await coverage(), covered);
+
+      // A late change reaches the ticket that is already in the kitchen; no second one is cooked.
+      await posAction(s, q, t.order.id, { action: 'set_qty', uid: 'li_1', qty: '3' });
+      await s.cmd(q.owner, q.locationId, 'pos.retryJob', { jobId: stuck.id });
+      await s.drain();
+      await s.cmd(q.owner, q.locationId, 'pos.reconcile', { connectionId: c.connectionId });
+      await s.drain();
+      const orders = await s.sql(`SELECT id, display_reference FROM commercial_orders WHERE location_id = $1 AND display_reference IN ('0602', '0603') ORDER BY 2`, [q.locationId]);
+      assert.deepEqual(
+        orders.map((o) => o.display_reference),
+        ['0602', '0603'],
+      );
+      assert.equal(orders[0]!.id, orderId);
+      assert.equal((await boardOrder(s, q.owner, q.locationId, '0602')).portions.filter((p: any) => p.state !== 'canceled').length, 3);
+      assert.equal((await boardOrder(s, q.owner, q.locationId, '0603')).portions.length, 1, 'the unfinished delivery was applied after a retry');
+
+      // The old address stays closed, even for a correctly signed delivery.
+      const [ep] = await s.sql('SELECT endpoint_id FROM pos_connections WHERE id = $1', [oldId]);
+      const body = JSON.stringify({
+        id: 'evt_late',
+        type: 'order.updated',
+        merchant_id: merchant.merchantId,
+        location_id: c.locations[0].externalLocationId,
+        order_id: t.order.id,
+      });
+      const ts = String(Date.now());
+      const headers = { 'content-type': 'application/json', 'x-sim-timestamp': ts, 'x-sim-signature': signSimWebhook(merchant.signingSecret, ts, body) };
+      assert.equal((await s.http('POST', `/api/v1/ingress/${ep.endpoint_id}`, { raw: body, headers })).status, 401);
+    });
+
+    it('a menu imported before the location was chosen takes over what was set up, once', async () => {
+      const size = (await menuOf()).items.length;
+      await disconnect();
+      const c = await connect();
+      await importMenu(c);
+      await map(c);
+      assert.equal((await menuOf()).items.length, size);
+      const item = await burgerOf();
+      assert.deepEqual([item.recipeId, item.stationIds], [q.recipeId, [q.stations.grill, q.stations.assembly]]);
+
+      // A later choice is not undone by the next import.
+      await s.cmd(q.owner, q.locationId, 'config.mapMenuItem', { menuItemId: item.id, recipeId: null, stationIds: [q.stations.grill] });
+      await importMenu(c);
+      const after = await burgerOf();
+      assert.deepEqual([after.id, after.recipeId, after.stationIds], [item.id, null, [q.stations.grill]]);
+      await s.cmd(q.owner, q.locationId, 'config.mapMenuItem', { menuItemId: item.id, recipeId: q.recipeId });
+    });
+
+    it('another location of the same merchant is a different POS, and going back brings the set-up back', async () => {
+      const { id } = await burgerOf();
+      await disconnect();
+      const patio = await connect();
+      await map(patio, 1);
+      await importMenu(patio);
+      assert.deepEqual([(await burgerOf()).recipeId, (await burgerOf()).id === id], [null, false]);
+      await disconnect();
+      const main = await connect();
+      await map(main);
+      await importMenu(main);
+      assert.deepEqual([(await burgerOf()).recipeId, (await burgerOf()).id], [q.recipeId, id]);
+    });
   });
 
   it('an invalid POS connection is shown as invalid, not as connected, and recovers when fixed', async () => {

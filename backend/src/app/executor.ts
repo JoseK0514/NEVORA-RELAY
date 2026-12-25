@@ -10,7 +10,7 @@ import { type Pool, withTx } from '../db/pool.ts';
 import { QuantityError } from '../domain/decimal.ts';
 import type { Permission, Scope } from '../domain/permissions.ts';
 import { UnitError } from '../domain/units.ts';
-import { badRequest, conflict, forbidden, RelayError, unauthorized, unprocessable } from '../errors.ts';
+import { badRequest, conflict, forbidden, notFound, RelayError, unauthorized, unprocessable } from '../errors.ts';
 import { cursorOf, type LocationCtx, type LocationTxDeps, runLocationTx } from './location-tx.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -148,6 +148,10 @@ export async function executeCommand(deps: AppDeps, scope: Scope, env: CommandEn
          FROM sessions s JOIN memberships m ON m.user_id = s.user_id AND m.id = $2 WHERE s.id = $1`,
         [scope.sessionId, scope.membershipId],
       );
+      if (live && !live.revoked_at && !live.expired && !scope.deviceId && live.membership_status !== 'active') {
+        // Removed from this place a moment ago, but still signed in: the same answer as the next request gets.
+        throw notFound('Location');
+      }
       if (!live || live.revoked_at || live.expired || live.membership_status !== 'active' || (scope.deviceId && live.device_status !== 'active')) {
         throw unauthorized('SESSION_REVOKED', 'Your access changed. Sign in again.');
       }

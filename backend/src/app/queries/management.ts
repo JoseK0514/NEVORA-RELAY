@@ -12,6 +12,32 @@ export function assertUuid(v: string, what: string): string {
   return v;
 }
 
+const PAGE_TIME = /^([12]\d{3}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.\d{1,6})?Z$/;
+
+/** Where a list sorted by newest first, then id, goes on. The exact time (a JS date would cut it to
+ *  milliseconds) and the id of the last row, so rows that share a time are neither skipped nor repeated. */
+const pageCursor = (time: string, id: string) => `to_char(${time} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') || '_' || ${id}`;
+const afterCursor = (time: string, id: string, t: string, i: string) =>
+  `(${t}::timestamptz IS NULL OR ${time} < ${t}::timestamptz OR (${time} = ${t}::timestamptz AND ${id} > ${i}::uuid))`;
+
+/** Reads a page cursor. The older form, a time without an id, still works for screens opened before. */
+function readCursor(before: string | undefined): [time: string | null, id: string | null] {
+  if (!before) return [null, null];
+  const [time = '', id = null, more] = before.split('_');
+  const seconds = PAGE_TIME.exec(time)?.[1];
+  const real = seconds !== undefined && !Number.isNaN(Date.parse(`${seconds}Z`)) && new Date(`${seconds}Z`).toISOString().startsWith(seconds);
+  if (!real || more !== undefined || (id !== null && !UUID.test(id))) throw unprocessable('INVALID_CURSOR', 'This list can’t be continued from here. Load it again.');
+  return [time, id];
+}
+
+/**
+ * Whether a balance is an estimate: recipes have used stock since the last count that settled it.
+ * A count with no difference settles it too. An undone Start used nothing. `i` is the ingredient.
+ */
+const ESTIMATED = `EXISTS (SELECT 1 FROM stock_movements m WHERE m.location_id = i.location_id AND m.ingredient_id = i.id AND m.kind = 'consumption'
+  AND m.location_sequence > coalesce((SELECT max(c.cutoff_sequence) FROM stock_counts c WHERE c.ingredient_id = i.id AND c.status = 'finalized'), 0)
+  GROUP BY m.attempt_id HAVING sum(m.signed_qty) <> 0)`;
+
 /** The service day a timestamp belongs to, using the location's time zone and cutoff. */
 const SERVICE_DAY_NOW = `((now() AT TIME ZONE l.timezone) - l.service_day_cutoff::interval)::date`;
 
@@ -169,7 +195,7 @@ export async function ordersList(tx: Tx, scope: Scope, f: { q?: string; state?: 
   const rows = (
     await tx.query(
       `SELECT o.id, o.display_reference, o.external_order_id, o.service_type, o.table_ref, o.pickup_ref, o.kitchen_state, o.commercial_state, o.payment_state, o.placed_at, o.service_day,
-              o.current_revision_no,
+              o.current_revision_no, ${pageCursor('o.placed_at', 'o.id')} AS cursor,
               (SELECT count(*)::int FROM fulfillment_runs r WHERE r.order_id = o.id) AS runs,
               (SELECT count(*)::int FROM order_changes c WHERE c.order_id = o.id AND c.status = 'open') AS open_changes,
               (SELECT string_agg(trim(trailing '.' FROM trim(trailing '0' FROM l.ordered_qty::text)) || ' × ' || l.name, ', ' ORDER BY l.external_line_id) FROM order_lines l WHERE l.order_id = o.id AND NOT l.canceled) AS summary
@@ -179,9 +205,9 @@ export async function ordersList(tx: Tx, scope: Scope, f: { q?: string; state?: 
               OR EXISTS (SELECT 1 FROM order_lines l WHERE l.order_id = o.id AND l.name ILIKE '%' || $2 || '%'))
          AND ($3::text IS NULL OR ($3 = 'needs_decision' AND EXISTS (SELECT 1 FROM order_changes c WHERE c.order_id = o.id AND c.status = 'open')) OR o.kitchen_state = $3)
          AND ($4::date IS NULL OR o.service_day = $4::date)
-         AND ($5::timestamptz IS NULL OR o.placed_at < $5::timestamptz)
-       ORDER BY o.placed_at DESC LIMIT $6`,
-      [scope.locationId, f.q?.trim() ? f.q.trim().replace(/[%_\\]/g, (c) => `\\${c}`) : null, f.state ?? null, f.serviceDay ?? null, f.before ?? null, limit + 1],
+         AND ${afterCursor('o.placed_at', 'o.id', '$5', '$6')}
+       ORDER BY o.placed_at DESC, o.id LIMIT $7`,
+      [scope.locationId, f.q?.trim() ? f.q.trim().replace(/[%_\\]/g, (c) => `\\${c}`) : null, f.state ?? null, f.serviceDay ?? null, ...readCursor(f.before), limit + 1],
     )
   ).rows;
   const page = rows.slice(0, limit);
@@ -203,7 +229,7 @@ export async function ordersList(tx: Tx, scope: Scope, f: { q?: string; state?: 
       openChanges: o.open_changes,
       summary: o.summary ?? '',
     })),
-    nextBefore: rows.length > limit ? page[page.length - 1].placed_at : null,
+    nextBefore: rows.length > limit ? page[page.length - 1].cursor : null,
   };
 }
 
@@ -472,7 +498,7 @@ export async function inventoryList(tx: Tx, scope: Scope): Promise<Record<string
       `SELECT i.id, i.name, i.base_unit, i.dimension, i.low_stock_threshold, i.active, b.on_hand, b.reserved, (b.on_hand - b.reserved) AS available, b.quarantined,
               (SELECT c.id FROM stock_counts c WHERE c.ingredient_id = i.id AND c.status = 'open') AS open_count_id,
               (SELECT max(m.occurred_at) FROM stock_movements m WHERE m.ingredient_id = i.id) AS last_movement_at,
-              EXISTS (SELECT 1 FROM stock_movements m WHERE m.ingredient_id = i.id AND m.kind = 'consumption') AS has_estimates
+              ${ESTIMATED} AS estimated
        FROM ingredients i JOIN stock_balances b ON b.ingredient_id = i.id WHERE i.location_id = $1 AND i.active ORDER BY lower(i.name)`,
       [scope.locationId],
     )
@@ -498,8 +524,7 @@ export async function inventoryList(tx: Tx, scope: Scope): Promise<Record<string
       quarantined: r.quarantined,
       openCountId: r.open_count_id,
       lastMovementAt: r.last_movement_at,
-      // Balances that include recipe-based consumption are estimates until a count confirms them.
-      estimated: r.has_estimates,
+      estimated: r.estimated,
     })),
     missingCoverage: coverage.map((c) => ({ menuItemId: c.id, name: c.name, missingRecipe: c.missing_recipe, unrouted: c.unrouted })),
   };
@@ -508,7 +533,7 @@ export async function inventoryList(tx: Tx, scope: Scope): Promise<Record<string
 export async function ingredientDetail(tx: Tx, scope: Scope, ingredientId: string, f: { beforeSequence?: number; limit?: number }): Promise<Record<string, unknown>> {
   assertUuid(ingredientId, 'Ingredient');
   const i = await tx.maybeOne(
-    `SELECT i.*, b.on_hand, b.reserved, (b.on_hand - b.reserved) AS available, b.quarantined FROM ingredients i JOIN stock_balances b ON b.ingredient_id = i.id WHERE i.id = $1 AND i.location_id = $2`,
+    `SELECT i.*, b.on_hand, b.reserved, (b.on_hand - b.reserved) AS available, b.quarantined, ${ESTIMATED} AS estimated FROM ingredients i JOIN stock_balances b ON b.ingredient_id = i.id WHERE i.id = $1 AND i.location_id = $2`,
     [ingredientId, scope.locationId],
   );
   if (!i) throw notFound('Ingredient');
@@ -575,7 +600,7 @@ export async function ingredientDetail(tx: Tx, scope: Scope, ingredientId: strin
       available: i.available,
       status: stockStatus(Number(i.on_hand), Number(i.reserved), i.low_stock_threshold),
       quarantined: i.quarantined,
-      estimated: movements.some((m) => m.kind === 'consumption'),
+      estimated: i.estimated,
       usedToday: day.used,
       wastedToday: day.wasted,
     },
@@ -929,11 +954,11 @@ export async function audit(tx: Tx, scope: Scope, f: { before?: string; limit?: 
   const limit = Math.min(200, Math.max(1, f.limit ?? 60));
   const rows = (
     await tx.query(
-      `SELECT a.id, a.action, a.object_type, a.object_id, a.actor_label, a.reason, a.detail, a.committed_at, d.label AS device
+      `SELECT a.id, a.action, a.object_type, a.object_id, a.actor_label, a.reason, a.detail, a.committed_at, ${pageCursor('a.committed_at', 'a.id')} AS cursor, d.label AS device
        FROM audit_events a LEFT JOIN devices d ON d.id = a.actor_device_id
-       WHERE a.business_id = $1 AND a.location_id = $2 AND ($3::timestamptz IS NULL OR a.committed_at < $3::timestamptz) AND ($4::text IS NULL OR a.action LIKE $4 || '%')
-       ORDER BY a.committed_at DESC, a.id LIMIT $5`,
-      [scope.businessId, scope.locationId, f.before ?? null, f.action?.replace(/[%_\\]/g, '') || null, limit + 1],
+       WHERE a.business_id = $1 AND a.location_id = $2 AND ${afterCursor('a.committed_at', 'a.id', '$3', '$4')} AND ($5::text IS NULL OR a.action LIKE $5 || '%')
+       ORDER BY a.committed_at DESC, a.id LIMIT $6`,
+      [scope.businessId, scope.locationId, ...readCursor(f.before), f.action?.replace(/[%_\\]/g, '') || null, limit + 1],
     )
   ).rows;
   const page = rows.slice(0, limit);
@@ -949,7 +974,7 @@ export async function audit(tx: Tx, scope: Scope, f: { before?: string; limit?: 
       detail: a.detail,
       at: a.committed_at,
     })),
-    nextBefore: rows.length > limit ? page[page.length - 1].committed_at : null,
+    nextBefore: rows.length > limit ? page[page.length - 1].cursor : null,
   };
 }
 

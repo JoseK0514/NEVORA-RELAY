@@ -7,7 +7,7 @@ import { isTimeZone } from '../../domain/timezone.ts';
 import { toBase } from '../../domain/units.ts';
 import { conflict, notFound, unprocessable } from '../../errors.ts';
 import { resolveExceptionByKey } from '../exceptions.ts';
-import { defineHandler } from '../executor.ts';
+import { type CommandCtx, defineHandler } from '../executor.ts';
 import { recomputeRun, touchOrder } from '../kitchen.ts';
 import { loadIngredient } from './inventory.ts';
 
@@ -16,14 +16,25 @@ const Qty = Type.String({ minLength: 1, maxLength: 24 });
 const Unit = Type.String({ minLength: 1, maxLength: 40 });
 const obj = <T extends Record<string, any>>(p: T) => Type.Object(p, { additionalProperties: false });
 
+/** A station's name as it is stored. Two stations in use never share one, whatever the capitals. */
+async function stationLabel(ctx: CommandCtx, entered: string, except: string | null): Promise<string> {
+  const label = entered.trim();
+  if (!label) throw unprocessable('INVALID_NAME', 'Enter a name for the station.');
+  const dup = await ctx.tx.maybeOne(`SELECT 1 FROM stations WHERE location_id = $1 AND lower(label) = lower($2) AND status = 'active' AND id IS DISTINCT FROM $3::uuid`, [
+    ctx.locationId,
+    label,
+    except,
+  ]);
+  if (dup) throw conflict('STATION_EXISTS', `A station named “${label}” already exists.`);
+  return label;
+}
+
 export const createStation = defineHandler({
   type: 'config.createStation',
   schema: obj({ label: Type.String({ minLength: 1, maxLength: 60 }) }),
   permissions: ['config.manage'],
   async handle(ctx, p) {
-    const label = p.label.trim();
-    const dup = await ctx.tx.maybeOne(`SELECT 1 FROM stations WHERE location_id = $1 AND lower(label) = lower($2) AND status = 'active'`, [ctx.locationId, label]);
-    if (dup) throw conflict('STATION_EXISTS', `A station named “${label}” already exists.`);
+    const label = await stationLabel(ctx, p.label, null);
     const row = await ctx.tx.one<{ id: string }>(
       `INSERT INTO stations (business_id, location_id, label, sort_order)
        VALUES ($1, $2, $3, (SELECT coalesce(max(sort_order), 0) + 1 FROM stations WHERE location_id = $2)) RETURNING id`,
@@ -40,7 +51,7 @@ export const updateStation = defineHandler({
   schema: obj({ stationId: Id, label: Type.Optional(Type.String({ minLength: 1, maxLength: 60 })), active: Type.Optional(Type.Boolean()) }),
   permissions: ['config.manage'],
   async handle(ctx, p) {
-    const st = await ctx.tx.maybeOne('SELECT id, label FROM stations WHERE id = $1 FOR UPDATE', [p.stationId]);
+    const st = await ctx.tx.maybeOne('SELECT id, label, status FROM stations WHERE id = $1 FOR UPDATE', [p.stationId]);
     if (!st) throw notFound('Station');
     if (p.active === false) {
       const busy = await ctx.tx.maybeOne(`SELECT 1 FROM station_tasks WHERE station_id = $1 AND state IN ('queued', 'preparing') LIMIT 1`, [p.stationId]);
@@ -48,12 +59,14 @@ export const updateStation = defineHandler({
       const routed = await ctx.tx.maybeOne('SELECT name FROM menu_items WHERE location_id = $1 AND $2 = ANY(station_ids) AND active LIMIT 1', [ctx.locationId, p.stationId]);
       if (routed) throw conflict('STATION_IN_ROUTING', `${routed.name} is still routed to ${st.label}. Change its routing first.`);
     }
+    // Bringing a station back needs its name to be free again too.
+    const label = p.label !== undefined || (p.active && st.status !== 'active') ? await stationLabel(ctx, p.label ?? st.label, p.stationId) : null;
     await ctx.tx.query(
       `UPDATE stations SET label = coalesce($2, label), status = CASE WHEN $3::boolean IS NULL THEN status WHEN $3 THEN 'active' ELSE 'archived' END WHERE id = $1`,
-      [p.stationId, p.label?.trim() ?? null, p.active ?? null],
+      [p.stationId, label, p.active ?? null],
     );
     ctx.emit({ type: 'config.changed', payload: { area: 'stations' } });
-    ctx.audit('config.station.updated', 'station', p.stationId, { label: p.label ?? null, active: p.active ?? null });
+    ctx.audit('config.station.updated', 'station', p.stationId, { label: p.label === undefined ? null : label, active: p.active ?? null });
     return { stationId: p.stationId };
   },
 });
@@ -80,6 +93,7 @@ export const publishRecipe = defineHandler({
   permissions: ['recipes.manage'],
   async handle(ctx, p) {
     const name = p.name.trim();
+    if (!name) throw unprocessable('INVALID_NAME', 'Enter a name for the recipe.');
     const comps: Array<{ ingredientId: string; base: string; entered: string; unit: string; conversionId: string | null }> = [];
     const seen = new Set<string>();
     for (const c of p.components) {
@@ -222,15 +236,17 @@ export const updateLocation = defineHandler({
   }),
   permissions: ['config.manage'],
   async handle(ctx, p) {
+    const name = p.name?.trim();
+    if (name === '') throw unprocessable('INVALID_NAME', 'Enter a name for the location.');
     if (p.timezone && !isTimeZone(p.timezone)) throw unprocessable('INVALID_TIMEZONE', `“${p.timezone}” is not a recognized time zone.`);
     await ctx.tx.query(
       `UPDATE locations SET name = coalesce($2, name), timezone = coalesce($3, timezone), service_day_cutoff = coalesce($4::time, service_day_cutoff),
          target_ticket_minutes = coalesce($5, target_ticket_minutes), version = version + 1 WHERE id = $1`,
-      [ctx.locationId, p.name?.trim() ?? null, p.timezone ?? null, p.serviceDayCutoff ?? null, p.targetTicketMinutes ?? null],
+      [ctx.locationId, name ?? null, p.timezone ?? null, p.serviceDayCutoff ?? null, p.targetTicketMinutes ?? null],
     );
     ctx.emit({ type: 'config.changed', payload: { area: 'location' } });
     ctx.audit('config.location.updated', 'location', ctx.locationId, {
-      name: p.name,
+      name,
       timezone: p.timezone,
       serviceDayCutoff: p.serviceDayCutoff,
       targetTicketMinutes: p.targetTicketMinutes,

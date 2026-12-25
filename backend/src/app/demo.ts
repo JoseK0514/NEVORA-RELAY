@@ -8,7 +8,7 @@ import { SAMPLE_LOCATION, sampleOrder } from '../adapters/sample.ts';
 import { direct, withTx } from '../db/pool.ts';
 import { PERMISSIONS, type Scope } from '../domain/permissions.ts';
 import { conflict, forbidden, RelayError } from '../errors.ts';
-import { type AuthDeps, insertRestaurant, type SessionInfo } from './auth.ts';
+import { type AuthDeps, announceAccess, insertRestaurant, type SessionInfo } from './auth.ts';
 import { sealSecret } from './crypto.ts';
 import { type AppDeps, defineHandler, executeCommand } from './executor.ts';
 import { enqueueJob } from './integration.ts';
@@ -219,5 +219,7 @@ export async function openDemo(
     if (!winner) throw new RelayError(503, 'DEMO_NOT_READY', 'The demo restaurant is still being prepared. Try again.', {}, true);
     return { ...winner, created: false };
   }
+  // Only now is there a new one to go to: other screens still on the old one leave it at once.
+  if (existing) await announceAccess(authDeps, existing.businessId, existing.locationId, { area: 'demo' });
   return { businessId: made.businessId, locationId: made.locationId, created: true };
 }
