@@ -29,6 +29,11 @@ interface StreamPayload {
 
 /** Silence this long means the stream is dead: the server sends a heartbeat every few seconds. */
 const SILENCE_MS = 25_000;
+/** Changes that arrive together are read once, this long after the first of them. */
+const SETTLE_MS = 120;
+/** How long to wait after a board read that failed: twice as long each time, up to the longest. */
+const FIRST_PAUSE_MS = 500;
+const LONGEST_PAUSE_MS = 10_000;
 
 export class LiveStore {
   state: LiveState = { board: null, boardError: null, boardAvailable: true, connection: 'connecting', lastSyncedAt: null, serverClockOffset: 0, authorityNotice: null };
@@ -41,11 +46,19 @@ export class LiveStore {
   private readonly listeners = new Set<() => void>();
   private stopper: AbortController | null = null;
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
+  /** A read for a reported change is on its way. It is never cut short: another follows it if need be. */
+  private catchingUp = false;
+  /** The stream is up and the server is heard on it. */
+  private streaming = false;
+  /** Board reads that failed in a row while the board was known to be old. */
+  private failedReads = 0;
   private streamCursor: string | null = null;
   private needsSnapshot = true;
   /** Snapshots are numbered as they are asked for: an older one never replaces a newer one. */
   private asked = 0;
   private shown = 0;
+  /** The first snapshot asked for after the last reported change. Until it is shown, the board is old. */
+  private needed = 0;
 
   constructor(api: ApiClient, locationId: string, onAccessLost: (error: ApiError) => void, onChange: () => void = () => {}) {
     this.api = api;
@@ -77,7 +90,20 @@ export class LiveStore {
     this.stopper = null;
     if (this.refreshTimer) clearTimeout(this.refreshTimer);
     this.refreshTimer = null;
+    this.streaming = false;
     if (this.state.connection === 'live') this.set({ connection: 'reconnecting' });
+  }
+
+  /** The stream reported a change that the board on screen does not hold yet. */
+  private get behind(): boolean {
+    return this.state.boardAvailable && this.shown < this.needed;
+  }
+
+  /** Live means both: the server is heard, and the board it reported on can be read. */
+  private showConnection(): void {
+    if (!this.streaming) return;
+    const connection = this.behind && this.failedReads > 0 ? 'reconnecting' : 'live';
+    if (this.state.connection !== connection) this.set({ connection });
   }
 
   dismissAuthorityNotice(): void {
@@ -112,6 +138,7 @@ export class LiveStore {
         // Anything else is a dropped connection or a timeout: fall through and reconnect.
       }
       if (signal.aborted) return;
+      this.streaming = false;
       this.set({ connection: 'reconnecting' });
       await new Promise((resolve) => setTimeout(resolve, delay));
       delay = Math.min(delay * 2, 10_000);
@@ -127,7 +154,11 @@ export class LiveStore {
       if (gently) await hands.lifted();
       if (turn > this.shown) {
         this.shown = turn;
+        this.failedReads = 0;
         this.set({ board: fresh, boardError: null, boardAvailable: true, lastSyncedAt: Date.now(), serverClockOffset: Number.isFinite(offset) ? offset : 0 });
+        this.showConnection();
+        // Reads work, but this one was asked for before the last change.
+        if (this.behind && !this.catchingUp) this.catchUpIn(SETTLE_MS);
       }
       if (adoptCursor) {
         this.streamCursor = fresh.cursor;
@@ -136,7 +167,12 @@ export class LiveStore {
     } catch (error) {
       if (!(error instanceof ApiError) || error.status !== 403) throw error;
       // No kitchen access for this person.
-      this.set({ boardAvailable: false, board: null });
+      if (turn > this.shown) {
+        this.shown = turn;
+        this.failedReads = 0;
+        this.set({ boardAvailable: false, board: null });
+        this.showConnection();
+      }
       if (adoptCursor) {
         this.streamCursor = null;
         this.needsSnapshot = false;
@@ -194,10 +230,14 @@ export class LiveStore {
     switch (event.name) {
       case 'stream.open':
         if (payload.cursor) this.streamCursor = payload.cursor;
-        this.set({ connection: 'live' });
+        this.streaming = true;
+        this.showConnection();
+        // A change reported before the connection dropped is not reported again: read the board now.
+        if (this.behind) this.catchUpIn(0);
         break;
       case 'heartbeat':
-        if (this.state.connection !== 'live') this.set({ connection: 'live' });
+        this.streaming = true;
+        this.showConnection();
         break;
       case 'cursor.advance':
         this.accept(payload);
@@ -209,6 +249,8 @@ export class LiveStore {
         break;
       case 'authority.changed':
         this.streamCursor = payload.cursor ?? this.streamCursor;
+        // An answer still on its way is from before the recovery.
+        this.shown = this.asked;
         this.set({ board: null, authorityNotice: t('This location was recovered from a backup. Review open orders and stock before continuing.') });
         this.scheduleRefresh();
         break;
@@ -235,17 +277,39 @@ export class LiveStore {
     return true;
   }
 
-  /** Coalesces bursts of events into one snapshot reload. */
+  /** The board has to be read again. Bursts of events are read once. */
   private scheduleRefresh(): void {
     this.onChange();
+    this.needed = this.asked + 1;
+    // While reads fail, the next one is already due, no sooner than its pause allows.
+    if (this.failedReads === 0 && !this.refreshTimer) this.catchUpIn(SETTLE_MS);
+  }
+
+  private catchUpIn(ms: number): void {
+    if (!this.stopper) return;
     if (this.refreshTimer) clearTimeout(this.refreshTimer);
     this.refreshTimer = setTimeout(() => {
       this.refreshTimer = null;
-      if (!this.state.boardAvailable) return;
-      this.loadSnapshot(false, true).catch((error: unknown) => {
-        if (error instanceof ApiError && (error.sessionEnded || error.locked)) this.onAccessLost(error);
-        // Otherwise the stream loop notices a dead connection and reconnects; the banner covers it.
-      });
-    }, 120);
+      void this.catchUp();
+    }, ms);
+  }
+
+  /** Reads the board until it holds the last change the stream reported, however often that fails. */
+  private async catchUp(): Promise<void> {
+    if (this.catchingUp || !this.behind) return;
+    this.catchingUp = true;
+    try {
+      await this.loadSnapshot(false, true);
+    } catch (error) {
+      if (error instanceof ApiError && (error.sessionEnded || error.locked)) {
+        this.onAccessLost(error);
+        return;
+      }
+      this.failedReads += 1;
+    } finally {
+      this.catchingUp = false;
+    }
+    this.showConnection();
+    if (this.behind) this.catchUpIn(this.failedReads === 0 ? SETTLE_MS : Math.min(FIRST_PAUSE_MS * 2 ** (this.failedReads - 1), LONGEST_PAUSE_MS));
   }
 }
