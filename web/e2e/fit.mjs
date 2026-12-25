@@ -143,7 +143,9 @@ function look(end) {
       if (thing.bar !== bar && !(thing.bar && !end) && !thing.el.contains(bar) && meets(b, thing)) out.add(`behind a bar for good: ${short(thing.words)}`);
     }
     // What passes under a bar must not be readable through it.
-    const alpha = Number(/^rgba\(.*, ([\d.]+)\)$/.exec(style(bar.matches('.board-top') ? bar.firstElementChild : bar).backgroundColor)?.[1] ?? 1);
+    // A bar without a surface of its own is as solid as what it holds, a button for example.
+    const surfaces = [bar, ...bar.children].filter((el) => style(el).backgroundImage.includes('gradient') || style(el).backgroundColor !== 'rgba(0, 0, 0, 0)');
+    const alpha = surfaces.length === 0 ? 0 : style(surfaces[0]).backgroundImage.includes('gradient') ? 1 : Number(/^rgba\(.*, ([\d.]+)\)$/.exec(style(surfaces[0]).backgroundColor)?.[1] ?? 1);
     if (!bar.closest('dialog') && alpha < (style(bar).position === 'fixed' ? 1 : 0.9)) out.add(`text shows through a bar: ${bar.className}`);
   }
 

@@ -40,7 +40,7 @@ http://127.0.0.1:4320/owner with their email and password.
 ## Check it
 
 ```bash
-npm run check             # everything below; about two and a half minutes on four processors
+npm run check             # everything below; three to five minutes on four processors
 ```
 
 It runs the type check, the unit tests and the build, then the six browser runs side by side, and
@@ -68,7 +68,7 @@ running and leaves it stopped:
 
 `e2e`, `e2e:owner-stock`, `e2e:joined` and `e2e:demo` each cook two burgers and one replacement, and
 check with the server that three portions are used, never four. All of them measure screens: every
-control at least 44 by 44 CSS pixels, text in WCAG AA contrast, nothing wider than the screen.
+control at least 44 by 44 CSS pixels, text in WCAG AA contrast, nothing cut off, covered or wider than the screen (`e2e/fit.mjs`).
 Screenshots and the list of checks go to `web/e2e/out/` (not committed).
 
 ## How it is put together
