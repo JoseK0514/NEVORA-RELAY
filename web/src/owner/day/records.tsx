@@ -4,6 +4,7 @@ import { ActionButton, Icon, type IconName } from '../../ui/parts.tsx';
 import { Field, FormSheet, LinkButton, type Loaded, ReasonField, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
 import { useOpenedFrom, useQuery } from '../router.tsx';
 import { toSetup } from '../setup.ts';
+import { Segments } from '../stock/parts.tsx';
 import { Choices, EmptyCard, Fact, Note, useZone } from './parts.tsx';
 import type { AuditLog, ExceptionItem, RecoveryStatus } from './shapes.ts';
 import { amount, auditAction, dash, dateTime, decisionWords, humanize, join, joinPages, kitchenWords, parseAmount, reasonValid, resolutionName, unitLabel } from './words.ts';
@@ -21,15 +22,7 @@ export function ProblemsScreen() {
   const [resolving, setResolving] = useState<ExceptionItem | null>(null);
   return (
     <Screen title="Exceptions" back={back} runner={runner} testId="problems">
-      {/* biome-ignore lint/a11y/useSemanticElements: two buttons that filter the list below */}
-      <div className="chips" role="group" aria-label="Show" data-testid="exceptions-filter">
-        <button type="button" className="chip" aria-pressed={status === 'open'} onClick={() => setQuery({ show: '' })}>
-          Open
-        </button>
-        <button type="button" className="chip" aria-pressed={status === 'resolved'} onClick={() => setQuery({ show: 'resolved' })} data-testid="exceptions-resolved">
-          Resolved
-        </button>
-      </div>
+      <Segments label="Show" value={status} onChange={(value) => setQuery({ show: value === 'resolved' ? value : '' })} options={[{ value: 'open', label: 'Open' }, { value: 'resolved', label: 'Resolved' }]} testId="exceptions" />
       <Loading load={load}>
         {({ exceptions }) =>
           exceptions.length === 0 ? (

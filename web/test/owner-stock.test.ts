@@ -178,7 +178,7 @@ test('the recipe answers carry what the recipe screens read', () => {
   const [burger] = fixture<RecipeList>('recipes').recipes;
   assert.ok(burger);
   has(burger, ['id', 'name', 'currentVersionId', 'versionNumber', 'components', 'modifierRules', 'menuItems'], 'recipe');
-  assert.equal(componentText(burger), '1 each Burger buns · 0.15 kg Ground beef');
+  assert.equal(componentText(burger), '1 each Burger buns · 0.150 kg Ground beef');
   assert.deepEqual(burger.modifierRules.map(ruleText), ['No stock change']);
   assert.equal(ruleText({ externalModifierId: 'x', effect: 'adjust', ingredientId: 'i', ingredient: 'Burger buns', baseUnit: 'each', deltaBaseQuantity: '-1.000000', modifierName: 'No bun' }), '−1 each Burger buns');
   for (const v of fixture<RecipeVersions>('recipe-versions').versions) has(v, ['id', 'versionNumber', 'current', 'publishedAt', 'publishedBy', 'components', 'openTickets'], 'version');

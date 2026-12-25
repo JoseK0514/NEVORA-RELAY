@@ -101,7 +101,7 @@ export function countSaved(result: Record<string, unknown> | undefined, unit: st
 // ---- Recipes
 
 export function componentText(recipe: Pick<Recipe, 'components'>): string {
-  return recipe.components.map((c) => `${display(c.enteredQuantity)} ${unitLabel(c.enteredUnit)} ${c.ingredient}`).join(' · ');
+  return recipe.components.map((c) => `${display(c.enteredQuantity, c.enteredUnit)} ${c.ingredient}`).join(' · ');
 }
 
 export function ruleText(rule: ModifierRule): string {

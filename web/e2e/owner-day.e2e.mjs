@@ -181,7 +181,7 @@ async function ordersAndDetail(page, api) {
   await id(page, 'orders-search').fill('');
   await id(page, 'orders-state-held').click();
   await eventually(() => rows(page, 'order-').count(), (await api.get('/orders?state=held')).orders.length, 'held orders');
-  same(await id(page, 'orders-state-held').getAttribute('aria-pressed'), 'true', 'the filter says it is on');
+  same(await id(page, 'orders-state-held').isChecked(), true, 'the filter says it is on');
   await id(page, 'orders-state-all').click();
 
   // One of two burgers is taken off after both were started: a decision is needed.
