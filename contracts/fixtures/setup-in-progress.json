@@ -38,7 +38,7 @@
           "key": "routing",
           "title": "Send the menu to stations",
           "done": false,
-          "detail": "1 of 6 items have a station"
+          "detail": "1 of 6 items has a station"
         },
         {
           "key": "device",
@@ -69,7 +69,7 @@
           "key": "recipes",
           "title": "Recipes for your best sellers",
           "done": true,
-          "detail": "1 of 6 items track stock"
+          "detail": "1 of 6 items tracks stock"
         },
         {
           "key": "opening_count",
@@ -116,7 +116,7 @@
       "key": "routing",
       "title": "Send the menu to stations",
       "done": false,
-      "detail": "1 of 6 items have a station"
+      "detail": "1 of 6 items has a station"
     },
     {
       "key": "device",
@@ -140,7 +140,7 @@
       "key": "recipes",
       "title": "Recipes for your best sellers",
       "done": true,
-      "detail": "1 of 6 items track stock"
+      "detail": "1 of 6 items tracks stock"
     },
     {
       "key": "opening_count",

@@ -340,17 +340,16 @@ struct RecipeEditorSheet: View {
     private func createIngredient(for componentId: UUID) async {
         let name = newIngredientName.trimmingCharacters(in: .whitespaces)
         let unit = newIngredientUnit
-        var createdId: String?
-        let ok = await runner.run("create-ingredient") {
+        await runner.run("create-ingredient") {
             let receipt = try await model.command("inventory.createIngredient", ["name": .string(name), "baseUnit": .string(unit)])
-            createdId = receipt.result["ingredientId"]?.stringValue
             let inventory: InventoryList = try await model.get("/inventory")
             ingredients = inventory.ingredients
+            if let id = receipt.result["ingredientId"]?.stringValue, let index = components.firstIndex(where: { $0.id == componentId }) {
+                components[index].ingredientId = id
+                components[index].unit = unit
+            }
+            creatingFor = nil
         }
-        guard ok, let createdId, let index = components.firstIndex(where: { $0.id == componentId }) else { return }
-        components[index].ingredientId = createdId
-        components[index].unit = unit
-        creatingFor = nil
     }
 
     @ViewBuilder private func ruleEditor(_ modifier: MenuCatalog.Modifier) -> some View {

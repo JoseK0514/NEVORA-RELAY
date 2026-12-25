@@ -149,7 +149,7 @@ final class OnboardingTests: RelayUITestCase {
         capture("10-recipe-with-new-ingredient")
         tap("sheet-confirm")
         waitFor(element("tracked-Burger"), "Burger listed as tracking stock", timeout: 40)
-        XCTAssertEqual(element("coverage-summary").label, "1 of 6 items track stock")
+        XCTAssertEqual(element("coverage-summary").label, "1 of 6 items tracks stock")
         let menuItems = try (api.get("/menu")["items"] as? [[String: Any]]) ?? []
         let burger = try XCTUnwrap(menuItems.first { $0["name"] as? String == "Burger" }, "Burger is on the imported menu")
         XCTAssertEqual(burger["recipeName"] as? String, "Burger", "The recipe written for Burger is linked to it")

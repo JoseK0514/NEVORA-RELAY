@@ -69,7 +69,7 @@
           "key": "recipes",
           "title": "Recipes for your best sellers",
           "done": true,
-          "detail": "1 of 6 items track stock"
+          "detail": "1 of 6 items tracks stock"
         },
         {
           "key": "opening_count",
@@ -140,7 +140,7 @@
       "key": "recipes",
       "title": "Recipes for your best sellers",
       "done": true,
-      "detail": "1 of 6 items track stock"
+      "detail": "1 of 6 items tracks stock"
     },
     {
       "key": "opening_count",

@@ -57,7 +57,7 @@ export async function setupProgress(tx: Tx, scope: Scope): Promise<Record<string
       key: 'routing',
       title: 'Send the menu to stations',
       done: r.menu_items > 0 && r.routed_items === r.menu_items,
-      detail: `${r.routed_items} of ${r.menu_items} items have a station`,
+      detail: `${r.routed_items} of ${r.menu_items} items ${Number(r.routed_items) === 1 ? 'has' : 'have'} a station`,
     },
     { key: 'device', title: 'Pair a kitchen screen', done: r.devices > 0, detail: `${r.devices} devices` },
     { key: 'team', title: 'Invite staff', done: r.staff > 0 || r.pending_invitations > 0, detail: `${r.staff} staff · ${r.pending_invitations} pending` },
@@ -68,7 +68,7 @@ export async function setupProgress(tx: Tx, scope: Scope): Promise<Record<string
       key: 'recipes',
       title: 'Recipes for your best sellers',
       done: r.tracked_items > 0,
-      detail: `${r.tracked_items} of ${r.menu_items} items track stock`,
+      detail: `${r.tracked_items} of ${r.menu_items} items ${Number(r.tracked_items) === 1 ? 'tracks' : 'track'} stock`,
     },
     {
       key: 'opening_count',

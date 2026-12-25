@@ -54,9 +54,9 @@ test('the checklist has two parts, and stock does not hold up the kitchen', asyn
   );
   // One of five items has a recipe: stock is already under way while the kitchen part is not finished.
   assert.deepEqual(s.coverage, { tracked: 1, total: 5 });
-  assert.equal(step(s, 'recipes').detail, '1 of 5 items track stock');
+  assert.equal(step(s, 'recipes').detail, '1 of 5 items tracks stock');
   assert.equal(step(s, 'recipes').done, true);
-  assert.equal(step(s, 'routing').detail, '1 of 5 items have a station');
+  assert.equal(step(s, 'routing').detail, '1 of 5 items has a station');
   assert.equal(step(s, 'routing').done, false);
   assert.equal(s.kitchenLive, false);
   assert.equal(s.complete, false);

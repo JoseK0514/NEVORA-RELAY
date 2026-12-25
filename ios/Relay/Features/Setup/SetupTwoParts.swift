@@ -159,7 +159,7 @@ struct CategoryStationsSheet: View {
         let ordered = stations.map(\.id).filter(stationIds.contains)
         let ok = await runner.run("route") {
             try await model.command("config.routeCategory", [
-                "category": category.name.map { .string($0) } ?? .null,
+                "category": category.name.map(JSONValue.string) ?? JSONValue.null,
                 "stationIds": .array(ordered.map { .string($0) }),
             ])
         }
