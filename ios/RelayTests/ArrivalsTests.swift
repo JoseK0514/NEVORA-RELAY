@@ -62,6 +62,30 @@ final class ArrivalsTests: XCTestCase {
         XCTAssertEqual(arrivals.note([try order("0041", generation: 2)], stations: grill, at: start).count, 1, "a replacement has to be made")
     }
 
+    func testOnesOwnReplacementIsNewAtTheStationsAndNotAtThePassThatOpenedIt() throws {
+        var pass = Arrivals(), station = Arrivals()
+        let gone = try order("0041", tasks: ["ready"]), replacement = try order("0041", generation: 2)
+        _ = pass.note([], done: [gone], stations: [], at: start)
+        _ = station.note([], done: [gone], stations: grill, at: start)
+        // The board can show it before the command has its answer.
+        pass.opening(replacementFor: gone, at: start)
+        XCTAssertTrue(pass.note([replacement], stations: [], at: start).isEmpty, "no sound for one's own")
+        XCTAssertFalse(pass.isNew(replacement, at: start))
+        XCTAssertEqual(station.note([replacement], stations: grill, at: start).count, 1)
+        XCTAssertTrue(station.isNew(replacement, at: start))
+        // The next one is somebody else's.
+        XCTAssertEqual(pass.note([try order("0041", generation: 3)], stations: [], at: start).count, 1)
+    }
+
+    func testARefusedReplacementLeavesTheNextOneNew() throws {
+        var pass = Arrivals()
+        let gone = try order("0041", tasks: ["ready"])
+        _ = pass.note([], done: [gone], stations: [], at: start)
+        pass.opening(replacementFor: gone, at: start)
+        pass.refused(replacementFor: gone)
+        XCTAssertEqual(pass.note([try order("0041", generation: 2)], stations: [], at: start).count, 1, "somebody else opened it")
+    }
+
     func testTheMarkGoesWhenSomebodyStartsAndDoesNotComeBack() throws {
         var arrivals = Arrivals()
         _ = arrivals.note([], stations: grill, at: start)

@@ -32,6 +32,13 @@ struct Arrivals: Equatable {
         return came
     }
 
+    /// Somebody at this screen is sending a replacement for this order. It is new to the stations, not
+    /// to them. Said before it is sent, because the board can show it before the answer is here.
+    mutating func opening(replacementFor order: BoardOrder, at time: Date) { seen[Self.nextKey(order)] = time }
+
+    /// The server refused it. If somebody else opened one meanwhile, that one is new here.
+    mutating func refused(replacementFor order: BoardOrder) { seen[Self.nextKey(order)] = nil }
+
     func isNew(_ order: BoardOrder, at time: Date) -> Bool {
         guard let came = marked[Self.key(order)] else { return false }
         return time.timeIntervalSince(came) < Self.markSeconds && !Self.begun(order)
@@ -45,6 +52,7 @@ struct Arrivals: Equatable {
     /// One trip of an order through the kitchen. A replacement, or food released after the first part
     /// was handed off, is new work; an order that was held and is now released is the same ticket.
     private static func key(_ order: BoardOrder) -> String { "\(order.id)#\(order.run?.generation ?? 1)" }
+    private static func nextKey(_ order: BoardOrder) -> String { "\(order.id)#\((order.run?.generation ?? 1) + 1)" }
 
     private static func begun(_ order: BoardOrder) -> Bool {
         order.portions.contains { $0.tasks.contains { $0.state != "queued" } }

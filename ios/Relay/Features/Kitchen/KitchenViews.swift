@@ -170,7 +170,10 @@ struct BoardScreen: View {
         case let .remake(order, portion):
             RemakeSheet(order: order, portion: portion, done: { runner.confirm($0) })
         case let .replacement(order):
-            ReplacementSheet(order: order, done: { runner.confirm($0) })
+            ReplacementSheet(order: order,
+                             opening: { arrivals.opening(replacementFor: $0, at: Date()) },
+                             refused: { arrivals.refused(replacementFor: $0) },
+                             done: { runner.confirm($0) })
         }
     }
 
@@ -1765,6 +1768,9 @@ struct ReplacementSheet: View {
     /// The kitchen may be left alone while this is open. What was filled in stays while a PIN is entered.
     @StateObject private var gate = PinGate()
     let order: BoardOrder
+    /// Told of the ticket before its replacement is sent, and again if the server refuses it.
+    let opening: (BoardOrder) -> Void
+    let refused: (BoardOrder) -> Void
     /// Called with the words that confirm the replacement, once the server has accepted it.
     let done: (String) -> Void
     /// The ticket as the person last saw it.
@@ -1772,8 +1778,10 @@ struct ReplacementSheet: View {
     @State private var reason = ""
     @State private var quantities: [String: Int] = [:]
 
-    init(order: BoardOrder, done: @escaping (String) -> Void) {
+    init(order: BoardOrder, opening: @escaping (BoardOrder) -> Void, refused: @escaping (BoardOrder) -> Void, done: @escaping (String) -> Void) {
         self.order = order
+        self.opening = opening
+        self.refused = refused
         self.done = done
         _saw = State(initialValue: order)
     }
@@ -1841,10 +1849,18 @@ struct ReplacementSheet: View {
                     let news = changes.map { KitchenWords.change($0) }.joined(separator: " ")
                     try runner.refuse(news + " " + String(localized: "Send again if the replacement is still right."))
                 case let .send(version):
-                    try await model.command("kitchen.openReplacementRun", [
-                        "orderId": .string(order.id), "items": .array(items),
-                        "reason": .string(ReasonField.clean(reason)), "expectedOrderVersion": .int(version),
-                    ])
+                    let ticket = saw
+                    opening(ticket)
+                    do {
+                        try await model.command("kitchen.openReplacementRun", [
+                            "orderId": .string(order.id), "items": .array(items),
+                            "reason": .string(ReasonField.clean(reason)), "expectedOrderVersion": .int(version),
+                        ])
+                    } catch let error as APIError where error.status != nil {
+                        // Without an answer it may have been opened all the same.
+                        refused(ticket)
+                        throw error
+                    }
                 }
             }
         }
