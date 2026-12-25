@@ -18,7 +18,7 @@
 // The UI tests run on their own disposable database (relay_test_uitests), recreated at the start, so
 // development data is never read or changed. A running development stack is stopped first and
 // is not restarted afterwards.
-import { spawn, spawnSync } from 'node:child_process';
+import { execFile, spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { cpus, loadavg } from 'node:os';
@@ -193,6 +193,28 @@ async function settle(limitMinutes = 12) {
   }
 }
 
+/**
+ * Notes every 10 seconds how busy the machine is, so a slow step in a test can be told apart from a
+ * slow machine. Returns a function that stops it.
+ */
+function watchMachine(file) {
+  const script = "vm_stat | grep -E 'free|compressor|swapouts' | tr -s ' ' | tr '\\n' ' '; sysctl -n vm.swapusage; ps -Aceo pcpu,comm -r | sed -n '2,9p' | tr -s ' ' | tr '\\n' ';'";
+  // Read without waiting for it: the test devices signal each other through this same process.
+  const note = () =>
+    execFile('/bin/sh', ['-c', script], { timeout: 8_000 }, (_, text) => {
+      const load = loadavg().map((n) => n.toFixed(1)).join(' ');
+      appendFileSync(file, `${new Date().toISOString()} load ${load} | ${String(text ?? '').replaceAll('\n', ' | ').trim()}\n`);
+    });
+  const timer = setInterval(note, 10_000);
+  return () => clearInterval(timer);
+}
+
+/** Keeps what the app itself wrote to the simulator's log during the last `minutes`. */
+function keepAppLog(sim, minutes, file) {
+  const predicate = 'subsystem == "com.nevora.relay" OR (process == "Relay" AND subsystem == "com.apple.CFNetwork")';
+  writeFileSync(file, sh('xcrun', ['simctl', 'spawn', sim.udid, 'log', 'show', '--style', 'compact', '--last', `${minutes}m`, '--predicate', predicate], { allowFailure: true, timeout: 180_000 }));
+}
+
 function startConductor() {
   const signals = new Map();
   const server = createServer(async (req, res) => {
@@ -288,6 +310,8 @@ async function main() {
     // Asking xcodebuild for destinations once warms up device discovery, which can exceed its own
     // one-minute limit on a freshly started machine.
     sh('xcodebuild', ['-showdestinations', '-project', 'Relay.xcodeproj', '-scheme', 'Relay'], { cwd: IOS, allowFailure: true, timeout: 240_000 });
+    const stopWatching = watchMachine(join(out, 'machine.log'));
+    const testsBegan = Date.now();
     const appearance = (sim, mode) => sh('xcrun', ['simctl', 'ui', sim.udid, 'appearance', mode], { allowFailure: true });
     try {
       // The first launch on a simulator that has just started can take minutes. Doing it once
@@ -350,6 +374,10 @@ async function main() {
         appearance(pad, 'light');
       }
     } finally {
+      stopWatching();
+      const minutes = Math.ceil((Date.now() - testsBegan) / 60_000);
+      if (uses('phone')) keepAppLog(phone, minutes, join(out, 'app-iphone.log'));
+      if (uses('pad')) keepAppLog(pad, minutes, join(out, 'app-ipad.log'));
       conductor.close();
       if (!has('--keep-stack')) await down();
     }

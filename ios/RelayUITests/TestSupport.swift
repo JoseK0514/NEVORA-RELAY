@@ -471,16 +471,22 @@ class RelayUITestCase: XCTestCase {
         tap("staff-\(person.name)", timeout: 40, file: file, line: line)
         type(person.pin, into: "unlock-pin", file: file, line: line)
         let pinField = element("unlock-pin")
-        for attempt in 0..<3 {
-            // The PIN screen may have closed just after the last look. Then the unlock worked, and
-            // its button is rightly gone too.
-            if attempt > 0, !pinField.exists { return }
-            pressUnlock(file: file, line: line)
-            let gone = Date().addingTimeInterval(20)
-            while Date() < gone {
-                if !pinField.exists { return }
-                Thread.sleep(forTimeInterval: 0.5)
+        pressUnlock(file: file, line: line)
+        let pressed = Date()
+        var lastPress = pressed
+        while Date().timeIntervalSince(pressed) < 60 {
+            if !pinField.exists {
+                print("Checkpoint Unlock as \(person.name): \(String(format: "%.1f", Date().timeIntervalSince(pressed))) s")
+                return
             }
+            // Pressed again only if the tap did not register: while the button says "Sending…" it is
+            // disabled, and it leaves with the screen as soon as the server's answer is in.
+            let button = element("unlock-submit")
+            if Date().timeIntervalSince(lastPress) > 20, button.exists, button.isEnabled {
+                pressUnlock(file: file, line: line)
+                lastPress = Date()
+            }
+            Thread.sleep(forTimeInterval: 0.5)
         }
         capture("failure-unlock")
         XCTFail("The PIN screen did not go away after Unlock", file: file, line: line)

@@ -1,4 +1,5 @@
 import Foundation
+import os
 import SwiftUI
 
 /// The location a person is working in, with exactly the access the server granted them there.
@@ -285,10 +286,18 @@ final class AppModel: ObservableObject {
 
     func unlock(membershipId: String, pin: String) async throws {
         guard let api else { throw APIError.notConfigured }
+        // Each step is timed in the device's log, without names or secrets, so a slow unlock can
+        // be traced to the step that was slow.
+        Self.access.notice("Unlock: asking the server")
         let token: TokenResponse = try await api.post("/auth/device/unlock", body: ["membershipId": .string(membershipId), "pin": .string(pin)], credential: .device)
+        Self.access.notice("Unlock: accepted")
         setSessionToken(token.token)
+        Self.access.notice("Unlock: session saved")
         try await loadSession()
+        Self.access.notice("Unlock: open")
     }
+
+    private static let access = Logger(subsystem: "com.nevora.relay", category: "access")
 
     /// Locks a shared device so the next person must enter their own PIN.
     func lock() async {
