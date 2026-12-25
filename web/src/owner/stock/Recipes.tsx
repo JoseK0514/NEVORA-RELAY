@@ -1,0 +1,124 @@
+import { useState } from 'react';
+import { Badge, Banner } from '../../ui/parts.tsx';
+import { Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
+import { Act, Glyph } from './parts.tsx';
+import { display, unitLabel } from './quantity.ts';
+import { RecipeEditor } from './RecipeEditor.tsx';
+import type { RecipeList, RecipeVersions } from './types.ts';
+import { componentText, dateTime, ruleText } from './words.ts';
+
+/** Recipes say what one portion uses. Publishing never changes tickets already released. */
+export function RecipesScreen() {
+  const owner = useOwner();
+  const load = useLoad<RecipeList>('/recipes');
+  const runner = useActions();
+  const [creating, setCreating] = useState(false);
+  return (
+    <Screen
+      title="Recipes"
+      back={{ to: '/inventory', label: 'Inventory' }}
+      load={load}
+      runner={runner}
+      testId="recipes"
+      actions={owner.can('recipes.manage') ? <Act title="New recipe" glyph="add" small onClick={() => setCreating(true)} testId="add-recipe" /> : undefined}
+    >
+      {({ recipes }) => (
+        <>
+          <Section>
+            {recipes.length === 0 ? (
+              <div className="o-empty">
+                <Glyph name="recipe" size={30} />
+                <h2>No recipes yet</h2>
+                <p>A recipe lists the ingredients one portion uses, so selling it reserves and uses the right stock.</p>
+              </div>
+            ) : (
+              recipes.map((recipe) => (
+                <Row
+                  key={recipe.id}
+                  to={`/recipes/${recipe.id}`}
+                  testId={`recipe-${recipe.name}`}
+                  title={recipe.name}
+                  detail={
+                    <>
+                      <span className="s-line">{componentText(recipe)}</span>
+                      {recipe.versionNumber !== null ? <span className="s-line small">{`Version ${recipe.versionNumber}${recipe.menuItems.length === 0 ? ' · not on the menu yet' : ''}`}</span> : null}
+                    </>
+                  }
+                />
+              ))
+            )}
+          </Section>
+          {creating ? <RecipeEditor existing={null} onClose={() => setCreating(false)} done={() => runner.confirm('Recipe published')} /> : null}
+        </>
+      )}
+    </Screen>
+  );
+}
+
+export function RecipeScreen({ recipeId }: { recipeId: string }) {
+  const owner = useOwner();
+  const load = useLoad<RecipeList>('/recipes');
+  const versions = useLoad<RecipeVersions>(`/recipes/${encodeURIComponent(recipeId)}/versions`);
+  const runner = useActions();
+  const [editing, setEditing] = useState(false);
+  const zone = owner.state.place?.location.timezone;
+  const recipe = load.data?.recipes.find((r) => r.id === recipeId);
+  return (
+    <Screen
+      title={recipe?.name ?? 'Recipe'}
+      back={{ to: '/recipes', label: 'Recipes' }}
+      load={load}
+      runner={runner}
+      testId="recipe"
+      actions={recipe && owner.can('recipes.manage') ? <Act title="Edit" glyph="pencil" small onClick={() => setEditing(true)} testId="edit-recipe" /> : undefined}
+    >
+      {() =>
+        recipe ? (
+          <>
+            <Section title="One portion uses" testId="recipe-components">
+              {recipe.components.map((c) => (
+                <Row key={c.ingredientId} title={c.ingredient} value={`${display(c.enteredQuantity)} ${unitLabel(c.enteredUnit)}`} />
+              ))}
+            </Section>
+            {recipe.modifierRules.length > 0 ? (
+              <Section title="Modifiers" testId="recipe-rules">
+                {recipe.modifierRules.map((rule) => (
+                  <Row key={rule.externalModifierId} title={rule.modifierName ?? rule.externalModifierId} value={<span className={rule.effect === 'adjust' ? undefined : 's-soft'}>{ruleText(rule)}</span>} />
+                ))}
+              </Section>
+            ) : null}
+            <Section title="On the menu as" testId="recipe-menu">
+              {recipe.menuItems.length === 0 ? <p className="s-inset quiet">Not linked to a menu item yet.</p> : recipe.menuItems.map((item) => <Row key={item.menuItemId} title={item.name} />)}
+            </Section>
+            {versions.error ? <Banner tone="critical" text={versions.error} action="Try again" onAction={() => void versions.reload()} testId="versions-error" /> : null}
+            {versions.data ? (
+              <Section title="Versions" testId="recipe-versions" footer="A ticket keeps the version it was released with. A new version applies to tickets released after it is published.">
+                {versions.data.versions.map((version) => (
+                  <div key={version.id} className="s-entry" data-testid={`version-${version.versionNumber}`}>
+                    <div className="badges">
+                      <strong>Version {version.versionNumber}</strong>
+                      {version.current ? <Badge text="Current" tone="good" /> : null}
+                    </div>
+                    <p>{version.components.map((c) => `${display(c.baseQuantity, c.baseUnit)} ${c.ingredient}`).join(' · ')}</p>
+                    <p className="quiet small">{`Published ${dateTime(version.publishedAt, zone)}${version.publishedBy ? ` · ${version.publishedBy}` : ''}`}</p>
+                    {version.openTickets > 0 ? <p className="s-pinned small"><Glyph name="pin" size={16} /> {version.openTickets === 1 ? '1 open portion still uses this version' : `${version.openTickets} open portions still use this version`}</p> : null}
+                  </div>
+                ))}
+              </Section>
+            ) : null}
+            {editing ? (
+              <RecipeEditor existing={recipe} onClose={() => setEditing(false)} done={() => runner.confirm('New version published. Open tickets keep the version they were released with.')} />
+            ) : null}
+          </>
+        ) : (
+          <Section>
+            <div className="o-empty">
+              <Glyph name="recipe" size={30} />
+              <h2>Recipe not found</h2>
+            </div>
+          </Section>
+        )
+      }
+    </Screen>
+  );
+}
