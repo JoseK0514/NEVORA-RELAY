@@ -1,6 +1,25 @@
 {
   "exceptions": [
     {
+      "id": "00000000-0000-4000-8000-000000000100",
+      "type": "MISSING_RECIPE",
+      "summary": "Chef special has no published recipe. Kitchen work continues; its stock estimate is incomplete.",
+      "orderId": "00000000-0000-4000-8000-000000000044",
+      "orderReference": "0043",
+      "sourceType": "menu_item",
+      "sourceId": "00000000-0000-4000-8000-000000000075",
+      "itemName": "Chef special",
+      "menuItemId": "00000000-0000-4000-8000-000000000075",
+      "recipeId": null,
+      "assignedRole": "manager",
+      "status": "resolved",
+      "resolution": "accepted",
+      "resolutionNote": "Seen and handled at the pass",
+      "resolvedBy": "Olivia Owner",
+      "resolvedAt": "2026-01-15T17:30:00.000Z",
+      "createdAt": "2026-01-15T17:30:00.000Z"
+    },
+    {
       "id": "00000000-0000-4000-8000-000000000057",
       "type": "UNROUTED_ITEM",
       "summary": "Chef special on order 0043 is not mapped to a station, so no ticket was created. Map it, then reprocess the order.",
@@ -8,10 +27,13 @@
       "orderReference": "0043",
       "sourceType": "order_line",
       "sourceId": "00000000-0000-4000-8000-000000000051",
+      "itemName": "Chef special",
+      "menuItemId": "00000000-0000-4000-8000-000000000075",
+      "recipeId": null,
       "assignedRole": "expediter",
       "status": "resolved",
-      "resolution": "accepted",
-      "resolutionNote": "Seen and handled at the pass",
+      "resolution": "fixed",
+      "resolutionNote": "Item is now routed.",
       "resolvedBy": "Olivia Owner",
       "resolvedAt": "2026-01-15T17:30:00.000Z",
       "createdAt": "2026-01-15T17:30:00.000Z"

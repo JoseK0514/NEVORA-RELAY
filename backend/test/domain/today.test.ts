@@ -54,6 +54,8 @@ test('a day with nothing in it reads as zeros, not as missing numbers', async ()
   assert.deepEqual(t.numbers, { ordersCompleted: 0, averageTicketSeconds: null, lateOrders: 0, remakes: 0, runningLow: 0, wasted: 0 });
   assert.deepEqual([t.tickets, t.remakes, t.low, t.waste], [[], [], [], []]);
   assert.deepEqual(t.attention, {
+    lateNow: 0,
+    oldTickets: 0,
     needsDecision: 0,
     openExceptions: 0,
     unclassifiedPortions: 0,

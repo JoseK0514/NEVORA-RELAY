@@ -66,6 +66,12 @@ export const invite = defineHandler({
       [email, ctx.locationId],
     );
     if (dup) throw conflict('ALREADY_MEMBER', 'This person already has access to this location. Edit their access instead.');
+    // One person has one role in a restaurant, whichever of its locations they work at.
+    const other = await ctx.tx.maybeOne<{ role: string }>(
+      `SELECT m.role FROM memberships m JOIN users u ON u.id = m.user_id WHERE u.email = $1 AND m.status = 'active' AND m.role <> $2 AND (m.role = 'owner' OR auth_works_elsewhere(m.id, $3))`,
+      [email, role, ctx.locationId],
+    );
+    if (other) throw conflict('ROLE_DIFFERS', 'This person has a different role at another location. Invite them with the same role.', { role: other.role });
     await ctx.tx.query(`UPDATE invitations SET revoked_at = now() WHERE location_id = $1 AND email = $2 AND redeemed_at IS NULL AND revoked_at IS NULL`, [ctx.locationId, email]);
     const code = newCode();
     const row = await ctx.tx.one<{ id: string; expires_at: string }>(
@@ -118,6 +124,14 @@ async function targetMember(ctx: CommandCtx, membershipId: string): Promise<Reco
   return m;
 }
 
+/** A manager without full team access looks after the kitchen and pass staff of their own location. */
+async function checkKitchenStaffOnly(ctx: CommandCtx, member: { id: string; role: string }): Promise<void> {
+  if (ctx.scope.permissions.has('team.manage')) return;
+  const here = await ctx.tx.maybeOne('SELECT 1 FROM location_grants WHERE membership_id = $1 AND location_id = $2 AND revoked_at IS NULL', [member.id, ctx.locationId]);
+  if (!here) throw notFound('Team member');
+  if (member.role !== 'kitchen' && member.role !== 'expediter') throw forbidden('PERMISSION_DENIED', 'You can do this for kitchen and pass staff only. Ask the owner.');
+}
+
 export const updateGrant = defineHandler({
   type: 'access.updateGrant',
   schema: obj({ membershipId: Id, permissions: PermissionList, stationIds: Type.Optional(StationList) }),
@@ -148,9 +162,27 @@ export const updateGrant = defineHandler({
 export const revokeMember = defineHandler({
   type: 'access.revokeMember',
   schema: obj({ membershipId: Id, reason: Type.String({ minLength: 3, maxLength: 300 }) }),
-  permissions: ['team.manage'],
+  permissions: ['team.manage', 'team.kitchen'],
   async handle(ctx, p) {
     const m = await targetMember(ctx, p.membershipId);
+    await checkKitchenStaffOnly(ctx, m as never);
+    if ((await ctx.tx.one('SELECT auth_works_elsewhere($1, $2) AS elsewhere', [p.membershipId, ctx.locationId])).elsewhere) {
+      // They still work at another location of this restaurant: only this one ends. Their screens
+      // here are signed out, and their own sign-in no longer opens this location.
+      const left = await ctx.tx.query('UPDATE location_grants SET revoked_at = now() WHERE membership_id = $1 AND location_id = $2 AND revoked_at IS NULL RETURNING id', [
+        p.membershipId,
+        ctx.locationId,
+      ]);
+      if (left.rowCount === 0) throw notFound('Team member');
+      const here = await ctx.tx.query(
+        `UPDATE sessions s SET revoked_at = now(), revoked_reason = 'access_revoked' WHERE s.user_id = $1 AND s.revoked_at IS NULL
+           AND EXISTS (SELECT 1 FROM devices d WHERE d.id = s.device_id AND d.location_id = $2) RETURNING s.id`,
+        [m.user_id, ctx.locationId],
+      );
+      ctx.emit({ type: 'access.changed', payload: { area: 'grants', userId: m.user_id, revoked: true } });
+      ctx.audit('access.member.revoked', 'membership', p.membershipId, { member: m.display_name, sessionsEnded: here.rowCount, stillAtAnotherLocation: true }, p.reason);
+      return { membershipId: p.membershipId, sessionsEnded: here.rowCount, stillAtAnotherLocation: true };
+    }
     await ctx.tx.query(`UPDATE memberships SET status = 'revoked', revoked_at = now(), pin_hash = NULL, version = version + 1 WHERE id = $1`, [p.membershipId]);
     await ctx.tx.query('UPDATE location_grants SET revoked_at = now() WHERE membership_id = $1 AND revoked_at IS NULL', [p.membershipId]);
     // Revocation is immediate: from this transaction on, no session of this person reaches this
@@ -164,7 +196,7 @@ export const revokeMember = defineHandler({
     );
     ctx.emit({ type: 'access.changed', payload: { area: 'grants', userId: m.user_id, revoked: true } });
     ctx.audit('access.member.revoked', 'membership', p.membershipId, { member: m.display_name, sessionsEnded: ended.rowCount }, p.reason);
-    return { membershipId: p.membershipId, sessionsEnded: ended.rowCount };
+    return { membershipId: p.membershipId, sessionsEnded: ended.rowCount, stillAtAnotherLocation: false };
   },
 });
 
@@ -181,10 +213,13 @@ export const setPin = defineHandler({
     }
     const target = p.membershipId ?? ctx.scope.membershipId;
     if (target !== ctx.scope.membershipId) {
-      if (!ctx.scope.permissions.has('team.manage')) throw forbidden('PERMISSION_DENIED', 'Only a manager can reset someone else’s PIN.');
-      const m = await ctx.tx.maybeOne('SELECT role FROM memberships WHERE id = $1', [target]);
+      if (!ctx.scope.permissions.has('team.manage') && !ctx.scope.permissions.has('team.kitchen'))
+        throw forbidden('PERMISSION_DENIED', 'Only a manager can reset someone else’s PIN.');
+      const m = await ctx.tx.maybeOne('SELECT id, role, status FROM memberships WHERE id = $1', [target]);
       if (!m) throw notFound('Team member');
       if (m.role === 'owner') throw forbidden('OWNER_PROTECTED', 'The owner sets their own PIN.');
+      await checkKitchenStaffOnly(ctx, m as never);
+      if (m.status !== 'active') throw conflict('MEMBER_REVOKED', 'This person no longer has access. Invite them again.');
     }
     checkPin(p.pin);
     await ctx.tx.query('UPDATE memberships SET pin_hash = $2, version = version + 1 WHERE id = $1', [target, await hashSecret(p.pin)]);
@@ -245,4 +280,31 @@ export const revokeDevice = defineHandler({
   },
 });
 
-export const accessHandlers = [invite, revokeInvitation, updateGrant, revokeMember, setPin, createEnrollment, revokeDevice];
+/**
+ * A way back in for someone who signs in with a password and forgot it. Only the owner makes the
+ * code, and gives it to them in person; nothing is sent. The password itself is chosen by the
+ * person, who is signed out everywhere else when they use it.
+ */
+export const createPasswordReset = defineHandler({
+  type: 'access.createPasswordReset',
+  schema: obj({ membershipId: Id }),
+  permissions: ['business.manage'],
+  async handle(ctx, p) {
+    const m = await targetMember(ctx, p.membershipId);
+    if (m.status !== 'active') throw conflict('MEMBER_REVOKED', 'This person no longer has access. Invite them again.');
+    if (m.role === 'kitchen' || m.role === 'expediter') throw unprocessable('USES_A_PIN', 'Kitchen and pass staff use a PIN. Set a new PIN instead.');
+    const elsewhere = await ctx.tx.one<{ elsewhere: boolean }>('SELECT auth_account_elsewhere($1, $2) AS elsewhere', [m.user_id, ctx.businessId]);
+    if (elsewhere.elsewhere) throw conflict('ACCOUNT_NOT_YOURS', 'This person’s account is not used only here, so its password cannot be changed from here.');
+    await ctx.tx.query('UPDATE password_resets SET revoked_at = now() WHERE membership_id = $1 AND redeemed_at IS NULL AND revoked_at IS NULL', [p.membershipId]);
+    const code = newCode();
+    const row = await ctx.tx.one<{ id: string; expires_at: string }>(
+      `INSERT INTO password_resets (business_id, location_id, membership_id, user_id, code_hash, expires_at, created_by)
+       VALUES ($1,$2,$3,$4,$5, now() + interval '1 hour', $6) RETURNING id, expires_at`,
+      [ctx.businessId, ctx.locationId, p.membershipId, m.user_id, hashToken(normalizeCode(code)), ctx.scope.userId],
+    );
+    ctx.audit('access.password_reset.created', 'membership', p.membershipId, { member: m.display_name });
+    return { membershipId: p.membershipId, expiresAt: row.expires_at, [SHOWN_ONCE]: { code } };
+  },
+});
+
+export const accessHandlers = [invite, revokeInvitation, updateGrant, revokeMember, setPin, createPasswordReset, createEnrollment, revokeDevice];

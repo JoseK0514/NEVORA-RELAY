@@ -1,9 +1,10 @@
 {
+  "canManageAll": true,
   "members": [
     {
       "membershipId": "00000000-0000-4000-8000-000000000013",
       "displayName": "Olivia Owner",
-      "email": "owner1.7a36f9@example.test",
+      "email": "owner1.aa7046@example.test",
       "role": "owner",
       "hasPin": false,
       "permissions": null,
@@ -11,7 +12,10 @@
       "reason": null,
       "expiresAt": null,
       "expired": false,
-      "isYou": true
+      "isYou": true,
+      "canSetPin": true,
+      "canRemove": false,
+      "canResetPassword": false
     },
     {
       "membershipId": "00000000-0000-4000-8000-000000000010",
@@ -30,7 +34,10 @@
       "reason": null,
       "expiresAt": null,
       "expired": false,
-      "isYou": false
+      "isYou": false,
+      "canSetPin": true,
+      "canRemove": true,
+      "canResetPassword": false
     },
     {
       "membershipId": "00000000-0000-4000-8000-000000000011",
@@ -47,7 +54,10 @@
       "reason": null,
       "expiresAt": null,
       "expired": false,
-      "isYou": false
+      "isYou": false,
+      "canSetPin": true,
+      "canRemove": true,
+      "canResetPassword": false
     }
   ],
   "invitations": [
@@ -57,6 +67,7 @@
       "email": "pat.pending@example.test",
       "role": "manager",
       "permissions": [
+        "team.kitchen",
         "devices.manage",
         "config.manage",
         "recipes.manage",
@@ -87,6 +98,7 @@
     {
       "role": "manager",
       "defaults": [
+        "team.kitchen",
         "devices.manage",
         "config.manage",
         "recipes.manage",
@@ -106,6 +118,7 @@
         "diagnostics.view"
       ],
       "allowed": [
+        "team.kitchen",
         "devices.manage",
         "config.manage",
         "recipes.manage",

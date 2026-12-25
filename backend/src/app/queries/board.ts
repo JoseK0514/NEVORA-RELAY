@@ -31,7 +31,10 @@ export async function board(tx: Tx, scope: Scope): Promise<Record<string, unknow
   const whole = seesWholeKitchen(scope);
   const visibleStations = scope.stationIds;
   const rt = { ...(await runtimeOf(tx, scope.locationId)), ...(await paceOf(tx, scope.locationId)) };
-  const mayWork = scope.permissions.has('kitchen.work');
+  // A screen that was left alone shows everything and offers nothing to take back.
+  const mayWork = scope.permissions.has('kitchen.work') && !scope.pinRequired;
+  const mayHandOff = scope.permissions.has('kitchen.handoff') && !scope.pinRequired;
+  const pinRequired = scope.pinRequired === true;
   const stations = (
     await tx.query(
       `SELECT id, label, sort_order AS "sortOrder" FROM stations WHERE location_id = $1 AND status = 'active' AND ($2::uuid[] IS NULL OR id = ANY($2::uuid[])) ORDER BY sort_order, label`,
@@ -58,11 +61,11 @@ export async function board(tx: Tx, scope: Scope): Promise<Record<string, unknow
     )
   ).rows;
   const ids = orders.map((o) => o.id);
-  if (ids.length === 0) return { ...rt, serverTime: new Date().toISOString(), wholeKitchen: whole, stations, orders: [] };
+  if (ids.length === 0) return { ...rt, serverTime: new Date().toISOString(), wholeKitchen: whole, pinRequired, stations, orders: [] };
 
   const runs = (
     await tx.query(
-      'SELECT DISTINCT ON (order_id) id, order_id, generation, kind, state, version, reason FROM fulfillment_runs WHERE order_id = ANY($1::uuid[]) ORDER BY order_id, generation DESC',
+      'SELECT DISTINCT ON (order_id) id, order_id, generation, kind, state, version, reason, closed_outcome FROM fulfillment_runs WHERE order_id = ANY($1::uuid[]) ORDER BY order_id, generation DESC',
       [ids],
     )
   ).rows;
@@ -79,7 +82,8 @@ export async function board(tx: Tx, scope: Scope): Promise<Record<string, unknow
   const tasks = (
     await tx.query(
       `SELECT t.id, t.attempt_id, t.station_id, t.state, t.started_at, t.ready_at, u.display_name AS started_by, t.started_by AS started_by_id,
-              CASE WHEN t.state = 'preparing' AND t.started_at + make_interval(secs => $2) > now() THEN t.started_at + make_interval(secs => $2) END AS undo_until
+              CASE WHEN t.state = 'preparing' AND t.started_at + make_interval(secs => $2) > now() THEN t.started_at + make_interval(secs => $2) END AS undo_until,
+              t.ready_by AS ready_by_id, CASE WHEN t.state = 'ready' AND t.ready_at + make_interval(secs => $2) > now() THEN t.ready_at + make_interval(secs => $2) END AS undo_ready_until
        FROM station_tasks t LEFT JOIN users u ON u.id = t.started_by
        WHERE t.attempt_id = ANY($1::uuid[]) AND t.state <> 'canceled'`,
       [attempts.map((a) => a.id), UNDO_START_SECONDS],
@@ -94,9 +98,11 @@ export async function board(tx: Tx, scope: Scope): Promise<Record<string, unknow
   ).rows;
   const handoffs = (
     await tx.query(
-      `SELECT h.order_id, r.generation, r.kind, h.committed_at, u.display_name AS by_name FROM handoffs h JOIN fulfillment_runs r ON r.id = h.run_id LEFT JOIN users u ON u.id = h.actor_user_id
+      `SELECT h.order_id, h.run_id, r.generation, r.kind, h.committed_at, u.display_name AS by_name, h.closed_by_manager,
+              CASE WHEN h.actor_user_id = $2 AND NOT h.closed_by_manager AND h.committed_at + make_interval(secs => $3) > now() THEN h.committed_at + make_interval(secs => $3) END AS undo_until
+       FROM standing_handoffs h JOIN fulfillment_runs r ON r.id = h.run_id LEFT JOIN users u ON u.id = h.actor_user_id
        WHERE h.order_id = ANY($1::uuid[]) ORDER BY r.generation`,
-      [ids],
+      [ids, scope.userId, UNDO_START_SECONDS],
     )
   ).rows;
   const pendingLines = (
@@ -161,6 +167,9 @@ export async function board(tx: Tx, scope: Scope): Promise<Record<string, unknow
             // The same rules as kitchen.undoStart, which decides when the command arrives.
             undoStartUntil:
               mayWork && canSee(t.station_id) && t.started_by_id === scope.userId && t.undo_until && all.every((x) => x.id === t.id || x.state === 'queued') ? t.undo_until : null,
+            // The same for Ready, which goes back with kitchen.recallTask.
+            undoReadyUntil:
+              mayWork && canSee(t.station_id) && t.ready_by_id === scope.userId && run && (run.state === 'active' || run.state === 'ready') ? (t.undo_ready_until ?? null) : null,
           }))
           .sort((x, y) => x.stationLabel.localeCompare(y.stationLabel)),
       });
@@ -184,6 +193,7 @@ export async function board(tx: Tx, scope: Scope): Promise<Record<string, unknow
     let readiness: string;
     if (o.recovery_required) readiness = 'blocked';
     // A released item that cannot be routed is a problem to fix, not a POS hold.
+    else if (run?.closed_outcome && orderChanges.length > 0) readiness = 'blocked';
     else if (!run || run.state === 'canceled') readiness = blockedLines.length > 0 ? 'blocked' : o.kitchen_state === 'held' ? 'held' : 'none';
     else if (run.state === 'handed_off') readiness = orderChanges.length > 0 ? 'blocked' : 'handed_off';
     else if (run.state === 'ready') readiness = 'ready';
@@ -201,7 +211,21 @@ export async function board(tx: Tx, scope: Scope): Promise<Record<string, unknow
       placedAt: o.placed_at,
       firstReleasedAt: o.first_released_at,
       revisionNo: o.current_revision_no,
-      run: run ? { id: run.id, generation: run.generation, kind: run.kind, state: run.state, version: run.version, reason: run.reason } : null,
+      run: run
+        ? {
+            id: run.id,
+            generation: run.generation,
+            kind: run.kind,
+            state: run.state,
+            version: run.version,
+            reason: run.reason,
+            // Until when the person looking may take their Hand off back with kitchen.undoHandoff.
+            undoHandoffUntil:
+              mayHandOff && run.state === 'handed_off' && !orderChanges.some((c) => c.kind === 'late_change_after_handoff')
+                ? (handoffs.find((h) => h.run_id === run.id)?.undo_until ?? null)
+                : null,
+          }
+        : null,
       readiness,
       recoveryRequired: o.recovery_required === true,
       blockedReasons: whole ? reasons : [],
@@ -224,8 +248,10 @@ export async function board(tx: Tx, scope: Scope): Promise<Record<string, unknow
       portions,
       heldLines: whole ? heldLines : [],
       blockedLines: whole ? blockedLines : [],
-      handoffs: handoffs.filter((h) => h.order_id === o.id).map((h) => ({ generation: h.generation, kind: h.kind, committedAt: h.committed_at, by: h.by_name })),
+      handoffs: handoffs
+        .filter((h) => h.order_id === o.id)
+        .map((h) => ({ generation: h.generation, kind: h.kind, committedAt: h.committed_at, by: h.by_name, closedByManager: h.closed_by_manager })),
     });
   }
-  return { ...rt, serverTime: new Date().toISOString(), wholeKitchen: whole, stations, orders: out };
+  return { ...rt, serverTime: new Date().toISOString(), wholeKitchen: whole, pinRequired, stations, orders: out };
 }

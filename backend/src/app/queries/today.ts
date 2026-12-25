@@ -21,16 +21,28 @@ export async function today(tx: Tx, scope: Scope): Promise<Record<string, unknow
   // One row per trip through the kitchen that belongs to today: handed off today, or still open.
   const tickets = (
     await tx.query(
-      `SELECT r.id AS run_id, r.kind, r.state, r.opened_at, h.committed_at, o.id AS order_id, o.display_reference, o.service_type, o.table_ref, o.pickup_ref,
-              round(extract(epoch FROM (coalesce(h.committed_at, now()) - r.opened_at)))::int AS seconds,
-              coalesce(h.committed_at, now()) - r.opened_at > make_interval(mins => $4) AS late
-       FROM fulfillment_runs r JOIN commercial_orders o ON o.id = r.order_id LEFT JOIN handoffs h ON h.run_id = r.id
-       WHERE r.location_id = $1 AND ((h.committed_at >= $2 AND h.committed_at < $3) OR (h.id IS NULL AND r.state IN ('active', 'ready') AND r.opened_at >= $2 AND r.opened_at < $3))
+      `SELECT r.id AS run_id, r.kind, r.state, r.opened_at, h.committed_at, coalesce(h.closed_by_manager, false) AS closed, o.id AS order_id, o.display_reference, o.service_type, o.table_ref, o.pickup_ref,
+              -- Nobody knows when a ticket that a manager closed left the kitchen, so it has no time.
+              CASE WHEN h.closed_by_manager THEN NULL ELSE round(extract(epoch FROM (coalesce(h.committed_at, now()) - r.opened_at)))::int END AS seconds,
+              h.closed_by_manager IS NOT TRUE AND coalesce(h.committed_at, now()) - r.opened_at > make_interval(mins => $4) AS late
+       FROM fulfillment_runs r JOIN commercial_orders o ON o.id = r.order_id LEFT JOIN standing_handoffs h ON h.run_id = r.id
+       WHERE r.location_id = $1 AND ((h.committed_at >= $2 AND h.committed_at < $3 AND (NOT h.closed_by_manager OR r.opened_at >= $2)) OR (h.id IS NULL AND r.state IN ('active', 'ready') AND r.opened_at >= $2 AND r.opened_at < $3))
        ORDER BY r.opened_at DESC LIMIT 500`,
       [...p, loc.target],
     )
   ).rows;
   const done = tickets.filter((t) => t.committed_at !== null);
+  const timed = done.filter((t) => t.seconds !== null);
+
+  // Tickets nobody tapped, still open from an earlier day. They are not part of today's numbers.
+  const old = (
+    await tx.query(
+      `SELECT r.id AS run_id, r.opened_at, o.id AS order_id, o.display_reference, o.service_type, o.table_ref, o.pickup_ref
+       FROM fulfillment_runs r JOIN commercial_orders o ON o.id = r.order_id
+       WHERE r.location_id = $1 AND r.state IN ('active', 'ready') AND r.opened_at < $2 ORDER BY r.opened_at LIMIT 200`,
+      p.slice(0, 2),
+    )
+  ).rows;
 
   const remakes = (
     await tx.query(
@@ -89,7 +101,7 @@ export async function today(tx: Tx, scope: Scope): Promise<Record<string, unknow
     targetTicketMinutes: loc.target,
     numbers: {
       ordersCompleted: new Set(done.map((t) => t.order_id)).size,
-      averageTicketSeconds: done.length ? Math.round(done.reduce((sum, t) => sum + t.seconds, 0) / done.length) : null,
+      averageTicketSeconds: timed.length ? Math.round(timed.reduce((sum, t) => sum + t.seconds, 0) / timed.length) : null,
       lateOrders: tickets.filter((t) => t.late).length,
       remakes: remakes.length,
       runningLow: low.length,
@@ -97,6 +109,9 @@ export async function today(tx: Tx, scope: Scope): Promise<Record<string, unknow
     },
     // Shown only while they exist.
     attention: {
+      // Still open and past the target at this moment; `lateOrders` above also counts those already sent out.
+      lateNow: tickets.filter((t) => t.late && t.committed_at === null).length,
+      oldTickets: old.length,
       needsDecision: also.needs_decision,
       openExceptions: also.open_exceptions,
       unclassifiedPortions: also.unclassified,
@@ -117,6 +132,16 @@ export async function today(tx: Tx, scope: Scope): Promise<Record<string, unknow
       handedOffAt: t.committed_at,
       seconds: t.seconds,
       late: t.late,
+      closedByManager: t.closed,
+    })),
+    oldTickets: old.map((t) => ({
+      runId: t.run_id,
+      orderId: t.order_id,
+      displayReference: t.display_reference,
+      serviceType: t.service_type,
+      tableRef: t.table_ref,
+      pickupRef: t.pickup_ref,
+      openedAt: t.opened_at,
     })),
     remakes: remakes.map((r) => ({ attemptId: r.id, orderId: r.order_id, displayReference: r.display_reference, itemName: r.item, reason: r.remake_reason, at: r.created_at })),
     low: seesStock

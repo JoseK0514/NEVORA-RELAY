@@ -18,6 +18,8 @@ interface Subscriber {
   draining: boolean;
   again: boolean;
   closed: boolean;
+  /** Told that the screen was left alone; its tickets keep coming. */
+  idle: boolean;
   management: boolean;
   whole: boolean;
 }
@@ -122,6 +124,7 @@ export class EventHub {
       draining: false,
       again: false,
       closed: false,
+      idle: false,
       management: MANAGEMENT.some((p) => scope.permissions.has(p)),
       whole: seesWholeKitchen(scope),
     };
@@ -248,8 +251,13 @@ export class EventHub {
    * place is still signed in: they are told `location.closed`, never that their session ended.
    */
   private async checkAccess(sub: Subscriber): Promise<boolean> {
-    const state = await sessionStillValid(this.deps, sub.scope.sessionId, sub.scope.membershipId).catch(() => 'ok' as const);
+    const state = await sessionStillValid(this.deps, sub.scope.sessionId, sub.scope.membershipId, sub.scope.locationId).catch(() => 'ok' as const);
     if (state === 'ok') return true;
+    if (state === 'idle') {
+      if (!sub.idle) this.send(sub, 'session.idle', { reason: state });
+      sub.idle = true;
+      return true;
+    }
     this.send(sub, ENDINGS[state], { reason: state });
     this.end(sub);
     return false;

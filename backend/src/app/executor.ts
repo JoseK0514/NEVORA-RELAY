@@ -144,15 +144,15 @@ export async function executeCommand(deps: AppDeps, scope: Scope, env: CommandEn
       // Re-verify current authority inside the transaction: session, membership and device may have been revoked.
       const live = await lctx.tx.maybeOne(
         `SELECT m.status AS membership_status, s.revoked_at, s.locked_at, s.expires_at < now() AS expired,
-                (SELECT d.status FROM devices d WHERE d.id = s.device_id) AS device_status
+                (SELECT d.status FROM devices d WHERE d.id = s.device_id) AS device_status, auth_has_location(m.id, $3) AS here
          FROM sessions s JOIN memberships m ON m.user_id = s.user_id AND m.id = $2 WHERE s.id = $1`,
-        [scope.sessionId, scope.membershipId],
+        [scope.sessionId, scope.membershipId, scope.locationId],
       );
-      if (live && !live.revoked_at && !live.expired && !scope.deviceId && live.membership_status !== 'active') {
+      if (live && !live.revoked_at && !live.expired && !scope.deviceId && (live.membership_status !== 'active' || !live.here)) {
         // Removed from this place a moment ago, but still signed in: the same answer as the next request gets.
         throw notFound('Location');
       }
-      if (!live || live.revoked_at || live.expired || live.membership_status !== 'active' || (scope.deviceId && live.device_status !== 'active')) {
+      if (!live || live.revoked_at || live.expired || live.membership_status !== 'active' || !live.here || (scope.deviceId && live.device_status !== 'active')) {
         throw unauthorized('SESSION_REVOKED', 'Your access changed. Sign in again.');
       }
       if (live.locked_at) throw new RelayError(423, 'SESSION_LOCKED', 'This device is locked. Unlock to continue.');

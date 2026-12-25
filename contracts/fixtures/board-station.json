@@ -8,6 +8,7 @@
   "targetTicketMinutes": 10,
   "serverTime": "2026-01-15T17:30:00.000Z",
   "wholeKitchen": false,
+  "pinRequired": false,
   "stations": [
     {
       "id": "00000000-0000-4000-8000-000000000009",
@@ -34,7 +35,8 @@
         "kind": "original",
         "state": "active",
         "version": 3,
-        "reason": null
+        "reason": null,
+        "undoHandoffUntil": null
       },
       "readiness": "blocked",
       "recoveryRequired": false,
@@ -97,7 +99,8 @@
               "readyAt": null,
               "startedBy": null,
               "mine": false,
-              "undoStartUntil": null
+              "undoStartUntil": null,
+              "undoReadyUntil": null
             },
             {
               "id": "00000000-0000-4000-8000-000000000023",
@@ -108,7 +111,8 @@
               "readyAt": null,
               "startedBy": "Gary Grill",
               "mine": true,
-              "undoStartUntil": "2026-01-15T17:30:00.000Z"
+              "undoStartUntil": "2026-01-15T17:30:00.000Z",
+              "undoReadyUntil": null
             }
           ]
         },
@@ -146,7 +150,8 @@
               "readyAt": null,
               "startedBy": null,
               "mine": false,
-              "undoStartUntil": null
+              "undoStartUntil": null,
+              "undoReadyUntil": null
             },
             {
               "id": "00000000-0000-4000-8000-000000000043",
@@ -157,7 +162,8 @@
               "readyAt": null,
               "startedBy": null,
               "mine": true,
-              "undoStartUntil": null
+              "undoStartUntil": null,
+              "undoReadyUntil": null
             }
           ]
         }
@@ -184,7 +190,8 @@
         "kind": "original",
         "state": "active",
         "version": 2,
-        "reason": null
+        "reason": null,
+        "undoHandoffUntil": null
       },
       "readiness": "blocked",
       "recoveryRequired": false,
@@ -220,7 +227,8 @@
               "readyAt": null,
               "startedBy": null,
               "mine": false,
-              "undoStartUntil": null
+              "undoStartUntil": null,
+              "undoReadyUntil": null
             },
             {
               "id": "00000000-0000-4000-8000-000000000050",
@@ -231,7 +239,8 @@
               "readyAt": null,
               "startedBy": null,
               "mine": true,
-              "undoStartUntil": null
+              "undoStartUntil": null,
+              "undoReadyUntil": null
             }
           ]
         }
@@ -258,7 +267,8 @@
         "kind": "original",
         "state": "handed_off",
         "version": 4,
-        "reason": null
+        "reason": null,
+        "undoHandoffUntil": null
       },
       "readiness": "handed_off",
       "recoveryRequired": false,
@@ -294,7 +304,8 @@
               "readyAt": "2026-01-15T17:30:00.000Z",
               "startedBy": "Olivia Owner",
               "mine": false,
-              "undoStartUntil": null
+              "undoStartUntil": null,
+              "undoReadyUntil": null
             },
             {
               "id": "00000000-0000-4000-8000-000000000056",
@@ -305,7 +316,8 @@
               "readyAt": "2026-01-15T17:30:00.000Z",
               "startedBy": "Olivia Owner",
               "mine": true,
-              "undoStartUntil": null
+              "undoStartUntil": null,
+              "undoReadyUntil": null
             }
           ]
         }
@@ -317,7 +329,8 @@
           "generation": 1,
           "kind": "original",
           "committedAt": "2026-01-15T17:30:00.000Z",
-          "by": "Eli Expediter"
+          "by": "Eli Expediter",
+          "closedByManager": false
         }
       ]
     }

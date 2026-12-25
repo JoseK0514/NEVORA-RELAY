@@ -26,38 +26,38 @@
       "lowStockThreshold": "1.000000",
       "status": "ok",
       "quarantined": false,
-      "openCountId": "00000000-0000-4000-8000-000000000071",
+      "openCountId": "00000000-0000-4000-8000-000000000073",
       "lastMovementAt": "2026-01-15T17:30:00.000Z",
       "estimated": true
     }
   ],
   "missingCoverage": [
     {
-      "menuItemId": "00000000-0000-4000-8000-000000000072",
+      "menuItemId": "00000000-0000-4000-8000-000000000074",
       "name": "Brisket by weight",
       "missingRecipe": true,
       "unrouted": false
     },
     {
-      "menuItemId": "00000000-0000-4000-8000-000000000073",
+      "menuItemId": "00000000-0000-4000-8000-000000000075",
       "name": "Chef special",
       "missingRecipe": true,
       "unrouted": false
     },
     {
-      "menuItemId": "00000000-0000-4000-8000-000000000074",
+      "menuItemId": "00000000-0000-4000-8000-000000000076",
       "name": "Fries",
       "missingRecipe": true,
       "unrouted": false
     },
     {
-      "menuItemId": "00000000-0000-4000-8000-000000000075",
+      "menuItemId": "00000000-0000-4000-8000-000000000077",
       "name": "House salad",
       "missingRecipe": true,
       "unrouted": false
     },
     {
-      "menuItemId": "00000000-0000-4000-8000-000000000076",
+      "menuItemId": "00000000-0000-4000-8000-000000000078",
       "name": "Soda",
       "missingRecipe": true,
       "unrouted": false

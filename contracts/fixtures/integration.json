@@ -5,7 +5,7 @@
     "displayName": "Simulated POS",
     "status": "verified",
     "externalMerchantId": "m_example",
-    "externalLocationId": "m_6e0c71b645_main",
+    "externalLocationId": "m_382c1b9eb2_main",
     "externalLocationName": "Main dining room",
     "lastEventAt": "2026-01-15T17:30:00.000Z",
     "lastAppliedAt": "2026-01-15T17:30:00.000Z",
@@ -45,7 +45,7 @@
   },
   "recentEvents": [
     {
-      "id": "00000000-0000-4000-8000-000000000093",
+      "id": "00000000-0000-4000-8000-000000000095",
       "providerEventId": "evt_000005",
       "eventType": "order.created",
       "externalOrderId": "ord_000003",
@@ -55,7 +55,7 @@
       "processedAt": "2026-01-15T17:30:00.000Z"
     },
     {
-      "id": "00000000-0000-4000-8000-000000000094",
+      "id": "00000000-0000-4000-8000-000000000096",
       "providerEventId": "evt_000004",
       "eventType": "order.created",
       "externalOrderId": "ord_000002",
@@ -65,7 +65,7 @@
       "processedAt": "2026-01-15T17:30:00.000Z"
     },
     {
-      "id": "00000000-0000-4000-8000-000000000095",
+      "id": "00000000-0000-4000-8000-000000000097",
       "providerEventId": "evt_000003",
       "eventType": "order.updated",
       "externalOrderId": "ord_000001",
@@ -75,7 +75,7 @@
       "processedAt": "2026-01-15T17:30:00.000Z"
     },
     {
-      "id": "00000000-0000-4000-8000-000000000096",
+      "id": "00000000-0000-4000-8000-000000000098",
       "providerEventId": "evt_000002",
       "eventType": "order.updated",
       "externalOrderId": "ord_000001",
@@ -85,7 +85,7 @@
       "processedAt": "2026-01-15T17:30:00.000Z"
     },
     {
-      "id": "00000000-0000-4000-8000-000000000097",
+      "id": "00000000-0000-4000-8000-000000000099",
       "providerEventId": "evt_000001",
       "eventType": "order.created",
       "externalOrderId": "ord_000001",

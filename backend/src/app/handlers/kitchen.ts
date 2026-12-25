@@ -214,6 +214,17 @@ export const recallTask = defineHandler({
   },
 });
 
+async function recordHandoff(ctx: CommandCtx, order: Record<string, any>, run: Record<string, any>, closedByManager: boolean): Promise<string> {
+  const h = await ctx.tx.maybeOne<{ id: string }>(
+    `INSERT INTO handoffs (business_id, location_id, order_id, run_id, order_version, run_version, actor_user_id, actor_device_id, closed_by_manager)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT (run_id) WHERE undone_at IS NULL DO NOTHING RETURNING id`,
+    [ctx.businessId, ctx.locationId, order.id, run.id, order.version, run.version, ctx.scope.userId, ctx.scope.deviceId, closedByManager],
+  );
+  // One standing handoff per run, enforced by the database.
+  if (!h) throw conflict('ALREADY_HANDED_OFF', 'This order was already handed off.');
+  return h.id;
+}
+
 export const handoff = defineHandler({
   type: 'kitchen.handoff',
   schema: obj({ runId: Id, expectedOrderVersion: Version, expectedRunVersion: Version }),
@@ -229,13 +240,7 @@ export const handoff = defineHandler({
       const reasons = await blockedReasons(ctx.tx, p.runId);
       throw conflict('HANDOFF_BLOCKED', reasons[0] ?? 'This order is not ready for handoff.', { reasons, runState: status.state });
     }
-    const h = await ctx.tx.maybeOne<{ id: string }>(
-      `INSERT INTO handoffs (business_id, location_id, order_id, run_id, order_version, run_version, actor_user_id, actor_device_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT (run_id) DO NOTHING RETURNING id`,
-      [ctx.businessId, ctx.locationId, order.id, p.runId, order.version, run.version, ctx.scope.userId, ctx.scope.deviceId],
-    );
-    // One committed handoff per run, enforced by the database.
-    if (!h) throw conflict('ALREADY_HANDED_OFF', 'This order was already handed off.');
+    const handoffId = await recordHandoff(ctx, order, run, false);
     await ctx.tx.query(`UPDATE fulfillment_runs SET state = 'handed_off', closed_at = now(), version = version + 1 WHERE id = $1`, [p.runId]);
     await ctx.tx.query(
       `UPDATE preparation_attempts a SET state = 'handed_off', closed_at = now(), version = a.version + 1
@@ -244,8 +249,153 @@ export const handoff = defineHandler({
     );
     await ctx.tx.query(`UPDATE commercial_orders SET kitchen_state = 'handed_off' WHERE id = $1`, [order.id]);
     touchOrder(ctx, order.id, { bump: true });
-    ctx.audit('kitchen.handoff.committed', 'fulfillment_run', p.runId, { orderId: order.id, generation: run.generation, handoffId: h.id });
-    return { orderId: order.id, fulfillmentRunId: p.runId, handoffId: h.id, orderVersion: order.version + 1, runState: 'handed_off', generation: run.generation };
+    ctx.audit('kitchen.handoff.committed', 'fulfillment_run', p.runId, { orderId: order.id, generation: run.generation, handoffId });
+    return { orderId: order.id, fulfillmentRunId: p.runId, handoffId, orderVersion: order.version + 1, runState: 'handed_off', generation: run.generation };
+  },
+});
+
+/**
+ * Takes back a hand off tapped by mistake: the order is on the pass again, ready. Only the person
+ * who tapped it, only for a short time, and only while nothing has happened to the order since.
+ * Stock is not touched: handing off never moved any.
+ */
+export const undoHandoff = defineHandler({
+  type: 'kitchen.undoHandoff',
+  schema: obj({ runId: Id, expectedOrderVersion: Version, expectedRunVersion: Version }),
+  permissions: ['kitchen.handoff'],
+  async handle(ctx, p) {
+    const ids = await ctx.tx.maybeOne('SELECT order_id FROM fulfillment_runs WHERE id = $1', [p.runId]);
+    if (!ids) throw notFound('Fulfillment run');
+    const order = await lockOrder(ctx, ids.order_id, p.expectedOrderVersion);
+    const run = await lockRun(ctx, p.runId, p.expectedRunVersion);
+    const h = await ctx.tx.maybeOne(
+      `SELECT id, actor_user_id, closed_by_manager, (now() - committed_at) > make_interval(secs => $2) AS expired FROM handoffs WHERE run_id = $1 AND undone_at IS NULL FOR UPDATE`,
+      [p.runId, UNDO_START_SECONDS],
+    );
+    if (!h || run.state !== 'handed_off' || h.closed_by_manager) throw conflict('UNDO_NOT_AVAILABLE', 'This order is not handed off.', { runState: run.state });
+    if (h.actor_user_id !== ctx.scope.userId) throw forbidden('UNDO_NOT_YOURS', 'Only the person who tapped Hand off can undo it.');
+    if (h.expired) throw conflict('UNDO_WINDOW_CLOSED', `Hand off can be undone for ${UNDO_START_SECONDS} seconds. If something is missing, send a replacement.`);
+    const since = await ctx.tx.maybeOne(
+      `SELECT 1 WHERE EXISTS (SELECT 1 FROM fulfillment_runs WHERE order_id = $1 AND generation > $2)
+         OR EXISTS (SELECT 1 FROM order_changes WHERE order_id = $1 AND status = 'open' AND kind = 'late_change_after_handoff')`,
+      [order.id, run.generation],
+    );
+    if (since) throw conflict('UNDO_ORDER_CHANGED', 'The order changed after it was handed off, so Hand off can no longer be undone. Review the change on the order.');
+    await ctx.tx.query('UPDATE handoffs SET undone_at = now(), undone_by = $2 WHERE id = $1', [h.id, ctx.scope.userId]);
+    await ctx.tx.query(`UPDATE fulfillment_runs SET state = 'ready', closed_at = NULL, version = version + 1 WHERE id = $1`, [p.runId]);
+    await ctx.tx.query(
+      `UPDATE preparation_attempts a SET state = 'ready', closed_at = NULL, version = a.version + 1
+       FROM fulfillment_requirements q WHERE q.current_attempt_id = a.id AND q.run_id = $1 AND q.status = 'required' AND a.state = 'handed_off'`,
+      [p.runId],
+    );
+    const status = await recomputeRun(ctx, p.runId);
+    touchOrder(ctx, order.id, { bump: true });
+    ctx.audit('kitchen.handoff.undone', 'fulfillment_run', p.runId, { orderId: order.id, generation: run.generation, handoffId: h.id });
+    const now = await versions(ctx, order.id, p.runId, undefined, { bumped: true });
+    return { ...now, runState: status.state };
+  },
+});
+
+/**
+ * Closes a late ticket nobody tapped, so it does not stay on the screens for ever. The person says
+ * whether it was cooked. Cooked: every portion that was never started now uses its ingredients,
+ * once, and the order counts as sent out. Not cooked: portions nobody started use nothing and give
+ * back what was held for them. Either way, what was already deducted stays deducted.
+ */
+export const closeTicket = defineHandler({
+  type: 'kitchen.closeTicket',
+  schema: obj({
+    runId: Id,
+    outcome: Type.Union([Type.Literal('cooked'), Type.Literal('not_cooked')]),
+    /** Not cooked, but some portions had been started: what happened to that food. */
+    disposition: Type.Optional(Disposition),
+    expectedOrderVersion: Version,
+    expectedRunVersion: Version,
+  }),
+  // Held only by managers and owners, and never available on a station or pass device.
+  permissions: ['exceptions.manage'],
+  async handle(ctx, p) {
+    const ids = await ctx.tx.maybeOne('SELECT order_id FROM fulfillment_runs WHERE id = $1', [p.runId]);
+    if (!ids) throw notFound('Fulfillment run');
+    const order = await lockOrder(ctx, ids.order_id, p.expectedOrderVersion);
+    const run = await lockRun(ctx, p.runId, p.expectedRunVersion);
+    if (run.state !== 'active' && run.state !== 'ready') throw conflict('RUN_CLOSED', 'This order was already handed off or canceled.', { runState: run.state });
+    const loc = await ctx.tx.one<{ target: number; late: boolean }>(
+      `SELECT target_ticket_minutes AS target, now() - $2::timestamptz > make_interval(mins => target_ticket_minutes) AS late FROM locations WHERE id = $1`,
+      [ctx.locationId, run.opened_at],
+    );
+    if (!loc.late) throw unprocessable('TICKET_NOT_LATE', `This ticket is less than ${loc.target} minutes old. Finish it in the kitchen.`);
+
+    const attempts = (
+      await ctx.tx.query(
+        `SELECT a.* FROM fulfillment_requirements q JOIN preparation_attempts a ON a.id = q.current_attempt_id
+         WHERE q.run_id = $1 AND q.status = 'required' ORDER BY a.id FOR UPDATE OF a`,
+        [p.runId],
+      )
+    ).rows;
+    const untouched = attempts.filter((a) => a.state === 'queued');
+    const reason = p.outcome === 'cooked' ? 'Closed by a manager: it was cooked.' : 'Closed by a manager: it was not cooked.';
+    let deducted = 0;
+    if (p.outcome === 'cooked') {
+      for (const a of untouched) deducted += await beginPreparation(ctx, { id: a.id, order_id: order.id });
+      await ctx.tx.query(`UPDATE preparation_attempts SET state = 'handed_off', closed_at = now(), version = version + 1 WHERE id = ANY($1::uuid[])`, [attempts.map((a) => a.id)]);
+      // No name and no time: nobody tapped these, and the record must not say somebody did.
+      await ctx.tx.query(`UPDATE station_tasks SET state = 'ready', version = version + 1 WHERE attempt_id = ANY($1::uuid[]) AND state IN ('queued', 'preparing')`, [
+        attempts.map((a) => a.id),
+      ]);
+      await recordHandoff(ctx, order, run, true);
+    } else {
+      // The portions stay part of the run, so a later change in the POS is compared with them
+      // instead of sending the whole order to the kitchen again.
+      for (const a of attempts) await cancelAttempt(ctx, a as never, { reason, disposition: p.disposition, keepRequirement: true });
+    }
+
+    // Whatever was still waiting for a decision is answered by closing the ticket.
+    const changes = await ctx.tx.query<{ id: string; attempt_id: string | null }>(
+      `UPDATE order_changes SET status = 'resolved', closed_at = now() WHERE order_id = $1 AND status = 'open' RETURNING id, attempt_id`,
+      [order.id],
+    );
+    for (const c of changes.rows) {
+      await ctx.tx.query(
+        `INSERT INTO order_change_decisions (business_id, location_id, order_id, change_id, source_revision_no, affected_attempt_id, decision, actor_user_id, reason)
+         VALUES ($1,$2,$3,$4,$5,$6,'dismiss',$7,$8)`,
+        [ctx.businessId, ctx.locationId, order.id, c.id, order.current_revision_no, c.attempt_id, ctx.scope.userId, reason],
+      );
+    }
+    await resolveExceptionByKey(ctx, `late-change:${order.id}`, 'dismissed', reason);
+    const unrouted = await ctx.tx.query<{ id: string; name: string }>(
+      'UPDATE order_lines SET blocked_reason = NULL WHERE order_id = $1 AND blocked_reason IS NOT NULL RETURNING id, name',
+      [order.id],
+    );
+    for (const l of unrouted.rows) await resolveExceptionByKey(ctx, `unrouted:${l.id}`, 'accepted', reason);
+
+    const state = p.outcome === 'cooked' ? 'handed_off' : 'canceled';
+    await ctx.tx.query(`UPDATE fulfillment_runs SET state = $2, closed_at = now(), closed_outcome = $3, closed_by = $4, version = version + 1 WHERE id = $1`, [
+      p.runId,
+      state,
+      p.outcome,
+      ctx.scope.userId,
+    ]);
+    await ctx.tx.query('UPDATE commercial_orders SET kitchen_state = $2 WHERE id = $1', [order.id, state]);
+    touchOrder(ctx, order.id, { bump: true });
+    ctx.audit('kitchen.ticket.closed', 'fulfillment_run', p.runId, {
+      orderId: order.id,
+      outcome: p.outcome,
+      portions: attempts.length,
+      neverStarted: untouched.length,
+      stockMovements: deducted,
+      // These never became a ticket, so nothing could be deducted for them.
+      itemsWithoutStation: unrouted.rows.map((l) => l.name),
+    });
+    return {
+      orderId: order.id,
+      fulfillmentRunId: p.runId,
+      outcome: p.outcome,
+      runState: state,
+      orderVersion: order.version + 1,
+      portions: attempts.length,
+      neverStarted: untouched.length,
+    };
   },
 });
 
@@ -455,11 +605,12 @@ export const openReplacementRun = defineHandler({
   permissions: ['kitchen.remake'],
   async handle(ctx, p) {
     const order = await lockOrder(ctx, p.orderId, p.expectedOrderVersion);
-    const runs = (await ctx.tx.query('SELECT id, state, generation FROM fulfillment_runs WHERE order_id = $1 ORDER BY generation FOR UPDATE', [p.orderId])).rows;
+    const runs = (await ctx.tx.query('SELECT id, state, generation, closed_outcome FROM fulfillment_runs WHERE order_id = $1 ORDER BY generation FOR UPDATE', [p.orderId])).rows;
     if (runs.some((r) => r.state === 'active' || r.state === 'ready')) {
       throw conflict('RUN_STILL_OPEN', 'This order still has kitchen work in progress. Use a remake on the ticket instead.');
     }
-    if (!runs.some((r) => r.state === 'handed_off')) throw unprocessable('NOT_HANDED_OFF', 'A replacement is only for an order that was already handed off.');
+    if (!runs.some((r) => r.state === 'handed_off' || r.closed_outcome !== null))
+      throw unprocessable('NOT_HANDED_OFF', 'A replacement is only for an order that was already handed off.');
     // The completed run stays immutable. This opens a new numbered run for replacement work only; it is never a second sale.
     const runId = await openRun(ctx, p.orderId, 'replacement', p.reason);
     let portions = 0;
@@ -506,4 +657,4 @@ export const openReplacementRun = defineHandler({
   },
 });
 
-export const kitchenHandlers = [startTask, undoStart, readyTask, recallTask, handoff, remake, reportMistake, resolveChange, openReplacementRun];
+export const kitchenHandlers = [startTask, undoStart, readyTask, recallTask, handoff, undoHandoff, closeTicket, remake, reportMistake, resolveChange, openReplacementRun];

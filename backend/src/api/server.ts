@@ -103,9 +103,9 @@ export async function buildApi(deps: ApiDeps): Promise<Api> {
   });
   app.setNotFoundHandler((req, reply) => reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Not found.', retryable: false, correlationId: req.id } }));
 
-  const session = (req: FastifyRequest) => auth.resolveSession(authDeps, bearer(req));
-  const scopeOf = async (req: FastifyRequest, need: Permission[] | null): Promise<Scope> => {
-    const s = await session(req);
+  const session = (req: FastifyRequest, opts: { watching?: boolean } = {}) => auth.resolveSession(authDeps, bearer(req), opts);
+  const scopeOf = async (req: FastifyRequest, need: Permission[] | null, opts: { watching?: boolean } = {}): Promise<Scope> => {
+    const s = await session(req, opts);
     const scope = await auth.resolveScope(authDeps, s, (req.params as { locationId: string }).locationId, req.id);
     if (need && !need.some((p) => scope.permissions.has(p))) throw forbidden('PERMISSION_DENIED', 'Your access does not allow this at this location.', { required: need });
     return scope;
@@ -153,12 +153,12 @@ export async function buildApi(deps: ApiDeps): Promise<Api> {
       );
       api.post('/auth/signin', { schema: { body: Credentials, response: responses() } }, async (req) => auth.signIn(authDeps, req.body as any));
       api.post('/auth/signout', { schema: { response: responses() } }, async (req) => {
-        const s = await session(req);
+        const s = await session(req, { watching: true });
         await auth.signOut(authDeps, s.sessionId);
         return { signedOut: true };
       });
       api.post('/auth/lock', { schema: { response: responses() } }, async (req) => {
-        const s = await session(req);
+        const s = await session(req, { watching: true });
         if (!s.device) throw forbidden('NOT_A_SHARED_DEVICE', 'Only a paired kitchen device can be locked. Sign out instead.');
         await auth.lockSession(authDeps, s);
         return { locked: true };
@@ -168,13 +168,39 @@ export async function buildApi(deps: ApiDeps): Promise<Api> {
         {
           schema: {
             body: Type.Object(
-              { code: Type.String({ minLength: 6, maxLength: 40 }), password: Type.String({ maxLength: 200 }), pin: Type.Optional(Type.String({ maxLength: 8 })) },
+              {
+                code: Type.String({ minLength: 6, maxLength: 40 }),
+                password: Type.String({ maxLength: 200 }),
+                pin: Type.Optional(Type.String({ maxLength: 8 })),
+                /** "I worked here before and forgot my password": `password` is a new one. */
+                newPassword: Type.Optional(Type.Boolean()),
+              },
               { additionalProperties: false },
             ),
             response: responses(),
           },
         },
         async (req) => auth.redeemInvitation(authDeps, req.body as any, req.ip),
+      );
+      api.post(
+        '/auth/password',
+        {
+          schema: {
+            body: Type.Object({ currentPassword: Type.String({ maxLength: 200 }), newPassword: Type.String({ maxLength: 200 }) }, { additionalProperties: false }),
+            response: responses(),
+          },
+        },
+        async (req) => auth.changePassword(authDeps, await session(req), req.body as any),
+      );
+      api.post(
+        '/auth/password/reset',
+        {
+          schema: {
+            body: Type.Object({ code: Type.String({ minLength: 6, maxLength: 40 }), password: Type.String({ maxLength: 200 }) }, { additionalProperties: false }),
+            response: responses(),
+          },
+        },
+        async (req) => auth.resetPassword(authDeps, req.body as any, req.ip),
       );
       api.post(
         '/auth/devices/enroll',
@@ -202,7 +228,7 @@ export async function buildApi(deps: ApiDeps): Promise<Api> {
         },
         async (req) => auth.unpairDevice(authDeps, deviceToken(req), req.body as any),
       );
-      api.get('/session', { schema: { response: responses() } }, async (req) => auth.sessionOverview(authDeps, await session(req)));
+      api.get('/session', { schema: { response: responses() } }, async (req) => auth.sessionOverview(authDeps, await session(req, { watching: true })));
       api.post(
         '/businesses',
         {
@@ -220,6 +246,24 @@ export async function buildApi(deps: ApiDeps): Promise<Api> {
           },
         },
         async (req) => auth.createBusiness(authDeps, await session(req), req.body as any),
+      );
+      api.post(
+        '/businesses/:businessId/locations',
+        {
+          schema: {
+            params: Type.Object({ businessId: Type.String({ format: 'uuid' }) }),
+            body: Type.Object(
+              {
+                locationName: Type.String({ minLength: 1, maxLength: 120 }),
+                timezone: Type.String({ minLength: 1, maxLength: 64 }),
+                serviceDayCutoff: Type.Optional(Type.String({ maxLength: 5 })),
+              },
+              { additionalProperties: false },
+            ),
+            response: responses(),
+          },
+        },
+        async (req) => auth.createLocation(authDeps, await session(req), (req.params as { businessId: string }).businessId, req.body as any),
       );
       api.post(
         '/demo-restaurant',
@@ -265,14 +309,14 @@ export async function buildApi(deps: ApiDeps): Promise<Api> {
 
       // ---- Live kitchen ----
       api.get('/locations/:locationId/board', { schema: { params: LocationParams, response: responses() } }, async (req) => {
-        const scope = await scopeOf(req, ['kitchen.work', 'kitchen.view', 'expedite.view']);
+        const scope = await scopeOf(req, ['kitchen.work', 'kitchen.view', 'expedite.view'], { watching: true });
         return read(scope, (tx) => board(tx, scope));
       });
       api.get(
         '/locations/:locationId/events',
         { schema: { params: LocationParams, querystring: Type.Object({ cursor: Type.Optional(Type.String({ maxLength: 80 })) }), hide: true } },
         async (req, reply) => {
-          const scope = await scopeOf(req, null);
+          const scope = await scopeOf(req, null, { watching: true });
           const lastId = req.headers['last-event-id'];
           const cursor = (typeof lastId === 'string' && lastId) || (req.query as { cursor?: string }).cursor || null;
           reply.hijack();
@@ -322,7 +366,7 @@ export async function buildApi(deps: ApiDeps): Promise<Api> {
       get('/recipes', ['recipes.manage', 'config.manage', 'inventory.view'], (tx, scope) => q.recipes(tx, scope));
       get('/recipes/:id/versions', ['recipes.manage', 'config.manage', 'inventory.view'], (tx, scope, req) => q.recipeVersions(tx, scope, (req.params as any).id));
       get('/menu', ['recipes.manage', 'config.manage', 'pos.manage'], (tx, scope) => q.menu(tx, scope));
-      get('/team', ['team.manage'], (tx, scope) => q.team(tx, scope));
+      get('/team', ['team.manage', 'team.kitchen'], (tx, scope) => q.team(tx, scope));
       get('/devices', ['devices.manage'], (tx, scope) => q.devices(tx, scope));
       get('/integration', ['pos.manage', 'diagnostics.view'], (tx, scope) => q.integration(tx, scope, deps.services.adapters));
       // Asks the provider, so it runs outside a database transaction.

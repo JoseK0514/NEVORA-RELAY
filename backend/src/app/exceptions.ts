@@ -16,7 +16,7 @@ export async function openException(ctx: LocationCtx, e: ExceptionInput): Promis
   const r = await ctx.tx.maybeOne<{ id: string }>(
     `INSERT INTO operational_exceptions (business_id, location_id, type, dedupe_key, summary, order_id, source_type, source_id, detail, assigned_role)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-     ON CONFLICT (location_id, dedupe_key) WHERE status = 'open' DO UPDATE SET summary = EXCLUDED.summary, detail = EXCLUDED.detail
+     ON CONFLICT (location_id, dedupe_key) WHERE status = 'open' DO UPDATE SET type = EXCLUDED.type, summary = EXCLUDED.summary, detail = EXCLUDED.detail
      RETURNING id, (xmax = 0) AS inserted`,
     [
       ctx.businessId,

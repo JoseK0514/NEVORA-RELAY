@@ -74,7 +74,14 @@ async function openChange(
   );
 }
 
-export async function applyOrderRevision(ctx: LocationCtx, connectionId: string, snap: CanonicalOrderSnapshot, source: Source): Promise<ApplyResult> {
+export async function applyOrderRevision(
+  ctx: LocationCtx,
+  connectionId: string,
+  snap: CanonicalOrderSnapshot,
+  source: Source,
+  /** A retry made because these menu items were set up; everything else on the order stays as someone left it. */
+  opts: { onlyItems?: string[] } = {},
+): Promise<ApplyResult> {
   const tx = ctx.tx;
   const loc = await tx.one('SELECT timezone, service_day_cutoff FROM locations WHERE id = $1', [ctx.locationId]);
   let order = await tx.maybeOne('SELECT * FROM commercial_orders WHERE connection_id = $1 AND external_order_id = $2 FOR UPDATE', [connectionId, snap.externalOrderId]);
@@ -225,10 +232,13 @@ export async function applyOrderRevision(ctx: LocationCtx, connectionId: string,
   // A payment, refund or other non-material revision never prepares, unprepares or restores stock.
   if (!materialChanged && source !== 'reprocess') return { status: 'APPLIED', orderId, revisionNo: snap.revision, kitchenChanged: false };
 
-  const runs = (await tx.query('SELECT id, state, generation, kind FROM fulfillment_runs WHERE order_id = $1 ORDER BY generation', [orderId])).rows;
+  const runs = (await tx.query('SELECT id, state, generation, kind, closed_outcome FROM fulfillment_runs WHERE order_id = $1 ORDER BY generation', [orderId])).rows;
   const openNow = runs.find((r) => r.state === 'active' || r.state === 'ready') ?? null;
   let openRunId: string | null = openNow?.id ?? null;
-  const handedOff = runs.some((r) => r.state === 'handed_off');
+  // A ticket a manager closed is finished too, whether it was cooked or not: a later change is
+  // compared with it, and never sends the whole order to the kitchen again.
+  const leftKitchen = runs.some((r) => r.state === 'handed_off');
+  const handedOff = leftKitchen || runs.some((r) => r.closed_outcome !== null);
 
   // What already left the kitchen for each line. A replacement stands in for food that was handed
   // off, so it answers no part of the order: 2 burgers and 1 replacement are 3 cooked, not 4.
@@ -236,7 +246,7 @@ export async function applyOrderRevision(ctx: LocationCtx, connectionId: string,
   if (handedOff) {
     const rows = await tx.query(
       `SELECT w.order_line_id, sum(w.qty) AS qty FROM fulfillment_requirements q JOIN fulfillment_runs r ON r.id = q.run_id JOIN work_units w ON w.id = q.work_unit_id
-       WHERE r.order_id = $1 AND r.state = 'handed_off' AND q.status = 'required' AND ${IS_DEMAND} GROUP BY w.order_line_id`,
+       WHERE r.order_id = $1 AND (r.state = 'handed_off' OR r.closed_outcome IS NOT NULL) AND q.status = 'required' AND ${IS_DEMAND} GROUP BY w.order_line_id`,
       [orderId],
     );
     for (const r of rows.rows) served.set(r.order_line_id, fromDb(r.qty));
@@ -276,7 +286,8 @@ export async function applyOrderRevision(ctx: LocationCtx, connectionId: string,
       const changed = w.prior ? w.oldTarget !== w.target || w.prior.prep_signature !== line.prep_signature : w.target > 0n;
       const contentChanged = gone > 0n && w.target > 0n && w.prior !== null && w.prior.prep_signature !== line.prep_signature;
       // What left the kitchen is never rewound: anything it does not match is for a person to decide.
-      if (changed && (goal < w.target || w.target < gone || contentChanged)) lateChange = true;
+      // Taking away or changing an item that was never cooked needs no decision.
+      if (changed && (goal < w.target || (leftKitchen && (w.target < gone || contentChanged)))) lateChange = true;
       target = max(goal - gone, 0n);
     }
 
@@ -291,7 +302,8 @@ export async function applyOrderRevision(ctx: LocationCtx, connectionId: string,
         `SELECT 1 FROM operational_exceptions WHERE location_id = $1 AND dedupe_key = $2 AND status = 'resolved' AND resolution IN ('accepted', 'dismissed')`,
         [ctx.locationId, unroutedKey],
       );
-      if (!settled || source === 'reprocess' || w.target > w.oldTarget) {
+      const askedAgain = source === 'reprocess' && (!opts.onlyItems || (line.menu_item_id !== null && opts.onlyItems.includes(line.menu_item_id)));
+      if (!settled || askedAgain || w.target > w.oldTarget) {
         await tx.query(`UPDATE order_lines SET blocked_reason = 'unrouted' WHERE id = $1`, [line.id]);
         await openException(ctx, {
           type: 'UNROUTED_ITEM',
@@ -422,20 +434,20 @@ export async function applyOrderRevision(ctx: LocationCtx, connectionId: string,
     }
   }
 
-  if (source === 'reprocess') {
+  if (source === 'reprocess' && !opts.onlyItems) {
     // Portions that started before the mapping was fixed keep their original, incomplete estimate.
     const stale = await tx.query(
-      `SELECT DISTINCT w.order_line_id, l.name FROM preparation_attempts a JOIN work_units w ON w.id = a.work_unit_id JOIN order_lines l ON l.id = w.order_line_id
-       WHERE a.order_id = $1 AND a.coverage <> 'complete' AND a.state IN ('preparing', 'ready')`,
+      `SELECT DISTINCT l.menu_item_id, l.name FROM preparation_attempts a JOIN work_units w ON w.id = a.work_unit_id JOIN order_lines l ON l.id = w.order_line_id
+       WHERE a.order_id = $1 AND a.coverage <> 'complete' AND a.state IN ('preparing', 'ready') AND l.menu_item_id IS NOT NULL`,
       [orderId],
     );
     for (const s of stale.rows) {
       await openException(ctx, {
         type: 'INCOMPLETE_STOCK_ESTIMATE',
-        dedupeKey: `coverage:${s.order_line_id}`,
+        dedupeKey: `estimate-item:${s.menu_item_id}`,
         orderId,
-        sourceType: 'order_line',
-        sourceId: s.order_line_id,
+        sourceType: 'menu_item',
+        sourceId: s.menu_item_id,
         summary: `${s.name} was started before its recipe was set up, so its stock use is incomplete. Count the ingredients to correct it.`,
       });
     }
@@ -448,7 +460,7 @@ export async function applyOrderRevision(ctx: LocationCtx, connectionId: string,
       ctx,
       prev.rows.map((r) => r.id),
     );
-    const summary = `Order ${snap.displayReference} changed in the POS after it was handed off. Acknowledge the change, or send a replacement.`;
+    const summary = `Order ${snap.displayReference} changed in the POS after it was ${leftKitchen ? 'handed off' : 'closed'}. Acknowledge the change, or send a replacement.`;
     await openChange(ctx, { orderId, runId: openRunId, attemptId: null, lineId: null, revisionId, revisionNo: snap.revision, kind: 'late_change_after_handoff', summary });
     await openException(ctx, {
       type: 'LATE_CHANGE_AFTER_HANDOFF',

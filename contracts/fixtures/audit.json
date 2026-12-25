@@ -1,61 +1,16 @@
 {
   "events": [
     {
-      "id": "00000000-0000-4000-8000-000000000098",
+      "id": "00000000-0000-4000-8000-000000000101",
       "action": "exception.resolved",
       "objectType": "operational_exception",
-      "objectId": "00000000-0000-4000-8000-000000000057",
+      "objectId": "00000000-0000-4000-8000-000000000100",
       "actor": "Olivia Owner",
       "device": null,
       "reason": "Seen and handled at the pass",
       "detail": {
         "resolution": "accepted",
-        "exceptionType": "UNROUTED_ITEM"
-      },
-      "at": "2026-01-15T17:30:00.000Z"
-    },
-    {
-      "id": "00000000-0000-4000-8000-000000000099",
-      "action": "config.menu_item.mapped",
-      "objectType": "menu_item",
-      "objectId": "00000000-0000-4000-8000-000000000076",
-      "actor": "Olivia Owner",
-      "device": null,
-      "reason": null,
-      "detail": {
-        "stationIds": [
-          "00000000-0000-4000-8000-000000000009"
-        ]
-      },
-      "at": "2026-01-15T17:30:00.000Z"
-    },
-    {
-      "id": "00000000-0000-4000-8000-000000000100",
-      "action": "config.menu_item.mapped",
-      "objectType": "menu_item",
-      "objectId": "00000000-0000-4000-8000-000000000075",
-      "actor": "Olivia Owner",
-      "device": null,
-      "reason": null,
-      "detail": {
-        "stationIds": [
-          "00000000-0000-4000-8000-000000000009"
-        ]
-      },
-      "at": "2026-01-15T17:30:00.000Z"
-    },
-    {
-      "id": "00000000-0000-4000-8000-000000000101",
-      "action": "config.menu_item.mapped",
-      "objectType": "menu_item",
-      "objectId": "00000000-0000-4000-8000-000000000074",
-      "actor": "Olivia Owner",
-      "device": null,
-      "reason": null,
-      "detail": {
-        "stationIds": [
-          "00000000-0000-4000-8000-000000000009"
-        ]
+        "exceptionType": "MISSING_RECIPE"
       },
       "at": "2026-01-15T17:30:00.000Z"
     },
@@ -63,7 +18,7 @@
       "id": "00000000-0000-4000-8000-000000000102",
       "action": "config.menu_item.mapped",
       "objectType": "menu_item",
-      "objectId": "00000000-0000-4000-8000-000000000073",
+      "objectId": "00000000-0000-4000-8000-000000000078",
       "actor": "Olivia Owner",
       "device": null,
       "reason": null,
@@ -78,7 +33,7 @@
       "id": "00000000-0000-4000-8000-000000000103",
       "action": "config.menu_item.mapped",
       "objectType": "menu_item",
-      "objectId": "00000000-0000-4000-8000-000000000072",
+      "objectId": "00000000-0000-4000-8000-000000000077",
       "actor": "Olivia Owner",
       "device": null,
       "reason": null,
@@ -91,9 +46,83 @@
     },
     {
       "id": "00000000-0000-4000-8000-000000000104",
+      "action": "config.menu_item.mapped",
+      "objectType": "menu_item",
+      "objectId": "00000000-0000-4000-8000-000000000076",
+      "actor": "Olivia Owner",
+      "device": null,
+      "reason": null,
+      "detail": {
+        "stationIds": [
+          "00000000-0000-4000-8000-000000000009"
+        ]
+      },
+      "at": "2026-01-15T17:30:00.000Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000105",
+      "action": "orders.reprocessed",
+      "objectType": "order",
+      "objectId": "00000000-0000-4000-8000-000000000044",
+      "actor": "Olivia Owner",
+      "device": null,
+      "reason": null,
+      "detail": {
+        "after": "menu_item_set_up",
+        "status": "APPLIED"
+      },
+      "at": "2026-01-15T17:30:00.000Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000106",
+      "action": "config.menu_item.mapped",
+      "objectType": "menu_item",
+      "objectId": "00000000-0000-4000-8000-000000000075",
+      "actor": "Olivia Owner",
+      "device": null,
+      "reason": null,
+      "detail": {
+        "stationIds": [
+          "00000000-0000-4000-8000-000000000009"
+        ]
+      },
+      "at": "2026-01-15T17:30:00.000Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000107",
+      "action": "order.revision.applied",
+      "objectType": "order",
+      "objectId": "00000000-0000-4000-8000-000000000044",
+      "actor": "Olivia Owner",
+      "device": null,
+      "reason": null,
+      "detail": {
+        "source": "reprocess",
+        "revision": 1,
+        "externalOrderId": "ord_000002"
+      },
+      "at": "2026-01-15T17:30:00.000Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000108",
+      "action": "config.menu_item.mapped",
+      "objectType": "menu_item",
+      "objectId": "00000000-0000-4000-8000-000000000074",
+      "actor": "Olivia Owner",
+      "device": null,
+      "reason": null,
+      "detail": {
+        "stationIds": [
+          "00000000-0000-4000-8000-000000000009"
+        ]
+      },
+      "at": "2026-01-15T17:30:00.000Z"
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000109",
       "action": "inventory.count.opened",
       "objectType": "stock_count",
-      "objectId": "00000000-0000-4000-8000-000000000071",
+      "objectId": "00000000-0000-4000-8000-000000000073",
       "actor": "Olivia Owner",
       "device": null,
       "reason": null,
@@ -105,7 +134,7 @@
       "at": "2026-01-15T17:30:00.000Z"
     },
     {
-      "id": "00000000-0000-4000-8000-000000000105",
+      "id": "00000000-0000-4000-8000-000000000110",
       "action": "inventory.count.finalized",
       "objectType": "stock_count",
       "objectId": "00000000-0000-4000-8000-000000000034",
@@ -120,7 +149,7 @@
       "at": "2026-01-15T17:30:00.000Z"
     },
     {
-      "id": "00000000-0000-4000-8000-000000000106",
+      "id": "00000000-0000-4000-8000-000000000111",
       "action": "inventory.count.recorded",
       "objectType": "stock_count",
       "objectId": "00000000-0000-4000-8000-000000000034",
@@ -134,7 +163,7 @@
       "at": "2026-01-15T17:30:00.000Z"
     },
     {
-      "id": "00000000-0000-4000-8000-000000000107",
+      "id": "00000000-0000-4000-8000-000000000112",
       "action": "inventory.count.opened",
       "objectType": "stock_count",
       "objectId": "00000000-0000-4000-8000-000000000034",
@@ -149,7 +178,7 @@
       "at": "2026-01-15T17:30:00.000Z"
     },
     {
-      "id": "00000000-0000-4000-8000-000000000108",
+      "id": "00000000-0000-4000-8000-000000000113",
       "action": "inventory.movement.corrected",
       "objectType": "stock_movement",
       "objectId": "00000000-0000-4000-8000-000000000031",
@@ -158,12 +187,12 @@
       "reason": "Entered against the wrong ingredient",
       "detail": {
         "ingredientId": "00000000-0000-4000-8000-000000000032",
-        "correctionMovementId": "00000000-0000-4000-8000-000000000079"
+        "correctionMovementId": "00000000-0000-4000-8000-000000000081"
       },
       "at": "2026-01-15T17:30:00.000Z"
     },
     {
-      "id": "00000000-0000-4000-8000-000000000109",
+      "id": "00000000-0000-4000-8000-000000000114",
       "action": "inventory.spoilage.recorded",
       "objectType": "ingredient",
       "objectId": "00000000-0000-4000-8000-000000000032",
@@ -179,7 +208,7 @@
       "at": "2026-01-15T17:30:00.000Z"
     },
     {
-      "id": "00000000-0000-4000-8000-000000000110",
+      "id": "00000000-0000-4000-8000-000000000115",
       "action": "inventory.received",
       "objectType": "ingredient",
       "objectId": "00000000-0000-4000-8000-000000000036",
@@ -189,13 +218,13 @@
       "detail": {
         "unit": "bag",
         "quantity": "1",
-        "movementId": "00000000-0000-4000-8000-000000000084",
+        "movementId": "00000000-0000-4000-8000-000000000086",
         "baseQuantity": "8.000000"
       },
       "at": "2026-01-15T17:30:00.000Z"
     },
     {
-      "id": "00000000-0000-4000-8000-000000000111",
+      "id": "00000000-0000-4000-8000-000000000116",
       "action": "kitchen.handoff.committed",
       "objectType": "fulfillment_run",
       "objectId": "00000000-0000-4000-8000-000000000027",
@@ -210,7 +239,7 @@
       "at": "2026-01-15T17:30:00.000Z"
     },
     {
-      "id": "00000000-0000-4000-8000-000000000112",
+      "id": "00000000-0000-4000-8000-000000000117",
       "action": "kitchen.task.ready",
       "objectType": "station_task",
       "objectId": "00000000-0000-4000-8000-000000000055",
@@ -225,7 +254,7 @@
       "at": "2026-01-15T17:30:00.000Z"
     },
     {
-      "id": "00000000-0000-4000-8000-000000000113",
+      "id": "00000000-0000-4000-8000-000000000118",
       "action": "kitchen.task.ready",
       "objectType": "station_task",
       "objectId": "00000000-0000-4000-8000-000000000056",
@@ -240,7 +269,7 @@
       "at": "2026-01-15T17:30:00.000Z"
     },
     {
-      "id": "00000000-0000-4000-8000-000000000114",
+      "id": "00000000-0000-4000-8000-000000000119",
       "action": "kitchen.task.started",
       "objectType": "station_task",
       "objectId": "00000000-0000-4000-8000-000000000055",
@@ -256,7 +285,7 @@
       "at": "2026-01-15T17:30:00.000Z"
     },
     {
-      "id": "00000000-0000-4000-8000-000000000115",
+      "id": "00000000-0000-4000-8000-000000000120",
       "action": "kitchen.task.started",
       "objectType": "station_task",
       "objectId": "00000000-0000-4000-8000-000000000056",
@@ -272,7 +301,7 @@
       "at": "2026-01-15T17:30:00.000Z"
     },
     {
-      "id": "00000000-0000-4000-8000-000000000116",
+      "id": "00000000-0000-4000-8000-000000000121",
       "action": "order.revision.applied",
       "objectType": "order",
       "objectId": "00000000-0000-4000-8000-000000000026",
@@ -287,7 +316,7 @@
       "at": "2026-01-15T17:30:00.000Z"
     },
     {
-      "id": "00000000-0000-4000-8000-000000000117",
+      "id": "00000000-0000-4000-8000-000000000122",
       "action": "order.revision.applied",
       "objectType": "order",
       "objectId": "00000000-0000-4000-8000-000000000044",
@@ -302,7 +331,7 @@
       "at": "2026-01-15T17:30:00.000Z"
     },
     {
-      "id": "00000000-0000-4000-8000-000000000118",
+      "id": "00000000-0000-4000-8000-000000000123",
       "action": "order.revision.applied",
       "objectType": "order",
       "objectId": "00000000-0000-4000-8000-000000000018",
@@ -317,7 +346,7 @@
       "at": "2026-01-15T17:30:00.000Z"
     },
     {
-      "id": "00000000-0000-4000-8000-000000000119",
+      "id": "00000000-0000-4000-8000-000000000124",
       "action": "kitchen.task.started",
       "objectType": "station_task",
       "objectId": "00000000-0000-4000-8000-000000000023",
@@ -333,7 +362,7 @@
       "at": "2026-01-15T17:30:00.000Z"
     },
     {
-      "id": "00000000-0000-4000-8000-000000000120",
+      "id": "00000000-0000-4000-8000-000000000125",
       "action": "order.revision.applied",
       "objectType": "order",
       "objectId": "00000000-0000-4000-8000-000000000018",
@@ -346,39 +375,7 @@
         "externalOrderId": "ord_000001"
       },
       "at": "2026-01-15T17:30:00.000Z"
-    },
-    {
-      "id": "00000000-0000-4000-8000-000000000121",
-      "action": "order.revision.applied",
-      "objectType": "order",
-      "objectId": "00000000-0000-4000-8000-000000000018",
-      "actor": "POS intake",
-      "device": null,
-      "reason": null,
-      "detail": {
-        "source": "webhook",
-        "revision": 1,
-        "externalOrderId": "ord_000001"
-      },
-      "at": "2026-01-15T17:30:00.000Z"
-    },
-    {
-      "id": "00000000-0000-4000-8000-000000000122",
-      "action": "access.enrollment.created",
-      "objectType": "device_enrollment",
-      "objectId": "00000000-0000-4000-8000-000000000006",
-      "actor": "Olivia Owner",
-      "device": null,
-      "reason": null,
-      "detail": {
-        "mode": "station",
-        "label": "Spare tablet",
-        "stationIds": [
-          "00000000-0000-4000-8000-000000000017"
-        ]
-      },
-      "at": "2026-01-15T17:30:00.000Z"
     }
   ],
-  "nextBefore": "2026-01-15T17:30:00.000Z_00000000-0000-4000-8000-000000000122"
+  "nextBefore": "2026-01-15T17:30:00.000Z_00000000-0000-4000-8000-000000000125"
 }

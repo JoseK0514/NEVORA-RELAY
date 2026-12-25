@@ -8,7 +8,8 @@ import { toBase } from '../../domain/units.ts';
 import { conflict, notFound, unprocessable } from '../../errors.ts';
 import { resolveExceptionByKey } from '../exceptions.ts';
 import { type CommandCtx, defineHandler } from '../executor.ts';
-import { recomputeRun, touchOrder } from '../kitchen.ts';
+import { recomputeRun, settleCoverage, touchOrder } from '../kitchen.ts';
+import { retryWaitingOrders } from '../retry.ts';
 import { loadIngredient } from './inventory.ts';
 
 const Id = Type.String({ format: 'uuid' });
@@ -55,9 +56,9 @@ export const updateStation = defineHandler({
     if (!st) throw notFound('Station');
     if (p.active === false) {
       const busy = await ctx.tx.maybeOne(`SELECT 1 FROM station_tasks WHERE station_id = $1 AND state IN ('queued', 'preparing') LIMIT 1`, [p.stationId]);
-      if (busy) throw conflict('STATION_HAS_OPEN_WORK', `${st.label} still has open tickets. Finish or reroute them first.`);
+      if (busy) throw conflict('STATION_HAS_OPEN_WORK', `${st.label} still has open tickets. Finish them, or move them to another station first.`);
       const routed = await ctx.tx.maybeOne('SELECT name FROM menu_items WHERE location_id = $1 AND $2 = ANY(station_ids) AND active LIMIT 1', [ctx.locationId, p.stationId]);
-      if (routed) throw conflict('STATION_IN_ROUTING', `${routed.name} is still routed to ${st.label}. Change its routing first.`);
+      if (routed) throw conflict('STATION_IN_ROUTING', `${routed.name} still goes to ${st.label}. Move its work to another station first.`);
     }
     // Bringing a station back needs its name to be free again too.
     const label = p.label !== undefined || (p.active && st.status !== 'active') ? await stationLabel(ctx, p.label ?? st.label, p.stationId) : null;
@@ -68,6 +69,73 @@ export const updateStation = defineHandler({
     ctx.emit({ type: 'config.changed', payload: { area: 'stations' } });
     ctx.audit('config.station.updated', 'station', p.stationId, { label: p.label === undefined ? null : label, active: p.active ?? null });
     return { stationId: p.stationId };
+  },
+});
+
+/**
+ * Moves everything a station still has to do to another station, for when one closes or breaks
+ * down in the middle of service. Work already started keeps who started it and when; stock is not
+ * touched. `futureOrders` also sends new orders there from now on.
+ */
+export const moveStationWork = defineHandler({
+  type: 'config.moveStationWork',
+  schema: obj({ fromStationId: Id, toStationId: Id, futureOrders: Type.Boolean() }),
+  permissions: ['config.manage'],
+  async handle(ctx, p) {
+    if (p.fromStationId === p.toStationId) throw unprocessable('SAME_STATION', 'Choose a different station to move the work to.');
+    const from = await ctx.tx.maybeOne('SELECT id, label FROM stations WHERE id = $1 FOR UPDATE', [p.fromStationId]);
+    if (!from) throw notFound('Station');
+    const to = await ctx.tx.maybeOne(`SELECT id, label FROM stations WHERE id = $1 AND status = 'active' FOR UPDATE`, [p.toStationId]);
+    if (!to) throw unprocessable('UNKNOWN_STATION', 'One of those stations does not exist at this location.');
+    const work = (
+      await ctx.tx.query(
+        `SELECT t.id, t.attempt_id, t.state, a.order_id, a.run_id, o.id AS other_id, o.state AS other_state
+         FROM station_tasks t JOIN preparation_attempts a ON a.id = t.attempt_id
+         LEFT JOIN station_tasks o ON o.attempt_id = t.attempt_id AND o.station_id = $2
+         WHERE t.station_id = $1 AND t.state IN ('queued', 'preparing') ORDER BY a.order_id, t.id FOR UPDATE OF t, a`,
+        [p.fromStationId, p.toStationId],
+      )
+    ).rows;
+    for (const t of work) {
+      if (t.other_id && t.other_state !== 'canceled') {
+        // The other station already has a part in this portion, so it now does both. It is done only
+        // when all of it is: a part that was ready is open again.
+        await ctx.tx.query(`UPDATE station_tasks SET state = 'canceled', version = version + 1 WHERE id = $1`, [t.id]);
+        if (t.other_state === 'ready')
+          await ctx.tx.query(`UPDATE station_tasks o SET state = 'preparing', ready_by = NULL, ready_at = NULL, version = o.version + 1 WHERE o.id = $1`, [t.other_id]);
+      } else {
+        // A place there that was canceled earlier swaps with this one: a portion has one task per station.
+        if (t.other_id) {
+          await ctx.tx.query(
+            `UPDATE station_tasks o SET state = t.state, started_by = t.started_by, started_at = t.started_at, ready_by = NULL, ready_at = NULL, version = o.version + 1
+             FROM station_tasks t WHERE o.id = $1 AND t.id = $2`,
+            [t.other_id, t.id],
+          );
+          await ctx.tx.query(`UPDATE station_tasks SET state = 'canceled', version = version + 1 WHERE id = $1`, [t.id]);
+        } else await ctx.tx.query('UPDATE station_tasks SET station_id = $2, version = version + 1 WHERE id = $1', [t.id, p.toStationId]);
+      }
+      await ctx.tx.query('UPDATE preparation_attempts SET version = version + 1 WHERE id = $1', [t.attempt_id]);
+    }
+    for (const runId of new Set(work.map((t) => t.run_id as string))) await recomputeRun(ctx, runId);
+    const orders = [...new Set(work.map((t) => t.order_id as string))];
+    // The old station's screens have to drop the tickets, although no task names it any more.
+    for (const id of orders) {
+      touchOrder(ctx, id, { bump: true });
+      ctx.emit({ type: 'kitchen.order.changed', orderId: id, stationIds: [p.fromStationId], payload: { orderId: id } });
+    }
+    let dishes = 0;
+    if (p.futureOrders) {
+      const r = await ctx.tx.query(
+        `UPDATE menu_items SET station_ids = (SELECT coalesce(array_agg(DISTINCT s), '{}') FROM unnest(array_replace(station_ids, $2::uuid, $3::uuid)) s),
+           routing_version = routing_version + 1, mapping_updated_at = now()
+         WHERE location_id = $1 AND $2::uuid = ANY(station_ids) RETURNING id`,
+        [ctx.locationId, p.fromStationId, p.toStationId],
+      );
+      dishes = r.rowCount;
+      ctx.emit({ type: 'config.changed', audience: 'management', payload: { area: 'menu' } });
+    }
+    ctx.audit('config.station.work_moved', 'station', p.fromStationId, { from: from.label, to: to.label, portions: work.length, orders: orders.length, dishes });
+    return { fromStationId: p.fromStationId, toStationId: p.toStationId, portions: work.length, orders: orders.length, dishes };
   },
 });
 
@@ -149,9 +217,29 @@ export const publishRecipe = defineHandler({
     await ctx.tx.query('UPDATE recipes SET current_version_id = $2 WHERE id = $1', [recipeId, v.id]);
     ctx.emit({ type: 'config.changed', audience: 'management', payload: { area: 'recipes', recipeId } });
     ctx.audit('config.recipe.published', 'recipe', recipeId, { versionNumber: n.n, recipeVersionId: v.id, components: comps.length, modifierRules: rules.length });
-    return { recipeId, recipeVersionId: v.id, versionNumber: n.n };
+    // Dishes that were missing something this version adds: their problem clears itself.
+    const dishes = (await ctx.tx.query<{ id: string }>('SELECT id FROM menu_items WHERE location_id = $1 AND recipe_id = $2 AND active', [ctx.locationId, recipeId])).rows;
+    const ordersUpdated = await putRight(
+      ctx,
+      dishes.map((d) => d.id),
+    );
+    return { recipeId, recipeVersionId: v.id, versionNumber: n.n, ordersUpdated };
   },
 });
+
+/** After dishes were set up: their problems clear and the orders waiting for them go ahead. */
+async function putRight(ctx: CommandCtx, menuItemIds: string[], always: string | null = null): Promise<number> {
+  await settleCoverage(ctx, menuItemIds);
+  return (await retryWaitingOrders(ctx, menuItemIds, always)).length;
+}
+
+async function checkStationIds(ctx: CommandCtx, stationIds: string[]): Promise<void> {
+  const ok = await ctx.tx.one<{ n: number }>(`SELECT count(*)::int AS n FROM stations WHERE id = ANY($1::uuid[]) AND location_id = $2 AND status = 'active'`, [
+    stationIds,
+    ctx.locationId,
+  ]);
+  if (ok.n !== stationIds.length) throw unprocessable('UNKNOWN_STATION', 'One of those stations does not exist at this location.');
+}
 
 export const mapMenuItem = defineHandler({
   type: 'config.mapMenuItem',
@@ -170,13 +258,7 @@ export const mapMenuItem = defineHandler({
       if (!r) throw notFound('Recipe');
       if (!r.current_version_id) throw unprocessable('RECIPE_NOT_PUBLISHED', 'Publish this recipe before mapping it to a menu item.');
     }
-    if (p.stationIds) {
-      const ok = await ctx.tx.one<{ n: number }>(`SELECT count(*)::int AS n FROM stations WHERE id = ANY($1::uuid[]) AND location_id = $2 AND status = 'active'`, [
-        p.stationIds,
-        ctx.locationId,
-      ]);
-      if (ok.n !== p.stationIds.length) throw unprocessable('UNKNOWN_STATION', 'One of those stations does not exist at this location.');
-    }
+    if (p.stationIds) await checkStationIds(ctx, p.stationIds);
     const routingChanged = p.stationIds !== undefined && JSON.stringify([...p.stationIds].sort()) !== JSON.stringify([...(item.station_ids as string[])].sort());
     await ctx.tx.query(
       `UPDATE menu_items SET recipe_id = CASE WHEN $2 THEN $3::uuid ELSE recipe_id END, station_ids = coalesce($4::uuid[], station_ids),
@@ -185,7 +267,7 @@ export const mapMenuItem = defineHandler({
     );
     ctx.emit({ type: 'config.changed', audience: 'management', payload: { area: 'menu', menuItemId: p.menuItemId } });
     ctx.audit('config.menu_item.mapped', 'menu_item', p.menuItemId, { recipeId: p.recipeId, stationIds: p.stationIds, quantityKind: p.quantityKind });
-    return { menuItemId: p.menuItemId, routingChanged };
+    return { menuItemId: p.menuItemId, routingChanged, ordersUpdated: await putRight(ctx, [p.menuItemId]) };
   },
 });
 
@@ -199,11 +281,7 @@ export const routeCategory = defineHandler({
   schema: obj({ category: Type.Union([Type.String({ minLength: 1, maxLength: 120 }), Type.Null()]), stationIds: Type.Array(Id, { maxItems: 12, uniqueItems: true }) }),
   permissions: ['config.manage', 'recipes.manage'],
   async handle(ctx, p) {
-    const ok = await ctx.tx.one<{ n: number }>(`SELECT count(*)::int AS n FROM stations WHERE id = ANY($1::uuid[]) AND location_id = $2 AND status = 'active'`, [
-      p.stationIds,
-      ctx.locationId,
-    ]);
-    if (ok.n !== p.stationIds.length) throw unprocessable('UNKNOWN_STATION', 'One of those stations does not exist at this location.');
+    await checkStationIds(ctx, p.stationIds);
     const items = (
       await ctx.tx.query<{ id: string; station_ids: string[] }>(
         'SELECT id, station_ids FROM menu_items WHERE location_id = $1 AND active AND category IS NOT DISTINCT FROM $2 ORDER BY id FOR UPDATE',
@@ -221,7 +299,7 @@ export const routeCategory = defineHandler({
       ctx.emit({ type: 'config.changed', audience: 'management', payload: { area: 'menu' } });
     }
     ctx.audit('config.menu_category.routed', 'location', ctx.locationId, { category: p.category, stationIds: p.stationIds, items: items.length, changed: changed.length });
-    return { category: p.category, items: items.length, changed: changed.length };
+    return { category: p.category, items: items.length, changed: changed.length, ordersUpdated: await putRight(ctx, changed) };
   },
 });
 
@@ -282,4 +360,34 @@ export const resolveException = defineHandler({
   },
 });
 
-export const configHandlers = [createStation, updateStation, publishRecipe, mapMenuItem, routeCategory, updateLocation, resolveException];
+/**
+ * The whole answer to "this item has no station" in one step: choose the station, and every order
+ * waiting for the item goes to the kitchen.
+ */
+export const routeItem = defineHandler({
+  type: 'exceptions.routeItem',
+  schema: obj({ exceptionId: Id, stationIds: Type.Array(Id, { minItems: 1, maxItems: 12, uniqueItems: true }) }),
+  permissions: ['config.manage', 'recipes.manage'],
+  async handle(ctx, p) {
+    const e = await ctx.tx.maybeOne('SELECT id, status, type, order_id, source_id FROM operational_exceptions WHERE id = $1 FOR UPDATE', [p.exceptionId]);
+    if (!e) throw notFound('Exception');
+    if (e.status !== 'open') throw conflict('EXCEPTION_ALREADY_RESOLVED', 'This item was already resolved.');
+    if (e.type !== 'UNROUTED_ITEM') throw unprocessable('NOT_A_ROUTING_PROBLEM', 'Only an item without a station can be sent to one.');
+    await checkStationIds(ctx, p.stationIds);
+    const item = await ctx.tx.maybeOne(
+      `SELECT m.id, m.name, m.station_ids FROM order_lines l JOIN commercial_orders o ON o.id = l.order_id
+         JOIN menu_items m ON m.connection_id = o.connection_id AND m.external_item_id = l.external_item_id AND m.external_variation_id = l.external_variation_id
+       WHERE l.id = $1 FOR UPDATE OF m`,
+      [e.source_id],
+    );
+    if (!item) throw conflict('ITEM_NOT_IN_MENU', 'This item is new in the POS. Refresh the menu first, then choose its station.');
+    await ctx.tx.query('UPDATE menu_items SET station_ids = $2::uuid[], routing_version = routing_version + 1, mapping_updated_at = now() WHERE id = $1', [item.id, p.stationIds]);
+    ctx.emit({ type: 'config.changed', audience: 'management', payload: { area: 'menu', menuItemId: item.id } });
+    const ordersSent = await putRight(ctx, [item.id], e.order_id);
+    ctx.audit('exception.item_routed', 'operational_exception', p.exceptionId, { menuItemId: item.id, stationIds: p.stationIds, ordersSent });
+    const now = await ctx.tx.one<{ status: string }>('SELECT status FROM operational_exceptions WHERE id = $1', [p.exceptionId]);
+    return { exceptionId: p.exceptionId, status: now.status, menuItemId: item.id, itemName: item.name, ordersSent };
+  },
+});
+
+export const configHandlers = [createStation, updateStation, moveStationWork, publishRecipe, mapMenuItem, routeCategory, updateLocation, resolveException, routeItem];

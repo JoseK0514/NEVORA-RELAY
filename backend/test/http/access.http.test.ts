@@ -1,0 +1,184 @@
+// Passwords, a second location, and a kitchen screen that was left alone, over HTTP as the apps use them.
+import assert from 'node:assert/strict';
+import { after, before, describe, it } from 'node:test';
+import { burgerRestaurant, createStack, type HttpResult, type Restaurant, type Stack, sendTicket, staffOnDevice } from '../helpers/stack.ts';
+
+describe('Passwords, locations and screens left alone', () => {
+  let s: Stack;
+  let r: Restaurant;
+  const code = (x: HttpResult) => x.body?.error?.code as string | undefined;
+  const signIn = (email: string, password: string) => s.http('POST', '/api/v1/auth/signin', { body: { email, password } });
+  const invite = async (restaurant: Restaurant, email: string, role: string, locationId = restaurant.locationId) =>
+    (await s.cmd(restaurant.owner, locationId, 'access.invite', { displayName: 'Mia Manager', email, role })).result.shownOnce.code as string;
+  const redeem = (body: Record<string, unknown>) => s.http('POST', '/api/v1/auth/invitations/redeem', { body });
+  const members = async (locationId: string) => (await s.get(r.owner, `/api/v1/locations/${locationId}/team`)).members as any[];
+  const L = (id: string) => `/api/v1/locations/${id}`;
+
+  before(async () => {
+    s = await createStack();
+    r = await burgerRestaurant(s, 'Access Bistro');
+  });
+  after(async () => {
+    await s.close();
+  });
+
+  it('a signed-in person changes their password; other sign-ins end and this one stays', async () => {
+    const other = await signIn(r.email, r.password);
+    assert.equal(other.status, 200);
+    const change = (currentPassword: string, newPassword: string) => s.http('POST', '/api/v1/auth/password', { ...r.owner, body: { currentPassword, newPassword } });
+    assert.equal(code(await change('not-the-password', 'a-new-long-password')), 'WRONG_PASSWORD');
+    assert.equal((await change(r.password, 'short')).status, 422);
+    assert.equal(code(await change(r.password, r.password)), 'SAME_PASSWORD');
+    assert.equal((await change(r.password, 'a-new-long-password')).status, 200);
+    assert.equal((await s.http('GET', '/api/v1/session', r.owner)).status, 200, 'still signed in here');
+    assert.equal((await s.http('GET', '/api/v1/session', { token: other.body.token })).status, 401, 'signed out elsewhere');
+    assert.equal((await signIn(r.email, r.password)).status, 401);
+    r.password = 'a-new-long-password';
+    assert.equal((await signIn(r.email, r.password)).status, 200);
+  });
+
+  it('a manager who forgot their password gets a code from the owner, once, for one hour', async () => {
+    const email = 'mia.reset@example.test';
+    const joined = await redeem({ code: await invite(r, email, 'manager'), password: 'managers-first-password' });
+    const mia = { token: joined.body.token as string };
+    const membershipId = (await members(r.locationId)).find((m) => m.email === email).membershipId;
+    const make = async () => (await s.cmd(r.owner, r.locationId, 'access.createPasswordReset', { membershipId })).result.shownOnce.code as string;
+    const use = (c: string, password: string) => s.http('POST', '/api/v1/auth/password/reset', { body: { code: c, password } });
+
+    assert.equal(code(await s.tryCmd(mia, r.locationId, 'access.createPasswordReset', { membershipId })), 'PERMISSION_DENIED');
+    const first = await make();
+    const second = await make();
+    assert.equal((await use(first, 'managers-second-password')).status, 409, 'a newer code replaces the one before');
+    assert.equal((await use(second, 'short')).status, 422, 'and a password that is too short does not use it up');
+    const done = await use(second, 'managers-second-password');
+    assert.equal(done.status, 200, JSON.stringify(done.body));
+    assert.equal((await s.http('GET', '/api/v1/session', { token: done.body.token })).status, 200);
+    assert.equal((await s.http('GET', '/api/v1/session', mia)).status, 401, 'whoever was signed in with the old one is out');
+    assert.equal(code(await use(second, 'managers-third-password')), 'CODE_USED');
+    assert.equal((await signIn(email, 'managers-first-password')).status, 401);
+
+    const late = await make();
+    await s.sql(`UPDATE password_resets SET expires_at = now() - interval '1 second' WHERE membership_id = $1 AND redeemed_at IS NULL`, [membershipId]);
+    assert.equal(code(await use(late, 'managers-third-password')), 'CODE_EXPIRED');
+    assert.equal((await use('WRONG-CODE-0000', 'managers-third-password')).status, 404);
+    // The code itself is never stored or listed.
+    assert.ok(!JSON.stringify(await s.sql('SELECT * FROM password_resets')).includes(late));
+    assert.ok(!JSON.stringify(await s.get(r.owner, `${L(r.locationId)}/audit?limit=50`)).includes(late));
+  });
+
+  it('an owner cannot reach an account that also belongs to another restaurant', async () => {
+    const other = await burgerRestaurant(s, 'Other Bistro');
+    const membership = async (email: string) => (await members(r.locationId)).find((m) => m.email === email).membershipId;
+    // Someone who owns a restaurant of their own and helps out here.
+    const joined = await redeem({ code: await invite(r, other.email, 'manager'), password: other.password });
+    assert.equal(joined.status, 200, JSON.stringify(joined.body));
+    const refused = await s.tryCmd(r.owner, r.locationId, 'access.createPasswordReset', { membershipId: await membership(other.email) });
+    assert.equal(code(refused), 'ACCOUNT_NOT_YOURS');
+    await s.cmd(r.owner, r.locationId, 'access.revokeMember', { membershipId: await membership(other.email), reason: 'Finished helping' });
+    // Invited back, "I forgot my password" does not open the other restaurant either.
+    const again = await redeem({ code: await invite(r, other.email, 'manager'), password: 'taken-over-password', newPassword: true });
+    assert.equal(code(again), 'ACCOUNT_IN_USE');
+    assert.equal((await signIn(other.email, other.password)).status, 200);
+    // Nor does an invitation to someone with an account this restaurant has never seen.
+    const stranger = 'stranger@example.test';
+    await s.http('POST', '/api/v1/auth/signup', { body: { email: stranger, password: 'strangers-own-password', displayName: 'Stranger' } });
+    assert.equal(code(await redeem({ code: await invite(r, stranger, 'manager'), password: 'taken-over-password', newPassword: true })), 'ACCOUNT_IN_USE');
+    assert.equal((await signIn(stranger, 'strangers-own-password')).status, 200);
+  });
+
+  it('someone who left and comes back can choose a new password with their new invitation', async () => {
+    const email = 'back.again@example.test';
+    await redeem({ code: await invite(r, email, 'manager'), password: 'the-first-password' });
+    const membershipId = (await members(r.locationId)).find((m) => m.email === email).membershipId;
+    await s.cmd(r.owner, r.locationId, 'access.revokeMember', { membershipId, reason: 'Left for the winter' });
+    const c = await invite(r, email, 'manager');
+    assert.notEqual((await redeem({ code: c, password: 'a-forgotten-guess' })).status, 200);
+    const back = await redeem({ code: c, password: 'the-second-password', newPassword: true });
+    assert.equal(back.status, 200, JSON.stringify(back.body));
+    assert.equal((await signIn(email, 'the-second-password')).status, 200);
+    assert.equal((await signIn(email, 'the-first-password')).status, 401);
+  });
+
+  it('the owner adds a second location; it starts empty and each keeps its own team', async () => {
+    const add = (auth: { token: string }, body: Record<string, unknown>) => s.http('POST', `/api/v1/businesses/${r.businessId}/locations`, { ...auth, body });
+    const good = { locationName: 'Harbor', timezone: 'America/Chicago', serviceDayCutoff: '03:00' };
+    assert.equal(code(await add(r.owner, { ...good, timezone: 'Mars/Base' })), 'INVALID_TIMEZONE');
+    assert.equal(code(await add(r.owner, { ...good, locationName: ' main ' })), 'LOCATION_EXISTS');
+    const twice = await Promise.all([add(r.owner, good), add(r.owner, good)]);
+    assert.deepEqual(twice.map((x) => x.status).sort(), [200, 409], 'two taps make one location');
+    const harbor = twice.find((x) => x.status === 200)!.body.locationId as string;
+
+    const session = await s.get(r.owner, '/api/v1/session');
+    const mine = session.businesses.find((b: any) => (b.businessId ?? b.id) === r.businessId);
+    assert.equal(mine.locations.length, 2);
+    const board = await s.get(r.owner, `${L(harbor)}/board`);
+    assert.deepEqual([board.stations.length, board.orders.length], [0, 0]);
+    assert.equal((await s.get(r.owner, `${L(harbor)}/inventory`)).ingredients.length, 0);
+    assert.equal((await members(harbor)).length, 1, 'only the owner');
+
+    // A manager of one location sees that one, then both once invited, and can be removed from one.
+    const email = 'two.places@example.test';
+    const first = await redeem({ code: await invite(r, email, 'manager'), password: 'two-places-password' });
+    const mia = { token: first.body.token as string };
+    assert.equal((await add(mia, { ...good, locationName: 'Mine' })).status, 403);
+    assert.equal((await s.http('GET', `${L(harbor)}/board`, mia)).status, 404);
+    assert.equal(code(await s.tryCmd(r.owner, harbor, 'access.invite', { displayName: 'Mia', email, role: 'kitchen' })), 'ROLE_DIFFERS');
+    assert.equal((await redeem({ code: await invite(r, email, 'manager', harbor), password: 'two-places-password' })).status, 200);
+    assert.equal((await s.http('GET', `${L(harbor)}/board`, mia)).status, 200);
+    assert.equal((await s.http('GET', `${L(r.locationId)}/board`, mia)).status, 200);
+
+    const membershipId = (await members(r.locationId)).find((m) => m.email === email).membershipId;
+    const stream = await s.sse(mia, r.locationId);
+    await stream.waitFor((e) => e.event === 'stream.open');
+    const removed = await s.cmd(r.owner, r.locationId, 'access.revokeMember', { membershipId, reason: 'Moved to Harbor' });
+    assert.equal(removed.result.stillAtAnotherLocation, true);
+    await stream.waitFor((e) => e.event === 'location.closed');
+    assert.equal((await s.http('GET', `${L(r.locationId)}/board`, mia)).status, 404);
+    assert.equal((await s.http('GET', `${L(harbor)}/board`, mia)).status, 200, 'the other location is not affected');
+    assert.equal(
+      (await members(r.locationId)).some((m) => m.email === email),
+      false,
+    );
+    assert.equal(
+      (await members(harbor)).some((m) => m.email === email),
+      true,
+    );
+
+    const stranger = await burgerRestaurant(s, 'Nosy Bistro');
+    assert.equal((await add(stranger.owner, { ...good, locationName: 'Not mine' })).status, 404);
+  });
+
+  it('a kitchen screen left alone keeps receiving tickets, and says that acting takes a PIN', async () => {
+    const gia = await staffOnDevice(
+      s,
+      r,
+      { name: 'Gia Grill', role: 'kitchen', stationIds: [r.stations.grill!] },
+      { label: 'Grill iPad', mode: 'station', stationIds: [r.stations.grill!] },
+    );
+    const board = await s.get(gia, `${L(r.locationId)}/board`);
+    assert.equal(board.pinRequired, false);
+    const stream = await s.sse(gia, r.locationId, board.cursor);
+    await stream.waitFor((e) => e.event === 'stream.open');
+    await s.sql(`UPDATE sessions SET last_active_at = now() - interval '3 hours' WHERE device_id = $1 AND revoked_at IS NULL`, [gia.deviceId]);
+    await stream.waitFor((e) => e.event === 'session.idle');
+    await sendTicket(s, r, { ticket: '0901', table: '4', items: [{ catalogId: 'itm_burger', qty: '1' }] });
+    await s.drain();
+    await stream.waitFor((e) => e.event === 'kitchen.order.changed');
+    await new Promise((done) => setTimeout(done, 1200));
+    assert.equal(stream.events.filter((e) => e.event === 'session.idle').length, 1, 'said once, not with every heartbeat');
+    const now = await s.get(gia, `${L(r.locationId)}/board`);
+    assert.deepEqual([now.pinRequired, now.orders.length], [true, 1]);
+    const task = now.orders[0].portions[0].tasks[0];
+    const start = await s.tryCmd(gia, r.locationId, 'kitchen.startTask', {
+      taskId: task.id,
+      expectedOrderVersion: now.orders[0].version,
+      expectedRunVersion: now.orders[0].run.version,
+      expectedAttemptVersion: 1,
+    });
+    assert.equal(code(start), 'PIN_REQUIRED');
+    // The lock button still puts the tickets away.
+    const lock = await s.http('POST', '/api/v1/auth/lock', gia);
+    assert.ok(lock.status < 300, JSON.stringify(lock.body));
+    assert.equal((await s.http('GET', `${L(r.locationId)}/board`, gia)).status, 423);
+  });
+});

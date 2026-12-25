@@ -129,7 +129,7 @@ export async function overview(tx: Tx, scope: Scope): Promise<Record<string, unk
        (SELECT count(*)::int FROM commercial_orders o WHERE o.location_id = l.id AND o.kitchen_state = 'ready') AS ready,
        (SELECT count(*)::int FROM commercial_orders o WHERE o.location_id = l.id AND o.kitchen_state = 'held' AND o.commercial_state = 'open' AND o.placed_at > now() - interval '18 hours') AS held,
        (SELECT count(DISTINCT c.order_id)::int FROM order_changes c WHERE c.location_id = l.id AND c.status = 'open') AS needs_decision,
-       (SELECT count(*)::int FROM handoffs h JOIN commercial_orders o ON o.id = h.order_id WHERE h.location_id = l.id AND o.service_day = ${SERVICE_DAY_NOW}) AS handed_off_today,
+       (SELECT count(*)::int FROM standing_handoffs h JOIN commercial_orders o ON o.id = h.order_id WHERE h.location_id = l.id AND o.service_day = ${SERVICE_DAY_NOW}) AS handed_off_today,
        (SELECT count(*)::int FROM commercial_orders o WHERE o.location_id = l.id AND o.service_day = ${SERVICE_DAY_NOW}) AS orders_today,
        (SELECT min(coalesce(o.first_released_at, o.placed_at)) FROM commercial_orders o WHERE o.location_id = l.id AND o.kitchen_state IN ('active', 'ready')) AS oldest_open_at,
        (SELECT count(*)::int FROM operational_exceptions e WHERE e.location_id = l.id AND e.status = 'open') AS open_exceptions,
@@ -243,10 +243,11 @@ export async function orderDetail(tx: Tx, scope: Scope, orderId: string): Promis
   const runs = (
     await tx.query(
       // Time in the kitchen: from reaching it to handoff, or to now while the run is still open.
-      `SELECT r.*, u.display_name AS opened_by_name, h.committed_at AS handed_off_at,
-              CASE WHEN h.id IS NOT NULL OR r.state IN ('active', 'ready') THEN round(extract(epoch FROM (coalesce(h.committed_at, now()) - r.opened_at)))::int END AS seconds,
-              CASE WHEN h.id IS NOT NULL OR r.state IN ('active', 'ready') THEN coalesce(h.committed_at, now()) - r.opened_at > make_interval(mins => l.target_ticket_minutes) END AS late
-       FROM fulfillment_runs r JOIN locations l ON l.id = r.location_id LEFT JOIN users u ON u.id = r.opened_by LEFT JOIN handoffs h ON h.run_id = r.id
+      `SELECT r.*, u.display_name AS opened_by_name, h.committed_at AS handed_off_at, c.display_name AS closed_by_name,
+              r.state IN ('active', 'ready') AND now() - r.opened_at > make_interval(mins => l.target_ticket_minutes) AS can_close,
+              CASE WHEN h.closed_by_manager THEN NULL WHEN h.id IS NOT NULL OR r.state IN ('active', 'ready') THEN round(extract(epoch FROM (coalesce(h.committed_at, now()) - r.opened_at)))::int END AS seconds,
+              CASE WHEN h.closed_by_manager THEN NULL WHEN h.id IS NOT NULL OR r.state IN ('active', 'ready') THEN coalesce(h.committed_at, now()) - r.opened_at > make_interval(mins => l.target_ticket_minutes) END AS late
+       FROM fulfillment_runs r JOIN locations l ON l.id = r.location_id LEFT JOIN users u ON u.id = r.opened_by LEFT JOIN users c ON c.id = r.closed_by LEFT JOIN standing_handoffs h ON h.run_id = r.id
        WHERE r.order_id = $1 ORDER BY r.generation`,
       [orderId],
     )
@@ -288,7 +289,7 @@ export async function orderDetail(tx: Tx, scope: Scope, orderId: string): Promis
   ).rows;
   const handoffs = (
     await tx.query(
-      'SELECT h.*, r.generation, r.kind, u.display_name AS actor FROM handoffs h JOIN fulfillment_runs r ON r.id = h.run_id LEFT JOIN users u ON u.id = h.actor_user_id WHERE h.order_id = $1 ORDER BY h.committed_at',
+      'SELECT h.*, r.generation, r.kind, u.display_name AS actor, x.display_name AS undone_by_name FROM handoffs h JOIN fulfillment_runs r ON r.id = h.run_id LEFT JOIN users u ON u.id = h.actor_user_id LEFT JOIN users x ON x.id = h.undone_by WHERE h.order_id = $1 ORDER BY h.committed_at',
       [orderId],
     )
   ).rows;
@@ -335,7 +336,16 @@ export async function orderDetail(tx: Tx, scope: Scope, orderId: string): Promis
       actor: d.actor,
       refId: d.change_id,
     });
-  for (const h of handoffs)
+  for (const h of handoffs.filter((x) => x.undone_at)) timeline.push({ at: h.undone_at, kind: 'handoff_undone', text: 'Hand off undone', actor: h.undone_by_name, refId: h.id });
+  for (const r of runs.filter((x) => x.closed_outcome))
+    timeline.push({
+      at: r.closed_at,
+      kind: 'ticket_closed',
+      text: r.closed_outcome === 'cooked' ? 'Ticket closed: it was cooked' : 'Ticket closed: it was not cooked',
+      actor: r.closed_by_name,
+      refId: r.id,
+    });
+  for (const h of handoffs.filter((x) => !x.closed_by_manager))
     timeline.push({
       at: h.committed_at,
       kind: 'handoff',
@@ -386,6 +396,10 @@ export async function orderDetail(tx: Tx, scope: Scope, orderId: string): Promis
       handedOffAt: r.handed_off_at,
       seconds: r.seconds,
       late: r.late,
+      // A late ticket nobody finished: a manager may close it with kitchen.closeTicket.
+      canClose: r.can_close && scope.permissions.has('exceptions.manage') && o.recovery_required !== true,
+      closedOutcome: r.closed_outcome,
+      closedBy: r.closed_by_name,
       attempts: attempts
         .filter((a) => a.run_id === r.id)
         .map((a) => ({
@@ -458,7 +472,7 @@ export async function orderDetail(tx: Tx, scope: Scope, orderId: string): Promis
         .filter((d) => d.change_id === c.id)
         .map((d) => ({ decision: d.decision, disposition: d.disposition, reason: d.reason, actor: d.actor, status: d.status, at: d.created_at })),
     })),
-    handoffs: handoffs.map((h) => ({ id: h.id, generation: h.generation, kind: h.kind, committedAt: h.committed_at, actor: h.actor })),
+    handoffs: handoffs.filter((h) => !h.undone_at).map((h) => ({ id: h.id, generation: h.generation, kind: h.kind, committedAt: h.committed_at, actor: h.actor })),
     timeline,
   };
 }
@@ -771,6 +785,9 @@ function menuCategories(items: Array<{ category: string | null; station_ids: str
 }
 
 export async function team(tx: Tx, scope: Scope): Promise<Record<string, unknown>> {
+  // A manager who looks after the kitchen staff sees those people and nothing about anyone else.
+  const all = scope.permissions.has('team.manage');
+  const isKitchen = (role: string) => role === 'kitchen' || role === 'expediter';
   const members = (
     await tx.query(
       `SELECT m.id, u.display_name, u.email, m.role, m.status, (m.pin_hash IS NOT NULL) AS has_pin, g.permissions, g.station_ids, g.reason, g.expires_at, g.created_at AS granted_at
@@ -788,39 +805,51 @@ export async function team(tx: Tx, scope: Scope): Promise<Record<string, unknown
     )
   ).rows;
   return {
-    members: members.map((m) => ({
-      membershipId: m.id,
-      displayName: m.display_name,
-      email: m.email,
-      role: m.role,
-      hasPin: m.has_pin,
-      permissions: m.role === 'owner' ? null : m.permissions,
-      stationIds: m.station_ids ?? null,
-      reason: m.reason,
-      expiresAt: m.expires_at,
-      expired: m.expires_at !== null && new Date(m.expires_at).getTime() < Date.now(),
-      isYou: m.id === scope.membershipId,
-    })),
-    invitations: invitations.map((i) => ({
-      id: i.id,
-      displayName: i.display_name,
-      email: i.email,
-      role: i.role,
-      permissions: i.permissions,
-      stationIds: i.station_ids,
-      expiresAt: i.expires_at,
-      reason: i.grant_reason,
-      accessEndsAt: i.grant_expires_at,
-      createdBy: i.created_by,
-      createdAt: i.created_at,
-    })),
+    // False: only the PINs and removal of the kitchen and pass staff listed.
+    canManageAll: all,
+    members: members
+      .filter((m) => all || isKitchen(m.role))
+      .map((m) => ({
+        membershipId: m.id,
+        displayName: m.display_name,
+        email: all ? m.email : null,
+        role: m.role,
+        hasPin: m.has_pin,
+        permissions: m.role === 'owner' ? null : m.permissions,
+        stationIds: m.station_ids ?? null,
+        reason: m.reason,
+        expiresAt: m.expires_at,
+        expired: m.expires_at !== null && new Date(m.expires_at).getTime() < Date.now(),
+        isYou: m.id === scope.membershipId,
+        canSetPin: m.id === scope.membershipId || m.role !== 'owner',
+        canRemove: m.id !== scope.membershipId && m.role !== 'owner',
+        // Only the owner, and only for people who sign in with a password.
+        canResetPassword: scope.permissions.has('business.manage') && m.id !== scope.membershipId && m.role !== 'owner' && !isKitchen(m.role),
+      })),
+    invitations: invitations
+      .filter(() => all)
+      .map((i) => ({
+        id: i.id,
+        displayName: i.display_name,
+        email: i.email,
+        role: i.role,
+        permissions: i.permissions,
+        stationIds: i.station_ids,
+        expiresAt: i.expires_at,
+        reason: i.grant_reason,
+        accessEndsAt: i.grant_expires_at,
+        createdBy: i.created_by,
+        createdAt: i.created_at,
+      })),
     // What this person may offer when inviting or changing access: the role's ceiling, limited to
     // what they hold themselves. The command handler enforces the same rule.
-    roles: (['manager', 'kitchen', 'expediter', 'support'] as Role[]).map((role) => ({
-      role,
-      defaults: ROLE_DEFAULTS[role].filter((p) => scope.permissions.has(p)),
-      allowed: ROLE_CEILING[role].filter((p) => scope.permissions.has(p)),
-    })),
+    roles: (['manager', 'kitchen', 'expediter', 'support'] as Role[])
+      .filter(() => all)
+      .map((role) => ({
+        role,
+        defaults: ROLE_DEFAULTS[role].filter((p) => scope.permissions.has(p)),
+        allowed: ROLE_CEILING[role].filter((p) => scope.permissions.has(p)),
+      })),
     stations: await activeStations(tx, scope.locationId),
   };
 }
@@ -926,8 +955,12 @@ export async function exceptions(tx: Tx, scope: Scope, f: { status?: string }): 
   const status = f.status === 'resolved' ? 'resolved' : 'open';
   const rows = (
     await tx.query(
-      `SELECT e.id, e.type, e.summary, e.order_id, o.display_reference, e.source_type, e.source_id, e.detail, e.assigned_role, e.status, e.resolution, e.resolution_note, e.resolved_at, e.created_at, u.display_name AS resolved_by
+      `SELECT e.id, e.type, e.summary, e.order_id, o.display_reference, e.source_type, e.source_id, e.detail, e.assigned_role, e.status, e.resolution, e.resolution_note, e.resolved_at, e.created_at, u.display_name AS resolved_by,
+              m.id AS menu_item_id, m.recipe_id, coalesce(m.name, l.name) AS item_name
        FROM operational_exceptions e LEFT JOIN commercial_orders o ON o.id = e.order_id LEFT JOIN users u ON u.id = e.resolved_by
+         LEFT JOIN order_lines l ON e.source_type = 'order_line' AND l.id::text = e.source_id
+         LEFT JOIN menu_items m ON (e.source_type = 'menu_item' AND m.id::text = e.source_id)
+           OR (l.id IS NOT NULL AND m.connection_id = o.connection_id AND m.external_item_id = l.external_item_id AND m.external_variation_id = l.external_variation_id)
        WHERE e.location_id = $1 AND e.status = $2 ORDER BY coalesce(e.resolved_at, e.created_at) DESC LIMIT 100`,
       [scope.locationId, status],
     )
@@ -941,6 +974,11 @@ export async function exceptions(tx: Tx, scope: Scope, f: { status?: string }): 
       orderReference: e.display_reference,
       sourceType: e.source_type,
       sourceId: e.source_id,
+      // The dish it is about, so a screen can offer the fix itself instead of describing where it is.
+      // An item the menu does not have yet has a name and no menu item: refresh the menu first.
+      itemName: e.item_name,
+      menuItemId: e.menu_item_id,
+      recipeId: e.recipe_id,
       assignedRole: e.assigned_role,
       status: e.status,
       resolution: e.resolution,
@@ -994,12 +1032,12 @@ export async function dailyReview(tx: Tx, scope: Scope, serviceDay?: string): Pr
     `SELECT
        (SELECT count(*)::int FROM commercial_orders o WHERE o.location_id = $1 AND o.service_day = $4::date) AS orders,
        (SELECT count(*)::int FROM commercial_orders o WHERE o.location_id = $1 AND o.service_day = $4::date AND o.commercial_state = 'canceled') AS canceled_orders,
-       (SELECT count(*)::int FROM handoffs h WHERE h.location_id = $1 AND h.committed_at >= $2 AND h.committed_at < $3) AS handoffs,
+       (SELECT count(*)::int FROM standing_handoffs h WHERE h.location_id = $1 AND h.committed_at >= $2 AND h.committed_at < $3) AS handoffs,
        (SELECT count(*)::int FROM fulfillment_runs r WHERE r.location_id = $1 AND r.kind = 'replacement' AND r.opened_at >= $2 AND r.opened_at < $3) AS replacement_runs,
-       (SELECT round(avg(extract(epoch FROM (h.committed_at - r.opened_at))))::int FROM handoffs h JOIN fulfillment_runs r ON r.id = h.run_id
-          WHERE h.location_id = $1 AND h.committed_at >= $2 AND h.committed_at < $3) AS avg_ticket_seconds,
-       (SELECT count(*)::int FROM handoffs h JOIN fulfillment_runs r ON r.id = h.run_id
-          WHERE h.location_id = $1 AND h.committed_at >= $2 AND h.committed_at < $3 AND h.committed_at - r.opened_at > make_interval(mins => $5)) AS late_handed_off,
+       (SELECT round(avg(extract(epoch FROM (h.committed_at - r.opened_at))))::int FROM standing_handoffs h JOIN fulfillment_runs r ON r.id = h.run_id
+          WHERE h.location_id = $1 AND NOT h.closed_by_manager AND h.committed_at >= $2 AND h.committed_at < $3) AS avg_ticket_seconds,
+       (SELECT count(*)::int FROM standing_handoffs h JOIN fulfillment_runs r ON r.id = h.run_id
+          WHERE h.location_id = $1 AND h.committed_at >= $2 AND h.committed_at < $3 AND NOT h.closed_by_manager AND h.committed_at - r.opened_at > make_interval(mins => $5)) AS late_handed_off,
        (SELECT count(*)::int FROM fulfillment_runs r
           WHERE r.location_id = $1 AND r.state IN ('active', 'ready') AND r.opened_at >= $2 AND r.opened_at < $3 AND now() - r.opened_at > make_interval(mins => $5)) AS late_open,
        (SELECT count(*)::int FROM preparation_attempts a WHERE a.location_id = $1 AND a.remake_of_id IS NOT NULL AND a.created_at >= $2 AND a.created_at < $3) AS remakes,
@@ -1081,7 +1119,7 @@ export async function exportCsv(tx: Tx, scope: Scope, kind: string, serviceDay?:
     rows = (
       await tx.query(
         `SELECT o.display_reference, o.placed_at, o.service_type, o.table_ref, o.pickup_ref, o.kitchen_state, o.commercial_state, o.payment_state,
-                (SELECT count(*) FROM fulfillment_runs r WHERE r.order_id = o.id), (SELECT count(*) FROM handoffs h WHERE h.order_id = o.id),
+                (SELECT count(*) FROM fulfillment_runs r WHERE r.order_id = o.id), (SELECT count(*) FROM standing_handoffs h WHERE h.order_id = o.id),
                 (SELECT string_agg(l.ordered_qty::text || ' x ' || l.name, '; ') FROM order_lines l WHERE l.order_id = o.id)
          FROM commercial_orders o WHERE o.location_id = $1 AND o.service_day = $2::date ORDER BY o.placed_at`,
         [scope.locationId, day],

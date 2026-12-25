@@ -49,5 +49,6 @@
     "simulatedPos": true
   },
   "idleLockSeconds": 900,
+  "pinRequired": false,
   "serverTime": "2026-01-15T17:30:00.000Z"
 }

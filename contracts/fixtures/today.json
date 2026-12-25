@@ -11,6 +11,8 @@
     "wasted": 0
   },
   "attention": {
+    "lateNow": 0,
+    "oldTickets": 0,
     "needsDecision": 1,
     "openExceptions": 1,
     "unclassifiedPortions": 0,
@@ -36,7 +38,8 @@
       "openedAt": "2026-01-15T17:30:00.000Z",
       "handedOffAt": "2026-01-15T17:30:00.000Z",
       "seconds": 0,
-      "late": false
+      "late": false,
+      "closedByManager": false
     },
     {
       "runId": "00000000-0000-4000-8000-000000000045",
@@ -49,7 +52,8 @@
       "openedAt": "2026-01-15T17:30:00.000Z",
       "handedOffAt": null,
       "seconds": 1,
-      "late": false
+      "late": false,
+      "closedByManager": false
     },
     {
       "runId": "00000000-0000-4000-8000-000000000021",
@@ -62,9 +66,11 @@
       "openedAt": "2026-01-15T17:30:00.000Z",
       "handedOffAt": null,
       "seconds": 1,
-      "late": false
+      "late": false,
+      "closedByManager": false
     }
   ],
+  "oldTickets": [],
   "remakes": [],
   "low": [],
   "waste": []

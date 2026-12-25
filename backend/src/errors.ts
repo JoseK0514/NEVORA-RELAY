@@ -22,6 +22,8 @@ export const forbidden = (code: string, message: string, extra = {}) => new Rela
 export const notFound = (what = 'Record') => new RelayError(404, 'NOT_FOUND', `${what} was not found.`);
 export const conflict = (code: string, message: string, extra = {}) => new RelayError(409, code, message, extra);
 export const unprocessable = (code: string, message: string, extra = {}) => new RelayError(422, code, message, extra);
+/** A kitchen screen that was left alone still shows its tickets; doing anything takes a PIN. */
+export const pinRequired = () => new RelayError(423, 'PIN_REQUIRED', 'Enter your PIN to continue.');
 export const locked = () => new RelayError(423, 'SESSION_LOCKED', 'This device is locked. Unlock to continue.');
 export const tooMany = (retryAfterSeconds: number) =>
   new RelayError(429, 'RATE_LIMITED', `Too many attempts. Try again in ${retryAfterSeconds} seconds.`, { retryAfterSeconds }, true);

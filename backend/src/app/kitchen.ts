@@ -141,24 +141,57 @@ export function touchOrder(ctx: LocationCtx, orderId: string, opts: { bump?: boo
   });
 }
 
+const coverageKey = (menuItemId: string) => `coverage-item:${menuItemId}`;
+
+/** One problem per dish, however many orders have it: a busy hour of one dish is one thing to fix. */
 async function coverageException(ctx: LocationCtx, line: LineRow, frozen: Frozen): Promise<void> {
-  const key = `coverage:${line.id}`;
-  if (frozen.coverage === 'complete') {
-    await resolveExceptionByKey(ctx, key, 'fixed', 'Recipe coverage is complete after reprocessing.');
-    return;
-  }
+  // Without a menu item there is no station either: that is the "not routed" problem.
+  if (frozen.coverage === 'complete' || !line.menu_item_id) return;
+  await openCoverage(ctx, line.menu_item_id, line.name, frozen.coverage, (frozen.snapshot.unmappedModifiers as string[]) ?? [], line.order_id);
+}
+
+async function openCoverage(ctx: LocationCtx, menuItemId: string, name: string, coverage: string, modifiers: string[], orderId: string | null): Promise<void> {
+  const open = await ctx.tx.maybeOne<{ detail: { unmappedModifiers?: string[] } }>(
+    `SELECT detail FROM operational_exceptions WHERE location_id = $1 AND dedupe_key = $2 AND status = 'open'`,
+    [ctx.locationId, coverageKey(menuItemId)],
+  );
   await openException(ctx, {
-    type: frozen.coverage === 'missing_recipe' ? 'MISSING_RECIPE' : 'UNMAPPED_MODIFIER',
-    dedupeKey: key,
-    orderId: line.order_id,
-    sourceType: 'order_line',
-    sourceId: line.id,
+    type: coverage === 'missing_recipe' ? 'MISSING_RECIPE' : 'UNMAPPED_MODIFIER',
+    dedupeKey: coverageKey(menuItemId),
+    orderId,
+    sourceType: 'menu_item',
+    sourceId: menuItemId,
     summary:
-      frozen.coverage === 'missing_recipe'
-        ? `${line.name} has no published recipe. Kitchen work continues; its stock estimate is incomplete.`
-        : `${line.name} has a modifier with no recipe rule. Kitchen work continues; its stock estimate is incomplete.`,
-    detail: { menuItemId: line.menu_item_id, unmappedModifiers: (frozen.snapshot.unmappedModifiers as string[]) ?? [] },
+      coverage === 'missing_recipe'
+        ? `${name} has no published recipe. Kitchen work continues; its stock estimate is incomplete.`
+        : `${name} has a modifier with no recipe rule. Kitchen work continues; its stock estimate is incomplete.`,
+    detail: { menuItemId, unmappedModifiers: [...new Set([...(open?.detail.unmappedModifiers ?? []), ...modifiers])].sort() },
   });
+}
+
+/**
+ * After a recipe was added or changed: the dish's problem clears itself as soon as nothing is
+ * missing any more. A modifier that still has no rule keeps it open, for that modifier only.
+ */
+export async function settleCoverage(ctx: LocationCtx, menuItemIds: string[]): Promise<void> {
+  for (const id of menuItemIds) {
+    const e = await ctx.tx.maybeOne<{ type: string; detail: { unmappedModifiers?: string[] }; name: string; version: string | null }>(
+      `SELECT e.type, e.detail, m.name, r.current_version_id AS version FROM operational_exceptions e JOIN menu_items m ON m.id = $3 LEFT JOIN recipes r ON r.id = m.recipe_id
+       WHERE e.location_id = $1 AND e.dedupe_key = $2 AND e.status = 'open'`,
+      [ctx.locationId, coverageKey(id), id],
+    );
+    if (!e?.version) continue;
+    const known = await ctx.tx.query<{ external_modifier_id: string }>('SELECT DISTINCT external_modifier_id FROM recipe_modifier_rules WHERE recipe_version_id = $1', [e.version]);
+    const left = (e.detail.unmappedModifiers ?? []).filter((m) => !known.rows.some((k) => k.external_modifier_id === m));
+    if (left.length === 0) await resolveExceptionByKey(ctx, coverageKey(id), 'fixed', 'The recipe was added.');
+    else
+      await ctx.tx.query(`UPDATE operational_exceptions SET type = 'UNMAPPED_MODIFIER', summary = $3, detail = $4 WHERE location_id = $1 AND dedupe_key = $2 AND status = 'open'`, [
+        ctx.locationId,
+        coverageKey(id),
+        `${e.name} has a modifier with no recipe rule. Kitchen work continues; its stock estimate is incomplete.`,
+        JSON.stringify({ menuItemId: id, unmappedModifiers: left }),
+      ]);
+  }
 }
 
 export interface NewAttempt {
@@ -333,7 +366,7 @@ export async function beginPreparation(ctx: LocationCtx, attempt: { id: string; 
   return consumeReservations(ctx, txBalances(ctx), { id: attempt.id, orderId: attempt.order_id, startUndos: r.rows[0].start_undos });
 }
 
-/** How long after tapping Start the same person may take it back. */
+/** How long after tapping Start, Ready or Hand off the same person is offered to take it back. */
 export const UNDO_START_SECONDS = 30;
 
 /**

@@ -380,10 +380,30 @@ describe('Access, devices and sessions', () => {
     assert.equal(again.status, 200);
     const fresh = { token: again.body.token as string, device: eli.deviceToken };
 
-    // Idle: a shared device left alone locks itself.
+    // Idle: a kitchen screen left alone keeps showing its tickets, and doing anything takes a PIN.
     await s.sql(`UPDATE sessions SET last_active_at = now() - interval '3 hours' WHERE device_id = $1 AND revoked_at IS NULL`, [eli.deviceId]);
+    const act = () => s.tryCmd(fresh, r.locationId, 'kitchen.handoff', { runId: randomUUID(), expectedOrderVersion: 1, expectedRunVersion: 1 });
+    for (let i = 0; i < 2; i++) {
+      const left = await s.http('GET', `${L(r)}/board`, fresh);
+      assert.deepEqual([left.status, left.body.pinRequired], [200, true], 'reading does not count as somebody being there');
+      assert.deepEqual([(await act()).status, code(await act())], [423, 'PIN_REQUIRED']);
+    }
+    assert.equal(code(await s.http('GET', `${L(r)}/orders`, fresh)), 'PIN_REQUIRED', 'only the tickets on the screen stay readable');
+    assert.equal((await s.get(fresh, '/api/v1/session')).pinRequired, true);
+    // The PIN ends it, and the unlocked session before it.
+    const back = await s.http('POST', '/api/v1/auth/device/unlock', { device: eli.deviceToken, body: { membershipId: eli.membershipId, pin: eli.pin } });
+    const woken = { token: back.body.token as string, device: eli.deviceToken };
+    assert.equal((await s.get(woken, `${L(r)}/board`)).pinRequired, false);
     assert.equal((await s.http('GET', `${L(r)}/board`, fresh)).status, 423);
-    assert.equal(code(await s.tryCmd(fresh, r.locationId, 'kitchen.handoff', { runId: randomUUID(), expectedOrderVersion: 1, expectedRunVersion: 1 })), 'SESSION_LOCKED');
+    // The sign-in of a whole day running out is the same: the tickets do not vanish in the middle of service.
+    await s.sql(`UPDATE sessions SET expires_at = now() - interval '1 minute' WHERE device_id = $1 AND revoked_at IS NULL`, [eli.deviceId]);
+    assert.equal((await s.get(woken, `${L(r)}/board`)).pinRequired, true);
+    assert.equal(code(await s.tryCmd(woken, r.locationId, 'kitchen.handoff', { runId: randomUUID(), expectedOrderVersion: 1, expectedRunVersion: 1 })), 'PIN_REQUIRED');
+
+    // A manager's shared device shows stock, sales and people, so that one still locks.
+    const mia = await staffOnDevice(s, r, { name: 'Mia Manager', role: 'manager' }, { label: 'Office iPad', mode: 'manager' });
+    await s.sql(`UPDATE sessions SET last_active_at = now() - interval '3 hours' WHERE device_id = $1 AND revoked_at IS NULL`, [mia.deviceId]);
+    assert.equal(code(await s.http('GET', `${L(r)}/board`, mia)), 'SESSION_LOCKED');
 
     // Wrong PINs: refused, then slowed down — and the right PIN does not skip the wait.
     let last = await s.http('POST', '/api/v1/auth/device/unlock', { device: eli.deviceToken, body: { membershipId: eli.membershipId, pin: '0000' } });

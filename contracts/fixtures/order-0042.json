@@ -48,6 +48,9 @@
       "handedOffAt": null,
       "seconds": 1,
       "late": false,
+      "canClose": false,
+      "closedOutcome": null,
+      "closedBy": null,
       "attempts": [
         {
           "id": "00000000-0000-4000-8000-000000000022",
@@ -137,7 +140,7 @@
           ],
           "movements": [
             {
-              "id": "00000000-0000-4000-8000-000000000066",
+              "id": "00000000-0000-4000-8000-000000000068",
               "ingredientId": "00000000-0000-4000-8000-000000000032",
               "ingredient": "Ground beef",
               "baseUnit": "kg",
@@ -149,7 +152,7 @@
               "actor": "Gary Grill"
             },
             {
-              "id": "00000000-0000-4000-8000-000000000067",
+              "id": "00000000-0000-4000-8000-000000000069",
               "ingredientId": "00000000-0000-4000-8000-000000000036",
               "ingredient": "Burger buns",
               "baseUnit": "each",
@@ -275,14 +278,14 @@
       "kind": "pos_revision",
       "text": "Order received from the POS",
       "actor": null,
-      "refId": "00000000-0000-4000-8000-000000000068"
+      "refId": "00000000-0000-4000-8000-000000000070"
     },
     {
       "at": "2026-01-15T17:30:00.000Z",
       "kind": "pos_revision",
       "text": "Order updated from the POS",
       "actor": null,
-      "refId": "00000000-0000-4000-8000-000000000069"
+      "refId": "00000000-0000-4000-8000-000000000071"
     },
     {
       "at": "2026-01-15T17:30:00.000Z",
@@ -303,21 +306,21 @@
       "kind": "stock_movement",
       "text": "Used 0.15 kg Ground beef",
       "actor": "Gary Grill",
-      "refId": "00000000-0000-4000-8000-000000000066"
+      "refId": "00000000-0000-4000-8000-000000000068"
     },
     {
       "at": "2026-01-15T17:30:00.000Z",
       "kind": "stock_movement",
       "text": "Used 1 Burger buns",
       "actor": "Gary Grill",
-      "refId": "00000000-0000-4000-8000-000000000067"
+      "refId": "00000000-0000-4000-8000-000000000069"
     },
     {
       "at": "2026-01-15T17:30:00.000Z",
       "kind": "pos_revision",
       "text": "Order updated from the POS",
       "actor": null,
-      "refId": "00000000-0000-4000-8000-000000000070"
+      "refId": "00000000-0000-4000-8000-000000000072"
     },
     {
       "at": "2026-01-15T17:30:00.000Z",

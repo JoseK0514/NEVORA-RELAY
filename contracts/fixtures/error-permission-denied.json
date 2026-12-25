@@ -5,7 +5,8 @@
     "retryable": false,
     "correlationId": "req_example",
     "required": [
-      "team.manage"
+      "team.manage",
+      "team.kitchen"
     ]
   }
 }

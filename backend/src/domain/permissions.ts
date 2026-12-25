@@ -4,6 +4,7 @@
 export const PERMISSIONS = [
   'business.manage',
   'team.manage',
+  'team.kitchen',
   'devices.manage',
   'pos.manage',
   'config.manage',
@@ -29,6 +30,8 @@ export type Role = 'owner' | 'manager' | 'kitchen' | 'expediter' | 'support';
 export type DeviceMode = 'station' | 'expediter' | 'manager';
 
 const MANAGER: Permission[] = [
+  // New PINs for kitchen and pass staff, and removing one who left. Nobody else's access.
+  'team.kitchen',
   'devices.manage',
   'config.manage',
   'recipes.manage',
@@ -84,6 +87,8 @@ export interface Scope {
   membershipId: string;
   role: Role;
   deviceId: string | null;
+  /** A kitchen screen left alone: tickets can still be read, and acting takes a PIN. */
+  pinRequired?: boolean;
   permissions: Set<Permission>;
   /** null means every station at the location; otherwise the only stations this scope may act on. */
   stationIds: string[] | null;
