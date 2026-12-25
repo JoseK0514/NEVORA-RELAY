@@ -91,7 +91,6 @@ export const SPANISH = {
   'On hold: a manager must check this order': 'Detenida: un gerente debe revisar esta orden',
   'Needs a decision': 'Hay que decidir',
   'Blocked': 'Bloqueada',
-  'Missing': 'Falta',
   'Being made': 'En preparación',
   'Ready to hand off': 'Lista para entregar',
   'Handed off': 'Entregada',

@@ -55,19 +55,40 @@ struct KitchenShell: View {
     }
 }
 
+/// What a cook does with the portions of a row. Taking a Ready back and "Not ready" are the same
+/// command; only the first is confirmed in words, as an undo is.
+enum KitchenStep {
+    case start, ready, undoStart, undoReady, notReady
+
+    var command: String {
+        switch self {
+        case .start: return "kitchen.startTask"
+        case .ready: return "kitchen.readyTask"
+        case .undoStart: return "kitchen.undoStart"
+        case .undoReady, .notReady: return "kitchen.recallTask"
+        }
+    }
+}
+
 /// The live board. Everything on it is the server's current state; actions go to the server and
 /// the board changes only when the server confirms.
 struct BoardScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
     @StateObject private var runner = ActionRunner()
+    @StateObject private var gate = PinGate()
     let workspace: Workspace
     let mode: BoardMode
     @State private var sheet: BoardSheet?
     /// Handed-off tickets stay available for replacements but out of the way of live work.
     @State private var showsHandedOff = false
-    @State private var knownTickets: Set<String>?
+    @State private var arrivals = Arrivals()
     @State private var newTicketCue = 0
+    @AppStorage(NewTicketSound.settingKey) private var soundIsOn = true
+    /// The board is in front, not behind another tab.
+    @State private var isShown = false
+    /// Read for what goes away by itself: a "New" mark, and the time a Hand off can be undone.
+    @State private var clock = Date()
     /// Where the open tickets stand. It changes only while nobody is touching the screen.
     @State private var places: [KitchenWork.Place] = []
     @State private var showsInterrupted = false
@@ -94,6 +115,15 @@ struct BoardScreen: View {
     }
 
     var body: some View {
+        watched
+            .sheet(item: $sheet) { sheetContent($0) }
+            .actionFeedback(runner, felt: false)
+            .pinGate(gate)
+            .safeAreaInset(edge: .bottom, spacing: 0) { pinLine }
+    }
+
+    /// The board, and what happens on it by itself.
+    private var watched: some View {
         Group {
             if let board = live.board {
                 content(board)
@@ -112,24 +142,73 @@ struct BoardScreen: View {
         .onChange(of: liveOrders, initial: true) { _, now in places = KitchenWork.places(before: places, now: now) }
         .task(id: liveOrders.map(\.id)) { await settleTickets() }
         .task(id: live.interrupted) { await showConnectionNotice() }
-        .onChange(of: openTickets, initial: true) { _, now in noteTickets(now) }
-        .onChange(of: live.board == nil) { _, _ in noteTickets(openTickets) }
+        // Set anew each time a board is shown.
+        .onChange(of: live.lastSyncedAt, initial: true) { _, _ in noteTickets() }
+        .task(id: nextEnd) { await waitForNextEnd() }
+        .onAppear {
+            isShown = true
+            ScreenAwake.hold()
+        }
+        .onDisappear {
+            isShown = false
+            ScreenAwake.release()
+        }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) { NewTicketSoundSwitch() }
+        }
         .sensoryFeedback(.impact(weight: .heavy), trigger: newTicketCue)
-        .sheet(item: $sheet) { item in
-            switch item {
-            case let .decision(order, change, decision):
-                DecisionSheet(order: order, change: change, decision: decision, done: { runner.confirm($0) })
-            case let .mistake(order, portion):
-                MistakeSheet(order: order, portion: portion, atPass: mode == .expediter,
-                             other: { sheet = .remake(order, portion) },
-                             done: { runner.confirm($0) })
-            case let .remake(order, portion):
-                RemakeSheet(order: order, portion: portion, done: { runner.confirm($0) })
-            case let .replacement(order):
-                ReplacementSheet(order: order, done: { runner.confirm($0) })
+    }
+
+    @ViewBuilder private func sheetContent(_ item: BoardSheet) -> some View {
+        switch item {
+        case let .decision(order, change, decision):
+            DecisionSheet(order: order, change: change, decision: decision, done: { runner.confirm($0) })
+        case let .mistake(order, portion):
+            MistakeSheet(order: order, portion: portion, atPass: mode == .expediter,
+                         other: { sheet = .remake(order, portion) },
+                         done: { runner.confirm($0) })
+        case let .remake(order, portion):
+            RemakeSheet(order: order, portion: portion, done: { runner.confirm($0) })
+        case let .replacement(order):
+            ReplacementSheet(order: order, done: { runner.confirm($0) })
+        }
+    }
+
+    /// Says that the next step takes a PIN. It lies under the tickets, so none of them moves, and it is
+    /// quiet: nothing is wrong and nobody has to do anything.
+    @ViewBuilder private var pinLine: some View {
+        ZStack {
+            if live.leftAlone, live.board != nil {
+                Label("The next step asks for a PIN", systemImage: "lock.fill")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 32)
+                    .padding(.horizontal)
+                    .padding(.vertical, 4)
+                    .background(.bar)
+                    .transition(.opacity)
+                    .accessibilityIdentifier("pin-line")
             }
         }
-        .actionFeedback(runner, felt: false)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: live.leftAlone)
+    }
+
+    private var serverNow: Date { clock.addingTimeInterval(live.serverClockOffset) }
+
+    /// When something on the board goes away by itself, by this device's clock.
+    private var nextEnd: Date? {
+        let undo = mode == .expediter ? (live.board?.orders ?? []).compactMap { order -> Date? in
+            guard KitchenWork.canUndoHandoff(order, serverNow: serverNow) else { return nil }
+            return order.run?.undoHandoffUntil?.addingTimeInterval(-live.serverClockOffset)
+        } : []
+        return ([arrivals.nextEnd(after: clock)].compactMap { $0 } + undo).min()
+    }
+
+    private func waitForNextEnd() async {
+        guard let end = nextEnd else { return }
+        do { try await Task.sleep(for: .seconds(max(0, end.timeIntervalSinceNow))) } catch { return }
+        // Just past it, so that no rounding leaves it standing.
+        clock = max(Date(), end.addingTimeInterval(0.05))
     }
 
     private var liveOrders: [BoardOrder] { live.board.map(visibleOrders) ?? [] }
@@ -214,7 +293,7 @@ struct BoardScreen: View {
 
     @ViewBuilder private func content(_ board: Board) -> some View {
         let orders = visibleOrders(board)
-        let done = mode == .expediter ? board.orders.filter { $0.readiness == "handed_off" } : []
+        let done = mode == .expediter ? KitchenWork.passTickets(board.orders, serverNow: serverNow).done : []
         if orders.isEmpty, done.isEmpty {
             ContentUnavailableView {
                 Label(mode == .station ? "No tickets for this station" : "Nothing at the pass", systemImage: "checkmark.circle")
@@ -226,7 +305,7 @@ struct BoardScreen: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     if mode == .expediter {
-                        if orders.isEmpty {
+                        if !orders.contains(where: { $0.readiness != "handed_off" }) {
                             Label("Nothing waiting at the pass", systemImage: "checkmark.circle")
                                 .foregroundStyle(.secondary)
                                 .accessibilityIdentifier("board-clear")
@@ -278,37 +357,34 @@ struct BoardScreen: View {
         switch mode {
         case .station:
             StationTicket(order: order, runner: runner,
+                          isNew: arrivals.isNew(order, at: clock),
                           highlighted: highlighted.map { KitchenWork.contributes(order, to: $0) } ?? false,
                           canReport: workspace.can("kitchen.work"),
                           serverClockOffset: live.serverClockOffset,
-                          act: { task, type in Task { await send(type, order: order, task: task) } },
-                          report: { sheet = .mistake(order, $0) })
+                          act: { tasks, step in whenAllowed(order) { await carryOut(step, order: order, tasks: tasks) } },
+                          report: { portion in open(.mistake(order, portion), on: order) })
         case .expediter:
             ExpediterTicket(order: order, workspace: workspace, runner: runner,
-                            handoff: { Task { await handoff(order) } },
-                            present: { sheet = $0 })
+                            isNew: arrivals.isNew(order, at: clock),
+                            canUndoHandoff: KitchenWork.canUndoHandoff(order, serverNow: serverNow),
+                            handoff: { whenAllowed(order) { await handoff(order) } },
+                            undoHandoff: { whenAllowed(order) { await undoHandoff(order) } },
+                            present: { item in open(item, on: order) })
         }
     }
 
-    /// References of the tickets with open work on this board.
-    private var openTickets: [String] {
-        guard let board = live.board else { return [] }
-        return visibleOrders(board).map(\.displayReference)
-    }
-
-    /// A ticket that was not on the board a moment ago is announced and felt, so it is noticed
-    /// without watching the screen. The tickets already there when the board first loads are not.
-    private func noteTickets(_ now: [String]) {
-        guard live.board != nil else { return }
-        guard let known = knownTickets else {
-            knownTickets = Set(now)
-            return
-        }
-        let added = now.filter { !known.contains($0) }
-        knownTickets = Set(now)
-        guard !added.isEmpty else { return }
+    /// A ticket that has just come is heard, felt and announced, so it is noticed without watching the
+    /// screen: once for all that came together. See `Arrivals` for which ones are new.
+    private func noteTickets() {
+        guard let board = live.board else { return }
+        clock = Date()
+        let orders = visibleOrders(board)
+        let here = Set(orders.map(\.id))
+        let added = arrivals.note(orders, done: board.orders.filter { !here.contains($0.id) }, stations: board.stations.map(\.id), at: clock)
+        guard !added.isEmpty, isShown else { return }
         newTicketCue += 1
-        let words = added.count == 1 ? String(localized: "New ticket \(added[0])") : String(localized: "\(added.count) new tickets")
+        if soundIsOn { NewTicketSound.shared.play() }
+        let words = added.count == 1 ? String(localized: "New ticket \(added[0].displayReference)") : String(localized: "\(added.count) new tickets")
         AccessibilityNotification.Announcement(words).post()
     }
 
@@ -316,9 +392,7 @@ struct BoardScreen: View {
     private func visibleOrders(_ board: Board) -> [BoardOrder] {
         switch mode {
         case .expediter:
-            // Food that is ready leaves first; everything else stays oldest first, as the server sends it.
-            let open = board.orders.filter { $0.readiness != "handed_off" }
-            return open.filter { $0.readiness == "ready" } + open.filter { $0.readiness != "ready" }
+            return KitchenWork.passTickets(board.orders, serverNow: serverNow).open
         case .station:
             // A station sees only tickets with work it can do now. Held items reach it when the POS
             // releases them; until then they are the pass's to watch, not the cook's.
@@ -330,61 +404,142 @@ struct BoardScreen: View {
         }
     }
 
+    // MARK: Acting
+
+    /// Opens a sheet about a ticket. It is not opened first and refused later: on a screen that was
+    /// left alone the PIN comes before anything is typed.
+    private func open(_ item: BoardSheet, on order: BoardOrder) {
+        guard live.leftAlone else {
+            sheet = item
+            return
+        }
+        whenAllowed(order) {
+            sheet = item
+            return false
+        }
+    }
+
+    /// Does what was tapped. On a screen that was left alone somebody enters their PIN first, and then
+    /// it is done only if the ticket is still as it was when it was tapped. `act` answers true when the
+    /// server asked for a PIN, which this device did not know of yet.
+    private func whenAllowed(_ saw: BoardOrder, _ act: @escaping @MainActor () async -> Bool) {
+        Task { @MainActor in
+            var needsPin = live.leftAlone
+            if !needsPin { needsPin = await act() }
+            while needsPin {
+                guard await gate.ask() else { return }
+                guard KitchenWork.isAsItWas(now: live.board?.orders.first { $0.id == saw.id }, saw: saw) else {
+                    runner.failure = ActionRunner.Failure(
+                        title: String(localized: "This ticket has changed"),
+                        message: String(localized: "Ticket \(saw.displayReference) is no longer as it was when you tapped it, so that was not sent. Check the ticket and tap again."),
+                        reasons: [])
+                    return
+                }
+                needsPin = await act()
+            }
+        }
+    }
+
+    /// What became of the commands that one tap sends.
+    @MainActor
+    private final class Outcome {
+        var done = 0
+        var refused: [Error] = []
+        var needsPin = false
+    }
+
     /// Every action on a ticket changes the ticket's versions, and the server refuses an action
     /// that carries old ones. So taps on one ticket are sent one after another, each reading the
     /// versions the board holds when its turn comes; taps on different tickets do not wait for
     /// each other.
-    private func send(_ type: String, order: BoardOrder, task: Portion.Task) async {
+    private func send(_ command: String, order: BoardOrder, key: String, outcome: Outcome,
+                      payload: @escaping @MainActor (BoardOrder, BoardOrder.Run) -> [String: JSONValue]?) async {
         let orderId = order.id
-        let taskId = task.id
-        let committed = await runner.enqueue(lane: orderId, key: taskId) {
-            guard let now = live.board?.orders.first(where: { $0.id == orderId }), let run = now.run,
-                  let portion = now.portions.first(where: { $0.tasks.contains { $0.id == taskId } })
-            else {
+        let committed = await runner.enqueue(lane: orderId, key: key) {
+            guard let now = live.board?.orders.first(where: { $0.id == orderId }), let run = now.run, let body = payload(now, run) else {
                 // The ticket left the board while this waited its turn: nothing to send.
                 await live.refresh()
                 throw CancellationError()
             }
             do {
-                try await model.command(type, [
-                    "taskId": .string(taskId),
-                    "expectedOrderVersion": .int(now.version),
-                    "expectedRunVersion": .int(run.version),
-                    "expectedAttemptVersion": .int(portion.version),
-                ])
+                try await model.command(command, .object(body))
             } catch {
+                if (error as? APIError)?.needsPin == true {
+                    outcome.needsPin = true
+                } else if !(error is CancellationError) {
+                    outcome.refused.append(error)
+                }
                 await live.refresh()
-                throw error
+                // Said once for the whole tap, when all of it is over.
+                throw CancellationError()
             }
             // Whatever the outcome, show what the server now holds before the next action is sent.
             await live.refresh()
         }
-        // Taking a Start back is the one step a cook should see confirmed in words: once for a whole
-        // row, when its last portion is back.
-        if committed, type == "kitchen.undoStart",
-           !order.portions.contains(where: { $0.tasks.contains { runner.isPending($0.id) } }) {
-            runner.confirm(String(localized: "Start undone on ticket \(order.displayReference)"))
-        }
+        if committed { outcome.done += 1 }
     }
 
-    private func handoff(_ order: BoardOrder) async {
-        let orderId = order.id
-        await runner.enqueue(lane: orderId, key: "handoff-\(orderId)", success: String(localized: "Order \(order.displayReference) handed off")) {
-            guard let now = live.board?.orders.first(where: { $0.id == orderId }), let run = now.run else {
-                await live.refresh()
-                throw CancellationError()
+    /// One step for one or more portions of a row, each sent as its own command.
+    private func carryOut(_ step: KitchenStep, order: BoardOrder, tasks: [Portion.Task]) async -> Bool {
+        let outcome = Outcome()
+        let sent = tasks.map { task in
+            Task { @MainActor in
+                await send(step.command, order: order, key: task.id, outcome: outcome) { now, run in
+                    guard let portion = now.portions.first(where: { $0.tasks.contains { $0.id == task.id } }) else { return nil }
+                    return [
+                        "taskId": .string(task.id),
+                        "expectedOrderVersion": .int(now.version),
+                        "expectedRunVersion": .int(run.version),
+                        "expectedAttemptVersion": .int(portion.version),
+                    ]
+                }
             }
-            do {
-                try await model.command("kitchen.handoff", [
-                    "runId": .string(run.id),
-                    "expectedOrderVersion": .int(now.version),
-                    "expectedRunVersion": .int(run.version),
-                ])
-            } catch {
-                await live.refresh()
-                throw error
+        }
+        for one in sent { await one.value }
+        if outcome.done == tasks.count {
+            // Taking a step back is what a cook should see confirmed in words, once for the whole row.
+            switch step {
+            case .undoStart: runner.confirm(String(localized: "Start undone on ticket \(order.displayReference)"))
+            case .undoReady: runner.confirm(String(localized: "Ready undone on ticket \(order.displayReference)"))
+            case .start, .ready, .notReady: break
             }
-            await live.refresh()
+        } else {
+            say(outcome, of: tasks.count, command: step.command, order: order)
+        }
+        return outcome.needsPin
+    }
+
+    private func handoff(_ order: BoardOrder) async -> Bool {
+        await sendRun("kitchen.handoff", order: order, success: String(localized: "Order \(order.displayReference) handed off"))
+    }
+
+    private func undoHandoff(_ order: BoardOrder) async -> Bool {
+        await sendRun("kitchen.undoHandoff", order: order, success: String(localized: "Hand off undone on ticket \(order.displayReference)"))
+    }
+
+    private func sendRun(_ command: String, order: BoardOrder, success: String) async -> Bool {
+        let outcome = Outcome()
+        await send(command, order: order, key: "handoff-\(order.id)", outcome: outcome) { now, run in
+            ["runId": .string(run.id), "expectedOrderVersion": .int(now.version), "expectedRunVersion": .int(run.version)]
+        }
+        if outcome.done == 1 { runner.confirm(success) } else { say(outcome, of: 1, command: command, order: order) }
+        return outcome.needsPin
+    }
+
+    /// Says what was refused. When part of a row went through, it says how much: the board shows which.
+    private func say(_ outcome: Outcome, of count: Int, command: String, order: BoardOrder) {
+        // An ended or locked session is announced by the screen the app moves to.
+        let refusals = outcome.refused.filter { ($0 as? APIError).map { !$0.isSessionEnded && !$0.isLocked } ?? true }
+        guard let first = refusals.first else { return }
+        let error = first as? APIError
+        var reasons: [String] = []
+        if case let .server(_, _, _, serverReasons, _)? = error { reasons = serverReasons }
+        let words = error?.message(for: command) ?? first.userMessage
+        if outcome.done > 0 {
+            let part = String(localized: "Ticket \(order.displayReference): \(outcome.done) of \(count) went through.")
+            runner.failure = ActionRunner.Failure(title: String(localized: "Not all of it was sent"), message: part + " " + words, reasons: [], code: error?.code)
+        } else {
+            runner.failure = ActionRunner.Failure(title: error?.title ?? String(localized: "Couldn’t do that"), message: words, reasons: reasons, code: error?.code)
         }
     }
 }
@@ -393,14 +548,28 @@ struct BoardScreen: View {
 
 struct TicketHeader: View {
     let order: BoardOrder
+    /// It came a moment ago and nobody has started on it.
+    var isNew = false
 
     var body: some View {
         NameAndMore {
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: "#\(order.displayReference)")
-                    .font(.title2.weight(.bold))
-                    .monospacedDigit()
-                    .accessibilityLabel(Text("Ticket \(order.displayReference)"))
+                // The mark is smaller than the number, so the line is as high with it as without.
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(verbatim: "#\(order.displayReference)")
+                        .font(.title2.weight(.bold))
+                        .monospacedDigit()
+                        .accessibilityLabel(Text("Ticket \(order.displayReference)"))
+                    if isNew {
+                        Text("New")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 1)
+                            .background(Color.actionFill, in: Capsule())
+                            .fixedSize()
+                    }
+                }
                 Text(serviceLine)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -479,6 +648,13 @@ struct PreparationSummary: View {
     var station: String?
     /// At the pass a changed item is the reader's own decision; at a station it is someone else's.
     var atPass = false
+    /// At the pass: which stations this row still waits for, or that all of it is made.
+    var progress: Progress?
+
+    enum Progress {
+        case waiting(String)
+        case made
+    }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -505,9 +681,23 @@ struct PreparationSummary: View {
                         .font(.subheadline.weight(.semibold))
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                switch progress {
+                case let .waiting(stations)?:
+                    Label(stations, systemImage: "hourglass")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                case .made?:
+                    Label("Ready", systemImage: "checkmark.circle.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.statusGood)
+                case nil:
+                    EmptyView()
+                }
                 if portion.isRemake {
                     StatusBadge(text: portion.remakeReason.map { String(localized: "Remake · \(KitchenWords.remakeReason($0))") } ?? String(localized: "Remake"),
-                                tone: .warning, symbol: "arrow.counterclockwise")
+                                // Nobody at the pass has to do anything about it.
+                                tone: atPass ? .neutral : .warning, symbol: "arrow.counterclockwise")
                 }
                 if portion.hasOpenChange {
                     StatusBadge(text: atPass ? String(localized: "Changed · needs a decision") : String(localized: "Changed · waiting for the pass"),
@@ -619,11 +809,13 @@ struct TotalsStrip: View {
 struct StationTicket: View {
     let order: BoardOrder
     @ObservedObject var runner: ActionRunner
+    var isNew = false
     var highlighted = false
     var canReport = false
     /// How far the server's clock is ahead of this device's; the time left to undo is the server's.
     var serverClockOffset: TimeInterval = 0
-    let act: (Portion.Task, String) -> Void
+    /// One step for these portions of a row.
+    let act: ([Portion.Task], KitchenStep) -> Void
     let report: (Portion) -> Void
     @State private var open: Set<String> = []
 
@@ -633,7 +825,7 @@ struct StationTicket: View {
         let groups = KitchenWork.stationGroups(order)
         let namesStation = KitchenWork.spansStations(groups)
         VStack(alignment: .leading, spacing: 12) {
-            TicketHeader(order: order)
+            TicketHeader(order: order, isNew: isNew)
             ForEach(groups) { group in
                 Divider()
                 row(group, namesStation: namesStation)
@@ -662,9 +854,10 @@ struct StationTicket: View {
         let isOpen = open.contains(group.id)
         let number = group.portion.portionNo
         VStack(alignment: .leading, spacing: 10) {
-            // Ready keeps its place while Undo comes and goes: beside it Undo is on the leading
-            // side, named when there is room and its symbol alone when there is not; under a long
-            // name, where the step starts at the leading edge, Undo follows Ready.
+            // Ready keeps its place while Undo comes and goes, both the button and the word once it is
+            // done: beside it Undo is on the leading side, named when there is room and its symbol
+            // alone when there is not; under a long name, where the step starts at the leading edge,
+            // Undo follows Ready.
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .top, spacing: 12) {
                     summary(group, namesStation: namesStation, isOpen: isOpen)
@@ -769,31 +962,30 @@ struct StationTicket: View {
         switch group.state {
         case "queued":
             ActionButton(title: String(localized: "Start"), symbol: "flame.fill", pending: pending) {
-                for entry in group.entries { act(entry.task, "kitchen.startTask") }
+                act(group.entries.map(\.task), .start)
             }
             .accessibilityLabel(Text("Start \(KitchenWords.counted(group.count, name))"))
             .accessibilityIdentifier("start-\(scope)\(order.displayReference)-\(number)")
         case "preparing":
-            let undoName = KitchenWords.counted(group.count, name)
             let undoIdentifier = "undo-\(scope)\(order.displayReference)-\(number)"
             HStack(spacing: 8) {
-                if undo != .afterReady { undoStart(group.entries, name: undoName, identifier: undoIdentifier, symbolOnly: undo == .symbol) }
+                if undo != .afterReady { undoButton(.undoStart, group.entries, identifier: undoIdentifier, symbolOnly: undo == .symbol) }
                 ActionButton(title: String(localized: "Ready"), symbol: "checkmark", fill: .readyFill, pending: pending) {
-                    for entry in group.entries { act(entry.task, "kitchen.readyTask") }
+                    act(group.entries.map(\.task), .ready)
                 }
                 .accessibilityLabel(Text("Mark \(KitchenWords.counted(group.count, name)) ready"))
                 .accessibilityIdentifier("ready-\(scope)\(order.displayReference)-\(number)")
-                if undo == .afterReady { undoStart(group.entries, name: undoName, identifier: undoIdentifier, symbolOnly: false) }
+                if undo == .afterReady { undoButton(.undoStart, group.entries, identifier: undoIdentifier, symbolOnly: false) }
             }
         case "ready":
+            // For a short time the whole row is taken back at once. After that a row of several is
+            // undone portion by portion, from the opened row.
+            let undoIdentifier = "undo-ready-\(scope)\(order.displayReference)-\(number)"
             HStack(spacing: 8) {
+                if undo != .afterReady { takeBack(group.entries, identifier: undoIdentifier, symbolOnly: undo == .symbol) }
                 StatusBadge(text: String(localized: "Ready"), tone: .good)
                     .accessibilityIdentifier("done-\(scope)\(order.displayReference)-\(number)")
-                // Undoing a whole row at once is rarely what is meant; a row of several is undone
-                // portion by portion, from the opened row.
-                if group.count == 1, runIsOpen, let entry = group.entries.first {
-                    notReady(entry)
-                }
+                if undo == .afterReady { takeBack(group.entries, identifier: undoIdentifier, symbolOnly: false) }
             }
         default:
             StatusBadge(text: Format.humanize(group.state), tone: .neutral)
@@ -807,24 +999,24 @@ struct StationTicket: View {
         switch entry.task.state {
         case "queued":
             ActionButton(title: String(localized: "Start"), symbol: "flame.fill", prominent: false, pending: runner.isPending(entry.task.id)) {
-                act(entry.task, "kitchen.startTask")
+                act([entry.task], .start)
             }
             .accessibilityLabel(Text("Start \(name), portion \(number)"))
             .accessibilityIdentifier("start-\(order.displayReference)-\(number)")
         case "preparing":
             HStack(spacing: 8) {
-                undoStart([entry], name: name, identifier: "undo-\(order.displayReference)-\(number)", symbolOnly: true)
+                undoButton(.undoStart, [entry], identifier: "undo-\(order.displayReference)-\(number)", symbolOnly: true)
                 ActionButton(title: String(localized: "Ready"), symbol: "checkmark", prominent: false, pending: runner.isPending(entry.task.id)) {
-                    act(entry.task, "kitchen.readyTask")
+                    act([entry.task], .ready)
                 }
                 .accessibilityLabel(Text("Mark \(name), portion \(number) ready"))
                 .accessibilityIdentifier("ready-\(order.displayReference)-\(number)")
             }
         case "ready":
             HStack(spacing: 8) {
+                takeBack([entry], identifier: "undo-ready-\(order.displayReference)-\(number)", symbolOnly: true)
                 StatusBadge(text: String(localized: "Ready"), tone: .good)
                     .accessibilityIdentifier("done-\(order.displayReference)-\(number)")
-                if runIsOpen { notReady(entry) }
             }
         default:
             StatusBadge(text: Format.humanize(entry.task.state), tone: .neutral)
@@ -836,33 +1028,61 @@ struct StationTicket: View {
 
     /// Shown for the short time a Start can be taken back, then gone. It is the quieter of the
     /// two, so the step a cook means most of the time stays the obvious one.
-    @ViewBuilder private func undoStart(_ entries: [KitchenWork.Entry], name: String, identifier: String, symbolOnly: Bool) -> some View {
+    @ViewBuilder private func undoButton(_ step: KitchenStep, _ entries: [KitchenWork.Entry], identifier: String, symbolOnly: Bool) -> some View {
         if entries.contains(where: { $0.task.undoStartUntil != nil }) {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let open = KitchenWork.undoable(entries, serverNow: context.date.addingTimeInterval(serverClockOffset))
-                if !open.isEmpty {
-                    Button {
-                        for entry in open { act(entry.task, "kitchen.undoStart") }
-                    } label: {
-                        // The bordered style adds its own padding around this: 44 points in all.
-                        if symbolOnly {
-                            Label("Undo", systemImage: "arrow.uturn.backward").labelStyle(.iconOnly).frame(minWidth: 20, minHeight: 30)
-                        } else {
-                            Label("Undo", systemImage: "arrow.uturn.backward").frame(minHeight: 30)
+                if !open.isEmpty { undo(step, open, identifier: identifier, symbolOnly: symbolOnly) }
+            }
+        }
+    }
+
+    /// Beside a Ready that is done: Undo for as long as the server allows it, and after that, for a
+    /// single portion, "Not ready" in the same place. The place is as wide as the wider of the two.
+    @ViewBuilder private func takeBack(_ entries: [KitchenWork.Entry], identifier: String, symbolOnly: Bool) -> some View {
+        let offered = entries.contains { $0.task.undoReadyUntil != nil }
+        let single = runIsOpen && entries.count == 1 ? entries.first : nil
+        if offered || single != nil {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                let open = KitchenWork.recallable(entries, serverNow: context.date.addingTimeInterval(serverClockOffset))
+                if let single {
+                    ZStack(alignment: .trailing) {
+                        if offered {
+                            // Only its width counts.
+                            Button("Not ready") {}.buttonStyle(.bordered).hidden().accessibilityHidden(true)
                         }
+                        if open.isEmpty { notReady(single) } else { undo(.undoReady, open, identifier: identifier, symbolOnly: symbolOnly) }
                     }
-                    .buttonStyle(.bordered)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .disabled(open.contains { runner.isPending($0.task.id) })
-                    .accessibilityLabel(Text("Undo Start for \(name)"))
-                    .accessibilityIdentifier(identifier)
+                } else if !open.isEmpty {
+                    undo(.undoReady, open, identifier: identifier, symbolOnly: symbolOnly)
                 }
             }
         }
     }
 
+    /// Takes back the step of these portions. Its spoken name counts them: others in the same row may
+    /// have been tapped earlier, or by somebody else.
+    private func undo(_ step: KitchenStep, _ open: [KitchenWork.Entry], identifier: String, symbolOnly: Bool) -> some View {
+        let name = open.first.map { KitchenWords.counted(open.count, $0.portion.displayName) } ?? ""
+        return Button {
+            act(open.map(\.task), step)
+        } label: {
+            // The bordered style adds its own padding around this: 44 points in all.
+            if symbolOnly {
+                Label("Undo", systemImage: "arrow.uturn.backward").labelStyle(.iconOnly).frame(minWidth: 20, minHeight: 30)
+            } else {
+                Label("Undo", systemImage: "arrow.uturn.backward").frame(minHeight: 30)
+            }
+        }
+        .buttonStyle(.bordered)
+        .frame(minWidth: 44, minHeight: 44)
+        .disabled(open.contains { runner.isPending($0.task.id) })
+        .accessibilityLabel(step == .undoStart ? Text("Undo Start for \(name)") : Text("Undo Ready for \(name)"))
+        .accessibilityIdentifier(identifier)
+    }
+
     private func notReady(_ entry: KitchenWork.Entry) -> some View {
-        Button("Not ready") { act(entry.task, "kitchen.recallTask") }
+        Button("Not ready") { act([entry.task], .notReady) }
             .buttonStyle(.bordered)
             .frame(minHeight: 44)
             .disabled(runner.isPending(entry.task.id))
@@ -882,7 +1102,8 @@ struct PassSummary: View {
         let ready = orders.filter { $0.readiness == "ready" }.count
         let decisions = orders.filter { !$0.changes.isEmpty }.count
         let held = orders.filter { $0.readiness == "held" }.count
-        let making = orders.count - ready - held
+        // A ticket that was just handed off is still here, so that it can be undone.
+        let making = orders.filter { $0.readiness != "handed_off" }.count - ready - held
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 8) { badges(ready, decisions, making, held) }
             VStack(alignment: .leading, spacing: 6) { badges(ready, decisions, making, held) }
@@ -899,40 +1120,34 @@ struct PassSummary: View {
     }
 }
 
-/// A ticket as the pass reads it. The first line answers the pass's question: can this go, and if
-/// not, which station still owes what. Each different preparation is one row with its count;
+/// A ticket as the pass reads it. The first line answers the pass's question: can this go. Each
+/// different preparation is one row with its count and, until it is made, the stations it waits for;
 /// opening a row shows every portion's progress and where a remake is ordered.
 struct ExpediterTicket: View {
     let order: BoardOrder
     let workspace: Workspace
     @ObservedObject var runner: ActionRunner
+    var isNew = false
+    /// The reader handed this off a moment ago and may take it back.
+    var canUndoHandoff = false
     let handoff: () -> Void
+    let undoHandoff: () -> Void
     let present: (BoardScreen.BoardSheet) -> Void
     @State private var open: Set<String> = []
+    @Environment(\.ticketTargetMinutes) private var target
 
     private var runIsOpen: Bool { order.run?.state == "active" || order.run?.state == "ready" }
     private var missing: [KitchenWork.Missing] { runIsOpen ? KitchenWork.missing(order) : [] }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            TicketHeader(order: order)
+            TicketHeader(order: order, isNew: isNew)
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { statusBadges }
                 VStack(alignment: .leading, spacing: 6) { statusBadges }
             }
             if let reason = order.run?.reason, order.run.map(trip)?.isReplacement == true {
                 Text("Reason: \(reason)").font(.subheadline).foregroundStyle(.secondary)
-            }
-            if order.readiness != "handed_off", !missingLines.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(missingLines, id: \.self) { line in
-                        Label(line, systemImage: "hourglass")
-                            .font(.subheadline.weight(.semibold))
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("reasons-\(order.displayReference)")
             }
             ForEach(order.changes) { change in
                 changeBlock(change)
@@ -948,10 +1163,10 @@ struct ExpediterTicket: View {
                 row(group)
             }
             HeldLines(order: order, timeZone: workspace.timeZone)
-            if !order.handoffs.isEmpty {
+            if !handoffs.isEmpty {
                 Divider()
                 VStack(alignment: .leading, spacing: 4) {
-                    ForEach(Array(order.handoffs.enumerated()), id: \.offset) { _, entry in
+                    ForEach(Array(handoffs.enumerated()), id: \.offset) { _, entry in
                         Label(handoffText(entry), systemImage: "checkmark.seal.fill")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
@@ -967,11 +1182,30 @@ struct ExpediterTicket: View {
         .accessibilityIdentifier("ticket-\(order.displayReference)")
     }
 
+    /// The Hand off that can still be undone is said by the badge above. Its line is added when that is
+    /// over, so Undo comes exactly where the finger was.
+    private var handoffs: [BoardOrder.Handoff] {
+        canUndoHandoff ? order.handoffs.filter { $0.generation != order.run?.generation } : order.handoffs
+    }
+
     @ViewBuilder private var statusBadges: some View {
-        statusBadge
+        if order.readiness == "waiting" {
+            // Being made is how it should be. It stands out only once the order is late.
+            TimelineView(.periodic(from: .now, by: 15)) { context in
+                StatusBadge(text: String(localized: "Being made"), tone: isLate(at: context.date) ? .warning : .neutral, symbol: "hourglass")
+                    .accessibilityIdentifier("readiness-\(order.displayReference)")
+            }
+        } else {
+            statusBadge
+        }
         if let run = order.run, let name = tripName(trip(run)) {
             StatusBadge(text: name, tone: .info, symbol: trip(run).isReplacement ? "arrow.triangle.2.circlepath" : "list.bullet")
         }
+    }
+
+    private func isLate(at time: Date) -> Bool {
+        guard let start = order.firstReleasedAt else { return false }
+        return KitchenWork.wait(minutes: max(0, Int(time.timeIntervalSince(start))) / 60, target: target) != .onTime
     }
 
     /// The one word that says where the order stands.
@@ -987,7 +1221,6 @@ struct ExpediterTicket: View {
             } else {
                 badge = (String(localized: "Blocked"), .critical, "hand.raised.fill")
             }
-        case "waiting": badge = (String(localized: "Missing"), .warning, "hourglass")
         case "ready": badge = (String(localized: "Ready to hand off"), .good, "checkmark.circle.fill")
         case "handed_off": badge = (String(localized: "Handed off"), .info, "checkmark.seal.fill")
         default: badge = (String(localized: "Nothing to prepare"), .neutral, "circle")
@@ -1001,7 +1234,7 @@ struct ExpediterTicket: View {
         String(localized: "\(Quantity.display(line.quantity)) \(line.name) is not sent to any station. A manager needs to give it one.")
     }
 
-    /// Which station still owes what: "2 Burger at Assembly".
+    /// Which station still owes what: "2 Burger at Assembly". Heard on a Hand off that has to wait.
     private var missingLines: [String] {
         missing.map { station in
             let items = station.items.map { KitchenWords.counted($0.count, $0.name) }.joined(separator: ", ")
@@ -1066,7 +1299,7 @@ struct ExpediterTicket: View {
 
     @ViewBuilder private func row(_ group: KitchenWork.PassGroup) -> some View {
         let isOpen = open.contains(group.id)
-        let content = PreparationSummary(portion: group.portion, count: group.count, atPass: true)
+        let content = PreparationSummary(portion: group.portion, count: group.count, atPass: true, progress: progress(group))
         VStack(alignment: .leading, spacing: 8) {
             if canOpen(group) {
                 DisclosureRow(isOpen: isOpen, spoken: spoken(group), identifier: "each-\(order.displayReference)-\(group.portion.portionNo)") {
@@ -1091,8 +1324,24 @@ struct ExpediterTicket: View {
         }
     }
 
+    /// "Assembly", or "1 at Assembly" when the other portions of the row are done there. A finished
+    /// row says Ready only while the order as a whole does not.
+    private func progress(_ group: KitchenWork.PassGroup) -> PreparationSummary.Progress? {
+        guard runIsOpen else { return nil }
+        let owing = KitchenWork.owing(group).map { station in
+            station.count == group.count ? station.stationLabel : String(localized: "\(station.count) at \(station.stationLabel)")
+        }
+        if !owing.isEmpty { return .waiting(owing.joined(separator: " · ")) }
+        return order.readiness != "ready" && KitchenWork.isMade(group) ? .made : nil
+    }
+
     private func spoken(_ group: KitchenWork.PassGroup) -> String {
         var text = KitchenWords.counted(group.count, KitchenWords.oneLine(group.portion))
+        switch progress(group) {
+        case let .waiting(stations)?: text += ", " + String(localized: "waiting for \(stations)")
+        case .made?: text += ", " + String(localized: "Ready")
+        case nil: break
+        }
         if group.portion.isRemake { text += ", " + String(localized: "Remake") }
         if group.portion.hasOpenChange { text += ", " + String(localized: "Changed · needs a decision") }
         return text
@@ -1130,7 +1379,7 @@ struct ExpediterTicket: View {
                 case "ready":
                     StatusBadge(text: String(localized: "\(task.stationLabel) ready"), tone: .good)
                 case "preparing":
-                    StatusBadge(text: String(localized: "\(task.stationLabel) started"), tone: .warning, symbol: "flame.fill")
+                    StatusBadge(text: String(localized: "\(task.stationLabel) started"), tone: .info, symbol: "flame.fill")
                 default:
                     StatusBadge(text: String(localized: "\(task.stationLabel) not started"), tone: .neutral, symbol: "circle.dashed")
                 }
@@ -1153,12 +1402,34 @@ struct ExpediterTicket: View {
                 .accessibilityHint(order.readiness == "ready" ? Text("Hands the whole order to the guest or server") : Text(notReadyHint))
                 .accessibilityIdentifier("handoff-\(order.displayReference)")
         }
-        if workspace.can("kitchen.remake"), order.readiness == "handed_off", !order.portions.isEmpty {
-            ActionButton(title: String(localized: "Open replacement"), symbol: "arrow.triangle.2.circlepath", prominent: false) {
-                present(.replacement(order))
+        if canUndoHandoff || canReplace {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) {
+                    if canUndoHandoff { undoButton.fixedSize() }
+                    if canReplace { replacementButton }
+                }
+                VStack(spacing: 8) {
+                    if canUndoHandoff { undoButton }
+                    if canReplace { replacementButton }
+                }
             }
-            .accessibilityIdentifier("replacement-\(order.displayReference)")
         }
+    }
+
+    private var canReplace: Bool { workspace.can("kitchen.remake") && order.readiness == "handed_off" && !order.portions.isEmpty }
+
+    private var undoButton: some View {
+        ActionButton(title: String(localized: "Undo"), symbol: "arrow.uturn.backward", prominent: false,
+                     pending: runner.isPending("handoff-\(order.id)"), action: undoHandoff)
+            .accessibilityLabel(Text("Undo Hand off for ticket \(order.displayReference)"))
+            .accessibilityIdentifier("undo-handoff-\(order.displayReference)")
+    }
+
+    private var replacementButton: some View {
+        ActionButton(title: String(localized: "Open replacement"), symbol: "arrow.triangle.2.circlepath", prominent: false) {
+            present(.replacement(order))
+        }
+        .accessibilityIdentifier("replacement-\(order.displayReference)")
     }
 }
 
@@ -1209,6 +1480,8 @@ struct DecisionSheet: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
     @StateObject private var runner = ActionRunner()
+    /// The kitchen may be left alone while this is open. What was filled in stays while a PIN is entered.
+    @StateObject private var gate = PinGate()
     let order: BoardOrder
     let decision: String
     /// Called with the words that confirm the decision, once the server has accepted it.
@@ -1263,10 +1536,11 @@ struct DecisionSheet: View {
                 Text("The reason is kept with the order history.")
             }
         }
+        .pinGate(gate)
     }
 
     private func submit() async -> Bool {
-        let ok = await runner.run("decision") { try await send() }
+        let ok = await runner.run("decision") { try await gate.carry { try await send() } }
         await live.refresh()
         if ok { done(confirmation) }
         return ok
@@ -1318,6 +1592,8 @@ struct MistakeSheet: View {
     @EnvironmentObject private var live: LiveStore
     @Environment(\.dismiss) private var dismiss
     @StateObject private var runner = ActionRunner()
+    /// The kitchen may be left alone while this is open. What was filled in stays while a PIN is entered.
+    @StateObject private var gate = PinGate()
     let order: BoardOrder
     let portion: Portion
     let atPass: Bool
@@ -1389,27 +1665,30 @@ struct MistakeSheet: View {
             .actionFeedback(runner)
             .interactiveDismissDisabled(runner.busy)
         }
+        .pinGate(gate)
         .presentationDetents([.medium, .large])
     }
 
     private func send(_ choice: Choice) async {
         let ok = await runner.run(choice.id) {
-            // The versions sent are the ones the board holds now, not the ones this sheet opened with.
-            guard let now = live.board?.orders.first(where: { $0.id == order.id }), let run = now.run,
-                  let current = now.portions.first(where: { $0.attemptId == portion.attemptId })
-            else { return try runner.refuseRemake() }
-            var payload: [String: JSONValue] = [
-                "attemptId": .string(current.attemptId),
-                "expectedOrderVersion": .int(now.version), "expectedRunVersion": .int(run.version), "expectedAttemptVersion": .int(current.version),
-            ]
-            if atPass {
-                // The pass may remake for any reason; these three are sent as a remake with waste.
-                payload["reason"] = .string(choice.stored)
-                payload["disposition"] = .string("waste")
-            } else {
-                payload["kind"] = .string(choice.id)
+            try await gate.carry {
+                // The versions sent are the ones the board holds now, not the ones this sheet opened with.
+                guard let now = live.board?.orders.first(where: { $0.id == order.id }), let run = now.run,
+                      let current = now.portions.first(where: { $0.attemptId == portion.attemptId })
+                else { return try runner.refuseRemake() }
+                var payload: [String: JSONValue] = [
+                    "attemptId": .string(current.attemptId),
+                    "expectedOrderVersion": .int(now.version), "expectedRunVersion": .int(run.version), "expectedAttemptVersion": .int(current.version),
+                ]
+                if atPass {
+                    // The pass may remake for any reason; these three are sent as a remake with waste.
+                    payload["reason"] = .string(choice.stored)
+                    payload["disposition"] = .string("waste")
+                } else {
+                    payload["kind"] = .string(choice.id)
+                }
+                try await model.command(atPass ? "kitchen.remake" : "kitchen.reportMistake", .object(payload))
             }
-            try await model.command(atPass ? "kitchen.remake" : "kitchen.reportMistake", .object(payload))
         }
         await live.refresh()
         if ok {
@@ -1425,6 +1704,8 @@ struct RemakeSheet: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
     @StateObject private var runner = ActionRunner()
+    /// The kitchen may be left alone while this is open. What was filled in stays while a PIN is entered.
+    @StateObject private var gate = PinGate()
     let order: BoardOrder
     let portion: Portion
     /// Called with the words that confirm the remake, once the server has accepted it.
@@ -1448,18 +1729,21 @@ struct RemakeSheet: View {
                 Text("A new portion is queued and uses stock again when it is started.")
             }
         }
+        .pinGate(gate)
     }
 
     private func submit() async -> Bool {
         let ok = await runner.run("remake") {
-            guard let now = live.board?.orders.first(where: { $0.id == order.id }), let run = now.run,
-                  let current = now.portions.first(where: { $0.attemptId == portion.attemptId })
-            else { return try runner.refuseRemake() }
-            try await model.command("kitchen.remake", [
-                "attemptId": .string(current.attemptId), "reason": .string(ReasonField.clean(reason)),
-                "disposition": .string(disposition), "expectedOrderVersion": .int(now.version),
-                "expectedRunVersion": .int(run.version), "expectedAttemptVersion": .int(current.version),
-            ])
+            try await gate.carry {
+                guard let now = live.board?.orders.first(where: { $0.id == order.id }), let run = now.run,
+                      let current = now.portions.first(where: { $0.attemptId == portion.attemptId })
+                else { return try runner.refuseRemake() }
+                try await model.command("kitchen.remake", [
+                    "attemptId": .string(current.attemptId), "reason": .string(ReasonField.clean(reason)),
+                    "disposition": .string(disposition), "expectedOrderVersion": .int(now.version),
+                    "expectedRunVersion": .int(run.version), "expectedAttemptVersion": .int(current.version),
+                ])
+            }
         }
         await live.refresh()
         if ok { done(String(localized: "Remake sent for ticket \(order.displayReference)")) }
@@ -1472,6 +1756,8 @@ struct ReplacementSheet: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
     @StateObject private var runner = ActionRunner()
+    /// The kitchen may be left alone while this is open. What was filled in stays while a PIN is entered.
+    @StateObject private var gate = PinGate()
     let order: BoardOrder
     /// Called with the words that confirm the replacement, once the server has accepted it.
     let done: (String) -> Void
@@ -1530,6 +1816,7 @@ struct ReplacementSheet: View {
                 Text("The kitchen makes these again for the same sale, and they use stock again when started. The first handoff stays in the order history.")
             }
         }
+        .pinGate(gate)
     }
 
     private func submit() async -> Bool {
@@ -1537,20 +1824,22 @@ struct ReplacementSheet: View {
             ["orderLineId": .string(entry.key), "quantity": .string(String(entry.value))]
         }
         let ok = await runner.run("replacement") {
-            let now = live.board?.orders.first { $0.id == order.id }
-            let check = KitchenWork.replacementCheck(now: now, saw: saw)
-            if let now { saw = now }
-            switch check {
-            case .reopened:
-                try runner.refuse(String(localized: "This ticket went back to the kitchen while this was open. Check it before you send more."))
-            case let .changed(changes):
-                let news = changes.map { KitchenWords.change($0) }.joined(separator: " ")
-                try runner.refuse(news + " " + String(localized: "Send again if the replacement is still right."))
-            case let .send(version):
-                try await model.command("kitchen.openReplacementRun", [
-                    "orderId": .string(order.id), "items": .array(items),
-                    "reason": .string(ReasonField.clean(reason)), "expectedOrderVersion": .int(version),
-                ])
+            try await gate.carry {
+                let now = live.board?.orders.first { $0.id == order.id }
+                let check = KitchenWork.replacementCheck(now: now, saw: saw)
+                if let now { saw = now }
+                switch check {
+                case .reopened:
+                    try runner.refuse(String(localized: "This ticket went back to the kitchen while this was open. Check it before you send more."))
+                case let .changed(changes):
+                    let news = changes.map { KitchenWords.change($0) }.joined(separator: " ")
+                    try runner.refuse(news + " " + String(localized: "Send again if the replacement is still right."))
+                case let .send(version):
+                    try await model.command("kitchen.openReplacementRun", [
+                        "orderId": .string(order.id), "items": .array(items),
+                        "reason": .string(ReasonField.clean(reason)), "expectedOrderVersion": .int(version),
+                    ])
+                }
             }
         }
         await live.refresh()

@@ -48,6 +48,10 @@ final class AppModel: ObservableObject {
     /// again with the same details opens it, and does not create a second one.
     private var madeButNotOpened: (details: JSONValue, locationId: String)?
     private var openingRestaurant = false
+    /// A PIN is being checked over a board that stays on screen. The server ends the session before it
+    /// as soon as the PIN is right, and may say so before its answer is here.
+    private var changingHands = false
+    private var endedMeanwhile: APIError?
 
     private static let sessionKey = "session-token"
     private static let deviceKey = "device-token"
@@ -135,13 +139,18 @@ final class AppModel: ObservableObject {
     /// that lists it has loaded, so a failure leaves them where they were.
     private func loadSession(opening: String? = nil) async throws {
         guard let api else { throw APIError.notConfigured }
-        enter(try await api.get("/session"), opening: opening)
+        let token = api.sessionToken
+        let overview: SessionOverview = try await api.get("/session")
+        // Somebody entered their PIN meanwhile: this is about the person before them.
+        guard token == api.sessionToken else { return }
+        enter(overview, opening: opening)
     }
 
     private func enter(_ overview: SessionOverview, opening: String? = nil) {
         let inDemo = workspace?.isDemo
         session = overview
         select(locationId: overview.location(opening: opening, current: selectedLocationId, inDemo: inDemo))
+        if overview.pinRequired == true { live?.noteLeftAlone() }
         notice = nil
         phase = .ready
     }
@@ -180,16 +189,17 @@ final class AppModel: ObservableObject {
         if error.isLocationClosed, session?.device == nil, let live {
             Task { await leaveClosed(live) }
         } else {
-            accessLost(error)
+            sessionLost(error, token: api?.sessionToken)
         }
     }
 
     /// Re-reads access after something changed it (a new restaurant, an updated grant).
     func reloadSession() async {
+        let token = api?.sessionToken
         do {
             try await loadSession()
         } catch let error as APIError where error.isSessionEnded || error.isLocked {
-            accessLost(error)
+            sessionLost(error, token: token)
         } catch {
             // Keep the current session on a transient failure.
         }
@@ -284,8 +294,18 @@ final class AppModel: ObservableObject {
         await showSignedOutOrLocked()
     }
 
+    /// The people who may enter a PIN here. The lock screen has them already; a board that was left
+    /// alone asks when it needs them.
+    func loadStaff() async throws {
+        guard let api else { throw APIError.notConfigured }
+        deviceContext = try await api.get("/auth/device", credential: .device)
+    }
+
+    /// Opens a session with a person's PIN: from the lock screen, or over a board that was left alone,
+    /// which then stays on screen and goes on with the new session.
     func unlock(membershipId: String, pin: String) async throws {
         guard let api else { throw APIError.notConfigured }
+        if phase == .ready, let live { return try await changeHands(on: live, membershipId: membershipId, pin: pin) }
         // Each step is timed in the device's log, without names or secrets, so a slow unlock can
         // be traced to the step that was slow.
         Self.access.notice("Unlock: asking the server")
@@ -295,6 +315,45 @@ final class AppModel: ObservableObject {
         Self.access.notice("Unlock: session saved")
         try await loadSession()
         Self.access.notice("Unlock: open")
+    }
+
+    private func changeHands(on board: LiveStore, membershipId: String, pin: String) async throws {
+        guard let api, !changingHands else { throw CancellationError() }
+        changingHands = true
+        do {
+            let token: TokenResponse = try await api.post("/auth/device/unlock", body: ["membershipId": .string(membershipId), "pin": .string(pin)], credential: .device)
+            setSessionToken(token.token)
+        } catch {
+            // Not accepted, and the session before it is over too: there is no board to go back to.
+            let ended = endedMeanwhile
+            changingHands = false
+            endedMeanwhile = nil
+            if let ended { accessLost(ended) }
+            throw error
+        }
+        // From here on, what is said about an ended session is about the new one. The board lets go of
+        // the session before it in the same step.
+        changingHands = false
+        endedMeanwhile = nil
+        let who = Task { await learnWho() }
+        await board.carryOn()
+        await who.value
+    }
+
+    /// Reads who is at the screen now. The board goes on without it, so it is asked for again until it
+    /// is there: until then the title and the buttons are those of the person before.
+    private func learnWho() async {
+        guard let token = api?.sessionToken else { return }
+        do {
+            try await loadSession()
+        } catch let error as APIError where error.isSessionEnded || error.isLocked {
+            sessionLost(error, token: token)
+        } catch {
+            Task {
+                try? await Task.sleep(for: .seconds(3))
+                if phase == .ready, api?.sessionToken == token { await learnWho() }
+            }
+        }
     }
 
     private static let access = Logger(subsystem: "com.nevora.relay", category: "access")
@@ -329,6 +388,13 @@ final class AppModel: ObservableObject {
     private func endSessionOnServer() async {
         guard let api, api.sessionToken != nil else { return }
         let _: JSONValue? = try? await api.post("/auth/signout")
+    }
+
+    /// A request sent with `token` was told that its session ended or was locked. When a PIN has
+    /// replaced that session since, it says nothing about the one that is open now.
+    private func sessionLost(_ error: APIError, token: String?) {
+        guard token == api?.sessionToken else { return }
+        if changingHands { endedMeanwhile = error } else { accessLost(error) }
     }
 
     /// Called from anywhere a request reports that this session ended or was locked.
@@ -390,20 +456,22 @@ final class AppModel: ObservableObject {
 
     func get<T: Decodable>(_ path: String, query: [String: String?] = [:]) async throws -> T {
         guard let api, let locationId = selectedLocationId else { throw APIError.notConfigured }
+        let token = api.sessionToken
         do {
             return try await api.get("/locations/\(locationId)\(path)", query: query)
         } catch let error as APIError where error.isSessionEnded || error.isLocked {
-            accessLost(error)
+            sessionLost(error, token: token)
             throw error
         }
     }
 
     func post<T: Decodable>(_ path: String, body: JSONValue = .object([:])) async throws -> T {
         guard let api, let locationId = selectedLocationId else { throw APIError.notConfigured }
+        let token = api.sessionToken
         do {
             return try await api.post("/locations/\(locationId)\(path)", body: body)
         } catch let error as APIError where error.isSessionEnded || error.isLocked {
-            accessLost(error)
+            sessionLost(error, token: token)
             throw error
         }
     }
@@ -425,6 +493,7 @@ final class AppModel: ObservableObject {
         let body: JSONValue = ["commandId": .string(commandId), "type": .string(type), "payload": payload]
         var attempt = 0
         while true {
+            let token = api.sessionToken
             do {
                 let receipt: CommandReceipt = try await api.post("/locations/\(locationId)/commands", body: body)
                 return receipt
@@ -436,8 +505,12 @@ final class AppModel: ObservableObject {
                 }
                 if attempt >= 3 { throw APIError.unreachable }
                 try await Task.sleep(for: .seconds(Double(attempt)))
+            } catch let error as APIError where error.needsPin {
+                // The board stays. Whoever tapped is asked for their PIN over it.
+                if token == api.sessionToken { live?.noteLeftAlone() }
+                throw error
             } catch let error as APIError where error.isSessionEnded || error.isLocked {
-                accessLost(error)
+                sessionLost(error, token: token)
                 throw error
             }
         }

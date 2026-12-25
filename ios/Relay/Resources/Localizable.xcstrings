@@ -1061,16 +1061,6 @@
         }
       }
     },
-    "Missing" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Falta"
-          }
-        }
-      }
-    },
     "Missing from the order" : {
       "localizations" : {
         "es" : {
