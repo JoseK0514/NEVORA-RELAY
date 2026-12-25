@@ -909,6 +909,11 @@ button {
     width: 44px;
     padding: 0;
   }
+  /* For that short time the name gets the room of the arrow, so that its words stay whole. The row
+     still opens, and nothing beside the arrow moves. */
+  .row-main:has(.undo) > .disclosure > span:last-child {
+    display: none;
+  }
   .undo > span {
     position: absolute;
     width: 1px;
