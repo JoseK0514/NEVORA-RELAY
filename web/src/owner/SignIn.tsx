@@ -230,7 +230,7 @@ function RecoveryCode({ model, state }: Props) {
   const valid = email.includes('@') && code.trim().length >= 6 && password.length >= least;
   return (
     <Frame state={state} title="Use your recovery code" back>
-      <p className="quiet">It’s the code you saved when you created your account, or the last one you made under Setup.</p>
+      <p className="quiet">Use the newest code Relay gave you. Earlier ones no longer work.</p>
       <form className="o-form" onSubmit={onSubmit(() => valid && void send(() => model.recover(email.trim(), code.trim(), password)))} noValidate>
         <Field label="Email">
           {(id) => <input id={id} type="email" autoComplete="username" autoCapitalize="none" spellCheck={false} maxLength={254} value={email} onChange={(e) => setEmail(e.target.value)} data-testid="recover-email" />}

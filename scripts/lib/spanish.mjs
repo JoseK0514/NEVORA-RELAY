@@ -243,8 +243,8 @@ export const SPANISH = {
   'New password': 'Contraseña nueva',
   'I’m the owner and forgot my password': 'Soy el dueño y olvidé mi contraseña',
   'Recovery code': 'Código de recuperación',
-  'It’s the code you saved when you created your account, or the last one you made under Setup. It works once, and you’ll get a new one to save.':
-    'Es el código que guardaste al crear tu cuenta, o el último que creaste en Setup (configuración). Sirve una sola vez, y recibirás uno nuevo para guardar.',
+  'Use the newest code Relay gave you. Earlier ones no longer work. It works once, and you’ll get a new one to save.':
+    'Usa el código más reciente que te dio Relay. Los anteriores ya no sirven. Sirve una sola vez, y recibirás uno nuevo para guardar.',
   'That email and recovery code don’t match. Check both. Only your newest code works, and only once. If you have just chosen a new password, sign in with it.':
     'Ese correo y ese código de recuperación no coinciden. Revisa los dos. Solo sirve tu código más reciente, y una sola vez. Si acabas de elegir una contraseña nueva, inicia sesión con ella.',
   'Save your recovery code': 'Guarda tu código',

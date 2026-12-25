@@ -301,7 +301,7 @@ struct UseRecoveryCodeView: View {
                     .font(.body.monospaced())
                     .accessibilityIdentifier("recover-code")
             } footer: {
-                Text("It’s the code you saved when you created your account, or the last one you made under Setup. It works once, and you’ll get a new one to save.")
+                Text("Use the newest code Relay gave you. Earlier ones no longer work. It works once, and you’ll get a new one to save.")
             }
             Section {
                 SecureField("New password", text: $password)

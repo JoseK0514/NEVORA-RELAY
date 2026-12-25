@@ -1031,16 +1031,6 @@
         }
       }
     },
-    "It’s the code you saved when you created your account, or the last one you made under Setup. It works once, and you’ll get a new one to save." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Es el código que guardaste al crear tu cuenta, o el último que creaste en Setup (configuración). Sirve una sola vez, y recibirás uno nuevo para guardar."
-          }
-        }
-      }
-    },
     "I’m the owner and forgot my password" : {
       "localizations" : {
         "es" : {
@@ -2937,6 +2927,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usa al menos %lld caracteres. Después le pondrás nombre al restaurante y a su primer local."
+          }
+        }
+      }
+    },
+    "Use the newest code Relay gave you. Earlier ones no longer work. It works once, and you’ll get a new one to save." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa el código más reciente que te dio Relay. Los anteriores ya no sirven. Sirve una sola vez, y recibirás uno nuevo para guardar."
           }
         }
       }
