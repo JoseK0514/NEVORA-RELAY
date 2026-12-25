@@ -3,7 +3,8 @@ import { useEffect } from 'react';
 import type { Workspace } from '../../model.ts';
 import { Board } from '../../ui/Board.tsx';
 import { Badge, Elapsed, type IconName, TicketTarget, type Tone } from '../../ui/parts.tsx';
-import { Empty, Row, Screen, Section, useLoad, useOwner } from '../kit.tsx';
+import { SampleOrderButton } from '../demo.tsx';
+import { Empty, Feedback, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
 import { IntegrationBadge, Note, useZone } from './parts.tsx';
 import type { Overview } from './shapes.ts';
 import { mayReview, maySeePos, recoveryText, useSetupProgress } from './today.tsx';
@@ -15,6 +16,7 @@ const mayUseKitchen = ['kitchen.view', 'expedite.view', 'kitchen.work'];
 export function KitchenScreen() {
   const owner = useOwner();
   const { place, live, session } = owner.state;
+  const runner = useActions();
   useEffect(() => {
     document.title = 'Kitchen · Relay';
   }, []);
@@ -42,8 +44,10 @@ export function KitchenScreen() {
     <div className="d-kitchen" data-testid="kitchen">
       <header className="o-title">
         <h1 tabIndex={-1}>Kitchen</h1>
+        <SampleOrderButton runner={runner} />
       </header>
       <Board model={owner} live={live} workspace={workspace} mode="expediter" environment={null} />
+      <Feedback runner={runner} />
     </div>
   );
 }
@@ -125,24 +129,26 @@ export function OverviewScreen() {
             ))}
             {now.exceptions.open > now.exceptions.latest.length && owner.canAny(mayReview) ? <Row to="/setup/problems" title={`See all ${now.exceptions.open}`} /> : null}
           </Section>
-          <Section title="POS">
-            {now.integration ? (
-              <Row
-                to={owner.canAny(maySeePos) ? '/setup/pos' : undefined}
-                title={now.integration.displayName}
-                detail={
-                  <>
-                    <span className="d-badges">
-                      <IntegrationBadge status={now.integration.status} />
-                    </span>
-                    {now.integration.lastAppliedAt ? <span className="d-reason">Last ticket applied {dateTime(now.integration.lastAppliedAt, zone)}</span> : null}
-                  </>
-                }
-              />
-            ) : (
-              <Note icon="unplugged" title="No POS connected" />
-            )}
-          </Section>
+          {owner.state.place?.demo ? null : (
+            <Section title="POS">
+              {now.integration ? (
+                <Row
+                  to={owner.canAny(maySeePos) ? '/setup/pos' : undefined}
+                  title={now.integration.displayName}
+                  detail={
+                    <>
+                      <span className="d-badges">
+                        <IntegrationBadge status={now.integration.status} />
+                      </span>
+                      {now.integration.lastAppliedAt ? <span className="d-reason">Last ticket applied {dateTime(now.integration.lastAppliedAt, zone)}</span> : null}
+                    </>
+                  }
+                />
+              ) : (
+                <Note icon="unplugged" title="No POS connected" />
+              )}
+            </Section>
+          )}
         </TicketTarget>
       )}
     </Screen>

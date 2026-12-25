@@ -3,7 +3,8 @@
 import type { ReactNode } from 'react';
 import { remakeReason } from '../../format.ts';
 import { Badge, type IconName, type Tone } from '../../ui/parts.tsx';
-import { Row, Screen, Section, StockBadge, useLoad, useOwner } from '../kit.tsx';
+import { DemoSection } from '../demo.tsx';
+import { Row, Screen, Section, StockBadge, useActions, useLoad, useOwner } from '../kit.tsx';
 import { EmptyCard, useZone } from './parts.tsx';
 import type { SetupProgress, Today } from './shapes.ts';
 import { amount, completedOrders, coverageText, dash, duration, join, lateOrders, placeOf, serviceDay, time } from './words.ts';
@@ -12,22 +13,24 @@ export const mayLeadSetup = ['config.manage', 'business.manage'];
 export const mayReview = ['exceptions.manage', 'expedite.view', 'diagnostics.view'];
 export const maySeePos = ['pos.manage', 'diagnostics.view'];
 
-/** What is left to set up, for those who can. Someone else is not told about it. */
+/** What is left to set up, for those who can. Someone else is not told about it, and the demo arrives ready. */
 export function useSetupProgress(): SetupProgress | null {
   const owner = useOwner();
-  return useLoad<SetupProgress>(owner.canAny(mayLeadSetup) ? '/setup' : null).data;
+  return useLoad<SetupProgress>(owner.canAny(mayLeadSetup) && !owner.state.place?.demo ? '/setup' : null).data;
 }
 
 export function TodayScreen() {
   const owner = useOwner();
   const load = useLoad<Today>('/today', undefined, { keep: true });
   const setup = useSetupProgress();
+  const runner = useActions();
   return (
-    <Screen title="Today" load={load} testId="today">
+    <Screen title="Today" load={load} runner={runner} testId="today">
       {(today) => {
         const n = today.numbers;
         return (
           <>
+            <DemoSection runner={runner} />
             <Attention today={today} setup={setup} />
             <Section title={serviceDay(today.serviceDay)} testId="today-numbers">
               <NumberRow to="/today/completed" testId="today-completed" title="Orders completed" value={`${n.ordersCompleted}`} icon="seal" quiet={n.ordersCompleted === 0} />
@@ -140,7 +143,8 @@ function Attention({ today, setup }: { today: Today; setup: SetupProgress | null
     );
   }
   if (needsDecision > 0) rows.push(<Row key="decisions" to="/kitchen" icon="pencil" tone="warning" title={needsDecision === 1 ? '1 order needs a decision' : `${needsDecision} orders need a decision`} testId="today-decisions" />);
-  if (posOff || pos.status === 'degraded') {
+  // The demo has no POS to connect.
+  if (!owner.state.place?.demo && (posOff || pos.status === 'degraded')) {
     rows.push(
       <Row
         key="pos"

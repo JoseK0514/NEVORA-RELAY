@@ -21,6 +21,8 @@ export interface Place {
   businessId: string;
   businessName: string;
   role: string;
+  /** The demo restaurant: sample orders only, kept apart from every real one. */
+  demo: boolean;
   location: SessionLocation & { serviceDayCutoff?: string; targetTicketMinutes?: number };
 }
 
@@ -81,7 +83,7 @@ const rememberPlace = (id: string | null): void => {
 const COALESCE_MS = 200;
 
 export function placesOf(session: SessionOverview): Place[] {
-  return session.businesses.flatMap((b) => b.locations.map((location) => ({ businessId: b.id, businessName: b.name, role: b.role, location })));
+  return session.businesses.flatMap((b) => b.locations.map((location) => ({ businessId: b.id, businessName: b.name, role: b.role, demo: b.demo === true, location })));
 }
 
 export class OwnerModel {
@@ -123,11 +125,11 @@ export class OwnerModel {
     }
   }
 
-  /** Reads who is signed in. Call it again after creating a restaurant or changing its settings. */
-  async loadSession(): Promise<void> {
+  /** Reads who is signed in, and opens `goTo` or stays where one was. Call it again after changing a restaurant's settings. */
+  async loadSession(goTo?: string): Promise<void> {
     const session = await this.api.get<SessionOverview>('/session');
     const places = placesOf(session);
-    const wanted = this.state.place?.location.id ?? rememberedPlace();
+    const wanted = goTo ?? this.state.place?.location.id ?? rememberedPlace();
     const place = places.find((p) => p.location.id === wanted) ?? places[0] ?? null;
     this.open(place, { session, phase: place ? 'ready' : 'noRestaurant', notice: null });
   }
@@ -196,9 +198,15 @@ export class OwnerModel {
   }
 
   async createRestaurant(names: { businessName: string; locationName: string; timezone: string; serviceDayCutoff: string }): Promise<void> {
-    const { locationId } = await this.api.post<{ locationId: string }>('/businesses', names);
-    rememberPlace(locationId);
-    await this.loadSession();
+    const { locationId } = await this.guarded(() => this.api.post<{ locationId: string }>('/businesses', names));
+    await this.loadSession(locationId);
+  }
+
+  /** Opens this person's demo restaurant, made the first time. `startOver` replaces it with a fresh one. */
+  async openDemo(startOver = false): Promise<void> {
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    const { locationId } = await this.guarded(() => this.api.post<{ locationId: string }>('/demo-restaurant', { timezone, ...(startOver ? { startOver } : {}) }));
+    await this.loadSession(locationId);
   }
 
   async signOut(): Promise<void> {

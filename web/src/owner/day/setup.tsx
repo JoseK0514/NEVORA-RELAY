@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { role } from '../../format.ts';
 import { defaultTargetMinutes } from '../../kitchen.ts';
 import { ActionButton, Icon } from '../../ui/parts.tsx';
+import { DemoSection, OpenDemoSection } from '../demo.tsx';
 import { ConfirmSheet, Field, Row, Screen, Section, useActions, useOwner } from '../kit.tsx';
 import { placesOf } from '../model.ts';
 import { navigate } from '../router.tsx';
@@ -14,12 +15,15 @@ import { dash, join, pinWellFormed } from './words.ts';
 export function SetupScreen() {
   const owner = useOwner();
   const { place, session, meta } = owner.state;
+  const runner = useActions();
   const [leaving, setLeaving] = useState(false);
   if (!place || !session) return null;
+  // The demo arrives ready and has no POS to connect.
+  const real = !place.demo;
   const several = placesOf(session).length > 1;
   const lead = owner.canAny(mayLeadSetup);
   return (
-    <Screen title="Setup" testId="setup">
+    <Screen title="Setup" runner={runner} testId="setup">
       <Section>
         <div className="o-row d-who">
           <span className="o-words">
@@ -29,8 +33,9 @@ export function SetupScreen() {
           </span>
         </div>
         {several ? <Row to="/setup/location" icon="swap" title="Switch location" testId="more-switch" /> : null}
-        {lead ? <Row to="/setup/checklist" icon="checklist" title="Setup checklist" testId="more-setup" /> : null}
+        {lead && real ? <Row to="/setup/checklist" icon="checklist" title="Setup checklist" testId="more-setup" /> : null}
       </Section>
+      <DemoSection runner={runner} full />
       {/* A section is shown only when this person can open something in it. */}
       {owner.canAny(['recipes.manage', 'config.manage', 'pos.manage']) ? (
         <Section title="Menu and stations">
@@ -46,9 +51,9 @@ export function SetupScreen() {
         {owner.can('devices.manage') ? <Row to="/setup/devices" icon="tablet" title="Devices" testId="more-devices" /> : null}
         <Row to="/setup/pin" icon="pin" title="My PIN" testId="more-pin" />
       </Section>
-      {lead || owner.canAny(maySeePos) ? (
-        <Section title="POS and restaurant">
-          {owner.canAny(maySeePos) ? <Row to="/setup/pos" icon="plug" title="POS connection" testId="more-integration" /> : null}
+      {lead || (real && owner.canAny(maySeePos)) ? (
+        <Section title={real ? 'POS and restaurant' : 'Restaurant'}>
+          {real && owner.canAny(maySeePos) ? <Row to="/setup/pos" icon="plug" title="POS connection" testId="more-integration" /> : null}
           {lead ? <Row to="/setup/restaurant" icon="storefront" title="Restaurant settings" testId="more-settings" /> : null}
         </Section>
       ) : null}
@@ -61,7 +66,8 @@ export function SetupScreen() {
           {owner.canAny(['exceptions.manage', 'business.manage', 'diagnostics.view']) ? <Row to="/setup/recovery" icon="firstAid" title="Recovery" testId="more-recovery" /> : null}
         </Section>
       ) : null}
-      {owner.can('pos.manage') && meta?.developmentControls ? (
+      <OpenDemoSection runner={runner} />
+      {real && owner.can('pos.manage') && meta?.developmentControls ? (
         <Section title="Testing tools" footer="Sends synthetic tickets through the same intake path a real POS would use.">
           <Row to="/setup/simulated-pos" icon="hammer" title="Simulated POS" testId="more-simpos" />
         </Section>
@@ -101,7 +107,7 @@ export function LocationScreen() {
               return (
                 <Row
                   key={p.location.id}
-                  icon="storefront"
+                  icon={p.demo ? 'mask' : 'storefront'}
                   title={p.location.name}
                   detail={role(p.role)}
                   onClick={() => {

@@ -7,10 +7,12 @@ import type { Connection, LiveStore } from '../live.ts';
 import { ActionButton, Banner, EnvironmentBadge, Icon, type IconName, useStore } from '../ui/parts.tsx';
 import { dayRoutes } from './day/routes.tsx';
 import { time } from './day/words.ts';
+import { DemoLabel } from './demo.tsx';
 import { Empty, OwnerContext, Screen } from './kit.tsx';
 import { tabOf } from './match.ts';
 import { OwnerModel } from './model.ts';
 import { Link, match, navigate, usePath } from './router.tsx';
+import { toSetup } from './setup.ts';
 import { SignedOut } from './SignIn.tsx';
 import { stockRoutes } from './stock/routes.tsx';
 
@@ -23,6 +25,9 @@ const TABS: { path: string; label: string; icon: IconName; needs: string[] | nul
   { path: '/inventory', label: 'Inventory', icon: 'package', needs: ['inventory.view'] },
   { path: '/setup', label: 'Setup', icon: 'gear', needs: null },
 ];
+
+/** The demo arrives set up and has no POS, so these have nothing to say there. */
+const NOT_IN_DEMO = new Set(['/setup/checklist', '/setup/test-ticket', '/setup/pos', '/setup/simulated-pos']);
 
 /** Addresses that only mean something before signing in. */
 const BEFORE = new Set(['/', '/sign-up', '/invitation']);
@@ -65,6 +70,18 @@ export default function OwnerApp() {
     break;
   }
   const current = tabOf(path);
+  const { demo } = state.place;
+  if (demo && NOT_IN_DEMO.has(path)) {
+    screen = (
+      <Screen title="Not in the demo" back={toSetup}>
+        <div className="o-card">
+          <Empty title="The demo restaurant is already set up" icon="mask" testId="not-in-demo">
+            It has no POS to connect. Send a sample order to see a ticket arrive.
+          </Empty>
+        </div>
+      </Screen>
+    );
+  }
   return (
     <OwnerContext.Provider value={model}>
       <div className="o-shell">
@@ -73,6 +90,7 @@ export default function OwnerApp() {
             <strong>{state.place.businessName}</strong>
             <span>{state.place.location.name}</span>
           </p>
+          {demo ? <DemoLabel place="nav" /> : null}
           <ul>
             {tabs.map((tab) => (
               <li key={tab.path}>
@@ -87,6 +105,7 @@ export default function OwnerApp() {
         </nav>
         {/* A new place starts every screen afresh: nothing of one restaurant shows under another. */}
         <main className="o-main" ref={main} key={`${state.place.location.id} ${path}`}>
+          {demo ? <DemoLabel place="top" /> : null}
           {/* The kitchen board says this in its own bar. */}
           {state.live && path !== '/kitchen' ? <Reconnecting live={state.live} timeZone={state.place.location.timezone} numbers={path === '/today' || path === '/overview'} /> : null}
           {screen ?? (

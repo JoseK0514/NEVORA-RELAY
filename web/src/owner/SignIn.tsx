@@ -5,10 +5,11 @@ import { ApiError } from '../api.ts';
 import { role } from '../format.ts';
 import { RelayMark } from '../ui/Access.tsx';
 import { ActionButton, Banner, EnvironmentBadge, Icon } from '../ui/parts.tsx';
-import { ZoneField } from './day/parts.tsx';
 import { pinWellFormed } from './day/words.ts';
+import { OpenDemoRow } from './demo.tsx';
 import { ConfirmSheet, Field } from './kit.tsx';
 import type { OwnerModel, OwnerState, Redeemed } from './model.ts';
+import { RestaurantFields, useRestaurantForm } from './restaurant.tsx';
 import { Link, usePath } from './router.tsx';
 
 interface Props {
@@ -235,30 +236,24 @@ function Invitation({ model, state }: Props) {
 
 /** A new owner names the business and its first location. */
 function CreateRestaurant({ model, state }: Props) {
-  const [businessName, setBusinessName] = useState('');
-  const [locationName, setLocationName] = useState('');
-  const [timezone, setTimezone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
-  const [cutoff, setCutoff] = useState('04:00');
+  const form = useRestaurantForm();
   const [leaving, setLeaving] = useState(false);
   const { busy, refusal, send } = useSend();
-  const valid = businessName.trim() !== '' && locationName.trim() !== '' && /^\d{2}:\d{2}/.test(cutoff);
-  const create = () => model.createRestaurant({ businessName: businessName.trim(), locationName: locationName.trim(), timezone, serviceDayCutoff: cutoff.slice(0, 5) });
+  const demo = useSend();
   return (
     <Frame state={state} title="Your restaurant">
-      <form className="o-form" onSubmit={onSubmit(() => valid && void send(create))} noValidate>
-        <Field label="Business name">{(id) => <input id={id} autoComplete="organization" maxLength={80} value={businessName} onChange={(e) => setBusinessName(e.target.value)} data-testid="business-name" />}</Field>
-        <Field label="First location">
-          {(id) => <input id={id} autoComplete="off" maxLength={80} placeholder="e.g. Main kitchen" value={locationName} onChange={(e) => setLocationName(e.target.value)} data-testid="location-name" />}
-        </Field>
-        <ZoneField value={timezone} onChange={setTimezone} />
-        <Field label="Service day starts at" hint="Orders placed after midnight but before this time count toward the previous day. You can change both later.">
-          {(id, describedBy) => <input id={id} type="time" aria-describedby={describedBy} value={cutoff} onChange={(e) => setCutoff(e.target.value)} data-testid="cutoff" />}
-        </Field>
+      <form className="o-form" onSubmit={onSubmit(() => form.valid && void send(() => model.createRestaurant(form.names)))} noValidate>
+        <RestaurantFields form={form} />
         <Refused text={refusal?.message} />
-        <Submit title="Create restaurant" busy={busy} disabled={!valid} testId="create-restaurant" />
+        <Submit title="Create restaurant" busy={busy} disabled={!form.valid || demo.busy} testId="create-restaurant" />
       </form>
+      <section className="o-more" aria-labelledby="look-first">
+        <h2 id="look-first">Want to look around first?</h2>
+        <OpenDemoRow exists={false} pending={demo.busy} disabled={busy} open={() => void demo.send(() => model.openDemo())} />
+        <Refused text={demo.refusal?.message} />
+      </section>
       {/* Nothing typed is kept after signing out, so ask first once there is something to lose. */}
-      <button type="button" className="link" onClick={() => (businessName || locationName ? setLeaving(true) : void model.signOut())} data-testid="sign-out">
+      <button type="button" className="link" onClick={() => (form.started ? setLeaving(true) : void model.signOut())} data-testid="sign-out">
         Sign out
       </button>
       {leaving ? (
