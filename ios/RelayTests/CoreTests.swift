@@ -87,3 +87,34 @@ final class JSONValueTests: XCTestCase {
         XCTAssertNil(RelayJSON.parseDate("yesterday"))
     }
 }
+
+final class WordingTests: XCTestCase {
+    func testAuditEntriesReadAsPlainWords() {
+        XCTAssertEqual(Format.auditAction("inventory.count.finalized"), "Stock count finalized")
+        XCTAssertEqual(Format.auditAction("order.revision.applied"), "Order updated from the POS")
+        XCTAssertEqual(Format.auditAction("access.device.revoked"), "Device removed")
+        // An action this build does not know is still shown, never hidden.
+        XCTAssertEqual(Format.auditAction("billing.plan.changed"), "Billing · plan · changed")
+    }
+
+    func testPosEventsReadAsPlainWords() {
+        XCTAssertEqual(Format.posEvent("order.created"), "New order")
+        XCTAssertEqual(Format.posOutcome("APPLIED"), "Applied")
+        XCTAssertEqual(Format.posOutcome("DUPLICATE"), "Repeat delivery, ignored")
+    }
+
+    func testListTimesNameTheDayWhenItIsNotToday() throws {
+        let zone = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+        let now = Date(timeIntervalSince1970: 1_798_135_200) // 24 Dec 2026, 17:20 in New York
+        let earlierToday = now.addingTimeInterval(-3 * 3600)
+        let yesterday = now.addingTimeInterval(-26 * 3600)
+        XCTAssertEqual(Format.dayAwareTime(earlierToday, timeZone: zone, now: now), Format.time(earlierToday, timeZone: zone))
+        XCTAssertEqual(Format.dayAwareTime(yesterday, timeZone: zone, now: now), Format.dateTime(yesterday, timeZone: zone))
+        XCTAssertNotEqual(Format.dayAwareTime(yesterday, timeZone: zone, now: now), Format.time(yesterday, timeZone: zone))
+    }
+
+    func testCutoffReadsAsAClockTime() {
+        XCTAssertFalse(Format.clockTime("06:00").isEmpty)
+        XCTAssertEqual(Format.clockTime("not a time"), "not a time")
+    }
+}

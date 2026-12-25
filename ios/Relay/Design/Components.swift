@@ -149,7 +149,7 @@ struct ErrorState: View {
 
     var body: some View {
         ContentUnavailableView {
-            Label("Couldn’t load", systemImage: "wifi.exclamationmark")
+            Label("Couldn’t load", systemImage: "exclamationmark.triangle")
         } description: {
             Text(message)
         } actions: {
@@ -234,7 +234,9 @@ struct LoadedContent<Value, Content: View>: View {
 final class ActionRunner: ObservableObject {
     @Published private(set) var pending: Set<String> = []
     @Published var failure: Failure?
-    @Published var successMessage: String?
+    /// The last action that went through. Each one is its own event, so the same message twice in
+    /// a row is still shown and announced twice.
+    @Published private(set) var success: Success?
     private var lanes: [String: Task<Bool, Never>] = [:]
 
     struct Failure: Identifiable {
@@ -246,8 +248,20 @@ final class ActionRunner: ObservableObject {
         var code: String?
     }
 
+    struct Success: Identifiable, Equatable {
+        let id = UUID()
+        let text: String
+    }
+
     func isPending(_ key: String) -> Bool { pending.contains(key) }
     var busy: Bool { !pending.isEmpty }
+
+    /// Confirms something that finished elsewhere, such as in a sheet that has just closed.
+    func confirm(_ text: String) { success = Success(text: text) }
+
+    func clearSuccess(_ id: UUID) {
+        if success?.id == id { success = nil }
+    }
 
     /// Returns true when the action was committed by the server.
     @discardableResult
@@ -279,7 +293,7 @@ final class ActionRunner: ObservableObject {
     private func perform(success: String?, _ operation: () async throws -> Void) async -> Bool {
         do {
             try await operation()
-            if let success { successMessage = success }
+            if let success { confirm(success) }
             return true
         } catch is CancellationError {
             return false
@@ -299,7 +313,7 @@ final class ActionRunner: ObservableObject {
 }
 
 extension View {
-    /// Presents an action's failure, and confirms success to VoiceOver users.
+    /// Presents an action's failure, and confirms success on screen and to VoiceOver.
     func actionFeedback(_ runner: ActionRunner) -> some View {
         alert(runner.failure?.title ?? "", isPresented: Binding(get: { runner.failure != nil }, set: { if !$0 { runner.failure = nil } }), presenting: runner.failure) { _ in
             Button("OK", role: .cancel) {}
@@ -310,10 +324,11 @@ extension View {
                 Text(failure.message)
             }
         }
-        .onChange(of: runner.successMessage) { _, message in
-            guard let message else { return }
-            AccessibilityNotification.Announcement(message).post()
+        .onChange(of: runner.success) { _, success in
+            guard let success else { return }
+            AccessibilityNotification.Announcement(success.text).post()
         }
+        .overlay(alignment: .bottom) { SuccessToast(runner: runner) }
     }
 
     /// Tells the system what a credential field holds so passwords can be filled and saved.
@@ -331,6 +346,38 @@ extension View {
         padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+}
+
+/// A short confirmation that an action went through. It needs no tap and goes away on its own;
+/// VoiceOver hears the same words as an announcement.
+private struct SuccessToast: View {
+    @ObservedObject var runner: ActionRunner
+
+    var body: some View {
+        ZStack {
+            if let success = runner.success {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.statusGood)
+                    Text(success.text).font(.subheadline.weight(.semibold)).fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .background(.regularMaterial, in: Capsule())
+                .overlay(Capsule().strokeBorder(Color.secondary.opacity(0.25), lineWidth: 1))
+                .padding(.horizontal)
+                .padding(.bottom, 12)
+                .transition(.opacity)
+                .accessibilityHidden(true)
+                .accessibilityIdentifier("success-toast")
+                .task(id: success.id) {
+                    try? await Task.sleep(nanoseconds: 2_500_000_000)
+                    runner.clearSuccess(success.id)
+                }
+            }
+        }
+        .animation(.easeOut(duration: 0.2), value: runner.success)
+        .allowsHitTesting(false)
     }
 }
 
@@ -356,7 +403,6 @@ struct ActionButton: View {
         }
         .controlSize(.large)
         .disabled(disabled || pending)
-        .accessibilityValue(pending ? Text("Sending") : Text(""))
     }
 
     private var button: some View {
@@ -444,27 +490,45 @@ struct ElapsedLabel: View {
     var showsIcon = true
     /// Says the time belongs to the oldest ticket of a group, not to one ticket.
     var oldest = false
+    /// On a kitchen ticket the time stands out as the wait grows: after 10 minutes, and again
+    /// after 20. The change is in weight, symbol and words as well as colour.
+    var escalates = false
+
+    static func tone(minutes: Int) -> Tone {
+        minutes >= 20 ? .critical : minutes >= 10 ? .warning : .neutral
+    }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 15)) { context in
             let elapsed = Format.elapsed(since: since, now: context.date)
             let text = oldest ? String(localized: "Oldest ticket · \(elapsed)") : elapsed
+            let tone = escalates ? Self.tone(minutes: max(0, Int(context.date.timeIntervalSince(since))) / 60) : .neutral
             Group {
                 if showsIcon {
-                    Label(text, systemImage: "clock")
+                    Label(text, systemImage: tone == .critical ? "exclamationmark.circle.fill" : "clock")
                 } else {
                     Text(text)
                 }
             }
-            .font(.subheadline)
+            .font(tone == .neutral ? .subheadline : .subheadline.weight(.semibold))
             .monospacedDigit()
-            .foregroundStyle(.secondary)
-            .accessibilityLabel(Text(oldest ? "Oldest ticket waiting \(elapsed)" : "Waiting \(elapsed)"))
+            .foregroundStyle(tone == .neutral ? Color.secondary : tone.textColor)
+            .accessibilityLabel(Text(label(elapsed, tone)))
+        }
+    }
+
+    private func label(_ elapsed: String, _ tone: Tone) -> String {
+        let base = oldest ? String(localized: "Oldest ticket waiting \(elapsed)") : String(localized: "Waiting \(elapsed)")
+        switch tone {
+        case .critical: return base + ", " + String(localized: "a long wait")
+        case .warning: return base + ", " + String(localized: "getting long")
+        default: return base
         }
     }
 }
 
-/// A sheet form with Cancel and a confirming action, used for every reasoned change.
+/// A sheet form with Cancel and a confirming action, used for every reasoned change. It closes
+/// only by Cancel or by confirming, so a stray swipe never throws away what was typed.
 struct FormSheet<Content: View>: View {
     let title: String
     let confirmTitle: String
@@ -496,8 +560,78 @@ struct FormSheet<Content: View>: View {
                     }
                 }
                 .actionFeedback(runner)
-                .interactiveDismissDisabled(runner.busy)
+                .interactiveDismissDisabled()
         }
+    }
+}
+
+/// The reason for a change. The server requires at least three characters and keeps the reason
+/// with the history. Common reasons are one tap; anything else can still be typed.
+struct ReasonField: View {
+    @Binding var text: String
+    var suggestions: [String] = []
+    var prompt = String(localized: "Reason")
+
+    static func valid(_ text: String) -> Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).count >= 3 }
+    static func clean(_ text: String) -> String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        if !suggestions.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(suggestions, id: \.self) { suggestion in
+                        let chosen = text == suggestion
+                        Button {
+                            text = suggestion
+                        } label: {
+                            Label(suggestion, systemImage: chosen ? "checkmark" : "plus")
+                                .labelStyle(.titleAndIcon)
+                                .frame(minHeight: 30)
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(chosen ? Color.actionFill : nil)
+                        .accessibilityAddTraits(chosen ? .isSelected : [])
+                        .accessibilityIdentifier("reason-choice-\(suggestion)")
+                    }
+                }
+                .padding(.vertical, 2)
+            }
+            .accessibilityElement(children: .contain)
+        }
+        TextField(prompt, text: $text, axis: .vertical)
+            .lineLimit(2 ... 4)
+            .accessibilityIdentifier("reason-field")
+    }
+}
+
+/// Asks for a reason before a change that needs one, and only allows confirming once the reason
+/// is long enough for the server to accept, so nothing is typed and then refused.
+struct ReasonSheet: View {
+    @StateObject private var runner = ActionRunner()
+    let title: String
+    let message: String
+    let confirmTitle: String
+    var suggestions: [String] = []
+    let submit: (String) async throws -> Void
+    var done: () -> Void = {}
+    @State private var reason = ""
+
+    var body: some View {
+        FormSheet(title: title, confirmTitle: confirmTitle, confirmDisabled: !ReasonField.valid(reason), runner: runner, confirm: confirm) {
+            Section { Text(message) }
+            Section {
+                ReasonField(text: $reason, suggestions: suggestions)
+            } footer: {
+                Text("At least three characters. The reason is kept in the history.")
+            }
+        }
+    }
+
+    private func confirm() async -> Bool {
+        let text = ReasonField.clean(reason)
+        let ok = await runner.run("reasoned") { try await submit(text) }
+        if ok { done() }
+        return ok
     }
 }
 
@@ -545,6 +679,8 @@ struct OneTimeCodeView: View {
                 }
             }
         }
+        // The code cannot be shown again, so only "Done" closes this.
+        .interactiveDismissDisabled()
     }
 }
 

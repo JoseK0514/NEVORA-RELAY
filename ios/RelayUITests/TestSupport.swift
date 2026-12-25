@@ -378,6 +378,15 @@ class RelayUITestCase: XCTestCase {
         tap("unlock-submit")
     }
 
+    /// Opens the pass's list of handed-off tickets if it is closed. It stays open afterwards.
+    func showHandedOff(file: StaticString = #filePath, line: UInt = #line) {
+        let toggle = waitFor(element("handed-off-toggle"), "the handed-off tickets control", timeout: 40, file: file, line: line)
+        if toggle.label.hasPrefix("Show") {
+            scroll(to: toggle, "the handed-off tickets control", file: file, line: line)
+            toggle.tap()
+        }
+    }
+
     func lockDevice() {
         tap("lock-device")
         waitFor(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'staff-'")).firstMatch, "the locked screen", timeout: 30)

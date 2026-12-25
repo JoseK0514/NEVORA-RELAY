@@ -54,8 +54,8 @@ final class OwnerTourTests: RelayUITestCase {
         // Finalizing keeps the delivery: 45 + 24 = 69.
         scroll(to: element("ingredient-Soda cans"), "Soda cans in the list")
         tap("ingredient-Soda cans")
+        // Starting a count opens the counted-amount sheet directly.
         tap("action-count", timeout: 30)
-        tap("count-record", timeout: 30)
         type("45", into: "quantity-field")
         tap("sheet-confirm")
         waitFor(element("count-finalize"), "Finalize count", timeout: 30)

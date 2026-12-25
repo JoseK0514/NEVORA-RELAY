@@ -82,8 +82,45 @@ step.
       - Invitation: the form says kitchen and pass staff must choose a PIN. The server already
         refused them without one (`PIN_REQUIRED`, now covered by a test), so the review's
         wording "can finish an invitation without a PIN" was wrong.
-      - Not done (priority 2 and 3 of the review, and Codex findings 1, 2, 4 to 7): waiting
-        for José's decision.
+- [x] Rest of the review, approved by José ("fix all of them"): Codex findings 1, 2, 4, 5, 6
+      and 7, and priority 2 and 3. Business rules and server behaviour are unchanged; this is
+      app-side only. Written and proofread; **not yet compiled as SwiftUI or run on a
+      simulator** (that happens on the next GitHub run).
+      - Codex 1: the POS location list has three states: loading, failed (with the reason and
+        "Try again") and loaded. It no longer spins forever after a failure.
+      - Codex 2: connecting a POS, choosing its location and importing its menu are reported
+        as separate steps. If the menu fails the app says "Location chosen. Menu not
+        imported." and offers only the menu again. The connect sheet closes once the
+        connection exists, so "Connect" is never sent twice.
+      - Codex 4: Inventory says "No stock alerts" (about ingredients only) and the filter is
+        "Stock alerts"; Overview's section is "Exceptions" with "No open exceptions".
+      - Codex 5: VoiceOver no longer hears `handed_off` and similar codes on the pass; the
+        tests read the words on screen instead.
+      - Codex 6: each success is its own event: shown as a short on-screen confirmation and
+        announced, also twice in a row, and also for work finished in a sheet.
+      - Codex 7: "Saved" disappears as soon as the form is edited (location settings, PIN);
+        Save is off while nothing has changed.
+      - Kitchen: "Start all" / "All ready" as extra buttons (each portion is still its own
+        action, in order); other stations' progress per portion; times in the restaurant's
+        time zone; a new ticket is felt and announced; the wait stands out after 10 and 20
+        minutes.
+      - Pass: ready tickets first, handed-off tickets behind "Show handed off (N)", a one-line
+        summary, the reason symbol follows the ticket's state, less repetition.
+      - Reasons: common reasons are one tap (remake, replacement, changed item, spoilage,
+        reverse entry, remove access, disconnect POS); a reason is checked before sending.
+      - Words: "started" instead of "cooking" for stations that don't cook; "Replacement"
+        instead of "Run 2"; "remake" instead of "attempt"; audit log, POS events and recovery
+        decisions in plain sentences; "Set up" instead of "Ready" for menu items.
+      - A changed item can be decided from the order screen. PIN unlock from the keyboard.
+        Starting a count opens the amount straight away. Inventory search. Orders show the
+        date when it isn't today, and orders, audit log and stock history load older pages.
+      - Confirmation before: removing a station, cancelling an invitation, signing out of a
+        kitchen device, signing out with a half-filled restaurant form. Swipe-only actions
+        have a visible menu too.
+      - Priority 3: environment badge on detail screens; low-stock warning moved out of "Pack
+        sizes"; the reconnect banner says when the data was last current; no empty sections in
+        More; one spelling of "Canceled"; service-day hours in readable form.
+      - Not built: password recovery. It needs real email, which this build must not send.
 - [ ] `docs/test-report.md`: written; UI results to be completed after the next run.
 - Do not push while an iOS run is in progress: a push cancels it.
 
@@ -92,7 +129,8 @@ step.
 - Physical device run, hosted environment, real POS provider, external identity, TestFlight.
   All need separate approval.
 - Rams design review: the account has no reviews left, so it could not run. One attempt was
-  made and refused.
+  made and refused. None of the review fixes above were checked by Rams.
+- Password recovery ("forgot password"): needs a real email provider.
 
 ## Exact next command
 

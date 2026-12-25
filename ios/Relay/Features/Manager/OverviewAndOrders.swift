@@ -14,7 +14,7 @@ struct OverviewScreen: View {
             List {
                 if live.connection != .live {
                     Section {
-                        Banner(text: String(localized: "Reconnecting. These numbers may be out of date."), tone: .warning)
+                        Banner(text: connectionText, tone: .warning)
                             .listRowInsets(EdgeInsets())
                             .accessibilityIdentifier("connection-banner")
                     }
@@ -45,14 +45,14 @@ struct OverviewScreen: View {
                     }
                 }
                 // What needs someone now, most urgent first.
-                Section("Right now") {
+                Section("Tickets right now") {
                     if overview.kitchen.needsDecision > 0 {
                         drill(String(localized: "Waiting for a decision"), overview.kitchen.needsDecision, symbol: "pencil.circle.fill",
                               tone: .warning, id: "tile-decisions") { tab = .kitchen }
                     }
                     drill(String(localized: "Ready to hand off"), overview.kitchen.ready, symbol: "checkmark.circle.fill",
                           tone: overview.kitchen.ready > 0 ? .good : .neutral, id: "tile-ready") { tab = .kitchen }
-                    drill(String(localized: "Cooking"), overview.kitchen.cooking, symbol: "flame.fill", id: "tile-cooking") { tab = .kitchen }
+                    drill(String(localized: "In the kitchen"), overview.kitchen.cooking, symbol: "flame.fill", id: "tile-cooking") { tab = .kitchen }
                     drill(String(localized: "Held"), overview.kitchen.held, symbol: "pause.circle.fill", id: "tile-held") { tab = .kitchen }
                     if let oldest = overview.kitchen.oldestOpenAt {
                         LabeledContent {
@@ -88,7 +88,7 @@ struct OverviewScreen: View {
                     }
                 }
                 if !overview.stations.isEmpty {
-                    Section("Stations") {
+                    Section("Portions at each station") {
                         ForEach(overview.stations) { station in
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(station.label).font(.headline)
@@ -97,10 +97,10 @@ struct OverviewScreen: View {
                                 } else {
                                     HStack(spacing: 8) {
                                         if station.queued > 0 {
-                                            StatusBadge(text: String(localized: "\(station.queued) waiting"), tone: .neutral, symbol: "tray.full")
+                                            StatusBadge(text: String(localized: "\(station.queued) to start"), tone: .neutral, symbol: "tray.full")
                                         }
                                         if station.preparing > 0 {
-                                            StatusBadge(text: String(localized: "\(station.preparing) cooking"), tone: .warning, symbol: "flame.fill")
+                                            StatusBadge(text: String(localized: "\(station.preparing) started"), tone: .warning, symbol: "flame.fill")
                                         }
                                     }
                                     if let oldest = station.oldestAt { ElapsedLabel(since: oldest, oldest: true) }
@@ -130,9 +130,9 @@ struct OverviewScreen: View {
                         }
                     }
                 }
-                Section("Needs attention") {
+                Section("Exceptions") {
                     if overview.exceptions.open == 0 {
-                        Label("Nothing needs attention", systemImage: "checkmark.circle").foregroundStyle(.secondary)
+                        Label("No open exceptions", systemImage: "checkmark.circle").foregroundStyle(.secondary)
                     } else {
                         ForEach(overview.exceptions.latest) { item in
                             NavigationLink {
@@ -178,6 +178,14 @@ struct OverviewScreen: View {
         .navigationTitle(workspace.location.name)
         .managerToolbar()
         .task(id: live.changeCount) { await load() }
+    }
+
+    private var connectionText: String {
+        if let at = live.lastSyncedAt {
+            let time = Format.time(at, timeZone: workspace.timeZone)
+            return String(localized: "Reconnecting. These numbers were last updated at \(time).")
+        }
+        return String(localized: "Reconnecting. These numbers may be out of date.")
     }
 
     private func drill(_ label: String, _ value: Int, symbol: String, tone: Tone = .neutral, id: String, action: @escaping () -> Void) -> some View {
@@ -236,6 +244,13 @@ struct OrdersScreen: View {
     @State private var search = ""
     @State private var state = ""
     @State private var applied = false
+    @StateObject private var runner = ActionRunner()
+    /// Older pages loaded with "Show older orders". The first page keeps refreshing on its own.
+    @State private var older: [OrderList.Row] = []
+    @State private var olderCursor: String?
+    @State private var olderFor = ""
+
+    private var filterKey: String { "\(search)|\(state)" }
 
     private struct Trigger: Equatable {
         let change: Int
@@ -245,7 +260,7 @@ struct OrdersScreen: View {
 
     private let states: [(String, String)] = [
         ("", String(localized: "All")), ("held", String(localized: "Held")), ("active", String(localized: "In the kitchen")),
-        ("ready", String(localized: "Ready")), ("handed_off", String(localized: "Handed off")), ("canceled", String(localized: "Cancelled")),
+        ("ready", String(localized: "Ready")), ("handed_off", String(localized: "Handed off")), ("canceled", String(localized: "Canceled")),
     ]
 
     var body: some View {
@@ -269,14 +284,31 @@ struct OrdersScreen: View {
                         }
                     }
                 } else {
+                    let firstPage = Set(list.orders.map(\.id))
+                    let earlier = olderFor == filterKey ? older.filter { !firstPage.contains($0.id) } : []
+                    let cursor = olderFor == filterKey && !older.isEmpty ? olderCursor : list.nextBefore
                     Section {
-                        ForEach(list.orders) { order in
+                        ForEach(list.orders + earlier) { order in
                             NavigationLink {
                                 OrderDetailScreen(workspace: workspace, orderId: order.id)
                             } label: {
                                 OrderRow(order: order, timeZone: workspace.timeZone)
                             }
                             .accessibilityIdentifier("order-\(order.displayReference)")
+                        }
+                        if let cursor {
+                            Button {
+                                Task { await loadOlder(before: cursor) }
+                            } label: {
+                                HStack {
+                                    Text("Show older orders")
+                                    Spacer()
+                                    if runner.isPending("older") { ProgressView() }
+                                }
+                                .frame(minHeight: 44)
+                            }
+                            .disabled(runner.busy)
+                            .accessibilityIdentifier("orders-older")
                         }
                     }
                 }
@@ -285,6 +317,7 @@ struct OrdersScreen: View {
         }
         .navigationTitle("Orders")
         .managerToolbar()
+        .actionFeedback(runner)
         .searchable(text: $search, prompt: Text("Ticket, table or item"))
         .task(id: Trigger(change: live.changeCount, search: search, state: state)) {
             if !applied {
@@ -303,6 +336,19 @@ struct OrdersScreen: View {
             try await model.get("/orders", query: [
                 "q": search.isEmpty ? nil : search, "state": state.isEmpty ? nil : state, "serviceDay": serviceDay, "limit": "100",
             ])
+        }
+    }
+
+    private func loadOlder(before cursor: String) async {
+        let key = filterKey
+        await runner.run("older") {
+            let page: OrderList = try await model.get("/orders", query: [
+                "q": search.isEmpty ? nil : search, "state": state.isEmpty ? nil : state, "serviceDay": serviceDay, "limit": "100", "before": cursor,
+            ])
+            if olderFor != key { older = [] }
+            olderFor = key
+            older += page.orders
+            olderCursor = page.nextBefore
         }
     }
 }
@@ -324,7 +370,7 @@ struct OrderRow: View {
                     ticket
                     Text(place).font(.subheadline).foregroundStyle(.secondary)
                     Spacer()
-                    Text(time).font(.subheadline).foregroundStyle(.secondary).fixedSize()
+                    Text(time).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.trailing)
                 }
             }
             Text(order.summary).font(.subheadline).lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
@@ -337,12 +383,16 @@ struct OrderRow: View {
         Text(verbatim: "#\(order.displayReference)").font(.headline).monospacedDigit().fixedSize()
     }
 
-    private var time: String { Format.time(order.placedAt, timeZone: timeZone) }
+    /// Orders can span several days, so a time from another day carries its date.
+    private var time: String { Format.dayAwareTime(order.placedAt, timeZone: timeZone) }
 
     @ViewBuilder private var badges: some View {
         let content = Group {
             KitchenStateBadge(state: order.kitchenState)
-            if order.runs > 1 { StatusBadge(text: String(localized: "\(order.runs) runs"), tone: .info, symbol: "arrow.triangle.2.circlepath") }
+            if order.runs > 1 {
+                StatusBadge(text: order.runs == 2 ? String(localized: "Replacement sent") : String(localized: "\(order.runs - 1) replacements sent"),
+                            tone: .info, symbol: "arrow.triangle.2.circlepath")
+            }
             if order.openChanges > 0 { StatusBadge(text: String(localized: "Needs decision"), tone: .warning, symbol: "pencil.circle.fill") }
             if order.commercialState != "open" { StatusBadge(text: Format.humanize(order.commercialState), tone: .neutral) }
         }
@@ -370,7 +420,7 @@ struct KitchenStateBadge: View {
         case "active": StatusBadge(text: String(localized: "In the kitchen"), tone: .warning, symbol: "flame.fill")
         case "ready": StatusBadge(text: String(localized: "Ready"), tone: .good)
         case "handed_off": StatusBadge(text: String(localized: "Handed off"), tone: .info, symbol: "checkmark.seal.fill")
-        case "canceled": StatusBadge(text: String(localized: "Cancelled"), tone: .critical, symbol: "xmark.circle.fill")
+        case "canceled": StatusBadge(text: String(localized: "Canceled"), tone: .critical, symbol: "xmark.circle.fill")
         default: StatusBadge(text: Format.humanize(state), tone: .neutral)
         }
     }
@@ -384,6 +434,15 @@ struct OrderDetailScreen: View {
     @StateObject private var runner = ActionRunner()
     let workspace: Workspace
     let orderId: String
+    @State private var deciding: Deciding?
+
+    /// A decision on a changed item, taken from this screen with the same sheet the pass uses.
+    struct Deciding: Identifiable {
+        let order: BoardOrder
+        let change: BoardOrder.Change
+        let decision: String
+        var id: String { "\(change.id)-\(decision)" }
+    }
 
     var body: some View {
         LoadedContent(loader: loader, retry: load) { detail in
@@ -410,7 +469,7 @@ struct OrderDetailScreen: View {
                                 Label(note, systemImage: "text.bubble").font(.subheadline)
                             }
                             if line.canceled {
-                                StatusBadge(text: String(localized: "Cancelled"), tone: .critical, symbol: "xmark.circle.fill")
+                                StatusBadge(text: String(localized: "Canceled"), tone: .critical, symbol: "xmark.circle.fill")
                             } else if line.releasedQuantity != line.orderedQuantity {
                                 StatusBadge(text: String(localized: "\(Quantity.display(line.releasedQuantity)) released to the kitchen"), tone: .neutral, symbol: "pause.circle.fill")
                             }
@@ -444,6 +503,7 @@ struct OrderDetailScreen: View {
                                 Text(change.summary)
                                 if change.decisions.isEmpty {
                                     StatusBadge(text: String(localized: "Waiting for a decision"), tone: .warning, symbol: "pencil.circle.fill")
+                                    openDecision(change.id)
                                 }
                                 ForEach(Array(change.decisions.enumerated()), id: \.offset) { _, decision in
                                     Text("\(DecisionSheet.title(decision.decision)) · \(decision.actor ?? "—") · \(decision.reason)")
@@ -457,7 +517,7 @@ struct OrderDetailScreen: View {
                 if !detail.handoffs.isEmpty {
                     Section("Handoffs") {
                         ForEach(detail.handoffs) { handoff in
-                            Label("Run \(handoff.generation) · \(Format.time(handoff.committedAt, timeZone: workspace.timeZone)) · \(handoff.actor ?? "—")", systemImage: "checkmark.seal.fill")
+                            Label(handoffLine(handoff), systemImage: "checkmark.seal.fill")
                         }
                     }
                     .accessibilityIdentifier("order-handoffs")
@@ -499,8 +559,38 @@ struct OrderDetailScreen: View {
         }
         .navigationTitle(loader.value.map { "#\($0.order.displayReference)" } ?? String(localized: "Order"))
         .navigationBarTitleDisplayMode(.inline)
+        .managerToolbar()
+        .sheet(item: $deciding) { item in
+            DecisionSheet(order: item.order, change: item.change, decision: item.decision)
+        }
         .task(id: live.changeCount) { await load() }
         .actionFeedback(runner)
+    }
+
+    /// The decision buttons for a changed item, when this person may decide and the live board
+    /// has the ticket. Otherwise the screen says where the decision is made.
+    @ViewBuilder private func openDecision(_ changeId: String) -> some View {
+        if workspace.can("kitchen.resolve") {
+            if let order = live.board?.orders.first(where: { $0.id == orderId }), let change = order.changes.first(where: { $0.id == changeId }) {
+                ViewThatFits(in: .horizontal) {
+                    HStack { decisionButtons(order, change) }
+                    VStack(alignment: .leading) { decisionButtons(order, change) }
+                }
+            } else {
+                Text("Decide this on the Kitchen tab.").font(.footnote).foregroundStyle(.secondary)
+            }
+        } else {
+            Text("Someone at the pass or a manager decides what happens to this item.").font(.footnote).foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder private func decisionButtons(_ order: BoardOrder, _ change: BoardOrder.Change) -> some View {
+        ForEach(change.allowedDecisions, id: \.self) { decision in
+            Button(DecisionSheet.title(decision)) { deciding = Deciding(order: order, change: change, decision: decision) }
+                .buttonStyle(.bordered)
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("order-decision-\(decision)")
+        }
     }
 
     private func place(_ order: OrderDetail.Header) -> String {
@@ -510,8 +600,15 @@ struct OrderDetailScreen: View {
         return parts.joined(separator: " · ")
     }
 
+    private func handoffLine(_ handoff: OrderDetail.Handoff) -> String {
+        let what = handoff.generation > 1
+            ? String(localized: "\(ExpediterTicket.replacementName(handoff.generation)) handed off")
+            : String(localized: "Handed off")
+        return "\(what) · \(Format.time(handoff.committedAt, timeZone: workspace.timeZone)) · \(handoff.actor ?? "—")"
+    }
+
     private func runTitle(_ run: OrderDetail.Run) -> String {
-        let kind = run.kind == "original" ? String(localized: "First run") : String(localized: "Replacement run \(run.generation)")
+        let kind = run.kind == "original" ? String(localized: "Original order") : ExpediterTicket.replacementName(run.generation)
         return "\(kind) · \(Self.kitchenWords(run.state))"
     }
 
@@ -519,18 +616,23 @@ struct OrderDetailScreen: View {
     static func kitchenWords(_ state: String) -> String {
         switch state {
         case "queued": return String(localized: "Not started")
-        case "preparing": return String(localized: "Cooking")
+        case "preparing": return String(localized: "Started")
         case "active": return String(localized: "In progress")
         case "ready": return String(localized: "Ready")
         case "handed_off": return String(localized: "Handed off")
-        case "canceled": return String(localized: "Cancelled")
+        case "canceled": return String(localized: "Canceled")
         default: return Format.humanize(state)
         }
     }
 
+    /// A portion made again: "remake", then "remake 2".
+    static func remakeName(_ attemptNumber: Int) -> String {
+        attemptNumber > 2 ? String(localized: "remake \(attemptNumber - 1)") : String(localized: "remake")
+    }
+
     private func attemptRow(_ attempt: OrderDetail.Attempt) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("\(attempt.itemName) · portion \(attempt.portionNo)" + (attempt.attemptNumber > 1 ? " · attempt \(attempt.attemptNumber)" : ""))
+            Text("\(attempt.itemName) · portion \(attempt.portionNo)" + (attempt.attemptNumber > 1 ? " · " + Self.remakeName(attempt.attemptNumber) : ""))
                 .font(.headline)
             HStack(spacing: 6) {
                 StatusBadge(text: Self.kitchenWords(attempt.state),
@@ -540,7 +642,7 @@ struct OrderDetailScreen: View {
                 if !attempt.current { StatusBadge(text: String(localized: "Replaced"), tone: .neutral, symbol: "arrow.counterclockwise") }
             }
             if let disposition = attempt.dispositionRecord {
-                Text("Prepared food: \(Format.humanize(disposition.classification))" + (disposition.reason.map { " · \($0)" } ?? ""))
+                Text("Prepared food: \(DispositionPicker.name(disposition.classification))" + (disposition.reason.map { " · \($0)" } ?? ""))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -562,7 +664,7 @@ struct AttemptScreen: View {
     var body: some View {
         List {
             Section {
-                ValueRow(label: String(localized: "State"), value: Format.humanize(attempt.state))
+                ValueRow(label: String(localized: "State"), value: OrderDetailScreen.kitchenWords(attempt.state))
                 if let recipe = attempt.recipe, let name = recipe.name {
                     ValueRow(label: String(localized: "Recipe"), value: recipe.versionNumber.map { "\(name) · version \($0)" } ?? name)
                 } else {
@@ -571,13 +673,13 @@ struct AttemptScreen: View {
                 if let reason = attempt.remakeReason { ValueRow(label: String(localized: "Remake reason"), value: reason) }
                 if let reason = attempt.canceledReason { ValueRow(label: String(localized: "Stopped because"), value: reason) }
                 if let record = attempt.dispositionRecord {
-                    ValueRow(label: String(localized: "Prepared food"), value: Format.humanize(record.classification))
+                    ValueRow(label: String(localized: "Prepared food"), value: DispositionPicker.name(record.classification))
                 }
             }
             Section("Stations") {
                 ForEach(attempt.tasks) { task in
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("\(task.stationLabel) · \(Format.humanize(task.state))").font(.headline)
+                        Text("\(task.stationLabel) · \(OrderDetailScreen.kitchenWords(task.state))").font(.headline)
                         if let at = task.startedAt {
                             Text("Started \(Format.time(at, timeZone: workspace.timeZone)) by \(task.startedBy ?? "—")").font(.subheadline).foregroundStyle(.secondary)
                         }
@@ -622,5 +724,6 @@ struct AttemptScreen: View {
         }
         .navigationTitle("#\(orderReference) · \(attempt.itemName)")
         .navigationBarTitleDisplayMode(.inline)
+        .managerToolbar()
     }
 }

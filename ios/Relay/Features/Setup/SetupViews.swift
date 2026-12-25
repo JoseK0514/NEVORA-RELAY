@@ -9,6 +9,7 @@ struct CreateRestaurantView: View {
     @State private var locationName = ""
     @State private var timezone = TimeZone.current.identifier
     @State private var cutoff = Date(timeIntervalSince1970: 4 * 3600)
+    @State private var confirmSignOut = false
 
     private var valid: Bool {
         !businessName.trimmingCharacters(in: .whitespaces).isEmpty && !locationName.trimmingCharacters(in: .whitespaces).isEmpty
@@ -24,10 +25,11 @@ struct CreateRestaurantView: View {
                     Text("Your restaurant")
                 }
                 Section {
-                    Picker("Time zone", selection: $timezone) {
-                        ForEach(TimeZone.knownTimeZoneIdentifiers, id: \.self) { Text($0.replacingOccurrences(of: "_", with: " ")).tag($0) }
+                    NavigationLink {
+                        TimeZonePicker(selection: $timezone)
+                    } label: {
+                        LabeledContent("Time zone", value: timezone.replacingOccurrences(of: "_", with: " "))
                     }
-                    .pickerStyle(.navigationLink)
                     DatePicker("Service day starts at", selection: $cutoff, displayedComponents: .hourAndMinute)
                         .environment(\.timeZone, TimeZone(identifier: "UTC")!)
                 } footer: {
@@ -48,8 +50,22 @@ struct CreateRestaurantView: View {
                     .accessibilityIdentifier("create-restaurant")
                 }
                 Section {
-                    Button("Sign out") { Task { await model.signOut() } }.frame(minHeight: 44)
+                    Button("Sign out") {
+                        // Nothing typed is kept after signing out, so ask first once there is something to lose.
+                        if businessName.isEmpty, locationName.isEmpty {
+                            Task { await model.signOut() }
+                        } else {
+                            confirmSignOut = true
+                        }
+                    }
+                    .frame(minHeight: 44)
                 }
+            }
+            .confirmationDialog("Sign out without creating the restaurant?", isPresented: $confirmSignOut, titleVisibility: .visible) {
+                Button("Sign out", role: .destructive) { Task { await model.signOut() } }
+                Button("Keep editing", role: .cancel) {}
+            } message: {
+                Text("What you typed here isn’t saved.")
             }
             .navigationTitle("Set up")
             .toolbar {
@@ -72,6 +88,7 @@ struct SetupScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
     @StateObject private var loader = Loader<SetupProgress>()
+    @StateObject private var feedback = ActionRunner()
     let workspace: Workspace
     @State private var connecting = false
 
@@ -102,9 +119,24 @@ struct SetupScreen: View {
         .navigationTitle("Setup checklist")
         .managerToolbar()
         .sheet(isPresented: $connecting) {
-            ConnectPOSSheet { Task { await load() } }
+            ConnectPOSSheet { outcome in
+                switch outcome {
+                case .ready:
+                    feedback.confirm(String(localized: "POS connected and menu imported"))
+                case .needsLocation, .locationNotChosen:
+                    feedback.confirm(String(localized: "POS connected. Next: choose its location."))
+                case .menuNotImported:
+                    feedback.failure = ActionRunner.Failure(
+                        title: String(localized: "Location chosen. Menu not imported."),
+                        message: String(localized: "The POS is connected and its location is saved. Open “Import the menu” below to try the menu again."),
+                        reasons: []
+                    )
+                }
+                Task { await load() }
+            }
         }
         .task(id: live.changeCount) { await load() }
+        .actionFeedback(feedback)
     }
 
     @ViewBuilder private func stepRow(_ step: SetupProgress.Step, isNext: Bool) -> some View {

@@ -75,6 +75,11 @@ enum APIError: Error, Equatable {
         return String(localized: "Couldn’t do that")
     }
     var isSessionEnded: Bool { status == 401 }
+    /// The request never got an answer: no network, or the server is down.
+    var isUnreachable: Bool {
+        if case .unreachable = self { return true }
+        return false
+    }
     /// A wrong password or PIN. It shares its status with an ended session, but it is a refusal of
     /// what was typed: the person must be told, or the field just empties with no explanation.
     var isWrongSecret: Bool { code == "INVALID_PIN" || code == "INVALID_CREDENTIALS" }

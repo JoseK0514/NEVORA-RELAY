@@ -17,7 +17,7 @@ enum PermissionText {
         case "expedite.view": return String(localized: "See the pass")
         case "kitchen.handoff": return String(localized: "Hand off orders")
         case "kitchen.resolve": return String(localized: "Decide on changed items")
-        case "kitchen.remake": return String(localized: "Order remakes and replacement runs")
+        case "kitchen.remake": return String(localized: "Order remakes and replacements")
         case "orders.view": return String(localized: "See orders and history")
         case "exceptions.manage": return String(localized: "Resolve exceptions")
         case "audit.view": return String(localized: "See the audit log")
@@ -38,6 +38,7 @@ struct TeamScreen: View {
     @State private var inviting = false
     @State private var code: IdentifiedText?
     @State private var editing: Team.Member?
+    @State private var canceling: Team.Invitation?
 
     var body: some View {
         LoadedContent(loader: loader, retry: load) { team in
@@ -67,21 +68,21 @@ struct TeamScreen: View {
                             if let reason = invitation.reason { Text("Reason: \(reason)").font(.caption).foregroundStyle(.secondary) }
                         }
                         .accessibilityElement(children: .combine)
-                        .swipeActions {
-                            Button("Cancel", role: .destructive) {
-                                Task {
-                                    await runner.run("revoke-invite") {
-                                        try await model.command("access.revokeInvitation", ["invitationId": .string(invitation.id)])
-                                    }
-                                    await load()
-                                }
-                            }
+                        // A swipe never cancels on its own: the code would stop working with no way back.
+                        .swipeActions(allowsFullSwipe: false) {
+                            Button("Cancel invitation") { canceling = invitation }.tint(Color.statusCritical)
                         }
+                        .contextMenu {
+                            Button(role: .destructive) { canceling = invitation } label: { Label("Cancel invitation", systemImage: "xmark.circle") }
+                        }
+                        .accessibilityAction(named: Text("Cancel invitation")) { canceling = invitation }
                     }
                 } header: {
                     Text("Invitations")
                 } footer: {
-                    Text("Relay doesn’t send the invitation. Give the code to the person yourself; it works once.")
+                    Text(team.invitations.isEmpty
+                        ? String(localized: "Relay doesn’t send the invitation. Give the code to the person yourself; it works once.")
+                        : String(localized: "Relay doesn’t send the invitation. Give the code to the person yourself; it works once. To cancel one, swipe it or touch and hold."))
                 }
             }
             .refreshable { await load() }
@@ -92,8 +93,25 @@ struct TeamScreen: View {
                 }
             }
             .sheet(item: $editing) { member in
-                MemberSheet(member: member, team: team) { Task { await load() } }
+                MemberSheet(member: member, team: team) { message in
+                    if let message { runner.confirm(message) }
+                    Task { await load() }
+                }
             }
+        }
+        .confirmationDialog("Cancel this invitation?", isPresented: Binding(get: { canceling != nil }, set: { if !$0 { canceling = nil } }),
+                            titleVisibility: .visible, presenting: canceling) { invitation in
+            Button("Cancel invitation", role: .destructive) {
+                Task {
+                    await runner.run("revoke-invite", success: String(localized: "Invitation canceled")) {
+                        try await model.command("access.revokeInvitation", ["invitationId": .string(invitation.id)])
+                    }
+                    await load()
+                }
+            }
+            Button("Keep it", role: .cancel) {}
+        } message: { invitation in
+            Text("The code for \(invitation.displayName) stops working. You can invite them again later.")
         }
         .navigationTitle("Team")
         .managerToolbar()
@@ -275,12 +293,13 @@ struct MemberSheet: View {
     @StateObject private var runner = ActionRunner()
     let member: Team.Member
     let team: Team
-    let done: () -> Void
+    /// Called after each change, with what to confirm on the Team screen once this sheet has closed.
+    let done: (String?) -> Void
     @State private var permissions: Set<String> = []
     @State private var stations: Set<String> = []
     @State private var pin = ""
     @State private var confirmRemove = false
-    @State private var removeReason = ""
+    @State private var removed = false
     @Environment(\.dismiss) private var dismiss
 
     private var option: Team.RoleOption? { team.roles.first { $0.role == member.role } }
@@ -312,7 +331,7 @@ struct MemberSheet: View {
                         let ok = await runner.run("pin", success: String(localized: "PIN set")) {
                             try await model.command("access.setPin", ["membershipId": .string(member.membershipId), "pin": .string(pin)])
                         }
-                        if ok { pin = ""; done() }
+                        if ok { pin = ""; done(nil) }
                     }
                 }
                 .frame(minHeight: 44)
@@ -334,30 +353,29 @@ struct MemberSheet: View {
             permissions = Set(member.permissions ?? [])
             stations = Set(member.stationIds ?? [])
         }
-        .alert("Remove \(member.displayName)’s access?", isPresented: $confirmRemove) {
-            TextField("Reason", text: $removeReason)
-            Button("Remove", role: .destructive) {
-                let reason = removeReason
-                Task {
-                    let ok = await runner.run("remove") {
-                        try await model.command("access.revokeMember", ["membershipId": .string(member.membershipId), "reason": .string(reason)])
-                    }
-                    if ok { done(); dismiss() }
-                }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("They are signed out everywhere. Give a reason of at least three letters; it’s kept in the audit log.")
+        .sheet(isPresented: $confirmRemove, onDismiss: {
+            // Close this sheet only after the reason sheet has gone, so the two never fight.
+            guard removed else { return }
+            done(String(localized: "Access removed for \(member.displayName)"))
+            dismiss()
+        }) {
+            ReasonSheet(title: String(localized: "Remove \(member.displayName)’s access?"),
+                        message: String(localized: "They are signed out everywhere, immediately. The reason is kept in the audit log."),
+                        confirmTitle: String(localized: "Remove access"),
+                        suggestions: [String(localized: "No longer works here"), String(localized: "Changed role"), String(localized: "Added by mistake")],
+                        submit: { reason in
+                            try await model.command("access.revokeMember", ["membershipId": .string(member.membershipId), "reason": .string(reason)])
+                        }, done: { removed = true })
         }
     }
 
     private func save() async -> Bool {
         var payload: [String: JSONValue] = ["membershipId": .string(member.membershipId), "permissions": .array(permissions.sorted().map { .string($0) })]
         if member.role == "kitchen" { payload["stationIds"] = .array(stations.sorted().map { .string($0) }) }
-        let ok = await runner.run("grant", success: String(localized: "Access updated")) {
+        let ok = await runner.run("grant") {
             try await model.command("access.updateGrant", .object(payload))
         }
-        if ok { done() }
+        if ok { done(String(localized: "Access updated for \(member.displayName)")) }
         return ok
     }
 }
@@ -383,19 +401,27 @@ struct DevicesScreen: View {
                         Text("No devices are paired yet.").foregroundStyle(.secondary)
                     }
                     ForEach(active) { device in
-                        deviceRow(device, list)
-                            .swipeActions {
-                                Button("Remove", role: .destructive) { revoking = device }
-                            }
-                            .contextMenu {
+                        HStack(alignment: .top) {
+                            deviceRow(device, list)
+                            Spacer(minLength: 8)
+                            Menu {
                                 Button(role: .destructive) { revoking = device } label: { Label("Remove device", systemImage: "trash") }
+                            } label: {
+                                Image(systemName: "ellipsis.circle").font(.title3).frame(width: 44, height: 44).contentShape(Rectangle())
                             }
-                            .accessibilityIdentifier("device-\(device.label)")
+                            .accessibilityLabel(Text("Options for \(device.label)"))
+                            .accessibilityIdentifier("device-options-\(device.label)")
+                        }
+                        .swipeActions(allowsFullSwipe: false) {
+                            Button("Remove") { revoking = device }.tint(Color.statusCritical)
+                        }
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("device-\(device.label)")
                     }
                 } header: {
                     Text("Paired devices")
                 } footer: {
-                    Text("Swipe a device to remove it. Removing signs it out immediately; it must be paired again to be used.")
+                    Text("Removing a device signs it out immediately; it must be paired again to be used.")
                 }
                 if !list.pendingEnrollments.isEmpty {
                     Section("Waiting to be paired") {

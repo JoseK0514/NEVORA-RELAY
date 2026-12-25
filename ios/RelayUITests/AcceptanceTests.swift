@@ -174,7 +174,7 @@ final class AcceptanceLineDeviceTests: RelayUITestCase {
         scroll(to: usage, "a ticket use in the beef history")
         usage.tap()
         waitFor(app.navigationBars["#\(ticket)"], "the order behind that stock use", timeout: 30)
-        scroll(to: app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Run 2'")).firstMatch, "the second handoff in the order history")
+        scroll(to: app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Replacement handed off'")).firstMatch, "the second handoff in the order history")
         capture("10-owner-order-history")
     }
 }
@@ -205,7 +205,7 @@ final class AcceptancePassDeviceTests: RelayUITestCase {
         // Held ticket arrives on its own.
         waitFor(element("ticket-\(ticket)"), "the held ticket, without refreshing", timeout: 240)
         let readiness = element("readiness-\(ticket)")
-        waitUntil("the ticket shows as held") { (readiness.value as? String) == "held" }
+        waitUntil("the ticket shows as held") { readiness.exists && readiness.label.contains("Held") }
         XCTAssertFalse(element("handoff-\(ticket)").exists, "A held ticket offers no handoff")
         capture("02-pass-held")
         Conductor.signal("pass-saw-held")
@@ -227,7 +227,9 @@ final class AcceptancePassDeviceTests: RelayUITestCase {
         waitUntil("handoff becomes available without refreshing", timeout: 90) { handoff.exists && handoff.isEnabled }
         capture("04-pass-ready")
         handoff.tap()
-        waitUntil("the ticket shows as handed off", timeout: 40) { (readiness.value as? String) == "handed_off" }
+        // A handed-off ticket leaves the live board; it stays one tap away for replacements.
+        showHandedOff()
+        waitUntil("the ticket shows as handed off", timeout: 40) { readiness.exists && readiness.label.contains("Handed off") }
         capture("05-pass-handed-off")
         Conductor.signal("first-handoff")
 
@@ -244,7 +246,7 @@ final class AcceptancePassDeviceTests: RelayUITestCase {
         if !confirm.isEnabled { stepper.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap() }
         waitUntil("one replacement burger is selected", timeout: 10) { confirm.isEnabled }
         tap("sheet-confirm")
-        waitUntil("the replacement run is waiting on the stations", timeout: 60) { (readiness.value as? String) == "waiting" }
+        waitUntil("the replacement is waiting on the stations", timeout: 60) { readiness.exists && readiness.label.contains("Waiting") }
         capture("06-pass-replacement-open")
         Conductor.signal("replacement-open")
 
@@ -252,9 +254,10 @@ final class AcceptancePassDeviceTests: RelayUITestCase {
         Conductor.wait(for: "replacement-ready")
         waitUntil("handoff becomes available for the replacement", timeout: 90) { handoff.exists && handoff.isEnabled }
         handoff.tap()
-        waitUntil("the replacement shows as handed off", timeout: 40) { (readiness.value as? String) == "handed_off" }
+        showHandedOff()
+        waitUntil("the replacement shows as handed off", timeout: 40) { readiness.exists && readiness.label.contains("Handed off") }
         let history = waitFor(element("handoffs-\(ticket)"), "the handoff history", timeout: 20)
-        XCTAssertTrue(history.label.contains("Run 2 handed off"), "The second handoff should be listed, saw “\(history.label)”")
+        XCTAssertTrue(history.label.contains("Replacement handed off"), "The second handoff should be listed, saw “\(history.label)”")
         XCTAssertTrue(history.label.contains("Handed off at"), "The original handoff should still be listed")
         capture("07-pass-handoff-history")
         Conductor.signal("second-handoff")

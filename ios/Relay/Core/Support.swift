@@ -80,6 +80,21 @@ enum Format {
         return date.formatted(style)
     }
 
+    /// The time alone for today, the date and time for any other day, in the restaurant's time zone.
+    /// A list that covers several days must not show two different days as the same "5:42 PM".
+    static func dayAwareTime(_ date: Date, timeZone: TimeZone, now: Date = Date()) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        return calendar.isDate(date, inSameDayAs: now) ? time(date, timeZone: timeZone) : dateTime(date, timeZone: timeZone)
+    }
+
+    /// "06:00" as a clock time in the reader's own format, e.g. "6:00 AM".
+    static func clockTime(_ text: String) -> String {
+        let parts = text.split(separator: ":").compactMap { Int($0) }
+        guard parts.count >= 2, let utc = TimeZone(identifier: "UTC") else { return text }
+        return time(Date(timeIntervalSince1970: TimeInterval(parts[0] * 3600 + parts[1] * 60)), timeZone: utc)
+    }
+
     /// A service day ("2026-12-24") shown as a calendar date without shifting across time zones.
     static func serviceDay(_ text: String) -> String {
         let parser = DateFormatter()
@@ -125,6 +140,80 @@ enum Format {
     static func humanize(_ value: String) -> String {
         let text = value.replacingOccurrences(of: "_", with: " ").replacingOccurrences(of: ".", with: " · ")
         return text.prefix(1).uppercased() + text.dropFirst()
+    }
+
+    /// An audit entry in plain words. The server stores short action names ("inventory.count.finalized");
+    /// owners read what happened. An action this build does not know falls back to its name.
+    static func auditAction(_ action: String) -> String {
+        switch action {
+        case "access.device.enrolled": return String(localized: "Device paired")
+        case "access.device.revoked": return String(localized: "Device removed")
+        case "access.enrollment.created": return String(localized: "Pairing code created")
+        case "access.grant.updated": return String(localized: "Access changed")
+        case "access.invitation.created": return String(localized: "Invitation created")
+        case "access.invitation.redeemed": return String(localized: "Invitation accepted")
+        case "access.invitation.revoked": return String(localized: "Invitation canceled")
+        case "access.member.revoked": return String(localized: "Access removed")
+        case "access.pin.set": return String(localized: "PIN changed")
+        case "business.created": return String(localized: "Restaurant created")
+        case "config.location.updated": return String(localized: "Location settings changed")
+        case "config.menu_item.mapped": return String(localized: "Menu item routing changed")
+        case "config.recipe.published": return String(localized: "Recipe published")
+        case "config.station.created": return String(localized: "Station added")
+        case "config.station.updated": return String(localized: "Station changed")
+        case "exception.resolved": return String(localized: "Exception resolved")
+        case "export.created": return String(localized: "Export created")
+        case "inventory.conversion.set": return String(localized: "Pack size saved")
+        case "inventory.count.finalized": return String(localized: "Stock count finalized")
+        case "inventory.count.needs_recount": return String(localized: "Stock count marked for recount")
+        case "inventory.count.opened": return String(localized: "Stock count started")
+        case "inventory.count.recorded": return String(localized: "Counted amount entered")
+        case "inventory.count.voided": return String(localized: "Stock count discarded")
+        case "inventory.ingredient.created": return String(localized: "Ingredient added")
+        case "inventory.ingredient.updated": return String(localized: "Ingredient changed")
+        case "inventory.movement.corrected": return String(localized: "Stock entry reversed")
+        case "inventory.received": return String(localized: "Stock received")
+        case "inventory.spoilage.recorded": return String(localized: "Spoilage recorded")
+        case "kitchen.change.resolved": return String(localized: "Changed item decided")
+        case "kitchen.handoff.committed": return String(localized: "Order handed off")
+        case "kitchen.remake.requested": return String(localized: "Remake ordered")
+        case "kitchen.replacement_run.opened": return String(localized: "Replacement sent to the kitchen")
+        case "kitchen.task.ready": return String(localized: "Portion marked ready")
+        case "kitchen.task.recalled": return String(localized: "Portion marked not ready")
+        case "kitchen.task.started": return String(localized: "Portion started")
+        case "order.revision.applied": return String(localized: "Order updated from the POS")
+        case "orders.reprocessed": return String(localized: "Order tried again")
+        case "pos.connected": return String(localized: "POS connected")
+        case "pos.disconnected": return String(localized: "POS disconnected")
+        case "pos.job.retried": return String(localized: "Failed POS work retried")
+        case "pos.location.mapped": return String(localized: "POS location chosen")
+        case "pos.menu.imported": return String(localized: "Menu updated from the POS")
+        case "pos.reconcile.requested": return String(localized: "Check for missed tickets requested")
+        case "recovery.started": return String(localized: "Recovery started")
+        case "recovery.decision.recorded": return String(localized: "Recovery item reviewed")
+        case "recovery.resumed": return String(localized: "Service resumed after recovery")
+        default: return humanize(action)
+        }
+    }
+
+    /// What the POS sent, and what happened to it, in plain words.
+    static func posEvent(_ type: String) -> String {
+        switch type {
+        case "order.created": return String(localized: "New order")
+        case "order.updated": return String(localized: "Order changed")
+        default: return humanize(type)
+        }
+    }
+
+    static func posOutcome(_ value: String) -> String {
+        switch value.lowercased() {
+        case "applied": return String(localized: "Applied")
+        case "duplicate": return String(localized: "Repeat delivery, ignored")
+        case "stale": return String(localized: "Out of date, ignored")
+        case "failed": return String(localized: "Failed")
+        case "pending", "received": return String(localized: "Waiting")
+        default: return humanize(value.lowercased())
+        }
     }
 }
 

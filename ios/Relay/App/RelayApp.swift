@@ -37,7 +37,7 @@ struct RootView: View {
                 ContentUnavailableView {
                     Label("Not connected to a server", systemImage: "icloud.slash")
                 } description: {
-                    Text("This build has no hosted environment yet. Development builds connect to the local stack.")
+                    Text("This copy of Relay hasn’t been set up to reach a server, so there is nothing to sign in to yet. Ask whoever gave you the app for a copy that has.")
                 }
             case .unreachable:
                 UnreachableView()

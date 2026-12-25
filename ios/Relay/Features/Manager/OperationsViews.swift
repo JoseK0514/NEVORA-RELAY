@@ -10,9 +10,10 @@ struct IntegrationScreen: View {
     @StateObject private var runner = ActionRunner()
     let workspace: Workspace
     @State private var choices: ProviderLocations?
+    /// Why the POS's list of locations could not be loaded, when it could not.
+    @State private var choicesError: String?
     @State private var connecting = false
     @State private var confirmDisconnect = false
-    @State private var disconnectReason = ""
 
     var body: some View {
         LoadedContent(loader: loader, retry: load) { status in
@@ -79,7 +80,7 @@ struct IntegrationScreen: View {
                         Section("Failed work") {
                             ForEach(status.failedWork) { job in
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(Format.humanize(job.type)).font(.headline)
+                                    Text(Self.jobName(job.type)).font(.headline)
                                     if let error = job.lastError { Text(error).font(.subheadline) }
                                     Text("Tried \(job.attempts) of \(job.maxAttempts) times").font(.caption).foregroundStyle(.secondary)
                                     if workspace.can("exceptions.manage") {
@@ -100,8 +101,8 @@ struct IntegrationScreen: View {
                         Section("Recent events") {
                             ForEach(status.recentEvents) { event in
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text("\(Format.humanize(event.eventType))" + (event.externalOrderId.map { " · \($0)" } ?? ""))
-                                    Text("\(Format.humanize(event.outcome ?? event.state)) · \(Format.dateTime(event.receivedAt, timeZone: workspace.timeZone))")
+                                    Text("\(Format.posEvent(event.eventType))" + (event.externalOrderId.map { " · \($0)" } ?? ""))
+                                    Text("\(Format.posOutcome(event.outcome ?? event.state)) · \(Format.dayAwareTime(event.receivedAt, timeZone: workspace.timeZone))")
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                 }
@@ -134,7 +135,7 @@ struct IntegrationScreen: View {
                 if let capabilities = status.capabilities {
                     Section {
                         ValueRow(label: String(localized: "Provider"), value: capabilities.displayName)
-                        ValueRow(label: String(localized: "Support level"), value: Format.humanize(capabilities.supportLevel))
+                        ValueRow(label: String(localized: "Support level"), value: Self.supportLevel(capabilities.supportLevel))
                         ValueRow(label: String(localized: "Sends readiness back to the POS"), value: capabilities.fulfillmentWriteBack ? String(localized: "Yes") : String(localized: "No"))
                         ForEach(capabilities.limitations, id: \.self) { limitation in
                             Label(limitation, systemImage: "info.circle").font(.subheadline)
@@ -149,24 +150,85 @@ struct IntegrationScreen: View {
         .navigationTitle("POS connection")
         .managerToolbar()
         .sheet(isPresented: $connecting) {
-            ConnectPOSSheet { Task { await load() } }
-        }
-        .alert("Disconnect the POS?", isPresented: $confirmDisconnect) {
-            TextField("Reason", text: $disconnectReason)
-            Button("Disconnect", role: .destructive) {
-                guard let id = loader.value?.connection?.id else { return }
-                let reason = disconnectReason
+            ConnectPOSSheet { outcome in
                 Task {
-                    await runner.run("disconnect") { try await model.command("pos.disconnect", ["connectionId": .string(id), "reason": .string(reason)]) }
                     await load()
+                    // The connection exists either way; say plainly what is still left to do.
+                    switch outcome {
+                    case .ready: runner.confirm(String(localized: "POS connected"))
+                    case .needsLocation: runner.confirm(String(localized: "POS connected. Choose its location."))
+                    case .menuNotImported: menuNotImported(nil)
+                    case .locationNotChosen: runner.confirm(String(localized: "POS connected. Choose its location."))
+                    }
                 }
             }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("New tickets stop arriving. Give a reason of at least three letters.")
+        }
+        .sheet(isPresented: $confirmDisconnect) {
+            ReasonSheet(title: String(localized: "Disconnect the POS?"),
+                        message: String(localized: "New tickets stop arriving in this kitchen until a POS is connected again."),
+                        confirmTitle: String(localized: "Disconnect"),
+                        suggestions: [String(localized: "Changing POS"), String(localized: "Connected the wrong account"), String(localized: "Closing this location")],
+                        submit: { reason in
+                            guard let id = loader.value?.connection?.id else { return }
+                            try await model.command("pos.disconnect", ["connectionId": .string(id), "reason": .string(reason)])
+                        }, done: {
+                            runner.confirm(String(localized: "POS disconnected"))
+                            Task { await load() }
+                        })
         }
         .task(id: live.changeCount) { await load() }
         .actionFeedback(runner)
+    }
+
+    /// The location is chosen and tickets can arrive, but the menu did not come in. That is a
+    /// finished step and an unfinished one, and the screen now offers only the unfinished one.
+    private func menuNotImported(_ error: Error?) {
+        let detail = (error as? APIError)?.message
+        runner.failure = ActionRunner.Failure(
+            title: String(localized: "Location chosen. Menu not imported."),
+            message: [detail, String(localized: "The POS location is saved. Use “Update the menu from the POS” to try the menu again.")]
+                .compactMap { $0 }.joined(separator: " "),
+            reasons: []
+        )
+    }
+
+    /// Chooses the POS location, then brings in its menu. The two are separate steps on the
+    /// server, so a failure in the second never hides that the first succeeded.
+    private func choose(_ location: ProviderLocations.Location, for connection: IntegrationStatus.Connection) async {
+        let key = "map-\(location.id)"
+        let mapped = await runner.run(key) {
+            try await model.command("pos.mapLocation", ["connectionId": .string(connection.id), "externalLocationId": .string(location.externalLocationId)])
+        }
+        guard mapped else { return }
+        var importError: Error?
+        let imported = await runner.run(key) {
+            do {
+                try await model.command("pos.importMenu", ["connectionId": .string(connection.id)])
+            } catch let error as APIError where !error.isSessionEnded && !error.isLocked {
+                importError = error
+            }
+        }
+        await load()
+        if importError != nil {
+            menuNotImported(importError)
+        } else if imported {
+            runner.confirm(String(localized: "POS location chosen and menu imported"))
+        }
+    }
+
+    static func jobName(_ type: String) -> String {
+        switch type {
+        case "ingest": return String(localized: "Applying a ticket from the POS")
+        case "reconcile": return String(localized: "Checking for missed tickets")
+        default: return Format.humanize(type)
+        }
+    }
+
+    static func supportLevel(_ level: String) -> String {
+        switch level {
+        case "simulated": return String(localized: "Simulated · for development and testing")
+        default: return Format.humanize(level)
+        }
     }
 
     /// Shown until a POS location is chosen: tickets only arrive for the location picked here.
@@ -178,14 +240,7 @@ struct IntegrationScreen: View {
                 }
                 ForEach(choices.locations) { location in
                     Button {
-                        Task {
-                            await runner.run("map-\(location.id)", success: String(localized: "POS location chosen")) {
-                                try await model.command("pos.mapLocation", ["connectionId": .string(connection.id), "externalLocationId": .string(location.externalLocationId)])
-                                // Bring in the menu straight away so setup can carry on.
-                                try await model.command("pos.importMenu", ["connectionId": .string(connection.id)])
-                            }
-                            await load()
-                        }
+                        Task { await choose(location, for: connection) }
                     } label: {
                         HStack {
                             Label(location.name, systemImage: "mappin.and.ellipse")
@@ -197,6 +252,13 @@ struct IntegrationScreen: View {
                     .disabled(runner.busy)
                     .accessibilityIdentifier("pos-location-\(location.name)")
                 }
+            } else if let choicesError {
+                Label(choicesError, systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(Color.statusWarning)
+                    .accessibilityIdentifier("pos-locations-error")
+                Button("Try again") { Task { await loadChoices() } }
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("pos-locations-retry")
             } else {
                 HStack(spacing: 10) {
                     ProgressView()
@@ -243,7 +305,22 @@ struct IntegrationScreen: View {
         await loader.load { try await model.get("/integration") }
         // Only a connection without a chosen location needs the provider's list.
         if workspace.can("pos.manage"), let connection = loader.value?.connection, connection.externalLocationId == nil {
-            choices = try? await model.get("/integration/provider-locations")
+            // A list already on screen stays while it is refreshed; a failure never hides it.
+            if choices == nil { await loadChoices() }
+        }
+    }
+
+    private func loadChoices() async {
+        choicesError = nil
+        do {
+            choices = try await model.get("/integration/provider-locations")
+        } catch let error as APIError {
+            guard !error.isSessionEnded, !error.isLocked else { return }
+            choicesError = error.isUnreachable
+                ? String(localized: "Couldn’t reach the server to ask the POS for its locations.")
+                : String(localized: "The POS didn’t send its locations. \(error.message)")
+        } catch {
+            choicesError = String(localized: "The POS didn’t send its locations.")
         }
     }
 }
@@ -252,7 +329,7 @@ struct IntegrationScreen: View {
 struct ConnectPOSSheet: View {
     @EnvironmentObject private var model: AppModel
     @StateObject private var runner = ActionRunner()
-    let done: () -> Void
+    let done: (Outcome) -> Void
     @State private var merchantId = ""
     @State private var apiKey = ""
     @State private var signingSecret = ""
@@ -286,18 +363,40 @@ struct ConnectPOSSheet: View {
             payload["apiKey"] = .string(apiKey)
             payload["signingSecret"] = .string(signingSecret)
         }
-        let ok = await runner.run("connect", success: String(localized: "POS connected")) {
+        var outcome: Outcome?
+        let ok = await runner.run("connect") {
             let receipt = try await model.command("pos.connect", .object(payload))
-            guard let connectionId = receipt.result["connectionId"]?.stringValue else { return }
+            // From here the connection exists. Whatever happens next, this sheet closes: sending
+            // "Connect" again would only be refused, and the remaining steps have their own
+            // buttons on the POS connection screen.
+            outcome = .needsLocation
+            guard let connectionId = receipt.result["connectionId"]?.stringValue,
+                  let locations = receipt.result["locations"]?.arrayValue, locations.count == 1,
+                  let externalId = locations[0]["externalLocationId"]?.stringValue else { return }
             // One POS location: map it and bring in its menu so setup can continue.
-            if let locations = receipt.result["locations"]?.arrayValue, locations.count == 1,
-               let externalId = locations[0]["externalLocationId"]?.stringValue {
+            do {
                 try await model.command("pos.mapLocation", ["connectionId": .string(connectionId), "externalLocationId": .string(externalId)])
+            } catch let error as APIError where !error.isSessionEnded && !error.isLocked {
+                outcome = .locationNotChosen
+                return
+            }
+            do {
                 try await model.command("pos.importMenu", ["connectionId": .string(connectionId)])
+                outcome = .ready
+            } catch let error as APIError where !error.isSessionEnded && !error.isLocked {
+                outcome = .menuNotImported
             }
         }
-        if ok { done() }
+        if let outcome {
+            done(outcome)
+            return true
+        }
         return ok
+    }
+
+    /// How far connecting got. Only `.ready` means nothing is left to do.
+    enum Outcome {
+        case ready, needsLocation, locationNotChosen, menuNotImported
     }
 }
 
@@ -307,6 +406,7 @@ struct ExceptionsScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
     @StateObject private var loader = Loader<ExceptionList>()
+    @StateObject private var feedback = ActionRunner()
     let workspace: Workspace
     @State private var status = "open"
     @State private var resolving: ExceptionList.Item?
@@ -329,7 +429,7 @@ struct ExceptionsScreen: View {
                 }
                 if list.exceptions.isEmpty {
                     Section {
-                        Label(status == "open" ? "Nothing needs attention" : "Nothing has been resolved yet", systemImage: "checkmark.circle")
+                        Label(status == "open" ? "No open exceptions" : "Nothing has been resolved yet", systemImage: "checkmark.circle")
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -347,7 +447,7 @@ struct ExceptionsScreen: View {
                                     .accessibilityIdentifier("resolve-exception")
                             }
                         } else {
-                            ValueRow(label: String(localized: "Resolution"), value: Format.humanize(item.resolution ?? item.status))
+                            ValueRow(label: String(localized: "Resolution"), value: ResolveExceptionSheet.outcomeName(item.resolution ?? item.status))
                             if let note = item.resolutionNote { ValueRow(label: String(localized: "Note"), value: note) }
                             if let by = item.resolvedBy, let at = item.resolvedAt {
                                 ValueRow(label: String(localized: "Resolved by"), value: "\(by) · \(Format.dateTime(at, timeZone: workspace.timeZone))")
@@ -363,9 +463,13 @@ struct ExceptionsScreen: View {
         .navigationTitle("Exceptions")
         .managerToolbar()
         .sheet(item: $resolving) { item in
-            ResolveExceptionSheet(item: item) { Task { await load() } }
+            ResolveExceptionSheet(item: item) {
+                feedback.confirm(String(localized: "Exception resolved"))
+                Task { await load() }
+            }
         }
         .task(id: Trigger(change: live.changeCount, status: status)) { await load() }
+        .actionFeedback(feedback)
     }
 
     private func load() async {
@@ -383,7 +487,7 @@ struct ResolveExceptionSheet: View {
 
     var body: some View {
         FormSheet(title: String(localized: "Resolve"), confirmTitle: String(localized: "Resolve"),
-                  confirmDisabled: note.trimmingCharacters(in: .whitespaces).count < 3, runner: runner, confirm: submit) {
+                  confirmDisabled: !ReasonField.valid(note), runner: runner, confirm: submit) {
             Section { Text(item.summary) }
             Section {
                 Picker("Outcome", selection: $resolution) {
@@ -396,15 +500,24 @@ struct ResolveExceptionSheet: View {
                     .lineLimit(2 ... 4)
                     .accessibilityIdentifier("resolution-note")
             } footer: {
-                Text("The outcome and note stay in the resolution history.")
+                Text("Write at least three characters. The outcome and note stay in the resolution history.")
             }
         }
     }
 
+    static func outcomeName(_ value: String) -> String {
+        switch value {
+        case "fixed": return String(localized: "Fixed the cause")
+        case "accepted": return String(localized: "Accepted as is")
+        case "dismissed": return String(localized: "Not a problem")
+        default: return Format.humanize(value)
+        }
+    }
+
     private func submit() async -> Bool {
-        let ok = await runner.run("resolve", success: String(localized: "Resolved")) {
+        let ok = await runner.run("resolve") {
             try await model.command("exceptions.resolve", [
-                "exceptionId": .string(item.id), "resolution": .string(resolution), "note": .string(note.trimmingCharacters(in: .whitespaces)),
+                "exceptionId": .string(item.id), "resolution": .string(resolution), "note": .string(ReasonField.clean(note)),
             ])
         }
         if ok { done() }
@@ -417,7 +530,10 @@ struct ResolveExceptionSheet: View {
 struct AuditScreen: View {
     @EnvironmentObject private var model: AppModel
     @StateObject private var loader = Loader<AuditLog>()
+    @StateObject private var runner = ActionRunner()
     let workspace: Workspace
+    @State private var older: [AuditLog.Event] = []
+    @State private var olderCursor: String?
 
     var body: some View {
         LoadedContent(loader: loader, retry: load) { log in
@@ -425,9 +541,10 @@ struct AuditScreen: View {
                 if log.events.isEmpty {
                     ContentUnavailableView("No activity recorded", systemImage: "doc.text.magnifyingglass")
                 }
-                ForEach(log.events) { event in
+                let firstPage = Set(log.events.map(\.id))
+                ForEach(log.events + older.filter { !firstPage.contains($0.id) }) { event in
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(Format.humanize(event.action)).font(.headline)
+                        Text(Format.auditAction(event.action)).font(.headline)
                         Text([event.actor, event.device, Format.dateTime(event.at, timeZone: workspace.timeZone)].compactMap { $0 }.joined(separator: " · "))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
@@ -435,16 +552,39 @@ struct AuditScreen: View {
                     }
                     .accessibilityElement(children: .combine)
                 }
+                if let cursor = older.isEmpty ? log.nextBefore : olderCursor {
+                    Button {
+                        Task { await loadOlder(before: cursor) }
+                    } label: {
+                        HStack {
+                            Text("Show older activity")
+                            Spacer()
+                            if runner.isPending("older") { ProgressView() }
+                        }
+                        .frame(minHeight: 44)
+                    }
+                    .disabled(runner.busy)
+                    .accessibilityIdentifier("audit-older")
+                }
             }
             .refreshable { await load() }
         }
         .navigationTitle("Audit log")
         .managerToolbar()
         .task { await load() }
+        .actionFeedback(runner)
     }
 
     private func load() async {
         await loader.load { try await model.get("/audit", query: ["limit": "100"]) }
+    }
+
+    private func loadOlder(before cursor: String) async {
+        await runner.run("older") {
+            let page: AuditLog = try await model.get("/audit", query: ["limit": "100", "before": cursor])
+            older += page.events
+            olderCursor = page.nextBefore
+        }
     }
 }
 
@@ -484,15 +624,15 @@ struct DailyReviewScreen: View {
                     }
                     .buttonStyle(.borderless)
                 } footer: {
-                    Text("A service day runs from \(review.window.cutoff) to \(review.window.cutoff) (\(review.window.timezone)).")
+                    Text(windowText(review.window))
                 }
                 Section("Kitchen") {
                     ValueRow(label: String(localized: "Orders"), value: "\(review.kitchen.orders)")
                     ValueRow(label: String(localized: "Handoffs"), value: "\(review.kitchen.handoffs)")
                     ValueRow(label: String(localized: "Portions started"), value: "\(review.kitchen.portionsStarted)")
                     ValueRow(label: String(localized: "Remakes"), value: "\(review.kitchen.remakes)")
-                    ValueRow(label: String(localized: "Replacement runs"), value: "\(review.kitchen.replacementRuns)")
-                    ValueRow(label: String(localized: "Cancelled orders"), value: "\(review.kitchen.canceledOrders)")
+                    ValueRow(label: String(localized: "Replacements after handoff"), value: "\(review.kitchen.replacementRuns)")
+                    ValueRow(label: String(localized: "Canceled orders"), value: "\(review.kitchen.canceledOrders)")
                     if let seconds = review.kitchen.averagePrepSeconds {
                         ValueRow(label: String(localized: "Average start to ready"), value: Format.elapsed(since: Date(timeIntervalSinceNow: -Double(seconds))))
                     }
@@ -517,7 +657,7 @@ struct DailyReviewScreen: View {
                         Text("None.").foregroundStyle(.secondary)
                     }
                     ForEach(review.preparedFood.dispositions, id: \.classification) { entry in
-                        ValueRow(label: Format.humanize(entry.classification), value: "\(entry.portions)")
+                        ValueRow(label: DispositionPicker.name(entry.classification), value: "\(entry.portions)")
                     }
                     if review.preparedFood.unclassified > 0 {
                         ValueRow(label: String(localized: "Not classified yet"), value: "\(review.preparedFood.unclassified)", tone: .warning)
@@ -536,6 +676,12 @@ struct DailyReviewScreen: View {
         .navigationTitle("Daily review")
         .managerToolbar()
         .task(id: serviceDay) { await load() }
+    }
+
+    private func windowText(_ window: DailyReview.Window) -> String {
+        let start = Format.clockTime(window.cutoff)
+        let zone = window.timezone.replacingOccurrences(of: "_", with: " ")
+        return String(localized: "A service day runs from \(start) until \(start) the next day, \(zone) time.")
     }
 
     private func shift(_ day: String, by days: Int) {
@@ -641,16 +787,29 @@ struct LocationSettingsScreen: View {
     @State private var name = ""
     @State private var timezone = ""
     @State private var cutoff = Date()
-    @State private var saved = false
+    /// What the server holds, as last loaded or saved. "Saved" is shown only while the form matches it.
+    @State private var stored: Draft?
+    @State private var savedOnce = false
+
+    struct Draft: Equatable {
+        var name: String
+        var timezone: String
+        var cutoff: String
+    }
+
+    private var draft: Draft { Draft(name: name.trimmingCharacters(in: .whitespaces), timezone: timezone, cutoff: cutoffText) }
+    private var changed: Bool { stored != nil && draft != stored }
 
     var body: some View {
         Form {
             Section("Location") {
                 TextField("Name", text: $name).accessibilityIdentifier("location-name")
-                Picker("Time zone", selection: $timezone) {
-                    ForEach(TimeZone.knownTimeZoneIdentifiers, id: \.self) { Text($0.replacingOccurrences(of: "_", with: " ")).tag($0) }
+                NavigationLink {
+                    TimeZonePicker(selection: $timezone)
+                } label: {
+                    LabeledContent("Time zone", value: timezone.replacingOccurrences(of: "_", with: " "))
                 }
-                .pickerStyle(.navigationLink)
+                .accessibilityIdentifier("location-timezone")
             }
             Section {
                 DatePicker("Service day starts at", selection: $cutoff, displayedComponents: .hourAndMinute)
@@ -659,20 +818,30 @@ struct LocationSettingsScreen: View {
                 Text("Orders placed after midnight but before this time count toward the previous day.")
             }
             Section {
-                ActionButton(title: String(localized: "Save"), pending: runner.isPending("save"), disabled: name.trimmingCharacters(in: .whitespaces).isEmpty) {
+                ActionButton(title: String(localized: "Save"), pending: runner.isPending("save"), disabled: draft.name.isEmpty || !changed) {
+                    let sending = draft
                     Task {
-                        saved = await runner.run("save", success: String(localized: "Settings saved")) {
+                        let ok = await runner.run("save", success: String(localized: "Settings saved")) {
                             try await model.command("config.updateLocation", [
-                                "name": .string(name.trimmingCharacters(in: .whitespaces)), "timezone": .string(timezone), "serviceDayCutoff": .string(cutoffText),
+                                "name": .string(sending.name), "timezone": .string(sending.timezone), "serviceDayCutoff": .string(sending.cutoff),
                             ])
                         }
-                        if saved { await model.reloadSession() }
+                        if ok {
+                            stored = sending
+                            savedOnce = true
+                            await model.reloadSession()
+                        }
                     }
                 }
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
                 .accessibilityIdentifier("save-settings")
-                if saved { Label("Saved", systemImage: "checkmark.circle.fill").foregroundStyle(Color.statusGood) }
+                // Gone again as soon as anything is edited, so it never claims unsaved changes are saved.
+                if savedOnce, !changed {
+                    Label("Saved", systemImage: "checkmark.circle.fill").foregroundStyle(Color.statusGood).accessibilityIdentifier("settings-saved")
+                } else if changed {
+                    Label("Changes not saved yet", systemImage: "pencil.circle").foregroundStyle(.secondary).accessibilityIdentifier("settings-unsaved")
+                }
             }
             Section("About this build") {
                 ValueRow(label: String(localized: "Environment"), value: model.environmentLabel ?? "—")
@@ -683,10 +852,18 @@ struct LocationSettingsScreen: View {
         .navigationTitle("Location settings")
         .managerToolbar()
         .onAppear {
+            // Coming back from the time zone list must not throw away what was typed.
+            guard stored == nil else { return }
             name = workspace.location.name
             timezone = workspace.location.timezone
             let parts = workspace.location.serviceDayCutoff.split(separator: ":").compactMap { Int($0) }
-            if parts.count >= 2 { cutoff = Date(timeIntervalSince1970: TimeInterval(parts[0] * 3600 + parts[1] * 60)) }
+            var seconds = Int(cutoff.timeIntervalSince1970) % 86400
+            if parts.count >= 2 {
+                seconds = parts[0] * 3600 + parts[1] * 60
+                cutoff = Date(timeIntervalSince1970: TimeInterval(seconds))
+            }
+            stored = Draft(name: workspace.location.name.trimmingCharacters(in: .whitespaces), timezone: workspace.location.timezone,
+                           cutoff: String(format: "%02d:%02d", seconds / 3600, (seconds % 3600) / 60))
         }
         .actionFeedback(runner)
     }
@@ -694,6 +871,46 @@ struct LocationSettingsScreen: View {
     private var cutoffText: String {
         let seconds = Int(cutoff.timeIntervalSince1970) % 86400
         return String(format: "%02d:%02d", seconds / 3600, (seconds % 3600) / 60)
+    }
+}
+
+/// Several hundred time zones are only usable with a search field.
+struct TimeZonePicker: View {
+    @Binding var selection: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var search = ""
+
+    private var matches: [String] {
+        let all = TimeZone.knownTimeZoneIdentifiers
+        let words = search.trimmingCharacters(in: .whitespaces)
+        guard !words.isEmpty else { return all }
+        return all.filter { $0.replacingOccurrences(of: "_", with: " ").localizedCaseInsensitiveContains(words) }
+    }
+
+    var body: some View {
+        List {
+            if matches.isEmpty {
+                ContentUnavailableView.search(text: search)
+            }
+            ForEach(matches, id: \.self) { identifier in
+                Button {
+                    selection = identifier
+                    dismiss()
+                } label: {
+                    HStack {
+                        Text(identifier.replacingOccurrences(of: "_", with: " ")).foregroundStyle(.primary)
+                        Spacer()
+                        if identifier == selection {
+                            Image(systemName: "checkmark").accessibilityLabel(Text("Selected"))
+                        }
+                    }
+                    .frame(minHeight: 32)
+                }
+            }
+        }
+        .navigationTitle("Time zone")
+        .navigationBarTitleDisplayMode(.inline)
+        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("City or region"))
     }
 }
 
@@ -718,13 +935,14 @@ struct RecoveryScreen: View {
                         Text("Anything done after the backup was taken may be missing. Confirm each order and stock balance below, then resume.")
                             .font(.subheadline)
                         ValueRow(label: String(localized: "Restored"), value: Format.dateTime(recovery.openedAt, timeZone: workspace.timeZone))
-                        ValueRow(label: String(localized: "Authority"), value: String(localized: "Epoch \(recovery.oldEpoch) → \(recovery.newEpoch)"))
+                    } footer: {
+                        Text("Devices that were signed in before the restore sign in again before they can change anything.")
                     }
                     Section("Orders to confirm") {
                         if status.orders.isEmpty { Label("All confirmed", systemImage: "checkmark.circle").foregroundStyle(.secondary) }
                         ForEach(status.orders) { order in
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("#\(order.displayReference) · \(Format.humanize(order.kitchenState))").font(.headline)
+                                Text("#\(order.displayReference) · \(OrderDetailScreen.kitchenWords(order.kitchenState))").font(.headline)
                                 Button("Confirm this is the real state") {
                                     Task { await decide(recovery.id, "order", order.id, "confirm_state", nil) }
                                 }
@@ -782,7 +1000,7 @@ struct RecoveryScreen: View {
                     Section("Decisions recorded") {
                         ForEach(Array(decisions.enumerated()), id: \.offset) { _, decision in
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("\(Format.humanize(decision.subjectType)) · \(Format.humanize(decision.decision))")
+                                Text(Self.decisionWords(decision.subjectType, decision.decision))
                                 Text("\(decision.actor ?? "—") · \(Format.dateTime(decision.at, timeZone: workspace.timeZone)) · \(decision.note)")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
@@ -798,13 +1016,33 @@ struct RecoveryScreen: View {
         .alert("Counted amount", isPresented: Binding(get: { counting != nil }, set: { if !$0 { counting = nil } }), presenting: counting) { balance in
             TextField("Amount in \(Quantity.unitLabel(balance.baseUnit))", text: $counted).keyboardType(.decimalPad)
             Button("Save") {
-                guard let value = Quantity.parseInput(counted), let caseId = loader.value?.recoveryCase?.id else { return }
+                guard let caseId = loader.value?.recoveryCase?.id else { return }
+                guard let value = Quantity.parseInput(counted) else {
+                    // An amount that cannot be read is said so, not dropped without a word.
+                    runner.failure = ActionRunner.Failure(
+                        title: String(localized: "Count not saved"),
+                        message: String(localized: "“\(counted)” isn’t an amount. Enter a number, such as 4.5, for \(balance.name)."),
+                        reasons: []
+                    )
+                    return
+                }
                 Task { await decide(caseId, "stock", balance.ingredientId, "set_counted", value) }
             }
             Button("Cancel", role: .cancel) {}
+        } message: { balance in
+            Text("What is actually on the shelf for \(balance.name).")
         }
         .task(id: live.changeCount) { await load() }
         .actionFeedback(runner)
+    }
+
+    static func decisionWords(_ subject: String, _ decision: String) -> String {
+        switch decision {
+        case "confirm_state": return String(localized: "Order confirmed as shown")
+        case "accept_balance": return String(localized: "Restored stock balance accepted")
+        case "set_counted": return String(localized: "Stock set to a new count")
+        default: return "\(Format.humanize(subject)) · \(Format.humanize(decision))"
+        }
     }
 
     private func decide(_ caseId: String, _ type: String, _ id: String, _ decision: String, _ counted: String?) async {

@@ -5,6 +5,7 @@ struct RecipesScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
     @StateObject private var loader = Loader<RecipeList>()
+    @StateObject private var feedback = ActionRunner()
     let workspace: Workspace
     @State private var creating = false
 
@@ -52,9 +53,13 @@ struct RecipesScreen: View {
             }
         }
         .sheet(isPresented: $creating) {
-            RecipeEditorSheet(existing: nil) { Task { await load() } }
+            RecipeEditorSheet(existing: nil) {
+                feedback.confirm(String(localized: "Recipe published"))
+                Task { await load() }
+            }
         }
         .task(id: live.changeCount) { await load() }
+        .actionFeedback(feedback)
     }
 
     private func load() async {
@@ -66,6 +71,7 @@ struct RecipeDetailScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
     @StateObject private var loader = Loader<RecipeList>()
+    @StateObject private var feedback = ActionRunner()
     @State private var versions: RecipeVersions?
     let workspace: Workspace
     let recipeId: String
@@ -129,7 +135,10 @@ struct RecipeDetailScreen: View {
                     }
                 }
                 .sheet(isPresented: $editing) {
-                    RecipeEditorSheet(existing: recipe) { Task { await load() } }
+                    RecipeEditorSheet(existing: recipe) {
+                        feedback.confirm(String(localized: "New version published. Open tickets keep the version they were released with."))
+                        Task { await load() }
+                    }
                 }
                 .navigationTitle(recipe.name)
             } else {
@@ -137,6 +146,8 @@ struct RecipeDetailScreen: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
+        .managerToolbar()
+        .actionFeedback(feedback)
         .task(id: live.changeCount) { await load() }
     }
 
@@ -362,7 +373,7 @@ struct RecipeEditorSheet: View {
             }
         }
         payload["modifierRules"] = .array(ruleValues)
-        let ok = await runner.run("publish", success: String(localized: "Recipe published")) {
+        let ok = await runner.run("publish") {
             try await model.command("config.publishRecipe", .object(payload))
         }
         if ok { done() }
@@ -378,6 +389,7 @@ struct MenuRoutingScreen: View {
     @EnvironmentObject private var live: LiveStore
     @StateObject private var loader = Loader<MenuCatalog>()
     let workspace: Workspace
+    @StateObject private var feedback = ActionRunner()
     @State private var editing: MenuCatalog.Item?
 
     var body: some View {
@@ -400,7 +412,8 @@ struct MenuRoutingScreen: View {
                                         Text(item.variationName.map { "\(item.name) (\($0))" } ?? item.name).font(.headline).foregroundStyle(.primary)
                                         Spacer()
                                         if item.ready {
-                                            StatusBadge(text: String(localized: "Ready"), tone: .good)
+                                            // "Ready" means food at the pass everywhere else in Relay.
+                                            StatusBadge(text: String(localized: "Set up"), tone: .good)
                                         } else {
                                             StatusBadge(text: String(localized: "Not set up"), tone: .warning)
                                         }
@@ -428,12 +441,16 @@ struct MenuRoutingScreen: View {
             }
             .refreshable { await load() }
             .sheet(item: $editing) { item in
-                MenuItemSheet(item: item, stations: menu.stations) { Task { await load() } }
+                MenuItemSheet(item: item, stations: menu.stations) {
+                    feedback.confirm(String(localized: "\(item.name) saved"))
+                    Task { await load() }
+                }
             }
         }
         .navigationTitle("Menu and routing")
         .managerToolbar()
         .task(id: live.changeCount) { await load() }
+        .actionFeedback(feedback)
     }
 
     private func stationText(_ item: MenuCatalog.Item, _ menu: MenuCatalog) -> String {
@@ -525,6 +542,7 @@ struct StationsScreen: View {
     @State private var adding = false
     @State private var newLabel = ""
     @State private var renaming: StationRef?
+    @State private var removing: StationRef?
 
     var body: some View {
         LoadedContent(loader: loader, retry: load) { menu in
@@ -538,21 +556,32 @@ struct StationsScreen: View {
                 } else {
                     Section {
                         ForEach(menu.stations) { station in
-                            Text(station.label)
-                                .frame(minHeight: 32)
-                                .swipeActions {
-                                    if workspace.can("config.manage") {
-                                        Button("Remove", role: .destructive) { Task { await archive(station) } }
-                                        Button("Rename") {
-                                            newLabel = station.label
-                                            renaming = station
-                                        }
+                            HStack {
+                                Text(station.label).frame(minHeight: 32)
+                                Spacer(minLength: 8)
+                                if workspace.can("config.manage") {
+                                    Menu {
+                                        Button { rename(station) } label: { Label("Rename", systemImage: "pencil") }
+                                        Button(role: .destructive) { removing = station } label: { Label("Remove", systemImage: "trash") }
+                                    } label: {
+                                        Image(systemName: "ellipsis.circle").font(.title3).frame(width: 44, height: 44).contentShape(Rectangle())
                                     }
+                                    .accessibilityLabel(Text("Options for \(station.label)"))
+                                    .accessibilityIdentifier("station-options-\(station.label)")
                                 }
-                                .accessibilityIdentifier("station-\(station.label)")
+                            }
+                            // A swipe asks first: removing a station changes where tickets go.
+                            .swipeActions(allowsFullSwipe: false) {
+                                if workspace.can("config.manage") {
+                                    Button("Remove") { removing = station }.tint(Color.statusCritical)
+                                    Button("Rename") { rename(station) }
+                                }
+                            }
+                            .accessibilityElement(children: .contain)
+                            .accessibilityIdentifier("station-\(station.label)")
                         }
                     } footer: {
-                        Text("Swipe a station to rename or remove it. A station with open tickets or routed items can’t be removed.")
+                        Text("A station with open tickets or routed items can’t be removed.")
                     }
                 }
             }
@@ -577,21 +606,38 @@ struct StationsScreen: View {
             TextField("Name, e.g. Grill", text: $newLabel).accessibilityIdentifier("station-name")
             Button("Add") {
                 let label = newLabel.trimmingCharacters(in: .whitespaces)
-                guard !label.isEmpty else { return }
+                guard !label.isEmpty else {
+                    nameMissing(String(localized: "Station not added"))
+                    return
+                }
                 Task {
-                    await runner.run("add-station") { try await model.command("config.createStation", ["label": .string(label)]) }
+                    await runner.run("add-station", success: String(localized: "\(label) added")) {
+                        try await model.command("config.createStation", ["label": .string(label)])
+                    }
                     await load()
                 }
             }
             Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The name staff see on tickets and on the station’s screen.")
+        }
+        .confirmationDialog("Remove this station?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+                            titleVisibility: .visible, presenting: removing) { station in
+            Button("Remove \(station.label)", role: .destructive) { Task { await archive(station) } }
+            Button("Keep it", role: .cancel) {}
+        } message: { _ in
+            Text("Its screen stops receiving tickets. A station with open tickets or routed items can’t be removed.")
         }
         .alert("Rename station", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { station in
             TextField("Name", text: $newLabel)
             Button("Save") {
                 let label = newLabel.trimmingCharacters(in: .whitespaces)
-                guard !label.isEmpty else { return }
+                guard !label.isEmpty else {
+                    nameMissing(String(localized: "Station not renamed"))
+                    return
+                }
                 Task {
-                    await runner.run("rename-station") {
+                    await runner.run("rename-station", success: String(localized: "Renamed to \(label)")) {
                         try await model.command("config.updateStation", ["stationId": .string(station.id), "label": .string(label)])
                     }
                     await load()
@@ -603,8 +649,18 @@ struct StationsScreen: View {
         .actionFeedback(runner)
     }
 
+    private func rename(_ station: StationRef) {
+        newLabel = station.label
+        renaming = station
+    }
+
+    /// An empty name is refused out loud rather than closing the prompt as if it had worked.
+    private func nameMissing(_ title: String) {
+        runner.failure = ActionRunner.Failure(title: title, message: String(localized: "Type a name for the station, such as Grill."), reasons: [])
+    }
+
     private func archive(_ station: StationRef) async {
-        await runner.run("archive-station") {
+        await runner.run("archive-station", success: String(localized: "\(station.label) removed")) {
             try await model.command("config.updateStation", ["stationId": .string(station.id), "active": false])
         }
         await load()

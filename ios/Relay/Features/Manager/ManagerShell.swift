@@ -111,28 +111,31 @@ struct MoreScreen: View {
                     .accessibilityIdentifier("more-setup")
                 }
             }
-            Section("Menu and kitchen") {
-                if workspace.canAny(["recipes.manage", "config.manage", "inventory.view"]) {
-                    NavigationLink {
-                        RecipesScreen(workspace: workspace)
-                    } label: {
-                        Label("Recipes", systemImage: "book")
+            // A section is shown only when this person can open something in it.
+            if workspace.canAny(["recipes.manage", "config.manage", "inventory.view", "pos.manage"]) {
+                Section("Menu and kitchen") {
+                    if workspace.canAny(["recipes.manage", "config.manage", "inventory.view"]) {
+                        NavigationLink {
+                            RecipesScreen(workspace: workspace)
+                        } label: {
+                            Label("Recipes", systemImage: "book")
+                        }
+                        .accessibilityIdentifier("more-recipes")
                     }
-                    .accessibilityIdentifier("more-recipes")
-                }
-                if workspace.canAny(["recipes.manage", "config.manage", "pos.manage"]) {
-                    NavigationLink {
-                        MenuRoutingScreen(workspace: workspace)
-                    } label: {
-                        Label("Menu and routing", systemImage: "arrow.triangle.branch")
+                    if workspace.canAny(["recipes.manage", "config.manage", "pos.manage"]) {
+                        NavigationLink {
+                            MenuRoutingScreen(workspace: workspace)
+                        } label: {
+                            Label("Menu and routing", systemImage: "arrow.triangle.branch")
+                        }
+                        .accessibilityIdentifier("more-menu")
+                        NavigationLink {
+                            StationsScreen(workspace: workspace)
+                        } label: {
+                            Label("Stations", systemImage: "square.grid.2x2")
+                        }
+                        .accessibilityIdentifier("more-stations")
                     }
-                    .accessibilityIdentifier("more-menu")
-                    NavigationLink {
-                        StationsScreen(workspace: workspace)
-                    } label: {
-                        Label("Stations", systemImage: "square.grid.2x2")
-                    }
-                    .accessibilityIdentifier("more-stations")
                 }
             }
             Section("People and devices") {
@@ -158,62 +161,66 @@ struct MoreScreen: View {
                     Label("My PIN", systemImage: "number")
                 }
             }
-            Section("Review") {
-                if workspace.can("orders.view") {
-                    NavigationLink {
-                        DailyReviewScreen(workspace: workspace)
-                    } label: {
-                        Label("Daily review", systemImage: "calendar")
+            if workspace.canAny(["orders.view", "exceptions.manage", "expedite.view", "diagnostics.view", "audit.view", "export.run"]) {
+                Section("Review") {
+                    if workspace.can("orders.view") {
+                        NavigationLink {
+                            DailyReviewScreen(workspace: workspace)
+                        } label: {
+                            Label("Daily review", systemImage: "calendar")
+                        }
+                        .accessibilityIdentifier("more-daily")
                     }
-                    .accessibilityIdentifier("more-daily")
-                }
-                if workspace.canAny(["exceptions.manage", "expedite.view", "diagnostics.view"]) {
-                    NavigationLink {
-                        ExceptionsScreen(workspace: workspace)
-                    } label: {
-                        Label("Exceptions", systemImage: "exclamationmark.bubble")
+                    if workspace.canAny(["exceptions.manage", "expedite.view", "diagnostics.view"]) {
+                        NavigationLink {
+                            ExceptionsScreen(workspace: workspace)
+                        } label: {
+                            Label("Exceptions", systemImage: "exclamationmark.bubble")
+                        }
+                        .accessibilityIdentifier("more-exceptions")
                     }
-                    .accessibilityIdentifier("more-exceptions")
-                }
-                if workspace.can("audit.view") {
-                    NavigationLink {
-                        AuditScreen(workspace: workspace)
-                    } label: {
-                        Label("Audit log", systemImage: "doc.text.magnifyingglass")
+                    if workspace.can("audit.view") {
+                        NavigationLink {
+                            AuditScreen(workspace: workspace)
+                        } label: {
+                            Label("Audit log", systemImage: "doc.text.magnifyingglass")
+                        }
+                        .accessibilityIdentifier("more-audit")
                     }
-                    .accessibilityIdentifier("more-audit")
-                }
-                if workspace.can("export.run") {
-                    NavigationLink {
-                        ExportScreen(workspace: workspace)
-                    } label: {
-                        Label("Export", systemImage: "square.and.arrow.up")
+                    if workspace.can("export.run") {
+                        NavigationLink {
+                            ExportScreen(workspace: workspace)
+                        } label: {
+                            Label("Export", systemImage: "square.and.arrow.up")
+                        }
+                        .accessibilityIdentifier("more-export")
                     }
-                    .accessibilityIdentifier("more-export")
                 }
             }
-            Section("System") {
-                if workspace.canAny(["pos.manage", "diagnostics.view"]) {
-                    NavigationLink {
-                        IntegrationScreen(workspace: workspace)
-                    } label: {
-                        Label("POS connection", systemImage: "point.3.connected.trianglepath.dotted")
+            if workspace.canAny(["pos.manage", "diagnostics.view", "config.manage", "business.manage", "exceptions.manage"]) {
+                Section("System") {
+                    if workspace.canAny(["pos.manage", "diagnostics.view"]) {
+                        NavigationLink {
+                            IntegrationScreen(workspace: workspace)
+                        } label: {
+                            Label("POS connection", systemImage: "point.3.connected.trianglepath.dotted")
+                        }
+                        .accessibilityIdentifier("more-integration")
                     }
-                    .accessibilityIdentifier("more-integration")
-                }
-                if workspace.canAny(["config.manage", "business.manage"]) {
-                    NavigationLink {
-                        LocationSettingsScreen(workspace: workspace)
-                    } label: {
-                        Label("Location settings", systemImage: "gearshape")
+                    if workspace.canAny(["config.manage", "business.manage"]) {
+                        NavigationLink {
+                            LocationSettingsScreen(workspace: workspace)
+                        } label: {
+                            Label("Location settings", systemImage: "gearshape")
+                        }
+                        .accessibilityIdentifier("more-settings")
                     }
-                    .accessibilityIdentifier("more-settings")
-                }
-                if workspace.canAny(["exceptions.manage", "business.manage", "diagnostics.view"]) {
-                    NavigationLink {
-                        RecoveryScreen(workspace: workspace)
-                    } label: {
-                        Label("Recovery", systemImage: "cross.case")
+                    if workspace.canAny(["exceptions.manage", "business.manage", "diagnostics.view"]) {
+                        NavigationLink {
+                            RecoveryScreen(workspace: workspace)
+                        } label: {
+                            Label("Recovery", systemImage: "cross.case")
+                        }
                     }
                 }
             }
@@ -227,7 +234,7 @@ struct MoreScreen: View {
                     }
                     .accessibilityIdentifier("more-simpos")
                 } header: {
-                    Text("Development")
+                    Text("Testing tools")
                 } footer: {
                     Text("Sends synthetic tickets through the same intake path a real POS would use. Not part of release builds.")
                 }
@@ -288,6 +295,7 @@ struct LocationPicker: View {
             }
         }
         .navigationTitle("Switch location")
+        .managerToolbar()
     }
 }
 
@@ -296,9 +304,11 @@ struct ChangePinScreen: View {
     @EnvironmentObject private var model: AppModel
     @StateObject private var runner = ActionRunner()
     @State private var pin = ""
+    @State private var again = ""
     @State private var saved = false
 
-    private var valid: Bool { pin.count >= 4 && pin.count <= 8 && pin.allSatisfy(\.isNumber) }
+    private var wellFormed: Bool { pin.count >= 4 && pin.count <= 8 && pin.allSatisfy(\.isNumber) }
+    private var valid: Bool { wellFormed && pin == again }
 
     var body: some View {
         Form {
@@ -306,26 +316,41 @@ struct ChangePinScreen: View {
                 SecureField("New PIN (4 to 8 digits)", text: $pin)
                     .keyboardType(.numberPad)
                     .accessibilityIdentifier("pin-field")
+                // Typed twice: a PIN is hidden as it is entered, and a slip would lock its owner out.
+                SecureField("New PIN again", text: $again)
+                    .keyboardType(.numberPad)
+                    .accessibilityIdentifier("pin-again")
             } footer: {
-                Text("Your PIN unlocks shared kitchen devices as you. Don’t share it.")
+                if wellFormed, !again.isEmpty, pin != again {
+                    Text("The two PINs don’t match.").foregroundStyle(Color.statusCritical)
+                } else {
+                    Text("Your PIN unlocks shared kitchen devices as you. Don’t share it.")
+                }
             }
             Section {
                 ActionButton(title: String(localized: "Save PIN"), pending: runner.isPending("pin"), disabled: !valid) {
                     Task {
-                        saved = await runner.run("pin", success: String(localized: "PIN saved")) {
+                        let ok = await runner.run("pin", success: String(localized: "PIN saved")) {
                             try await model.command("access.setPin", ["pin": .string(pin)])
                         }
-                        if saved { pin = "" }
+                        if ok {
+                            pin = ""
+                            again = ""
+                            saved = true
+                        }
                     }
                 }
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
                 if saved {
-                    Label("PIN saved", systemImage: "checkmark.circle.fill").foregroundStyle(Color.statusGood)
+                    Label("PIN saved", systemImage: "checkmark.circle.fill").foregroundStyle(Color.statusGood).accessibilityIdentifier("pin-saved")
                 }
             }
         }
+        // Typing again means a new, unsaved PIN: the earlier confirmation no longer describes the form.
+        .onChange(of: pin) { _, now in if !now.isEmpty { saved = false } }
         .navigationTitle("My PIN")
+        .managerToolbar()
         .actionFeedback(runner)
     }
 }

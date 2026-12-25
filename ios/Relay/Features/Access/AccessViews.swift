@@ -266,6 +266,19 @@ struct DeviceUnlockView: View {
                                 .keyboardType(.numberPad)
                                 .focused($pinFocused)
                                 .font(.title2.monospaced())
+                                .submitLabel(.go)
+                                .onSubmit { if pin.count >= 4 { Task { await unlock(selected) } } }
+                                .toolbar {
+                                    // The number pad has no return key, so the keyboard gets its own
+                                    // Unlock button: no reaching past the keyboard with wet hands.
+                                    ToolbarItemGroup(placement: .keyboard) {
+                                        Spacer()
+                                        Button("Unlock") { Task { await unlock(selected) } }
+                                            .fontWeight(.semibold)
+                                            .disabled(pin.count < 4 || runner.busy)
+                                            .accessibilityIdentifier("unlock-keyboard")
+                                    }
+                                }
                                 .accessibilityIdentifier("unlock-pin")
                             ActionButton(title: String(localized: "Unlock"), symbol: "lock.open.fill", pending: runner.isPending("unlock"), disabled: pin.count < 4) {
                                 Task { await unlock(selected) }

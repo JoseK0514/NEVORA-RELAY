@@ -11,6 +11,7 @@ struct KitchenShell: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     let workspace: Workspace
     let mode: BoardMode
+    @State private var confirmSignOut = false
 
     var body: some View {
         NavigationStack {
@@ -27,12 +28,18 @@ struct KitchenShell: View {
                             }
                             .accessibilityIdentifier("lock-device")
                         } else {
-                            Button("Sign out") { Task { await model.signOut() } }
+                            Button("Sign out") { confirmSignOut = true }
                         }
                     }
                     ToolbarItem(placement: .topBarTrailing) {
                         if let label = model.environmentLabel { EnvironmentBadge(label: label, compact: sizeClass == .compact) }
                     }
+                }
+                .confirmationDialog("Sign out of the kitchen board?", isPresented: $confirmSignOut, titleVisibility: .visible) {
+                    Button("Sign out", role: .destructive) { Task { await model.signOut() } }
+                    Button("Stay signed in", role: .cancel) {}
+                } message: {
+                    Text("Tickets stop showing on this device until someone signs in again.")
                 }
         }
     }
@@ -57,6 +64,10 @@ struct BoardScreen: View {
     let workspace: Workspace
     let mode: BoardMode
     @State private var sheet: BoardSheet?
+    /// Handed-off tickets stay available for replacements but out of the way of live work.
+    @State private var showsHandedOff = false
+    @State private var knownTickets: Set<String>?
+    @State private var newTicketCue = 0
 
     enum BoardSheet: Identifiable {
         case decision(BoardOrder, BoardOrder.Change, String)
@@ -86,6 +97,9 @@ struct BoardScreen: View {
         }
         .background(Color(.systemGroupedBackground))
         .safeAreaInset(edge: .top, spacing: 0) { statusBar }
+        .onChange(of: openTickets, initial: true) { _, now in noteTickets(now) }
+        .onChange(of: live.board == nil) { _, _ in noteTickets(openTickets) }
+        .sensoryFeedback(.impact(weight: .heavy), trigger: newTicketCue)
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case let .decision(order, change, decision):
@@ -99,14 +113,22 @@ struct BoardScreen: View {
         .actionFeedback(runner)
     }
 
+    /// While the link is down the tickets on screen are old, and the banner says how old.
+    private var connectionText: String {
+        if live.board == nil { return String(localized: "Connecting to the kitchen…") }
+        if let at = live.lastSyncedAt {
+            let time = Format.time(at, timeZone: workspace.timeZone)
+            return String(localized: "Reconnecting. These tickets were last updated at \(time).")
+        }
+        return String(localized: "Reconnecting. Showing the last known tickets; they may be out of date.")
+    }
+
     /// Shown only while there is something to say; an empty bar would still draw its background.
     @ViewBuilder private var statusBar: some View {
         if live.connection != .live || live.authorityNotice != nil {
             VStack(spacing: 6) {
                 if live.connection != .live {
-                    Banner(text: live.board == nil
-                        ? String(localized: "Connecting to the kitchen…")
-                        : String(localized: "Reconnecting. Showing the last known tickets; they may be out of date."), tone: .warning)
+                    Banner(text: connectionText, tone: .warning)
                         .accessibilityIdentifier("connection-banner")
                 }
                 if let notice = live.authorityNotice {
@@ -122,7 +144,8 @@ struct BoardScreen: View {
 
     @ViewBuilder private func content(_ board: Board) -> some View {
         let orders = visibleOrders(board)
-        if orders.isEmpty {
+        let done = mode == .expediter ? board.orders.filter { $0.readiness == "handed_off" } : []
+        if orders.isEmpty, done.isEmpty {
             ContentUnavailableView {
                 Label(mode == .station ? "No tickets for this station" : "Nothing at the pass", systemImage: "checkmark.circle")
             } description: {
@@ -131,18 +154,29 @@ struct BoardScreen: View {
             .accessibilityIdentifier("board-empty")
         } else {
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 330, maximum: 560), spacing: 14, alignment: .top)], spacing: 14) {
-                    ForEach(orders) { order in
-                        switch mode {
-                        case .station:
-                            StationTicket(order: order, runner: runner) { _, task, type in
-                                Task { await send(type, order: order, task: task) }
-                            }
-                        case .expediter:
-                            ExpediterTicket(order: order, workspace: workspace, runner: runner,
-                                            handoff: { Task { await handoff(order) } },
-                                            present: { sheet = $0 })
+                VStack(alignment: .leading, spacing: 14) {
+                    if mode == .expediter {
+                        if orders.isEmpty {
+                            Label("Nothing waiting at the pass", systemImage: "checkmark.circle")
+                                .foregroundStyle(.secondary)
+                                .accessibilityIdentifier("board-clear")
+                        } else {
+                            PassSummary(orders: orders)
                         }
+                    }
+                    grid(orders)
+                    if !done.isEmpty {
+                        Button {
+                            showsHandedOff.toggle()
+                        } label: {
+                            Label(showsHandedOff ? String(localized: "Hide handed off (\(done.count))") : String(localized: "Show handed off (\(done.count))"),
+                                  systemImage: showsHandedOff ? "chevron.up" : "chevron.down")
+                                .frame(minHeight: 30)
+                        }
+                        .buttonStyle(.bordered)
+                        .accessibilityHint(Text("Handed-off tickets stay here for replacements"))
+                        .accessibilityIdentifier("handed-off-toggle")
+                        if showsHandedOff { grid(done) }
                     }
                 }
                 .padding()
@@ -151,12 +185,52 @@ struct BoardScreen: View {
         }
     }
 
+    private func grid(_ orders: [BoardOrder]) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 330, maximum: 560), spacing: 14, alignment: .top)], spacing: 14) {
+            ForEach(orders) { order in
+                switch mode {
+                case .station:
+                    StationTicket(order: order, timeZone: workspace.timeZone, runner: runner) { _, task, type in
+                        Task { await send(type, order: order, task: task) }
+                    }
+                case .expediter:
+                    ExpediterTicket(order: order, workspace: workspace, runner: runner,
+                                    handoff: { Task { await handoff(order) } },
+                                    present: { sheet = $0 })
+                }
+            }
+        }
+    }
+
+    /// References of the tickets with open work on this board.
+    private var openTickets: [String] {
+        guard let board = live.board else { return [] }
+        return visibleOrders(board).map(\.displayReference)
+    }
+
+    /// A ticket that was not on the board a moment ago is announced and felt, so it is noticed
+    /// without watching the screen. The tickets already there when the board first loads are not.
+    private func noteTickets(_ now: [String]) {
+        guard live.board != nil else { return }
+        guard let known = knownTickets else {
+            knownTickets = Set(now)
+            return
+        }
+        let added = now.filter { !known.contains($0) }
+        knownTickets = Set(now)
+        guard !added.isEmpty else { return }
+        newTicketCue += 1
+        let words = added.count == 1 ? String(localized: "New ticket \(added[0])") : String(localized: "\(added.count) new tickets")
+        AccessibilityNotification.Announcement(words).post()
+    }
+
+    /// Live work only; handed-off tickets are listed separately at the pass.
     private func visibleOrders(_ board: Board) -> [BoardOrder] {
         switch mode {
         case .expediter:
-            // Oldest open ticket first, as the server sends them; finished tickets move to the end
-            // so the pass never has to scroll past history to reach live work.
-            return board.orders.filter { $0.readiness != "handed_off" } + board.orders.filter { $0.readiness == "handed_off" }
+            // Food that is ready leaves first; everything else stays oldest first, as the server sends it.
+            let open = board.orders.filter { $0.readiness != "handed_off" }
+            return open.filter { $0.readiness == "ready" } + open.filter { $0.readiness != "ready" }
         case .station:
             // A station sees only tickets with work it can do now. Held items reach it when the POS
             // releases them; until then they are the pass's to watch, not the cook's.
@@ -239,7 +313,7 @@ struct TicketHeader: View {
             }
             Spacer()
             if let start = order.firstReleasedAt, order.readiness != "handed_off" {
-                ElapsedLabel(since: start)
+                ElapsedLabel(since: start, escalates: true)
             }
         }
         .accessibilityElement(children: .combine)
@@ -258,6 +332,8 @@ struct PortionSummary: View {
     let countOnLine: Int
     /// More than one when identical portions nobody has started are shown as one row.
     var together = 1
+    /// At the pass a changed item is the reader's own decision; at a station it is someone else's.
+    var atPass = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -274,10 +350,8 @@ struct PortionSummary: View {
                 StatusBadge(text: portion.remakeReason.map { String(localized: "Remake · \($0)") } ?? String(localized: "Remake"), tone: .warning, symbol: "arrow.counterclockwise")
             }
             if portion.hasOpenChange {
-                StatusBadge(text: String(localized: "Changed · waiting for the pass"), tone: .warning, symbol: "pencil.circle.fill")
-            }
-            if portion.coverage != "complete" {
-                StatusBadge(text: String(localized: "Stock not tracked for this item"), tone: .neutral, symbol: "questionmark.circle")
+                StatusBadge(text: atPass ? String(localized: "Changed · needs a decision") : String(localized: "Changed · waiting for the pass"),
+                            tone: .warning, symbol: "pencil.circle.fill")
             }
         }
     }
@@ -302,12 +376,13 @@ func portionsOnLine(_ order: BoardOrder, _ portion: Portion) -> Int {
 
 struct HeldLines: View {
     let order: BoardOrder
+    let timeZone: TimeZone
 
     var body: some View {
         ForEach(order.heldLines) { line in
             Label {
                 if let time = line.scheduledFor, line.hold == "scheduled" {
-                    Text("Scheduled for \(Format.time(time)) · \(Quantity.display(line.heldQuantity)) \(line.name)")
+                    Text("Scheduled for \(Format.time(time, timeZone: timeZone)) · \(Quantity.display(line.heldQuantity)) \(line.name)")
                 } else {
                     Text("Held · \(Quantity.display(line.heldQuantity)) \(line.name)")
                 }
@@ -324,11 +399,48 @@ struct HeldLines: View {
 
 struct StationTicket: View {
     let order: BoardOrder
+    let timeZone: TimeZone
     @ObservedObject var runner: ActionRunner
     let act: (Portion, Portion.Task, String) -> Void
 
     private var mine: [(Portion, Portion.Task)] {
         order.portions.flatMap { portion in portion.tasks.filter(\.mine).map { (portion, $0) } }
+    }
+
+    private func work(in state: String) -> [(Portion, Portion.Task)] { mine.filter { $0.1.state == state } }
+
+    /// One tap for a ticket of identical work. Each portion is still sent as its own action, in
+    /// order, exactly as if its own button had been tapped.
+    @ViewBuilder private var bulkActions: some View {
+        let queued = work(in: "queued")
+        let started = work(in: "preparing")
+        if queued.count > 1 {
+            ActionButton(title: String(localized: "Start all \(queued.count)"), symbol: "flame.fill", prominent: false,
+                         disabled: queued.contains { runner.isPending($0.1.id) }) {
+                for (portion, task) in queued { act(portion, task, "kitchen.startTask") }
+            }
+            .accessibilityIdentifier("start-all-\(order.displayReference)")
+        }
+        if started.count > 1 {
+            ActionButton(title: String(localized: "All \(started.count) ready"), symbol: "checkmark", prominent: false,
+                         disabled: started.contains { runner.isPending($0.1.id) }) {
+                for (portion, task) in started { act(portion, task, "kitchen.readyTask") }
+            }
+            .accessibilityIdentifier("ready-all-\(order.displayReference)")
+        }
+    }
+
+    /// What the other stations have done with the same portion, where the server shares it.
+    private func otherStations(_ portion: Portion) -> String? {
+        let others = portion.tasks.filter { !$0.mine }
+        guard !others.isEmpty else { return nil }
+        return others.map { task in
+            switch task.state {
+            case "ready": return String(localized: "\(task.stationLabel) ready")
+            case "preparing": return String(localized: "\(task.stationLabel) started")
+            default: return String(localized: "\(task.stationLabel) not started")
+            }
+        }.joined(separator: " · ")
     }
 
     var body: some View {
@@ -340,15 +452,19 @@ struct StationTicket: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("started-count-\(order.displayReference)")
+                bulkActions
             }
             ForEach(mine, id: \.1.id) { portion, task in
                 Divider()
                 VStack(alignment: .leading, spacing: 10) {
                     PortionSummary(portion: portion, countOnLine: portionsOnLine(order, portion))
+                    if let others = otherStations(portion) {
+                        Text(others).font(.footnote).foregroundStyle(.secondary)
+                    }
                     taskControls(portion, task)
                 }
             }
-            HeldLines(order: order)
+            HeldLines(order: order, timeZone: timeZone)
         }
         .card()
         .accessibilityElement(children: .contain)
@@ -365,7 +481,7 @@ struct StationTicket: View {
             .accessibilityIdentifier("start-\(order.displayReference)-\(portion.portionNo)")
         case "preparing":
             if let by = task.startedBy, let at = task.startedAt {
-                Label("Cooking · started by \(by) at \(Format.time(at))", systemImage: "flame.fill")
+                Label("Started by \(by) at \(Format.time(at, timeZone: timeZone))", systemImage: "flame.fill")
                     .font(.subheadline)
                     .foregroundStyle(Color.statusWarning)
                     .accessibilityIdentifier("cooking-\(order.displayReference)-\(portion.portionNo)")
@@ -396,6 +512,32 @@ struct StationTicket: View {
 
 // MARK: - Expediter
 
+/// What the pass has in front of it, in one line: how many tickets can go, how many need a
+/// decision and how many are still being made.
+struct PassSummary: View {
+    let orders: [BoardOrder]
+
+    var body: some View {
+        let ready = orders.filter { $0.readiness == "ready" }.count
+        let decisions = orders.filter { !$0.changes.isEmpty }.count
+        let held = orders.filter { $0.readiness == "held" }.count
+        let making = orders.count - ready - held
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { badges(ready, decisions, making, held) }
+            VStack(alignment: .leading, spacing: 6) { badges(ready, decisions, making, held) }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("pass-summary")
+    }
+
+    @ViewBuilder private func badges(_ ready: Int, _ decisions: Int, _ making: Int, _ held: Int) -> some View {
+        if ready > 0 { StatusBadge(text: String(localized: "Ready to hand off: \(ready)"), tone: .good) }
+        if decisions > 0 { StatusBadge(text: String(localized: "Needs a decision: \(decisions)"), tone: .warning, symbol: "pencil.circle.fill") }
+        if making > 0 { StatusBadge(text: String(localized: "Being made: \(making)"), tone: .neutral, symbol: "hourglass") }
+        if held > 0 { StatusBadge(text: String(localized: "Held: \(held)"), tone: .neutral, symbol: "pause.circle.fill") }
+    }
+}
+
 struct ExpediterTicket: View {
     let order: BoardOrder
     let workspace: Workspace
@@ -409,7 +551,7 @@ struct ExpediterTicket: View {
             HStack(spacing: 8) {
                 readinessBadge
                 if let run = order.run, run.generation > 1 {
-                    StatusBadge(text: String(localized: "Run \(run.generation) · replacement"), tone: .info, symbol: "arrow.triangle.2.circlepath")
+                    StatusBadge(text: Self.replacementName(run.generation), tone: .info, symbol: "arrow.triangle.2.circlepath")
                 }
             }
             if let reason = order.run?.reason, (order.run?.generation ?? 1) > 1 {
@@ -418,7 +560,8 @@ struct ExpediterTicket: View {
             if !reasons.isEmpty, order.readiness != "handed_off" {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(reasons, id: \.self) { reason in
-                        Label(reason, systemImage: reason.hasPrefix("Waiting") ? "hourglass" : "hand.raised.fill")
+                        // The symbol follows the ticket's state, not the wording of the sentence.
+                        Label(reason, systemImage: order.readiness == "blocked" ? "hand.raised.fill" : "hourglass")
                             .font(.subheadline.weight(.medium))
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -438,7 +581,7 @@ struct ExpediterTicket: View {
                 Divider()
                 portionRow(group.portion, together: group.count)
             }
-            HeldLines(order: order)
+            HeldLines(order: order, timeZone: workspace.timeZone)
             if !order.handoffs.isEmpty {
                 Divider()
                 VStack(alignment: .leading, spacing: 4) {
@@ -470,15 +613,20 @@ struct ExpediterTicket: View {
         }
         return StatusBadge(text: badge.0, tone: badge.1, symbol: badge.2)
             .accessibilityIdentifier("readiness-\(order.displayReference)")
-            .accessibilityValue(Text(order.readiness))
+    }
+
+    /// The kitchen's name for work sent again after a handoff: "Replacement", then "Replacement 2".
+    static func replacementName(_ generation: Int) -> String {
+        generation > 2 ? String(localized: "Replacement \(generation - 1)") : String(localized: "Replacement")
     }
 
     private func handoffText(_ entry: BoardOrder.Handoff) -> String {
         let who = entry.by ?? String(localized: "someone")
+        let time = Format.time(entry.committedAt, timeZone: workspace.timeZone)
         if entry.generation > 1 {
-            return String(localized: "Run \(entry.generation) handed off at \(Format.time(entry.committedAt, timeZone: workspace.timeZone)) by \(who)")
+            return String(localized: "\(Self.replacementName(entry.generation)) handed off at \(time) by \(who)")
         }
-        return String(localized: "Handed off at \(Format.time(entry.committedAt, timeZone: workspace.timeZone)) by \(who)")
+        return String(localized: "Handed off at \(time) by \(who)")
     }
 
     /// Why the order cannot be handed off yet. A change waiting for a decision has its own card
@@ -545,10 +693,14 @@ struct ExpediterTicket: View {
 
     @ViewBuilder private func portionRow(_ portion: Portion, together: Int = 1) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            PortionSummary(portion: portion, countOnLine: portionsOnLine(order, portion), together: together)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) { taskChips(portion) }
-                VStack(alignment: .leading, spacing: 6) { taskChips(portion) }
+            PortionSummary(portion: portion, countOnLine: portionsOnLine(order, portion), together: together, atPass: true)
+            // Untouched portions are already covered by the "Waiting for…" lines above; the
+            // per-station progress appears once work on a portion has begun.
+            if portion.tasks.contains(where: { $0.state != "queued" }) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { taskChips(portion) }
+                    VStack(alignment: .leading, spacing: 6) { taskChips(portion) }
+                }
             }
             if workspace.can("kitchen.remake"), ["preparing", "ready"].contains(portion.state), order.run?.state != "handed_off" {
                 Button {
@@ -564,14 +716,18 @@ struct ExpediterTicket: View {
     }
 
     @ViewBuilder private func taskChips(_ portion: Portion) -> some View {
-        ForEach(portion.tasks) { task in
-            switch task.state {
-            case "ready":
-                StatusBadge(text: String(localized: "\(task.stationLabel) ready"), tone: .good)
-            case "preparing":
-                StatusBadge(text: String(localized: "\(task.stationLabel) cooking"), tone: .warning, symbol: "flame.fill")
-            default:
-                StatusBadge(text: String(localized: "\(task.stationLabel) not started"), tone: .neutral, symbol: "circle.dashed")
+        if !portion.tasks.isEmpty, portion.tasks.allSatisfy({ $0.state == "ready" }) {
+            StatusBadge(text: String(localized: "Ready"), tone: .good)
+        } else {
+            ForEach(portion.tasks) { task in
+                switch task.state {
+                case "ready":
+                    StatusBadge(text: String(localized: "\(task.stationLabel) ready"), tone: .good)
+                case "preparing":
+                    StatusBadge(text: String(localized: "\(task.stationLabel) started"), tone: .warning, symbol: "flame.fill")
+                default:
+                    StatusBadge(text: String(localized: "\(task.stationLabel) not started"), tone: .neutral, symbol: "circle.dashed")
+                }
             }
         }
     }
@@ -603,6 +759,11 @@ private let dispositionChoices: [(String, String)] = [
 
 struct DispositionPicker: View {
     @Binding var selection: String
+
+    /// The same words wherever prepared food that was not served is listed.
+    static func name(_ classification: String) -> String {
+        dispositionChoices.first { $0.0 == classification }?.1 ?? Format.humanize(classification)
+    }
 
     var body: some View {
         Picker("What happened to the food already made?", selection: $selection) {
@@ -639,9 +800,18 @@ struct DecisionSheet: View {
 
     private var needsDisposition: Bool { decision == "cancel" || decision == "replace" }
 
+    static func reasons(_ decision: String) -> [String] {
+        switch decision {
+        case "retain": return [String(localized: "Guest is happy to keep it"), String(localized: "Already plated")]
+        case "cancel": return [String(localized: "Guest cancelled it"), String(localized: "Out of stock"), String(localized: "Entered by mistake")]
+        case "replace": return [String(localized: "Guest changed the order"), String(localized: "Allergy"), String(localized: "Entered by mistake")]
+        default: return [String(localized: "Seen, nothing to change")]
+        }
+    }
+
     var body: some View {
         FormSheet(title: Self.title(decision), confirmTitle: String(localized: "Confirm"),
-                  confirmDisabled: reason.trimmingCharacters(in: .whitespaces).count < 3, runner: runner, confirm: submit) {
+                  confirmDisabled: !ReasonField.valid(reason), runner: runner, confirm: submit) {
             Section("Change on ticket \(order.displayReference)") {
                 Text(change.summary)
             }
@@ -649,9 +819,7 @@ struct DecisionSheet: View {
                 Section { DispositionPicker(selection: $disposition) }
             }
             Section {
-                TextField("Reason", text: $reason, axis: .vertical)
-                    .lineLimit(2 ... 4)
-                    .accessibilityIdentifier("reason-field")
+                ReasonField(text: $reason, suggestions: Self.reasons(decision))
             } footer: {
                 Text("The reason is kept with the order history.")
             }
@@ -661,7 +829,7 @@ struct DecisionSheet: View {
     private func submit() async -> Bool {
         var payload: [String: JSONValue] = [
             "changeId": .string(change.id), "decision": .string(decision),
-            "reason": .string(reason.trimmingCharacters(in: .whitespaces)), "expectedOrderVersion": .int(order.version),
+            "reason": .string(ReasonField.clean(reason)), "expectedOrderVersion": .int(order.version),
         ]
         if needsDisposition { payload["disposition"] = .string(disposition) }
         let ok = await runner.run("decision") { try await model.command("kitchen.resolveChange", .object(payload)) }
@@ -682,15 +850,16 @@ struct RemakeSheet: View {
 
     var body: some View {
         FormSheet(title: String(localized: "Remake"), confirmTitle: String(localized: "Remake"),
-                  confirmDisabled: reason.trimmingCharacters(in: .whitespaces).count < 3, runner: runner, confirm: submit) {
+                  confirmDisabled: !ReasonField.valid(reason), runner: runner, confirm: submit) {
             Section("Ticket \(order.displayReference)") {
                 Text("\(portion.itemName) · portion \(portion.portionNo)")
             }
             Section { DispositionPicker(selection: $disposition) }
             Section {
-                TextField("Reason", text: $reason, axis: .vertical)
-                    .lineLimit(2 ... 4)
-                    .accessibilityIdentifier("reason-field")
+                ReasonField(text: $reason, suggestions: [
+                    String(localized: "Dropped"), String(localized: "Overcooked"), String(localized: "Undercooked"),
+                    String(localized: "Made wrong"), String(localized: "Sent back by guest"),
+                ])
             } footer: {
                 Text("A new portion is queued and uses stock again when it is started.")
             }
@@ -701,7 +870,7 @@ struct RemakeSheet: View {
         guard let run = order.run else { return false }
         let ok = await runner.run("remake") {
             try await model.command("kitchen.remake", [
-                "attemptId": .string(portion.attemptId), "reason": .string(reason.trimmingCharacters(in: .whitespaces)),
+                "attemptId": .string(portion.attemptId), "reason": .string(ReasonField.clean(reason)),
                 "disposition": .string(disposition), "expectedOrderVersion": .int(order.version),
                 "expectedRunVersion": .int(run.version), "expectedAttemptVersion": .int(portion.version),
             ])
@@ -743,8 +912,8 @@ struct ReplacementSheet: View {
     private var total: Int { quantities.values.reduce(0, +) }
 
     var body: some View {
-        FormSheet(title: String(localized: "Open replacement"), confirmTitle: String(localized: "Open run"),
-                  confirmDisabled: total == 0 || reason.trimmingCharacters(in: .whitespaces).count < 3, runner: runner, confirm: submit) {
+        FormSheet(title: String(localized: "Open replacement"), confirmTitle: String(localized: "Send to kitchen"),
+                  confirmDisabled: total == 0 || !ReasonField.valid(reason), runner: runner, confirm: submit) {
             Section {
                 ForEach(lines) { line in
                     Stepper(value: Binding(get: { quantities[line.id] ?? 0 }, set: { quantities[line.id] = $0 }), in: 0 ... line.max) {
@@ -756,11 +925,12 @@ struct ReplacementSheet: View {
                 Text("What needs to be made again for ticket \(order.displayReference)?")
             }
             Section {
-                TextField("Reason", text: $reason, axis: .vertical)
-                    .lineLimit(2 ... 4)
-                    .accessibilityIdentifier("reason-field")
+                ReasonField(text: $reason, suggestions: [
+                    String(localized: "Dropped by guest"), String(localized: "Sent back by guest"), String(localized: "Wrong item served"),
+                    String(localized: "Missing from the order"),
+                ])
             } footer: {
-                Text("This opens a second run for the same sale. The first handoff stays in the order history.")
+                Text("The kitchen makes these again for the same sale, and they use stock again when started. The first handoff stays in the order history.")
             }
         }
     }
@@ -772,7 +942,7 @@ struct ReplacementSheet: View {
         let ok = await runner.run("replacement") {
             try await model.command("kitchen.openReplacementRun", [
                 "orderId": .string(order.id), "items": .array(items),
-                "reason": .string(reason.trimmingCharacters(in: .whitespaces)), "expectedOrderVersion": .int(order.version),
+                "reason": .string(ReasonField.clean(reason)), "expectedOrderVersion": .int(order.version),
             ])
         }
         await live.refresh()
