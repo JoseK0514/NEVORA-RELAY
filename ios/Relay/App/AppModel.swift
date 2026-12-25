@@ -227,16 +227,56 @@ final class AppModel: ObservableObject {
     }
 
     /// Accepts an invitation. Kitchen staff get no session here: they unlock a paired device with their PIN.
-    func redeemInvitation(code: String, password: String, pin: String?) async throws -> RedeemResponse {
+    /// `newPassword` is for someone who worked here before and forgot theirs.
+    func redeemInvitation(code: String, password: String, pin: String?, newPassword: Bool = false) async throws -> RedeemResponse {
         guard let api else { throw APIError.notConfigured }
         var body: [String: JSONValue] = ["code": .string(code), "password": .string(password)]
         if let pin, !pin.isEmpty { body["pin"] = .string(pin) }
-        let response: RedeemResponse = try await api.post("/auth/invitations/redeem", body: .object(body), credential: .none)
-        if let token = response.token {
-            setSessionToken(token)
-            try await loadSession()
+        if newPassword { body["newPassword"] = .bool(true) }
+        let response: RedeemResponse
+        do {
+            response = try await api.post("/auth/invitations/redeem", body: .object(body), credential: .none)
+        } catch let error as APIError {
+            throw error.worded(for: .invitation)
         }
+        if let token = response.token { try await enter(with: token) }
         return response
+    }
+
+    /// Uses the code the owner handed over to choose a new password, and signs in with it.
+    func resetPassword(code: String, password: String) async throws {
+        guard let api else { throw APIError.notConfigured }
+        let token: TokenResponse
+        do {
+            token = try await api.post("/auth/password/reset", body: ["code": .string(code), "password": .string(password)], credential: .none)
+        } catch let error as APIError {
+            throw error.worded(for: .passwordCode)
+        }
+        try await enter(with: token.token)
+    }
+
+    /// The code that gave this sign-in works once, so a connection that drops right after it must not
+    /// send the person back to the code: the "Can't reach the server" screen carries on from here.
+    private func enter(with token: String) async throws {
+        setSessionToken(token)
+        do {
+            try await loadSession()
+        } catch let error as APIError where error.isUnreachable || (error.status ?? 0) >= 500 {
+            phase = .unreachable
+        }
+    }
+
+    /// This sign-in stays; every other one of this account ends.
+    func changePassword(current: String, new: String) async throws {
+        guard let api else { throw APIError.notConfigured }
+        do {
+            let _: JSONValue = try await api.post("/auth/password", body: ["currentPassword": .string(current), "newPassword": .string(new)])
+        } catch let error as APIError where error.isSessionEnded || error.isLocked {
+            accessLost(error)
+            throw error
+        } catch let error as APIError {
+            throw error.worded(for: .password)
+        }
     }
 
     func createRestaurant(businessName: String, locationName: String, timezone: String, cutoff: String) async throws {
@@ -248,6 +288,27 @@ final class AppModel: ObservableObject {
             let created: CreatedBusiness = try await $0.post("/businesses", body: details)
             self.madeButNotOpened = (details, created.locationId)
             return created.locationId
+        }
+        madeButNotOpened = nil
+    }
+
+    /// Adds a location to the restaurant that is open, and opens it.
+    func createLocation(name: String, timezone: String, cutoff: String) async throws {
+        guard let businessId = workspace?.businessId else { throw APIError.notConfigured }
+        let known = session
+        let details: JSONValue = ["locationName": .string(name), "timezone": .string(timezone), "serviceDayCutoff": .string(cutoff)]
+        try await openRestaurant {
+            if let made = self.madeButNotOpened, made.details == details { return made.locationId }
+            do {
+                let created: CreatedBusiness = try await $0.post("/businesses/\(businessId)/locations", body: details)
+                self.madeButNotOpened = (details, created.locationId)
+                return created.locationId
+            } catch let error as APIError where error.code == "LOCATION_EXISTS" {
+                // It may be the one just asked for, when the answer to that was lost on the way.
+                let overview: SessionOverview = try await $0.get("/session")
+                guard let made = overview.added(named: name, to: businessId, since: known) else { throw error }
+                return made
+            }
         }
         madeButNotOpened = nil
     }

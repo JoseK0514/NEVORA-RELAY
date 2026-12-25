@@ -271,6 +271,16 @@
         }
       }
     },
+    "At least %lld characters. You are signed out everywhere else you signed in with your password." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al menos %lld caracteres. Se cierra tu sesión en los demás lugares donde entraste con tu contraseña."
+          }
+        }
+      }
+    },
     "At least three characters. The reason is kept in the history." : {
       "localizations" : {
         "es" : {
@@ -641,6 +651,16 @@
         }
       }
     },
+    "Forgot your password? I have a code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Olvidaste tu contraseña? Tengo un código"
+          }
+        }
+      }
+    },
     "Guest cancelled it" : {
       "localizations" : {
         "es" : {
@@ -777,6 +797,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tengo un código de invitación"
+          }
+        }
+      }
+    },
+    "I worked here before and forgot my password" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya trabajé aquí y olvidé mi contraseña"
+          }
+        }
+      }
+    },
+    "If this email already has a Relay account, enter the password you already use." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si este correo ya tiene una cuenta de Relay, escribe la contraseña que ya usas."
           }
         }
       }
@@ -1007,6 +1047,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "¿Primera vez aquí?"
+          }
+        }
+      }
+    },
+    "New password" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contraseña nueva"
           }
         }
       }
@@ -1391,6 +1441,16 @@
         }
       }
     },
+    "Password code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Código de contraseña"
+          }
+        }
+      }
+    },
     "Pickup %@" : {
       "localizations" : {
         "es" : {
@@ -1637,6 +1697,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reintentar"
+          }
+        }
+      }
+    },
+    "Save and sign in" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar e iniciar sesión"
           }
         }
       }
@@ -1971,6 +2041,16 @@
         }
       }
     },
+    "That code isn’t right. Check it and try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese código no es correcto. Revísalo e inténtalo de nuevo."
+          }
+        }
+      }
+    },
     "That didn’t match" : {
       "localizations" : {
         "es" : {
@@ -1997,6 +2077,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La cocina los hace otra vez para la misma venta, y descuentan inventario de nuevo al empezar. La primera entrega queda en el historial de la orden."
+          }
+        }
+      }
+    },
+    "The owner of the restaurant makes the code under Setup, then Team, and gives it to you in person. It works once, for one hour." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El dueño del restaurante crea el código en Setup (configuración) y luego Team (equipo), y te lo da en persona. Sirve una sola vez, durante una hora."
+          }
+        }
+      }
+    },
+    "The password you choose above replaces the old one. This works only if you no longer have access at any restaurant." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La contraseña que elijas arriba reemplaza la anterior. Solo funciona si ya no tienes acceso en ningún restaurante."
           }
         }
       }
@@ -2037,6 +2137,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aquí no hay ningún inicio que deshacer."
+          }
+        }
+      }
+    },
+    "This account is also used at another restaurant, so this code can’t change its password." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta cuenta también se usa en otro restaurante, así que este código no puede cambiar su contraseña."
           }
         }
       }
@@ -2087,6 +2197,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este código se muestra una sola vez. No se puede recuperar después de cerrar esta pantalla."
+          }
+        }
+      }
+    },
+    "This code was already used. If you have just chosen a new password, sign in with it. If not, ask the owner for a new code." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este código ya se usó. Si acabas de elegir una contraseña nueva, inicia sesión con ella. Si no, pide al dueño un código nuevo."
           }
         }
       }
@@ -2147,6 +2267,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este dispositivo se bloqueó. Escribe tu PIN para seguir."
+          }
+        }
+      }
+    },
+    "This email already has a Relay account with a different password. Enter the one you already use." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este correo ya tiene una cuenta de Relay con otra contraseña. Escribe la que ya usas."
+          }
+        }
+      }
+    },
+    "This invitation was already used. If it was you, you already have access. If not, ask for a new one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta invitación ya se usó. Si fuiste tú, ya tienes acceso. Si no, pide una nueva."
           }
         }
       }
@@ -2307,6 +2447,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Por hacer"
+          }
+        }
+      }
+    },
+    "Too many attempts. Try again in %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demasiados intentos. Vuelve a intentarlo en %@."
           }
         }
       }
@@ -2477,6 +2627,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se sirvió otro plato"
+          }
+        }
+      }
+    },
+    "You have a different role at another location of this restaurant. Ask for an invitation with the same role." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tienes otro puesto en otra ubicación de este restaurante. Pide una invitación con el mismo puesto."
           }
         }
       }
