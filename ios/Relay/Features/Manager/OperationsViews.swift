@@ -557,8 +557,7 @@ struct AuditScreen: View {
                 if log.events.isEmpty {
                     ContentUnavailableView("No activity recorded", systemImage: "doc.text.magnifyingglass")
                 }
-                let firstPage = Set(log.events.map(\.id))
-                ForEach(log.events + older.filter { !firstPage.contains($0.id) }) { event in
+                ForEach(older.isEmpty ? log.events : Self.join(log, older)) { event in
                     VStack(alignment: .leading, spacing: 3) {
                         Text(Format.auditAction(event.action)).font(.headline)
                         Text([event.actor, event.device, Format.dateTime(event.at, timeZone: workspace.timeZone)].compactMap { $0 }.joined(separator: " · "))
@@ -570,7 +569,7 @@ struct AuditScreen: View {
                 }
                 if let cursor = older.isEmpty ? log.nextBefore : olderCursor {
                     Button {
-                        Task { await loadOlder(before: cursor) }
+                        Task { await loadOlder(before: cursor, after: log) }
                     } label: {
                         HStack {
                             Text("Show older activity")
@@ -592,13 +591,23 @@ struct AuditScreen: View {
     }
 
     private func load() async {
-        await loader.load { try await model.get("/audit", query: ["limit": "100"]) }
+        await loader.load {
+            let log: AuditLog = try await model.get("/audit", query: ["limit": "100"])
+            // The rows on this page may be pushed off the next one.
+            if !older.isEmpty { older = Self.join(log, older) }
+            return log
+        }
     }
 
-    private func loadOlder(before cursor: String) async {
+    private static func join(_ log: AuditLog, _ older: [AuditLog.Event]) -> [AuditLog.Event] {
+        Pages.join(log.events, more: log.nextBefore != nil, older: older, at: \.at)
+    }
+
+    private func loadOlder(before cursor: String, after log: AuditLog) async {
         await runner.run("older") {
             let page: AuditLog = try await model.get("/audit", query: ["limit": "100", "before": cursor])
-            older += page.events
+            let known = Set(page.events.map(\.id))
+            older = (older.isEmpty ? log.events : older).filter { !known.contains($0.id) } + page.events
             olderCursor = page.nextBefore
         }
     }

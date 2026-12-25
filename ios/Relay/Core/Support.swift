@@ -170,6 +170,11 @@ enum Format {
         return text.prefix(1).uppercased() + text.dropFirst()
     }
 
+    /// Why the kitchen cannot start an item. The server sends a short name for the reason.
+    static func blockedReason(_ reason: String) -> String {
+        reason == "unrouted" ? String(localized: "No station is set for this item") : humanize(reason)
+    }
+
     /// An audit entry in plain words. The server stores short action names ("inventory.count.finalized");
     /// owners read what happened. An action this build does not know falls back to its name.
     static func auditAction(_ action: String) -> String {
@@ -302,5 +307,17 @@ struct ServerEventParser {
             if let event = feed(byte) { events.append(event) }
         }
         return events
+    }
+}
+
+/// A list that is read in pages, newest first, while its first page keeps refreshing.
+enum Pages {
+    /// The first page as it is now, then the rows read before that come after it. A row that new ones
+    /// pushed off the first page stays in the list; one that is missing although it would still have
+    /// its place there has left the list. `more` says whether anything comes after the first page.
+    static func join<Row: Identifiable>(_ first: [Row], more: Bool, older: [Row], at time: (Row) -> Date) -> [Row] {
+        guard more, let last = first.last.map(time) else { return first }
+        var listed = Set(first.map(\.id))
+        return first + older.filter { time($0) <= last && listed.insert($0.id).inserted }
     }
 }

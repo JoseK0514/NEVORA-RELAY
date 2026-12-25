@@ -121,6 +121,11 @@ final class WordingTests: XCTestCase {
         XCTAssertEqual(Format.auditAction("billing.plan.changed"), "Billing · plan · changed")
     }
 
+    func testABlockedItemSaysWhyInWords() {
+        XCTAssertEqual(Format.blockedReason("unrouted"), "No station is set for this item")
+        XCTAssertEqual(Format.blockedReason("no_recipe"), Format.humanize("no_recipe"))
+    }
+
     func testPosEventsReadAsPlainWords() {
         XCTAssertEqual(Format.posEvent("order.created"), "New order")
         XCTAssertEqual(Format.posOutcome("APPLIED"), "Applied")
@@ -140,5 +145,50 @@ final class WordingTests: XCTestCase {
     func testCutoffReadsAsAClockTime() {
         XCTAssertFalse(Format.clockTime("06:00").isEmpty)
         XCTAssertEqual(Format.clockTime("not a time"), "not a time")
+    }
+}
+
+/// Older pages stay joined to a first page that keeps refreshing.
+final class PagesTests: XCTestCase {
+    private struct Row: Identifiable, Equatable {
+        let id: Int
+        /// Newer rows have higher times.
+        var at: Int
+        var state = "active"
+    }
+
+    /// Rows numbered by their time, newest first.
+    private func rows(_ times: ClosedRange<Int>) -> [Row] { times.reversed().map { Row(id: $0, at: $0) } }
+    private func join(_ first: [Row], more: Bool = true, _ older: [Row]) -> [Row] {
+        Pages.join(first, more: more, older: older) { Date(timeIntervalSince1970: TimeInterval($0.at)) }
+    }
+
+    func testRowsPushedOffTheFirstPageStayInTheList() {
+        // Three rows a page: 7-9, then the older 4-6 are loaded, and rows arrive two at a time.
+        var older = join(rows(7 ... 9), rows(4 ... 6))
+        XCTAssertEqual(older.map(\.id), [9, 8, 7, 6, 5, 4])
+        for newest in [11, 13, 15] {
+            older = join(rows(newest - 2 ... newest), older)
+            XCTAssertEqual(older.map(\.id), Array((4 ... newest).reversed()))
+        }
+    }
+
+    func testTheFirstPageSaysHowARowIsNow() {
+        let joined = join([Row(id: 9, at: 9, state: "ready"), Row(id: 8, at: 8)], rows(7 ... 9))
+        XCTAssertEqual(joined.map(\.state), ["ready", "active", "active"])
+        XCTAssertEqual(joined.map(\.id), [9, 8, 7])
+    }
+
+    func testARowThatLeftTheListIsNotKept() {
+        // 8 no longer matches the filter; 5 took a place on the page.
+        XCTAssertEqual(join([Row(id: 9, at: 9), Row(id: 7, at: 7), Row(id: 6, at: 6)], rows(4 ... 9)).map(\.id), [9, 7, 6, 5, 4])
+        // The first page is all there is.
+        XCTAssertEqual(join(rows(8 ... 9), more: false, rows(4 ... 9)).map(\.id), [9, 8])
+        XCTAssertEqual(join([], more: false, rows(4 ... 9)), [])
+    }
+
+    func testRowsOfTheSameMomentAreAllKeptOnce() {
+        let first = [Row(id: 1, at: 5), Row(id: 2, at: 5)]
+        XCTAssertEqual(join(first, [Row(id: 2, at: 5), Row(id: 3, at: 5), Row(id: 4, at: 4)]).map(\.id), [1, 2, 3, 4])
     }
 }

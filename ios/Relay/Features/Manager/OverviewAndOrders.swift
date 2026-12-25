@@ -247,10 +247,12 @@ struct OrdersScreen: View {
     @State private var state = ""
     @State private var applied = false
     @StateObject private var runner = ActionRunner()
-    /// Older pages loaded with "Show older orders". The first page keeps refreshing on its own.
+    /// Every row read once "Show older orders" was used. The first page keeps refreshing on its own.
     @State private var older: [OrderList.Row] = []
     @State private var olderCursor: String?
     @State private var olderFor = ""
+    /// The filter the first page on screen was read with.
+    @State private var loadedFor = ""
 
     private var filterKey: String { "\(search)|\(state)" }
 
@@ -286,11 +288,10 @@ struct OrdersScreen: View {
                         }
                     }
                 } else {
-                    let firstPage = Set(list.orders.map(\.id))
-                    let earlier = olderFor == filterKey ? older.filter { !firstPage.contains($0.id) } : []
-                    let cursor = olderFor == filterKey && !older.isEmpty ? olderCursor : list.nextBefore
+                    let hasOlder = olderFor == loadedFor && !older.isEmpty && list.nextBefore != nil
+                    let cursor = hasOlder ? olderCursor : list.nextBefore
                     Section {
-                        ForEach(list.orders + earlier) { order in
+                        ForEach(hasOlder ? Self.join(list, older) : list.orders) { order in
                             NavigationLink {
                                 OrderDetailScreen(workspace: workspace, orderId: order.id)
                             } label: {
@@ -300,7 +301,7 @@ struct OrdersScreen: View {
                         }
                         if let cursor {
                             Button {
-                                Task { await loadOlder(before: cursor) }
+                                Task { await loadOlder(before: cursor, after: list) }
                             } label: {
                                 HStack {
                                     Text("Show older orders")
@@ -309,7 +310,7 @@ struct OrdersScreen: View {
                                 }
                                 .frame(minHeight: 44)
                             }
-                            .disabled(runner.busy)
+                            .disabled(runner.busy || loadedFor != filterKey)
                             .accessibilityIdentifier("orders-older")
                         }
                     }
@@ -333,23 +334,36 @@ struct OrdersScreen: View {
         }
     }
 
+    private static func join(_ list: OrderList, _ older: [OrderList.Row]) -> [OrderList.Row] {
+        Pages.join(list.orders, more: list.nextBefore != nil, older: older, at: \.placedAt)
+    }
+
     private func load() async {
+        let key = filterKey
         await loader.load {
-            try await model.get("/orders", query: [
+            let list: OrderList = try await model.get("/orders", query: [
                 "q": search.isEmpty ? nil : search, "state": state.isEmpty ? nil : state, "serviceDay": serviceDay, "limit": "100",
             ])
+            try Task.checkCancellation()
+            // The rows on this page may be pushed off the next one.
+            if olderFor == key, !older.isEmpty { older = Self.join(list, older) }
+            loadedFor = key
+            return list
         }
     }
 
-    private func loadOlder(before cursor: String) async {
+    private func loadOlder(before cursor: String, after list: OrderList) async {
         let key = filterKey
         await runner.run("older") {
             let page: OrderList = try await model.get("/orders", query: [
                 "q": search.isEmpty ? nil : search, "state": state.isEmpty ? nil : state, "serviceDay": serviceDay, "limit": "100", "before": cursor,
             ])
-            if olderFor != key { older = [] }
+            guard key == filterKey else { return }
+            // From the page that was on screen: a refresh since then may already have moved rows off it.
+            let known = Set(page.orders.map(\.id))
+            let before = olderFor == key && !older.isEmpty ? older : list.orders
+            older = before.filter { !known.contains($0.id) } + page.orders
             olderFor = key
-            older += page.orders
             olderCursor = page.nextBefore
         }
     }
@@ -391,8 +405,8 @@ struct OrderRow: View {
     @ViewBuilder private var badges: some View {
         let content = Group {
             KitchenStateBadge(state: order.kitchenState)
-            if order.runs > 1 {
-                StatusBadge(text: order.runs == 2 ? String(localized: "Replacement sent") : String(localized: "\(order.runs - 1) replacements sent"),
+            if order.replacementsSent > 0 {
+                StatusBadge(text: order.replacementsSent == 1 ? String(localized: "Replacement sent") : String(localized: "\(order.replacementsSent) replacements sent"),
                             tone: .info, symbol: "arrow.triangle.2.circlepath")
             }
             if order.openChanges > 0 { StatusBadge(text: String(localized: "Needs decision"), tone: .warning, symbol: "pencil.circle.fill") }
@@ -476,7 +490,7 @@ struct OrderDetailScreen: View {
                                 StatusBadge(text: String(localized: "\(Quantity.display(line.releasedQuantity)) released to the kitchen"), tone: .neutral, symbol: "pause.circle.fill")
                             }
                             if let blocked = line.blockedReason {
-                                Label(blocked, systemImage: "exclamationmark.triangle.fill").font(.subheadline).foregroundStyle(Color.statusWarning)
+                                Label(Format.blockedReason(blocked), systemImage: "exclamationmark.triangle.fill").font(.subheadline).foregroundStyle(Color.statusWarning)
                             }
                         }
                         .accessibilityElement(children: .combine)
@@ -606,9 +620,10 @@ struct OrderDetailScreen: View {
     }
 
     private func handoffLine(_ handoff: OrderDetail.Handoff) -> String {
-        let what = handoff.generation > 1
-            ? String(localized: "\(ExpediterTicket.replacementName(handoff.generation)) handed off")
-            : String(localized: "Handed off")
+        let trips = loader.value?.runs.map { KitchenWork.Trip(generation: $0.generation, kind: $0.kind) } ?? []
+        // Counted over the runs, as their headings are.
+        let name = KitchenWork.tripName(KitchenWork.Trip(generation: handoff.generation, kind: handoff.kind), among: trips)
+        let what = name.map { String(localized: "\($0) handed off") } ?? String(localized: "Handed off")
         return "\(what) · \(Format.time(handoff.committedAt, timeZone: workspace.timeZone)) · \(handoff.actor ?? "—")"
     }
 
@@ -624,7 +639,8 @@ struct OrderDetailScreen: View {
     }
 
     private func runTitle(_ run: OrderDetail.Run) -> String {
-        let kind = run.kind == "original" ? String(localized: "Original order") : ExpediterTicket.replacementName(run.generation)
+        let trips = loader.value?.runs.map { KitchenWork.Trip(generation: $0.generation, kind: $0.kind) } ?? []
+        let kind = KitchenWork.tripName(KitchenWork.Trip(generation: run.generation, kind: run.kind), among: trips) ?? String(localized: "Original order")
         return "\(kind) · \(Self.kitchenWords(run.state))"
     }
 
