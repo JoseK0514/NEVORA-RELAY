@@ -1,0 +1,398 @@
+// People with access, invitations, and the kitchen's paired devices. The server decides who may
+// be given what; these screens only offer what it offered.
+import { useState } from 'react';
+import type { CommandReceipt } from '../../api.ts';
+import { role as roleName } from '../../format.ts';
+import type { ActionRunner } from '../../model.ts';
+import { ActionButton, Badge, Banner, Icon } from '../../ui/parts.tsx';
+import { Field, FormSheet, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
+import { Checks, Choices, ConfirmSheet, Fact, Note, type OneTimeCode, OneTimeCodeSheet, ReasonField, ReasonSheet, useZone } from './parts.tsx';
+import { Stepper, toSetup } from './setup.tsx';
+import type { Device, DeviceList, Invitation, Member, StationRef, Team } from './shapes.ts';
+import { dateTime, deviceMode, initials, join, permissionLabel, pinWellFormed, reasonValid, time } from './words.ts';
+
+/** The code the server shows once, when the answer carries one. */
+export function onceCode(receipt: CommandReceipt): string | null {
+  const once = receipt.result?.shownOnce as { code?: unknown } | undefined;
+  return typeof once?.code === 'string' ? once.code : null;
+}
+
+/** Sends what creates a code and hands the code over, which puts the code's sheet in this one's place. */
+async function codeFrom(runner: ActionRunner, done: (code: string) => void, send: () => Promise<CommandReceipt>): Promise<boolean> {
+  let code: string | null = null;
+  const ok = await runner.run('code', async () => {
+    code = onceCode(await send());
+  });
+  if (!ok || code === null) return ok;
+  done(code);
+  return false;
+}
+
+const listStations = (ids: readonly string[] | null, stations: readonly StationRef[]): string => stations.filter((s) => ids?.includes(s.id)).map((s) => s.label).join(', ');
+
+type TeamSheet = { kind: 'invite' } | { kind: 'member'; member: Member } | { kind: 'cancel'; invitation: Invitation } | { kind: 'code'; code: OneTimeCode };
+
+export function TeamScreen() {
+  const owner = useOwner();
+  const zone = useZone();
+  const runner = useActions();
+  const load = useLoad<Team>('/team');
+  const [sheet, setSheet] = useState<TeamSheet | null>(null);
+  const close = () => setSheet(null);
+  const team = load.data;
+  return (
+    <Screen
+      title="Team"
+      back={toSetup}
+      runner={runner}
+      load={load}
+      testId="team"
+      actions={team ? <ActionButton title="Invite" icon="addPerson" small onClick={() => setSheet({ kind: 'invite' })} testId="invite-person" /> : null}
+    >
+      {(team) => (
+        <>
+          <Section title="People">
+            {team.members.map((member) => (
+              <MemberRow key={member.membershipId} member={member} team={team} open={() => setSheet({ kind: 'member', member })} />
+            ))}
+          </Section>
+          <Section title="Invitations" footer="Relay doesn’t send the invitation. Give the code to the person yourself; it works once." testId="invitations">
+            {team.invitations.length === 0 ? <Note>No open invitations.</Note> : null}
+            {team.invitations.map((invitation) => (
+              <div className="o-row d-wrap" key={invitation.id} data-testid={`invitation-${invitation.displayName}`}>
+                <span className="o-words">
+                  <span className="o-row-title">{invitation.displayName}</span>
+                  <span className="o-row-detail">
+                    {roleName(invitation.role)} · {invitation.email}
+                  </span>
+                  <span className="o-row-detail">
+                    Code expires {dateTime(invitation.expiresAt, zone)} · invited by {invitation.createdBy}
+                  </span>
+                  {invitation.reason ? <span className="o-row-detail">Reason: {invitation.reason}</span> : null}
+                </span>
+                <ActionButton title="Cancel invitation" kind="plain" small label={`Cancel the invitation for ${invitation.displayName}`} onClick={() => setSheet({ kind: 'cancel', invitation })} />
+              </div>
+            ))}
+          </Section>
+          {sheet?.kind === 'invite' ? (
+            <InviteSheet
+              team={team}
+              onClose={close}
+              done={(code) =>
+                setSheet({ kind: 'code', code: { title: 'Invitation code', explanation: 'Give this code to the person you invited. They enter it in Relay under “I have an invitation code”.', code } })
+              }
+            />
+          ) : null}
+          {sheet?.kind === 'member' ? <MemberSheet member={sheet.member} team={team} onClose={close} done={(message) => runner.confirm(message)} /> : null}
+          {sheet?.kind === 'cancel' ? (
+            <ConfirmSheet
+              title="Cancel this invitation?"
+              message={`The code for ${sheet.invitation.displayName} stops working. You can invite them again later.`}
+              confirm="Cancel invitation"
+              cancel="Keep it"
+              act={() => void runner.run('revoke-invite', () => owner.command('access.revokeInvitation', { invitationId: sheet.invitation.id }), 'Invitation canceled')}
+              onClose={close}
+            />
+          ) : null}
+          {sheet?.kind === 'code' ? <OneTimeCodeSheet {...sheet.code} onDone={close} /> : null}
+        </>
+      )}
+    </Screen>
+  );
+}
+
+function MemberRow({ member, team, open }: { member: Member; team: Team; open: () => void }) {
+  const zone = useZone();
+  const fixed = member.role === 'owner' || member.isYou;
+  const stations = listStations(member.stationIds, team.stations);
+  const inside = (
+    <>
+      <span className="d-initials" aria-hidden="true">
+        {initials(member.displayName)}
+      </span>
+      <span className="o-words">
+        <span className="o-row-title">
+          {member.displayName}
+          {member.isYou ? <span className="d-aside"> You</span> : null}
+        </span>
+        <span className="o-row-detail">{member.email}</span>
+        {stations ? <span className="o-row-detail">Stations: {stations}</span> : null}
+        {!member.hasPin && member.role !== 'support' ? (
+          <span className="tone-warning small">
+            <Icon name="alert" size={16} /> No PIN yet: can’t unlock kitchen devices
+          </span>
+        ) : null}
+        {member.expiresAt ? (
+          <span className={member.expired ? 'tone-critical small' : 'o-row-detail'}>
+            <Icon name="clock" size={16} /> {member.expired ? 'Access ended' : 'Access ends'} {dateTime(member.expiresAt, zone)}
+          </span>
+        ) : null}
+        {member.reason ? <span className="o-row-detail">Reason: {member.reason}</span> : null}
+        <span className="d-badges">
+          <Badge text={roleName(member.role)} tone="neutral" icon="person" />
+        </span>
+      </span>
+    </>
+  );
+  // An owner's access, and one's own, is not changed here.
+  if (fixed) return <div className="o-row" data-testid={`member-${member.displayName}`}>{inside}</div>;
+  return (
+    <button type="button" className="o-row o-row-link" onClick={open} data-testid={`member-${member.displayName}`}>
+      {inside}
+      <Icon name="chevron" size={16} />
+    </button>
+  );
+}
+
+const stationsHint = 'Leave all off to allow every station.';
+
+function PermissionChecks({ allowed, value, onChange }: { allowed: readonly string[]; value: readonly string[]; onChange: (next: string[]) => void }) {
+  return <Checks legend="Can do" options={allowed.map((p) => [p, permissionLabel(p)] as const)} value={value} onChange={onChange} testId="permissions" />;
+}
+
+function InviteSheet({ team, done, onClose }: { team: Team; done: (code: string) => void; onClose: () => void }) {
+  const owner = useOwner();
+  const runner = useActions();
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [role, setRole] = useState(() => (team.roles.some((r) => r.role === 'kitchen') ? 'kitchen' : (team.roles[0]?.role ?? 'kitchen')));
+  const option = team.roles.find((r) => r.role === role);
+  const [permissions, setPermissions] = useState<string[]>(() => option?.defaults ?? []);
+  const [stations, setStations] = useState<string[]>([]);
+  const [reason, setReason] = useState('');
+  const [hours, setHours] = useState(24);
+  const support = role === 'support';
+  const valid = name.trim() !== '' && email.includes('@') && (support ? reasonValid(reason) : permissions.length > 0);
+  const submit = () =>
+    codeFrom(runner, done, () =>
+      owner.command('access.invite', {
+        displayName: name.trim(),
+        email: email.trim(),
+        role,
+        ...(support ? { reason: reason.trim(), accessHours: hours } : { permissions: [...permissions].sort(), ...(stations.length > 0 ? { stationIds: [...stations].sort() } : {}) }),
+      }),
+    );
+  return (
+    <FormSheet title="Invite" confirm="Create code" disabled={!valid} runner={runner} submit={submit} onClose={onClose} testId="invite-sheet">
+      <Field label="Name">{(id) => <input id={id} autoComplete="off" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} data-testid="invite-name" />}</Field>
+      <Field label="Email" hint="The email identifies the account. Relay doesn’t send anything to it.">
+        {(id, describedBy) => <input id={id} type="email" autoComplete="off" autoCapitalize="none" spellCheck={false} aria-describedby={describedBy} value={email} onChange={(e) => setEmail(e.target.value)} data-testid="invite-email" />}
+      </Field>
+      <Choices
+        legend="Role"
+        options={team.roles.map((r) => [r.role, roleName(r.role)] as const)}
+        value={role}
+        onChange={(next) => {
+          setRole(next);
+          setPermissions(team.roles.find((r) => r.role === next)?.defaults ?? []);
+          setStations([]);
+        }}
+        testId="invite-role"
+      />
+      {support ? (
+        <>
+          <ReasonField label="Why is this access needed?" hint="Support can see diagnostics only. The access ends on its own and is recorded in the audit log." value={reason} onChange={setReason} />
+          <div className="d-target">
+            <span className="o-row-title">Ends after</span>
+            <Stepper value={hours} min={1} max={72} unit={hours === 1 ? 'hour' : 'hours'} label="Ends after, in hours" onChange={setHours} testId="invite-hours" />
+          </div>
+        </>
+      ) : option ? (
+        <>
+          <PermissionChecks allowed={option.allowed} value={permissions} onChange={setPermissions} />
+          {role === 'kitchen' && team.stations.length > 0 ? <StationChecks stations={team.stations} value={stations} onChange={setStations} /> : null}
+        </>
+      ) : null}
+    </FormSheet>
+  );
+}
+
+function StationChecks({ stations, value, onChange, legend = 'Stations', hint = stationsHint }: { stations: readonly StationRef[]; value: readonly string[]; onChange: (next: string[]) => void; legend?: string; hint?: string }) {
+  return (
+    <div>
+      <Checks legend={legend} options={stations.map((s) => [s.id, s.label] as const)} value={value} onChange={onChange} testId="stations" />
+      {hint ? <p className="o-note">{hint}</p> : null}
+    </div>
+  );
+}
+
+function MemberSheet({ member, team, done, onClose }: { member: Member; team: Team; done: (message: string) => void; onClose: () => void }) {
+  const owner = useOwner();
+  const runner = useActions();
+  const [permissions, setPermissions] = useState<string[]>(member.permissions ?? []);
+  const [stations, setStations] = useState<string[]>(member.stationIds ?? []);
+  const [pin, setPin] = useState('');
+  const [removing, setRemoving] = useState(false);
+  const option = team.roles.find((r) => r.role === member.role);
+  const allowed = [...new Set([...(option?.allowed ?? []), ...(member.permissions ?? [])])];
+  const id = member.membershipId;
+  const kitchen = member.role === 'kitchen';
+  const save = async () => {
+    const ok = await runner.run('grant', () => owner.command('access.updateGrant', { membershipId: id, permissions: [...permissions].sort(), ...(kitchen ? { stationIds: [...stations].sort() } : {}) }));
+    if (ok) done(`Access updated for ${member.displayName}`);
+    return ok;
+  };
+  const setNewPin = async () => {
+    if (await runner.run('pin', () => owner.command('access.setPin', { membershipId: id, pin }), 'PIN set')) setPin('');
+  };
+  // One sheet at a time: asking for the reason takes this one's place.
+  if (removing) {
+    return (
+      <ReasonSheet
+        title={`Remove ${member.displayName}’s access?`}
+        message="They are signed out everywhere, immediately. The reason is kept in the audit log."
+        confirm="Remove access"
+        danger
+        suggestions={['No longer works here', 'Changed role', 'Added by mistake']}
+        submit={async (reason) => {
+          await owner.command('access.revokeMember', { membershipId: id, reason });
+          done(`Access removed for ${member.displayName}`);
+        }}
+        onClose={onClose}
+        testId="remove-sheet"
+      />
+    );
+  }
+  return (
+    <FormSheet title={member.displayName} confirm="Save" disabled={permissions.length === 0} runner={runner} submit={save} onClose={onClose} testId="member-sheet">
+      <div className="d-facts">
+        <Fact label="Role" value={roleName(member.role)} />
+        <Fact label="Email" value={member.email} />
+      </div>
+      <PermissionChecks allowed={allowed} value={permissions} onChange={setPermissions} />
+      {kitchen && team.stations.length > 0 ? <StationChecks stations={team.stations} value={stations} onChange={setStations} /> : null}
+      <div className="d-block">
+        <Field label="New PIN (4 to 8 digits)" hint="Setting a new PIN signs this person out of any device they’re using.">
+          {(fieldId, describedBy) => <input id={fieldId} type="password" inputMode="numeric" autoComplete="off" maxLength={8} aria-describedby={describedBy} value={pin} onChange={(e) => setPin(e.target.value)} data-testid="member-pin" />}
+        </Field>
+        <ActionButton title="Set PIN" kind="plain" small disabled={!pinWellFormed(pin)} pending={runner.isPending('pin')} onClick={() => void setNewPin()} testId="member-pin-save" />
+        {runner.feedback?.kind === 'success' ? (
+          <p className="o-good" role="status">
+            <Icon name="done" /> {runner.feedback.message}
+          </p>
+        ) : null}
+      </div>
+      <div className="d-block">
+        <ActionButton title="Remove access" kind="plain" small onClick={() => setRemoving(true)} testId="remove-access" />
+        <p className="o-note">Takes effect immediately on every device.</p>
+      </div>
+    </FormSheet>
+  );
+}
+
+// MARK: Devices
+
+type DeviceSheet = { kind: 'pair' } | { kind: 'remove'; device: Device } | { kind: 'code'; code: OneTimeCode };
+
+export function DevicesScreen() {
+  const owner = useOwner();
+  const zone = useZone();
+  const runner = useActions();
+  const load = useLoad<DeviceList>('/devices');
+  const [sheet, setSheet] = useState<DeviceSheet | null>(null);
+  const close = () => setSheet(null);
+  return (
+    <Screen
+      title="Devices"
+      back={toSetup}
+      runner={runner}
+      load={load}
+      testId="devices"
+      actions={load.data ? <ActionButton title="Pair a device" icon="plus" small onClick={() => setSheet({ kind: 'pair' })} testId="pair-device" /> : null}
+    >
+      {(list) => {
+        const active = list.devices.filter((d) => d.status === 'active');
+        const removed = list.devices.filter((d) => d.status !== 'active');
+        return (
+          <>
+            <Section title="Paired devices" footer="Removing a device signs it out immediately; it must be paired again to be used.">
+              {active.length === 0 ? <Note icon="tablet">No devices are paired yet.</Note> : null}
+              {active.map((device) => (
+                <div className="o-row d-wrap" key={device.id} data-testid={`device-${device.label}`}>
+                  <span className="o-icon">
+                    <Icon name="tablet" />
+                  </span>
+                  <span className="o-words">
+                    <span className="o-row-title">{device.label}</span>
+                    <span className="o-row-detail">{join([deviceMode(device.mode), listStations(device.stationIds, list.stations)])}</span>
+                    <span className="o-row-detail">
+                      <Icon name={device.unlockedBy ? 'person' : 'lock'} size={16} /> {device.unlockedBy ? `In use by ${device.unlockedBy}` : 'Locked'}
+                    </span>
+                    {device.lastSeenAt ? <span className="o-row-detail">Last seen {dateTime(device.lastSeenAt, zone)}</span> : null}
+                    <span className="o-row-detail">
+                      Paired by {device.enrolledBy} on {dateTime(device.enrolledAt, zone)}
+                    </span>
+                  </span>
+                  <ActionButton title="Remove" kind="plain" small label={`Remove ${device.label}`} onClick={() => setSheet({ kind: 'remove', device })} testId={`device-remove-${device.label}`} />
+                </div>
+              ))}
+            </Section>
+            {list.pendingEnrollments.length > 0 ? (
+              <Section title="Waiting to be paired" testId="devices-waiting">
+                {list.pendingEnrollments.map((pending) => (
+                  <Note key={pending.id} icon="hourglass" title={pending.label}>
+                    {deviceMode(pending.mode)} · code expires {time(pending.expiresAt, zone)}
+                  </Note>
+                ))}
+              </Section>
+            ) : null}
+            {removed.length > 0 ? (
+              <Section title="Removed">
+                {removed.map((device) => (
+                  <Note key={device.id} title={device.label}>
+                    {device.revokedAt ? `Removed ${dateTime(device.revokedAt, zone)}` : null}
+                  </Note>
+                ))}
+              </Section>
+            ) : null}
+            {sheet?.kind === 'pair' ? (
+              <PairSheet
+                stations={list.stations}
+                onClose={close}
+                done={(code) => setSheet({ kind: 'code', code: { title: 'Pairing code', explanation: 'On the device to pair, open Relay, choose “Pair this device with a kitchen” and enter this code.', code } })}
+              />
+            ) : null}
+            {sheet?.kind === 'remove' ? (
+              <ConfirmSheet
+                title="Remove this device?"
+                message="Anyone using it is signed out right away."
+                confirm={`Remove ${sheet.device.label}`}
+                act={() => void runner.run('revoke', () => owner.command('access.revokeDevice', { deviceId: sheet.device.id }), 'Device removed')}
+                onClose={close}
+              />
+            ) : null}
+            {sheet?.kind === 'code' ? <OneTimeCodeSheet {...sheet.code} onDone={close} /> : null}
+          </>
+        );
+      }}
+    </Screen>
+  );
+}
+
+const MODES = [
+  ['station', 'Station screen'],
+  ['expediter', 'Pass screen'],
+  ['manager', 'Manager device'],
+] as const;
+
+function PairSheet({ stations, done, onClose }: { stations: readonly StationRef[]; done: (code: string) => void; onClose: () => void }) {
+  const owner = useOwner();
+  const runner = useActions();
+  const [label, setLabel] = useState('');
+  const [mode, setMode] = useState('station');
+  const [chosen, setChosen] = useState<string[]>([]);
+  const station = mode === 'station';
+  const valid = label.trim() !== '' && (!station || chosen.length > 0);
+  const submit = () =>
+    codeFrom(runner, done, () => owner.command('access.createEnrollment', { label: label.trim(), mode, ...(station ? { stationIds: stations.map((s) => s.id).filter((id) => chosen.includes(id)) } : {}) }));
+  return (
+    <FormSheet title="Pair a device" confirm="Create code" disabled={!valid} runner={runner} submit={submit} onClose={onClose} testId="pair-sheet">
+      <Field label="Device name">{(id) => <input id={id} autoComplete="off" maxLength={60} placeholder="e.g. Grill tablet" value={label} onChange={(e) => setLabel(e.target.value)} data-testid="device-label" />}</Field>
+      <div>
+        <Choices legend="Used as" options={MODES} value={mode} onChange={setMode} testId="device-mode" />
+        <p className="o-note">A station or pass screen can only ever do kitchen work, whoever unlocks it.</p>
+      </div>
+      {station ? stations.length === 0 ? <Banner tone="warning" text="Add stations first." /> : <StationChecks legend="Shows tickets for" hint="" stations={stations} value={chosen} onChange={setChosen} /> : null}
+    </FormSheet>
+  );
+}
