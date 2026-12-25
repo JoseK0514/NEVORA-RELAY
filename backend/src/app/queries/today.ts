@@ -75,7 +75,9 @@ export async function today(tx: Tx, scope: Scope): Promise<Record<string, unknow
        (SELECT count(DISTINCT c.order_id)::int FROM order_changes c WHERE c.location_id = $1 AND c.status = 'open') AS needs_decision,
        (SELECT count(*)::int FROM operational_exceptions e WHERE e.location_id = $1 AND e.status = 'open') AS open_exceptions,
        (SELECT count(*)::int FROM preparation_attempts a WHERE a.location_id = $1 AND a.state = 'canceled' AND a.consumed AND a.disposition = 'unclassified') AS unclassified,
-       (SELECT r.status FROM location_runtime r WHERE r.location_id = $1) AS runtime_status`,
+       (SELECT r.status FROM location_runtime r WHERE r.location_id = $1) AS runtime_status,
+       (SELECT count(*)::int FROM menu_items m WHERE m.location_id = $1 AND m.active) AS menu_items,
+       (SELECT count(*)::int FROM menu_items m WHERE m.location_id = $1 AND m.active AND m.recipe_id IS NOT NULL) AS tracked_items`,
     [scope.locationId],
   );
   const conn = await tx.maybeOne(`SELECT status, display_name FROM pos_connections WHERE location_id = $1 AND status <> 'disconnected'`, [scope.locationId]);
@@ -101,6 +103,8 @@ export async function today(tx: Tx, scope: Scope): Promise<Record<string, unknow
       inRecovery: also.runtime_status === 'recovery',
       pos: conn ? { status: conn.status, displayName: conn.display_name } : null,
     },
+    // How much of the menu moves stock when it is sold: "10 of 42 items track stock".
+    coverage: { tracked: also.tracked_items, total: also.menu_items },
     tickets: tickets.map((t) => ({
       runId: t.run_id,
       orderId: t.order_id,

@@ -7,10 +7,13 @@
       "name": "Brisket by weight",
       "variationName": null,
       "quantityKind": "weighed",
+      "category": "Mains",
       "recipeId": null,
       "recipeName": null,
-      "stationIds": [],
-      "routingVersion": 0,
+      "stationIds": [
+        "00000000-0000-4000-8000-000000000009"
+      ],
+      "routingVersion": 1,
       "ready": false
     },
     {
@@ -20,6 +23,7 @@
       "name": "Burger",
       "variationName": null,
       "quantityKind": "count",
+      "category": "Mains",
       "recipeId": "00000000-0000-4000-8000-000000000060",
       "recipeName": "Burger",
       "stationIds": [
@@ -36,10 +40,13 @@
       "name": "Chef special",
       "variationName": null,
       "quantityKind": "count",
+      "category": null,
       "recipeId": null,
       "recipeName": null,
-      "stationIds": [],
-      "routingVersion": 0,
+      "stationIds": [
+        "00000000-0000-4000-8000-000000000009"
+      ],
+      "routingVersion": 1,
       "ready": false
     },
     {
@@ -49,10 +56,13 @@
       "name": "Fries",
       "variationName": null,
       "quantityKind": "count",
+      "category": "Sides",
       "recipeId": null,
       "recipeName": null,
-      "stationIds": [],
-      "routingVersion": 0,
+      "stationIds": [
+        "00000000-0000-4000-8000-000000000009"
+      ],
+      "routingVersion": 1,
       "ready": false
     },
     {
@@ -62,10 +72,13 @@
       "name": "House salad",
       "variationName": null,
       "quantityKind": "count",
+      "category": "Sides",
       "recipeId": null,
       "recipeName": null,
-      "stationIds": [],
-      "routingVersion": 0,
+      "stationIds": [
+        "00000000-0000-4000-8000-000000000009"
+      ],
+      "routingVersion": 1,
       "ready": false
     },
     {
@@ -75,10 +88,13 @@
       "name": "Soda",
       "variationName": null,
       "quantityKind": "count",
+      "category": "Drinks",
       "recipeId": null,
       "recipeName": null,
-      "stationIds": [],
-      "routingVersion": 0,
+      "stationIds": [
+        "00000000-0000-4000-8000-000000000009"
+      ],
+      "routingVersion": 1,
       "ready": false
     }
   ],
@@ -124,6 +140,38 @@
       "id": "00000000-0000-4000-8000-000000000017",
       "label": "Assembly",
       "sortOrder": 2
+    }
+  ],
+  "categories": [
+    {
+      "name": "Drinks",
+      "items": 1,
+      "routed": 1,
+      "stationIds": [
+        "00000000-0000-4000-8000-000000000009"
+      ]
+    },
+    {
+      "name": "Mains",
+      "items": 2,
+      "routed": 2,
+      "stationIds": null
+    },
+    {
+      "name": "Sides",
+      "items": 2,
+      "routed": 2,
+      "stationIds": [
+        "00000000-0000-4000-8000-000000000009"
+      ]
+    },
+    {
+      "name": null,
+      "items": 1,
+      "routed": 1,
+      "stationIds": [
+        "00000000-0000-4000-8000-000000000009"
+      ]
     }
   ]
 }

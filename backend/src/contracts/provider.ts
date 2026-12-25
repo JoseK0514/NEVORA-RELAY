@@ -94,7 +94,8 @@ export interface ScopedConnection {
 
 export interface ProviderMenuSnapshot {
   revision: string;
-  items: Array<{ externalItemId: string; externalVariationId: string; name: string; variationName: string | null; quantityKind: 'count' | 'weighed' }>;
+  /** `category` is the provider's own menu section for the item, when it has one. */
+  items: Array<{ externalItemId: string; externalVariationId: string; name: string; variationName: string | null; quantityKind: 'count' | 'weighed'; category?: string | null }>;
   modifiers: Array<{ externalModifierId: string; name: string; groupName: string | null }>;
 }
 

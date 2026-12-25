@@ -696,13 +696,25 @@ describe('Restart, resumed setup and recovery', () => {
     assert.equal((await s.get(owner, `/api/v1/locations/${locationId}/integration/provider-locations`)).mappedLocationId, choices.locations[0].externalLocationId);
     await s.cmd(owner, locationId, 'pos.importMenu', { connectionId: connect.result.connectionId });
     await s.cmd(owner, locationId, 'config.createStation', { label: 'Grill' });
-    assert.equal((await setup()).nextStep, 'ingredients');
+    // Stations exist; the next thing is to send the menu to them. Stock comes later and is no
+    // longer in the way: the imported menu carries the POS's own categories for routing.
+    assert.equal((await setup()).nextStep, 'routing');
+    const imported = await s.get(owner, `/api/v1/locations/${locationId}/menu`);
+    assert.deepEqual(
+      imported.categories.map((c: any) => [c.name, c.items, c.routed]),
+      [
+        ['Drinks', 1, 0],
+        ['Mains', 2, 0],
+        ['Sides', 2, 0],
+        [null, 1, 0],
+      ],
+    );
 
     await s.restartApi();
     const again = await s.http('POST', '/api/v1/auth/signin', { body: { email, password } });
     owner = { token: again.body.token as string };
     const resumed = await setup();
-    assert.equal(resumed.nextStep, 'ingredients', 'the same step is next after a restart and a new session');
+    assert.equal(resumed.nextStep, 'routing', 'the same step is next after a restart and a new session');
     assert.equal(resumed.complete, false);
     assert.deepEqual(
       resumed.steps.filter((x: any) => x.done).map((x: any) => x.key),
@@ -710,6 +722,12 @@ describe('Restart, resumed setup and recovery', () => {
     );
     const loc = (await s.get(owner, '/api/v1/session')).businesses[0].locations[0];
     assert.deepEqual([loc.timezone, loc.serviceDayCutoff], ['America/Chicago', '03:30']);
+
+    // Routing category by category finishes that step in as many commands as there are categories.
+    for (const c of imported.categories) await s.cmd(owner, locationId, 'config.routeCategory', { category: c.name, stationIds: [imported.stations[0].id] });
+    const routed = await setup();
+    assert.equal(routed.nextStep, 'device');
+    assert.deepEqual([routed.kitchenLive, routed.coverage], [false, { tracked: 0, total: 6 }]);
   });
 
   it('a delivery accepted before a restart is still applied after it, once', async () => {

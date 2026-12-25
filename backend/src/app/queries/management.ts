@@ -22,7 +22,12 @@ export async function setupProgress(tx: Tx, scope: Scope): Promise<Record<string
        (SELECT count(*)::int FROM stations s WHERE s.location_id = l.id AND s.status = 'active') AS stations,
        (SELECT count(*)::int FROM ingredients i WHERE i.location_id = l.id AND i.active) AS ingredients,
        (SELECT count(*)::int FROM recipes x WHERE x.location_id = l.id AND x.current_version_id IS NOT NULL) AS recipes,
-       (SELECT count(*)::int FROM menu_items m WHERE m.location_id = l.id AND m.active AND m.recipe_id IS NOT NULL AND cardinality(m.station_ids) > 0) AS mapped_items,
+       (SELECT display_name FROM pos_connections c WHERE c.location_id = l.id AND c.status <> 'disconnected') AS connection_name,
+       (SELECT count(*)::int FROM menu_items m WHERE m.location_id = l.id AND m.active AND m.recipe_id IS NOT NULL) AS tracked_items,
+       (SELECT count(*)::int FROM commercial_orders o WHERE o.location_id = l.id) AS orders,
+       (SELECT count(*)::int FROM ingredients i WHERE i.location_id = l.id AND i.active
+          AND NOT EXISTS (SELECT 1 FROM stock_movements m WHERE m.ingredient_id = i.id)
+          AND NOT EXISTS (SELECT 1 FROM stock_counts c WHERE c.ingredient_id = i.id AND c.status = 'finalized')) AS uncounted,
        (SELECT count(*)::int FROM menu_items m WHERE m.location_id = l.id AND m.active AND cardinality(m.station_ids) > 0) AS routed_items,
        (SELECT count(*)::int FROM location_grants g JOIN memberships mm ON mm.id = g.membership_id WHERE g.location_id = l.id AND g.revoked_at IS NULL AND mm.role <> 'owner' AND mm.status = 'active') AS staff,
        (SELECT count(*)::int FROM invitations i WHERE i.location_id = l.id AND i.redeemed_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > now()) AS pending_invitations,
@@ -30,9 +35,11 @@ export async function setupProgress(tx: Tx, scope: Scope): Promise<Record<string
      FROM locations l WHERE l.id = $1`,
     [scope.locationId],
   );
-  const steps = [
+  // Part 1 gets the kitchen screens working the same day. Part 2 is stock, and grows item by item
+  // afterwards: an item without a recipe still flows through the kitchen and moves no stock.
+  const kitchen = [
     { key: 'location', title: 'Restaurant and location', done: true, detail: `${r.name} · ${r.timezone} · day ends ${r.cutoff}` },
-    { key: 'pos_connect', title: 'Connect the POS', done: r.connection_status != null, detail: r.connection_status ? 'Simulated POS connected' : 'Not connected' },
+    { key: 'pos_connect', title: 'Connect the POS', done: r.connection_status != null, detail: r.connection_status ? `${r.connection_name ?? 'POS'} connected` : 'Not connected' },
     {
       key: 'pos_map',
       title: 'Choose the POS location',
@@ -45,15 +52,47 @@ export async function setupProgress(tx: Tx, scope: Scope): Promise<Record<string
             : 'Not mapped',
     },
     { key: 'menu', title: 'Import the menu', done: r.menu_items > 0, detail: `${r.menu_items} items` },
-    { key: 'stations', title: 'Create stations', done: r.stations > 0, detail: `${r.stations} stations` },
-    { key: 'ingredients', title: 'Add ingredients and opening counts', done: r.ingredients > 0, detail: `${r.ingredients} ingredients` },
-    { key: 'recipes', title: 'Publish a recipe', done: r.recipes > 0, detail: `${r.recipes} recipes` },
-    { key: 'mapping', title: 'Map menu items to recipes and stations', done: r.mapped_items > 0, detail: `${r.mapped_items} of ${r.menu_items} items ready` },
+    { key: 'stations', title: 'Choose stations', done: r.stations > 0, detail: `${r.stations} stations` },
+    {
+      key: 'routing',
+      title: 'Send the menu to stations',
+      done: r.menu_items > 0 && r.routed_items === r.menu_items,
+      detail: `${r.routed_items} of ${r.menu_items} items have a station`,
+    },
+    { key: 'device', title: 'Pair a kitchen screen', done: r.devices > 0, detail: `${r.devices} devices` },
     { key: 'team', title: 'Invite staff', done: r.staff > 0 || r.pending_invitations > 0, detail: `${r.staff} staff · ${r.pending_invitations} pending` },
-    { key: 'device', title: 'Pair a kitchen device', done: r.devices > 0, detail: `${r.devices} devices` },
+    { key: 'test_ticket', title: 'Send a test ticket', done: r.orders > 0, detail: r.orders > 0 ? 'A ticket has reached the kitchen' : 'No ticket received yet' },
   ];
+  const stock = [
+    {
+      key: 'recipes',
+      title: 'Recipes for your best sellers',
+      done: r.tracked_items > 0,
+      detail: `${r.tracked_items} of ${r.menu_items} items track stock`,
+    },
+    {
+      key: 'opening_count',
+      title: 'Opening count',
+      done: r.ingredients > 0 && r.uncounted === 0,
+      detail:
+        r.ingredients === 0 ? 'No ingredients yet' : r.uncounted === 0 ? `${r.ingredients} ingredients counted` : `${r.uncounted} of ${r.ingredients} ingredients not counted yet`,
+    },
+  ];
+  const parts = [
+    { key: 'kitchen', title: 'The kitchen is live', steps: kitchen, done: kitchen.every((s) => s.done) },
+    { key: 'stock', title: 'Every ingredient accounted for', steps: stock, done: stock.every((s) => s.done) },
+  ];
+  const steps = [...kitchen, ...stock];
   const next = steps.find((s) => !s.done) ?? null;
-  return { steps, complete: next === null, nextStep: next?.key ?? null, completedCount: steps.filter((s) => s.done).length };
+  return {
+    parts,
+    steps,
+    kitchenLive: parts[0]?.done ?? false,
+    complete: next === null,
+    nextStep: next?.key ?? null,
+    completedCount: steps.filter((s) => s.done).length,
+    coverage: { tracked: r.tracked_items, total: r.menu_items },
+  };
 }
 
 export async function overview(tx: Tx, scope: Scope): Promise<Record<string, unknown>> {
@@ -623,7 +662,7 @@ export async function recipeVersions(tx: Tx, scope: Scope, recipeId: string): Pr
 export async function menu(tx: Tx, scope: Scope): Promise<Record<string, unknown>> {
   const items = (
     await tx.query(
-      `SELECT m.id, m.external_item_id, m.external_variation_id, m.name, m.variation_name, m.quantity_kind, m.recipe_id, r.name AS recipe_name, m.station_ids, m.routing_version, m.active
+      `SELECT m.id, m.external_item_id, m.external_variation_id, m.name, m.variation_name, m.quantity_kind, m.recipe_id, r.name AS recipe_name, m.station_ids, m.category, m.routing_version, m.active
        FROM menu_items m LEFT JOIN recipes r ON r.id = m.recipe_id WHERE m.location_id = $1 AND m.active ORDER BY lower(m.name)`,
       [scope.locationId],
     )
@@ -644,6 +683,7 @@ export async function menu(tx: Tx, scope: Scope): Promise<Record<string, unknown
       name: m.name,
       variationName: m.variation_name,
       quantityKind: m.quantity_kind,
+      category: m.category,
       recipeId: m.recipe_id,
       recipeName: m.recipe_name,
       stationIds: m.station_ids,
@@ -652,7 +692,26 @@ export async function menu(tx: Tx, scope: Scope): Promise<Record<string, unknown
     })),
     modifiers: modifiers.map((m) => ({ id: m.id, externalModifierId: m.external_modifier_id, name: m.name, groupName: m.group_name })),
     stations: stationRows.map((s) => ({ id: s.id, label: s.label, sortOrder: s.sort_order })),
+    categories: menuCategories(items),
   };
+}
+
+/**
+ * The menu's categories as the POS files them, for routing a whole category at once. `stationIds`
+ * is the routing every item in the category shares, or null when its items differ. Items the POS
+ * filed under no category come last, with a null name.
+ */
+function menuCategories(items: Array<{ category: string | null; station_ids: string[] }>): Array<Record<string, unknown>> {
+  const groups = new Map<string | null, Array<{ station_ids: string[] }>>();
+  for (const i of items) groups.set(i.category, [...(groups.get(i.category) ?? []), i]);
+  const key = (ids: string[]) => [...ids].sort().join(',');
+  return [...groups.entries()]
+    .sort(([a], [b]) => (a === null ? 1 : b === null ? -1 : a.localeCompare(b)))
+    .map(([name, list]) => {
+      const first = list[0]?.station_ids ?? [];
+      const same = list.every((i) => key(i.station_ids) === key(first));
+      return { name, items: list.length, routed: list.filter((i) => i.station_ids.length > 0).length, stationIds: same ? first : null };
+    });
 }
 
 export async function team(tx: Tx, scope: Scope): Promise<Record<string, unknown>> {

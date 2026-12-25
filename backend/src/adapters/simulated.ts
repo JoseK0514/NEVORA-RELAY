@@ -213,6 +213,7 @@ export class SimulatedPosAdapter implements PosAdapter {
         name: i.title,
         variationName: i.variation_title ?? null,
         quantityKind: i.sold_by === 'WEIGHT' ? 'weighed' : 'count',
+        category: typeof i.category === 'string' && i.category.trim() ? i.category.trim().slice(0, 120) : null,
       })),
       modifiers: (c.modifiers as any[]).map((m) => ({ externalModifierId: m.id, name: m.title, groupName: m.group ?? null })),
     };

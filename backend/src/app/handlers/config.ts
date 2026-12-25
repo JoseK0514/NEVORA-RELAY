@@ -174,6 +174,42 @@ export const mapMenuItem = defineHandler({
   },
 });
 
+/**
+ * Sends every item of one menu category to the same stations, instead of item by item. `category`
+ * null means the items the POS filed under no category. Each item changes exactly as
+ * `config.mapMenuItem` would change it, so tickets already in the kitchen keep their routing.
+ */
+export const routeCategory = defineHandler({
+  type: 'config.routeCategory',
+  schema: obj({ category: Type.Union([Type.String({ minLength: 1, maxLength: 120 }), Type.Null()]), stationIds: Type.Array(Id, { maxItems: 12, uniqueItems: true }) }),
+  permissions: ['config.manage', 'recipes.manage'],
+  async handle(ctx, p) {
+    const ok = await ctx.tx.one<{ n: number }>(`SELECT count(*)::int AS n FROM stations WHERE id = ANY($1::uuid[]) AND location_id = $2 AND status = 'active'`, [
+      p.stationIds,
+      ctx.locationId,
+    ]);
+    if (ok.n !== p.stationIds.length) throw unprocessable('UNKNOWN_STATION', 'One of those stations does not exist at this location.');
+    const items = (
+      await ctx.tx.query<{ id: string; station_ids: string[] }>(
+        'SELECT id, station_ids FROM menu_items WHERE location_id = $1 AND active AND category IS NOT DISTINCT FROM $2 ORDER BY id FOR UPDATE',
+        [ctx.locationId, p.category],
+      )
+    ).rows;
+    if (items.length === 0) throw unprocessable('EMPTY_CATEGORY', 'No menu items are in that category.');
+    const wanted = JSON.stringify([...p.stationIds].sort());
+    const changed = items.filter((i) => JSON.stringify([...i.station_ids].sort()) !== wanted).map((i) => i.id);
+    if (changed.length > 0) {
+      await ctx.tx.query('UPDATE menu_items SET station_ids = $2::uuid[], routing_version = routing_version + 1, mapping_updated_at = now() WHERE id = ANY($1::uuid[])', [
+        changed,
+        p.stationIds,
+      ]);
+      ctx.emit({ type: 'config.changed', audience: 'management', payload: { area: 'menu' } });
+    }
+    ctx.audit('config.menu_category.routed', 'location', ctx.locationId, { category: p.category, stationIds: p.stationIds, items: items.length, changed: changed.length });
+    return { category: p.category, items: items.length, changed: changed.length };
+  },
+});
+
 export const updateLocation = defineHandler({
   type: 'config.updateLocation',
   schema: obj({
@@ -221,4 +257,4 @@ export const resolveException = defineHandler({
   },
 });
 
-export const configHandlers = [createStation, updateStation, publishRecipe, mapMenuItem, updateLocation, resolveException];
+export const configHandlers = [createStation, updateStation, publishRecipe, mapMenuItem, routeCategory, updateLocation, resolveException];

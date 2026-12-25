@@ -33,12 +33,12 @@ class SimError extends Error {
   }
 }
 
-const DEFAULT_ITEMS = [
-  { id: 'itm_burger', title: 'Burger', sold_by: 'UNIT' },
-  { id: 'itm_fries', title: 'Fries', sold_by: 'UNIT' },
-  { id: 'itm_salad', title: 'House salad', sold_by: 'UNIT' },
-  { id: 'itm_brisket', title: 'Brisket by weight', sold_by: 'WEIGHT' },
-  { id: 'itm_soda', title: 'Soda', sold_by: 'UNIT' },
+const DEFAULT_ITEMS: Array<{ id: string; title: string; sold_by: string; category?: string }> = [
+  { id: 'itm_burger', title: 'Burger', sold_by: 'UNIT', category: 'Mains' },
+  { id: 'itm_fries', title: 'Fries', sold_by: 'UNIT', category: 'Sides' },
+  { id: 'itm_salad', title: 'House salad', sold_by: 'UNIT', category: 'Sides' },
+  { id: 'itm_brisket', title: 'Brisket by weight', sold_by: 'WEIGHT', category: 'Mains' },
+  { id: 'itm_soda', title: 'Soda', sold_by: 'UNIT', category: 'Drinks' },
   { id: 'itm_special', title: 'Chef special', sold_by: 'UNIT' },
 ];
 const DEFAULT_MODS = [
@@ -61,6 +61,11 @@ export async function buildSimulator(opts: SimulatorOptions): Promise<Simulator>
   await q('CREATE TABLE IF NOT EXISTS simpos.locations (merchant_id text NOT NULL, id text NOT NULL, name text NOT NULL, PRIMARY KEY (merchant_id, id))');
   await q(`CREATE TABLE IF NOT EXISTS simpos.catalog_items (merchant_id text NOT NULL, id text NOT NULL, variation_id text NOT NULL DEFAULT '', title text NOT NULL,
     variation_title text, sold_by text NOT NULL DEFAULT 'UNIT', PRIMARY KEY (merchant_id, id, variation_id))`);
+  // Simulator databases made before menu categories existed get the column and the sample categories.
+  await q('ALTER TABLE simpos.catalog_items ADD COLUMN IF NOT EXISTS category text');
+  for (const i of DEFAULT_ITEMS) {
+    if (i.category) await q(`UPDATE simpos.catalog_items SET category = $2 WHERE id = $1 AND variation_id = '' AND category IS NULL AND title = $3`, [i.id, i.category, i.title]);
+  }
   await q('CREATE TABLE IF NOT EXISTS simpos.catalog_modifiers (merchant_id text NOT NULL, id text NOT NULL, title text NOT NULL, grp text, PRIMARY KEY (merchant_id, id))');
   await q('CREATE SEQUENCE IF NOT EXISTS simpos.change_seq');
   await q(`CREATE TABLE IF NOT EXISTS simpos.orders (merchant_id text NOT NULL, id text NOT NULL, location_id text NOT NULL, rev integer NOT NULL, doc jsonb NOT NULL,
@@ -333,7 +338,7 @@ export async function buildSimulator(opts: SimulatorOptions): Promise<Simulator>
     const m = await provider(req);
     return {
       revision: m.catalog_revision,
-      items: await q('SELECT id, variation_id, title, variation_title, sold_by FROM simpos.catalog_items WHERE merchant_id = $1 ORDER BY id, variation_id', [m.id]),
+      items: await q('SELECT id, variation_id, title, variation_title, sold_by, category FROM simpos.catalog_items WHERE merchant_id = $1 ORDER BY id, variation_id', [m.id]),
       modifiers: await q('SELECT id, title, grp AS "group" FROM simpos.catalog_modifiers WHERE merchant_id = $1 ORDER BY id', [m.id]),
     };
   });
@@ -373,7 +378,9 @@ export async function buildSimulator(opts: SimulatorOptions): Promise<Simulator>
       b.webhookUrl ?? null,
     ]);
     await q('INSERT INTO simpos.locations (merchant_id, id, name) VALUES ($1,$2,$3), ($1,$4,$5)', [id, `${id}_main`, 'Main dining room', `${id}_patio`, 'Patio bar']);
-    for (const i of DEFAULT_ITEMS) await q('INSERT INTO simpos.catalog_items (merchant_id, id, title, sold_by) VALUES ($1,$2,$3,$4)', [id, i.id, i.title, i.sold_by]);
+    for (const i of DEFAULT_ITEMS) {
+      await q('INSERT INTO simpos.catalog_items (merchant_id, id, title, sold_by, category) VALUES ($1,$2,$3,$4,$5)', [id, i.id, i.title, i.sold_by, i.category ?? null]);
+    }
     for (const mod of DEFAULT_MODS) await q('INSERT INTO simpos.catalog_modifiers (merchant_id, id, title, grp) VALUES ($1,$2,$3,$4)', [id, mod.id, mod.title, mod.grp]);
     return { merchantId: id, apiKey, signingSecret };
   });
@@ -395,9 +402,9 @@ export async function buildSimulator(opts: SimulatorOptions): Promise<Simulator>
     const b = (req.body ?? {}) as any;
     for (const i of b.items ?? []) {
       await q(
-        `INSERT INTO simpos.catalog_items (merchant_id, id, variation_id, title, variation_title, sold_by) VALUES ($1,$2,$3,$4,$5,$6)
-         ON CONFLICT (merchant_id, id, variation_id) DO UPDATE SET title = EXCLUDED.title, variation_title = EXCLUDED.variation_title, sold_by = EXCLUDED.sold_by`,
-        [m.id, i.id, i.variationId ?? '', i.title, i.variationTitle ?? null, i.soldBy ?? 'UNIT'],
+        `INSERT INTO simpos.catalog_items (merchant_id, id, variation_id, title, variation_title, sold_by, category) VALUES ($1,$2,$3,$4,$5,$6,$7)
+         ON CONFLICT (merchant_id, id, variation_id) DO UPDATE SET title = EXCLUDED.title, variation_title = EXCLUDED.variation_title, sold_by = EXCLUDED.sold_by, category = EXCLUDED.category`,
+        [m.id, i.id, i.variationId ?? '', i.title, i.variationTitle ?? null, i.soldBy ?? 'UNIT', i.category ?? null],
       );
     }
     for (const mod of b.modifiers ?? []) {

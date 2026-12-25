@@ -124,6 +124,10 @@ try {
   save('board-station', await get(`${L}/board`, grill));
   save('board-owner', await get(`${L}/board`));
   save('overview', await get(`${L}/overview`));
+  // The checklist is complete only when every menu item has a station, so the rest are routed
+  // here, after the boards above were recorded with the menu as the kitchen had it.
+  const unrouted = (await get(`${L}/menu`)).items.filter((i: any) => i.stationIds.length === 0);
+  for (const i of unrouted) await s.cmd(r.owner, r.locationId, 'config.mapMenuItem', { menuItemId: i.id, stationIds: [r.stations.grill!] });
   save('setup-complete', await get(`${L}/setup`));
   const orders = await get(`${L}/orders`);
   save('orders', orders);

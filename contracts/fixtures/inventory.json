@@ -36,31 +36,31 @@
       "menuItemId": "00000000-0000-4000-8000-000000000072",
       "name": "Brisket by weight",
       "missingRecipe": true,
-      "unrouted": true
+      "unrouted": false
     },
     {
       "menuItemId": "00000000-0000-4000-8000-000000000073",
       "name": "Chef special",
       "missingRecipe": true,
-      "unrouted": true
+      "unrouted": false
     },
     {
       "menuItemId": "00000000-0000-4000-8000-000000000074",
       "name": "Fries",
       "missingRecipe": true,
-      "unrouted": true
+      "unrouted": false
     },
     {
       "menuItemId": "00000000-0000-4000-8000-000000000075",
       "name": "House salad",
       "missingRecipe": true,
-      "unrouted": true
+      "unrouted": false
     },
     {
       "menuItemId": "00000000-0000-4000-8000-000000000076",
       "name": "Soda",
       "missingRecipe": true,
-      "unrouted": true
+      "unrouted": false
     }
   ]
 }

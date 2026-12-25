@@ -726,6 +726,54 @@
       }
     },
     {
+      "type": "inventory.countMany",
+      "permissions": [
+        "inventory.correct"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "counts"
+        ],
+        "properties": {
+          "counts": {
+            "minItems": 1,
+            "maxItems": 300,
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "ingredientId",
+                "observedQuantity",
+                "unit"
+              ],
+              "properties": {
+                "ingredientId": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "observedQuantity": {
+                  "minLength": 1,
+                  "maxLength": 24,
+                  "type": "string"
+                },
+                "unit": {
+                  "minLength": 1,
+                  "maxLength": 40,
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "opening": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    {
       "type": "inventory.voidCount",
       "permissions": [
         "inventory.manage"
@@ -957,6 +1005,44 @@
                 "type": "string"
               }
             ]
+          }
+        }
+      }
+    },
+    {
+      "type": "config.routeCategory",
+      "permissions": [
+        "config.manage",
+        "recipes.manage"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "category",
+          "stationIds"
+        ],
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stationIds": {
+            "maxItems": 12,
+            "uniqueItems": true,
+            "type": "array",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         }
       }

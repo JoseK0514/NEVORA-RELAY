@@ -1,4 +1,86 @@
 {
+  "parts": [
+    {
+      "key": "kitchen",
+      "title": "The kitchen is live",
+      "steps": [
+        {
+          "key": "location",
+          "title": "Restaurant and location",
+          "done": true,
+          "detail": "Main · America/New_York · day ends 04:00"
+        },
+        {
+          "key": "pos_connect",
+          "title": "Connect the POS",
+          "done": true,
+          "detail": "Simulated POS connected"
+        },
+        {
+          "key": "pos_map",
+          "title": "Choose the POS location",
+          "done": true,
+          "detail": "Mapped and verified by a received order"
+        },
+        {
+          "key": "menu",
+          "title": "Import the menu",
+          "done": true,
+          "detail": "6 items"
+        },
+        {
+          "key": "stations",
+          "title": "Choose stations",
+          "done": true,
+          "detail": "2 stations"
+        },
+        {
+          "key": "routing",
+          "title": "Send the menu to stations",
+          "done": true,
+          "detail": "6 of 6 items have a station"
+        },
+        {
+          "key": "device",
+          "title": "Pair a kitchen screen",
+          "done": true,
+          "detail": "2 devices"
+        },
+        {
+          "key": "team",
+          "title": "Invite staff",
+          "done": true,
+          "detail": "2 staff · 1 pending"
+        },
+        {
+          "key": "test_ticket",
+          "title": "Send a test ticket",
+          "done": true,
+          "detail": "A ticket has reached the kitchen"
+        }
+      ],
+      "done": true
+    },
+    {
+      "key": "stock",
+      "title": "Every ingredient accounted for",
+      "steps": [
+        {
+          "key": "recipes",
+          "title": "Recipes for your best sellers",
+          "done": true,
+          "detail": "1 of 6 items track stock"
+        },
+        {
+          "key": "opening_count",
+          "title": "Opening count",
+          "done": true,
+          "detail": "2 ingredients counted"
+        }
+      ],
+      "done": true
+    }
+  ],
   "steps": [
     {
       "key": "location",
@@ -26,27 +108,21 @@
     },
     {
       "key": "stations",
-      "title": "Create stations",
+      "title": "Choose stations",
       "done": true,
       "detail": "2 stations"
     },
     {
-      "key": "ingredients",
-      "title": "Add ingredients and opening counts",
+      "key": "routing",
+      "title": "Send the menu to stations",
       "done": true,
-      "detail": "2 ingredients"
+      "detail": "6 of 6 items have a station"
     },
     {
-      "key": "recipes",
-      "title": "Publish a recipe",
+      "key": "device",
+      "title": "Pair a kitchen screen",
       "done": true,
-      "detail": "1 recipes"
-    },
-    {
-      "key": "mapping",
-      "title": "Map menu items to recipes and stations",
-      "done": true,
-      "detail": "1 of 6 items ready"
+      "detail": "2 devices"
     },
     {
       "key": "team",
@@ -55,13 +131,30 @@
       "detail": "2 staff · 1 pending"
     },
     {
-      "key": "device",
-      "title": "Pair a kitchen device",
+      "key": "test_ticket",
+      "title": "Send a test ticket",
       "done": true,
-      "detail": "2 devices"
+      "detail": "A ticket has reached the kitchen"
+    },
+    {
+      "key": "recipes",
+      "title": "Recipes for your best sellers",
+      "done": true,
+      "detail": "1 of 6 items track stock"
+    },
+    {
+      "key": "opening_count",
+      "title": "Opening count",
+      "done": true,
+      "detail": "2 ingredients counted"
     }
   ],
+  "kitchenLive": true,
   "complete": true,
   "nextStep": null,
-  "completedCount": 10
+  "completedCount": 11,
+  "coverage": {
+    "tracked": 1,
+    "total": 6
+  }
 }

@@ -20,6 +20,10 @@
       "displayName": "Simulated POS"
     }
   },
+  "coverage": {
+    "tracked": 1,
+    "total": 6
+  },
   "tickets": [
     {
       "runId": "00000000-0000-4000-8000-000000000027",

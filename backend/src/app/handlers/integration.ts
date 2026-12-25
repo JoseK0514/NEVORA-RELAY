@@ -175,11 +175,12 @@ export const importMenu = defineHandler({
     let added = 0;
     for (const i of menu.items) {
       const r = await ctx.tx.one<{ inserted: boolean }>(
-        `INSERT INTO menu_items (business_id, location_id, connection_id, external_item_id, external_variation_id, name, variation_name, quantity_kind, source_revision)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
-         ON CONFLICT (connection_id, external_item_id, external_variation_id) DO UPDATE SET name = EXCLUDED.name, variation_name = EXCLUDED.variation_name, source_revision = EXCLUDED.source_revision, active = true
+        `INSERT INTO menu_items (business_id, location_id, connection_id, external_item_id, external_variation_id, name, variation_name, quantity_kind, source_revision, category)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+         ON CONFLICT (connection_id, external_item_id, external_variation_id) DO UPDATE SET name = EXCLUDED.name, variation_name = EXCLUDED.variation_name, source_revision = EXCLUDED.source_revision,
+           category = EXCLUDED.category, active = true
          RETURNING (xmax = 0) AS inserted`,
-        [ctx.businessId, ctx.locationId, p.connectionId, i.externalItemId, i.externalVariationId, i.name, i.variationName, i.quantityKind, menu.revision],
+        [ctx.businessId, ctx.locationId, p.connectionId, i.externalItemId, i.externalVariationId, i.name, i.variationName, i.quantityKind, menu.revision, i.category ?? null],
       );
       if (r.inserted) added++;
     }
