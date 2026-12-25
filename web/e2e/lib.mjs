@@ -202,6 +202,13 @@ export async function run({ name, database, seed = true, folders = [] }, work) {
   await down({ keepDatabase: true });
   let web;
   let browser;
+  // Stopped half way: the servers were started apart from this process and would stay behind.
+  for (const signal of ['SIGINT', 'SIGTERM']) {
+    process.once(signal, () => {
+      web?.kill('SIGTERM');
+      void down({ keepDatabase: true }).finally(() => process.exit(130));
+    });
+  }
   try {
     dropDatabase(database);
     dropDatabase(`${database}_ctl`);

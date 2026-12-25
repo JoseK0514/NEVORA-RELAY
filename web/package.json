@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "RELAY kitchen and pass screens in the browser. A second front end on the same server; it holds no kitchen rules.",
+  "description": "RELAY in the browser: the kitchen and pass screens, and the owner's side. A second front end on the same server; it holds no kitchen rules.",
   "engines": {
     "node": ">=22.18"
   },
@@ -13,8 +13,12 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "node --test 'test/**/*.test.ts'",
+    "check": "node e2e/check.mjs",
     "e2e": "node e2e/kitchen.e2e.mjs",
-    "e2e:owner-day": "node e2e/owner-day.e2e.mjs"
+    "e2e:owner-day": "node e2e/owner-day.e2e.mjs",
+    "e2e:owner-stock": "node e2e/owner-stock.e2e.mjs",
+    "e2e:joined": "node e2e/joined.e2e.mjs",
+    "e2e:demo": "node e2e/demo.e2e.mjs"
   },
   "dependencies": {
     "@phosphor-icons/react": "2.1.10",

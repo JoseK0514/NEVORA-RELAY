@@ -77,7 +77,7 @@ await run({ name: 'demo', database: 'relay_test_webdemo', seed: false, folders: 
   check(await label(page).isVisible(), 'the screen says it is a demo');
   const person = await ownerServer(PERSON);
   let server = await person.at(DEMO);
-  same((await server.get('/orders')).orders.length, 2, 'sample orders waiting when it opens');
+  await eventually(async () => (await server.get('/orders')).orders.length, 2, 'sample orders waiting when it opens');
 
   say('== What does not belong in a demo is not there');
   await settled(page);
@@ -140,7 +140,7 @@ await run({ name: 'demo', database: 'relay_test_webdemo', seed: false, folders: 
   check(fresh.locationId !== server.locationId, 'starting over opens a new demo');
   server = fresh;
   same((await server.stock('Ground beef')).onHand, 6, 'beef on its shelf');
-  same((await server.get('/orders')).orders.length, 2, 'orders in it');
+  await eventually(async () => (await server.get('/orders')).orders.length, 2, 'orders in it');
   await id(page, 'tab-inventory').click();
   check((await text(page, 'ingredient-Ground beef')).includes('On hand 6.000 kg'), 'the screen shows the full shelf, not the old one');
   await id(line, 'pairing-code').waitFor({ timeout: 45_000 });
