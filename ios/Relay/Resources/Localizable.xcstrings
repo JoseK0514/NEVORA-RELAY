@@ -2361,6 +2361,16 @@
         }
       }
     },
+    "Unit" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unidad"
+          }
+        }
+      }
+    },
     "Unlock" : {
       "localizations" : {
         "es" : {

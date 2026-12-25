@@ -69,7 +69,7 @@ function literals(path) {
     const wholeLine = source.slice(lineStart, source.indexOf('\n', m.index));
     if (/^\s*\/\//.test(wholeLine)) continue; // a comment
     // A ternary's branches count only on a line that is a ternary, and only when they hold words.
-    if (/[?:] "$/.test(m[0]) && (!/ \? /.test(wholeLine) || !/[a-z] [a-z]|^[A-Z][a-z]+$/.test(text))) continue;
+    if (/^[?:] "$/.test(m[0]) && (!/ \? /.test(wholeLine) || !/[a-z] [a-z]|^[A-Z][a-z]+$/.test(text))) continue;
     found.push({ text, line: source.slice(0, m.index).split('\n').length });
   }
   return found;

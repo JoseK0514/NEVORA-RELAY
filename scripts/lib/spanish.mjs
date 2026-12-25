@@ -71,6 +71,7 @@ export const SPANISH = {
   'Start %@, portion %lld': 'Empezar %1$@, porción %2$lld',
   // A Start tapped by mistake can be taken back for 30 seconds.
   'Undo': 'Deshacer',
+  Unit: 'Unidad',
   'Undo Start for %@': 'Deshacer el inicio de %@',
   'Start undone on ticket %@': 'Inicio deshecho en la orden %@',
   'Start can only be undone for 30 seconds. If it won’t be served, report a mistake.': 'Empezar solo se puede deshacer durante 30 segundos. Si no se va a servir, avisa de un error.',

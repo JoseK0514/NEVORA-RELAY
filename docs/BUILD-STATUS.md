@@ -331,7 +331,10 @@ step.
       - Owner tour on iPad: a real fault. The stock sheet dropped as the keyboard left and the
         tap on lb was lost. Stock and ingredient sheets are now full height and stay put.
       - Accessibility on iPhone: the test typed before the field had the cursor. It now waits.
-      - Build job: the core check did not state its macOS version. It does now.
+      - Build job: the app compiled; the job stopped because "Unit", read out by VoiceOver, had
+        no Spanish. Added. The local check had skipped that kind of string and now covers it
+        (290 literals, was 129). The core tests' failures did not stop the job either (a missing
+        `pipefail`, and fixtures not found through the package's links); both fixed.
 - [ ] Simulator run on the final commit, then: certification by the connecting engineer, a gap
       review and a user experience review (both report only).
 - [ ] Set the app up in the simulators on José's Mac once phase 1 passes (he agreed). The

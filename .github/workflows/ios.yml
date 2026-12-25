@@ -29,7 +29,9 @@ jobs:
         run: xcodebuild -version && swift --version
       - name: Core contract tests (Swift package)
         working-directory: ios/CoreCheck
-        run: swift test 2>&1 | tail -40
+        run: |
+          set -o pipefail
+          swift test 2>&1 | tee core.log | grep -vE "' (started|passed)"
       # Signed ad hoc ("sign to run locally"): an unsigned app has no keychain, so a sign-in or
       # pairing would not survive the app being reopened. KeychainTests checks this.
       - name: Build app and tests for the simulator
