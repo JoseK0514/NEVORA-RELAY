@@ -47,7 +47,8 @@ Ticket 0042, two burgers, held at the POS. The command prints the order id (`ord
 ./scripts/demo-order release <the ord_… id>
 ```
 
-- iPhone: ticket 0042 appears for Gary without a refresh, with two **Start** buttons.
+- iPhone: ticket 0042 appears for Gary without a refresh, with a **Start** button for each
+  burger and **Start all 2** above them.
 - iPad, **Inventory**: beef 5.000 on hand, 0.300 reserved, 4.700 available. Buns 10, 2, 8.
 
 ## 5. Cook
@@ -56,16 +57,18 @@ Ticket 0042, two burgers, held at the POS. The command prints the order id (`ord
   available figure stays 4.700: cooking turns a reservation into consumption, it does not take
   more.
 - Tap **Start** on portion 2. Beef 4.700, reserved 0, available 4.700. Buns 8, 0, 8.
-- Tap **Ready** on both.
-- iPad, **Kitchen**: ticket 0042 says **Waiting for Assembly · 2 Burger** and **Hand off** is
-  disabled. One station being done is not the order being done.
+- Tap **Ready** on both (or **All 2 ready**).
+- iPad, **Kitchen**: ticket 0042 says **Waiting**, each burger shows **Assembly not started**,
+  and **Hand off** is disabled. One station being done is not the order being done.
 - iPhone: tap **Lock**, then unlock as **Ana Assembly**, PIN `5913`. Start and Ready both
   portions. Stock does not move: each burger was already consumed once.
 
 ## 6. Hand off
 
-- iPad, **Kitchen**: ticket 0042 now says **Ready**. Tap **Hand off**.
-- The ticket leaves the line device and shows **Handed off** with the time and your name.
+- iPad, **Kitchen**: ticket 0042 now says **Ready to hand off** and has moved to the top. Tap
+  **Hand off**.
+- The ticket leaves the line device and the live list. Tap **Show handed off (1)** under the
+  list to see it again, marked **Handed off** with the time and your name.
 
 ## 7. Trace the stock
 
@@ -85,16 +88,19 @@ Ticket 0042, two burgers, held at the POS. The command prints the order id (`ord
 
 ## If you have two more minutes
 
-- **A remake.** iPad, **Kitchen**, ticket 0042: **Open replacement**, one burger, give a reason.
+- **A replacement.** iPad, **Kitchen**, **Show handed off (1)**, ticket 0042: **Open
+  replacement**, one burger, pick or type a reason, **Send to kitchen**.
   A second run opens; the first handoff stays in the history. Cook and hand it off: beef ends at
   4.550.
 - **A change mid-cook.** **More → Simulated POS**, open a ticket, change a quantity after
   cooking has started. The pass shows a decision to make instead of changing the ticket
   silently.
-- **A count.** **Inventory → an ingredient → Start a count**. Enter what is on the shelf.
+- **A count.** **Inventory → an ingredient → Start a count**. The count sheet opens straight
+  away. Enter what is on the shelf.
   Deliveries recorded before you finalize are carried forward.
-- **A lost connection.** `./scripts/dev-down` while the app is open. A banner says the app
-  cannot reach the server and the screen is marked stale. `./scripts/dev-up` and it catches up.
+- **A lost connection.** `./scripts/dev-down` while the app is open. A banner says
+  **Reconnecting** and gives the time the screen was last updated. `./scripts/dev-up` and it
+  catches up.
 
 ## Stop
 
