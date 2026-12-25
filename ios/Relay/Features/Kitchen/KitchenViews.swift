@@ -110,18 +110,18 @@ struct BoardScreen: View {
         .sheet(item: $sheet) { item in
             switch item {
             case let .decision(order, change, decision):
-                DecisionSheet(order: order, change: change, decision: decision)
+                DecisionSheet(order: order, change: change, decision: decision, done: { runner.confirm($0) })
             case let .mistake(order, portion):
                 MistakeSheet(order: order, portion: portion, atPass: mode == .expediter,
                              other: { sheet = .remake(order, portion) },
                              done: { runner.confirm($0) })
             case let .remake(order, portion):
-                RemakeSheet(order: order, portion: portion)
+                RemakeSheet(order: order, portion: portion, done: { runner.confirm($0) })
             case let .replacement(order):
-                ReplacementSheet(order: order)
+                ReplacementSheet(order: order, done: { runner.confirm($0) })
             }
         }
-        .actionFeedback(runner)
+        .actionFeedback(runner, felt: false)
     }
 
     /// While the link is down the tickets on screen are old, and the banner says how old.
@@ -210,6 +210,8 @@ struct BoardScreen: View {
                     }
                 }
                 .padding()
+                // Room to bring the last ticket's buttons above a confirmation.
+                .padding(.bottom, 56)
             }
             .refreshable { await live.refresh() }
         }
@@ -282,9 +284,7 @@ struct BoardScreen: View {
     private func send(_ type: String, order: BoardOrder, task: Portion.Task) async {
         let orderId = order.id
         let taskId = task.id
-        // Taking a Start back is the one step a cook should see confirmed in words.
-        let success = type == "kitchen.undoStart" ? String(localized: "Start undone on ticket \(order.displayReference)") : nil
-        await runner.enqueue(lane: orderId, key: taskId, success: success) {
+        let committed = await runner.enqueue(lane: orderId, key: taskId) {
             guard let now = live.board?.orders.first(where: { $0.id == orderId }), let run = now.run,
                   let portion = now.portions.first(where: { $0.tasks.contains { $0.id == taskId } })
             else {
@@ -305,6 +305,12 @@ struct BoardScreen: View {
             }
             // Whatever the outcome, show what the server now holds before the next action is sent.
             await live.refresh()
+        }
+        // Taking a Start back is the one step a cook should see confirmed in words: once for a whole
+        // row, when its last portion is back.
+        if committed, type == "kitchen.undoStart",
+           !order.portions.contains(where: { $0.tasks.contains { runner.isPending($0.id) } }) {
+            runner.confirm(String(localized: "Start undone on ticket \(order.displayReference)"))
         }
     }
 
@@ -1133,6 +1139,8 @@ struct DecisionSheet: View {
     let order: BoardOrder
     let change: BoardOrder.Change
     let decision: String
+    /// Called with the words that confirm the decision, once the server has accepted it.
+    let done: (String) -> Void
     @State private var reason = ""
     @State private var disposition = "waste"
 
@@ -1158,7 +1166,7 @@ struct DecisionSheet: View {
     }
 
     var body: some View {
-        FormSheet(title: Self.title(decision), confirmTitle: String(localized: "Confirm"),
+        FormSheet(title: Self.title(decision), confirmTitle: Self.title(decision),
                   confirmDisabled: !ReasonField.valid(reason), runner: runner, confirm: submit) {
             Section("Change on ticket \(order.displayReference)") {
                 Text(KitchenWords.change(change))
@@ -1182,7 +1190,18 @@ struct DecisionSheet: View {
         if needsDisposition { payload["disposition"] = .string(disposition) }
         let ok = await runner.run("decision") { try await model.command("kitchen.resolveChange", .object(payload)) }
         await live.refresh()
+        if ok { done(confirmation) }
         return ok
+    }
+
+    private var confirmation: String {
+        let ticket = order.displayReference
+        switch decision {
+        case "retain": return String(localized: "Ticket \(ticket): kept as made")
+        case "cancel": return String(localized: "Ticket \(ticket): item stopped")
+        case "replace": return String(localized: "Remake sent for ticket \(ticket)")
+        default: return String(localized: "Ticket \(ticket): change acknowledged")
+        }
     }
 }
 
@@ -1305,6 +1324,8 @@ struct RemakeSheet: View {
     @StateObject private var runner = ActionRunner()
     let order: BoardOrder
     let portion: Portion
+    /// Called with the words that confirm the remake, once the server has accepted it.
+    let done: (String) -> Void
     @State private var reason = ""
     @State private var disposition = "waste"
 
@@ -1336,6 +1357,7 @@ struct RemakeSheet: View {
             ])
         }
         await live.refresh()
+        if ok { done(String(localized: "Remake sent for ticket \(order.displayReference)")) }
         return ok
     }
 }
@@ -1346,6 +1368,8 @@ struct ReplacementSheet: View {
     @EnvironmentObject private var live: LiveStore
     @StateObject private var runner = ActionRunner()
     let order: BoardOrder
+    /// Called with the words that confirm the replacement, once the server has accepted it.
+    let done: (String) -> Void
     @State private var reason = ""
     @State private var quantities: [String: Int] = [:]
 
@@ -1406,6 +1430,7 @@ struct ReplacementSheet: View {
             ])
         }
         await live.refresh()
+        if ok { done(String(localized: "Replacement for ticket \(order.displayReference) sent to the kitchen")) }
         return ok
     }
 }
