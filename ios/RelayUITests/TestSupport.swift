@@ -317,9 +317,27 @@ class RelayUITestCase: XCTestCase {
 
     func type(_ text: String, into identifier: String, timeout: TimeInterval = 30, file: StaticString = #filePath, line: UInt = #line) {
         let field = waitFor(element(identifier), identifier, timeout: timeout, file: file, line: line)
-        field.tap()
-        Thread.sleep(forTimeInterval: 0.4)
-        field.typeText(text)
+        // On a busy simulator a tap can land before the field takes the keyboard, and the typed
+        // text then goes nowhere. Type only once the field has focus, and check it arrived.
+        for attempt in 1...3 {
+            field.tap()
+            _ = app.keyboards.firstMatch.waitForExistence(timeout: 3)
+            Thread.sleep(forTimeInterval: 0.4)
+            field.typeText(text)
+            Thread.sleep(forTimeInterval: 0.3)
+            if hasText(field) { return }
+            if attempt == 3 {
+                capture("failure-typing-\(identifier)")
+                XCTFail("Typing into \(identifier) did not arrive", file: file, line: line)
+            }
+        }
+    }
+
+    /// True when the field shows something other than its placeholder. A secure field reports
+    /// bullets, which is enough to know the text arrived.
+    private func hasText(_ field: XCUIElement) -> Bool {
+        guard field.exists, let value = field.value as? String else { return true }
+        return !value.isEmpty && value != field.placeholderValue
     }
 
     /// Taps the confirming button of a confirmation dialog (the last button with that title).
@@ -434,14 +452,23 @@ class RelayUITestCase: XCTestCase {
     }
 
     func openTab(_ name: String, file: StaticString = #filePath, line: UInt = #line) {
-        let tabBarButton = app.tabBars.buttons[name]
-        if tabBarButton.waitForExistence(timeout: 8) {
-            tabBarButton.tap()
-        } else {
-            let button = app.buttons[name].firstMatch
+        var button = app.tabBars.buttons[name]
+        if !button.waitForExistence(timeout: 8) {
+            button = app.buttons[name].firstMatch
             waitFor(button, "the \(name) tab", file: file, line: line)
-            button.tap()
         }
+        // A tap on the tab bar is sometimes swallowed while the screen behind it is still
+        // settling. The tab must actually become the selected one.
+        for _ in 0..<4 {
+            button.tap()
+            let deadline = Date().addingTimeInterval(4)
+            while Date() < deadline {
+                if button.isSelected { return }
+                Thread.sleep(forTimeInterval: 0.25)
+            }
+        }
+        capture("failure-tab-\(name)")
+        XCTFail("The \(name) tab did not open", file: file, line: line)
     }
 
     /// Reads stock from the server until it matches, then records what was observed.

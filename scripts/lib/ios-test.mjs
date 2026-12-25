@@ -88,6 +88,10 @@ function build() {
 }
 
 const INFRASTRUCTURE_FAILURE = /Unable to find a device matching|Timed out while enabling automation mode|hung before establishing connection|failed to initialize for UI testing|Failed to background test runner|Lost connection to the application/;
+// XCTest reports these as test errors, but they say the test runner lost the app or the
+// simulator, not that the app did something wrong. Checks that fail after one of them are
+// consequences of it; checks that failed before it still count as failed checks.
+const AUTOMATION_LOST = /Failed to get list of active applications|Timed out while fetching attributes|Lost connection to the application/;
 
 /** Runs selected tests on one simulator once. Resolves with the exit code; never rejects. */
 function runOnce(label, sim, only, out, env = {}) {
@@ -101,12 +105,16 @@ function runOnce(label, sim, only, out, env = {}) {
     writeFileSync(log, '');
     let assertionFailed = false;
     let infrastructure = false;
+    let automationLost = false;
     // The log is written as it arrives, so an interrupted or cancelled run still leaves evidence.
     const keep = (chunk) => {
       appendFileSync(log, chunk);
       for (const line of String(chunk).split('\n')) {
-        if (/: error: -\[/.test(line)) assertionFailed = true;
-        if (INFRASTRUCTURE_FAILURE.test(line)) infrastructure = true;
+        if (/: error: -\[/.test(line)) {
+          if (AUTOMATION_LOST.test(line)) automationLost = true;
+          else if (!automationLost) assertionFailed = true;
+        }
+        if (INFRASTRUCTURE_FAILURE.test(line) || AUTOMATION_LOST.test(line)) infrastructure = true;
         if (/Test Case .* (started|passed|failed)|Testing started|error:|\*\* TEST|XCTAssert|Checkpoint|Accessibility audit|^\S+: .* \(.*“/.test(line)) say(`[${label}] ${line.trim().slice(0, 500)}`);
       }
     };
@@ -118,7 +126,7 @@ function runOnce(label, sim, only, out, env = {}) {
     }, TEST_TIMEOUT_MINUTES * 60_000);
     child.on('close', (code) => {
       clearTimeout(limit);
-      // Only a run that never reached an assertion counts as a simulator or runner problem.
+      // Only a run with no failed check of its own counts as a simulator or runner problem.
       resolve({ label, code, bundle, infrastructure: code !== 0 && infrastructure && !assertionFailed });
     });
   });
@@ -132,7 +140,7 @@ async function runTests(label, sim, only, out, env = {}, { retries = 2, beforeRe
   let result;
   for (let attempt = 0; attempt <= retries; attempt++) {
     if (attempt > 0) {
-      say(`== ${label}: the simulator or test runner did not start; trying again (${attempt} of ${retries})`);
+      say(`== ${label}: the simulator or test runner did not start or stopped responding; trying again (${attempt} of ${retries})`);
       if (existsSync(join(out, `${label}.log`))) renameSync(join(out, `${label}.log`), join(out, `${label}.attempt-${attempt}.log`));
       await beforeRetry();
     }
@@ -250,7 +258,7 @@ async function main() {
       let pair;
       for (let attempt = 0; attempt < 3; attempt++) {
         if (attempt > 0) {
-          say(`== Acceptance A: a simulator or test runner did not start; starting both again from fresh data (${attempt} of 2)`);
+          say(`== Acceptance A: a simulator or test runner did not start or stopped responding; starting both again from fresh data (${attempt} of 2)`);
           conductor.close();
           await freshStack();
           conductor = await startConductor();

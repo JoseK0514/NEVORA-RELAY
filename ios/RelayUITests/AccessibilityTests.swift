@@ -117,7 +117,8 @@ final class AccessibilityTests: RelayUITestCase {
                         let name = element.identifier.isEmpty ? element.label : element.identifier
                         subject = "\(Self.typeName(element.elementType)) “\(name)”"
                     }
-                    let line = "\(screen): \(issue.compactDescription) (\(subject))"
+                    // The detailed description says what the audit saw, which a bare verdict does not.
+                    let line = "\(screen): \(issue.compactDescription) (\(subject)) — \(issue.detailedDescription)"
                     if issue.auditType == .contrast {
                         self.reviewed.append("\(line) — asserted by ContrastTests and read on the screenshot")
                     } else if issue.auditType == .textClipped || issue.auditType == .dynamicType {

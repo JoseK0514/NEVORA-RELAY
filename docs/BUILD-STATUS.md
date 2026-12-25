@@ -57,8 +57,21 @@ step.
         location": the app had no control for it (added, with a server route and test).
         Accessibility: contrast verdicts of the audit proved unreliable and are now recorded,
         not counted; contrast is asserted by ContrastTests.
-      - Next run: Acceptance A past the relaunch to the final state; onboarding past the POS
-        location; accessibility on both devices.
+      - Run 51682904220 (cb2b8bd): a poor run on the runner's side, so it settles little.
+        Passed: first launch (iPhone), reconnect and revocation (iPad), owner tour (iPad).
+        The iPad's first launch never started (three tries). Acceptance A got through the
+        "Start" checkpoint (5.000 / 10) and then both simulators lost their test runner at the
+        same second ("Failed to get list of active applications"): not a verdict on the app,
+        and the relaunch fix is still unproven. On the iPhone three tests failed on dropped
+        input: a tap on the Orders tab did nothing (owner tour, accessibility) and a typed
+        password never arrived (onboarding). Accessibility on iPad: one finding,
+        "Potentially inaccessible text" on Overview with no element named.
+        Changes for the next run: typing and tab taps in the tests now check that they took
+        effect and try again; a stage whose runner loses the app is run again (a failed check
+        still fails the stage); the elapsed-time label now speaks the words it shows; the
+        audit records its detailed description.
+      - Next run (first compile of the review fixes): Acceptance A past the relaunch to the
+        final state; onboarding past the POS location; accessibility on both devices.
 - [x] Clarity pass asked for by José: overview grouped as "Right now" / "Today", stock rows
       only when something needs a look, inventory rows lead with what is available, badges
       only where attention is needed, order detail uses the kitchen's words and moves the POS

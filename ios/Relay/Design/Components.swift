@@ -518,7 +518,8 @@ struct ElapsedLabel: View {
     }
 
     private func label(_ elapsed: String, _ tone: Tone) -> String {
-        let base = oldest ? String(localized: "Oldest ticket waiting \(elapsed)") : String(localized: "Waiting \(elapsed)")
+        // The spoken words contain the words on screen, so what is heard matches what is seen.
+        let base = oldest ? String(localized: "Oldest ticket · \(elapsed), waiting") : String(localized: "Waiting \(elapsed)")
         switch tone {
         case .critical: return base + ", " + String(localized: "a long wait")
         case .warning: return base + ", " + String(localized: "getting long")
