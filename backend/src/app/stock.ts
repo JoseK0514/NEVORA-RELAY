@@ -179,6 +179,15 @@ export async function consumeReservations(ctx: LocationCtx, balances: Balances, 
   return rows.length;
 }
 
+/** A finished count of this ingredient whose expected amount already included the entry at `sequence`. */
+export async function countAfter(ctx: LocationCtx, ingredientId: string, sequence: number | string): Promise<string | null> {
+  const r = await ctx.tx.maybeOne<{ id: string }>(
+    `SELECT id FROM stock_counts WHERE location_id = $1 AND ingredient_id = $2 AND status = 'finalized' AND cutoff_sequence >= $3 ORDER BY cutoff_sequence DESC LIMIT 1`,
+    [ctx.locationId, ingredientId, sequence],
+  );
+  return r?.id ?? null;
+}
+
 /**
  * A Start taken back: return what it used and hold it for the portion again. The journal is never
  * edited, so each use gets a linked entry of the same kind with the opposite sign, and the day's
@@ -186,10 +195,10 @@ export async function consumeReservations(ctx: LocationCtx, balances: Balances, 
  */
 export async function restoreConsumption(ctx: LocationCtx, balances: Balances, attempt: { id: string; orderId: string }): Promise<number> {
   const { rows } = await ctx.tx.query(
-    `SELECT r.id, r.ingredient_id, m.id AS movement_id, m.signed_qty
+    `SELECT r.id, r.ingredient_id, m.id AS movement_id, m.signed_qty, m.location_sequence
      FROM stock_reservations r
      JOIN LATERAL (
-       SELECT m.id, m.signed_qty FROM stock_movements m
+       SELECT m.id, m.signed_qty, m.location_sequence FROM stock_movements m
        WHERE m.attempt_id = r.attempt_id AND m.ingredient_id = r.ingredient_id AND m.kind = 'consumption' AND m.signed_qty < 0
          AND NOT EXISTS (SELECT 1 FROM stock_movements c WHERE c.corrects_movement_id = m.id)
        ORDER BY m.location_sequence DESC LIMIT 1
@@ -216,6 +225,19 @@ export async function restoreConsumption(ctx: LocationCtx, balances: Balances, a
       correctsMovementId: r.movement_id,
       reason: 'Start undone',
     });
+    // A count taken since then already found this on the shelf, so it is not put back a second time.
+    const counted = await countAfter(ctx, r.ingredient_id, r.location_sequence);
+    if (counted) {
+      await postMovement(ctx, balances, {
+        ingredientId: r.ingredient_id,
+        signedQty: -qty,
+        kind: 'count_adjustment',
+        effectKey: `undo-counted:${r.movement_id}`,
+        sourceType: 'count',
+        sourceId: counted,
+        reason: 'Start undone: the count already included this',
+      });
+    }
     const b = bal(balances, r.ingredient_id);
     b.reserved += qty;
     b.dirty = true;

@@ -9,7 +9,7 @@ import { conflict, notFound, RelayError, unprocessable } from '../../errors.ts';
 import { sealSecret } from '../crypto.ts';
 import { isDemo } from '../demo.ts';
 import { resolveExceptionByKey } from '../exceptions.ts';
-import { type AppDeps, defineHandler } from '../executor.ts';
+import { type AppDeps, type CommandCtx, defineHandler } from '../executor.ts';
 import { enqueueJob, loadCredentials } from '../integration.ts';
 import { applyOrderRevision } from '../order-apply.ts';
 
@@ -61,6 +61,55 @@ export async function providerLocations(
   } catch (e) {
     providerFailure(e);
   }
+}
+
+/**
+ * The menu and orders at this location follow the POS location, not the connection that brought them.
+ *
+ * When the same POS location is connected again, what earlier connections left here moves to the new
+ * one: items keep their recipe and stations, an order that changes later is found instead of cooked
+ * twice, and unfinished intake work can be retried. When it is another POS location, the earlier
+ * items stay for the orders made from them, but no longer count as this kitchen's menu.
+ *
+ * Runs under the location lock, once the new connection knows its POS location. Repeating it changes
+ * nothing. Returns whether the menu changed.
+ */
+async function continueFromEarlier(ctx: CommandCtx, connectionId: string): Promise<boolean> {
+  const earlier = await ctx.tx.query<{ id: string }>(
+    `SELECT o.id FROM pos_connections o JOIN pos_connections c ON c.id = $1
+     WHERE o.location_id = $2 AND o.id <> c.id AND o.status = 'disconnected' AND o.provider = c.provider
+       AND o.external_merchant_id = c.external_merchant_id AND o.external_location_id = c.external_location_id
+     ORDER BY o.created_at DESC`,
+    [connectionId, ctx.locationId],
+  );
+  let changed = 0;
+  // Newest first, so that the most recent recipe and stations win where two connections had the same item.
+  for (const from of earlier.rows) {
+    const p = [from.id, connectionId];
+    const move = async (table: string, same: string) =>
+      (
+        await ctx.tx.query(
+          `UPDATE ${table} o SET connection_id = $2 WHERE o.connection_id = $1 AND NOT EXISTS (SELECT 1 FROM ${table} n WHERE n.connection_id = $2 AND ${same})`,
+          p,
+        )
+      ).rowCount ?? 0;
+    changed += await move('menu_items', 'n.external_item_id = o.external_item_id AND n.external_variation_id = o.external_variation_id');
+    changed += await move('menu_modifiers', 'n.external_modifier_id = o.external_modifier_id');
+    await move('commercial_orders', 'n.external_order_id = o.external_order_id');
+    await move('provider_inbox', 'n.provider_event_id = o.provider_event_id');
+    await move('reconciliation_cursors', 'n.resource_type = o.resource_type');
+    // An item imported a second time starts empty: it takes over what was set up on the first one.
+    // Only from items still in use, so this happens once and never undoes a later choice.
+    await ctx.tx.query(
+      `UPDATE menu_items n SET recipe_id = o.recipe_id, station_ids = o.station_ids, quantity_kind = o.quantity_kind, routing_version = n.routing_version + 1, mapping_updated_at = now()
+       FROM menu_items o WHERE o.connection_id = $1 AND n.connection_id = $2 AND n.external_item_id = o.external_item_id AND n.external_variation_id = o.external_variation_id
+         AND o.active AND o.mapping_updated_at IS NOT NULL AND n.mapping_updated_at IS NULL`,
+      p,
+    );
+  }
+  for (const table of ['menu_items', 'menu_modifiers'])
+    changed += (await ctx.tx.query(`UPDATE ${table} SET active = false WHERE location_id = $1 AND connection_id <> $2 AND active`, [ctx.locationId, connectionId])).rowCount ?? 0;
+  return changed > 0;
 }
 
 export const connect = defineHandler({
@@ -140,6 +189,7 @@ export const mapLocation = defineHandler({
   async handle(ctx, p, match) {
     const row = await ctx.tx.maybeOne('SELECT id, status, external_location_id FROM pos_connections WHERE id = $1 FOR UPDATE', [p.connectionId]);
     if (!row) throw notFound('POS connection');
+    if (row.status === 'disconnected') throw conflict('CONNECTION_DISCONNECTED', 'This POS connection was disconnected.');
     if (row.external_location_id && row.external_location_id !== p.externalLocationId) {
       const orders = await ctx.tx.maybeOne('SELECT 1 FROM commercial_orders WHERE connection_id = $1 LIMIT 1', [p.connectionId]);
       if (orders) throw conflict('MAPPING_IN_USE', 'Orders were already received for the current mapping. Disconnect and reconnect to map a different POS location.');
@@ -155,6 +205,7 @@ export const mapLocation = defineHandler({
       if ((e as { code?: string }).code === '23505') throw conflict('PROVIDER_LOCATION_TAKEN', 'That POS location is already connected to another RELAY location.');
       throw e;
     }
+    if (await continueFromEarlier(ctx, p.connectionId)) ctx.emit({ type: 'config.changed', audience: 'management', payload: { area: 'menu' } });
     ctx.emit({ type: 'integration.changed', audience: 'management', payload: { connectionId: p.connectionId } });
     ctx.audit('pos.location.mapped', 'pos_connection', p.connectionId, { externalLocationId: p.externalLocationId, name: match.name });
     return { connectionId: p.connectionId, status: 'mapped', externalLocationName: match.name };
@@ -174,6 +225,12 @@ export const importMenu = defineHandler({
     }
   },
   async handle(ctx, p, menu) {
+    const conn = await ctx.tx.maybeOne('SELECT status, external_location_id FROM pos_connections WHERE id = $1 FOR UPDATE', [p.connectionId]);
+    if (!conn) throw notFound('POS connection');
+    // Disconnected while the menu was being fetched: its items must not come back into the menu.
+    if (conn.status === 'disconnected') throw conflict('CONNECTION_DISCONNECTED', 'This POS connection was disconnected.');
+    // Also here, for a location that was connected again before earlier items were carried over.
+    if (conn.external_location_id) await continueFromEarlier(ctx, p.connectionId);
     let added = 0;
     for (const i of menu.items) {
       const r = await ctx.tx.one<{ inserted: boolean }>(

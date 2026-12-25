@@ -49,7 +49,9 @@ execution and platform scope.
 5. **Invitations are redeemed locally.** The inviter passes the code on in person; no message
    is sent by this build.
 6. **Lock, idle lock, sign out and revocation act on the server.** A revoked session fails its
-   next request and its live stream is closed with `session.revoked`.
+   next request and its live stream is closed with `session.revoked`. Someone removed from one
+   restaurant stays signed in to their others: only that restaurant's stream is closed, with
+   `location.closed`. The same event closes a demo restaurant that was started over.
 7. **Support access** is a separate role limited to diagnostics, requires a reason and an end
    time, and is audited.
 8. **Fixture sign-ins** (`relay-demo-2026`, the seeded PINs) exist only in the disposable local
@@ -66,10 +68,14 @@ execution and platform scope.
    same portion, changes nothing.
 4. One active fulfillment run per order. No partial handoff. One readiness unit per started
    portion.
-5. Handoff needs every required station task ready and no unresolved change. Two concurrent
+5. Handoff needs every required station task ready, no unresolved change and no released item
+   without a station (someone can settle such an item without the kitchen). Two concurrent
    handoffs produce one.
 6. A remake after handoff is an authorized action with a reason. It opens a second run; the
    original handoff stays visible.
+   A replacement answers no part of the order, so later POS changes never add the original
+   quantity to it. An item that was held at the POS and is released after a handoff opens its own
+   later run; an item added after a handoff stays a decision for the pass.
 7. Changes that arrive after preparation started are never applied silently. They become a
    decision (keep, replace, cancel) and prepared food needs a disposition (waste, comped, staff
    meal, served anyway).

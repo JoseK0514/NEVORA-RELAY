@@ -1,7 +1,7 @@
 // Team, grants and device enrollment. Permissions are granted explicitly per person and location;
 // nobody receives access by default, and a grant can never exceed the role's ceiling or the grantor's own access.
 import { Type } from '@sinclair/typebox';
-import { PERMISSIONS, type Permission, ROLE_CEILING, ROLE_DEFAULTS, type Role } from '../../domain/permissions.ts';
+import { type DeviceMode, PERMISSIONS, type Permission, ROLE_CEILING, ROLE_DEFAULTS, type Role } from '../../domain/permissions.ts';
 import { conflict, forbidden, notFound, unprocessable } from '../../errors.ts';
 import { checkPin } from '../auth.ts';
 import { hashSecret, hashToken, newCode, normalizeCode } from '../crypto.ts';
@@ -46,6 +46,8 @@ export const invite = defineHandler({
   permissions: ['team.manage'],
   async handle(ctx, p) {
     const role = p.role as Role;
+    const displayName = p.displayName.trim();
+    if (!displayName) throw unprocessable('INVALID_NAME', 'Enter the person’s name.');
     const email = p.email.trim().toLowerCase();
     if (!/^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(email)) throw unprocessable('INVALID_EMAIL', 'Enter a valid email address.');
     const permissions = (p.permissions ?? ROLE_DEFAULTS[role]) as Permission[];
@@ -74,7 +76,7 @@ export const invite = defineHandler({
         ctx.businessId,
         ctx.locationId,
         hashToken(normalizeCode(code)),
-        p.displayName.trim(),
+        displayName,
         email,
         role,
         permissions,
@@ -151,10 +153,15 @@ export const revokeMember = defineHandler({
     const m = await targetMember(ctx, p.membershipId);
     await ctx.tx.query(`UPDATE memberships SET status = 'revoked', revoked_at = now(), pin_hash = NULL, version = version + 1 WHERE id = $1`, [p.membershipId]);
     await ctx.tx.query('UPDATE location_grants SET revoked_at = now() WHERE membership_id = $1 AND revoked_at IS NULL', [p.membershipId]);
-    // Revocation is immediate: every session of this person ends in the same transaction.
-    const ended = await ctx.tx.query(`UPDATE sessions SET revoked_at = now(), revoked_reason = 'access_revoked' WHERE user_id = $1 AND revoked_at IS NULL RETURNING id`, [
-      m.user_id,
-    ]);
+    // Revocation is immediate: from this transaction on, no session of this person reaches this
+    // restaurant. Sessions on its shared devices end. The person's own sign-in ends too, unless it
+    // still opens another restaurant, which is not this one's to take away.
+    const elsewhere = await ctx.tx.maybeOne(`SELECT 1 FROM auth_memberships($1) WHERE status = 'active' AND business_id <> $2 LIMIT 1`, [m.user_id, ctx.businessId]);
+    const ended = await ctx.tx.query(
+      `UPDATE sessions s SET revoked_at = now(), revoked_reason = 'access_revoked' WHERE s.user_id = $1 AND s.revoked_at IS NULL
+         AND ($2 OR EXISTS (SELECT 1 FROM auth_device(NULL, s.device_id) d WHERE d.business_id = $3)) RETURNING s.id`,
+      [m.user_id, elsewhere === null, ctx.businessId],
+    );
     ctx.emit({ type: 'access.changed', payload: { area: 'grants', userId: m.user_id, revoked: true } });
     ctx.audit('access.member.revoked', 'membership', p.membershipId, { member: m.display_name, sessionsEnded: ended.rowCount }, p.reason);
     return { membershipId: p.membershipId, sessionsEnded: ended.rowCount };
@@ -166,6 +173,12 @@ export const setPin = defineHandler({
   schema: obj({ membershipId: Type.Optional(Id), pin: Type.String({ minLength: 4, maxLength: 8 }) }),
   permissions: null,
   async handle(ctx, p) {
+    // A PIN opens every shared device as its owner. Whoever picks up an unlocked kitchen screen must
+    // not be able to choose it.
+    if (ctx.scope.deviceId) {
+      const d = await ctx.tx.maybeOne<{ mode: DeviceMode }>('SELECT mode FROM devices WHERE id = $1', [ctx.scope.deviceId]);
+      if (d?.mode !== 'manager') throw forbidden('PERMISSION_DENIED', 'A PIN can’t be changed on a shared kitchen screen. Ask a manager to set a new one.');
+    }
     const target = p.membershipId ?? ctx.scope.membershipId;
     if (target !== ctx.scope.membershipId) {
       if (!ctx.scope.permissions.has('team.manage')) throw forbidden('PERMISSION_DENIED', 'Only a manager can reset someone else’s PIN.');
@@ -175,8 +188,16 @@ export const setPin = defineHandler({
     }
     checkPin(p.pin);
     await ctx.tx.query('UPDATE memberships SET pin_hash = $2, version = version + 1 WHERE id = $1', [target, await hashSecret(p.pin)]);
-    ctx.emit({ type: 'access.changed', audience: 'management', payload: { area: 'grants' } });
-    ctx.audit('access.pin.set', 'membership', target, { self: target === ctx.scope.membershipId });
+    // The old PIN stops working everywhere: whoever used it to unlock one of this restaurant's shared
+    // devices is signed out there. The session making the change stays.
+    const ended = await ctx.tx.query(
+      `UPDATE sessions s SET revoked_at = now(), revoked_reason = 'locked' FROM memberships m
+       WHERE m.id = $1 AND s.user_id = m.user_id AND s.kind = 'pin' AND s.revoked_at IS NULL AND s.id <> $2
+         AND EXISTS (SELECT 1 FROM auth_device(NULL, s.device_id) d WHERE d.business_id = $3) RETURNING s.id`,
+      [target, ctx.scope.sessionId, ctx.businessId],
+    );
+    ctx.emit({ type: 'access.changed', payload: { area: 'grants' } });
+    ctx.audit('access.pin.set', 'membership', target, { self: target === ctx.scope.membershipId, sessionsEnded: ended.rowCount });
     return { membershipId: target };
   },
 });
@@ -190,6 +211,8 @@ export const createEnrollment = defineHandler({
   }),
   permissions: ['devices.manage'],
   async handle(ctx, p) {
+    const label = p.label.trim();
+    if (!label) throw unprocessable('INVALID_NAME', 'Enter a name for the device.');
     const stationIds = p.mode === 'station' ? (p.stationIds ?? []) : [];
     if (p.mode === 'station' && stationIds.length === 0) throw unprocessable('STATION_REQUIRED', 'Choose the station this tablet works for.');
     await checkStations(ctx, stationIds);
@@ -197,10 +220,10 @@ export const createEnrollment = defineHandler({
     const row = await ctx.tx.one<{ id: string; expires_at: string }>(
       `INSERT INTO device_enrollments (business_id, location_id, code_hash, label, mode, station_ids, expires_at, created_by)
        VALUES ($1,$2,$3,$4,$5,$6, now() + interval '15 minutes', $7) RETURNING id, expires_at`,
-      [ctx.businessId, ctx.locationId, hashToken(normalizeCode(code)), p.label.trim(), p.mode, stationIds, ctx.scope.userId],
+      [ctx.businessId, ctx.locationId, hashToken(normalizeCode(code)), label, p.mode, stationIds, ctx.scope.userId],
     );
     ctx.emit({ type: 'access.changed', audience: 'management', payload: { area: 'devices' } });
-    ctx.audit('access.enrollment.created', 'device_enrollment', row.id, { label: p.label, mode: p.mode, stationIds });
+    ctx.audit('access.enrollment.created', 'device_enrollment', row.id, { label, mode: p.mode, stationIds });
     return { enrollmentId: row.id, expiresAt: row.expires_at, [SHOWN_ONCE]: { code } };
   },
 });

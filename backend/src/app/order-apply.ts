@@ -15,6 +15,12 @@ export interface ApplyResult {
   kitchenChanged: boolean;
 }
 
+/** True for a portion the order asked for; false for one sent to stand in for food already handed off. */
+const IS_DEMAND = `(SELECT f.remake_of_id IS NULL FROM preparation_attempts f WHERE f.work_unit_id = w.id AND f.attempt_number = 1)`;
+
+const min = (a: Micro, b: Micro): Micro => (a < b ? a : b);
+const max = (a: Micro, b: Micro): Micro => (a > b ? a : b);
+
 type Source = 'webhook' | 'reconciliation' | 'reprocess';
 
 function hashOf(v: unknown): string {
@@ -133,7 +139,8 @@ export async function applyOrderRevision(ctx: LocationCtx, connectionId: string,
   const orderCanceled = snap.commercialState === 'canceled';
   const existing = new Map<string, any>((await tx.query('SELECT * FROM order_lines WHERE order_id = $1 FOR UPDATE', [orderId])).rows.map((r) => [r.external_line_id, r]));
   const conn = await tx.one('SELECT id FROM pos_connections WHERE id = $1', [connectionId]);
-  const work: Array<{ line: LineRow & { blocked: boolean; quantityKind: string }; target: Micro; oldTarget: Micro; snapLine: CanonicalLine }> = [];
+  const work: Array<{ line: LineRow & { blocked: boolean; quantityKind: string }; target: Micro; oldTarget: Micro; prior: Record<string, any> | null; snapLine: CanonicalLine }> =
+    [];
   const seen = new Set<string>();
   const lines: CanonicalLine[] = [...snap.lines];
   // A line the provider no longer lists is treated as removed, visibly, rather than left running.
@@ -205,7 +212,7 @@ export async function applyOrderRevision(ctx: LocationCtx, connectionId: string,
     );
     const blocked = !item || (item.station_ids as string[]).length === 0;
     material.push([l.externalLineId, formatQty(target), signature]);
-    work.push({ line: { ...row, blocked, quantityKind }, target, oldTarget: prior ? fromDb(prior.released_qty) : 0n, snapLine: l });
+    work.push({ line: { ...row, blocked, quantityKind }, target, oldTarget: prior ? fromDb(prior.released_qty) : 0n, prior: prior ?? null, snapLine: l });
   }
   material.sort((a, b) => (a[0] < b[0] ? -1 : 1));
   const materialHash = hashOf(material);
@@ -218,30 +225,21 @@ export async function applyOrderRevision(ctx: LocationCtx, connectionId: string,
   // A payment, refund or other non-material revision never prepares, unprepares or restores stock.
   if (!materialChanged && source !== 'reprocess') return { status: 'APPLIED', orderId, revisionNo: snap.revision, kitchenChanged: false };
 
-  const runs = (await tx.query('SELECT id, state, generation FROM fulfillment_runs WHERE order_id = $1 ORDER BY generation', [orderId])).rows;
-  let openRunId: string | null = runs.find((r) => r.state === 'active' || r.state === 'ready')?.id ?? null;
+  const runs = (await tx.query('SELECT id, state, generation, kind FROM fulfillment_runs WHERE order_id = $1 ORDER BY generation', [orderId])).rows;
+  const openNow = runs.find((r) => r.state === 'active' || r.state === 'ready') ?? null;
+  let openRunId: string | null = openNow?.id ?? null;
   const handedOff = runs.some((r) => r.state === 'handed_off');
 
-  if (!openRunId && handedOff) {
-    if (materialChanged) {
-      // The completed run is immutable. A late edit becomes a visible exception, never a rewind.
-      const prev = await tx.query(`SELECT id FROM order_changes WHERE order_id = $1 AND status = 'open' AND kind = 'late_change_after_handoff'`, [orderId]);
-      await supersedeChanges(
-        ctx,
-        prev.rows.map((r) => r.id),
-      );
-      const summary = `Order ${snap.displayReference} changed in the POS after it was handed off. Acknowledge the change, or send a replacement.`;
-      await openChange(ctx, { orderId, runId: null, attemptId: null, lineId: null, revisionId, revisionNo: snap.revision, kind: 'late_change_after_handoff', summary });
-      await openException(ctx, {
-        type: 'LATE_CHANGE_AFTER_HANDOFF',
-        dedupeKey: `late-change:${orderId}`,
-        orderId,
-        summary,
-        assignedRole: 'expediter',
-        detail: { revision: snap.revision },
-      });
-    }
-    return { status: 'APPLIED', orderId, revisionNo: snap.revision, kitchenChanged: materialChanged };
+  // What already left the kitchen for each line. A replacement stands in for food that was handed
+  // off, so it answers no part of the order: 2 burgers and 1 replacement are 3 cooked, not 4.
+  const served = new Map<string, Micro>();
+  if (handedOff) {
+    const rows = await tx.query(
+      `SELECT w.order_line_id, sum(w.qty) AS qty FROM fulfillment_requirements q JOIN fulfillment_runs r ON r.id = q.run_id JOIN work_units w ON w.id = q.work_unit_id
+       WHERE r.order_id = $1 AND r.state = 'handed_off' AND q.status = 'required' AND ${IS_DEMAND} GROUP BY w.order_line_id`,
+      [orderId],
+    );
+    for (const r of rows.rows) served.set(r.order_line_id, fromDb(r.qty));
   }
 
   const ensureRun = async (): Promise<string> => {
@@ -249,11 +247,51 @@ export async function applyOrderRevision(ctx: LocationCtx, connectionId: string,
     return openRunId;
   };
 
+  let lateChange = false;
   for (const w of work) {
-    const { line, target } = w;
+    const { line } = w;
+    const allPortions = openRunId
+      ? (
+          await tx.query(
+            `SELECT a.id, a.state, a.qty, a.prep_signature, a.accepted_signature, a.qty_exempt, a.work_unit_id, a.order_id, a.coverage, w.portion_no, ${IS_DEMAND} AS demand
+             FROM fulfillment_requirements q JOIN preparation_attempts a ON a.id = q.current_attempt_id JOIN work_units w ON w.id = q.work_unit_id
+             WHERE q.run_id = $1 AND q.status = 'required' AND w.order_line_id = $2 ORDER BY w.portion_no`,
+            [openRunId, line.id],
+          )
+        ).rows
+      : [];
+    const portions = allPortions.filter((p) => p.demand);
+
+    // How much of this line the open run has to hold. Before the first handoff that is all of it.
+    let target = w.target;
+    if (handedOff) {
+      const gone = served.get(line.id) ?? 0n;
+      const known = gone + portions.filter((p) => !p.qty_exempt).reduce((sum, p) => sum + fromDb(p.qty), 0n);
+      // Held at the POS until now: always part of the order, so it goes to the kitchen like any release.
+      const held = w.prior && !w.prior.canceled ? fromDb(w.prior.ordered_qty) - w.oldTarget : 0n;
+      const fired = min(max(w.target - w.oldTarget, 0n), max(held, 0n));
+      // A ticket still being cooked takes additions; so does an item that was only waiting for a station.
+      const takesAll = openNow?.kind === 'original' || w.prior?.blocked_reason != null;
+      const goal = takesAll ? w.target : min(w.target, known + fired);
+      const changed = w.prior ? w.oldTarget !== w.target || w.prior.prep_signature !== line.prep_signature : w.target > 0n;
+      const contentChanged = gone > 0n && w.target > 0n && w.prior !== null && w.prior.prep_signature !== line.prep_signature;
+      // What left the kitchen is never rewound: anything it does not match is for a person to decide.
+      if (changed && (goal < w.target || w.target < gone || contentChanged)) lateChange = true;
+      target = max(goal - gone, 0n);
+    }
+
     const unroutedKey = `unrouted:${line.id}`;
-    if (line.blocked) {
-      if (target > 0n) {
+    if (!line.blocked || w.target === 0n) {
+      await tx.query('UPDATE order_lines SET blocked_reason = NULL WHERE id = $1 AND blocked_reason IS NOT NULL', [line.id]);
+      await resolveExceptionByKey(ctx, unroutedKey, 'fixed', line.blocked ? 'Removed from the order.' : 'Item is now routed.');
+    } else if (target > portions.reduce((sum, p) => sum + fromDb(p.qty), 0n)) {
+      // Someone may have settled this item without the kitchen; only more of it, or a request to
+      // try the order again, brings it back.
+      const settled = await tx.maybeOne(
+        `SELECT 1 FROM operational_exceptions WHERE location_id = $1 AND dedupe_key = $2 AND status = 'resolved' AND resolution IN ('accepted', 'dismissed')`,
+        [ctx.locationId, unroutedKey],
+      );
+      if (!settled || source === 'reprocess' || w.target > w.oldTarget) {
         await tx.query(`UPDATE order_lines SET blocked_reason = 'unrouted' WHERE id = $1`, [line.id]);
         await openException(ctx, {
           type: 'UNROUTED_ITEM',
@@ -266,28 +304,21 @@ export async function applyOrderRevision(ctx: LocationCtx, connectionId: string,
           detail: { externalItemId: line.external_item_id },
         });
       }
-    } else {
-      await tx.query('UPDATE order_lines SET blocked_reason = NULL WHERE id = $1 AND blocked_reason IS NOT NULL', [line.id]);
-      await resolveExceptionByKey(ctx, unroutedKey, 'fixed', 'Item is now routed.');
     }
 
-    const portions = openRunId
-      ? (
-          await tx.query(
-            `SELECT a.id, a.state, a.qty, a.prep_signature, a.accepted_signature, a.qty_exempt, a.work_unit_id, a.order_id, a.coverage, w.portion_no
-             FROM fulfillment_requirements q JOIN preparation_attempts a ON a.id = q.current_attempt_id JOIN work_units w ON w.id = q.work_unit_id
-             WHERE q.run_id = $1 AND q.status = 'required' AND w.order_line_id = $2 ORDER BY w.portion_no`,
-            [openRunId, line.id],
-          )
-        ).rows
-      : [];
+    if (source === 'reprocess' && !line.blocked) {
+      // A replacement that has not started takes the recipe and stations as they are now.
+      for (const p of allPortions.filter((x) => !x.demand && x.state === 'queued' && x.coverage !== 'complete')) {
+        await refreezeQueuedAttempt(ctx, p, line, fromDb(p.qty), snap.revision);
+      }
+    }
     const openChanges = openRunId
       ? (await tx.query(`SELECT id, attempt_id, kind FROM order_changes WHERE order_id = $1 AND order_line_id = $2 AND status = 'open' ORDER BY created_at`, [orderId, line.id]))
           .rows
       : [];
 
     // A new target quantity invalidates earlier "keep it" decisions for this line.
-    if (w.oldTarget !== target) {
+    if (w.oldTarget !== w.target) {
       for (const p of portions.filter((x) => x.qty_exempt)) {
         await tx.query('UPDATE preparation_attempts SET qty_exempt = false, version = version + 1 WHERE id = $1', [p.id]);
         await invalidateRetain(ctx, p.id, ['quantity_reduced', 'line_canceled']);
@@ -410,11 +441,30 @@ export async function applyOrderRevision(ctx: LocationCtx, connectionId: string,
     }
   }
 
+  if (lateChange) {
+    // The completed run is immutable. A late edit becomes a visible exception, never a rewind.
+    const prev = await tx.query(`SELECT id FROM order_changes WHERE order_id = $1 AND status = 'open' AND kind = 'late_change_after_handoff'`, [orderId]);
+    await supersedeChanges(
+      ctx,
+      prev.rows.map((r) => r.id),
+    );
+    const summary = `Order ${snap.displayReference} changed in the POS after it was handed off. Acknowledge the change, or send a replacement.`;
+    await openChange(ctx, { orderId, runId: openRunId, attemptId: null, lineId: null, revisionId, revisionNo: snap.revision, kind: 'late_change_after_handoff', summary });
+    await openException(ctx, {
+      type: 'LATE_CHANGE_AFTER_HANDOFF',
+      dedupeKey: `late-change:${orderId}`,
+      orderId,
+      summary,
+      assignedRole: 'expediter',
+      detail: { revision: snap.revision },
+    });
+  }
+
   if (openRunId) {
     await recomputeRun(ctx, openRunId);
-  } else {
+  } else if (!handedOff) {
     const waiting = work.some((w) => !w.snapLine.canceled && !orderCanceled && parseQty(w.snapLine.quantity) > 0n);
     await tx.query('UPDATE commercial_orders SET kitchen_state = $2 WHERE id = $1', [orderId, orderCanceled ? 'canceled' : waiting ? 'held' : 'none']);
   }
-  return { status: 'APPLIED', orderId, revisionNo: snap.revision, kitchenChanged: true };
+  return { status: 'APPLIED', orderId, revisionNo: snap.revision, kitchenChanged: materialChanged || openRunId !== null || !handedOff };
 }
