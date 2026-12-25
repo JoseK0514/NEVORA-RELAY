@@ -13,7 +13,7 @@ struct OverviewScreen: View {
     var body: some View {
         LoadedContent(loader: loader, retry: load) { overview in
             List {
-                if live.connection != .live {
+                if live.interrupted {
                     Section {
                         Banner(text: connectionText, tone: .warning)
                             .listRowInsets(EdgeInsets())

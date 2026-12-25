@@ -143,12 +143,12 @@ struct BoardScreen: View {
     /// Shown only while there is something to say; an empty bar would still draw its background.
     @ViewBuilder private var statusBar: some View {
         let totals = self.totals
-        let hasNotice = live.connection != .live || live.authorityNotice != nil
+        let hasNotice = live.interrupted || live.authorityNotice != nil
         if hasNotice || !totals.isEmpty {
             VStack(spacing: 6) {
                 if hasNotice {
                     VStack(spacing: 6) {
-                        if live.connection != .live {
+                        if live.interrupted {
                             Banner(text: connectionText, tone: .warning)
                                 .accessibilityIdentifier("connection-banner")
                         }

@@ -19,7 +19,10 @@ final class LiveStore: ObservableObject {
     @Published private(set) var boardError: String?
     /// False when this person's access does not include the kitchen board.
     @Published private(set) var boardAvailable = true
-    @Published private(set) var connection: Connection = .connecting
+    @Published private(set) var connection: Connection = .connecting { didSet { connectionChanged() } }
+    /// True once the live connection has been missing for a moment. Screens show their notice from
+    /// this, so opening a screen or a blip of a second never makes the page jump.
+    @Published private(set) var interrupted = false
     @Published private(set) var lastSyncedAt: Date?
     /// How far the server's clock is ahead of this device's, measured when the board last loaded.
     /// Deadlines the server sets (the time left to undo a Start) are read against its clock.
@@ -34,6 +37,7 @@ final class LiveStore: ObservableObject {
     private let streamSession: URLSession
     private var runner: Task<Void, Never>?
     private var refresher: Task<Void, Never>?
+    private var noticeTimer: Task<Void, Never>?
     /// The last position the stream told this client. Only the stream moves it.
     private var streamCursor: String?
     private var needsSnapshot = true
@@ -54,6 +58,7 @@ final class LiveStore: ObservableObject {
 
     func start() {
         guard runner == nil else { return }
+        connectionChanged()
         runner = Task { [weak self] in
             guard let self else { return }
             await self.run()
@@ -67,6 +72,23 @@ final class LiveStore: ObservableObject {
         refresher?.cancel()
         refresher = nil
         if connection == .live { connection = .reconnecting }
+        noticeTimer?.cancel()
+        noticeTimer = nil
+    }
+
+    private func connectionChanged() {
+        if connection == .live {
+            noticeTimer?.cancel()
+            noticeTimer = nil
+            if interrupted { interrupted = false }
+        } else if noticeTimer == nil, !interrupted {
+            noticeTimer = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(2))
+                guard !Task.isCancelled, let self else { return }
+                self.noticeTimer = nil
+                if self.connection != .live { self.interrupted = true }
+            }
+        }
     }
 
     /// Forget everything held for this location.
