@@ -64,6 +64,7 @@ running and leaves it stopped:
 | `npm run e2e:owner-stock` | `relay_test_webstock` | Inventory, counts, waste, recipes, menu and stations; setting a restaurant up on a phone. |
 | `npm run e2e:joined` | `relay_test_webjoined` | One owner from signing up to the first ticket, stock numbers, and from stock history to the order; typing left alone by live updates; focus; the page's language. |
 | `npm run e2e:demo` | `relay_test_webdemo` | The demo restaurant: opening it, sample orders, training, starting over, on to a real restaurant and back. |
+| `npm run e2e:feedback` | `relay_test_webfeedback` | Every kind of confirmation appears once, in a live region, says what changed, covers no control and leaves with a fade; every kind of sheet leaves with a fade and gives the keyboard back; tablet and phone, light and dark, reduced motion. |
 
 `e2e`, `e2e:owner-stock`, `e2e:joined` and `e2e:demo` each cook two burgers and one replacement, and
 check with the server that three portions are used, never four. All of them measure screens: every
