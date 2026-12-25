@@ -264,4 +264,73 @@ final class KitchenWorkTests: XCTestCase {
         XCTAssertEqual(KitchenWork.places(before: last, now: []), last)
         XCTAssertEqual(standing(KitchenWork.places(before: last, now: [b])), ["B"], "Nothing is left standing, so nothing has to hold still")
     }
+
+    // MARK: What a sheet may still send
+
+    /// The same ticket at another version, with these changes, portions left out, or another run.
+    private func ticket(_ order: BoardOrder, version: Int = 1, changes: [BoardOrder.Change] = [], dropping: Int = 0, run: String? = nil) -> BoardOrder {
+        BoardOrder(
+            id: order.id, displayReference: order.displayReference, serviceType: order.serviceType, tableRef: order.tableRef, pickupRef: order.pickupRef,
+            version: version, kitchenState: order.kitchenState, commercialState: order.commercialState, placedAt: order.placedAt,
+            firstReleasedAt: order.firstReleasedAt, revisionNo: order.revisionNo,
+            run: order.run.map { BoardOrder.Run(id: run ?? $0.id, generation: $0.generation, kind: $0.kind, state: $0.state, version: $0.version, reason: $0.reason) },
+            readiness: order.readiness, recoveryRequired: order.recoveryRequired, blockedReasons: order.blockedReasons, changes: changes,
+            portions: Array(order.portions.dropFirst(dropping)), heldLines: order.heldLines, blockedLines: order.blockedLines, handoffs: order.handoffs
+        )
+    }
+
+    /// An open change to one portion of a ticket.
+    private func change(_ order: BoardOrder, portion: Int? = 0, id: String? = nil, now modifier: String = "No onion", allowed: [String] = ["retain", "cancel", "replace"]) -> BoardOrder.Change {
+        BoardOrder.Change(
+            id: id ?? uid(), kind: portion == nil ? "late_change_after_handoff" : "modifier_changed", summary: "Burger changed", itemName: "Burger",
+            newModifiers: [Portion.Modifier(name: modifier, quantity: "1")], newNote: nil, attemptId: portion.map { order.portions[$0].attemptId },
+            orderLineId: portion.map { order.portions[$0].orderLineId }, sourceRevisionNo: 2, createdAt: order.placedAt, allowedDecisions: allowed
+        )
+    }
+
+    func testADecisionCarriesTheVersionOnTheBoardNowNotTheOneItsSheetOpenedWith() throws {
+        let base = try order("0042", [Spec(), Spec()])
+        let open = change(base)
+        let saw = ticket(base, changes: [open])
+        XCTAssertEqual(KitchenWork.decisionCheck(now: saw, saw: saw, change: open, decision: "retain"), .send(version: 1))
+        XCTAssertEqual(KitchenWork.decisionCheck(now: ticket(base, version: 5, changes: [open]), saw: saw, change: open, decision: "retain"), .send(version: 5))
+    }
+
+    func testADecisionIsNotSentAboutAChangeThePersonHasNotRead() throws {
+        let base = try order("0042", [Spec(), Spec()])
+        let open = change(base)
+        let saw = ticket(base, changes: [open])
+        // The POS changed the item again: the first change was replaced by another.
+        let next = change(base, now: "Extra cheese")
+        XCTAssertEqual(KitchenWork.decisionCheck(now: ticket(base, version: 2, changes: [next]), saw: saw, change: open, decision: "retain"), .changed(next))
+        // The same change, saying something else now.
+        let reworded = change(base, id: open.id, now: "Extra cheese")
+        XCTAssertEqual(KitchenWork.decisionCheck(now: ticket(base, version: 2, changes: [reworded]), saw: saw, change: open, decision: "retain"), .changed(reworded))
+        // A newer change that does not allow this decision, a change to another portion, no change, and no ticket.
+        for changes in [[change(base, allowed: ["dismiss"])], [change(base, portion: 1)], []] {
+            XCTAssertEqual(KitchenWork.decisionCheck(now: ticket(base, version: 2, changes: changes), saw: saw, change: open, decision: "retain"), .closed)
+        }
+        XCTAssertEqual(KitchenWork.decisionCheck(now: nil, saw: saw, change: open, decision: "retain"), .closed)
+    }
+
+    func testADecisionAboutAPortionThatWasRemadeMeanwhileIsNotSentUntilThatWasSaid() throws {
+        let base = try order("0042", [Spec(), Spec()])
+        let open = change(base)
+        let saw = ticket(base, changes: [open])
+        let now = ticket(base, version: 3, changes: [open], dropping: 1)
+        XCTAssertEqual(KitchenWork.decisionCheck(now: now, saw: saw, change: open, decision: "retain"), .remade)
+        // Once seen, the change is still open and still has to be decided.
+        XCTAssertEqual(KitchenWork.decisionCheck(now: now, saw: now, change: open, decision: "retain"), .send(version: 3))
+    }
+
+    func testAReplacementCarriesTheVersionOnTheBoardNowAndWaitsWhenTheTicketMovedOnUnseen() throws {
+        let saw = try order("0044", [Spec()], readiness: "handed_off")
+        XCTAssertEqual(KitchenWork.replacementCheck(now: ticket(saw, version: 7), saw: saw), .send(version: 7))
+        XCTAssertEqual(KitchenWork.replacementCheck(now: nil, saw: saw), .send(version: 1), "a ticket off the board is for the server to judge")
+        let late = change(saw, portion: nil, allowed: ["dismiss"])
+        let now = ticket(saw, version: 2, changes: [late])
+        XCTAssertEqual(KitchenWork.replacementCheck(now: now, saw: saw), .changed([late]))
+        XCTAssertEqual(KitchenWork.replacementCheck(now: now, saw: now), .send(version: 2))
+        XCTAssertEqual(KitchenWork.replacementCheck(now: ticket(saw, version: 2, run: uid()), saw: saw), .reopened)
+    }
 }

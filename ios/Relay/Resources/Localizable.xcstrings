@@ -1161,6 +1161,16 @@
         }
       }
     },
+    "Nothing was sent" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se envió nada"
+          }
+        }
+      }
+    },
     "OK" : {
       "localizations" : {
         "es" : {
@@ -1641,6 +1651,16 @@
         }
       }
     },
+    "Send again if the replacement is still right." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envía otra vez si la reposición sigue siendo correcta."
+          }
+        }
+      }
+    },
     "Send to kitchen" : {
       "localizations" : {
         "es" : {
@@ -2031,6 +2051,16 @@
         }
       }
     },
+    "This change is no longer open, so there was nothing to decide." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este cambio ya no está pendiente; no había nada que decidir."
+          }
+        }
+      }
+    },
     "This changed on another device" : {
       "localizations" : {
         "es" : {
@@ -2111,6 +2141,36 @@
         }
       }
     },
+    "This item changed again while this was open. Read the change, then send your decision." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este plato cambió otra vez mientras esto estaba abierto. Lee el cambio y luego envía tu decisión."
+          }
+        }
+      }
+    },
+    "This item is no longer on the board, so there was nothing to remake." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este plato ya no está en la pantalla; no había nada que rehacer."
+          }
+        }
+      }
+    },
+    "This item was remade while this was open. Send again if the change still needs a decision." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este plato se rehízo mientras esto estaba abierto. Envía otra vez si todavía hay que decidir sobre el cambio."
+          }
+        }
+      }
+    },
     "This location was recovered from a backup. Review open orders and stock before continuing." : {
       "localizations" : {
         "es" : {
@@ -2167,6 +2227,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esta orden ya se entregó."
+          }
+        }
+      }
+    },
+    "This ticket went back to the kitchen while this was open. Check it before you send more." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta orden volvió a la cocina mientras esto estaba abierto. Revísala antes de mandar más."
           }
         }
       }

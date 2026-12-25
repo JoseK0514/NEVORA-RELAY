@@ -1,7 +1,7 @@
 // How the kitchen screens put a ticket's portions together. The same rules as
 // ios/Relay/Core/KitchenWork.swift, and tested against the same recorded boards. Nothing here
 // changes what the server holds or what is sent to it: every portion is still its own action.
-import type { BoardOrder, Portion, Task } from './types.ts';
+import type { BoardOrder, Change, Portion, Task } from './types.ts';
 
 const UNIT = '\u001f';
 const GROUP = '\u001c';
@@ -172,4 +172,51 @@ export function visibleOrders(orders: BoardOrder[], mode: 'station' | 'expediter
   const open = orders.filter((o) => o.readiness !== 'handed_off');
   if (mode === 'expediter') return [...open.filter((o) => o.readiness === 'ready'), ...open.filter((o) => o.readiness !== 'ready')];
   return open.filter((o) => o.portions.some((p) => p.tasks.some((t) => t.mine)));
+}
+
+/** Whether a decision may be sent, going by the ticket on the board now. */
+export type DecisionCheck =
+  | { state: 'send'; version: number }
+  /** The item changed again: this is the change that is open now, and nobody has decided about it yet. */
+  | { state: 'changed'; change: Change }
+  /** The portion was remade meanwhile, though its change is still open. */
+  | { state: 'remade' }
+  /** Someone else decided, or the change went away. */
+  | { state: 'closed' };
+
+const sameChange = (a: Change, b: Change) =>
+  JSON.stringify([a.id, a.kind, a.summary, a.newModifiers ?? null, a.newNote ?? null, a.attemptId]) === JSON.stringify([b.id, b.kind, b.summary, b.newModifiers ?? null, b.newNote ?? null, b.attemptId]);
+
+const holds = (order: BoardOrder, attemptId: string | null) => order.portions.some((p) => p.attemptId === attemptId);
+
+/**
+ * A decision carries the version of the ticket on the board `now`, so an update to another item
+ * does not refuse it. It is sent only about what the person read: `change`, on the ticket as they
+ * last `saw` it.
+ */
+export function decisionCheck(now: BoardOrder | undefined, saw: BoardOrder, change: Change, decision: string): DecisionCheck {
+  const same = now?.changes.find((c) => c.id === change.id);
+  if (!now) return { state: 'closed' };
+  if (same && sameChange(same, change) && same.allowedDecisions.includes(decision)) {
+    if (change.attemptId && holds(saw, change.attemptId) && !holds(now, change.attemptId)) return { state: 'remade' };
+    return { state: 'send', version: now.version };
+  }
+  const newer = same ?? now.changes.find((c) => (change.attemptId ? c.attemptId === change.attemptId : !c.attemptId && c.orderLineId === change.orderLineId));
+  return newer?.allowedDecisions.includes(decision) ? { state: 'changed', change: newer } : { state: 'closed' };
+}
+
+/** Whether a replacement may be sent, going by the ticket on the board now. */
+export type ReplacementCheck =
+  | { state: 'send'; version: number }
+  /** The order changed after the person last saw it. A replacement answers these too, so they have to be read first. */
+  | { state: 'changed'; changes: Change[] }
+  /** The ticket went back to the kitchen meanwhile. */
+  | { state: 'reopened' };
+
+/** A ticket that has left the board is judged by the server, by the version it was last seen with. */
+export function replacementCheck(now: BoardOrder | undefined, saw: BoardOrder): ReplacementCheck {
+  if (!now) return { state: 'send', version: saw.version };
+  if (now.run?.id !== saw.run?.id) return { state: 'reopened' };
+  const changes = now.changes.filter((c) => !saw.changes.some((s) => s.id === c.id));
+  return changes.length > 0 ? { state: 'changed', changes } : { state: 'send', version: now.version };
 }

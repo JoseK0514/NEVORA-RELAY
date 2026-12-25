@@ -255,6 +255,8 @@ struct BoardScreen: View {
             }
             .refreshable { await live.refresh() }
             .onScrollPhaseChange { _, phase in Hands.shared.scrolling = phase != .idle }
+            // A page that goes away in the middle of a flick never says that it came to rest.
+            .onDisappear { Hands.shared.scrolling = false }
         }
     }
 
@@ -1181,6 +1183,19 @@ struct DispositionPicker: View {
     }
 }
 
+private extension ActionRunner {
+    /// Says in the sheet why nothing was sent, and ends the action. What was typed stays.
+    func refuse(_ message: String) throws {
+        failure = Failure(title: String(localized: "Nothing was sent"), message: message, reasons: [])
+        throw CancellationError()
+    }
+
+    /// The portion left the board while a sheet about it was open.
+    func refuseRemake() throws {
+        try refuse(String(localized: "This item is no longer on the board, so there was nothing to remake."))
+    }
+}
+
 /// Resolves a change that arrived after cooking started. The server applies the decision; the app
 /// only collects it and the reason.
 struct DecisionSheet: View {
@@ -1188,12 +1203,22 @@ struct DecisionSheet: View {
     @EnvironmentObject private var live: LiveStore
     @StateObject private var runner = ActionRunner()
     let order: BoardOrder
-    let change: BoardOrder.Change
     let decision: String
     /// Called with the words that confirm the decision, once the server has accepted it.
     let done: (String) -> Void
+    /// The change as it reads in the sheet, and the ticket it was read on. A decision is only about these.
+    @State private var change: BoardOrder.Change
+    @State private var saw: BoardOrder
     @State private var reason = ""
     @State private var disposition = "waste"
+
+    init(order: BoardOrder, change: BoardOrder.Change, decision: String, done: @escaping (String) -> Void) {
+        self.order = order
+        self.decision = decision
+        self.done = done
+        _change = State(initialValue: change)
+        _saw = State(initialValue: order)
+    }
 
     static func title(_ decision: String) -> String {
         switch decision {
@@ -1234,15 +1259,37 @@ struct DecisionSheet: View {
     }
 
     private func submit() async -> Bool {
-        var payload: [String: JSONValue] = [
-            "changeId": .string(change.id), "decision": .string(decision),
-            "reason": .string(ReasonField.clean(reason)), "expectedOrderVersion": .int(order.version),
-        ]
-        if needsDisposition { payload["disposition"] = .string(disposition) }
-        let ok = await runner.run("decision") { try await model.command("kitchen.resolveChange", .object(payload)) }
+        let ok = await runner.run("decision") { try await send() }
         await live.refresh()
         if ok { done(confirmation) }
         return ok
+    }
+
+    private func send() async throws {
+        var now = live.board?.orders.first { $0.id == order.id }
+        var check = KitchenWork.decisionCheck(now: now, saw: saw, change: change, decision: decision)
+        if case .send = check {} else {
+            await live.refresh()
+            now = live.board?.orders.first { $0.id == order.id }
+            check = KitchenWork.decisionCheck(now: now, saw: saw, change: change, decision: decision)
+        }
+        if let now { saw = now }
+        switch check {
+        case .closed:
+            try runner.refuse(String(localized: "This change is no longer open, so there was nothing to decide."))
+        case .remade:
+            try runner.refuse(String(localized: "This item was remade while this was open. Send again if the change still needs a decision."))
+        case let .changed(newer):
+            change = newer
+            try runner.refuse(String(localized: "This item changed again while this was open. Read the change, then send your decision."))
+        case let .send(version):
+            var payload: [String: JSONValue] = [
+                "changeId": .string(change.id), "decision": .string(decision),
+                "reason": .string(ReasonField.clean(reason)), "expectedOrderVersion": .int(version),
+            ]
+            if needsDisposition { payload["disposition"] = .string(disposition) }
+            try await model.command("kitchen.resolveChange", .object(payload))
+        }
     }
 
     private var confirmation: String {
@@ -1327,38 +1374,36 @@ struct MistakeSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
+                    // Not while the answer is on its way: it could no longer be shown.
                     Button("Cancel") { dismiss() }
+                        .disabled(runner.busy)
                 }
             }
             .actionFeedback(runner)
+            .interactiveDismissDisabled(runner.busy)
         }
         .presentationDetents([.medium, .large])
     }
 
     private func send(_ choice: Choice) async {
-        // The versions sent are the ones the board holds now, not the ones this sheet opened with.
-        guard let now = live.board?.orders.first(where: { $0.id == order.id }), let run = now.run,
-              let current = now.portions.first(where: { $0.attemptId == portion.attemptId })
-        else {
-            // The portion left the board while this was open: there is nothing to remake any more.
-            await live.refresh()
-            dismiss()
-            return
+        let ok = await runner.run(choice.id) {
+            // The versions sent are the ones the board holds now, not the ones this sheet opened with.
+            guard let now = live.board?.orders.first(where: { $0.id == order.id }), let run = now.run,
+                  let current = now.portions.first(where: { $0.attemptId == portion.attemptId })
+            else { return try runner.refuseRemake() }
+            var payload: [String: JSONValue] = [
+                "attemptId": .string(current.attemptId),
+                "expectedOrderVersion": .int(now.version), "expectedRunVersion": .int(run.version), "expectedAttemptVersion": .int(current.version),
+            ]
+            if atPass {
+                // The pass may remake for any reason; these three are sent as a remake with waste.
+                payload["reason"] = .string(choice.stored)
+                payload["disposition"] = .string("waste")
+            } else {
+                payload["kind"] = .string(choice.id)
+            }
+            try await model.command(atPass ? "kitchen.remake" : "kitchen.reportMistake", .object(payload))
         }
-        var payload: [String: JSONValue] = [
-            "attemptId": .string(current.attemptId),
-            "expectedOrderVersion": .int(now.version), "expectedRunVersion": .int(run.version), "expectedAttemptVersion": .int(current.version),
-        ]
-        if atPass {
-            // The pass may remake for any reason; these three are sent as a remake with waste.
-            payload["reason"] = .string(choice.stored)
-            payload["disposition"] = .string("waste")
-        } else {
-            payload["kind"] = .string(choice.id)
-        }
-        let type = atPass ? "kitchen.remake" : "kitchen.reportMistake"
-        let body = JSONValue.object(payload)
-        let ok = await runner.run(choice.id) { try await model.command(type, body) }
         await live.refresh()
         if ok {
             done(String(localized: "Remake sent for ticket \(order.displayReference)"))
@@ -1399,12 +1444,14 @@ struct RemakeSheet: View {
     }
 
     private func submit() async -> Bool {
-        guard let run = order.run else { return false }
         let ok = await runner.run("remake") {
+            guard let now = live.board?.orders.first(where: { $0.id == order.id }), let run = now.run,
+                  let current = now.portions.first(where: { $0.attemptId == portion.attemptId })
+            else { return try runner.refuseRemake() }
             try await model.command("kitchen.remake", [
-                "attemptId": .string(portion.attemptId), "reason": .string(ReasonField.clean(reason)),
-                "disposition": .string(disposition), "expectedOrderVersion": .int(order.version),
-                "expectedRunVersion": .int(run.version), "expectedAttemptVersion": .int(portion.version),
+                "attemptId": .string(current.attemptId), "reason": .string(ReasonField.clean(reason)),
+                "disposition": .string(disposition), "expectedOrderVersion": .int(now.version),
+                "expectedRunVersion": .int(run.version), "expectedAttemptVersion": .int(current.version),
             ])
         }
         await live.refresh()
@@ -1421,8 +1468,16 @@ struct ReplacementSheet: View {
     let order: BoardOrder
     /// Called with the words that confirm the replacement, once the server has accepted it.
     let done: (String) -> Void
+    /// The ticket as the person last saw it.
+    @State private var saw: BoardOrder
     @State private var reason = ""
     @State private var quantities: [String: Int] = [:]
+
+    init(order: BoardOrder, done: @escaping (String) -> Void) {
+        self.order = order
+        self.done = done
+        _saw = State(initialValue: order)
+    }
 
     private struct Line: Identifiable {
         let id: String
@@ -1475,10 +1530,21 @@ struct ReplacementSheet: View {
             ["orderLineId": .string(entry.key), "quantity": .string(String(entry.value))]
         }
         let ok = await runner.run("replacement") {
-            try await model.command("kitchen.openReplacementRun", [
-                "orderId": .string(order.id), "items": .array(items),
-                "reason": .string(ReasonField.clean(reason)), "expectedOrderVersion": .int(order.version),
-            ])
+            let now = live.board?.orders.first { $0.id == order.id }
+            let check = KitchenWork.replacementCheck(now: now, saw: saw)
+            if let now { saw = now }
+            switch check {
+            case .reopened:
+                try runner.refuse(String(localized: "This ticket went back to the kitchen while this was open. Check it before you send more."))
+            case let .changed(changes):
+                let news = changes.map { KitchenWords.change($0) }.joined(separator: " ")
+                try runner.refuse(news + " " + String(localized: "Send again if the replacement is still right."))
+            case let .send(version):
+                try await model.command("kitchen.openReplacementRun", [
+                    "orderId": .string(order.id), "items": .array(items),
+                    "reason": .string(ReasonField.clean(reason)), "expectedOrderVersion": .int(version),
+                ])
+            }
         }
         await live.refresh()
         if ok { done(String(localized: "Replacement for ticket \(order.displayReference) sent to the kitchen")) }

@@ -141,6 +141,16 @@ export const SPANISH = {
   'Ticket %@: item stopped': 'Orden %@: plato parado',
   'Ticket %@: change acknowledged': 'Orden %@: cambio visto',
   'Replacement for ticket %@ sent to the kitchen': 'Reposición de la orden %@ enviada a la cocina',
+  'Nothing was sent': 'No se envió nada',
+  'This item is no longer on the board, so there was nothing to remake.': 'Este plato ya no está en la pantalla; no había nada que rehacer.',
+  'This change is no longer open, so there was nothing to decide.': 'Este cambio ya no está pendiente; no había nada que decidir.',
+  'This item changed again while this was open. Read the change, then send your decision.':
+    'Este plato cambió otra vez mientras esto estaba abierto. Lee el cambio y luego envía tu decisión.',
+  'This item was remade while this was open. Send again if the change still needs a decision.':
+    'Este plato se rehízo mientras esto estaba abierto. Envía otra vez si todavía hay que decidir sobre el cambio.',
+  'This ticket went back to the kitchen while this was open. Check it before you send more.':
+    'Esta orden volvió a la cocina mientras esto estaba abierto. Revísala antes de mandar más.',
+  'Send again if the replacement is still right.': 'Envía otra vez si la reposición sigue siendo correcta.',
   'Overcooked': 'Muy cocido',
   'Undercooked': 'Poco cocido',
   'Sent back by guest': 'Lo devolvió el cliente',

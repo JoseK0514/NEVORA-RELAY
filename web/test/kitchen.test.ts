@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { displayName } from '../src/format.ts';
-import { contributes, missing, passGroups, shownNote, spansStations, stationGroups, totals, undoable, visibleOrders, wait } from '../src/kitchen.ts';
-import type { Board, BoardOrder } from '../src/types.ts';
+import { contributes, decisionCheck, missing, passGroups, replacementCheck, shownNote, spansStations, stationGroups, totals, undoable, visibleOrders, wait } from '../src/kitchen.ts';
+import type { Board, BoardOrder, Change } from '../src/types.ts';
 
 interface Spec {
   item?: string;
@@ -197,4 +197,55 @@ test('recorded boards group without losing a portion', () => {
       for (const p of o.portions) assert.equal(typeof displayName(p), 'string');
     }
   }
+});
+
+/** An open change to the first portion of a ticket. */
+const changeOn = (ticket: BoardOrder, extra: Partial<Change> = {}): Change => ({
+  id: uid(), kind: 'modifier_changed', summary: 'Burger changed', itemName: 'Burger', newModifiers: [{ name: 'No onion', quantity: '1' }], newNote: null,
+  attemptId: ticket.portions[0]!.attemptId, orderLineId: ticket.portions[0]!.orderLineId, allowedDecisions: ['retain', 'cancel', 'replace'], ...extra,
+});
+
+test('a decision carries the version on the board now, not the one its sheet opened with', () => {
+  const base = order('0042', [{}, {}]);
+  const change = changeOn(base);
+  const saw = { ...base, changes: [change] };
+  assert.deepEqual(decisionCheck(saw, saw, change, 'retain'), { state: 'send', version: 1 });
+  assert.deepEqual(decisionCheck({ ...saw, version: 5 }, saw, change, 'retain'), { state: 'send', version: 5 });
+});
+
+test('a decision is not sent about a change the person has not read', () => {
+  const base = order('0042', [{}, {}]);
+  const change = changeOn(base);
+  const saw = { ...base, changes: [change] };
+  // The POS changed the item again: the first change was replaced by another.
+  const next = changeOn(base, { newModifiers: [{ name: 'Extra cheese', quantity: '1' }] });
+  assert.deepEqual(decisionCheck({ ...base, version: 2, changes: [next] }, saw, change, 'retain'), { state: 'changed', change: next });
+  // The same change, saying something else now.
+  const reworded = { ...change, newNote: 'Allergy: sesame' };
+  assert.deepEqual(decisionCheck({ ...base, version: 2, changes: [reworded] }, saw, change, 'retain'), { state: 'changed', change: reworded });
+  // A newer change that does not allow this decision, a change to another portion, no change, and no ticket.
+  const elsewhere = changeOn(base, { attemptId: base.portions[1]!.attemptId });
+  for (const changes of [[{ ...next, allowedDecisions: ['dismiss'] }], [elsewhere], []]) assert.deepEqual(decisionCheck({ ...base, changes }, saw, change, 'retain'), { state: 'closed' });
+  assert.deepEqual(decisionCheck(undefined, saw, change, 'retain'), { state: 'closed' });
+});
+
+test('a decision about a portion that was remade meanwhile is not sent until that was said', () => {
+  const base = order('0042', [{}, {}]);
+  const change = changeOn(base);
+  const saw = { ...base, changes: [change] };
+  const now = { ...saw, version: 3, portions: base.portions.slice(1) };
+  assert.deepEqual(decisionCheck(now, saw, change, 'retain'), { state: 'remade' });
+  // Once seen, the change is still open and still has to be decided.
+  assert.deepEqual(decisionCheck(now, now, change, 'retain'), { state: 'send', version: 3 });
+});
+
+test('a replacement carries the version on the board now, and waits when the ticket moved on unseen', () => {
+  const saw = order('0044', [{}], ['Grill'], 'handed_off');
+  assert.deepEqual(replacementCheck({ ...saw, version: 7 }, saw), { state: 'send', version: 7 });
+  assert.deepEqual(replacementCheck(undefined, saw), { state: 'send', version: 1 }, 'a ticket off the board is for the server to judge');
+  const late = changeOn(saw, { kind: 'late_change_after_handoff', attemptId: null, orderLineId: null, allowedDecisions: ['dismiss'] });
+  const now = { ...saw, version: 2, changes: [late] };
+  assert.deepEqual(replacementCheck(now, saw), { state: 'changed', changes: [late] });
+  assert.deepEqual(replacementCheck(now, now), { state: 'send', version: 2 });
+  assert.deepEqual(replacementCheck({ ...saw, version: 2, run: { ...saw.run!, id: uid(), generation: 2 } }, saw), { state: 'reopened' });
 });

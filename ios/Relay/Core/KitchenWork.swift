@@ -225,4 +225,57 @@ enum KitchenWork {
         }
         return keys.compactMap { key in byKey[key].map { PassGroup(id: key, portions: $0) } }
     }
+
+    // MARK: What a sheet may still send
+
+    /// Whether a decision may be sent, going by the ticket on the board now.
+    enum DecisionCheck: Equatable {
+        case send(version: Int)
+        /// The item changed again: this is the change that is open now, and nobody has decided about it yet.
+        case changed(BoardOrder.Change)
+        /// The portion was remade meanwhile, though its change is still open.
+        case remade
+        /// Someone else decided, or the change went away.
+        case closed
+    }
+
+    /// A decision carries the version of the ticket on the board `now`, so an update to another item
+    /// does not refuse it. It is sent only about what the person read: `change`, on the ticket as
+    /// they last `saw` it.
+    static func decisionCheck(now: BoardOrder?, saw: BoardOrder, change: BoardOrder.Change, decision: String) -> DecisionCheck {
+        guard let now else { return .closed }
+        func holds(_ order: BoardOrder) -> Bool { order.portions.contains { $0.attemptId == change.attemptId } }
+        let same = now.changes.first { $0.id == change.id }
+        if let same, saysTheSame(same, change), same.allowedDecisions.contains(decision) {
+            if change.attemptId != nil, holds(saw), !holds(now) { return .remade }
+            return .send(version: now.version)
+        }
+        let newer = same ?? now.changes.first {
+            change.attemptId != nil ? $0.attemptId == change.attemptId : $0.attemptId == nil && $0.orderLineId == change.orderLineId
+        }
+        guard let newer, newer.allowedDecisions.contains(decision) else { return .closed }
+        return .changed(newer)
+    }
+
+    private static func saysTheSame(_ a: BoardOrder.Change, _ b: BoardOrder.Change) -> Bool {
+        a.kind == b.kind && a.summary == b.summary && a.newModifiers == b.newModifiers && a.newNote == b.newNote && a.attemptId == b.attemptId
+    }
+
+    /// Whether a replacement may be sent, going by the ticket on the board now.
+    enum ReplacementCheck: Equatable {
+        case send(version: Int)
+        /// The order changed after the person last saw it. A replacement answers these too, so they
+        /// have to be read first.
+        case changed([BoardOrder.Change])
+        /// The ticket went back to the kitchen meanwhile.
+        case reopened
+    }
+
+    /// A ticket that has left the board is judged by the server, by the version it was last seen with.
+    static func replacementCheck(now: BoardOrder?, saw: BoardOrder) -> ReplacementCheck {
+        guard let now else { return .send(version: saw.version) }
+        guard now.run?.id == saw.run?.id else { return .reopened }
+        let changes = now.changes.filter { change in !saw.changes.contains { $0.id == change.id } }
+        return changes.isEmpty ? .send(version: now.version) : .changed(changes)
+    }
 }

@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { change as changeText, displayName, disposition as dispositionName, oneLine, remakeReason } from '../format.ts';
 import { t } from '../i18n.ts';
-import { shownNote } from '../kitchen.ts';
-import { ActionRunner, type Commander } from '../model.ts';
+import { decisionCheck, replacementCheck, shownNote } from '../kitchen.ts';
+import { ActionRunner, type Commander, SKIPPED } from '../model.ts';
 import type { LiveStore } from '../live.ts';
 import type { BoardOrder, Change, Portion } from '../types.ts';
 import { ActionButton, type IconName, Sheet, useStore } from './parts.tsx';
@@ -34,6 +34,15 @@ function Refusal({ runner }: { runner: ActionRunner }) {
     </p>
   );
 }
+
+/** Says in the sheet why nothing was sent. What was typed stays. */
+function refuse(runner: ActionRunner, message: string): never {
+  runner.fail(new Error(message), t('Nothing was sent'));
+  throw SKIPPED;
+}
+
+/** The ticket as the board holds it now, not as it was when a sheet opened. */
+const onBoard = (ctx: SheetContext, id: string) => ctx.live.getState().board?.orders.find((o) => o.id === id);
 
 function ReasonField({ value, onChange, suggestions }: { value: string; onChange: (next: string) => void; suggestions: string[] }) {
   return (
@@ -123,16 +132,40 @@ function decisionReasons(decision: string): string[] {
 }
 
 /** Resolves a change that arrived after cooking started. The server applies the decision. */
-export function DecisionSheet({ order, change, decision, ctx }: { order: BoardOrder; change: Change; decision: string; ctx: SheetContext }) {
+export function DecisionSheet({ order, change: opened, decision, ctx }: { order: BoardOrder; change: Change; decision: string; ctx: SheetContext }) {
   const runner = useRunner();
   const [reason, setReason] = useState('');
   const [disposition, setDisposition] = useState('waste');
+  /** The change as it reads in the sheet, and the ticket it was read on. A decision is only about these. */
+  const [change, setChange] = useState(opened);
+  const [saw, setSaw] = useState(order);
   const needsDisposition = decision === 'cancel' || decision === 'replace';
 
+  async function send() {
+    let check = decisionCheck(onBoard(ctx, order.id), saw, change, decision);
+    if (check.state !== 'send') {
+      await ctx.live.refresh();
+      check = decisionCheck(onBoard(ctx, order.id), saw, change, decision);
+    }
+    setSaw(onBoard(ctx, order.id) ?? saw);
+    switch (check.state) {
+      case 'closed':
+        return refuse(runner, t('This change is no longer open, so there was nothing to decide.'));
+      case 'remade':
+        return refuse(runner, t('This item was remade while this was open. Send again if the change still needs a decision.'));
+      case 'changed':
+        setChange(check.change);
+        return refuse(runner, t('This item changed again while this was open. Read the change, then send your decision.'));
+      case 'send': {
+        const payload: Record<string, unknown> = { changeId: change.id, decision, reason: reason.trim(), expectedOrderVersion: check.version };
+        if (needsDisposition) payload.disposition = disposition;
+        return ctx.model.command('kitchen.resolveChange', payload);
+      }
+    }
+  }
+
   async function submit() {
-    const payload: Record<string, unknown> = { changeId: change.id, decision, reason: reason.trim(), expectedOrderVersion: order.version };
-    if (needsDisposition) payload.disposition = disposition;
-    const ok = await runner.run('decision', () => ctx.model.command('kitchen.resolveChange', payload));
+    const ok = await runner.run('decision', send);
     await ctx.live.refresh();
     if (ok) {
       ctx.board.confirm(decisionDone(decision, order.displayReference));
@@ -275,15 +308,26 @@ export function ReplacementSheet({ order, ctx }: { order: BoardOrder; ctx: Sheet
     if (line) line.max += 1;
     else lines.push({ id: portion.orderLineId, name: portion.itemName, max: 1 });
   }
+  /** The ticket as the person last saw it. */
+  const [saw, setSaw] = useState(order);
   const total = Object.values(quantities).reduce((sum, n) => sum + n, 0);
   const set = (id: string, value: number) => setQuantities((q) => ({ ...q, [id]: value }));
 
-  async function submit() {
+  async function send() {
     const items = Object.entries(quantities)
       .filter(([, n]) => n > 0)
       .sort(([a], [b]) => (a < b ? -1 : 1))
       .map(([orderLineId, n]) => ({ orderLineId, quantity: String(n) }));
-    const ok = await runner.run('replacement', () => ctx.model.command('kitchen.openReplacementRun', { orderId: order.id, items, reason: reason.trim(), expectedOrderVersion: order.version }));
+    const now = onBoard(ctx, order.id);
+    const check = replacementCheck(now, saw);
+    setSaw(now ?? saw);
+    if (check.state === 'reopened') return refuse(runner, t('This ticket went back to the kitchen while this was open. Check it before you send more.'));
+    if (check.state === 'changed') return refuse(runner, `${check.changes.map(changeText).join(' ')} ${t('Send again if the replacement is still right.')}`);
+    return ctx.model.command('kitchen.openReplacementRun', { orderId: order.id, items, reason: reason.trim(), expectedOrderVersion: check.version });
+  }
+
+  async function submit() {
+    const ok = await runner.run('replacement', send);
     await ctx.live.refresh();
     if (ok) {
       ctx.board.confirm(t('Replacement for ticket %@ sent to the kitchen', order.displayReference));
