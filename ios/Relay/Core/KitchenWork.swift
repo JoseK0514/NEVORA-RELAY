@@ -53,6 +53,26 @@ enum KitchenWork {
         var count: Int { entries.count }
     }
 
+    /// A ticket is late once it has waited the restaurant's target time, and badly late at twice that.
+    static let defaultTargetMinutes = 10
+
+    enum Wait: Equatable { case onTime, late, veryLate }
+
+    static func wait(minutes: Int, target: Int) -> Wait {
+        let target = max(1, target)
+        return minutes >= target * 2 ? .veryLate : minutes >= target ? .late : .onTime
+    }
+
+    /// The portions whose Start the reader may still take back, by the server's clock. The server
+    /// offers it to the person who tapped Start, for a short time, while no other station has
+    /// started the portion, and decides again when the undo arrives.
+    static func undoable(_ entries: [Entry], serverNow: Date) -> [Entry] {
+        entries.filter { entry in
+            guard entry.task.state == "preparing", let until = entry.task.undoStartUntil else { return false }
+            return until > serverNow
+        }
+    }
+
     /// The reader's rows for a ticket, in ticket order.
     static func stationGroups(_ order: BoardOrder) -> [StationGroup] {
         var keys: [String] = []

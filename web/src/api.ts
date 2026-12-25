@@ -45,6 +45,14 @@ export function kitchenWording(code: string, status: number): string | null {
       return t('Someone changed this on another device first. Check the ticket and try again.');
     case 'TASK_NOT_STARTED':
       return t('Start it before marking it ready.');
+    case 'UNDO_WINDOW_CLOSED':
+      return t('Start can only be undone for 30 seconds. If it won’t be served, report a mistake.');
+    case 'UNDO_OTHER_STATION_STARTED':
+      return t('Another station has already started this one, so Start can’t be undone.');
+    case 'UNDO_NOT_YOURS':
+      return t('Only the person who tapped Start can undo it.');
+    case 'UNDO_NOT_AVAILABLE':
+      return t('There is no Start to undo here.');
     case 'ALREADY_HANDED_OFF':
       return t('This order was already handed off.');
     case 'RUN_CLOSED':

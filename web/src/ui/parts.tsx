@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { createContext, type ReactNode, useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import {
   ArrowBendDownRight,
   ArrowCounterClockwise,
@@ -30,6 +30,7 @@ import {
 } from '@phosphor-icons/react';
 import { elapsed } from '../format.ts';
 import { t } from '../i18n.ts';
+import { defaultTargetMinutes, wait } from '../kitchen.ts';
 
 export type Tone = 'neutral' | 'info' | 'good' | 'warning' | 'critical';
 
@@ -119,7 +120,10 @@ export function useStore<T>(store: { subscribe: (listener: () => void) => () => 
   return useSyncExternalStore(store.subscribe, read);
 }
 
-function useNow(everyMs: number): number {
+/** The restaurant's target time for a ticket, in minutes, for everything under a kitchen board. */
+export const TicketTarget = createContext(defaultTargetMinutes);
+
+export function useNow(everyMs: number): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), everyMs);
@@ -128,11 +132,13 @@ function useNow(everyMs: number): number {
   return now;
 }
 
-/** How long a ticket has waited. It stands out after 10 minutes, and again after 20. */
+/** How long a ticket has waited. It stands out once it passes the restaurant's target time, and again at twice that. */
 export function Elapsed({ since }: { since: string }) {
   const now = useNow(15_000);
+  const target = useContext(TicketTarget);
   const { text, minutes } = elapsed(since, now);
-  const tone: Tone = minutes >= 20 ? 'critical' : minutes >= 10 ? 'warning' : 'neutral';
+  const late = wait(minutes, target);
+  const tone: Tone = late === 'veryLate' ? 'critical' : late === 'late' ? 'warning' : 'neutral';
   let spoken = t('Waiting %@', text);
   if (tone === 'critical') spoken += `, ${t('a long wait')}`;
   if (tone === 'warning') spoken += `, ${t('getting long')}`;

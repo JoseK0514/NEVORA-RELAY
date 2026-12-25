@@ -819,6 +819,7 @@ button {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  container: ticket / inline-size;
 }
 .ticket-highlighted {
   box-shadow: 0 0 0 3px var(--accent), var(--shadow-card);
@@ -868,7 +869,37 @@ button {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
+}
+/* A row's step keeps to the right edge, also when a long name pushes it onto its own line, so
+   Ready is where it was when Undo beside it comes and goes. */
+.row-main > .row-end,
+.row-main > .button,
+.row-main > .badge {
+  margin-left: auto;
+}
+/* While Undo is offered the name gives up a little room, so the two buttons stay on its line and
+   the row keeps its height when Undo leaves. */
+.row-main:has(.undo) > .prep,
+.row-main:has(.undo) > .disclosure {
+  flex-basis: 110px;
+}
+/* Undo is offered for a short time. On a narrow ticket it is its symbol alone, so it fits beside
+   Ready without moving it; its name stays for screen readers and as a tooltip. */
+@container ticket (max-width: 440px) {
+  .undo {
+    width: 44px;
+    padding: 0;
+  }
+  .undo > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 .prep {
   display: flex;

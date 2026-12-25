@@ -113,7 +113,11 @@ export interface Biz {
     }>
   >;
   /** Start / ready a task with the current versions. */
-  act(type: 'kitchen.startTask' | 'kitchen.undoStart' | 'kitchen.readyTask' | 'kitchen.recallTask', taskId: string, opts?: { as?: Scope; commandId?: string }): Promise<CommandReceipt>;
+  act(
+    type: 'kitchen.startTask' | 'kitchen.undoStart' | 'kitchen.readyTask' | 'kitchen.recallTask',
+    taskId: string,
+    opts?: { as?: Scope; commandId?: string },
+  ): Promise<CommandReceipt>;
   run(orderId: string): Promise<{ runId: string; runVersion: number; orderVersion: number; state: string; generation: number }>;
 }
 

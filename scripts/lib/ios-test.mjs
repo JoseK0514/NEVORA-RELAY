@@ -321,6 +321,8 @@ async function main() {
       results.push(await runTests('owner-tour-iphone', phone, ['RelayUITests/OwnerTourTests'], out, env));
       say('== Station screen in Spanish and a cook reporting a mistake (iPhone)');
       results.push(await runTests('kitchen-spanish-iphone', phone, ['RelayUITests/KitchenSpanishTests'], out, env));
+      say('== A cook takes back a Start tapped by mistake (iPhone)');
+      results.push(await runTests('undo-start-iphone', phone, ['RelayUITests/UndoStartTests'], out, env));
       say('== Larger text, dark appearance and the accessibility audit (iPhone, then iPad)');
       appearance(phone, 'dark');
       appearance(pad, 'dark');

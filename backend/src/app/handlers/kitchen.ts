@@ -141,11 +141,9 @@ export const undoStart = defineHandler({
       UNDO_START_SECONDS,
     ]);
     if (task.state !== 'preparing') {
-      throw conflict(
-        task.state === 'queued' ? 'TASK_NOT_STARTED' : 'UNDO_NOT_AVAILABLE',
-        task.state === 'queued' ? 'This task has not been started.' : 'This task is already ready. Recall it, or report a mistake.',
-        { taskState: task.state },
-      );
+      throw conflict('UNDO_NOT_AVAILABLE', task.state === 'queued' ? 'This task has not been started.' : 'This task is already ready. Recall it, or report a mistake.', {
+        taskState: task.state,
+      });
     }
     if (task.started_by !== ctx.scope.userId) throw forbidden('UNDO_NOT_YOURS', 'Only the person who tapped Start can undo it.');
     if (task.undo_expired) {

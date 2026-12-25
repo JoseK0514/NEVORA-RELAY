@@ -21,6 +21,9 @@ final class LiveStore: ObservableObject {
     @Published private(set) var boardAvailable = true
     @Published private(set) var connection: Connection = .connecting
     @Published private(set) var lastSyncedAt: Date?
+    /// How far the server's clock is ahead of this device's, measured when the board last loaded.
+    /// Deadlines the server sets (the time left to undo a Start) are read against its clock.
+    @Published private(set) var serverClockOffset: TimeInterval = 0
     /// Increases whenever the server reports any change; screens watch it to refresh themselves.
     @Published private(set) var changeCount = 0
     @Published var authorityNotice: String?
@@ -114,6 +117,7 @@ final class LiveStore: ObservableObject {
             boardError = nil
             boardAvailable = true
             lastSyncedAt = Date()
+            serverClockOffset = fresh.serverTime.timeIntervalSinceNow
             if adoptCursor {
                 streamCursor = fresh.cursor
                 needsSnapshot = false

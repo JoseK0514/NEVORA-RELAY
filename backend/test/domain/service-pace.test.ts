@@ -94,7 +94,7 @@ test('undoing a Start returns the stock exactly and holds it for the portion aga
     { ...payload, expectedRunVersion: undone.result.runVersion, expectedAttemptVersion: undone.result.attemptVersion, expectedOrderVersion: undone.result.orderVersion },
     { as: grillCook },
   );
-  assert.equal(second.code, 'TASK_NOT_STARTED');
+  assert.equal(second.code, 'UNDO_NOT_AVAILABLE');
 });
 
 test('starting again after an undo uses the stock once, and it can be undone once more', async () => {
@@ -153,7 +153,7 @@ test('once another station has started the portion, the Start stands', async () 
 test('a task that was not started, or is already ready, has nothing to undo', async () => {
   const t = await ticket();
   const notStarted = await refused(t.grill[0]!.taskId, grillCook);
-  assert.equal(notStarted.code, 'TASK_NOT_STARTED');
+  assert.equal(notStarted.code, 'UNDO_NOT_AVAILABLE');
   await biz.act('kitchen.startTask', t.grill[0]!.taskId, { as: grillCook });
   await biz.act('kitchen.readyTask', t.grill[0]!.taskId, { as: grillCook });
   const ready = await refused(t.grill[0]!.taskId, grillCook);

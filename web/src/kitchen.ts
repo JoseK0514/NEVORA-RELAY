@@ -40,6 +40,23 @@ export interface StationGroup {
   count: number;
 }
 
+/** A ticket is late once it has waited the restaurant's target time, and badly late at twice that. */
+export const defaultTargetMinutes = 10;
+
+export function wait(minutes: number, target: number): 'onTime' | 'late' | 'veryLate' {
+  const limit = Math.max(1, target);
+  return minutes >= limit * 2 ? 'veryLate' : minutes >= limit ? 'late' : 'onTime';
+}
+
+/**
+ * The portions whose Start the reader may still take back, by the server's clock. The server
+ * offers it to the person who tapped Start, for a short time, while no other station has started
+ * the portion, and decides again when the undo arrives.
+ */
+export function undoable(entries: Entry[], serverNow: number): Entry[] {
+  return entries.filter((entry) => entry.task.state === 'preparing' && !!entry.task.undoStartUntil && Date.parse(entry.task.undoStartUntil) > serverNow);
+}
+
 /** The reader's rows for a ticket, in ticket order. */
 export function stationGroups(order: BoardOrder): StationGroup[] {
   const byKey = new Map<string, Entry[]>();

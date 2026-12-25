@@ -285,10 +285,27 @@ async function main() {
     await measure(line, 'line, released');
     await measure(pass, 'pass, missing');
 
+    say('== Grill taps Start by mistake and takes it back');
+    await startBoth.click();
+    const undoBoth = id(line, `undo-group-${ticket}-1`);
+    await undoBoth.waitFor();
+    check((await undoBoth.getAttribute('aria-label')) === 'Undo Start for 2 Burger', 'for a short time after Start the row offers Undo, beside Ready');
+    await expectStock(api, 'Started by mistake', before, { beef: 0.3, buns: 2 });
+    await shot(line, '02b-line-undo-offered');
+    await measure(line, 'line, undo offered');
+    await undoBoth.click();
+    await startBoth.waitFor();
+    check((await id(line, 'toast').innerText()).includes(`Start undone on ticket ${ticket}`), 'the undo is confirmed in words');
+    await expectStock(api, 'Start undone: everything back, and held for the ticket again', before, { beef: 0, buns: 0, beefReserved: 0.3, bunsReserved: 2 });
+    check((await id(pass, `reasons-${ticket}`).innerText()).includes('2 Burger at Grill'), 'the pass sees Grill owing both again');
+
     say('== Grill starts both with one tap');
     await startBoth.click();
     await id(line, `ready-group-${ticket}-1`).waitFor();
     await expectStock(api, 'Both started', before, { beef: 0.3, buns: 2 });
+    await undoBoth.waitFor({ state: 'detached', timeout: 40_000 });
+    check((await id(line, `ready-group-${ticket}-1`).count()) === 1, '30 seconds after Start the Undo offer is gone and Ready stays');
+    await expectStock(api, 'After the offer ended the Start stands', before, { beef: 0.3, buns: 2 });
 
     say('== One is dropped: the cook reports it from the row');
     await id(line, `each-${ticket}-1`).click();
@@ -374,6 +391,16 @@ async function main() {
     check(await spanish.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'nothing overflows sideways on a phone');
     await shot(spanish, '08-spanish-phone');
     await measure(spanish, 'phone, Spanish');
+    await empezar.click();
+    const deshacer = id(spanish, `undo-${later}-1`);
+    await deshacer.waitFor();
+    check((await deshacer.innerText()).includes('Deshacer'), 'Undo reads Deshacer');
+    check(await spanish.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'Undo beside Ready still fits a phone');
+    await shot(spanish, '08b-spanish-phone-undo');
+    await measure(spanish, 'phone, Spanish, undo offered');
+    await deshacer.click();
+    await empezar.waitFor();
+    check((await id(spanish, 'toast').innerText()).includes('Inicio deshecho'), 'the undo is confirmed in Spanish');
 
     say('== The same screens in dark mode');
     await line.emulateMedia({ colorScheme: 'dark' });

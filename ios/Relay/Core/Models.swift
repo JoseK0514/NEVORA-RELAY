@@ -148,6 +148,8 @@ struct Board: Decodable {
     let cursor: String
     let authority: AuthorityRef
     let serverTime: Date
+    /// Minutes a ticket may take before it counts as late. Absent from an older server.
+    let targetTicketMinutes: Int?
     let wholeKitchen: Bool
     let stations: [StationRef]
     let orders: [BoardOrder]
@@ -235,6 +237,9 @@ struct Portion: Decodable, Identifiable, Equatable {
         let readyAt: Date?
         let startedBy: String?
         let mine: Bool
+        /// Until when, by the server's clock, the person reading may take this Start back.
+        /// Nil when they may not: someone else started it, time is up, or another station began.
+        let undoStartUntil: Date?
     }
 
     let attemptId: String

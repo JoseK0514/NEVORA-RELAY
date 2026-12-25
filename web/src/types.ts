@@ -44,6 +44,8 @@ export interface Task {
   stationLabel: string;
   state: string;
   mine: boolean;
+  /** Until when, by the server's clock, the person reading may take this Start back. */
+  undoStartUntil?: string | null;
 }
 
 export interface Portion {
@@ -105,6 +107,8 @@ export interface BoardOrder {
 export interface Board {
   cursor: string;
   serverTime: string;
+  /** Minutes a ticket may take before it counts as late. */
+  targetTicketMinutes?: number;
   wholeKitchen: boolean;
   stations: { id: string; label: string }[];
   orders: BoardOrder[];

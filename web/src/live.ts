@@ -16,6 +16,8 @@ export interface LiveState {
   boardAvailable: boolean;
   connection: Connection;
   lastSyncedAt: number | null;
+  /** How far the server's clock is ahead of this device's, in milliseconds, when the board last loaded. */
+  serverClockOffset: number;
   authorityNotice: string | null;
 }
 
@@ -28,7 +30,7 @@ interface StreamPayload {
 const SILENCE_MS = 25_000;
 
 export class LiveStore {
-  state: LiveState = { board: null, boardError: null, boardAvailable: true, connection: 'connecting', lastSyncedAt: null, authorityNotice: null };
+  state: LiveState = { board: null, boardError: null, boardAvailable: true, connection: 'connecting', lastSyncedAt: null, serverClockOffset: 0, authorityNotice: null };
 
   private readonly api: ApiClient;
   private readonly locationId: string;
@@ -112,7 +114,8 @@ export class LiveStore {
   private async loadSnapshot(adoptCursor: boolean): Promise<void> {
     try {
       const fresh = await this.api.get<Board>(`/locations/${this.locationId}/board`);
-      this.set({ board: fresh, boardError: null, boardAvailable: true, lastSyncedAt: Date.now() });
+      const offset = Date.parse(fresh.serverTime) - Date.now();
+      this.set({ board: fresh, boardError: null, boardAvailable: true, lastSyncedAt: Date.now(), serverClockOffset: Number.isFinite(offset) ? offset : 0 });
       if (adoptCursor) {
         this.streamCursor = fresh.cursor;
         this.needsSnapshot = false;

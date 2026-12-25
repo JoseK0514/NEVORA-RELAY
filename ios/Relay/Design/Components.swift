@@ -490,6 +490,18 @@ struct StockFigures: View {
     }
 }
 
+/// The restaurant's target time for a ticket, in minutes, for the screens under a kitchen board.
+private struct TicketTargetMinutesKey: EnvironmentKey {
+    static let defaultValue = KitchenWork.defaultTargetMinutes
+}
+
+extension EnvironmentValues {
+    var ticketTargetMinutes: Int {
+        get { self[TicketTargetMinutesKey.self] }
+        set { self[TicketTargetMinutesKey.self] = newValue }
+    }
+}
+
 /// Elapsed time that keeps counting without an animation.
 struct ElapsedLabel: View {
     let since: Date
@@ -497,19 +509,25 @@ struct ElapsedLabel: View {
     var showsIcon = true
     /// Says the time belongs to the oldest ticket of a group, not to one ticket.
     var oldest = false
-    /// On a kitchen ticket the time stands out as the wait grows: after 10 minutes, and again
-    /// after 20. The change is in weight, symbol and words as well as colour.
+    /// On a kitchen ticket the time stands out as the wait grows: once it passes the restaurant's
+    /// target time, and again at twice that. The change is in weight, symbol and words as well
+    /// as colour.
     var escalates = false
+    @Environment(\.ticketTargetMinutes) private var target
 
-    static func tone(minutes: Int) -> Tone {
-        minutes >= 20 ? .critical : minutes >= 10 ? .warning : .neutral
+    static func tone(minutes: Int, target: Int = KitchenWork.defaultTargetMinutes) -> Tone {
+        switch KitchenWork.wait(minutes: minutes, target: target) {
+        case .veryLate: return .critical
+        case .late: return .warning
+        case .onTime: return .neutral
+        }
     }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 15)) { context in
             let elapsed = Format.elapsed(since: since, now: context.date)
             let text = oldest ? String(localized: "Oldest ticket · \(elapsed)") : elapsed
-            let tone = escalates ? Self.tone(minutes: max(0, Int(context.date.timeIntervalSince(since))) / 60) : .neutral
+            let tone = escalates ? Self.tone(minutes: max(0, Int(context.date.timeIntervalSince(since))) / 60, target: target) : .neutral
             Group {
                 if showsIcon {
                     Label(text, systemImage: tone == .critical ? "exclamationmark.circle.fill" : "clock")

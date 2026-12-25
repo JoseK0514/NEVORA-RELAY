@@ -1,11 +1,11 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { clock, counted, change as changeText, displayName, humanize, modifier, oneLine, quantity, remakeReason, serviceType } from '../format.ts';
 import { t } from '../i18n.ts';
-import { contributes, missing, passGroups, type PassGroup, shownNote, spansStations, type StationGroup, stationGroups, type Total, totals, visibleOrders, type Entry } from '../kitchen.ts';
+import { contributes, defaultTargetMinutes, missing, passGroups, type PassGroup, shownNote, spansStations, type StationGroup, stationGroups, type Total, totals, undoable, visibleOrders, type Entry } from '../kitchen.ts';
 import type { LiveState, LiveStore } from '../live.ts';
 import { ActionRunner, type AppModel, SKIPPED, type Workspace } from '../model.ts';
 import type { BoardOrder, Change, Portion, Task } from '../types.ts';
-import { ActionButton, Badge, Banner, Elapsed, EnvironmentBadge, Icon, type IconName, Sheet, type Tone, useStore } from './parts.tsx';
+import { ActionButton, Badge, Banner, Elapsed, EnvironmentBadge, Icon, type IconName, Sheet, TicketTarget, type Tone, useNow, useStore } from './parts.tsx';
 import { DecisionSheet, decisionTitle, MistakeSheet, RemakeSheet, ReplacementSheet, type SheetContext } from './Sheets.tsx';
 
 type BoardSheet =
@@ -64,7 +64,13 @@ export function Board({ model, live, workspace, mode, environment }: BoardProps)
   }, [feedback, runner]);
 
   function send(type: string, orderId: string, taskId: string) {
-    void runner.enqueue(orderId, taskId, async () => {
+    // Taking a Start back is the one step a cook should see confirmed in words.
+    const reference = live.getState().board?.orders.find((o) => o.id === orderId)?.displayReference;
+    const success = type === 'kitchen.undoStart' && reference ? t('Start undone on ticket %@', reference) : undefined;
+    void runner.enqueue(
+      orderId,
+      taskId,
+      async () => {
       const now = live.getState().board?.orders.find((o) => o.id === orderId);
       const portion = now?.portions.find((p) => p.tasks.some((task) => task.id === taskId));
       if (!now?.run || !portion) {
@@ -78,7 +84,9 @@ export function Board({ model, live, workspace, mode, environment }: BoardProps)
         // Whatever the outcome, show what the server now holds before the next action is sent.
         await live.refresh();
       }
-    });
+      },
+      success,
+    );
   }
 
   function handoff(order: BoardOrder) {
@@ -114,6 +122,7 @@ export function Board({ model, live, workspace, mode, environment }: BoardProps)
             runner={runner}
             highlighted={highlighted !== null && contributes(order, highlighted)}
             canReport={workspace.can('kitchen.work')}
+            clockOffset={state.serverClockOffset}
             act={(task, type) => send(type, order.id, task.id)}
             report={(portion) => setSheet({ kind: 'mistake', order, portion })}
           />
@@ -125,89 +134,91 @@ export function Board({ model, live, workspace, mode, environment }: BoardProps)
   );
 
   return (
-    <div className="board">
-      <header className="bar">
-        <button type="button" className="button button-plain button-small" onClick={() => void model.lock()} data-testid="lock-device">
-          <Icon name="lock" />
-          <span>{t('Lock')}</span>
-        </button>
-        <h1 data-testid="board-title">{title}</h1>
-        {environment ? <EnvironmentBadge label={environment} /> : <span />}
-      </header>
-      <StatusBar state={state} live={live} timeZone={workspace.location.timezone} totals={stationTotals} highlighted={highlighted} setHighlighted={setHighlighted} />
-      <main className="tickets">
-        {!board ? (
-          !state.boardAvailable ? (
-            <Empty title={t('No kitchen access')} text={t('Your role doesn’t include the kitchen board.')} icon="lock" />
-          ) : state.boardError ? (
-            <div className="empty" role="alert">
-              <h2>{t('Couldn’t load')}</h2>
-              <p>{state.boardError}</p>
-              <ActionButton title={t('Try again')} kind="plain" onClick={() => void live.refresh()} />
-            </div>
+    <TicketTarget value={board?.targetTicketMinutes ?? defaultTargetMinutes}>
+      <div className="board">
+        <header className="bar">
+          <button type="button" className="button button-plain button-small" onClick={() => void model.lock()} data-testid="lock-device">
+            <Icon name="lock" />
+            <span>{t('Lock')}</span>
+          </button>
+          <h1 data-testid="board-title">{title}</h1>
+          {environment ? <EnvironmentBadge label={environment} /> : <span />}
+        </header>
+        <StatusBar state={state} live={live} timeZone={workspace.location.timezone} totals={stationTotals} highlighted={highlighted} setHighlighted={setHighlighted} />
+        <main className="tickets">
+          {!board ? (
+            !state.boardAvailable ? (
+              <Empty title={t('No kitchen access')} text={t('Your role doesn’t include the kitchen board.')} icon="lock" />
+            ) : state.boardError ? (
+              <div className="empty" role="alert">
+                <h2>{t('Couldn’t load')}</h2>
+                <p>{state.boardError}</p>
+                <ActionButton title={t('Try again')} kind="plain" onClick={() => void live.refresh()} />
+              </div>
+            ) : (
+              <p className="empty quiet" role="status">
+                <span className="spinner" aria-hidden="true" /> {t('Loading tickets…')}
+              </p>
+            )
+          ) : orders.length === 0 && done.length === 0 ? (
+            <Empty title={mode === 'station' ? t('No tickets for this station') : t('Nothing at the pass')} text={t('New tickets appear here on their own when the POS releases them.')} icon="done" testId="board-empty" />
           ) : (
-            <p className="empty quiet" role="status">
-              <span className="spinner" aria-hidden="true" /> {t('Loading tickets…')}
-            </p>
-          )
-        ) : orders.length === 0 && done.length === 0 ? (
-          <Empty title={mode === 'station' ? t('No tickets for this station') : t('Nothing at the pass')} text={t('New tickets appear here on their own when the POS releases them.')} icon="done" testId="board-empty" />
-        ) : (
-          <>
-            {mode === 'expediter' ? (
-              orders.length === 0 ? (
-                <p className="quiet" data-testid="board-clear">
-                  <Icon name="done" /> {t('Nothing waiting at the pass')}
-                </p>
-              ) : (
-                <PassSummary orders={orders} />
-              )
-            ) : null}
-            {grid(orders)}
-            {done.length > 0 ? (
-              <>
-                <button
-                  type="button"
-                  className="button button-plain button-small"
-                  aria-expanded={showsHandedOff}
-                  title={t('Handed-off tickets stay here for replacements')}
-                  onClick={() => setShowsHandedOff((shown) => !shown)}
-                  data-testid="handed-off-toggle"
-                >
-                  <span className={showsHandedOff ? 'turned' : ''}>
-                    <Icon name="chevron" />
-                  </span>
-                  <span>{showsHandedOff ? t('Hide handed off (%lld)', done.length) : t('Show handed off (%lld)', done.length)}</span>
-                </button>
-                {showsHandedOff ? grid(done) : null}
-              </>
-            ) : null}
-          </>
-        )}
-      </main>
-      <div className="sr-only" role="status" aria-live="polite" data-testid="announcement">
-        {announcement}
-      </div>
-      {feedback?.kind === 'success' ? (
-        <div className="toast" role="status" data-testid="toast">
-          <Icon name="done" /> {feedback.message}
+            <>
+              {mode === 'expediter' ? (
+                orders.length === 0 ? (
+                  <p className="quiet" data-testid="board-clear">
+                    <Icon name="done" /> {t('Nothing waiting at the pass')}
+                  </p>
+                ) : (
+                  <PassSummary orders={orders} />
+                )
+              ) : null}
+              {grid(orders)}
+              {done.length > 0 ? (
+                <>
+                  <button
+                    type="button"
+                    className="button button-plain button-small"
+                    aria-expanded={showsHandedOff}
+                    title={t('Handed-off tickets stay here for replacements')}
+                    onClick={() => setShowsHandedOff((shown) => !shown)}
+                    data-testid="handed-off-toggle"
+                  >
+                    <span className={showsHandedOff ? 'turned' : ''}>
+                      <Icon name="chevron" />
+                    </span>
+                    <span>{showsHandedOff ? t('Hide handed off (%lld)', done.length) : t('Show handed off (%lld)', done.length)}</span>
+                  </button>
+                  {showsHandedOff ? grid(done) : null}
+                </>
+              ) : null}
+            </>
+          )}
+        </main>
+        <div className="sr-only" role="status" aria-live="polite" data-testid="announcement">
+          {announcement}
         </div>
-      ) : null}
-      {feedback?.kind === 'error' ? (
-        <Sheet title={feedback.title ?? t('Couldn’t do that')} onClose={() => runner.dismiss()} testId="refusal" alert>
-          <p data-testid="refusal-message">{feedback.message}</p>
-          <div className="sheet-actions">
-            <ActionButton title={t('OK')} onClick={() => runner.dismiss()} testId="refusal-ok" />
+        {feedback?.kind === 'success' ? (
+          <div className="toast" role="status" data-testid="toast">
+            <Icon name="done" /> {feedback.message}
           </div>
-        </Sheet>
-      ) : null}
-      {sheet?.kind === 'decision' ? <DecisionSheet order={sheet.order} change={sheet.change} decision={sheet.decision} ctx={ctx} /> : null}
-      {sheet?.kind === 'mistake' ? (
-        <MistakeSheet order={sheet.order} portion={sheet.portion} atPass={mode === 'expediter'} other={() => setSheet({ kind: 'remake', order: sheet.order, portion: sheet.portion })} ctx={ctx} />
-      ) : null}
-      {sheet?.kind === 'remake' ? <RemakeSheet order={sheet.order} portion={sheet.portion} ctx={ctx} /> : null}
-      {sheet?.kind === 'replacement' ? <ReplacementSheet order={sheet.order} ctx={ctx} /> : null}
-    </div>
+        ) : null}
+        {feedback?.kind === 'error' ? (
+          <Sheet title={feedback.title ?? t('Couldn’t do that')} onClose={() => runner.dismiss()} testId="refusal" alert>
+            <p data-testid="refusal-message">{feedback.message}</p>
+            <div className="sheet-actions">
+              <ActionButton title={t('OK')} onClick={() => runner.dismiss()} testId="refusal-ok" />
+            </div>
+          </Sheet>
+        ) : null}
+        {sheet?.kind === 'decision' ? <DecisionSheet order={sheet.order} change={sheet.change} decision={sheet.decision} ctx={ctx} /> : null}
+        {sheet?.kind === 'mistake' ? (
+          <MistakeSheet order={sheet.order} portion={sheet.portion} atPass={mode === 'expediter'} other={() => setSheet({ kind: 'remake', order: sheet.order, portion: sheet.portion })} ctx={ctx} />
+        ) : null}
+        {sheet?.kind === 'remake' ? <RemakeSheet order={sheet.order} portion={sheet.portion} ctx={ctx} /> : null}
+        {sheet?.kind === 'replacement' ? <ReplacementSheet order={sheet.order} ctx={ctx} /> : null}
+      </div>
+    </TicketTarget>
   );
 }
 
@@ -340,6 +351,8 @@ interface StationTicketProps {
   runner: ActionRunner;
   highlighted: boolean;
   canReport: boolean;
+  /** How far the server's clock is ahead of this device's; the time left to undo is the server's. */
+  clockOffset: number;
   act: (task: Task, type: string) => void;
   report: (portion: Portion) => void;
 }
@@ -348,7 +361,23 @@ interface StationTicketProps {
  * A ticket as a cook reads it: one row for each different thing to make, with how many. One tap
  * starts or finishes the whole row; opening it shows each portion, and where a mistake is reported.
  */
-function StationTicket({ order, runner, highlighted, canReport, act, report }: StationTicketProps) {
+/**
+ * Shown for the short time a Start can be taken back, then gone. It sits before Ready and is the
+ * quieter of the two, so the step a cook means most of the time stays the obvious one. Ready keeps
+ * its place while Undo comes and goes: on a narrow ticket Undo is its symbol alone.
+ */
+function UndoStart({ entries, clockOffset, pending, label, testId, undo }: { entries: Entry[]; clockOffset: number; pending: boolean; label: string; testId: string; undo: (entries: Entry[]) => void }) {
+  const open = undoable(entries, useNow(1000) + clockOffset);
+  if (open.length === 0) return null;
+  return (
+    <button type="button" className="button button-plain button-small undo" disabled={pending} aria-label={label} title={t('Undo')} onClick={() => undo(open)} data-testid={testId}>
+      <Icon name="undo" size={18} />
+      <span>{t('Undo')}</span>
+    </button>
+  );
+}
+
+function StationTicket({ order, runner, highlighted, canReport, clockOffset, act, report }: StationTicketProps) {
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const groups = stationGroups(order);
   const namesStation = spansStations(groups);
@@ -375,6 +404,21 @@ function StationTicket({ order, runner, highlighted, canReport, act, report }: S
     </button>
   );
 
+  /** Mounted only while the server offers the undo, so a board of old tickets keeps no clock running. */
+  const undoStart = (entries: Entry[], name: string, id: string) =>
+    entries.some((entry) => entry.task.undoStartUntil) ? (
+      <UndoStart
+        entries={entries}
+        clockOffset={clockOffset}
+        pending={entries.some((entry) => runner.isPending(entry.task.id))}
+        label={t('Undo Start for %@', name)}
+        testId={`undo-${id}`}
+        undo={(open) => {
+          for (const entry of open) act(entry.task, 'kitchen.undoStart');
+        }}
+      />
+    ) : null;
+
   /** One button for the whole row. A row of one keeps the single portion's own identifier. */
   function groupControl(group: StationGroup) {
     const name = displayName(group.portion);
@@ -387,7 +431,12 @@ function StationTicket({ order, runner, highlighted, canReport, act, report }: S
       case 'queued':
         return <ActionButton title={t('Start')} icon="flame" pending={pending} label={t('Start %@', counted(group.count, name))} testId={`start-${id}`} onClick={all('kitchen.startTask')} />;
       case 'preparing':
-        return <ActionButton title={t('Ready')} icon="check" kind="ready" pending={pending} label={t('Mark %@ ready', counted(group.count, name))} testId={`ready-${id}`} onClick={all('kitchen.readyTask')} />;
+        return (
+          <span className="row-end">
+            {undoStart(group.entries, counted(group.count, name), id)}
+            <ActionButton title={t('Ready')} icon="check" kind="ready" pending={pending} label={t('Mark %@ ready', counted(group.count, name))} testId={`ready-${id}`} onClick={all('kitchen.readyTask')} />
+          </span>
+        );
       case 'ready': {
         const only = group.count === 1 ? group.entries[0] : undefined;
         return (
@@ -412,7 +461,12 @@ function StationTicket({ order, runner, highlighted, canReport, act, report }: S
       case 'queued':
         return <ActionButton title={t('Start')} icon="flame" kind="plain" small pending={pending} label={t('Start %@, portion %lld', name, n)} testId={`start-${ref}-${n}`} onClick={() => act(entry.task, 'kitchen.startTask')} />;
       case 'preparing':
-        return <ActionButton title={t('Ready')} icon="check" kind="plain" small pending={pending} label={t('Mark %@, portion %lld ready', name, n)} testId={`ready-${ref}-${n}`} onClick={() => act(entry.task, 'kitchen.readyTask')} />;
+        return (
+          <span className="row-end">
+            {undoStart([entry], name, `${ref}-${n}`)}
+            <ActionButton title={t('Ready')} icon="check" kind="plain" small pending={pending} label={t('Mark %@, portion %lld ready', name, n)} testId={`ready-${ref}-${n}`} onClick={() => act(entry.task, 'kitchen.readyTask')} />
+          </span>
+        );
       case 'ready':
         return (
           <span className="row-end">

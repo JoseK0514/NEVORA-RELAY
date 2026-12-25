@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { displayName } from '../src/format.ts';
-import { contributes, missing, passGroups, shownNote, spansStations, stationGroups, totals, visibleOrders } from '../src/kitchen.ts';
+import { contributes, missing, passGroups, shownNote, spansStations, stationGroups, totals, undoable, visibleOrders, wait } from '../src/kitchen.ts';
 import type { Board, BoardOrder } from '../src/types.ts';
 
 interface Spec {
@@ -151,6 +151,41 @@ test('a station sees only tickets with its own work; the pass sees ready tickets
 });
 
 // The boards the server's contract tests record. If the server's shape changes, these change with it.
+test('a Start can be taken back only until the server\'s deadline', () => {
+  const started = order('0042', [{ tasks: [['Grill', 'preparing']] }, { tasks: [['Grill', 'preparing']] }, { tasks: [['Grill', 'preparing']] }]);
+  const rows = stationGroups(started);
+  assert.deepEqual(rows.map((r) => r.count), [3]);
+  const now = Date.parse('2026-01-15T17:30:00.000Z');
+  const at = (ms: number) => new Date(now + ms).toISOString();
+  const entries = rows[0]!.entries.map((entry, i) => ({ ...entry, task: { ...entry.task, undoStartUntil: [at(12_000), null, at(-1_000)][i] } }));
+  assert.deepEqual(undoable(entries, now).map((e) => e.task.id), [entries[0]!.task.id], 'only the one the server still offers');
+  assert.equal(undoable(entries, now + 12_000).length, 0, 'nothing once the deadline arrives');
+  // A device whose clock runs a minute fast reads the deadline correctly once the difference is taken off.
+  assert.equal(undoable(entries, now + 60_000 - 60_000).length, 1);
+  const ready = [{ ...entries[0]!, task: { ...entries[0]!.task, state: 'ready' } }];
+  assert.equal(undoable(ready, now).length, 0, 'a task no longer being prepared is never offered');
+});
+
+test('a ticket is late at the target time and very late at twice it', () => {
+  assert.equal(wait(9, 10), 'onTime');
+  assert.equal(wait(10, 10), 'late');
+  assert.equal(wait(19, 10), 'late');
+  assert.equal(wait(20, 10), 'veryLate');
+  assert.equal(wait(6, 6), 'late', "the owner's own target, not a fixed ten minutes");
+  assert.equal(wait(12, 6), 'veryLate');
+  assert.equal(wait(0, 0), 'onTime', 'a nonsense target never makes a new ticket late');
+});
+
+test('recorded boards carry the target time and the undo offer', () => {
+  const read = (name: string) => JSON.parse(readFileSync(new URL(`../../contracts/fixtures/${name}.json`, import.meta.url), 'utf8')) as Board;
+  const station = read('board-station');
+  assert.equal(station.targetTicketMinutes, 10);
+  const tasks = station.orders.flatMap((o) => o.portions).flatMap((p) => p.tasks);
+  assert.ok(tasks.some((t) => t.undoStartUntil), 'the cook who just tapped Start is offered the undo');
+  assert.ok(tasks.filter((t) => !t.mine).every((t) => t.undoStartUntil === null), "never for another station's task");
+  assert.ok(read('board-expediter').orders.flatMap((o) => o.portions).flatMap((p) => p.tasks).every((t) => t.undoStartUntil === null), 'the pass did not start anything');
+});
+
 test('recorded boards group without losing a portion', () => {
   for (const name of ['board-station', 'board-expediter', 'board-owner', 'board-held']) {
     const board = JSON.parse(readFileSync(new URL(`../../contracts/fixtures/${name}.json`, import.meta.url), 'utf8')) as Board;

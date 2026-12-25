@@ -241,6 +241,16 @@
         }
       }
     },
+    "Another station has already started this one, so Start can’t be undone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otra estación ya empezó este, así que ya no se puede deshacer."
+          }
+        }
+      }
+    },
     "Ask the person who invited you for the code. It works once and expires." : {
       "localizations" : {
         "es" : {
@@ -1201,6 +1211,16 @@
         }
       }
     },
+    "Only the person who tapped Start can undo it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo quien tocó Empezar puede deshacerlo."
+          }
+        }
+      }
+    },
     "Open replacement" : {
       "localizations" : {
         "es" : {
@@ -1811,12 +1831,32 @@
         }
       }
     },
+    "Start can only be undone for 30 seconds. If it won’t be served, report a mistake." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empezar solo se puede deshacer durante 30 segundos. Si no se va a servir, avisa de un error."
+          }
+        }
+      }
+    },
     "Start it before marking it ready." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Empiézalo antes de marcarlo como listo."
+          }
+        }
+      }
+    },
+    "Start undone on ticket %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicio deshecho en la orden %@"
           }
         }
       }
@@ -1937,6 +1977,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El servidor mandó algo que esta versión de la app no puede leer. Actualiza la app o intenta de nuevo."
+          }
+        }
+      }
+    },
+    "There is no Start to undo here." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aquí no hay ningún inicio que deshacer."
           }
         }
       }
@@ -2157,6 +2207,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Poco cocido"
+          }
+        }
+      }
+    },
+    "Undo" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deshacer"
+          }
+        }
+      }
+    },
+    "Undo Start for %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deshacer el inicio de %@"
           }
         }
       }

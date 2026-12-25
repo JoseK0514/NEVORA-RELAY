@@ -93,6 +93,7 @@ struct BoardScreen: View {
         Group {
             if let board = live.board {
                 content(board)
+                    .environment(\.ticketTargetMinutes, board.targetTicketMinutes ?? KitchenWork.defaultTargetMinutes)
             } else if !live.boardAvailable {
                 ContentUnavailableView("No kitchen access", systemImage: "lock.fill", description: Text("Your role doesn’t include the kitchen board."))
             } else if let error = live.boardError {
@@ -222,6 +223,7 @@ struct BoardScreen: View {
                     StationTicket(order: order, runner: runner,
                                   highlighted: highlighted.map { KitchenWork.contributes(order, to: $0) } ?? false,
                                   canReport: workspace.can("kitchen.work"),
+                                  serverClockOffset: live.serverClockOffset,
                                   act: { task, type in Task { await send(type, order: order, task: task) } },
                                   report: { sheet = .mistake(order, $0) })
                 case .expediter:
@@ -280,7 +282,9 @@ struct BoardScreen: View {
     private func send(_ type: String, order: BoardOrder, task: Portion.Task) async {
         let orderId = order.id
         let taskId = task.id
-        await runner.enqueue(lane: orderId, key: taskId) {
+        // Taking a Start back is the one step a cook should see confirmed in words.
+        let success = type == "kitchen.undoStart" ? String(localized: "Start undone on ticket \(order.displayReference)") : nil
+        await runner.enqueue(lane: orderId, key: taskId, success: success) {
             guard let now = live.board?.orders.first(where: { $0.id == orderId }), let run = now.run,
                   let portion = now.portions.first(where: { $0.tasks.contains { $0.id == taskId } })
             else {
@@ -558,6 +562,8 @@ struct StationTicket: View {
     @ObservedObject var runner: ActionRunner
     var highlighted = false
     var canReport = false
+    /// How far the server's clock is ahead of this device's; the time left to undo is the server's.
+    var serverClockOffset: TimeInterval = 0
     let act: (Portion.Task, String) -> Void
     let report: (Portion) -> Void
     @State private var open: Set<String> = []
@@ -597,15 +603,23 @@ struct StationTicket: View {
         let isOpen = open.contains(group.id)
         let number = group.portion.portionNo
         VStack(alignment: .leading, spacing: 10) {
+            // Ready keeps its place while Undo comes and goes: beside it Undo is on the leading
+            // side, named when there is room and its symbol alone when there is not; under a long
+            // name, where the step starts at the leading edge, Undo follows Ready.
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .top, spacing: 12) {
                     summary(group, namesStation: namesStation, isOpen: isOpen)
                     Spacer(minLength: 8)
-                    groupControl(group).fixedSize()
+                    groupControl(group, undo: .named).fixedSize()
+                }
+                HStack(alignment: .top, spacing: 12) {
+                    summary(group, namesStation: namesStation, isOpen: isOpen)
+                    Spacer(minLength: 8)
+                    groupControl(group, undo: .symbol).fixedSize()
                 }
                 VStack(alignment: .leading, spacing: 10) {
                     summary(group, namesStation: namesStation, isOpen: isOpen)
-                    groupControl(group)
+                    groupControl(group, undo: .afterReady)
                 }
             }
             if let others = otherStations(group) {
@@ -688,7 +702,7 @@ struct StationTicket: View {
     }
 
     /// One button for the whole row. A row of one keeps the single portion's own identifier.
-    @ViewBuilder private func groupControl(_ group: KitchenWork.StationGroup) -> some View {
+    @ViewBuilder private func groupControl(_ group: KitchenWork.StationGroup, undo: UndoPlacement) -> some View {
         let name = group.portion.displayName
         let number = group.portion.portionNo
         let scope = group.count > 1 ? "group-" : ""
@@ -701,11 +715,17 @@ struct StationTicket: View {
             .accessibilityLabel(Text("Start \(KitchenWords.counted(group.count, name))"))
             .accessibilityIdentifier("start-\(scope)\(order.displayReference)-\(number)")
         case "preparing":
-            ActionButton(title: String(localized: "Ready"), symbol: "checkmark", fill: .readyFill, pending: pending) {
-                for entry in group.entries { act(entry.task, "kitchen.readyTask") }
+            let undoName = KitchenWords.counted(group.count, name)
+            let undoIdentifier = "undo-\(scope)\(order.displayReference)-\(number)"
+            HStack(spacing: 8) {
+                if undo != .afterReady { undoStart(group.entries, name: undoName, identifier: undoIdentifier, symbolOnly: undo == .symbol) }
+                ActionButton(title: String(localized: "Ready"), symbol: "checkmark", fill: .readyFill, pending: pending) {
+                    for entry in group.entries { act(entry.task, "kitchen.readyTask") }
+                }
+                .accessibilityLabel(Text("Mark \(KitchenWords.counted(group.count, name)) ready"))
+                .accessibilityIdentifier("ready-\(scope)\(order.displayReference)-\(number)")
+                if undo == .afterReady { undoStart(group.entries, name: undoName, identifier: undoIdentifier, symbolOnly: false) }
             }
-            .accessibilityLabel(Text("Mark \(KitchenWords.counted(group.count, name)) ready"))
-            .accessibilityIdentifier("ready-\(scope)\(order.displayReference)-\(number)")
         case "ready":
             HStack(spacing: 8) {
                 StatusBadge(text: String(localized: "Ready"), tone: .good)
@@ -733,11 +753,14 @@ struct StationTicket: View {
             .accessibilityLabel(Text("Start \(name), portion \(number)"))
             .accessibilityIdentifier("start-\(order.displayReference)-\(number)")
         case "preparing":
-            ActionButton(title: String(localized: "Ready"), symbol: "checkmark", prominent: false, pending: runner.isPending(entry.task.id)) {
-                act(entry.task, "kitchen.readyTask")
+            HStack(spacing: 8) {
+                undoStart([entry], name: name, identifier: "undo-\(order.displayReference)-\(number)", symbolOnly: true)
+                ActionButton(title: String(localized: "Ready"), symbol: "checkmark", prominent: false, pending: runner.isPending(entry.task.id)) {
+                    act(entry.task, "kitchen.readyTask")
+                }
+                .accessibilityLabel(Text("Mark \(name), portion \(number) ready"))
+                .accessibilityIdentifier("ready-\(order.displayReference)-\(number)")
             }
-            .accessibilityLabel(Text("Mark \(name), portion \(number) ready"))
-            .accessibilityIdentifier("ready-\(order.displayReference)-\(number)")
         case "ready":
             HStack(spacing: 8) {
                 StatusBadge(text: String(localized: "Ready"), tone: .good)
@@ -746,6 +769,36 @@ struct StationTicket: View {
             }
         default:
             StatusBadge(text: Format.humanize(entry.task.state), tone: .neutral)
+        }
+    }
+
+    /// Where Undo goes beside Ready, so that Ready does not move when Undo appears or leaves.
+    private enum UndoPlacement { case named, symbol, afterReady }
+
+    /// Shown for the short time a Start can be taken back, then gone. It is the quieter of the
+    /// two, so the step a cook means most of the time stays the obvious one.
+    @ViewBuilder private func undoStart(_ entries: [KitchenWork.Entry], name: String, identifier: String, symbolOnly: Bool) -> some View {
+        if entries.contains(where: { $0.task.undoStartUntil != nil }) {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                let open = KitchenWork.undoable(entries, serverNow: context.date.addingTimeInterval(serverClockOffset))
+                if !open.isEmpty {
+                    Button {
+                        for entry in open { act(entry.task, "kitchen.undoStart") }
+                    } label: {
+                        // The bordered style adds its own padding around this: 44 points in all.
+                        if symbolOnly {
+                            Label("Undo", systemImage: "arrow.uturn.backward").labelStyle(.iconOnly).frame(minWidth: 20, minHeight: 30)
+                        } else {
+                            Label("Undo", systemImage: "arrow.uturn.backward").frame(minHeight: 30)
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .disabled(open.contains { runner.isPending($0.task.id) })
+                    .accessibilityLabel(Text("Undo Start for \(name)"))
+                    .accessibilityIdentifier(identifier)
+                }
+            }
         }
     }
 

@@ -94,6 +94,10 @@ enum APIError: Error, Equatable {
              "TASK_ALREADY_STARTED", "TASK_ALREADY_READY", "TASK_NOT_READY":
             return String(localized: "Someone changed this on another device first. Check the ticket and try again.")
         case "TASK_NOT_STARTED": return String(localized: "Start it before marking it ready.")
+        case "UNDO_WINDOW_CLOSED": return String(localized: "Start can only be undone for 30 seconds. If it won’t be served, report a mistake.")
+        case "UNDO_OTHER_STATION_STARTED": return String(localized: "Another station has already started this one, so Start can’t be undone.")
+        case "UNDO_NOT_YOURS": return String(localized: "Only the person who tapped Start can undo it.")
+        case "UNDO_NOT_AVAILABLE": return String(localized: "There is no Start to undo here.")
         case "ALREADY_HANDED_OFF": return String(localized: "This order was already handed off.")
         case "RUN_CLOSED": return String(localized: "This order was already handed off or canceled.")
         case "HANDOFF_BLOCKED": return String(localized: "This order is not ready to hand off yet.")

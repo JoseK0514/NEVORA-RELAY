@@ -174,6 +174,56 @@ final class KitchenWorkTests: XCTestCase {
 
     // MARK: Recorded boards
 
+    // MARK: Undo for Start and the target time
+
+    private func entry(_ source: KitchenWork.Entry, state: String? = nil, undoUntil: Date?) -> KitchenWork.Entry {
+        let task = source.task
+        return KitchenWork.Entry(portion: source.portion, task: Portion.Task(
+            id: task.id, stationId: task.stationId, stationLabel: task.stationLabel, state: state ?? task.state,
+            startedAt: task.startedAt, readyAt: task.readyAt, startedBy: task.startedBy, mine: task.mine, undoStartUntil: undoUntil))
+    }
+
+    func testAStartCanBeTakenBackOnlyUntilTheServersDeadline() throws {
+        let started = try order("0042", [Spec(tasks: [("Grill", "preparing")]), Spec(tasks: [("Grill", "preparing")]), Spec(tasks: [("Grill", "preparing")])])
+        let rows = KitchenWork.stationGroups(started)
+        XCTAssertEqual(rows.map(\.count), [3])
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let entries = [
+            entry(rows[0].entries[0], undoUntil: now.addingTimeInterval(12)),
+            entry(rows[0].entries[1], undoUntil: nil),
+            entry(rows[0].entries[2], undoUntil: now.addingTimeInterval(-1)),
+        ]
+        XCTAssertEqual(KitchenWork.undoable(entries, serverNow: now).map(\.task.id), [entries[0].task.id], "only the one the server still offers")
+        XCTAssertEqual(KitchenWork.undoable(entries, serverNow: now.addingTimeInterval(12)).count, 0, "nothing once the deadline arrives")
+        // A device whose clock runs a minute fast still reads the server's deadline correctly
+        // once the difference is taken off.
+        let deviceNow = now.addingTimeInterval(60)
+        XCTAssertEqual(KitchenWork.undoable(entries, serverNow: deviceNow.addingTimeInterval(-60)).count, 1)
+        // A task no longer being prepared is never offered, whatever deadline it carries.
+        let ready = entry(rows[0].entries[0], state: "ready", undoUntil: now.addingTimeInterval(12))
+        XCTAssertEqual(KitchenWork.undoable([ready], serverNow: now).count, 0)
+    }
+
+    func testATicketIsLateAtTheTargetTimeAndVeryLateAtTwiceIt() {
+        XCTAssertEqual(KitchenWork.wait(minutes: 9, target: 10), .onTime)
+        XCTAssertEqual(KitchenWork.wait(minutes: 10, target: 10), .late)
+        XCTAssertEqual(KitchenWork.wait(minutes: 19, target: 10), .late)
+        XCTAssertEqual(KitchenWork.wait(minutes: 20, target: 10), .veryLate)
+        XCTAssertEqual(KitchenWork.wait(minutes: 6, target: 6), .late, "the owner's own target, not a fixed ten minutes")
+        XCTAssertEqual(KitchenWork.wait(minutes: 12, target: 6), .veryLate)
+        XCTAssertEqual(KitchenWork.wait(minutes: 0, target: 0), .onTime, "a nonsense target never makes a new ticket late")
+    }
+
+    func testRecordedBoardsCarryTheTargetTimeAndTheUndoOffer() throws {
+        let station = try Fixture.decode(Board.self, "board-station")
+        XCTAssertEqual(station.targetTicketMinutes, 10)
+        let tasks = station.orders.flatMap(\.portions).flatMap(\.tasks)
+        XCTAssertTrue(tasks.contains { $0.undoStartUntil != nil }, "the cook who just tapped Start is offered the undo")
+        XCTAssertTrue(tasks.filter { !$0.mine }.allSatisfy { $0.undoStartUntil == nil }, "never for another station's task")
+        let pass = try Fixture.decode(Board.self, "board-expediter")
+        XCTAssertTrue(pass.orders.flatMap(\.portions).flatMap(\.tasks).allSatisfy { $0.undoStartUntil == nil }, "the pass did not start anything")
+    }
+
     func testRecordedBoardsGroupWithoutLosingAPortion() throws {
         for name in ["board-station", "board-expediter", "board-owner"] {
             let board = try Fixture.decode(Board.self, name)
