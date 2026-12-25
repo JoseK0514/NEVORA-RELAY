@@ -83,7 +83,8 @@ async function seedHarbor(): Promise<Record<string, unknown>> {
     businessName: f.business,
     locationName: f.location,
     timezone: 'America/New_York',
-    serviceDayCutoff: '04:00',
+    // Test runs move this away from the present, so the restaurant's day cannot end halfway through one.
+    serviceDayCutoff: process.env.RELAY_SEED_DAY_CUTOFF ?? '04:00',
   });
   const c = (type: string, payload: Record<string, unknown>) => cmd(owner.token, locationId, type, payload);
 

@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dropDatabase } from '../../scripts/lib/pg.mjs';
-import { API_PORT, down, up } from '../../scripts/lib/stack.mjs';
+import { API_PORT, down, farDayCutoff, up } from '../../scripts/lib/stack.mjs';
 import { misfits } from './fit.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -215,6 +215,7 @@ export async function run({ name, database, seed = true, folders = [] }, work) {
   try {
     dropDatabase(database);
     dropDatabase(`${database}_ctl`);
+    process.env.RELAY_SEED_DAY_CUTOFF ??= farDayCutoff();
     await up({ seed, database, controlDatabase: `${database}_ctl` });
     web = startWeb();
     await waitForWeb(web);

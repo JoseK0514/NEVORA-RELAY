@@ -24,7 +24,7 @@ import { createServer } from 'node:http';
 import { cpus, loadavg } from 'node:os';
 import { join } from 'node:path';
 import { dropDatabase, ensureCluster, ROOT } from './pg.mjs';
-import { API_PORT, down, ensureDependencies, ensurePostgresBinaries, say, startService, stopService, up } from './stack.mjs';
+import { API_PORT, down, ensureDependencies, ensurePostgresBinaries, farDayCutoff, say, startService, stopService, up } from './stack.mjs';
 
 const IOS = join(ROOT, 'ios');
 const DERIVED = join(IOS, 'build', 'DerivedData');
@@ -270,6 +270,7 @@ async function main() {
       await down({ keepDatabase: true });
       dropDatabase(UI_DATABASE);
       dropDatabase(`${UI_DATABASE}_ctl`);
+      process.env.RELAY_SEED_DAY_CUTOFF = farDayCutoff();
       await up({ seed: true, database: UI_DATABASE, controlDatabase: `${UI_DATABASE}_ctl` });
     };
     say('== Starting the local stack on a fresh synthetic test database');

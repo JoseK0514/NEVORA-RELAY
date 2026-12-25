@@ -86,6 +86,12 @@ function runNode(args, opts = {}) {
   return spawnSync(process.execPath, args, { cwd: BACKEND, stdio: 'inherit', env: { ...process.env, RELAY_ENV: 'development', ...databaseEnv }, ...opts });
 }
 
+/** The hour of the day furthest from now in the seeded restaurant's time zone, as "HH:00". */
+export function farDayCutoff(now = new Date()) {
+  const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' }).format(now));
+  return `${String((hour + 12) % 24).padStart(2, '0')}:00`;
+}
+
 export async function up({ seed = true, database = 'relay_dev', controlDatabase = 'relay_control_dev' } = {}) {
   if (!nodeOk()) throw new Error(`Node 22.18 or newer is required (found ${process.versions.node}).`);
   if (database !== 'relay_dev' && !/^relay_test_[a-z0-9_]{4,40}$/.test(database)) throw new Error(`Refusing to run on database "${database}".`);
