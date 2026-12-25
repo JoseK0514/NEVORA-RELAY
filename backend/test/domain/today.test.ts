@@ -1,7 +1,7 @@
 // The owner's Today screen: six numbers and the list behind each; and a count in one step.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { ingredientDetail } from '../../src/app/queries/management.ts';
+import { ingredientDetail, orderDetail } from '../../src/app/queries/management.ts';
 import { today } from '../../src/app/queries/today.ts';
 import type { Scope } from '../../src/domain/permissions.ts';
 import { type Biz, burgerKitchen, createWorld, type World, withTx } from '../helpers/world.ts';
@@ -104,6 +104,13 @@ test('the six numbers, each with the list behind it', async () => {
   assert.deepEqual([row(waiting.orderId).late, row(waiting.orderId).handedOffAt], [true, null], 'still open and already past the target');
   assert.equal(row(fresh.orderId).late, false, 'still open and inside the target');
   assert.equal(row(quick.orderId).displayReference, quick.reference);
+
+  // The order's own screen says the same about its time as the list does.
+  const slowOrder = (await read((tx) => orderDetail(tx, biz.ownerScope, slow.orderId))) as any;
+  assert.ok(Math.abs(slowOrder.runs[0].seconds - 840) <= 2);
+  assert.deepEqual([slowOrder.runs[0].late, slowOrder.runs[0].handedOffAt !== null], [true, true]);
+  const waitingOrder = (await read((tx) => orderDetail(tx, biz.ownerScope, waiting.orderId))) as any;
+  assert.deepEqual([waitingOrder.runs[0].late, waitingOrder.runs[0].handedOffAt], [true, null]);
 
   assert.deepEqual(
     t.remakes.map((r: any) => [r.itemName, r.reason, r.displayReference]),

@@ -39,6 +39,9 @@
       "reason": null,
       "openedAt": "2026-01-15T17:30:00.000Z",
       "openedBy": null,
+      "handedOffAt": "2026-01-15T17:30:00.000Z",
+      "seconds": 0,
+      "late": false,
       "attempts": [
         {
           "id": "00000000-0000-4000-8000-000000000052",

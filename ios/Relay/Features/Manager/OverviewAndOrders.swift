@@ -495,7 +495,10 @@ struct OrderDetailScreen: View {
                     } header: {
                         Text(runTitle(run))
                     } footer: {
-                        if let reason = run.reason { Text("Reason: \(reason)") }
+                        VStack(alignment: .leading, spacing: 2) {
+                            if let time = Self.kitchenTime(run) { Text(time).accessibilityIdentifier("run-time-\(run.generation)") }
+                            if let reason = run.reason { Text("Reason: \(reason)") }
+                        }
                     }
                 }
                 if !detail.changes.isEmpty {
@@ -607,6 +610,17 @@ struct OrderDetailScreen: View {
             ? String(localized: "\(ExpediterTicket.replacementName(handoff.generation)) handed off")
             : String(localized: "Handed off")
         return "\(what) · \(Format.time(handoff.committedAt, timeZone: workspace.timeZone)) · \(handoff.actor ?? "—")"
+    }
+
+    /// How long this trip through the kitchen took, or has taken so far.
+    static func kitchenTime(_ run: OrderDetail.Run) -> String? {
+        guard let seconds = run.seconds else { return nil }
+        let time = Format.duration(seconds: seconds)
+        let late = run.late == true
+        if run.handedOffAt == nil {
+            return late ? String(localized: "In the kitchen for \(time) so far · late") : String(localized: "In the kitchen for \(time) so far")
+        }
+        return late ? String(localized: "In the kitchen for \(time) · late") : String(localized: "In the kitchen for \(time)")
     }
 
     private func runTitle(_ run: OrderDetail.Run) -> String {

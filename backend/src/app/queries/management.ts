@@ -173,9 +173,15 @@ export async function orderDetail(tx: Tx, scope: Scope, orderId: string): Promis
   if (!o) throw notFound('Order');
   const lines = (await tx.query('SELECT * FROM order_lines WHERE order_id = $1 ORDER BY external_line_id', [orderId])).rows;
   const runs = (
-    await tx.query('SELECT r.*, u.display_name AS opened_by_name FROM fulfillment_runs r LEFT JOIN users u ON u.id = r.opened_by WHERE r.order_id = $1 ORDER BY r.generation', [
-      orderId,
-    ])
+    await tx.query(
+      // Time in the kitchen: from reaching it to handoff, or to now while the run is still open.
+      `SELECT r.*, u.display_name AS opened_by_name, h.committed_at AS handed_off_at,
+              CASE WHEN h.id IS NOT NULL OR r.state IN ('active', 'ready') THEN round(extract(epoch FROM (coalesce(h.committed_at, now()) - r.opened_at)))::int END AS seconds,
+              CASE WHEN h.id IS NOT NULL OR r.state IN ('active', 'ready') THEN coalesce(h.committed_at, now()) - r.opened_at > make_interval(mins => l.target_ticket_minutes) END AS late
+       FROM fulfillment_runs r JOIN locations l ON l.id = r.location_id LEFT JOIN users u ON u.id = r.opened_by LEFT JOIN handoffs h ON h.run_id = r.id
+       WHERE r.order_id = $1 ORDER BY r.generation`,
+      [orderId],
+    )
   ).rows;
   const attempts = (
     await tx.query(
@@ -305,6 +311,9 @@ export async function orderDetail(tx: Tx, scope: Scope, orderId: string): Promis
       reason: r.reason,
       openedAt: r.opened_at,
       openedBy: r.opened_by_name,
+      handedOffAt: r.handed_off_at,
+      seconds: r.seconds,
+      late: r.late,
       attempts: attempts
         .filter((a) => a.run_id === r.id)
         .map((a) => ({

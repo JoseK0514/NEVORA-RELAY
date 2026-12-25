@@ -546,6 +546,11 @@ struct OrderDetail: Decodable {
         let reason: String?
         let openedAt: Date
         let openedBy: String?
+        /// Time in the kitchen, from reaching it to handoff (or to now while still open). Absent
+        /// for a run that never reached the kitchen, and from an older server.
+        let handedOffAt: Date?
+        let seconds: Int?
+        let late: Bool?
         let attempts: [Attempt]
     }
     struct Decision: Decodable {

@@ -20,7 +20,7 @@ step.
 - [x] Kitchen: release, station tasks, start/ready, handoff, changes, cancel, remake.
 - [x] Queries for every screen; live stream with cursors, heartbeat, reset and revocation.
 - [x] Recovery: separate registry, new epoch, fencing, quarantine, recorded decisions, resume.
-- [x] Contracts: OpenAPI, command catalog, 45 recorded responses shared with the iOS app.
+- [x] Contracts: OpenAPI, command catalog, 46 recorded responses shared with the iOS app.
 - [x] iOS app: access, setup, station board, pass board, manager areas, inventory, recipes,
       team and devices, exceptions, audit, export, recovery screen, Simulated POS (debug only).
 - [x] Acceptance A at engine and HTTP level with the exact totals.

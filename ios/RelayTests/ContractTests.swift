@@ -134,6 +134,10 @@ final class ContractTests: XCTestCase {
         XCTAssertEqual(today.waste.count, today.numbers.wasted)
         XCTAssertFalse(today.attention.inRecovery)
         XCTAssertNotNil(today.attention.pos)
+        // An order that was handed off says how long it was in the kitchen.
+        let handedOff = try Fixture.decode(OrderDetail.self, "order-0044")
+        XCTAssertNotNil(handedOff.runs.first?.seconds)
+        XCTAssertNotNil(handedOff.runs.first?.handedOffAt)
         let beef = try Fixture.decode(IngredientDetail.self, "ingredient-beef").ingredient
         XCTAssertNotNil(Quantity.decimal(beef.usedToday), "An ingredient says what it used today")
         XCTAssertNotNil(Quantity.decimal(beef.wastedToday), "An ingredient says what was wasted today")
