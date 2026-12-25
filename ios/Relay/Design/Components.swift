@@ -332,10 +332,17 @@ extension View {
     }
 
     /// Tells the system what a credential field holds so passwords can be filled and saved.
-    /// Left off under UI tests, where the system's password prompts would cover the form.
+    /// Under UI tests the system's password prompts would cover the form. Leaving the type off is
+    /// not enough for a new password: iOS recognises the field on its own and puts "Use Strong
+    /// Password?" in place of the keyboard, which swallows what the test types. Marking it as a
+    /// one-time code is the type iOS never offers a password for.
     @ViewBuilder func credentialType(_ type: UITextContentType) -> some View {
         if AppConfig.isUITesting {
-            self
+            if type == .newPassword || type == .password {
+                textContentType(.oneTimeCode)
+            } else {
+                self
+            }
         } else {
             textContentType(type)
         }

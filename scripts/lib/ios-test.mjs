@@ -18,6 +18,7 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { cpus, loadavg } from 'node:os';
 import { join } from 'node:path';
 import { dropDatabase, ensureCluster, ROOT } from './pg.mjs';
 import { API_PORT, down, ensureDependencies, ensurePostgresBinaries, say, startService, stopService, up } from './stack.mjs';
@@ -91,7 +92,7 @@ const INFRASTRUCTURE_FAILURE = /Unable to find a device matching|Timed out while
 // XCTest reports these as test errors, but they say the test runner lost the app or the
 // simulator, not that the app did something wrong. Checks that fail after one of them are
 // consequences of it; checks that failed before it still count as failed checks.
-const AUTOMATION_LOST = /Failed to get list of active applications|Timed out while fetching attributes|Lost connection to the application/;
+const AUTOMATION_LOST = /Failed to get list of active applications|Timed out while fetching attributes|Timed out while evaluating UI query|Lost connection to the application/;
 
 /** Runs selected tests on one simulator once. Resolves with the exit code; never rejects. */
 function runOnce(label, sim, only, out, env = {}) {
@@ -136,19 +137,52 @@ function runOnce(label, sim, only, out, env = {}) {
  * Runs selected tests on one simulator. A run that failed because the simulator or the test
  * runner did not start (never because an assertion failed) is tried again, after `beforeRetry`.
  */
-async function runTests(label, sim, only, out, env = {}, { retries = 2, beforeRetry = async () => {} } = {}) {
+async function runTests(label, sim, only, out, env = {}, { retries = 2, beforeRetry = async () => {}, retryAnyFailure = false } = {}) {
   let result;
+  let runs = 0;
   for (let attempt = 0; attempt <= retries; attempt++) {
     if (attempt > 0) {
-      say(`== ${label}: the simulator or test runner did not start or stopped responding; trying again (${attempt} of ${retries})`);
+      say(
+        retryAnyFailure
+          ? `== ${label}: did not pass; trying again (${attempt} of ${retries})`
+          : `== ${label}: the simulator or test runner did not start or stopped responding; trying again (${attempt} of ${retries})`,
+      );
       if (existsSync(join(out, `${label}.log`))) renameSync(join(out, `${label}.log`), join(out, `${label}.attempt-${attempt}.log`));
       await beforeRetry();
     }
     result = await runOnce(label, sim, only, out, env);
-    if (!result.infrastructure) break;
+    runs += 1;
+    if (result.code === 0 || !(result.infrastructure || retryAnyFailure)) break;
   }
-  say(`== ${label}: ${result.code === 0 ? 'passed' : `FAILED (exit ${result.code})`}`);
-  return { ...result, attempts: undefined };
+  say(`== ${label}: ${result.code === 0 ? 'passed' : `FAILED (exit ${result.code})`}${runs > 1 ? ` after ${runs} runs` : ''}`);
+  return { ...result, runs };
+}
+
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * A simulator that has just started keeps the machine busy for minutes (it builds caches and
+ * indexes its disk), and on a small CI machine the first tests then time out for no fault of the
+ * app. This waits until the machine's load has come down, or a limit passes, and says what it saw.
+ */
+async function settle(limitMinutes = 12) {
+  const cores = cpus().length;
+  const calm = cores * 1.25;
+  const deadline = Date.now() + limitMinutes * 60_000;
+  say(`== Waiting for the machine to settle after starting the simulators (${cores} cores; waiting for a one-minute load under ${calm.toFixed(1)})`);
+  for (;;) {
+    const load = loadavg()[0];
+    if (load <= calm) {
+      say(`Load ${load.toFixed(1)}: settled.`);
+      return;
+    }
+    if (Date.now() >= deadline) {
+      say(`Load ${load.toFixed(1)} after ${limitMinutes} minutes: going on anyway.`);
+      return;
+    }
+    say(`Load ${load.toFixed(1)}: waiting.`);
+    await pause(30_000);
+  }
 }
 
 function startConductor() {
@@ -249,13 +283,18 @@ async function main() {
     try {
       // The first launch on a simulator that has just started can take minutes. Doing it once
       // per simulator, one at a time, keeps that out of the scenario where both run together.
+      await settle();
+      // The warm-up checks nothing about the product beyond "the app starts and reaches the
+      // server"; its job is to take the slow first launch. So it is run again after any failure,
+      // and the summary says how many runs it took.
       say('== Warm-up: first launch on each simulator');
-      results.push(await runTests('warm-up-iphone', phone, ['RelayUITests/WarmUpTests'], out, env));
-      results.push(await runTests('warm-up-ipad', pad, ['RelayUITests/WarmUpTests'], out, env));
+      results.push(await runTests('warm-up-iphone', phone, ['RelayUITests/WarmUpTests'], out, env, { retryAnyFailure: true }));
+      results.push(await runTests('warm-up-ipad', pad, ['RelayUITests/WarmUpTests'], out, env, { retryAnyFailure: true }));
 
       say('== Acceptance A on two simulators at once (iPhone = line device, iPad = pass device)');
       // The two devices depend on each other, so they are retried together, from fresh data.
       let pair;
+      let pairRuns = 0;
       for (let attempt = 0; attempt < 3; attempt++) {
         if (attempt > 0) {
           say(`== Acceptance A: a simulator or test runner did not start or stopped responding; starting both again from fresh data (${attempt} of 2)`);
@@ -267,9 +306,10 @@ async function main() {
           runTests('acceptance-line-iphone', phone, ['RelayUITests/AcceptanceLineDeviceTests'], out, env, { retries: 0 }),
           runTests('acceptance-pass-ipad', pad, ['RelayUITests/AcceptancePassDeviceTests'], out, env, { retries: 0 }),
         ]);
+        pairRuns += 1;
         if (!pair.some((r) => r.infrastructure)) break;
       }
-      results.push(...pair);
+      results.push(...pair.map((r) => ({ ...r, runs: pairRuns })));
 
       // One simulator at a time from here: a small CI machine cannot start two UI test runners reliably.
       say('== Onboarding from a clean install (iPhone)');
@@ -297,10 +337,10 @@ async function main() {
   for (const r of results) exportAttachments(r.bundle, join(out, 'attachments', r.label));
   writeFileSync(
     join(out, 'summary.json'),
-    `${JSON.stringify({ ranAt: new Date().toISOString(), phone: phone.name, pad: pad?.name ?? null, results: results.map((r) => ({ test: r.label, exitCode: r.code })) }, null, 2)}\n`,
+    `${JSON.stringify({ ranAt: new Date().toISOString(), phone: phone.name, pad: pad?.name ?? null, results: results.map((r) => ({ test: r.label, exitCode: r.code, runs: r.runs ?? 1 })) }, null, 2)}\n`,
   );
   say(`\nEvidence: ${out}`);
-  for (const r of results) say(`  ${r.code === 0 ? 'passed' : 'FAILED'}  ${r.label}`);
+  for (const r of results) say(`  ${r.code === 0 ? 'passed' : 'FAILED'}  ${r.label}${(r.runs ?? 1) > 1 ? `  (${r.runs} runs: see the attempt logs)` : ''}`);
   process.exit(results.every((r) => r.code === 0) ? 0 : 1);
 }
 

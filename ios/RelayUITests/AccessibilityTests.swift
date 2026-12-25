@@ -119,6 +119,13 @@ final class AccessibilityTests: RelayUITestCase {
                     if let element = issue.element, element.exists {
                         let name = element.identifier.isEmpty ? element.label : element.identifier
                         subject = "\(Self.typeName(element.elementType)) “\(name)”"
+                        // A finding with no name is found again on the screenshot by where it is.
+                        if name.isEmpty {
+                            let f = element.frame
+                            subject += " at x \(Int(f.minX)), y \(Int(f.minY)), \(Int(f.width)) by \(Int(f.height))"
+                        }
+                    } else if let element = issue.element {
+                        subject = "an element the audit named but the test could not find again: \(element)"
                     }
                     // The detailed description says what the audit saw, which a bare verdict does not.
                     let line = "\(screen): \(issue.compactDescription) (\(subject)) — \(issue.detailedDescription)"

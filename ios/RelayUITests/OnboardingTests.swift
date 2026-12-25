@@ -154,7 +154,7 @@ final class OnboardingTests: RelayUITestCase {
         lockDevice()
         tap("staff-\(cookName)")
         type("0000", into: "unlock-pin")
-        tap("unlock-submit")
+        pressUnlock()
         waitFor(app.alerts.firstMatch, "the wrong-PIN message", timeout: 20)
         capture("13-wrong-pin")
         app.alerts.buttons.firstMatch.tap()

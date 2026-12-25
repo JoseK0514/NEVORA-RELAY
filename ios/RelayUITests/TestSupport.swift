@@ -245,12 +245,11 @@ class RelayUITestCase: XCTestCase {
     @discardableResult
     func waitForFirstScreen(_ identifier: String = "signin-submit", _ what: String = "the sign-in screen", timeout: TimeInterval = 180, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
         let target = element(identifier)
-        let retry = element("retry-connection")
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline {
+            // The app retries the connection on its own. Tapping "Try again" here only shortened
+            // the wait, and failed the test when the button left the screen first.
             if target.waitForExistence(timeout: 3) { return target }
-            // The app retries on its own; tapping only shortens the wait.
-            if retry.exists, retry.isHittable { retry.tap() }
         }
         capture("failure-\(what)")
         XCTFail("Did not see \(what) within \(Int(timeout)) s", file: file, line: line)
@@ -327,21 +326,30 @@ class RelayUITestCase: XCTestCase {
             // Give the field a moment to report its new value before typing a second time.
             let arrived = Date().addingTimeInterval(2.5)
             while Date() < arrived {
-                if hasText(field) { return }
+                if hasText(field, expecting: text) { return }
                 Thread.sleep(forTimeInterval: 0.25)
             }
             if attempt == 3 {
                 capture("failure-typing-\(identifier)")
                 XCTFail("Typing into \(identifier) did not arrive", file: file, line: line)
+                return
+            }
+            // Part of the text arrived (a secure field shows one bullet for each character).
+            // Take it out, so the next try does not add to it.
+            if field.elementType == .secureTextField, let shown = field.value as? String, shown != field.placeholderValue, !shown.isEmpty {
+                field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: shown.count))
             }
         }
     }
 
-    /// True when the field shows something other than its placeholder. A secure field reports
-    /// bullets, which is enough to know the text arrived.
-    private func hasText(_ field: XCUIElement) -> Bool {
+    /// True when the field holds what was typed. A secure field reports one bullet for each
+    /// character, so its length is checked; any other field must show something other than its
+    /// placeholder (the system may capitalise or format what was typed).
+    private func hasText(_ field: XCUIElement, expecting text: String) -> Bool {
         guard field.exists, let value = field.value as? String else { return true }
-        return !value.isEmpty && value != field.placeholderValue
+        if value.isEmpty || value == field.placeholderValue { return false }
+        if field.elementType == .secureTextField { return value.count == text.count }
+        return true
     }
 
     /// Taps the confirming button of a confirmation dialog (the last button with that title).
@@ -394,10 +402,35 @@ class RelayUITestCase: XCTestCase {
         tap("pair-submit")
     }
 
-    func unlock(_ person: (name: String, pin: String)) {
-        tap("staff-\(person.name)", timeout: 40)
-        type(person.pin, into: "unlock-pin")
-        tap("unlock-submit")
+    /// Unlocks a paired device as one of its staff. The number pad has no return key, so the app
+    /// puts its own Unlock button on the keyboard: that is the one a person reaches, and on a
+    /// small screen the button in the form can be behind the keyboard. Either way the PIN screen
+    /// must go away.
+    func unlock(_ person: (name: String, pin: String), file: StaticString = #filePath, line: UInt = #line) {
+        tap("staff-\(person.name)", timeout: 40, file: file, line: line)
+        type(person.pin, into: "unlock-pin", file: file, line: line)
+        let pinField = element("unlock-pin")
+        for _ in 0..<3 {
+            pressUnlock()
+            let gone = Date().addingTimeInterval(20)
+            while Date() < gone {
+                if !pinField.exists { return }
+                Thread.sleep(forTimeInterval: 0.5)
+            }
+        }
+        capture("failure-unlock")
+        XCTFail("The PIN screen did not go away after Unlock", file: file, line: line)
+    }
+
+    /// Presses Unlock the way a person does: on the keyboard when it is there, else in the form.
+    func pressUnlock() {
+        let onKeyboard = element("unlock-keyboard")
+        let inForm = element("unlock-submit")
+        if onKeyboard.exists, onKeyboard.isHittable, onKeyboard.isEnabled {
+            onKeyboard.tap()
+        } else if inForm.exists, inForm.isHittable {
+            inForm.tap()
+        }
     }
 
     /// Opens the pass's list of handed-off tickets if it is closed. It stays open afterwards.
