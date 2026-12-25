@@ -3,7 +3,7 @@ import { ApiError } from '../api.ts';
 import { arrivals, type Seen } from '../arrivals.ts';
 import { clock, counted, change as changeText, displayName, elapsed, humanize, modifier, oneLine, quantity, remakeReason, serviceType } from '../format.ts';
 import { t } from '../i18n.ts';
-import { contributes, defaultTargetMinutes, isReplacement, missing, owed, passGroups, type PassGroup, shownNote, spansStations, type StationGroup, stationGroups, type Total, totals, tripName, undoable, undoableReady, visibleOrders, wait, type Entry } from '../kitchen.ts';
+import { closedByManager, contributes, defaultTargetMinutes, isReplacement, missing, owed, passGroups, type PassGroup, shownNote, spansStations, type StationGroup, stationGroups, type Total, totals, tripName, undoable, undoableReady, visibleOrders, wait, type Entry } from '../kitchen.ts';
 import type { LiveState, LiveStore } from '../live.ts';
 import { ActionRunner, changedElsewhere, type Commander, refusalTitle, SKIPPED, type Workspace } from '../model.ts';
 import type { Slot } from '../slots.ts';
@@ -370,7 +370,7 @@ function TopBar({ live, timeZone, title, known, environment, toast, children }: 
           </p>
         ) : pinRequired ? (
           <p className="bar-notice" role="status" data-testid="pin-notice">
-            <Icon name="lock" size={15} /> {t('Tap an action to enter your PIN.')}
+            <Icon name="lock" size={15} /> {t('The next step asks for a PIN')}
           </p>
         ) : null}
       </div>
@@ -910,7 +910,7 @@ function PassTicket({ order, gone, workspace, runner, isNewUntil, leaving, hando
       status = [t('Ready to hand off'), 'good', 'done'];
       break;
     case 'handed_off':
-      status = [t('Handed off'), 'info', 'done'];
+      status = closedByManager(order) ? [t('Closed by a manager'), 'neutral', 'done'] : [t('Handed off'), 'info', 'done'];
       break;
     default:
       status = [t('Nothing to prepare'), 'neutral', 'circle'];
@@ -925,6 +925,7 @@ function PassTicket({ order, gone, workspace, runner, isNewUntil, leaving, hando
     const who = entry.by ?? t('someone');
     const time = clock(entry.committedAt, timeZone);
     const name = tripName(entry, order.handoffs);
+    if (entry.closedByManager) return name ? t('%@ closed by a manager at %@: %@', name, time, who) : t('Closed by a manager at %@: %@', time, who);
     return name ? t('%@ handed off at %@ by %@', name, time, who) : t('Handed off at %@ by %@', time, who);
   };
 
@@ -1049,7 +1050,7 @@ function PassTicket({ order, gone, workspace, runner, isNewUntil, leaving, hando
       ) : null}
       {leaving ? (
         <div className="handoff" data-handoff={order.id}>
-          <ActionButton title={t('Undo')} icon="undo" kind="plain" pending={runner.isPending(`undo-handoff-${order.id}`)} label={t('Undo Hand off of order %@', ref)} testId={`undo-handoff-${ref}`} onClick={() => handoff(true)} />
+          <ActionButton title={t('Undo')} icon="undo" kind="plain" pending={runner.isPending(`undo-handoff-${order.id}`)} label={t('Undo Hand off for ticket %@', ref)} testId={`undo-handoff-${ref}`} onClick={() => handoff(true)} />
           {last ? <p className="quiet small">{handoffWords(last)}</p> : null}
         </div>
       ) : null}

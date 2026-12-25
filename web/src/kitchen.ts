@@ -213,6 +213,9 @@ export interface Trip {
 
 export const isReplacement = (trip: Trip): boolean => (trip.kind ? trip.kind === 'replacement' : trip.generation > 1);
 
+/** Whether what is on the ticket now was closed by a manager, and so handed off by nobody. */
+export const closedByManager = (order: BoardOrder): boolean => order.readiness === 'handed_off' && order.handoffs.some((entry) => entry.generation === order.run?.generation && entry.closedByManager === true);
+
 /** Which replacement this is, counted among the ticket's other runs or handoffs. */
 export const replacementNumber = (trip: Trip, all: readonly Trip[]): number => all.filter((other) => isReplacement(other) && other.generation < trip.generation).length + 1;
 

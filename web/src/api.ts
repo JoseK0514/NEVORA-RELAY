@@ -70,15 +70,15 @@ export function kitchenWording(code: string, status: number, command?: string): 
     case 'TASK_NOT_STARTED':
       return t('Start it before marking it ready.');
     case 'UNDO_WINDOW_CLOSED':
-      return handoff ? t('Hand off can only be undone for 30 seconds. If something is missing, send a replacement.') : t('Start can only be undone for 30 seconds. If it won’t be served, report a mistake.');
+      return handoff ? t('Hand off can only be undone for 30 seconds. If something is missing, open a replacement.') : t('Start can only be undone for 30 seconds. If it won’t be served, report a mistake.');
     case 'UNDO_OTHER_STATION_STARTED':
       return t('Another station has already started this one, so Start can’t be undone.');
     case 'UNDO_NOT_YOURS':
       return handoff ? t('Only the person who tapped Hand off can undo it.') : t('Only the person who tapped Start can undo it.');
     case 'UNDO_NOT_AVAILABLE':
-      return handoff ? t('This order is not handed off any more.') : t('There is no Start to undo here.');
+      return handoff ? t('This order is not handed off, so there is nothing to undo.') : t('There is no Start to undo here.');
     case 'UNDO_ORDER_CHANGED':
-      return t('This order changed after it was handed off, so Hand off can’t be undone. Read the change on the ticket.');
+      return t('The order changed after it was handed off, so this can’t be undone. Check the change on the ticket.');
     case 'ALREADY_HANDED_OFF':
       return t('This order was already handed off.');
     case 'RUN_CLOSED':

@@ -107,7 +107,7 @@ export interface BoardOrder {
   portions: Portion[];
   heldLines: { orderLineId: string; name: string; heldQuantity: string; hold: string; scheduledFor: string | null }[];
   blockedLines: { orderLineId: string; name: string; reason: string; quantity: string }[];
-  handoffs: { generation: number; kind: string; committedAt: string; by: string | null }[];
+  handoffs: { generation: number; kind: string; committedAt: string; by: string | null; closedByManager?: boolean }[];
 }
 
 export interface Board {

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { displayName } from '../src/format.ts';
-import { contributes, decisionCheck, handoffUndoable, missing, owed, passGroups, replacementCheck, shownNote, spansStations, stationGroups, totals, tripName, undoable, undoableReady, visibleOrders, wait } from '../src/kitchen.ts';
+import { closedByManager, contributes, decisionCheck, handoffUndoable, missing, owed, passGroups, replacementCheck, shownNote, spansStations, stationGroups, totals, tripName, undoable, undoableReady, visibleOrders, wait } from '../src/kitchen.ts';
 import type { Board, BoardOrder, Change } from '../src/types.ts';
 
 interface Spec {
@@ -184,6 +184,19 @@ test('a ticket handed off a moment ago stays in its place at the pass until that
   assert.deepEqual(visibleOrders(tickets, 'expediter', now).map((o) => o.displayReference), ['0043', '0044', '0045', '0042']);
   assert.deepEqual(visibleOrders(tickets, 'expediter', now + 30_000).map((o) => o.displayReference), ['0043', '0045', '0042']);
   assert.deepEqual(visibleOrders(tickets, 'station', now).map((o) => o.displayReference), ['0042', '0043', '0045'], 'it leaves the stations at once');
+});
+
+test('a ticket a manager closed was handed off by nobody', () => {
+  const entry = (generation: number, byManager?: boolean) => ({ generation, kind: 'original', committedAt: '2026-01-15T17:30:00.000Z', by: 'Olivia Owner', ...(byManager === undefined ? {} : { closedByManager: byManager }) });
+  const ticket = (readiness: string, generation: number, handoffs: BoardOrder['handoffs']) => {
+    const o = order('0042', [{ tasks: [['Grill', 'ready']] }], ['Grill'], readiness);
+    return { ...o, run: { ...o.run!, generation }, handoffs };
+  };
+  assert.equal(closedByManager(ticket('handed_off', 1, [entry(1, true)])), true);
+  assert.equal(closedByManager(ticket('handed_off', 1, [entry(1, false)])), false);
+  assert.equal(closedByManager(ticket('handed_off', 1, [entry(1)])), false, 'an older server does not say');
+  assert.equal(closedByManager(ticket('handed_off', 2, [entry(1, true), entry(2, false)])), false, 'the food that went out last counts');
+  assert.equal(closedByManager(ticket('waiting', 2, [entry(1, true)])), false, 'a replacement is being made');
 });
 
 test('a row at the pass names the stations that still owe it, and how much', () => {

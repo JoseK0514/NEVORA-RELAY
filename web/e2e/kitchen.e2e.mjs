@@ -8,6 +8,7 @@
 // A running development stack is stopped first and is not restarted afterwards.
 import { join } from 'node:path';
 import { startService, stopService } from '../../scripts/lib/stack.mjs';
+import { inDatabase } from './database.mjs';
 import { API, check, eventually, http, id, leaveAlone, listen, measure as measureScreen, run, say, sleep, WEB, watch } from './lib.mjs';
 
 let OUT;
@@ -42,6 +43,13 @@ async function ownerApi() {
       const order = orders.find((o) => o.displayReference === ticket);
       const portion = order.portions.find((p) => p.portionNo === 1);
       await command('kitchen.remake', { attemptId: portion.attemptId, reason: 'Dropped', disposition: 'waste', expectedOrderVersion: order.version, expectedRunVersion: order.run.version, expectedAttemptVersion: portion.version });
+    },
+    /** What a manager does from their own screens with a late ticket nobody tapped. */
+    async closeAsCooked(ticket) {
+      const { orders } = await http('GET', `${at}/board`, { token });
+      const order = orders.find((o) => o.displayReference === ticket);
+      inDatabase('relay_test_webkitchen').openedAgo(order.id, 60);
+      await command('kitchen.closeTicket', { runId: order.run.id, outcome: 'cooked', expectedOrderVersion: order.version, expectedRunVersion: order.run.version });
     },
     // The Simulated POS: an external system as far as the screens are concerned.
     async posSendTicket(ticket, table, items) {
@@ -475,4 +483,19 @@ await run({ name: 'kitchen', database: 'relay_test_webkitchen' }, async (browser
   await pass.emulateMedia({ colorScheme: 'light' });
   await shot(pass, '14-pass-late');
   await measure(pass, 'pass, one order late');
+
+  say('== A manager closes it: nobody handed it off');
+  await pass.unroute('**/board');
+  await api.closeAsCooked(quiet);
+  // The list of finished tickets is still open from before.
+  check((await id(pass, 'handed-off-toggle').getAttribute('aria-expanded')) === 'true', 'the finished tickets are shown');
+  const closed = id(pass, `ticket-${quiet}`);
+  await eventually(async () => (await calm.innerText()).trim(), 'Closed by a manager', 'the ticket says who finished it');
+  check((await id(pass, `handoffs-${quiet}`).innerText()).trim().startsWith('Closed by a manager at '), 'with the time, and who did it');
+  check(!/handed off/i.test(await closed.innerText()), 'and nothing on it says it was handed off');
+  check((await id(pass, `undo-handoff-${quiet}`).count()) === 0, 'there is no Hand off to undo');
+  check((await id(pass, `readiness-${ticket}`).innerText()).trim() === 'Handed off', 'a ticket that was handed off still says so');
+  await closed.scrollIntoViewIfNeeded();
+  await shot(pass, '15-pass-closed-by-a-manager');
+  await measure(pass, 'pass, closed by a manager');
 });
