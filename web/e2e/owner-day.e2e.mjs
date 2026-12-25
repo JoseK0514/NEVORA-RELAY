@@ -9,6 +9,7 @@
 import { readFileSync } from 'node:fs';
 import { startService, stopService } from '../../scripts/lib/stack.mjs';
 import { join } from 'node:path';
+import { inDatabase } from './database.mjs';
 import { API, check, checkpoints, eventually, http, id, measure, OWNER, PHONE, run, say, sleep, TABLET, WEB, watch } from './lib.mjs';
 
 let OUT;
@@ -26,6 +27,7 @@ async function serverAs(email) {
   const command = (type, payload) => http('POST', `${at}/commands`, { token, body: { commandId: crypto.randomUUID(), type, payload } });
   const onBoard = async (ticket) => (await get('/board')).orders.find((o) => o.displayReference === ticket);
   const api = {
+    token,
     get,
     command,
     onBoard,
@@ -118,6 +120,8 @@ async function theDay(page, api) {
   same(await id(page, 'today-coverage').getAttribute('href'), '/owner/setup/recipes', 'the coverage row leads to recipes');
   same(await id(page, 'today-decisions').count(), 0, 'rows about decisions while none is needed');
 
+  check((await text(page, 'today-headline')).startsWith('Finish setting up the kitchen'), 'with nothing late or broken, Today starts with the setup that is left');
+
   say('== The day moves on, with Today left open');
   await api.ticket('8101', '4', [{ catalogId: 'itm_burger', qty: '2', hold: 'NONE', mods: [{ id: 'mod_well_done' }], note: 'No onions' }, { catalogId: 'itm_fries', qty: '1', hold: 'NONE' }]).catch(async () => {
     throw new Error('Ticket 8101 was refused');
@@ -125,7 +129,7 @@ async function theDay(page, api) {
   await api.ticket('8102', '9', [{ catalogId: 'itm_salad', qty: '1', hold: 'NONE' }]);
   await api.ticket('8103', '2', [{ catalogId: 'itm_special', qty: '1', hold: 'NONE' }]);
   await api.ticket('8104', '7', [{ catalogId: 'itm_burger', qty: '1', hold: 'HOLD' }]);
-  await eventually(() => text(page, 'today-problems'), '1 problem to review', 'an item without a station appears as a problem without reloading');
+  await eventually(() => text(page, 'today-problems'), '1 problem needs a look', 'an item without a station appears as a problem without reloading');
   await api.work('8102', 'start');
   await api.remake('8102', 'House salad', 'Dropped');
   await eventually(() => text(page, 'today-remakes-value'), `${n.remakes + 1}`, 'a remake is counted without reloading');
@@ -320,7 +324,7 @@ async function people(page, browser, api, watch) {
   await id(page, 'member-Mara Manager').waitFor({ state: 'detached' });
   await id(guest, 'signin-email').waitFor({ timeout: 30_000 });
   check((await text(guest, 'access-notice')).includes('Your access ended'), 'the removed person is signed out at once and told why');
-  await guest.context().close();
+  await forgottenPasswords(page, guest, browser, api, watch);
 
   say('== Pairing a kitchen screen, and removing it');
   await go(page, '/setup/devices');
@@ -360,6 +364,389 @@ async function people(page, browser, api, watch) {
   check((await id(page, 'pin-field').inputValue()) === '', 'the PIN does not stay on screen once saved');
 }
 
+/** The owner's two ways to let someone back in, and the manager's own look at the kitchen staff. */
+async function forgottenPasswords(page, guest, browser, api, watch) {
+  say('== Someone who worked here before, and forgot their password');
+  const invited = await api.command('access.invite', { displayName: 'Mara Manager', email: 'mara@harbor.example.test', role: 'manager', permissions: ['orders.view', 'kitchen.view'] });
+  await go(guest, '/invitation');
+  await id(guest, 'invite-code').fill(invited.result.shownOnce.code);
+  await id(guest, 'invite-password').fill('relay-other-2026');
+  await id(guest, 'invite-submit').click();
+  await id(guest, 'signin-refusal').waitFor();
+  check((await text(guest, 'signin-refusal')).includes('tick the box'), 'another password than before is refused, and it says what to do');
+  await id(guest, 'invite-forgot').check();
+  await measure(guest, 'invitation, forgot, phone');
+  await shot(guest, '08-invitation-forgot-phone');
+  await id(guest, 'invite-submit').click();
+  await id(guest, 'tab-today').waitFor();
+  check(true, 'with “I worked here before and forgot my password” the new password opens the app');
+
+  say('== A password code, from the owner to a manager');
+  await id(page, 'member-Mara Manager').click();
+  await id(page, 'member-sheet').waitFor();
+  await id(page, 'password-code').click();
+  await id(page, 'code-sheet').waitFor();
+  const code = await text(page, 'one-time-code');
+  const wording = await id(page, 'code-sheet').innerText();
+  check(wording.includes('in person') && wording.includes('one hour') && wording.includes('once'), 'the code is shown once, with how and how long it works');
+  await measure(page, 'password code');
+  await shot(page, '08-password-code');
+  await id(page, 'code-done').click();
+  check(!(await page.content()).includes(code), 'after Done the code is nowhere on the page');
+  const forgetful = await (await browser.newContext({ ...PHONE, locale: 'en-US' })).newPage();
+  watch(forgetful, 'forgot the password');
+  await forgetful.goto(OWNER);
+  await id(forgetful, 'go-password-code').click();
+  await id(forgetful, 'reset-code').fill('AAAA-BBBB-CCCC');
+  await id(forgetful, 'reset-password').fill('relay-third-2026');
+  same([await id(forgetful, 'reset-password').getAttribute('autocomplete'), await id(forgetful, 'reset-code').getAttribute('autocomplete')].join(), 'new-password,one-time-code', 'what a password manager is told');
+  await id(forgetful, 'reset-submit').click();
+  await id(forgetful, 'signin-refusal').waitFor();
+  check(true, `a wrong code is refused: “${await text(forgetful, 'signin-refusal')}”`);
+  await measure(forgetful, 'password code, phone');
+  await shot(forgetful, '08-password-code-phone');
+  await id(forgetful, 'reset-code').fill(code);
+  await id(forgetful, 'reset-submit').click();
+  await id(forgetful, 'tab-today').waitFor();
+  await id(guest, 'signin-email').waitFor({ timeout: 30_000 });
+  check(true, 'the code signs in with the new password, and ends the sign-in that used the old one');
+  await go(guest, '/password-code');
+  await id(guest, 'reset-code').fill(code);
+  await id(guest, 'reset-password').fill('relay-fourth-2026');
+  await id(guest, 'reset-submit').click();
+  await id(guest, 'signin-refusal').waitFor();
+  check(true, `the same code a second time is refused: “${await text(guest, 'signin-refusal')}”`);
+  await forgetful.context().close();
+  await guest.context().close();
+  await api.command('access.revokeMember', { membershipId: (await api.get('/team')).members.find((m) => m.displayName === 'Mara Manager').membershipId, reason: 'Added by mistake' });
+
+  say('== Team, for a manager who looks after the kitchen staff');
+  const staff = await api.command('access.invite', { displayName: 'Tia Temporary', email: 'tia@harbor.example.test', role: 'kitchen', permissions: ['kitchen.work'] });
+  await http('POST', `${API}/auth/invitations/redeem`, { body: { code: staff.result.shownOnce.code, password: PASSWORD, pin: '7412' } });
+  const manager = await (await browser.newContext({ ...TABLET, locale: 'en-US' })).newPage();
+  watch(manager, 'manager');
+  await manager.goto(OWNER);
+  await signIn(manager, 'manager@harbor.example.test');
+  await go(manager, '/setup');
+  same(await id(manager, 'add-location').count(), 0, 'Add location, for a manager');
+  await id(manager, 'more-team').click();
+  await id(manager, 'member-Gary Grill').waitFor();
+  const theirs = (await (await serverAs('manager@harbor.example.test')).get('/team')).members;
+  check(theirs.every((m) => m.role === 'kitchen' || m.role === 'expediter'), 'the server gives this manager only kitchen and pass staff');
+  same(await rows(manager, 'member-').count(), theirs.length, 'people listed for the manager');
+  same((await id(manager, 'invite-person').count()) + (await id(manager, 'invitations').count()), 0, 'Invite and an empty list of invitations');
+  await measure(manager, 'team, manager');
+  await shot(manager, '08-team-manager');
+  await id(manager, 'member-Gary Grill').click();
+  same((await id(manager, 'permissions').count()) + (await id(manager, 'sheet-confirm').count()) + (await id(manager, 'password-code').count()), 0, 'permissions, Save and a password code in the manager’s sheet');
+  await id(manager, 'member-pin').fill('5937');
+  await id(manager, 'member-pin-save').click();
+  await manager.getByText('PIN set').waitFor();
+  await measure(manager, 'member sheet, manager');
+  await shot(manager, '08-member-manager');
+  await id(manager, 'member-done').click();
+  await id(manager, 'member-sheet').waitFor({ state: 'detached' });
+  await id(manager, 'member-Tia Temporary').click();
+  await id(manager, 'remove-access').click();
+  await manager.getByRole('button', { name: 'Added by mistake' }).click();
+  await id(manager, 'sheet-confirm').click();
+  await id(manager, 'member-Tia Temporary').waitFor({ state: 'detached' });
+  check(!(await api.get('/team')).members.some((m) => m.displayName === 'Tia Temporary'), 'the manager removed someone who left, on the server too');
+  await manager.context().close();
+}
+
+/** Every problem carries its own way out. */
+async function problemsFixed(page, browser, api, watch) {
+  const open = async () => (await api.get('/exceptions?status=open')).exceptions;
+  const row = (item) => id(page, 'exception').filter({ hasText: item });
+  say('== A dish without a station: stations chosen, waiting orders sent');
+  await go(page, '/setup/problems');
+  const special = (await open()).find((e) => e.type === 'UNROUTED_ITEM');
+  same(special.itemName, 'Chef special', 'the item without a station');
+  await measure(page, 'exceptions with their fixes');
+  await shot(page, '10-problems');
+  await row('Chef special').getByTestId('fix-problem').click();
+  await id(page, 'route-sheet').waitFor();
+  check(await id(page, 'sheet-confirm').isDisabled(), 'nothing is sent before a station is chosen');
+  await id(page, 'route-station-Assembly').check();
+  await measure(page, 'choose stations');
+  await shot(page, '10-choose-stations');
+  await id(page, 'sheet-confirm').click();
+  await id(page, 'toast').filter({ hasText: 'Chef special: 1 waiting order sent to the kitchen' }).waitFor();
+  check(Boolean((await api.onBoard('8103'))?.portions.some((p) => p.itemName === 'Chef special')), 'and the waiting order is on the kitchen’s board');
+
+  say('== The same dish has no recipe: added from the problem');
+  await eventually(async () => (await open()).filter((e) => e.type === 'MISSING_RECIPE' && e.itemName === 'Chef special').length, 1, 'open problems about the missing recipe');
+  await eventually(() => row('Chef special').count(), 1, 'the dish is listed once');
+  await row('Chef special').getByTestId('fix-problem').click();
+  await id(page, 'recipe-editor').waitFor();
+  same(await id(page, 'recipe-name').inputValue(), 'Chef special', 'the recipe is about that dish');
+  await id(page, 'component-ingredient').first().selectOption({ label: 'Potatoes' });
+  await id(page, 'component-amount').first().fill('0.1');
+  await id(page, 'sheet-confirm').click();
+  await id(page, 'recipe-editor').waitFor({ state: 'detached' });
+  await eventually(async () => (await open()).filter((e) => e.itemName === 'Chef special').length, 0, 'open problems about the dish, once it has a recipe');
+  await eventually(() => row('Chef special').count(), 0, 'and it leaves the list on its own');
+
+  say('== A modifier nobody has decided about');
+  await api.ticket('8131', '3', [{ catalogId: 'itm_burger', qty: '1', hold: 'NONE', mods: [{ id: 'mod_gluten_free' }] }]);
+  await eventually(async () => (await open()).filter((e) => e.type === 'UNMAPPED_MODIFIER').length, 1, 'open problems about the modifier');
+  await row('Burger').getByTestId('fix-problem').click();
+  await id(page, 'rule-mod_gluten_free').waitFor();
+  await sleep(400);
+  check(await id(page, 'rule-mod_gluten_free').evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight), 'the recipe opens where the modifiers are');
+  await id(page, 'rule-mod_gluten_free').selectOption('none');
+  await id(page, 'sheet-confirm').click();
+  await id(page, 'recipe-editor').waitFor({ state: 'detached' });
+  await eventually(async () => (await open()).filter((e) => e.type === 'UNMAPPED_MODIFIER').length, 0, 'open problems about the modifier, once decided');
+
+  say('== A dish that is new in the POS');
+  const db = inDatabase('relay_test_webday');
+  db.newInPos('itm_soup', 'Soup of the day');
+  await api.ticket('8132', '3', [{ catalogId: 'itm_soup', qty: '1', hold: 'NONE' }]);
+  await api.ticket('8133', '3', [{ catalogId: 'itm_soup', qty: '2', hold: 'NONE' }]);
+  await row('Soup of the day').first().waitFor();
+  const manager = await (await browser.newContext({ ...PHONE, locale: 'en-US' })).newPage();
+  watch(manager, 'manager, problems');
+  await manager.goto(OWNER);
+  await signIn(manager, 'manager@harbor.example.test');
+  await go(manager, '/setup/problems');
+  const theirs = id(manager, 'exception').filter({ hasText: 'Soup of the day' }).first();
+  check((await theirs.getByTestId('fix-ask').innerText()).includes('Ask the owner to update the menu') && (await theirs.getByTestId('fix-problem').count()) === 0, 'a manager, who may not refresh the menu, reads who can');
+  await measure(manager, 'exceptions, manager, phone');
+  await shot(manager, '10-problems-manager-phone');
+  await manager.context().close();
+  await row('Soup of the day').first().getByTestId('fix-problem').click();
+  await id(page, 'route-sheet').waitFor();
+  check((await api.get('/menu')).items.some((i) => i.name === 'Soup of the day'), 'the menu was refreshed, and its stations are asked for right away');
+  await id(page, 'route-station-Grill').check();
+  await id(page, 'sheet-confirm').click();
+  await id(page, 'toast').filter({ hasText: 'Soup of the day: 2 waiting orders sent to the kitchen' }).waitFor();
+  same((await open()).filter((e) => e.type === 'UNROUTED_ITEM').length, 0, 'items left without a station');
+}
+
+/** A ticket nobody finished on a screen, closed both ways, with the exact stock after each. */
+async function closedTickets(page, api) {
+  const db = inDatabase('relay_test_webday');
+  const stock = async () => {
+    const { ingredients } = await api.get('/inventory');
+    const of = (name) => ingredients.find((i) => i.name === name);
+    return Object.fromEntries([['beef', 'Ground beef'], ['buns', 'Burger buns']].flatMap(([key, name]) => [[key, Number(of(name).onHand)], [`${key}Held`, Number(of(name).reserved)]]));
+  };
+  const changed = (from, to) => JSON.stringify(Object.fromEntries(Object.keys(from).map((key) => [key, Math.round((to[key] - from[key]) * 1000) / 1000])));
+  const change = (beef, beefHeld, buns, bunsHeld) => JSON.stringify({ beef, beefHeld, buns, bunsHeld });
+  const twoBurgers = async (ticket) => {
+    const order = await api.ticket(ticket, '6', [{ catalogId: 'itm_burger', qty: '2', hold: 'NONE' }]);
+    const first = (await api.onBoard(ticket)).portions[0].attemptId;
+    await api.work(ticket, 'start', (portion) => portion.attemptId === first);
+    return order;
+  };
+
+  say('== A late ticket, from the sentence on Today to closed: it was cooked');
+  const start = await stock();
+  const cooked = await twoBurgers('8120');
+  same(changed(start, await stock()), change(-0.15, 0.15, -1, 1), 'stock with one burger started and one waiting');
+  await go(page, `/orders/${cooked.id}`);
+  same(await id(page, 'close-ticket').count(), 0, 'Close ticket, on a ticket that is on time');
+  db.openedAgo(cooked.id, 47);
+  await go(page, '/today');
+  const { attention } = await api.get('/today');
+  check((await text(page, 'today-headline')).startsWith(attention.lateNow === 1 ? '1 order is late' : `${attention.lateNow} orders are late`), `Today starts with what is most urgent: ${attention.lateNow} late`);
+  await measure(page, 'today, late');
+  await shot(page, '15-today-late');
+  await id(page, 'today-late-now').click();
+  await page.waitForURL(`${OWNER}/today/late`);
+  await page.locator('a').filter({ hasText: '#8120' }).first().click();
+  await id(page, 'close-ticket').waitFor();
+  await measure(page, 'order, late');
+  await shot(page, '15-late-order');
+  await id(page, 'close-ticket').click();
+  await id(page, 'close-ticket-sheet').waitFor();
+  check(await id(page, 'sheet-confirm').isDisabled(), 'neither answer is chosen beforehand');
+  const words = await text(page, 'close-ticket-sheet');
+  check(words.includes('Deducts the ingredients of the portion nobody started.') && words.includes('Deducts nothing for the portion nobody started.'), 'each answer says what it does to stock');
+  check((await text(page, 'close-kept')).includes('What was already deducted stays deducted'), 'and that what was deducted stays deducted');
+  await id(page, 'close-outcome').getByText('It was cooked', { exact: true }).click();
+  same(await id(page, 'close-food').count(), 0, 'questions about the food when it was cooked');
+  await measure(page, 'close ticket');
+  await shot(page, '15-close-cooked');
+  await id(page, 'sheet-confirm').click();
+  await id(page, 'toast').filter({ hasText: '#8120 closed. It was cooked.' }).waitFor();
+  same(changed(start, await stock()), change(-0.3, 0, -2, 0), 'stock after “It was cooked”: both burgers deducted, nothing held');
+  await eventually(() => text(page, 'closed-how').then((t) => t.includes('It was cooked')), true, 'the order says how it was closed');
+  const owner = (await api.get('/team')).members.find((m) => m.isYou).displayName;
+  check((await text(page, 'closed-by')).includes(owner), `and by whom: ${owner}`);
+  same(await id(page, 'close-ticket').count(), 0, 'ways to close it again');
+  // The board keeps what left in the last hours among the finished ones, however it left.
+  const { run, handoffs, portions } = await api.onBoard('8120');
+  same(JSON.stringify([run.state, handoffs.map((h) => h.closedByManager), portions.flatMap((p) => p.tasks).filter((t) => ['queued', 'preparing'].includes(t.state)).length]), '["handed_off",[true],0]', 'on the kitchen’s board it is finished, by a manager, with no work left');
+  await measure(page, 'order, closed');
+  await shot(page, '15-closed-order', true);
+
+  say('== A ticket from an earlier day: it was not cooked');
+  const before = await stock();
+  const old = await twoBurgers('8121');
+  db.openedAgo(old.id, 60 * 14);
+  const older = await api.ticket('8122', '6', [{ catalogId: 'itm_burger', qty: '1', hold: 'NONE' }]);
+  db.openedAgo(older.id, 60 * 40);
+  await go(page, '/today');
+  same((await api.get('/today')).attention.oldTickets, 2, 'tickets from earlier days on the server');
+  check((await text(page, 'today-old')).startsWith('2 tickets from earlier days are still open'), 'Today says so');
+  same(await rows(page, 'old-812').count(), 2, 'tickets listed under their own heading, apart from today’s');
+  await measure(page, 'today, old tickets');
+  await shot(page, '15-today-old', true);
+  await id(page, 'today-old').click();
+  await page.waitForURL(`${OWNER}/today/old`);
+  await measure(page, 'tickets from earlier days');
+  await id(page, 'old-8121').click();
+  await page.waitForURL(`${OWNER}/orders/${old.id}`);
+  await id(page, 'close-ticket').click();
+  await id(page, 'close-outcome').getByText('It was not cooked', { exact: true }).click();
+  await id(page, 'close-food').waitFor();
+  await id(page, 'close-food').getByText('Staff meal', { exact: true }).click();
+  await measure(page, 'close ticket, not cooked');
+  await shot(page, '15-close-not-cooked');
+  await id(page, 'sheet-confirm').click();
+  await id(page, 'toast').filter({ hasText: '#8121 closed.' }).waitFor();
+  await eventually(() => text(page, 'closed-how').then((t) => t.includes('It was not cooked')), true, 'the order says it was not cooked');
+  same(changed(before, await stock()), change(-0.15, 0.15, -1, 1), 'stock after “It was not cooked”: only the burger that was started stays deducted, and #8122 still holds its own');
+  same((await api.get(`/orders/${old.id}`)).runs[0].closedOutcome, 'not_cooked', 'on the server');
+
+  await go(page, '/today');
+  await id(page, 'old-8122').click();
+  await page.waitForURL(`${OWNER}/orders/${older.id}`);
+  await id(page, 'close-ticket').click();
+  await id(page, 'close-outcome').getByText('It was not cooked', { exact: true }).click();
+  same(await id(page, 'close-food').count(), 0, 'questions about food nobody started');
+  await id(page, 'sheet-confirm').click();
+  await id(page, 'toast').filter({ hasText: '#8122 closed.' }).waitFor();
+  same(changed(before, await stock()), change(-0.15, 0, -1, 0), 'stock after closing the one nobody touched: nothing deducted, nothing held');
+  await go(page, '/today');
+  same((await id(page, 'old-tickets').count()) + (await id(page, 'today-old').count()), 0, 'earlier days on Today once they are closed');
+}
+
+/** A second location of the same restaurant: added, switched to and from, and never mixed up. */
+async function twoLocations(browser, api, watch) {
+  say('== A second location, at a desk');
+  const desk = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-US' })).newPage();
+  watch(desk, 'two locations, desk');
+  await desk.goto(OWNER);
+  await signIn(desk);
+  const place = (page) => page.locator('.o-place').innerText().then((t) => t.replace(/\s+/g, ' '));
+  await go(desk, '/setup');
+  await id(desk, 'add-location').click();
+  await id(desk, 'location-sheet').waitFor();
+  check(await id(desk, 'sheet-confirm').isDisabled(), 'a location needs a name');
+  await id(desk, 'new-location-name').fill('Harbor Street');
+  await id(desk, 'new-location-cutoff').fill('05:00');
+  await measure(desk, 'add location');
+  await shot(desk, '16-add-location');
+  const taken = (await place(desk)).trim();
+  await id(desk, 'new-location-name').fill('Riverside');
+  await id(desk, 'sheet-confirm').click();
+  await desk.waitForURL(`${OWNER}/today`);
+  await eventually(async () => (await place(desk)).includes('Riverside'), true, `the new location is open (it was “${taken}”)`);
+  await settled(desk);
+  same(await text(desk, 'today-completed-value'), '0', 'orders of the new location');
+  await measure(desk, 'today, second location, desk');
+  await shot(desk, '16-second-location');
+  await go(desk, '/orders');
+  await id(desk, 'orders-empty').waitFor();
+  await go(desk, '/inventory');
+  same(await rows(desk, 'ingredient-').count(), 0, 'ingredients of the first location in the second');
+
+  say('== The same name again, and someone with another role');
+  await go(desk, '/setup');
+  await id(desk, 'add-location').click();
+  await id(desk, 'new-location-name').fill('Riverside');
+  await id(desk, 'sheet-confirm').click();
+  await id(desk, 'form-refusal').waitFor();
+  check(true, `a name that is taken is refused inside the sheet: “${await text(desk, 'form-refusal')}”`);
+  await desk.keyboard.press('Escape');
+  await go(desk, '/setup/team');
+  const invite = async (role) => {
+    await id(desk, 'invite-person').click();
+    await id(desk, 'invite-name').fill('Marco Manager');
+    await id(desk, 'invite-email').fill('manager@harbor.example.test');
+    await id(desk, 'invite-role').getByText(role, { exact: true }).click();
+    await id(desk, 'sheet-confirm').click();
+  };
+  await invite('Kitchen');
+  await id(desk, 'form-refusal').waitFor();
+  check((await text(desk, 'form-refusal')).includes('different role at another location'), `another role than at the first location: “${await text(desk, 'form-refusal')}”`);
+  await shot(desk, '16-role-differs');
+  await desk.keyboard.press('Escape');
+  await invite('Manager');
+  await id(desk, 'code-sheet').waitFor();
+  const code = await text(desk, 'one-time-code');
+  await id(desk, 'code-done').click();
+  await http('POST', `${API}/auth/invitations/redeem`, { body: { code, password: PASSWORD } });
+  const marco = rows(desk, 'member-').filter({ hasText: 'manager@harbor.example.test' });
+  await marco.waitFor();
+  check(true, 'whoever accepts appears in the second location’s Team without reloading');
+  await marco.click();
+  await id(desk, 'remove-access').click();
+  await desk.getByRole('button', { name: 'Added by mistake' }).click();
+  await id(desk, 'sheet-confirm').click();
+  await id(desk, 'toast').filter({ hasText: 'They keep their access at another location' }).waitFor();
+  check((await api.get('/team')).members.some((m) => m.email === 'manager@harbor.example.test'), 'removed from the second location, still in the first');
+
+  say('== Back and forth on a phone and at the desk, with live updates');
+  const phone = await (await browser.newContext({ ...PHONE, locale: 'en-US' })).newPage();
+  watch(phone, 'two locations, phone');
+  await phone.goto(OWNER);
+  await signIn(phone);
+  const to = async (page, name) => {
+    await id(page, 'tab-setup').click();
+    await id(page, 'more-switch').click();
+    await id(page, `location-${name}`).waitFor();
+    await id(page, `location-${name}`).click();
+  };
+  // From tab to tab, never by its address: what was on screen has to give way without a reload.
+  const orders = async (page) => {
+    await id(page, 'tab-today').click();
+    await id(page, 'tile-orders-today').click();
+    await page.waitForURL(`${OWNER}/orders`);
+  };
+  const first = (await http('GET', `${API}/session`, { token: api.token })).businesses[0].locations[0].name;
+  await to(phone, 'Riverside');
+  await eventually(async () => (await phone.locator('.o-here').innerText()).includes('Riverside'), true, 'on a phone each screen says which location it is');
+  await orders(phone);
+  await id(phone, 'orders-empty').waitFor();
+  await measure(phone, 'orders, second location, phone');
+  await shot(phone, '16-second-location-phone');
+  // Everything the second location reads while the first one is busy.
+  const read = [];
+  phone.on('response', async (response) => {
+    if (response.url().includes('/api/v1/locations/')) read.push(await response.text().catch(() => ''));
+  });
+  await to(desk, first);
+  await orders(desk);
+  await id(desk, 'order-8102').waitFor();
+  await api.ticket('8140', '1', [{ catalogId: 'itm_soda', qty: '1', hold: 'NONE' }]);
+  await id(desk, 'order-8140').waitFor();
+  check(true, 'at the desk, back in the first location, a new order arrives without reloading');
+  await sleep(1500);
+  same(await rows(phone, 'order-').count(), 0, 'orders of the first location on the phone that is in the second');
+  await phone.reload();
+  await settled(phone);
+  await id(phone, 'orders-empty').waitFor();
+  check(!read.some((body) => body.includes('8140') || body.includes('Ground beef')), `nothing of the first location was even sent to it (${read.length} answers read)`);
+  await to(phone, first);
+  await orders(phone);
+  await id(phone, 'order-8140').waitFor();
+  await api.ticket('8141', '1', [{ catalogId: 'itm_soda', qty: '1', hold: 'NONE' }]);
+  await id(phone, 'order-8141').waitFor();
+  check(true, 'and the phone, switched to the first location, follows it live');
+  await go(phone, '/setup');
+  await id(phone, 'more-switch').click();
+  await settled(phone);
+  await measure(phone, 'switch location, phone');
+  await shot(phone, '16-switch-phone');
+  await phone.context().close();
+  await desk.context().close();
+}
+
 async function restaurantAndRecords(page, api) {
   say('== Restaurant settings');
   await go(page, '/setup/restaurant');
@@ -381,6 +768,9 @@ async function restaurantAndRecords(page, api) {
   await shot(page, '09-settings');
 
   say('== Exceptions, the audit log and exports');
+  // One dish more that is new in the POS, and that nobody will route: settled by hand.
+  inDatabase('relay_test_webday').newInPos('itm_stew', 'Old stew');
+  await api.ticket('8134', '3', [{ catalogId: 'itm_stew', qty: '1', hold: 'NONE' }]);
   await go(page, '/setup/problems');
   const open = (await api.get('/exceptions?status=open')).exceptions;
   same(await id(page, 'exception').count(), open.length, 'open exceptions');
@@ -388,23 +778,38 @@ async function restaurantAndRecords(page, api) {
   await id(page, 'resolve-exception').first().click();
   await id(page, 'resolve-sheet').waitFor();
   await measure(page, 'resolve sheet');
-  await id(page, 'reason-field').fill('Chef special is not made today');
+  await id(page, 'reason-field').fill('Old stew is not made today');
   await id(page, 'sheet-confirm').click();
   await eventually(() => id(page, 'exception').count(), open.length - 1, 'open exceptions after resolving one');
   await id(page, 'exceptions-resolved').click();
-  await eventually(async () => (await text(page, 'problems')).includes('Chef special is not made today'), true, 'the note is kept with the resolved exception');
+  await eventually(async () => (await text(page, 'problems')).includes('Old stew is not made today'), true, 'the note is kept with the resolved exception');
 
   await go(page, '/setup/audit');
   const audit = await api.get('/audit?limit=100');
   same(await id(page, 'audit-list').locator('.o-row').count(), audit.events.length, 'events in the audit log');
   check(!/[a-z]\.[a-z]+[A-Z]/.test(await text(page, 'audit-list')), 'every action in the audit log is in words, not codes');
   await go(page, '/setup/export');
+  const serviceDay = (await api.get('/daily-review')).serviceDay;
+  const dayBefore = new Date(Date.parse(`${serviceDay}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+  await eventually(() => id(page, 'export-day').inputValue(), serviceDay, 'the day to export starts as today, by the restaurant’s own clock');
+  same(await id(page, 'export-day').getAttribute('max'), serviceDay, 'the last day that can be chosen');
   for (const [kind, column] of [['orders', '8102'], ['stock-movements', 'Salad mix'], ['audit', 'exception.resolved']]) {
     const button = rows(page, 'export-').filter({ hasText: { orders: 'Orders', 'stock-movements': 'Stock movements', audit: 'Audit log' }[kind] }).first();
     const [download] = await Promise.all([page.waitForEvent('download'), button.click()]);
     const csv = readFileSync(await download.path(), 'utf8');
     check(download.suggestedFilename().endsWith('.csv') && csv.includes(column), `the ${kind} export is a CSV file with the day in it (${download.suggestedFilename()})`);
   }
+  const asked = [];
+  page.on('request', (request) => request.url().includes('/exports/') && asked.push(new URL(request.url()).searchParams.get('serviceDay')));
+  await id(page, 'export-day').fill(dayBefore);
+  const [earlier] = await Promise.all([page.waitForEvent('download'), id(page, 'export-orders').click()]);
+  same(asked.at(-1), dayBefore, 'the day asked for');
+  check(!readFileSync(await earlier.path(), 'utf8').includes('8102') && earlier.suggestedFilename().includes(dayBefore), `the day before has none of today’s orders (${earlier.suggestedFilename()})`);
+  await shot(page, '10-export');
+  await measure(page, 'export, another day');
+  await id(page, 'export-day').fill(new Date(Date.parse(`${serviceDay}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10));
+  await eventually(() => id(page, 'export-day').inputValue(), serviceDay, 'a day that has not begun goes back to today');
+
   await go(page, '/setup/recovery');
   check((await text(page, 'recovery-none')).includes('No recovery in progress'), 'recovery says nothing is being recovered');
 }
@@ -463,7 +868,7 @@ async function newRestaurant(browser, watch) {
   await measure(page, 'your restaurant, phone');
   await id(page, 'create-restaurant').click();
   await id(page, 'today').waitFor();
-  check((await text(page, 'today-pos')).includes('POS not connected'), 'a new restaurant’s Today says the POS is not connected');
+  check((await text(page, 'today-pos')).includes('The POS is not connected'), 'a new restaurant’s Today says the POS is not connected');
   await settled(page);
   same(await text(page, 'today-completed-value'), '0', 'orders on its first day');
   same(await id(page, 'today-average-value').innerText(), '—', 'an average of nothing is a dash');
@@ -492,6 +897,31 @@ async function newRestaurant(browser, watch) {
   check(true, 'disconnecting takes a reason and says tickets no longer arrive');
   await go(page, '/setup/restaurant');
   same(await id(page, 'cutoff').inputValue(), '05:00', 'the service day starts when the new owner said');
+
+  say('== The new owner changes the password');
+  await go(page, '/setup/password');
+  const field = (name) => id(page, `password-${name}`);
+  same([await field('current').getAttribute('autocomplete'), await field('new').getAttribute('autocomplete')].join(), 'current-password,new-password', 'what a password manager is told');
+  await field('current').fill('not-the-password');
+  await field('new').fill('relay-changed-2026');
+  await field('again').fill('relay-changed-2027');
+  check(await id(page, 'password-save').isDisabled(), 'a slip between the two new passwords is caught');
+  await field('again').fill('relay-changed-2026');
+  await id(page, 'password-save').click();
+  await page.getByText('That isn’t your current password').waitFor();
+  check(await field('current').isVisible(), 'a wrong current password is said, and nobody is signed out');
+  await measure(page, 'change password, phone');
+  await shot(page, '13-password-phone');
+  await page.keyboard.press('Escape');
+  await id(page, 'refusal').waitFor({ state: 'detached' });
+  same(await field('new').inputValue(), 'relay-changed-2026', 'the new password is still there to send again');
+  await field('current').fill(PASSWORD);
+  await id(page, 'password-save').click();
+  await id(page, 'password-saved').waitFor();
+  same((await field('current').inputValue()) + (await field('new').inputValue()), '', 'passwords left on screen once saved');
+  const signin = (password) => fetch(`${API}/auth/signin`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'nico@taller.example.test', password }) }).then((r) => r.status);
+  same([await signin(PASSWORD), await signin('relay-changed-2026')].join(), '401,200', 'signing in with the old password, and with the new one');
+
   await id(page, 'tab-setup').click();
   await id(page, 'sign-out').click();
   await id(page, 'confirm-yes').click();
@@ -537,8 +967,9 @@ async function outage(page, api) {
   await measure(page, 'today, reconnecting');
   await startService('api');
   await id(page, 'connection-banner').waitFor({ state: 'detached', timeout: 45_000 });
-  await api.ticket('8110', '5', [{ catalogId: 'itm_special', qty: '1', hold: 'NONE' }]);
-  await eventually(() => text(page, 'today-problems'), before === 0 ? '1 problem to review' : `${before + 1} problems to review`, 'after the outage Today catches up on its own', 45_000);
+  // The stew still has no station; the chef's special got one earlier in this run.
+  await api.ticket('8110', '5', [{ catalogId: 'itm_stew', qty: '1', hold: 'NONE' }]);
+  await eventually(() => text(page, 'today-problems'), before === 0 ? '1 problem needs a look' : `${before + 1} problems need a look`, 'after the outage Today catches up on its own', 45_000);
 }
 
 async function paging(page, api) {
@@ -562,7 +993,7 @@ async function paging(page, api) {
   await eventually(async () => Math.abs((await page.evaluate(() => window.scrollY)) - at) < 5, true, 'and the list is where it was left');
 }
 
-const SCREENS = ['/today', '/today/completed', '/today/times', '/today/late', '/today/remakes', '/today/low', '/today/waste', '/orders', '/overview', '/days', '/kitchen', '/setup', '/setup/team', '/setup/devices', '/setup/pin', '/setup/pos', '/setup/restaurant', '/setup/problems', '/setup/audit', '/setup/export', '/setup/recovery', '/setup/simulated-pos', '/setup/nothing-here'];
+const SCREENS = ['/today', '/today/completed', '/today/times', '/today/late', '/today/old', '/today/remakes', '/today/low', '/today/waste', '/orders', '/overview', '/days', '/kitchen', '/setup', '/setup/team', '/setup/devices', '/setup/pin', '/setup/password', '/setup/pos', '/setup/restaurant', '/setup/problems', '/setup/audit', '/setup/export', '/setup/recovery', '/setup/simulated-pos', '/setup/nothing-here'];
 
 /** Every screen on one kind of device, in light and in dark. */
 async function everyScreen(browser, device, name, orderId, watch) {
@@ -594,9 +1025,12 @@ await run({ name: 'owner-day', database: 'relay_test_webday', folders: ['screens
   say('== Every screen, on a tablet and on a phone, in light and dark');
   await Promise.all([everyScreen(browser, TABLET, 'tablet', orderId, watch), everyScreen(browser, PHONE, 'phone', orderId, watch)]);
   await people(page, browser, api, watch);
+  await problemsFixed(page, browser, api, watch);
+  await closedTickets(page, api);
   await restaurantAndRecords(page, api);
   await simulatedPos(page, api);
   await newRestaurant(browser, watch);
+  await twoLocations(browser, api, watch);
   await secondPlace(browser, watch);
   await outage(page, api);
   await paging(page, api);

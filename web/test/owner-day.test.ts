@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { match, tabAfter, tabOf } from '../src/owner/match.ts';
+import { needsYou } from '../src/owner/day/attention.ts';
+import { fixFor, ordersSentText, problemText, resolvable } from '../src/owner/day/problems.ts';
+import { passwordWords } from '../src/owner/passwords.ts';
 import * as words from '../src/owner/day/words.ts';
 
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(`../../contracts/fixtures/${name}.json`, import.meta.url), 'utf8'));
@@ -50,9 +53,9 @@ test('no two of the day screens share an address, and the agreed ones are all th
   const source = readFileSync(new URL('../src/owner/day/routes.tsx', import.meta.url), 'utf8');
   const paths = [...source.matchAll(/path: '([^']+)'/g)].map((found) => found[1]);
   assert.equal(new Set(paths).size, paths.length);
-  const agreed = '/today /orders /orders/:id /overview /days /kitchen /setup /setup/team /setup/devices /setup/pin /setup/pos /setup/restaurant /setup/problems /setup/audit /setup/export /setup/recovery /setup/simulated-pos';
+  const agreed = '/today /orders /orders/:id /overview /days /kitchen /setup /setup/team /setup/devices /setup/pin /setup/password /setup/pos /setup/restaurant /setup/problems /setup/audit /setup/export /setup/recovery /setup/simulated-pos';
   for (const path of agreed.split(' ')) assert.ok(paths.includes(path), `${path} has no screen`);
-  for (const kind of ['completed', 'times', 'late', 'remakes', 'low', 'waste']) assert.ok(source.includes(`'${kind}'`), `/today/${kind} has no screen`);
+  for (const kind of ['old', 'completed', 'times', 'late', 'remakes', 'low', 'waste']) assert.ok(source.includes(`'${kind}'`), `/today/${kind} has no screen`);
 });
 
 // MARK: Numbers and dates in words
@@ -119,6 +122,7 @@ const ticket = (orderId: string, handedOffAt: string | null, seconds = 60, late 
   handedOffAt,
   seconds,
   late,
+  closedByManager: false,
 });
 
 test('completed orders count each order once, most recent first', () => {
@@ -128,6 +132,8 @@ test('completed orders count each order once, most recent first', () => {
 
 test('late orders come longest first, and older pages never repeat a row', () => {
   assert.deepEqual(words.lateOrders([ticket('a', null, 700, true), ticket('b', null, 90), ticket('c', null, 900, true)]).map((r) => r.orderId), ['c', 'a']);
+  assert.deepEqual(words.lateOrders([ticket('a', null, 700, true), ticket('b', '2026-01-01T11:00:00Z', 1900, true)]).map((r) => r.orderId), ['a', 'b'], 'one still in the kitchen comes before one that has left');
+  assert.deepEqual(words.lateOrders([{ ...ticket('a', '2026-01-01T11:00:00Z'), seconds: null, late: null, closedByManager: true }]), [], 'a ticket a manager closed has no time');
   const row = (id: string, minute: number) => ({ id, at: `2026-12-24T10:${minute}:00.000Z` });
   const ids = (first: string[], more: boolean, older: string[]) =>
     words.joinPages(first.map((id) => row(id, 60 - Number(id))), more, older.map((id) => row(id, 60 - Number(id))), (r) => r.at).map((r) => r.id);
@@ -149,14 +155,118 @@ test('small wording', () => {
   assert.equal(words.auditAction('something.new_here'), 'Something · new here', 'an action this build does not know is still readable');
 });
 
+// MARK: What needs the owner
+
+const attention = (now: Record<string, unknown> = {}) => ({ attention: { ...fixture('today').attention, needsDecision: 0, openExceptions: 0, lateNow: 0, oldTickets: 0, ...now }, oldTickets: [] as never[] });
+const everything = () => true;
+
+test('Today starts with the most urgent thing, and is calm when there is nothing', () => {
+  const texts = (now: Record<string, unknown>, setup: unknown = null, demo = false, can: (p: string[]) => boolean = everything) => needsYou(attention(now), setup as never, demo, can).map((n) => n.text);
+  assert.deepEqual(texts({}), []);
+  assert.deepEqual(texts({ unclassifiedPortions: 3 }), [], 'nothing can be done about these any more, so they do not call for anyone');
+  assert.deepEqual(texts({ openExceptions: 2, needsDecision: 1, oldTickets: 1, lateNow: 3, inRecovery: true, pos: { status: 'degraded' } }), [
+    'This location is being recovered. Review open orders and stock.',
+    '3 orders are late',
+    '1 ticket from an earlier day is still open',
+    '1 order needs a decision',
+    'The POS connection needs a look',
+    '2 problems need a look',
+  ]);
+  assert.deepEqual(texts({ pos: null }), ['The POS is not connected']);
+  assert.deepEqual(texts({ pos: null }, null, true), [], 'the demo has no POS');
+  assert.deepEqual(texts({ openExceptions: 1 }, null, false, () => false), [], 'nobody is sent to a screen they may not open');
+  const setup = { complete: false, kitchenLive: false, completedCount: 2, steps: Array(8).fill(null) };
+  assert.deepEqual(texts({ pos: null }, setup), ['Finish setting up the kitchen', 'The POS is not connected']);
+  assert.deepEqual(texts({}, { ...setup, kitchenLive: true }), [], 'a kitchen that works does not call for attention');
+});
+
+test('each thing on Today leads to where it is handled', () => {
+  const one = { ...attention({ oldTickets: 1 }), oldTickets: [{ orderId: 'o1' }] as never };
+  assert.equal(needsYou(one, null, false, everything)[0]?.to, '/orders/o1', 'one old ticket opens itself');
+  assert.equal(needsYou(one, null, false, () => false)[0]?.to, '/today/old');
+  assert.equal(needsYou(attention({ lateNow: 1 }), null, false, everything)[0]?.to, '/today/late');
+});
+
+// MARK: Closing a ticket
+
+const portion = (state: string, current = true) => ({ state, current }) as never;
+
+test('closing a ticket says what it does to stock before it is done', () => {
+  const mixed = words.closing({ attempts: [portion('queued'), portion('queued'), portion('preparing'), portion('canceled'), portion('canceled', false)] });
+  assert.deepEqual([mixed.untouched, mixed.started], [2, 1], 'portions replaced or canceled are not counted');
+  assert.equal(mixed.cooked, 'Deducts the ingredients of the 2 portions nobody started.');
+  assert.equal(mixed.notCooked, 'Deducts nothing for the 2 portions nobody started.');
+  assert.equal(mixed.kept, '1 portion was already started. What was already deducted stays deducted either way.');
+  const all = words.closing({ attempts: [portion('ready'), portion('preparing')] });
+  assert.equal(all.cooked, 'Nothing more is deducted: every portion was started.');
+  assert.equal(words.closing({ attempts: [portion('queued')] }).cooked, 'Deducts the ingredients of the portion nobody started.');
+});
+
+test('a closed ticket says who closed it, how and when', () => {
+  const run = { closedOutcome: null, closedBy: null, handedOffAt: null };
+  assert.equal(words.closedTicket({ runs: [run], timeline: [] } as never), null);
+  assert.deepEqual(words.closedTicket({ runs: [run, { ...run, closedOutcome: 'not_cooked', closedBy: 'Olivia Owner' }], timeline: [{ kind: 'ticket_closed', at: 'then' }] } as never), { outcome: 'not_cooked', by: 'Olivia Owner', at: 'then' });
+});
+
+// MARK: Problems and their fixes
+
+const problem = (type: string, rest: Record<string, unknown> = {}) => ({ type, menuItemId: 'm', recipeId: null, orderId: 'o', orderReference: '12', sourceId: 's', itemName: 'Soup', summary: 'S', status: 'open', ...rest }) as never;
+
+test('each problem has the button that fixes it', () => {
+  const title = (item: never) => {
+    const fix = fixFor(item, everything);
+    return fix && 'title' in fix ? fix.title : null;
+  };
+  assert.equal(title(problem('UNROUTED_ITEM')), 'Choose stations');
+  assert.equal(title(problem('UNROUTED_ITEM', { menuItemId: null })), 'Update the menu', 'an item the menu lacks comes first');
+  assert.equal(title(problem('MISSING_RECIPE')), 'Add the recipe');
+  assert.equal(title(problem('UNMAPPED_MODIFIER', { recipeId: 'r' })), 'Open the recipe');
+  assert.deepEqual(fixFor(problem('NEGATIVE_STOCK'), everything), { kind: 'open', title: 'Count or receive it', to: '/inventory/s' });
+  assert.deepEqual(fixFor(problem('LATE_CHANGE_AFTER_HANDOFF'), everything), { kind: 'open', title: 'Decide on the order', to: '/orders/o' });
+  assert.equal(resolvable(problem('LATE_CHANGE_AFTER_HANDOFF')), false);
+  assert.equal(fixFor(problem('SOMETHING_NEW'), everything), null);
+});
+
+test('someone who may not fix it reads who can', () => {
+  for (const type of ['UNROUTED_ITEM', 'MISSING_RECIPE', 'UNMAPPED_MODIFIER', 'NEGATIVE_STOCK', 'INCOMPLETE_STOCK_ESTIMATE', 'LATE_CHANGE_AFTER_HANDOFF', 'POS_CONNECTION_INVALID']) {
+    const fix = fixFor(problem(type), () => false);
+    assert.ok(fix?.kind === 'ask' && /owner|manager/.test(fix.text), type);
+  }
+  const manager = (wanted: string[]) => wanted.some((p) => p === 'config.manage');
+  const fix = fixFor(problem('UNROUTED_ITEM', { menuItemId: null }), manager);
+  assert.ok(fix?.kind === 'ask' && fix.text.includes('Ask the owner'), 'a manager cannot refresh the menu');
+});
+
+test('a problem is described without the long way round', () => {
+  assert.equal(problemText(problem('UNROUTED_ITEM')), 'Soup on order #12 has no station. The kitchen has not received it.');
+  assert.ok(problemText(problem('UNROUTED_ITEM', { menuItemId: null })).includes('not in the menu here yet'));
+  assert.equal(problemText(problem('MISSING_RECIPE')), 'S');
+  assert.equal(problemText(problem('UNROUTED_ITEM', { status: 'resolved' })), 'S', 'once resolved, what was recorded');
+  assert.equal(ordersSentText('Soup', 0), 'Stations saved for Soup. No order was waiting.');
+  assert.equal(ordersSentText('Soup', 1), 'Soup: 1 waiting order sent to the kitchen');
+  assert.equal(ordersSentText('Soup', 3), 'Soup: 3 waiting orders sent to the kitchen');
+});
+
+// MARK: Passwords
+
+test('what is refused about a password says what to do next', () => {
+  assert.equal(passwordWords('change', 'RATE_LIMITED', 'Too many attempts. Try again in 840 seconds.'), 'Too many tries. Wait 14 minutes, then try again.');
+  assert.equal(passwordWords('code', 'RATE_LIMITED', 'Too many attempts. Try again in 20 seconds.'), 'Too many tries. Wait a minute, then try again.');
+  for (const code of ['WRONG_PASSWORD', 'SAME_PASSWORD']) assert.ok(passwordWords('change', code, 'x'), code);
+  for (const code of ['NOT_FOUND', 'CODE_USED', 'CODE_EXPIRED', 'ACCOUNT_NOT_YOURS']) assert.ok(passwordWords('code', code, 'x'), code);
+  assert.ok(passwordWords('invitation', 'INVALID_CREDENTIALS', 'x')?.includes('forgot'));
+  assert.equal(passwordWords('invitation', 'ROLE_DIFFERS', 'x'), null, 'the server already says this one plainly');
+});
+
 // MARK: What the server sends
 
 test('Today, and each list adds up to its number', () => {
   const today = fixture('today');
   has(today, 'serviceDay targetTicketMinutes numbers attention tickets remakes low waste coverage', 'today');
   has(today.numbers, 'ordersCompleted averageTicketSeconds lateOrders remakes runningLow wasted', 'today numbers');
-  has(today.attention, 'needsDecision openExceptions unclassifiedPortions inRecovery pos', 'today attention');
-  every(today.tickets, 'runId orderId displayReference serviceType tableRef pickupRef replacement openedAt handedOffAt seconds late', 'today ticket');
+  has(today.attention, 'lateNow oldTickets needsDecision openExceptions unclassifiedPortions inRecovery pos', 'today attention');
+  every(today.tickets, 'runId orderId displayReference serviceType tableRef pickupRef replacement openedAt handedOffAt seconds late closedByManager', 'today ticket');
+  assert.ok(Array.isArray(today.oldTickets));
   // The recorded day has nothing wasted; the end-to-end run reads a real waste row.
   for (const row of today.waste) has(row, 'id kind name quantity unit reason at by orderId displayReference ingredientId', 'today waste');
   assert.equal(words.completedOrders(today.tickets).length, today.numbers.ordersCompleted);
@@ -186,11 +296,11 @@ test('one order in full', () => {
   for (const file of details) {
     const detail = fixture(file.replace('.json', ''));
     has(detail, 'order lines runs changes handoffs timeline', file);
-    has(detail.order, 'id displayReference externalOrderId serviceType tableRef pickupRef kitchenState commercialState paymentState placedAt revisionNo recoveryRequired', file);
+    has(detail.order, 'id displayReference externalOrderId serviceType tableRef pickupRef kitchenState commercialState paymentState placedAt revisionNo version recoveryRequired', file);
     every(detail.lines, 'id name orderedQuantity releasedQuantity canceled modifiers note blockedReason', `${file} line`);
     every(detail.timeline, 'at kind text actor refId', `${file} timeline`);
     for (const run of detail.runs) {
-      has(run, 'id generation kind state reason handedOffAt seconds late attempts', `${file} run`);
+      has(run, 'id generation kind state reason handedOffAt seconds late attempts version openedAt canClose closedOutcome closedBy', `${file} run`);
       for (const attempt of run.attempts) {
         has(attempt, 'id portionNo attemptNumber current state itemName recipe consumed remakeReason canceledReason tasks reservations movements dispositionRecord', `${file} attempt`);
         for (const task of attempt.tasks) has(task, 'id stationLabel state startedAt startedBy readyAt readyBy', `${file} task`);
@@ -202,8 +312,8 @@ test('one order in full', () => {
 
 test('people, devices and the POS connection', () => {
   const team = fixture('team');
-  has(team, 'members invitations roles stations', 'team');
-  every(team.members, 'membershipId displayName email role hasPin permissions stationIds reason expiresAt expired isYou', 'member');
+  has(team, 'canManageAll members invitations roles stations', 'team');
+  every(team.members, 'membershipId displayName email role hasPin permissions stationIds reason expiresAt expired isYou canSetPin canRemove canResetPassword', 'member');
   every(team.roles, 'role defaults allowed', 'role');
   for (const role of team.roles) for (const permission of role.allowed) assert.ok(!/[._]/.test(words.permissionLabel(permission)), `${permission} has no words`);
   const devices = fixture('devices');
@@ -222,7 +332,7 @@ test('the codes shown once arrive where the screens look for them', () => {
 });
 
 test('problems, the audit log, recovery and the testing tools', () => {
-  every(fixture('exceptions-open').exceptions, 'id type summary orderId orderReference status createdAt', 'open problem');
+  every(fixture('exceptions-open').exceptions, 'id type summary orderId orderReference status createdAt itemName menuItemId recipeId sourceType sourceId', 'open problem');
   every(fixture('exceptions-resolved').exceptions, 'id resolution resolutionNote resolvedBy resolvedAt', 'resolved problem');
   const audit = fixture('audit');
   has(audit, 'events nextBefore', 'audit');

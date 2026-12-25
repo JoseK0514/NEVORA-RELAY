@@ -141,7 +141,7 @@ const sheet = (page) => page.locator('dialog[open]').last();
 
 /** Every owner screen, then every sheet: what to press to open it. */
 const ownerScreens = (now) => [
-  ...['/today', '/today/completed', '/today/times', '/today/late', '/today/remakes', '/today/low', '/today/waste', '/orders', '/overview', '/days', '/kitchen'].map((path) => [path]),
+  ...['/today', '/today/completed', '/today/times', '/today/late', '/today/old', '/today/remakes', '/today/low', '/today/waste', '/orders', '/overview', '/days', '/kitchen'].map((path) => [path]),
   [`/orders/${now.orders['8201']}`],
   [`/orders/${now.orders['8202']}`],
   [`/orders/${now.orders['8201']}/portions/${now.attempt}`],
@@ -152,7 +152,7 @@ const ownerScreens = (now) => [
   [`/inventory/${now.buns}/details`],
   ['/recipes'],
   [`/recipes/${now.recipe}`],
-  ...['', '/checklist', '/menu', '/categories', '/stations', '/recipes', '/opening-count', '/test-ticket', '/team', '/devices', '/pin', '/pos', '/restaurant', '/problems', '/audit', '/export', '/recovery', '/simulated-pos', '/nothing-here'].map((path) => [`/setup${path}`]),
+  ...['', '/checklist', '/menu', '/categories', '/stations', '/recipes', '/opening-count', '/test-ticket', '/team', '/devices', '/pin', '/password', '/pos', '/restaurant', '/problems', '/audit', '/export', '/recovery', '/simulated-pos', '/nothing-here'].map((path) => [`/setup${path}`]),
 ];
 const ownerSheets = (now) => [
   ['/inventory', (page) => page.getByTestId('add-ingredient').click()],
@@ -166,6 +166,9 @@ const ownerSheets = (now) => [
   ['/setup/menu', (page) => first(page, 'menu-').click()],
   ['/setup/categories', (page) => first(page, 'category-').click()],
   ['/setup/stations', (page) => first(page, 'station-remove-').click()],
+  ['/setup/stations', (page) => first(page, 'station-move-').click()],
+  ['/setup', (page) => page.getByTestId('add-location').click()],
+  ['/setup/problems', (page) => page.getByTestId('fix-problem').first().click()],
   ['/setup/team', (page) => page.getByTestId('invite-person').click()],
   ['/setup/team', (page) => page.locator('button[data-testid^="member-"]').first().click()],
   ['/setup/devices', (page) => page.getByTestId('pair-device').click()],
@@ -237,7 +240,7 @@ export function rounds(browsers, now, out, { only = () => true, misfit, shots = 
     /** Nothing on any list yet, and what comes before a restaurant. */
     async beginnings(size) {
       const page = await open(size, `a new owner ${size}`);
-      for (const [path, name] of [['/', 'sign in'], ['/sign-up', 'sign up'], ['/invitation', 'invitation']]) {
+      for (const [path, name] of [['/', 'sign in'], ['/sign-up', 'sign up'], ['/invitation', 'invitation'], ['/password-code', 'password code']]) {
         if (!only(name)) continue;
         await page.goto(`${OWNER}${path}`);
         await page.locator('form').waitFor();

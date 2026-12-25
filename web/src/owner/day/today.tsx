@@ -1,18 +1,18 @@
 // Today: the owner's day in six numbers, each opening the list it counts, so a number can always
 // be checked against what is behind it. A problem appears as a row of its own only while it exists.
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect } from 'react';
 import { remakeReason } from '../../format.ts';
 import { Badge, type IconName, type Tone } from '../../ui/parts.tsx';
 import { DemoSection } from '../demo.tsx';
 import { type Loaded, Row, Screen, Section, StockBadge, together, useActions, useLoad, useOwner } from '../kit.tsx';
 import type { Part } from '../skeleton.tsx';
+import { mayReview, maySeePos, type Need, needsYou, recoveryText } from './attention.ts';
 import { EmptyCard, useZone } from './parts.tsx';
 import type { SetupProgress, Today } from './shapes.ts';
-import { amount, completedOrders, coverageText, dash, duration, join, lateOrders, placeOf, serviceDay, time } from './words.ts';
+import { amount, completedOrders, coverageText, dash, dateTime, duration, join, lateOrders, placeOf, serviceDay, time } from './words.ts';
 
+export { mayReview, maySeePos, recoveryText };
 export const mayLeadSetup = ['config.manage', 'business.manage'];
-export const mayReview = ['exceptions.manage', 'expedite.view', 'diagnostics.view'];
-export const maySeePos = ['pos.manage', 'diagnostics.view'];
 
 /** What is left to set up, for those who can. Someone else is not told about it, and the demo arrives ready. */
 export function useSetupProgress(): Loaded<SetupProgress> | null {
@@ -22,14 +22,32 @@ export function useSetupProgress(): Loaded<SetupProgress> | null {
   return told ? load : null;
 }
 
-const TODAY_SHAPE: Part[] = [{ rows: 1, icon: true, detail: 1 }, { title: true, rows: 6, icon: true, end: true }, { rows: 1, icon: true, detail: 1 }, { rows: 3, icon: true }];
+const TODAY_SHAPE: Part[] = [{ rows: 1, icon: true }, { title: true, rows: 6, icon: true, end: true }, { rows: 1, icon: true, detail: 1 }, { rows: 3, icon: true }];
 /** The demo starts with its sample orders, and there is nothing to set up. */
-const DEMO_SHAPE: Part[] = [{ title: true, rows: 1, icon: true, foot: true }, { title: true, rows: 6, icon: true, end: true }, { rows: 1, icon: true, detail: 1 }, { rows: 3, icon: true }];
+const DEMO_SHAPE: Part[] = [{ title: true, rows: 1, icon: true, foot: true }, { rows: 1, icon: true }, { title: true, rows: 6, icon: true, end: true }, { rows: 1, icon: true, detail: 1 }, { rows: 3, icon: true }];
 const LIST_SHAPE: Part[] = [{ rows: 4, detail: 1, end: true, foot: true }];
+
+/**
+ * An order becomes late by waiting, which nothing announces. The numbers are read again when the
+ * next open order passes the target, so Today never says that all is well when it no longer is.
+ */
+function useToday(): Loaded<Today> {
+  const load = useLoad<Today>('/today');
+  const { data, reload } = load;
+  useEffect(() => {
+    if (!data) return;
+    const target = data.targetTicketMinutes * 60;
+    const waits = data.tickets.flatMap((t) => (t.handedOffAt === null && !t.closedByManager && !t.late && t.seconds !== null ? [target - t.seconds] : []));
+    if (waits.length === 0) return;
+    const timer = setTimeout(() => void reload(), Math.max(3, Math.min(...waits) + 2) * 1000);
+    return () => clearTimeout(timer);
+  }, [data, reload]);
+  return load;
+}
 
 export function TodayScreen() {
   const owner = useOwner();
-  const load = useLoad<Today>('/today');
+  const load = useToday();
   const setup = useSetupProgress();
   const runner = useActions();
   return (
@@ -40,6 +58,7 @@ export function TodayScreen() {
           <>
             <DemoSection runner={runner} />
             <Attention today={today} setup={setup?.data ?? null} />
+            {today.oldTickets.length > 0 ? <OldTickets today={today} atMost={5} /> : null}
             <Section title={serviceDay(today.serviceDay)} testId="today-numbers">
               <NumberRow to="/today/completed" testId="today-completed" title="Orders completed" value={`${n.ordersCompleted}`} icon="seal" quiet={n.ordersCompleted === 0} />
               <NumberRow
@@ -129,52 +148,80 @@ function NumberRow({ to, title, detail, value, spoken, icon, tone = 'neutral', q
   );
 }
 
-export const recoveryText = 'This location is being recovered. Review open orders and stock.';
+const TEST_IDS: Record<Need['key'], string> = {
+  recovery: 'today-recovery',
+  setup: 'overview-setup',
+  late: 'today-late-now',
+  old: 'today-old',
+  decisions: 'today-decisions',
+  pos: 'today-pos',
+  problems: 'today-problems',
+};
 
-/** Rows that exist only while something needs the owner. */
+/** One sentence that says whether the owner is needed, and for what first. Anything else that needs them is a row under it. */
 function Attention({ today, setup }: { today: Today; setup: SetupProgress | null }) {
   const owner = useOwner();
-  const { inRecovery, needsDecision, openExceptions, pos } = today.attention;
-  const posOff = pos === null || pos.status === 'disconnected';
-  const rows: ReactNode[] = [];
-  if (inRecovery) rows.push(<Row key="recovery" to="/setup/recovery" icon="firstAid" tone="critical" title={recoveryText} testId="today-recovery" />);
-  if (setup && !setup.complete) {
-    rows.push(
-      <Row
-        key="setup"
-        to="/setup/checklist"
-        icon="checklist"
-        title={setup.kitchenLive ? 'The kitchen is live. Next: stock' : 'Finish setting up the kitchen'}
-        detail={`${setup.completedCount} of ${setup.steps.length} steps done`}
-        testId="overview-setup"
-      />,
-    );
-  }
-  if (needsDecision > 0) rows.push(<Row key="decisions" to="/kitchen" icon="pencil" tone="warning" title={needsDecision === 1 ? '1 order needs a decision' : `${needsDecision} orders need a decision`} testId="today-decisions" />);
-  // The demo has no POS to connect.
-  if (!owner.state.place?.demo && (posOff || pos.status === 'degraded')) {
-    rows.push(
-      <Row
-        key="pos"
-        to={owner.canAny(maySeePos) ? '/setup/pos' : undefined}
-        icon={posOff ? 'unplugged' : 'alert'}
-        tone={posOff ? 'critical' : 'warning'}
-        title={posOff ? 'POS not connected' : 'The POS connection needs a look'}
-        testId="today-pos"
-      />,
-    );
-  }
-  if (openExceptions > 0 && owner.canAny(mayReview)) {
-    rows.push(<Row key="problems" to="/setup/problems" icon="alertCircle" tone="warning" title={openExceptions === 1 ? '1 problem to review' : `${openExceptions} problems to review`} testId="today-problems" />);
-  }
-  return rows.length > 0 ? <Section testId="today-attention">{rows}</Section> : null;
+  const [first, ...rest] = needsYou(today, setup, owner.state.place?.demo === true, owner.canAny);
+  const row = (need: Need) => <Row key={need.key} to={need.to} icon={need.icon} tone={need.tone} title={need.text} detail={need.detail} testId={TEST_IDS[need.key]} />;
+  return (
+    <Section testId="today-attention">
+      <div className="d-headline" data-testid="today-headline">
+        {first ? row(first) : <Row icon="done" tone="good" title="Nothing needs you right now" testId="today-calm" />}
+      </div>
+      {rest.map(row)}
+      {/* The kitchen works without the stock part, so it does not call for attention. */}
+      {setup?.kitchenLive && !setup.complete ? (
+        <Row to="/setup/checklist" icon="checklist" title="The kitchen is live. Next: stock" detail={`${setup.completedCount} of ${setup.steps.length} steps done`} testId="overview-setup" />
+      ) : null}
+    </Section>
+  );
+}
+
+/** Tickets of an earlier service day that nobody finished. They are not among today's numbers. */
+function OldTickets({ today, atMost = Number.POSITIVE_INFINITY }: { today: Today; atMost?: number }) {
+  const owner = useOwner();
+  const zone = useZone();
+  const rows = today.oldTickets.slice(0, atMost);
+  const more = today.oldTickets.length > rows.length;
+  const closes = owner.can('exceptions.manage');
+  return (
+    <Section
+      title={Number.isFinite(atMost) ? 'Still open from earlier days' : undefined}
+      footer={`Not counted in today’s numbers. ${closes ? 'Open a ticket to close it.' : 'An owner or manager can close them.'}`}
+      testId="old-tickets"
+    >
+      {rows.map((ticket) => (
+        <Row
+          key={ticket.runId}
+          to={owner.can('orders.view') ? `/orders/${ticket.orderId}` : undefined}
+          named={`#${ticket.displayReference}`}
+          title={<span className="d-ref">#{ticket.displayReference}</span>}
+          detail={placeOf(ticket)}
+          trailing={<span className="d-time">{dateTime(ticket.openedAt, zone)}</span>}
+          testId={`old-${ticket.displayReference}`}
+        />
+      ))}
+      {more ? <Row to="/today/old" title={`See all ${today.oldTickets.length}`} testId="old-all" /> : null}
+    </Section>
+  );
+}
+
+function Old({ today }: { today: Today }) {
+  return today.oldTickets.length === 0 ? (
+    <EmptyCard title="No tickets from earlier days" icon="done">
+      A ticket nobody finished appears here once its day is over.
+    </EmptyCard>
+  ) : (
+    <OldTickets today={today} />
+  );
 }
 
 // MARK: The lists behind the numbers
 
-export type TodayList = 'completed' | 'times' | 'late' | 'remakes' | 'low' | 'waste';
+export type TodayList = 'old' | 'completed' | 'times' | 'late' | 'remakes' | 'low' | 'waste';
 
 const LISTS: Record<TodayList, { title: string; body: (props: { today: Today }) => ReactNode }> = {
+  old: { title: 'Still open from earlier days', body: Old },
   completed: { title: 'Orders completed', body: Completed },
   times: { title: 'Time per order', body: ({ today }) => <Times today={today} rows={today.tickets} /> },
   late: { title: 'Late orders', body: ({ today }) => <Times today={today} rows={lateOrders(today.tickets)} lateOnly /> },
@@ -185,7 +232,7 @@ const LISTS: Record<TodayList, { title: string; body: (props: { today: Today }) 
 
 /** The same answer as Today, so a list and the number it was opened from cannot disagree. */
 export function TodayListScreen({ kind }: { kind: TodayList }) {
-  const load = useLoad<Today>('/today');
+  const load = useToday();
   const { title, body: Body } = LISTS[kind];
   return (
     <Screen title={title} back={{ to: '/today', label: 'Today' }} load={load} waiting={LIST_SHAPE} testId={`today-${kind}`}>
@@ -257,7 +304,14 @@ function TicketRow({ ticket, testId }: { ticket: Today['tickets'][number]; testI
           ) : null}
         </>
       }
-      trailing={<Pair top={duration(ticket.seconds)} bottom={ticket.handedOffAt === null ? 'Still in the kitchen' : time(ticket.openedAt, zone)} tone={ticket.late ? 'warning' : 'neutral'} />}
+      trailing={
+        // Nobody tapped it, so how long it took is not known.
+        ticket.closedByManager || ticket.seconds === null ? (
+          <Pair top="Closed" bottom="By a manager" />
+        ) : (
+          <Pair top={duration(ticket.seconds)} bottom={ticket.handedOffAt === null ? 'Still in the kitchen' : time(ticket.openedAt, zone)} tone={ticket.late ? 'warning' : 'neutral'} />
+        )
+      }
       testId={testId}
     />
   );

@@ -109,6 +109,7 @@ export function SignedOut({ model, state }: Props) {
     default:
       if (path === '/sign-up') return <SignUp model={model} state={state} />;
       if (path === '/invitation') return <Invitation model={model} state={state} />;
+      if (path === '/password-code') return <PasswordCode model={model} state={state} />;
       return <SignIn model={model} state={state} />;
   }
 }
@@ -129,6 +130,12 @@ function SignIn({ model, state }: Props) {
         </Field>
         <Refused text={refusal?.message} />
         <Submit title="Sign in" busy={busy} disabled={!email || !password} testId="signin-submit" />
+        <p className="o-forgot">
+          Forgot your password?{' '}
+          <Link to="/password-code" className="link" data-testid="go-password-code">
+            I have a password code
+          </Link>
+        </p>
       </form>
       <section className="o-more" aria-labelledby="new-here">
         <h2 id="new-here">New here?</h2>
@@ -182,11 +189,38 @@ function SignUp({ model, state }: Props) {
   );
 }
 
+/** The code comes from the owner, in person. It chooses a new password and signs in with it. */
+function PasswordCode({ model, state }: Props) {
+  const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
+  const { busy, refusal, send } = useSend();
+  const least = state.meta?.minimumPasswordLength ?? 10;
+  const valid = code.trim().length >= 6 && password.length >= least;
+  return (
+    <Frame state={state} title="Forgot your password?" back>
+      <p className="quiet">Ask the owner of your restaurant for a password code. They create it in Relay, under Team, and give it to you in person.</p>
+      <form className="o-form" onSubmit={onSubmit(() => valid && void send(() => model.resetPassword(code.trim(), password)))} noValidate>
+        <Field label="Password code" hint="It works once, for one hour.">
+          {(id, describedBy) => (
+            <input id={id} className="d-mono" autoComplete="one-time-code" autoCapitalize="characters" autoCorrect="off" spellCheck={false} maxLength={40} aria-describedby={describedBy} value={code} onChange={(e) => setCode(e.target.value)} data-testid="reset-code" />
+          )}
+        </Field>
+        <Field label="New password" hint={`At least ${least} characters. You’ll be signed out everywhere else.`}>
+          {(id, describedBy) => <input id={id} type="password" autoComplete="new-password" maxLength={200} aria-describedby={describedBy} value={password} onChange={(e) => setPassword(e.target.value)} data-testid="reset-password" />}
+        </Field>
+        <Refused text={refusal?.message} />
+        <Submit title="Save and sign in" busy={busy} disabled={!valid} testId="reset-submit" />
+      </form>
+    </Frame>
+  );
+}
+
 /** Accepting an invitation sets the person's own password and PIN. The code is handed over by whoever invited them. */
 function Invitation({ model, state }: Props) {
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
   const [pin, setPin] = useState('');
+  const [forgot, setForgot] = useState(false);
   const [accepted, setAccepted] = useState<Redeemed | null>(null);
   const pinField = useRef<HTMLInputElement>(null);
   const { busy, refusal, send } = useSend();
@@ -210,7 +244,7 @@ function Invitation({ model, state }: Props) {
     );
   }
   const redeem = async () => {
-    const answer = await model.redeem(code.trim(), password, pin || null);
+    const answer = await model.redeem(code.trim(), password, pin || null, forgot);
     if (!answer.token) setAccepted(answer);
   };
   return (
@@ -221,9 +255,13 @@ function Invitation({ model, state }: Props) {
             <input id={id} className="d-mono" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} aria-describedby={describedBy} value={code} onChange={(e) => setCode(e.target.value)} data-testid="invite-code" />
           )}
         </Field>
-        <Field label="Choose a password" hint={`At least ${least} characters.`}>
+        <Field label="Password" hint={forgot ? `Choose a new one of at least ${least} characters.` : `Choose one of at least ${least} characters. If you already use Relay, enter the password you have.`}>
           {(id, describedBy) => <input id={id} type="password" autoComplete="new-password" aria-describedby={describedBy} value={password} onChange={(e) => setPassword(e.target.value)} data-testid="invite-password" />}
         </Field>
+        <label className="choice">
+          <input type="checkbox" checked={forgot} onChange={(e) => setForgot(e.target.checked)} data-testid="invite-forgot" />
+          <span>I worked here before and forgot my password</span>
+        </label>
         <Field label="Choose a PIN (4 to 8 digits)" hint="The PIN unlocks shared kitchen devices as you: kitchen and pass staff must choose one." error={pinOk || pin.length < 4 ? null : 'A PIN is 4 to 8 digits.'}>
           {(id, describedBy) => <input ref={pinField} id={id} type="password" inputMode="numeric" autoComplete="off" maxLength={8} aria-describedby={describedBy} value={pin} onChange={(e) => setPin(e.target.value)} data-testid="invite-pin" />}
         </Field>

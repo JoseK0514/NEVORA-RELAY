@@ -5,10 +5,14 @@ import { Field, FormSheet, LinkButton, LoadGate, ReasonField, Row, Screen, Secti
 import { useOpenedFrom, useQuery } from '../router.tsx';
 import { toSetup } from '../setup.ts';
 import type { Part } from '../skeleton.tsx';
-import { Segments } from '../stock/parts.tsx';
+import { Segments, StationSwitches } from '../stock/parts.tsx';
+import { RecipeEditor } from '../stock/RecipeEditor.tsx';
+import type { MenuCatalog, MenuItem, Recipe, RecipeList, Station } from '../stock/types.ts';
+import { inOrder, itemTitle } from '../stock/words.ts';
 import { Choices, EmptyCard, Fact, Note, useZone } from './parts.tsx';
-import type { AuditLog, ExceptionItem, RecoveryStatus } from './shapes.ts';
-import { amount, auditAction, dash, dateTime, decisionWords, humanize, join, joinPages, kitchenWords, parseAmount, reasonValid, resolutionName, unitLabel } from './words.ts';
+import { fixFor, ordersSentText, problemText, resolvable } from './problems.ts';
+import type { AuditLog, DailyReview, ExceptionItem, IntegrationStatus, RecoveryStatus } from './shapes.ts';
+import { amount, auditAction, dash, dateTime, decisionWords, humanize, join, joinPages, kitchenWords, parseAmount, reasonValid, resolutionName, serviceDay, unitLabel } from './words.ts';
 
 // MARK: Exceptions
 
@@ -20,13 +24,13 @@ const AUDIT_SHAPE: Part[] = [{ rows: 8, detail: 1 }];
 
 export function ProblemsScreen() {
   const zone = useZone();
-  const owner = useOwner();
   const runner = useActions();
   const [query, setQuery] = useQuery();
   const status = query.get('show') === 'resolved' ? 'resolved' : 'open';
   const load = useLoad<{ exceptions: ExceptionItem[] }>('/exceptions', { status });
   const back = useOpenedFrom((path) => path === '/today' || path === '/overview', toSetup);
   const [resolving, setResolving] = useState<ExceptionItem | null>(null);
+  const fixes = useFixes(runner);
   return (
     <Screen title="Exceptions" back={back} runner={runner} testId="problems">
       <Segments label="Show" value={status} onChange={(value) => setQuery({ show: value === 'resolved' ? value : '' })} options={[{ value: 'open', label: 'Open' }, { value: 'resolved', label: 'Resolved' }]} testId="exceptions" />
@@ -39,16 +43,9 @@ export function ProblemsScreen() {
               {exceptions.map((item) => (
                 <Section key={item.id} title={humanize(item.type.toLowerCase())} testId="exception">
                   <div className="o-row d-stack">
-                    <p>{item.summary}</p>
+                    <p>{problemText(item)}</p>
                     <p className="o-row-detail">Raised {dateTime(item.createdAt, zone)}</p>
-                    {(item.orderId && item.orderReference && owner.can('orders.view')) || (item.status === 'open' && owner.can('exceptions.manage')) ? (
-                      <div className="d-buttons">
-                        {item.status === 'open' && owner.can('exceptions.manage') ? <ActionButton title="Resolve…" icon="check" small onClick={() => setResolving(item)} testId="resolve-exception" /> : null}
-                        {item.orderId && item.orderReference && owner.can('orders.view') ? (
-                          <LinkButton to={`/orders/${item.orderId}`} named={`#${item.orderReference}`} title={`Open order #${item.orderReference}`} small />
-                        ) : null}
-                      </div>
-                    ) : null}
+                    <ProblemActions item={item} fixes={fixes} resolve={() => setResolving(item)} />
                   </div>
                   {item.status === 'open' ? null : (
                     <>
@@ -64,7 +61,104 @@ export function ProblemsScreen() {
         }
       </LoadGate>
       {resolving ? <ResolveSheet item={resolving} done={() => runner.confirm('Exception resolved')} onClose={() => setResolving(null)} /> : null}
+      {fixes.sheet}
     </Screen>
+  );
+}
+
+/** What fixes the problem first, then the two other ways on: resolve it by hand, or look at the order. */
+function ProblemActions({ item, fixes, resolve }: { item: ExceptionItem; fixes: ReturnType<typeof useFixes>; resolve: () => void }) {
+  const owner = useOwner();
+  const open = item.status === 'open';
+  const fix = open ? fixFor(item, owner.canAny) : null;
+  const resolves = open && resolvable(item) && owner.can('exceptions.manage');
+  const order = item.orderId && item.orderReference && owner.can('orders.view') ? `/orders/${item.orderId}` : null;
+  const sameOrder = fix?.kind === 'open' && fix.to === order;
+  const name = item.orderReference ? `#${item.orderReference}` : undefined;
+  return (
+    <>
+      {fix?.kind === 'ask' ? (
+        <p className="o-row-detail" data-testid="fix-ask">
+          <Icon name="info" size={16} /> {fix.text}
+        </p>
+      ) : null}
+      {(fix && fix.kind !== 'ask') || resolves || order ? (
+        <div className="d-buttons">
+          {fix?.kind === 'open' ? <LinkButton to={fix.to} named={sameOrder ? name : undefined} title={fix.title} kind="action" small testId="fix-problem" /> : null}
+          {fix && fix.kind !== 'ask' && fix.kind !== 'open' ? <ActionButton title={fix.title} small pending={fixes.pending(item)} disabled={fixes.busy} onClick={() => void fixes.start(item, fix.kind)} testId="fix-problem" /> : null}
+          {resolves ? <ActionButton title="Resolve…" icon="check" kind={fix ? 'plain' : 'action'} small onClick={resolve} testId="resolve-exception" /> : null}
+          {order && !sameOrder ? <LinkButton to={order} named={name} title={`Open order ${name}`} small /> : null}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+type FixSheet = { kind: 'route'; item: ExceptionItem; dish: MenuItem; stations: Station[] } | { kind: 'recipe'; dish: MenuItem; recipe: Recipe | null; modifiers: boolean };
+
+/** Starts a fix: reads what its sheet needs, then opens the sheet here, over the problem it is about. */
+function useFixes(runner: ReturnType<typeof useActions>) {
+  const owner = useOwner();
+  const [sheet, setSheet] = useState<FixSheet | null>(null);
+  const close = () => setSheet(null);
+  const keyOf = (item: ExceptionItem) => `fix-${item.id}`;
+  const route = async (item: ExceptionItem) => {
+    const { items, stations } = await owner.get<MenuCatalog>('/menu');
+    const dish = items.find((m) => m.id === item.menuItemId);
+    if (!dish) throw new Error('This item is no longer in the menu. Update the menu from the POS, then try again.');
+    setSheet({ kind: 'route', item, dish, stations });
+  };
+  const begin: Record<'route' | 'menu' | 'recipe', (item: ExceptionItem) => Promise<void>> = {
+    route,
+    /** The menu is read from the POS, and the item that was missing goes straight on to its stations. */
+    menu: async (item) => {
+      const { connection } = await owner.get<IntegrationStatus>('/integration');
+      if (!connection) throw new Error('The POS is not connected. Connect it in Setup first.');
+      await owner.command('pos.importMenu', { connectionId: connection.id });
+      const { exceptions } = await owner.get<{ exceptions: ExceptionItem[] }>('/exceptions', { status: 'open' });
+      const now = exceptions.find((e) => e.id === item.id);
+      if (!now) return;
+      if (now.menuItemId === null) throw new Error(`The menu is up to date, but the POS does not list ${item.itemName ?? 'this item'}. Add it to the menu in the POS, then try again.`);
+      await route(now);
+    },
+    recipe: async (item) => {
+      const [{ items }, { recipes }] = await Promise.all([owner.get<MenuCatalog>('/menu'), owner.get<RecipeList>('/recipes')]);
+      const dish = items.find((m) => m.id === item.menuItemId);
+      if (!dish) throw new Error('This item is no longer in the menu. Update the menu from the POS, then try again.');
+      setSheet({ kind: 'recipe', dish, recipe: recipes.find((r) => r.id === dish.recipeId) ?? null, modifiers: item.type === 'UNMAPPED_MODIFIER' });
+    },
+  };
+  return {
+    busy: runner.pending.size > 0,
+    pending: (item: ExceptionItem) => runner.isPending(keyOf(item)),
+    start: (item: ExceptionItem, kind: 'route' | 'menu' | 'recipe') => runner.run(keyOf(item), () => begin[kind](item)),
+    sheet:
+      sheet?.kind === 'route' ? (
+        <RouteSheet {...sheet} done={(sent) => runner.confirm(ordersSentText(itemTitle(sheet.dish), sent))} onClose={close} />
+      ) : sheet?.kind === 'recipe' ? (
+        <RecipeEditor existing={sheet.recipe} menuItem={sheet.dish} atModifiers={sheet.modifiers} done={() => runner.confirm('Recipe published')} onClose={close} />
+      ) : null,
+  };
+}
+
+/** Where an item is prepared, and with the same tap the orders waiting for it. */
+function RouteSheet({ item, dish, stations, done, onClose }: { item: ExceptionItem; dish: MenuItem; stations: Station[]; done: (sent: number) => void; onClose: () => void }) {
+  const owner = useOwner();
+  const runner = useActions();
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set(dish.stationIds));
+  const stationIds = inOrder(chosen, stations);
+  const submit = async () => {
+    let sent = 0;
+    const ok = await runner.run('route', async () => {
+      sent = Number((await owner.command('exceptions.routeItem', { exceptionId: item.id, stationIds })).result?.ordersSent ?? 0);
+    });
+    if (ok) done(sent);
+    return ok;
+  };
+  return (
+    <FormSheet title={itemTitle(dish)} confirm="Save and send" disabled={stationIds.length === 0} runner={runner} submit={submit} onClose={onClose} testId="route-sheet">
+      <StationSwitches stations={stations} chosen={chosen} onChange={setChosen} hint="Orders waiting for this item go to the kitchen now, and new ones from now on." testId="route-station" />
+    </FormSheet>
   );
 }
 
@@ -169,6 +263,11 @@ export function ExportScreen() {
   const owner = useOwner();
   const runner = useActions();
   const [file, setFile] = useState<string | null>(null);
+  const [day, setDay] = useState<string | null>(null);
+  // Which day it is now is the restaurant's to say: its day does not start at midnight.
+  const review = useLoad<DailyReview>(owner.can('export.run') ? '/daily-review' : null);
+  const today = review.data?.serviceDay ?? null;
+  const chosen = day ?? today;
   if (!owner.can('export.run')) {
     return (
       <Screen title="Export" back={toSetup}>
@@ -180,13 +279,34 @@ export function ExportScreen() {
   }
   const create = (kind: string) =>
     runner.run(kind, async () => {
-      const { name, blob } = await owner.download(`/exports/${kind}`);
+      const { name, blob } = await owner.download(`/exports/${kind}`, { serviceDay: day });
       save(name, blob);
       setFile(name);
     });
   return (
     <Screen title="Export" back={toSetup} runner={runner} testId="export">
-      <Section footer="Creates a CSV file for this location and saves it with your downloads. It covers the current service day. Who exported what, and when, is kept in the audit log.">
+      <div className="o-card d-form d-export-day">
+        <Field label="Service day" hint={review.error ? 'Today’s date couldn’t be read, so only today can be exported.' : chosen === null ? '\u00a0' : chosen === today ? `Today so far · ${serviceDay(chosen)}` : serviceDay(chosen)}>
+          {(id, describedBy) => (
+            <input
+              id={id}
+              type="date"
+              value={chosen ?? ''}
+              max={today ?? undefined}
+              disabled={today === null}
+              aria-describedby={describedBy}
+              onChange={(e) => {
+                const wanted = e.target.value;
+                // Cleared, or a day that has not begun: today, which is what an empty field means.
+                setDay(!wanted || !today || wanted >= today ? null : wanted);
+                setFile(null);
+              }}
+              data-testid="export-day"
+            />
+          )}
+        </Field>
+      </div>
+      <Section footer="Creates a CSV file of that day for this location and saves it with your downloads. Who exported what, and when, is kept in the audit log.">
         {EXPORTS.map(({ kind, title, icon }) => (
           <Row
             key={kind}

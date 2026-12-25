@@ -1,7 +1,7 @@
 // How the owner's screens put the server's facts into words. The same wording as the iPad app
 // (ios/Relay/Core/Support.swift and the manager screens); nothing here decides anything.
 import { clock, disposition, elapsed, humanize as plain, serviceType } from '../../format.ts';
-import type { OrderRun, Today } from './shapes.ts';
+import type { OrderDetail, OrderRun, Today } from './shapes.ts';
 
 // Stock is written and typed the same way on every screen.
 export { display as amount, parseInput as parseAmount, signed, unitLabel } from '../quantity.ts';
@@ -79,7 +79,9 @@ export function completedOrders(tickets: Today['tickets']): Today['tickets'] {
     .reverse();
 }
 
-export const lateOrders = (tickets: Today['tickets']): Today['tickets'] => tickets.filter((ticket) => ticket.late).sort((a, b) => b.seconds - a.seconds);
+/** Those still in the kitchen first, since something can be done about them; then the longest. */
+export const lateOrders = (tickets: Today['tickets']): Today['tickets'] =>
+  tickets.filter((ticket) => ticket.late).sort((a, b) => Number(a.handedOffAt !== null) - Number(b.handedOffAt !== null) || (b.seconds ?? 0) - (a.seconds ?? 0));
 
 /**
  * A list read in pages, newest first, while its first page keeps refreshing: the first page as it is
@@ -128,6 +130,36 @@ export function kitchenTime(run: Pick<OrderRun, 'seconds' | 'late' | 'handedOffA
 
 export const dispositionName = disposition;
 
+/** What can have happened to food that was made and not sent out. The same four everywhere. */
+export const DISPOSITIONS = ['waste', 'comped', 'staff_meal', 'served_anyway'] as const;
+
+const portions = (n: number): string => (n === 1 ? '1 portion' : `${n} portions`);
+
+/** What closing a ticket does to stock, worked out from its portions as they are now. */
+export function closing(run: Pick<OrderRun, 'attempts'>): { untouched: number; started: number; cooked: string; notCooked: string; kept: string } {
+  const current = run.attempts.filter((a) => a.current && a.state !== 'canceled');
+  const untouched = current.filter((a) => a.state === 'queued').length;
+  const started = current.length - untouched;
+  const nobody = `the ${untouched === 1 ? 'portion' : portions(untouched)} nobody started`;
+  return {
+    untouched,
+    started,
+    cooked: untouched > 0 ? `Deducts the ingredients of ${nobody}.` : 'Nothing more is deducted: every portion was started.',
+    notCooked: untouched > 0 ? `Deducts nothing for ${nobody}.` : 'Nothing more is deducted.',
+    kept: started > 0 ? `${portions(started)} ${started === 1 ? 'was' : 'were'} already started. What was already deducted stays deducted either way.` : 'What was already deducted stays deducted either way.',
+  };
+}
+
+/** How a ticket nobody finished on a screen was closed. */
+export const closedHow = (outcome: 'cooked' | 'not_cooked'): string => (outcome === 'cooked' ? 'It was cooked' : 'It was not cooked');
+
+/** The ticket of this order that a manager closed last, with when. */
+export function closedTicket(detail: Pick<OrderDetail, 'runs' | 'timeline'>): { outcome: 'cooked' | 'not_cooked'; by: string | null; at: string | null } | null {
+  const run = detail.runs.at(-1);
+  if (!run?.closedOutcome) return null;
+  return { outcome: run.closedOutcome, by: run.closedBy, at: detail.timeline.findLast((entry) => entry.kind === 'ticket_closed')?.at ?? run.handedOffAt };
+}
+
 /** Why the kitchen cannot start an item. The server sends a short name for the reason. */
 export const blockedReason = (reason: string): string => (reason === 'unrouted' ? 'No station is set for this item' : humanize(reason));
 
@@ -140,13 +172,18 @@ const AUDIT: Record<string, string> = {
   'access.invitation.redeemed': 'Invitation accepted',
   'access.invitation.revoked': 'Invitation canceled',
   'access.member.revoked': 'Access removed',
+  'access.password_reset.created': 'Password code created',
+  'access.password_reset.used': 'Password changed with a code',
   'access.pin.set': 'PIN changed',
   'business.created': 'Restaurant created',
   'config.location.updated': 'Location settings changed',
+  'config.menu_category.routed': 'Menu category sent to stations',
   'config.menu_item.mapped': 'Menu item routing changed',
   'config.recipe.published': 'Recipe published',
   'config.station.created': 'Station added',
   'config.station.updated': 'Station changed',
+  'config.station.work_moved': 'Station’s work moved to another station',
+  'exception.item_routed': 'Station chosen for an item',
   'exception.resolved': 'Exception resolved',
   'export.created': 'Export created',
   'inventory.conversion.set': 'Pack size saved',
@@ -162,11 +199,14 @@ const AUDIT: Record<string, string> = {
   'inventory.spoilage.recorded': 'Spoilage recorded',
   'kitchen.change.resolved': 'Changed item decided',
   'kitchen.handoff.committed': 'Order handed off',
+  'kitchen.handoff.undone': 'Hand off undone',
   'kitchen.remake.requested': 'Remake ordered',
   'kitchen.replacement_run.opened': 'Replacement sent to the kitchen',
   'kitchen.task.ready': 'Portion marked ready',
   'kitchen.task.recalled': 'Portion marked not ready',
   'kitchen.task.started': 'Portion started',
+  'kitchen.ticket.closed': 'Ticket closed by a manager',
+  'location.created': 'Location added',
   'order.revision.applied': 'Order updated from the POS',
   'orders.reprocessed': 'Order tried again',
   'pos.connected': 'POS connected',
@@ -184,6 +224,7 @@ export const auditAction = (action: string): string => AUDIT[action] ?? humanize
 const PERMISSIONS: Record<string, string> = {
   'business.manage': 'Manage the business',
   'team.manage': 'Invite people and change access',
+  'team.kitchen': 'Set PINs for kitchen and pass staff, and remove them',
   'devices.manage': 'Pair and remove devices',
   'pos.manage': 'Connect and manage the POS',
   'config.manage': 'Change stations, routing and settings',

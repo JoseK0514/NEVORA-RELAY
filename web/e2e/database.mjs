@@ -1,0 +1,30 @@
+// What a browser run cannot do from a screen in a few minutes: make a ticket hours old, or put a new
+// dish on the Simulated POS's menu. Only ever the run's own disposable database.
+import { spawnSync } from 'node:child_process';
+import { join } from 'node:path';
+import { loadSecrets, PG_PORT, ROOT } from '../../scripts/lib/pg.mjs';
+
+export function inDatabase(name) {
+  if (!/^relay_test_/.test(name)) throw new Error(`Not a test database: ${name}`);
+  const database = process.env.RELAY_WEB_BUILD === 'release' ? `${name}_release` : name;
+  const say = (sql) => {
+    const { status, stdout, stderr } = spawnSync(process.execPath, [join(ROOT, 'scripts', 'lib', 'pg-admin.mjs'), database, sql], {
+      env: { ...process.env, RELAY_PG_PORT: String(PG_PORT), PGPASSWORD: loadSecrets().RELAY_PG_ADMIN_PASSWORD },
+      encoding: 'utf8',
+    });
+    if (status !== 0) throw new Error(`The test database refused: ${stderr.trim()}`);
+    return stdout.trim();
+  };
+  return {
+    /** The ticket has been in the kitchen for this long. */
+    openedAgo(orderId, minutes) {
+      if (!/^[0-9a-f-]{36}$/.test(orderId)) throw new Error(`Not an order: ${orderId}`);
+      say(`UPDATE fulfillment_runs SET opened_at = now() - make_interval(mins => ${Number(minutes)}) WHERE order_id = '${orderId}'`);
+    },
+    /** A dish added in the POS, which RELAY has not read yet. */
+    newInPos(id, title) {
+      if (![id, title].every((t) => /^[\w ]+$/.test(t))) throw new Error('Plain words only');
+      say(`INSERT INTO simpos.catalog_items (merchant_id, id, variation_id, title, sold_by) SELECT id, '${id}', '', '${title}', 'UNIT' FROM simpos.merchants`);
+    },
+  };
+}

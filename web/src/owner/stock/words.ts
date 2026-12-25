@@ -128,6 +128,15 @@ export function missingPresets(stations: Station[]): string[] {
   return PRESETS.filter((name) => !have.has(name.toLowerCase()));
 }
 
+/** What saving a dish or a category also did: orders that were waiting for it went on. */
+export const withOrders = (said: string, updated: unknown): string => (typeof updated === 'number' && updated > 0 ? `${said}. ${updated === 1 ? '1 open order' : `${updated} open orders`} updated.` : said);
+
+/** What moving a station's work did. Nothing open is worth saying too: the switch may still have changed. */
+export function movedText(from: string, to: string, portions: number, future: boolean): string {
+  const now = portions === 0 ? `${from} had nothing open.` : `${portions === 1 ? '1 portion' : `${portions} portions`} moved from ${from} to ${to}.`;
+  return future ? `${now} New orders go to ${to} from now on.` : now;
+}
+
 export function itemTitle(item: Pick<MenuItem, 'name' | 'variationName'>): string {
   return item.variationName ? `${item.name} (${item.variationName})` : item.name;
 }

@@ -5,7 +5,8 @@ import { defaultTargetMinutes } from '../../kitchen.ts';
 import { TESTING_TOOLS } from '../../tools.ts';
 import { ActionButton, Icon } from '../../ui/parts.tsx';
 import { DemoSection, OpenDemoSection } from '../demo.tsx';
-import { ConfirmSheet, Field, Row, Screen, Section, useActions, useOwner } from '../kit.tsx';
+import { useMessages } from '../../ui/messages.tsx';
+import { ConfirmSheet, Field, FormSheet, Row, Screen, Section, useActions, useOwner } from '../kit.tsx';
 import { placesOf } from '../model.ts';
 import { navigate } from '../router.tsx';
 import { toSetup, useBackToSetup } from '../setup.ts';
@@ -18,6 +19,7 @@ export function SetupScreen() {
   const { place, session, meta } = owner.state;
   const runner = useActions();
   const [leaving, setLeaving] = useState(false);
+  const [adding, setAdding] = useState(false);
   if (!place || !session) return null;
   // The demo arrives ready and has no POS to connect.
   const real = !place.demo;
@@ -35,6 +37,8 @@ export function SetupScreen() {
         </div>
         {several ? <Row to="/setup/location" icon="swap" title="Switch location" testId="more-switch" /> : null}
         {lead && real ? <Row to="/setup/checklist" icon="checklist" title="Setup checklist" testId="more-setup" /> : null}
+        {/* The demo has one location, and only an owner may add to a real restaurant. */}
+        {real && place.role === 'owner' ? <Row icon="plus" title="Add location" onClick={() => setAdding(true)} testId="add-location" /> : null}
       </Section>
       <DemoSection runner={runner} full />
       {/* A section is shown only when this person can open something in it. */}
@@ -47,10 +51,15 @@ export function SetupScreen() {
           {owner.can('inventory.view') ? null : <Row to="/setup/recipes" icon="book" title="Recipes" testId="more-recipes" />}
         </Section>
       ) : null}
-      <Section title="Team and devices">
-        {owner.can('team.manage') ? <Row to="/setup/team" icon="people" title="Team" testId="more-team" /> : null}
-        {owner.can('devices.manage') ? <Row to="/setup/devices" icon="tablet" title="Devices" testId="more-devices" /> : null}
+      {owner.canAny(['team.manage', 'team.kitchen', 'devices.manage']) ? (
+        <Section title="Team and devices">
+          {owner.canAny(['team.manage', 'team.kitchen']) ? <Row to="/setup/team" icon="people" title="Team" testId="more-team" /> : null}
+          {owner.can('devices.manage') ? <Row to="/setup/devices" icon="tablet" title="Devices" testId="more-devices" /> : null}
+        </Section>
+      ) : null}
+      <Section title="My account">
         <Row to="/setup/pin" icon="pin" title="My PIN" testId="more-pin" />
+        <Row to="/setup/password" icon="lock" title="Change password" testId="more-password" />
       </Section>
       {lead || (real && owner.canAny(maySeePos)) ? (
         <Section title={real ? 'POS and restaurant' : 'Restaurant'}>
@@ -76,6 +85,7 @@ export function SetupScreen() {
       <Section>
         <Row icon="signOut" tone="critical" title={<span className="tone-critical">Sign out</span>} onClick={() => setLeaving(true)} testId="sign-out" />
       </Section>
+      {adding ? <AddLocationSheet onClose={() => setAdding(false)} /> : null}
       {leaving ? (
         <ConfirmSheet
           title="Sign out of Relay on this device?"
@@ -88,6 +98,36 @@ export function SetupScreen() {
         />
       ) : null}
     </Screen>
+  );
+}
+
+/** Another location of this restaurant. It opens at once, empty, and the first one stays as it is. */
+function AddLocationSheet({ onClose }: { onClose: () => void }) {
+  const owner = useOwner();
+  const runner = useActions();
+  const messages = useMessages();
+  const { place } = owner.state;
+  const [name, setName] = useState('');
+  const [timezone, setTimezone] = useState(place?.location.timezone ?? 'UTC');
+  const [cutoff, setCutoff] = useState((place?.location.serviceDayCutoff ?? '04:00').slice(0, 5));
+  const wanted = name.trim();
+  const submit = async () => {
+    const ok = await runner.run('add-location', () => owner.createLocation({ locationName: wanted, timezone, serviceDayCutoff: cutoff }));
+    if (ok) {
+      messages?.show(`${wanted} is open and ready to set up`, true);
+      navigate('/today');
+    }
+    return ok;
+  };
+  return (
+    <FormSheet title="Add location" confirm="Add and open" disabled={wanted === '' || !/^\d{2}:\d{2}$/.test(cutoff)} runner={runner} submit={submit} onClose={onClose} testId="location-sheet">
+      <p className="quiet">A new location of {place?.businessName}. It starts empty, with its own menu, stock, stations, team and devices.</p>
+      <Field label="Name">{(id) => <input id={id} autoComplete="off" maxLength={120} placeholder="e.g. Riverside" value={name} onChange={(e) => setName(e.target.value)} data-testid="new-location-name" />}</Field>
+      <ZoneField value={timezone} onChange={setTimezone} />
+      <Field label="Service day starts at" hint="Orders placed after midnight but before this time count toward the previous day. You can change this later.">
+        {(id, describedBy) => <input id={id} type="time" aria-describedby={describedBy} value={cutoff} onChange={(e) => setCutoff(e.target.value.slice(0, 5))} data-testid="new-location-cutoff" />}
+      </Field>
+    </FormSheet>
   );
 }
 
@@ -123,7 +163,7 @@ export function LocationScreen() {
                       </span>
                     ) : null
                   }
-                  testId={`location-${p.businessName}`}
+                  testId={`location-${here.length > 1 ? p.location.name : p.businessName}`}
                 />
               );
             })}
@@ -196,6 +236,69 @@ export function PinScreen() {
         </div>
       </form>
     </Screen>
+  );
+}
+
+/** Changes the password this person signs in with. Their other sign-ins end; this one stays. */
+export function PasswordScreen() {
+  const owner = useOwner();
+  const runner = useActions();
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const [again, setAgain] = useState('');
+  const [saved, setSaved] = useState(false);
+  const least = owner.state.meta?.minimumPasswordLength ?? 10;
+  const differs = again !== '' && next.length >= least && next !== again;
+  const ready = current !== '' && next.length >= least && next === again;
+  const save = async () => {
+    if (!ready) return;
+    if (await runner.run('password', () => owner.changePassword(current, next))) {
+      setCurrent('');
+      setNext('');
+      setAgain('');
+      setSaved(true);
+    }
+  };
+  const typed = (set: (text: string) => void) => (text: string) => {
+    set(text);
+    setSaved(false);
+  };
+  return (
+    <Screen title="Change password" back={toSetup} runner={runner} testId="password">
+      <form
+        className="o-card d-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        <Secret label="Current password" complete="current-password" value={current} onChange={typed(setCurrent)} testId="password-current" />
+        <Secret label="New password" complete="new-password" hint={`At least ${least} characters. You’ll be signed out everywhere else you used the old one.`} value={next} onChange={typed(setNext)} testId="password-new" />
+        {/* Typed twice, as the PIN is: an owner who mistypes it has nobody to ask for a code. */}
+        <Secret label="New password again" complete="new-password" error={differs ? 'The two passwords don’t match.' : null} value={again} onChange={typed(setAgain)} testId="password-again" />
+        <div className="d-save">
+          <button type="submit" className="button button-action" disabled={!ready || runner.isPending('password')} aria-busy={runner.isPending('password') || undefined} data-testid="password-save">
+            {runner.isPending('password') ? <span className="spinner" aria-hidden="true" /> : null}
+            <span>Change password</span>
+          </button>
+          <p role="status">
+            {saved ? (
+              <span className="o-good" data-testid="password-saved">
+                <Icon name="done" /> Password changed. Use the new one from now on.
+              </span>
+            ) : null}
+          </p>
+        </div>
+      </form>
+    </Screen>
+  );
+}
+
+function Secret({ label, complete, hint, error = null, value, onChange, testId }: { label: string; complete: 'current-password' | 'new-password'; hint?: string; error?: string | null; value: string; onChange: (text: string) => void; testId: string }) {
+  return (
+    <Field label={label} hint={hint} error={error}>
+      {(id, describedBy) => <input id={id} type="password" autoComplete={complete} maxLength={200} aria-describedby={describedBy} aria-invalid={error ? true : undefined} value={value} onChange={(e) => onChange(e.target.value)} data-testid={testId} />}
+    </Field>
   );
 }
 

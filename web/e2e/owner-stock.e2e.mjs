@@ -24,6 +24,8 @@ function serverFor(token, locationId) {
   const at = `${API}/locations/${locationId}`;
   const get = (path) => http('GET', `${at}${path}`, { token });
   return {
+    at,
+    token,
     get,
     command: async (type, payload) => (await http('POST', `${at}/commands`, { token, body: { commandId: randomUUID(), type, payload } })).result,
     ticket: (ticket, items) => http('POST', `${at}/dev/simpos/orders`, { token, body: { ticket, table: '4', items } }),
@@ -486,14 +488,53 @@ async function stockPart(browser) {
   same([(await server.routing())['House salad'], salad.recipeName, salad.quantityKind], [['Assembly'], 'House salad', 'count'], 'House salad: new station, same recipe, still by the portion');
   await look(page, 'menu', { dark: true });
 
-  say('== Refusals and a server that does not answer');
+  say('== A station breaks down: its open work goes to another one, its dishes stay');
+  const heldBefore = await server.ingredient('Ground beef');
+  await server.command('config.mapMenuItem', { menuItemId: (await server.get('/menu')).items.find((i) => i.name === 'Soda').id, recipeId: null, stationIds: [(await server.get('/menu')).stations.find((st) => st.label === 'Fry').id], quantityKind: 'count' });
+  const { order: broken } = await server.ticket('7801', [{ catalogId: 'itm_burger', qty: '2', hold: 'NONE' }]);
+  const tasks = async () => {
+    const { orders } = await server.get('/board');
+    return (orders.find((o) => o.displayReference === '7801')?.portions ?? []).flatMap((portion) => portion.tasks.filter((t) => t.state !== 'canceled').map((t) => t.stationLabel)).sort();
+  };
+  await eventually(async () => (await tasks()).filter((l) => l === 'Grill').length, 2, 'portions of the ticket waiting at Grill');
+  const openAt = async (label) => (await server.get('/board')).orders.flatMap((o) => o.portions.flatMap((p) => p.tasks)).filter((t) => t.stationLabel === label && ['queued', 'preparing'].includes(t.state)).length;
+  const atGrill = await openAt('Grill');
+  const others = (await tasks()).filter((l) => l !== 'Grill');
+  const beefHeld = Number((await server.ingredient('Ground beef')).reserved);
+  const routes = await server.routing();
   await go(page, '/setup/stations');
+  await id(page, 'station-move-Grill').click();
+  await id(page, 'move-station-sheet').waitFor();
+  check(await id(page, 'sheet-confirm').isDisabled(), 'nothing is moved before a station is chosen');
+  await id(page, 'move-to').selectOption({ label: 'Fry' });
+  check(!(await id(page, 'move-future').isChecked()), 'new orders stay where they are unless it is asked');
+  await look(page, 'move-station', { dark: true });
+  await save(page, 'move-station-sheet');
+  await toast(page, `${atGrill} portions moved from Grill to Fry.`);
+  same(await openAt('Grill'), 0, 'portions still open at Grill, of any ticket');
+  same(await tasks(), [...others, 'Fry', 'Fry'].sort(), 'where the ticket is prepared now');
+  same(await server.routing(), routes, 'where new orders go: as before');
+  same([Number((await server.ingredient('Ground beef')).reserved), Number((await server.ingredient('Ground beef')).onHand)], [beefHeld, Number(heldBefore.onHand)], 'beef held and on hand: moving changes no stock');
+
+  say('== Refusals and a server that does not answer');
   await id(page, 'station-remove-Grill').click();
   await look(page, 'remove-station');
   await id(page, 'confirm-yes').click();
   await id(page, 'form-refusal').waitFor();
   check((await server.get('/menu')).stations.some((s) => s.label === 'Grill'), `a station in use is not removed: “${await text(page, 'form-refusal')}”`);
   await look(page, 'remove-station-refused');
+  await id(page, 'remove-move').click();
+  await id(page, 'move-station-sheet').waitFor();
+  await id(page, 'move-to').selectOption({ label: 'Fry' });
+  await look(page, 'move-and-remove');
+  await save(page, 'move-station-sheet');
+  await toast(page, 'Grill is removed');
+  same((await server.get('/menu')).stations.some((st) => st.label === 'Grill'), false, 'Grill among the stations');
+  // Which stations, not in which order: a set has none.
+  const sorted = (routing) => Object.fromEntries(Object.entries(routing).map(([dish, at]) => [dish, [...at].sort()]));
+  same(sorted(await server.routing()), Object.fromEntries(Object.entries(routes).map(([dish, at]) => [dish, [...new Set(at.map((l) => (l === 'Grill' ? 'Fry' : l)))].sort()])), 'every dish that went to Grill now goes to Fry');
+  await http('POST', `${server.at}/dev/simpos/orders/${broken.id}/actions`, { token: server.token, body: { action: 'cancel' } });
+  await eventually(async () => Number((await server.ingredient('Ground beef')).reserved), 0, 'beef held once the ticket is canceled');
   await page.route('**/inventory', (route) => (route.request().resourceType() === 'document' ? route.continue() : route.abort()));
   await go(page, '/inventory');
   await id(page, 'load-error').waitFor({ timeout: 30_000 });
