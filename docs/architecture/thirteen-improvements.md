@@ -56,7 +56,7 @@ leaves the others (`stillAtAnotherLocation`).
   many. `ITEM_NOT_IN_MENU` means: refresh the menu first (`menuItemId` is null in the list).
 - `config.mapMenuItem` and `config.routeCategory` do the same for waiting orders (`ordersUpdated`).
 - Only what was waiting changes. Tickets in the kitchen stay at their stations and keep their number
-  of portions, and an item someone settled another way stays settled. New orders follow the new setup.
+  of portions, by the portion or by weight as they were first sent, and an item someone settled another way stays settled. New orders follow the new setup.
   `orders.reprocess`, asked for by a person, uses the menu's stations as they are now.
 - A dish without a recipe is one problem (`MISSING_RECIPE`), and one with an undecided modifier is
   one (`UNMAPPED_MODIFIER`). It clears itself when the recipe covers it. Portions nobody started take
@@ -86,7 +86,8 @@ only that permission lists only those people, without emails (`canManageAll` fal
   Refused when the account also belongs to another restaurant.
 - `POST /auth/invitations/redeem` takes `newPassword: true` from someone who worked here before and
   no longer has access anywhere, and from kitchen and pass staff invited to a second location, who
-  only ever type a PIN.
+  only ever type a PIN, when whoever invited them manages the team everywhere they work. Otherwise
+  a manager of one location could take over a cook's PIN at another.
 - Limit: an owner who forgets their own password has no way back without email, which is not approved.
 
 ## 9. Moving a station's work

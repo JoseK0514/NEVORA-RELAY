@@ -34,24 +34,6 @@ function targetOf(l: { quantity: string; releasedQuantity: string; canceled: boo
   return r < q ? r : q;
 }
 
-/**
- * How a line already in the kitchen was cut into portions. Switching the dish between "by the
- * portion" and "by weight" is for new orders: two portions must not become two times the weight.
- */
-function priorKind(prior: Record<string, any> | undefined): 'count' | 'weighed' | null {
-  if (!prior || prior.blocked_reason !== null || fromDb(prior.released_qty) === 0n) return null;
-  const counted = prepSignature({
-    externalItemId: prior.external_item_id,
-    externalVariationId: prior.external_variation_id,
-    modifiers: prior.modifiers,
-    note: prior.note,
-    weighedQty: null,
-  });
-  if (prior.prep_signature === counted) return 'count';
-  // Part of a portion of a counted item has its quantity in the signature too.
-  return fromDb(prior.released_qty) % 1_000_000n === 0n ? 'weighed' : null;
-}
-
 function modifierText(mods: Array<{ name: string; quantity: string }>): string {
   if (mods.length === 0) return 'no modifiers';
   return mods.map((m) => (fromDb(m.quantity) === 1_000_000n ? m.name : `${m.name} ×${Number(m.quantity)}`)).join(', ');
@@ -197,7 +179,10 @@ export async function applyOrderRevision(
     ]);
     const note = 'note' in l ? (l.note ?? null) : (prior?.note ?? null);
     const target = targetOf(l, orderCanceled);
-    const quantityKind = priorKind(prior) ?? item?.quantity_kind ?? 'count';
+    // Switching the dish between "by the portion" and "by weight" is for new orders.
+    const sameItem = prior && prior.external_item_id === l.externalItemId && prior.external_variation_id === (l.externalVariationId ?? '');
+    const cutAs: string | null = sameItem ? prior.quantity_kind : null;
+    const quantityKind = cutAs ?? item?.quantity_kind ?? 'count';
     // Count items in whole units become unit portions; their signature ignores quantity.
     const unitPortions = quantityKind === 'count' && target % 1_000_000n === 0n;
     const signature = prepSignature({
@@ -209,9 +194,10 @@ export async function applyOrderRevision(
     });
     const row = await tx.one(
       `INSERT INTO order_lines (business_id, location_id, order_id, external_line_id, external_item_id, external_variation_id, menu_item_id, name,
-         ordered_qty, released_qty, hold_state, scheduled_for, canceled, modifiers, note, prep_signature, source_revision_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
-       ON CONFLICT (order_id, external_line_id) DO UPDATE SET menu_item_id = EXCLUDED.menu_item_id, name = EXCLUDED.name, ordered_qty = EXCLUDED.ordered_qty,
+         ordered_qty, released_qty, hold_state, scheduled_for, canceled, modifiers, note, prep_signature, source_revision_id, quantity_kind)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
+       ON CONFLICT (order_id, external_line_id) DO UPDATE SET external_item_id = EXCLUDED.external_item_id, external_variation_id = EXCLUDED.external_variation_id,
+         quantity_kind = EXCLUDED.quantity_kind, menu_item_id = EXCLUDED.menu_item_id, name = EXCLUDED.name, ordered_qty = EXCLUDED.ordered_qty,
          released_qty = EXCLUDED.released_qty, hold_state = EXCLUDED.hold_state, scheduled_for = EXCLUDED.scheduled_for, canceled = EXCLUDED.canceled,
          modifiers = EXCLUDED.modifiers, note = EXCLUDED.note, prep_signature = EXCLUDED.prep_signature, source_revision_id = EXCLUDED.source_revision_id, updated_at = now()
        RETURNING *`,
@@ -233,6 +219,7 @@ export async function applyOrderRevision(
         note,
         signature,
         revisionId,
+        cutAs,
       ],
     );
     const blocked = !item || (item.station_ids as string[]).length === 0;
@@ -275,6 +262,8 @@ export async function applyOrderRevision(
     return openRunId;
   };
 
+  // Only a person's request to try the order again moves a waiting ticket to the menu's stations.
+  const stations = source === 'reprocess' && !opts.waitingItems ? 'menu' : 'keep';
   let lateChange = false;
   for (const w of work) {
     const { line } = w;
@@ -311,10 +300,13 @@ export async function applyOrderRevision(
     }
 
     const unroutedKey = `unrouted:${line.id}`;
+    // More of a weighed portion makes that portion larger, and a part of a portion can grow to a
+    // whole one. Only what is left after that needs another ticket.
+    const needsTicket = line.quantityKind === 'count' ? target > BigInt(portions.length) * 1_000_000n : target > 0n && portions.length === 0;
     if (!line.blocked || w.target === 0n) {
       await tx.query('UPDATE order_lines SET blocked_reason = NULL WHERE id = $1 AND blocked_reason IS NOT NULL', [line.id]);
       await resolveExceptionByKey(ctx, unroutedKey, 'fixed', line.blocked ? 'Removed from the order.' : 'Item is now routed.');
-    } else if (target > portions.reduce((sum, p) => sum + fromDb(p.qty), 0n)) {
+    } else if (needsTicket) {
       // Someone may have settled this item without the kitchen; only more of it, or a request to
       // try the order again, brings it back.
       const settled = await tx.maybeOne(
@@ -339,7 +331,7 @@ export async function applyOrderRevision(
     if (source === 'reprocess' && !line.blocked) {
       // A replacement that has not started takes the recipe and stations as they are now.
       for (const p of allPortions.filter((x) => !x.demand && x.state === 'queued' && x.coverage !== 'complete')) {
-        await refreezeQueuedAttempt(ctx, p, line, fromDb(p.qty), snap.revision, 'menu');
+        await refreezeQueuedAttempt(ctx, p, line, fromDb(p.qty), snap.revision, stations);
       }
     }
     const openChanges = openRunId
@@ -357,7 +349,7 @@ export async function applyOrderRevision(
     }
 
     // 1. Preparation content (item, modifiers, note; quantity too for weighed lines).
-    for (const p of portions) {
+    for (const p of [...portions]) {
       const accepted = p.accepted_signature ?? p.prep_signature;
       const modChange = openChanges.find((c) => c.attempt_id === p.id && c.kind === 'modifier_changed');
       const reprocessStale = source === 'reprocess' && p.state === 'queued' && p.coverage !== 'complete';
@@ -368,8 +360,20 @@ export async function applyOrderRevision(
       }
       if (p.state === 'queued') {
         // Before preparation: replace the frozen snapshot and reservations atomically.
-        const qty = line.quantityKind === 'count' && fromDb(p.qty) === 1_000_000n ? 1_000_000n : target;
-        await refreezeQueuedAttempt(ctx, p, line, qty, snap.revision, source === 'reprocess' ? 'menu' : 'keep');
+        // A whole portion stays whole. Any other takes what the line's other portions leave, so
+        // together they are never more than was ordered; by the portion, at most one whole.
+        const counted = line.quantityKind === 'count';
+        const whole = (counted && fromDb(p.qty) === 1_000_000n) || p.qty_exempt;
+        const others = portions.filter((x) => x !== p && !x.qty_exempt).reduce((sum, x) => sum + fromDb(x.qty), 0n);
+        const rest = target - others;
+        const qty = whole ? fromDb(p.qty) : counted ? min(rest, 1_000_000n) : rest;
+        if (qty <= 0n) {
+          await cancelAttempt(ctx, p, { reason: 'Quantity reduced in the POS before cooking started.' });
+          portions.splice(portions.indexOf(p), 1);
+          continue;
+        }
+        await refreezeQueuedAttempt(ctx, p, line, qty, snap.revision, stations);
+        p.qty = formatQty(qty);
       } else if (accepted !== line.prep_signature) {
         // After preparation began: keep the consumption, require an authorized decision.
         if (modChange) await supersedeChanges(ctx, [modChange.id]);
@@ -391,6 +395,8 @@ export async function applyOrderRevision(
       }
     }
 
+    if (portions.length > 0) await tx.query('UPDATE order_lines SET quantity_kind = $2 WHERE id = $1 AND quantity_kind IS DISTINCT FROM $2', [line.id, line.quantityKind]);
+
     // 2. Quantity.
     const counted = portions.filter((p) => !p.qty_exempt);
     const activeQty = counted.reduce((s, p) => s + fromDb(p.qty), 0n);
@@ -404,6 +410,7 @@ export async function applyOrderRevision(
       );
       if (!line.blocked) {
         const runId = await ensureRun();
+        await tx.query('UPDATE order_lines SET quantity_kind = $2 WHERE id = $1', [line.id, line.quantityKind]);
         for (const q of portionsFor(target - activeQty, line.quantityKind)) await createPortion(ctx, { orderId, runId, line, qty: q, revisionNo: snap.revision });
       }
     } else if (target < activeQty && (isUnit || target === 0n)) {
@@ -411,6 +418,13 @@ export async function applyOrderRevision(
       // Reductions remove unstarted demand first and release only that reservation.
       for (const p of counted.filter((x) => x.state === 'queued').reverse()) {
         if (need <= 0n) break;
+        const left = fromDb(p.qty) - need;
+        if (left > 0n) {
+          await refreezeQueuedAttempt(ctx, p, line, left, snap.revision, stations);
+          p.qty = formatQty(left);
+          need = 0n;
+          break;
+        }
         await cancelAttempt(ctx, p, { reason: target === 0n ? 'Removed in the POS before cooking started.' : 'Quantity reduced in the POS before cooking started.' });
         need -= fromDb(p.qty);
       }
