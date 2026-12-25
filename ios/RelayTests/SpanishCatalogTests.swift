@@ -13,7 +13,7 @@ final class SpanishCatalogTests: XCTestCase {
         let bundle = try spanish()
         let expected = [
             "Start": "Empezar", "Ready": "Listo", "Hand off": "Entregar", "Report a mistake": "Avisar de un error",
-            "Dropped": "Se cayó", "Made wrong": "Mal hecho", "To make": "Por hacer", "Missing": "Falta",
+            "Dropped": "Se cayó", "Made wrong": "Mal hecho", "To make": "Por hacer", "Being made": "En preparación",
         ]
         for (english, translated) in expected {
             XCTAssertEqual(bundle.localizedString(forKey: english, value: nil, table: nil), translated)

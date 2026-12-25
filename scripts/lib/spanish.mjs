@@ -92,10 +92,13 @@ export const SPANISH = {
   'Needs a decision': 'Hay que decidir',
   'Blocked': 'Bloqueada',
   'Missing': 'Falta',
+  'Being made': 'En preparación',
   'Ready to hand off': 'Lista para entregar',
   'Handed off': 'Entregada',
   'Nothing to prepare': 'Nada que preparar',
   '%@ at %@': '%1$@ en %2$@',
+  '%lld at %@': '%1$lld en %2$@',
+  'waiting for %@': 'falta %@',
   'Later items': 'Siguiente tanda',
   'Replacement %lld': 'Reposición %lld',
   'Replacement': 'Reposición',
@@ -296,8 +299,44 @@ export const SPANISH = {
   'Use a kitchen device': 'Usa un dispositivo de la cocina',
   'Your account works on a device the restaurant has paired. Open Relay on that device and enter your PIN.':
     'Tu cuenta funciona en un dispositivo que el restaurante haya vinculado. Abre Relay en ese dispositivo y escribe tu PIN.',
+
+  // A kitchen screen that was left alone, and the keys for a PIN
+  'The next step asks for a PIN': 'El próximo paso pide un PIN',
+  'Enter your PIN': 'Escribe tu PIN',
+  'Enter your PIN to continue.': 'Escribe tu PIN para seguir.',
+  'This screen was left alone. What you tapped is sent after your PIN.': 'Nadie usó esta pantalla por un rato. Lo que tocaste se envía después de tu PIN.',
+  'This ticket has changed': 'Esta orden cambió',
+  'Ticket %@ is no longer as it was when you tapped it, so that was not sent. Check the ticket and tap again.':
+    'La orden %@ ya no está como cuando la tocaste, así que eso no se envió. Revisa la orden y toca otra vez.',
+  'Too many wrong tries. Try again in %@.': 'Demasiados intentos fallidos. Intenta otra vez en %@.',
+  'You can try again now.': 'Ya puedes intentar otra vez.',
+  'Clear': 'Borrar todo',
+  'Delete the last digit': 'Borrar el último dígito',
+  'Digit %@': 'Dígito %@',
+  'Empty': 'Vacío',
+  '1 digit entered': '1 dígito escrito',
+  '%lld digits entered': '%lld dígitos escritos',
+
+  // New tickets
+  'New': 'Nueva',
+  'Sound for new tickets': 'Sonido de órdenes nuevas',
+  'On': 'Activado',
+  'Off': 'Desactivado',
+
+  // Taking back Ready and Hand off
+  'Undo Ready for %@': 'Deshacer listo de %@',
+  'Ready undone on ticket %@': 'Listo deshecho en la orden %@',
+  'Undo Hand off for ticket %@': 'Deshacer la entrega de la orden %@',
+  'Hand off undone on ticket %@': 'Entrega deshecha en la orden %@',
+  'Hand off can only be undone for 30 seconds. If something is missing, open a replacement.': 'La entrega solo se puede deshacer durante 30 segundos. Si falta algo, usa Reponer.',
+  'Only the person who tapped Hand off can undo it.': 'Solo la persona que tocó Entregar puede deshacerlo.',
+  'This order is not handed off, so there is nothing to undo.': 'Esta orden no está entregada, así que no hay nada que deshacer.',
+  'The order changed after it was handed off, so this can’t be undone. Check the change on the ticket.':
+    'La orden cambió después de entregarla, así que ya no se puede deshacer. Revisa el cambio en la orden.',
+  'Not all of it was sent': 'No se envió todo',
+  'Ticket %@: %lld of %lld went through.': 'Orden %1$@: se hicieron %2$lld de %3$lld.',
 };
 
 /// Swift sources whose every string must have a translation above. The rest of the app (owner and
 /// manager screens) stays in English for now and is not checked.
-export const REQUIRED_SOURCES = ['KitchenViews.swift', 'KitchenWork.swift', 'Components.swift', 'AccessViews.swift', 'APIClient.swift', 'LiveStore.swift', 'AppModel.swift', 'RelayApp.swift'];
+export const REQUIRED_SOURCES = ['KitchenViews.swift', 'NewTicketSound.swift', 'PinPad.swift', 'Pin.swift', 'KitchenWork.swift', 'Components.swift', 'AccessViews.swift', 'APIClient.swift', 'LiveStore.swift', 'AppModel.swift', 'RelayApp.swift'];
