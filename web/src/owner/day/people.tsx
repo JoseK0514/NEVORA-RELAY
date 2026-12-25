@@ -7,6 +7,7 @@ import type { ActionRunner } from '../../model.ts';
 import { ActionButton, Banner, Icon } from '../../ui/parts.tsx';
 import { ConfirmSheet, Field, FormSheet, ReasonField, ReasonSheet, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
 import { useBackToSetup } from '../setup.ts';
+import type { Part } from '../skeleton.tsx';
 import { Checks, Choices, Fact, Note, type OneTimeCode, OneTimeCodeSheet, useZone } from './parts.tsx';
 import { Stepper } from './setup.tsx';
 import type { Device, DeviceList, Invitation, Member, StationRef, Team } from './shapes.ts';
@@ -48,6 +49,12 @@ const listStations = (ids: readonly string[] | null, stations: readonly StationR
 
 type TeamSheet = { kind: 'invite' } | { kind: 'member'; member: Member } | { kind: 'cancel'; invitation: Invitation } | { kind: 'code'; code: OneTimeCode };
 
+const PEOPLE_SHAPE: Part[] = [
+  { title: true, rows: 4, icon: true, detail: 1, end: true },
+  { title: true, rows: 1, foot: true },
+];
+const DEVICES_SHAPE: Part[] = [{ title: true, rows: 2, icon: true, detail: 2, foot: true }];
+
 export function TeamScreen() {
   const owner = useOwner();
   const zone = useZone();
@@ -64,8 +71,9 @@ export function TeamScreen() {
       back={back}
       runner={runner}
       load={load}
+      waiting={PEOPLE_SHAPE}
       testId="team"
-      actions={team ? <ActionButton title="Invite" icon="addPerson" small onClick={() => setSheet({ kind: 'invite' })} testId="invite-person" /> : null}
+      actions={<ActionButton title="Invite" icon="addPerson" small onClick={() => setSheet({ kind: 'invite' })} testId="invite-person" disabled={!team} />}
     >
       {(team) => (
         <>
@@ -316,8 +324,9 @@ export function DevicesScreen() {
       back={back}
       runner={runner}
       load={load}
+      waiting={DEVICES_SHAPE}
       testId="devices"
-      actions={load.data ? <ActionButton title="Pair a device" icon="plus" small onClick={() => setSheet({ kind: 'pair' })} testId="pair-device" /> : null}
+      actions={<ActionButton title="Pair a device" icon="plus" small onClick={() => setSheet({ kind: 'pair' })} testId="pair-device" disabled={!load.data} />}
     >
       {(list) => {
         const active = list.devices.filter((d) => d.status === 'active');

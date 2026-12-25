@@ -15,6 +15,8 @@ export interface OwnerRoute {
 interface Visit {
   from?: string;
   fromTitle?: string;
+  /** What the row that opened this screen called it, so its title is right before it has loaded. */
+  named?: string;
   scroll?: number;
 }
 const visit = (): Visit => (history.state as Visit | null) ?? {};
@@ -27,19 +29,45 @@ const changed = () => {
 };
 if (typeof window !== 'undefined') {
   window.addEventListener('popstate', () => {
+    step = 'back';
     changed();
     // Back to a long list: at the row that was opened, not at the top.
     const { scroll } = visit();
-    if (scroll) requestAnimationFrame(() => window.scrollTo(0, scroll));
+    if (scroll) returnTo(scroll);
   });
 }
 
-export function navigate(path: string, replace = false): void {
+/** Goes down to where a screen was left. A list that is still loading is waited for, unless the person moves first. */
+function returnTo(scroll: number): void {
+  const until = Date.now() + 5000;
+  const asked = new AbortController();
+  for (const own of ['pointerdown', 'wheel', 'keydown', 'popstate'] as const) window.addEventListener(own, () => asked.abort(), { signal: asked.signal, passive: true });
+  const go = () => {
+    if (asked.signal.aborted) return;
+    const room = document.documentElement.scrollHeight - window.innerHeight;
+    if (room >= scroll || Date.now() > until) {
+      asked.abort();
+      window.scrollTo(0, scroll);
+    } else requestAnimationFrame(go);
+  };
+  requestAnimationFrame(go);
+}
+
+/** Which way the last step went, for the small movement a screen arrives with. */
+type Step = 'on' | 'back' | 'across';
+let step: Step = 'across';
+export const lastStep = (): Step => step;
+
+/** How far below a tab an address is. A tab itself is 1. */
+const depth = (path: string) => path.split('/').filter(Boolean).length;
+
+export function navigate(path: string, { replace = false, named }: { replace?: boolean; named?: string } = {}): void {
+  step = replace || depth(pathOf(path) ?? '') === 1 ? 'across' : 'on';
   if (replace) history.replaceState(null, '', `${BASE}${path}`);
   else {
     const from = here();
     history.replaceState({ ...visit(), scroll: window.scrollY }, '');
-    history.pushState({ from, fromTitle: document.title.split(' · ')[0] } satisfies Visit, '', `${BASE}${path}`);
+    history.pushState({ from, fromTitle: document.title.split(' · ')[0], named } satisfies Visit, '', `${BASE}${path}`);
   }
   window.scrollTo(0, 0);
   changed();
@@ -49,7 +77,10 @@ export function navigate(path: string, replace = false): void {
 export function goBack(to: string): void {
   const { from } = visit();
   if (from && pathOf(from) === pathOf(to)) history.back();
-  else navigate(to);
+  else {
+    navigate(to);
+    step = 'back';
+  }
 }
 
 /** Where this screen was opened from, for one that several lists open. `fallback` when it was opened by its address. */
@@ -60,6 +91,12 @@ export function useOpenedFrom(accept: (path: string) => boolean, fallback: { to:
     const { from, fromTitle } = visit();
     return from && fromTitle && accept(pathOf(from) ?? '') ? { to: from, label: fromTitle } : fallback;
   }, []);
+}
+
+/** What the row that opened this screen called it. */
+export function useGivenName(): string | null {
+  // Read once, as above.
+  return useMemo(() => visit().named ?? null, []);
 }
 
 function useAddress<T extends string>(read: () => T): T {
@@ -91,7 +128,7 @@ export function useQuery(): [URLSearchParams, (patch: Record<string, string>) =>
 }
 
 /** A real link: it can be opened in a new tab, and an ordinary click stays in the page. */
-export function Link({ to, back = false, children, ...rest }: { to: string; back?: boolean; children: ReactNode } & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'>) {
+export function Link({ to, back = false, named, children, ...rest }: { to: string; back?: boolean; named?: string; children: ReactNode } & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'>) {
   return (
     <a
       {...rest}
@@ -101,7 +138,7 @@ export function Link({ to, back = false, children, ...rest }: { to: string; back
         if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
         if (back) goBack(to);
-        else navigate(to);
+        else navigate(to, { named });
       }}
     >
       {children}

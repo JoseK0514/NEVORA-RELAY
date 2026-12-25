@@ -2,6 +2,8 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import { ActionButton, Badge, Icon, type IconName, Sheet, type Tone } from '../../ui/parts.tsx';
 import { Empty, Field, type Loaded, useOwner } from '../kit.tsx';
+import { Retry } from '../../ui/wait.tsx';
+import { SkeletonRows } from '../skeleton.tsx';
 import { humanize, zoneName, zonesMatching } from './words.ts';
 
 /** The time zone of the restaurant being looked at. Every time on screen is the kitchen's own. */
@@ -53,15 +55,11 @@ export function LoadNote({ load }: { load: Loaded<unknown> }) {
     return (
       <div className="d-inset">
         <p className="error">{load.error}</p>
-        <ActionButton title="Try again" kind="plain" small onClick={() => void load.reload()} />
+        <Retry again={load.reload} small />
       </div>
     );
   }
-  return (
-    <p className="quiet d-inset" role="status">
-      <span className="spinner" aria-hidden="true" /> Loading…
-    </p>
-  );
+  return <SkeletonRows rows={2} />;
 }
 
 export function KitchenStateBadge({ state }: { state: string }) {

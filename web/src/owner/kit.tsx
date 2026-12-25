@@ -1,11 +1,15 @@
 // The building blocks every owner screen shares: loading, lists, rows and forms.
 import { createContext, type FormEvent, type ReactNode, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ApiError } from '../api.ts';
+import { hands } from '../calm.ts';
 import { ActionRunner } from '../model.ts';
 import { ActionButton, Badge, Banner, Icon, type IconName, Sheet, type Tone, useStore } from '../ui/parts.tsx';
+import { Retry, SlowNote, useGlide } from '../ui/wait.tsx';
 import { reasonValid } from './day/words.ts';
 import type { OwnerModel } from './model.ts';
-import { Link } from './router.tsx';
+import { Link, useGivenName } from './router.tsx';
+import { type Part, Skeleton } from './skeleton.tsx';
 
 export const OwnerContext = createContext<OwnerModel | null>(null);
 
@@ -22,6 +26,8 @@ export interface Loaded<T> {
   error: string | null;
   /** The server refused: this person's access does not include it. Trying again would not help. */
   refused?: boolean;
+  /** What is shown is from an earlier visit, and the server's answer to this one is still to come. */
+  earlier: boolean;
   reload: () => Promise<void>;
 }
 
@@ -30,10 +36,16 @@ interface Held<T> {
   data: T | null;
   error: string | null;
   refused?: boolean;
+  earlier: boolean;
 }
 
-/** What long lists showed last, so going back to one finds the same rows where they were. */
+/**
+ * What each screen showed last. Coming back to one shows that at once, where it was left, and the
+ * server's answer replaces it a moment later.
+ */
 const remembered = new WeakMap<object, Map<string, unknown>>();
+/** Every search is remembered on its own, so the oldest make room. */
+const REMEMBERED_AT_MOST = 80;
 /** Held with the open restaurant, so signing out or switching leaves nothing behind. */
 export const memoryOf = (owner: OwnerModel): Map<string, unknown> => {
   const holder = owner.state.live ?? owner;
@@ -42,35 +54,81 @@ export const memoryOf = (owner: OwnerModel): Map<string, unknown> => {
   return memory;
 };
 
+function remember(owner: OwnerModel, key: string, value: unknown): void {
+  const memory = memoryOf(owner);
+  memory.delete(key);
+  memory.set(key, value);
+  if (memory.size > REMEMBERED_AT_MOST) memory.delete(memory.keys().next().value as string);
+}
+
 /**
- * Reads a path of this restaurant, again after every change. What was loaded stays up meanwhile.
- * `keep` is for lists that open details: the list is shown at once when coming back, then refreshed.
+ * Reads a path of this restaurant, again after every change. What was loaded stays up meanwhile,
+ * and so does what the same screen showed on an earlier visit. A change made somewhere else is put
+ * on screen when nobody is touching it.
  */
-export function useLoad<T>(path: string | null, query?: Record<string, string | null | undefined>, { keep = false }: { keep?: boolean } = {}): Loaded<T> {
+export function useLoad<T>(path: string | null, query?: Record<string, string | null | undefined>): Loaded<T> {
   const owner = useOwner();
   const place = owner.state.place?.location.id;
   const key = JSON.stringify([place, path, query ?? null]);
-  const [held, setHeld] = useState<Held<T>>(() => ({ key, data: keep ? ((memoryOf(owner).get(key) as T | undefined) ?? null) : null, error: null }));
+  const recall = (): Held<T> => {
+    const data = (memoryOf(owner).get(key) as T | undefined) ?? null;
+    return { key, data, error: null, earlier: data !== null };
+  };
+  const [held, setHeld] = useState<Held<T>>(recall);
+  // Another address on the same screen (a filter, another day): what that one showed last.
+  if (held.key !== key) setHeld(recall());
   const latest = useRef(0);
-  const reload = useCallback(async () => {
-    const [, wanted, params] = JSON.parse(key) as [string, string | null, Record<string, string> | null];
-    if (wanted === null) return;
-    const turn = ++latest.current;
-    try {
-      const data = await owner.get<T>(wanted, params ?? undefined);
-      if (keep) memoryOf(owner).set(key, data);
-      if (turn === latest.current) setHeld({ key, data, error: null });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      const refused = error instanceof ApiError && error.status === 403;
-      if (turn === latest.current) setHeld((h) => ({ key, data: h.key === key && !refused ? h.data : null, error: message, refused }));
-    }
-  }, [owner, key, keep]);
-  const changes = owner.state.changes;
+  const putOff = useRef<() => void>(() => {});
+  const read = useCallback(
+    async (gently: boolean) => {
+      const [, wanted, params] = JSON.parse(key) as [string, string | null, Record<string, string> | null];
+      if (wanted === null) return;
+      const turn = ++latest.current;
+      let next: (held: Held<T>) => Held<T>;
+      let loaded = false;
+      try {
+        const data = await owner.get<T>(wanted, params ?? undefined);
+        if (turn !== latest.current) return;
+        remember(owner, key, data);
+        loaded = true;
+        next = () => ({ key, data, error: null, earlier: false });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        const refused = error instanceof ApiError && error.status === 403;
+        if (turn !== latest.current) return;
+        if (refused) memoryOf(owner).delete(key);
+        next = (h) => ({ key, data: h.key === key && !refused ? h.data : null, error: message, refused, earlier: false });
+      }
+      putOff.current();
+      // Going ahead at last even under a moving hand: numbers must not stay old for long.
+      putOff.current = gently && loaded ? hands.whenCalm(() => setHeld(next), { atMost: 4000 }) : (setHeld(next), () => {});
+    },
+    [owner, key],
+  );
+  useEffect(
+    () => () => {
+      // Another screen or another address: an answer still on its way is for nobody.
+      latest.current += 1;
+      putOff.current();
+    },
+    [read],
+  );
+  const reload = useCallback(() => read(false), [read]);
+  const { changes } = owner.state;
+  const seen = useRef(changes);
   // biome-ignore lint/correctness/useExhaustiveDependencies: `changes` is the reason to read again.
-  useEffect(() => void reload(), [reload, changes]);
-  const current = held.key === key;
-  return { data: current ? held.data : null, error: current ? held.error : null, refused: current ? held.refused : false, reload };
+  useEffect(() => {
+    void read(seen.current !== changes && owner.state.elsewhere);
+    seen.current = changes;
+  }, [read, changes]);
+  const current = held.key === key ? held : recall();
+  return { data: current.data, error: current.error, refused: current.refused, earlier: current.earlier, reload };
+}
+
+/** Holds a screen back until a second thing it shows is known too, so that thing does not push the rest down. */
+export function together<T>(load: Loaded<T>, other: Loaded<unknown> | null): Loaded<T> {
+  const settled = other === null || other.data !== null || other.error !== null;
+  return settled || load.error ? load : { ...load, data: null };
 }
 
 /** Actions with their pending state and their result message. One per screen. */
@@ -80,22 +138,43 @@ export function useActions(): ActionRunner {
   return runner;
 }
 
+/** Where the notices of the connection go: beside the tabs, out of the way of what is being read. */
+export const NoticePlace = createContext<HTMLElement | null>(null);
+
+/** The title of a screen named after what it shows. Its name comes from the server, or from the row that opened it. */
+function useTitle(title: string | null, kind: string | undefined): { name: string | null; spoken: string } {
+  const given = useGivenName();
+  const name = title ?? given;
+  return { name, spoken: name ?? kind ?? 'Loading' };
+}
+
 /** One owner screen: its title, the way back, its actions, and its content once loaded. */
-export function Screen<T>({ title, back, actions, runner, load, children, testId }: {
-  title: string;
+export function Screen<T>({ title, kind, back, actions, runner, load, also, waiting, children, testId }: {
+  /** `null` while the name of what is shown is not known: then `kind` is only read aloud. */
+  title: string | null;
+  kind?: string;
   back?: { to: string; label: string };
   actions?: ReactNode;
   runner?: ActionRunner;
   load?: Loaded<T>;
+  /** Something else the content is made of, which can move its parts when it changes. */
+  also?: unknown;
+  /** The shape of the content, shown while it loads. */
+  waiting?: Part[];
   children: ReactNode | ((data: T) => ReactNode);
   testId?: string;
 }) {
+  const failed = load?.error != null && load.data === null;
+  // A name that never came: say what kind of thing could not be shown.
+  const { name, spoken } = useTitle(title ?? (failed && kind ? kind : null), kind);
   useEffect(() => {
-    document.title = `${title} · Relay`;
-  }, [title]);
+    document.title = `${spoken} · Relay`;
+  }, [spoken]);
   const body = typeof children === 'function' ? (load?.data != null ? children(load.data) : null) : children;
+  const content = useRef<HTMLDivElement>(null);
+  useGlide(content, load?.data, also);
   return (
-    <div className="o-screen" data-testid={testId}>
+    <div className="o-screen" data-testid={testId} data-earlier={load?.earlier || undefined}>
       <header className="o-head">
         {back ? (
           <Link to={back.to} back className="o-back" data-testid="back">
@@ -104,27 +183,67 @@ export function Screen<T>({ title, back, actions, runner, load, children, testId
           </Link>
         ) : null}
         <div className="o-title">
-          <h1 tabIndex={-1}>{title}</h1>
+          <h1 tabIndex={-1}>
+            {name ?? (
+              <>
+                <span className="sr-only">{spoken}</span>
+                <span className="sk sk-title" style={{ width: '6em' }} aria-hidden="true" />
+              </>
+            )}
+          </h1>
           {actions ? <div className="o-actions">{actions}</div> : null}
         </div>
       </header>
-      {load?.error && load.refused ? (
-        <div className="o-card" data-testid="refused">
-          <Empty title="No access" icon="lock">
-            {load.error}
-          </Empty>
+      {load && (failed || load.refused) ? <LoadFailed load={load} /> : null}
+      {load && load.data === null && !load.error ? <Skeleton parts={waiting} /> : null}
+      {load?.error && load.data !== null ? <NotRefreshed load={load} /> : null}
+      {body ? (
+        <div className="o-body" ref={content}>
+          {body}
         </div>
-      ) : load?.error ? (
-        <Banner tone="critical" text={load.error} action="Try again" onAction={() => void load.reload()} testId="load-error" />
       ) : null}
-      {load && load.data === null && !load.error ? (
-        <p className="quiet o-loading" role="status">
-          <span className="spinner" aria-hidden="true" /> Loading…
-        </p>
-      ) : null}
-      {body}
       {runner ? <Feedback runner={runner} /> : null}
+      {runner ? <SlowNote on={runner.pending.size > 0} /> : null}
     </div>
+  );
+}
+
+/** In place of a screen's content when there is none to show: why, and a way to try again. */
+export function LoadFailed({ load }: { load: Loaded<unknown> }) {
+  return (
+    <div className="o-card" role="alert" data-testid={load.refused ? 'refused' : 'load-error'}>
+      <Empty title={load.refused ? 'No access' : 'Couldn’t load'} icon={load.refused ? 'lock' : 'alert'}>
+        <p>{load.error}</p>
+        {load.refused ? null : <Retry again={load.reload} />}
+      </Empty>
+    </div>
+  );
+}
+
+/** What is on screen stays, and the notice beside the tabs says that it could not be brought up to date. */
+function NotRefreshed({ load }: { load: Loaded<unknown> }) {
+  const place = useContext(NoticePlace);
+  if (!place) return null;
+  return createPortal(
+    <div className="stale">
+      <Banner tone="warning" text={`Not up to date. ${load.error}`} action="Try again" onAction={() => void load.reload()} testId="load-error" />
+    </div>,
+    place,
+  );
+}
+
+/** For a screen whose own controls stay up while a part of it loads, or cannot. */
+export function LoadGate<T>({ load, waiting, children }: { load: Loaded<T>; waiting?: Part[]; children: (data: T) => ReactNode }) {
+  const content = useRef<HTMLDivElement>(null);
+  useGlide(content, load.data);
+  if (load.data === null) return load.error ? <LoadFailed load={load} /> : <Skeleton parts={waiting} />;
+  return (
+    <>
+      {load.error ? <NotRefreshed load={load} /> : null}
+      <div className="o-body" ref={content}>
+        {children(load.data)}
+      </div>
+    </>
   );
 }
 
@@ -167,13 +286,15 @@ export function Section({ title, footer, children, testId }: { title?: string; f
 }
 
 /** One line of a section. With `to` it opens a screen, with `onClick` it does something. */
-export function Row({ title, detail, value, icon, tone = 'neutral', to, onClick, disabled = false, trailing, testId }: {
+export function Row({ title, detail, value, icon, tone = 'neutral', to, named, onClick, disabled = false, trailing, testId }: {
   title: ReactNode;
   detail?: ReactNode;
   value?: ReactNode;
   icon?: IconName;
   tone?: Tone;
   to?: string;
+  /** The title of the screen it opens, when that is the name of what this row shows. */
+  named?: string;
   onClick?: () => void;
   disabled?: boolean;
   trailing?: ReactNode;
@@ -195,7 +316,7 @@ export function Row({ title, detail, value, icon, tone = 'neutral', to, onClick,
       {to ? <Icon name="chevron" size={16} /> : null}
     </>
   );
-  if (to) return <Link to={to} className="o-row o-row-link" data-testid={testId}>{inside}</Link>;
+  if (to) return <Link to={to} named={named} className="o-row o-row-link" data-testid={testId}>{inside}</Link>;
   if (onClick) return <button type="button" className="o-row o-row-link" disabled={disabled} onClick={onClick} data-testid={testId}>{inside}</button>;
   return <div className="o-row" data-testid={testId}>{inside}</div>;
 }
@@ -266,14 +387,15 @@ export function FormSheet({ title, confirm, disabled = false, danger = false, su
           </button>
         </div>
       </form>
+      <SlowNote on={busy} />
     </Sheet>
   );
 }
 
 /** A link that looks like a button, for a button that opens a screen. */
-export function LinkButton({ to, title, icon, small = false, testId }: { to: string; title: string; icon?: IconName; small?: boolean; testId?: string }) {
+export function LinkButton({ to, named, title, icon, small = false, testId }: { to: string; named?: string; title: string; icon?: IconName; small?: boolean; testId?: string }) {
   return (
-    <Link to={to} className={`button button-plain${small ? ' button-small' : ''} o-button-link`} data-testid={testId}>
+    <Link to={to} named={named} className={`button button-plain${small ? ' button-small' : ''} o-button-link`} data-testid={testId}>
       {icon ? <Icon name={icon} /> : null}
       <span>{title}</span>
     </Link>
@@ -366,6 +488,7 @@ export function ConfirmSheet({ title, message, confirm, cancel = 'Cancel', dange
         <ActionButton title={cancel} kind="plain" onClick={onClose} />
         <ActionButton title={confirm} kind={danger ? 'danger' : 'action'} pending={runner.isPending('confirm')} onClick={() => void go()} testId="confirm-yes" />
       </div>
+      <SlowNote on={runner.isPending('confirm')} />
     </Sheet>
   );
 }

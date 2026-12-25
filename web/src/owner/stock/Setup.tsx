@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ActionButton, Badge, Icon } from '../../ui/parts.tsx';
 import { Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
+import type { Part } from '../skeleton.tsx';
 import { Link } from '../router.tsx';
 import { NoMenuItems } from './Menu.tsx';
 import { toChecklist, useBackToSetup } from '../setup.ts';
@@ -8,12 +9,14 @@ import { RecipeEditor } from './RecipeEditor.tsx';
 import type { MenuCatalog, MenuItem, SetupProgress, SetupStep, SimState } from './types.ts';
 import { itemTitle, partTitle, setupSummary, stepAddress } from './words.ts';
 
+const BEST_SELLERS_SHAPE: Part[] = [{ as: 'line' }, { title: true, rows: 5, end: true }];
+const CHECKLIST_SHAPE: Part[] = [{ as: 'line' }, { title: true, rows: 6, icon: true, detail: 1 }, { title: true, rows: 5, icon: true, detail: 1 }];
 /** Setup progress lives on the server, so it survives closing the page and continues on any device. */
 export function ChecklistScreen() {
   const load = useLoad<SetupProgress>('/setup');
   const back = useBackToSetup();
   return (
-    <Screen title="Setup checklist" back={back} load={load} testId="checklist">
+    <Screen title="Setup checklist" back={back} load={load} waiting={CHECKLIST_SHAPE} testId="checklist">
       {(setup) => (
         <>
           <div className="s-progress">
@@ -123,7 +126,7 @@ export function BestSellersScreen() {
   const [writing, setWriting] = useState<MenuItem | null>(null);
   const back = useBackToSetup(toChecklist);
   return (
-    <Screen title="Recipes for your best sellers" back={back} load={load} runner={runner} testId="best-sellers">
+    <Screen title="Recipes for your best sellers" back={back} load={load} waiting={BEST_SELLERS_SHAPE} runner={runner} testId="best-sellers">
       {(menu) => {
         if (menu.items.length === 0) return <NoMenuItems />;
         const without = menu.items.filter((i) => i.recipeId === null);

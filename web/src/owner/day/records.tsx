@@ -1,14 +1,21 @@
 // The records kept of everything: problems, the audit log, exports, and recovery after a restore.
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { ActionButton, Icon, type IconName } from '../../ui/parts.tsx';
-import { Field, FormSheet, LinkButton, type Loaded, ReasonField, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
+import { Field, FormSheet, LinkButton, LoadGate, ReasonField, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
 import { useOpenedFrom, useQuery } from '../router.tsx';
 import { toSetup } from '../setup.ts';
+import type { Part } from '../skeleton.tsx';
 import { Choices, EmptyCard, Fact, Note, useZone } from './parts.tsx';
 import type { AuditLog, ExceptionItem, RecoveryStatus } from './shapes.ts';
 import { amount, auditAction, dash, dateTime, decisionWords, humanize, join, joinPages, kitchenWords, parseAmount, reasonValid, resolutionName, unitLabel } from './words.ts';
 
 // MARK: Exceptions
+
+const PROBLEMS_SHAPE: Part[] = [
+  { title: true, rows: 1, detail: 2 },
+  { title: true, rows: 1, detail: 2 },
+];
+const AUDIT_SHAPE: Part[] = [{ rows: 8, detail: 1 }];
 
 export function ProblemsScreen() {
   const zone = useZone();
@@ -16,7 +23,7 @@ export function ProblemsScreen() {
   const runner = useActions();
   const [query, setQuery] = useQuery();
   const status = query.get('show') === 'resolved' ? 'resolved' : 'open';
-  const load = useLoad<{ exceptions: ExceptionItem[] }>('/exceptions', { status }, { keep: true });
+  const load = useLoad<{ exceptions: ExceptionItem[] }>('/exceptions', { status });
   const back = useOpenedFrom((path) => path === '/today' || path === '/overview', toSetup);
   const [resolving, setResolving] = useState<ExceptionItem | null>(null);
   return (
@@ -30,7 +37,7 @@ export function ProblemsScreen() {
           Resolved
         </button>
       </div>
-      <Loading load={load}>
+      <LoadGate load={load} waiting={PROBLEMS_SHAPE}>
         {({ exceptions }) =>
           exceptions.length === 0 ? (
             <EmptyCard title={status === 'open' ? 'No open exceptions' : 'Nothing has been resolved yet'} icon="done" testId="exceptions-empty" />
@@ -45,7 +52,7 @@ export function ProblemsScreen() {
                       <div className="d-buttons">
                         {item.status === 'open' && owner.can('exceptions.manage') ? <ActionButton title="Resolve…" icon="check" small onClick={() => setResolving(item)} testId="resolve-exception" /> : null}
                         {item.orderId && item.orderReference && owner.can('orders.view') ? (
-                          <LinkButton to={`/orders/${item.orderId}`} title={`Open order #${item.orderReference}`} small />
+                          <LinkButton to={`/orders/${item.orderId}`} named={`#${item.orderReference}`} title={`Open order #${item.orderReference}`} small />
                         ) : null}
                       </div>
                     ) : null}
@@ -62,27 +69,9 @@ export function ProblemsScreen() {
             </>
           )
         }
-      </Loading>
+      </LoadGate>
       {resolving ? <ResolveSheet item={resolving} done={() => runner.confirm('Exception resolved')} onClose={() => setResolving(null)} /> : null}
     </Screen>
-  );
-}
-
-/** For a screen whose own controls stay up while its content loads, or cannot. */
-function Loading<T>({ load, children }: { load: Loaded<T>; children: (data: T) => ReactNode }) {
-  if (load.data !== null) return children(load.data);
-  if (load.error) {
-    return (
-      <EmptyCard title={load.refused ? 'No access' : 'Couldn’t load'} icon={load.refused ? 'lock' : 'alert'} testId={load.refused ? 'refused' : 'load-error'}>
-        <p>{load.error}</p>
-        {load.refused ? null : <ActionButton title="Try again" kind="plain" onClick={() => void load.reload()} />}
-      </EmptyCard>
-    );
-  }
-  return (
-    <p className="quiet o-loading" role="status">
-      <span className="spinner" aria-hidden="true" /> Loading…
-    </p>
   );
 }
 
@@ -131,7 +120,7 @@ export function AuditScreen() {
       setOlder({ events: joinPages(older?.events ?? load.data?.events ?? [], page.events), next: page.nextBefore });
     });
   return (
-    <Screen title="Audit log" back={toSetup} runner={runner} load={load} testId="audit">
+    <Screen title="Audit log" back={toSetup} runner={runner} load={load} waiting={AUDIT_SHAPE} testId="audit">
       {(log) => {
         if (log.events.length === 0) return <EmptyCard title="No activity recorded" icon="records" />;
         const next = older ? older.next : log.nextBefore;

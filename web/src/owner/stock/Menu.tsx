@@ -1,11 +1,14 @@
 import { type ReactNode, useState } from 'react';
 import { Badge, Banner, Icon, type IconName } from '../../ui/parts.tsx';
 import { Empty, Field, FormSheet, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
+import type { Part } from '../skeleton.tsx';
 import { useBackToSetup } from '../setup.ts';
 import { Remark, Segments, Select, StationSwitches } from './parts.tsx';
 import type { MenuCatalog, MenuCategory, MenuItem, RecipeList, Station } from './types.ts';
 import { categoryStations, inOrder, itemStations, itemTitle } from './words.ts';
 
+const CATEGORIES_SHAPE: Part[] = [{ title: true, rows: 4, detail: 2, end: true }];
+const MENU_SHAPE: Part[] = [{ rows: 6, detail: 2, end: true }];
 function Nothing({ icon, title, children }: { icon: IconName; title: string; children: string }) {
   return (
     <Section>
@@ -37,7 +40,7 @@ export function MenuScreen() {
   const back = useBackToSetup();
   const canEdit = owner.canAny(['config.manage', 'recipes.manage']);
   return (
-    <Screen title="Menu and routing" back={back} load={load} runner={runner} testId="menu">
+    <Screen title="Menu and routing" back={back} load={load} waiting={MENU_SHAPE} runner={runner} testId="menu">
       {(menu) => (
         <>
           {menu.items.length === 0 ? (
@@ -111,7 +114,7 @@ export function CategoriesScreen() {
   const back = useBackToSetup();
   const canEdit = owner.canAny(['config.manage', 'recipes.manage']);
   return (
-    <Screen title="Send the menu to stations" back={back} load={load} runner={runner} testId="categories">
+    <Screen title="Send the menu to stations" back={back} load={load} waiting={CATEGORIES_SHAPE} runner={runner} testId="categories">
       {(menu) => {
         if (menu.items.length === 0) return <NoMenuItems />;
         if (menu.stations.length === 0) return <Nothing icon="grid" title="No stations yet">Choose your stations first, then come back to send the menu to them.</Nothing>;

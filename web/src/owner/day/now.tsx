@@ -4,7 +4,8 @@ import type { Workspace } from '../../model.ts';
 import { Board } from '../../ui/Board.tsx';
 import { Badge, Elapsed, type IconName, TicketTarget, type Tone } from '../../ui/parts.tsx';
 import { SampleOrderButton } from '../demo.tsx';
-import { Empty, Feedback, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
+import { Empty, Feedback, Row, Screen, Section, together, useActions, useLoad, useOwner } from '../kit.tsx';
+import type { Part } from '../skeleton.tsx';
 import { IntegrationBadge, Note, useZone } from './parts.tsx';
 import type { Overview } from './shapes.ts';
 import { mayReview, maySeePos, recoveryText, useSetupProgress } from './today.tsx';
@@ -57,14 +58,17 @@ function Count({ to, title, count, icon, tone = 'neutral', testId }: { to?: stri
   return <Row to={to} icon={icon} tone={tone} title={title} value={<span className={count === 0 ? 'd-number d-number-quiet' : 'd-number'}>{count}</span>} testId={testId} />;
 }
 
+const NOW_SHAPE: Part[] = [{ title: true, rows: 3, icon: true, end: true }, { title: true, rows: 3, detail: 1 }, { title: true, rows: 2, icon: true, end: true }];
+
 export function OverviewScreen() {
   const owner = useOwner();
   const zone = useZone();
-  const load = useLoad<Overview>('/overview', undefined, { keep: true });
-  const setup = useSetupProgress();
+  const load = useLoad<Overview>('/overview');
+  const setupLoad = useSetupProgress();
+  const setup = setupLoad?.data;
   const kitchen = owner.canAny(mayUseKitchen) ? '/kitchen' : undefined;
   return (
-    <Screen title="Right now" back={{ to: '/today', label: 'Today' }} load={load} testId="overview">
+    <Screen title="Right now" back={{ to: '/today', label: 'Today' }} load={together(load, setupLoad)} also={setup} waiting={NOW_SHAPE} testId="overview">
       {(now) => (
         <TicketTarget value={owner.state.place?.location.targetTicketMinutes ?? 10}>
           {now.authority.status === 'recovery' ? (

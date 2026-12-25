@@ -103,16 +103,18 @@ export function RecipeEditor({ existing, menuItem = null, onClose, done }: { exi
             <Banner tone="critical" text={loadError} action="Try again" onAction={() => void loadLookups()} testId="recipe-lookups-error" />
             <p className="o-note">Publishing is off until the ingredients and modifiers load, so nothing is left out of the new version.</p>
           </div>
-        ) : !lookups ? (
-          <p className="quiet" role="status">
-            <span className="spinner" aria-hidden="true" /> Loading ingredients and modifiers…
-          </p>
         ) : null}
 
         <TextField label="Recipe name" value={draft.name} onChange={(name) => setDraft((d) => ({ ...d, name }))} hint={nameHint} testId="recipe-name" />
 
         <section className="s-part" aria-labelledby="editor-uses">
           <h3 id="editor-uses">One portion uses</h3>
+          {/* Beside the heading, so the fields stay where they are when it leaves. */}
+          {!lookups && !loadError ? (
+            <p className="quiet small s-lookups" role="status">
+              <span className="spinner" aria-hidden="true" /> Loading ingredients…
+            </p>
+          ) : null}
           {draft.components.map((component, i) => {
             const chosen = ingredients.find((x) => x.id === component.ingredientId);
             return (
