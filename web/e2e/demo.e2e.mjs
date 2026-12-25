@@ -4,12 +4,14 @@
 //
 //   npm run build && npm run e2e:demo
 import { join } from 'node:path';
-import { check, eventually, id, measure, openKitchenScreen, OWNER, ownerServer, PHONE, run, say, sleep, TABLET, text, twoBurgersAndAReplacement, watch } from './lib.mjs';
+import { API, check, eventually, http, id, measure, openKitchenScreen, OWNER, ownerServer, PHONE, run, say, sleep, TABLET, text, twoBurgersAndAReplacement, watch } from './lib.mjs';
 
 const PERSON = { email: 'dana@demo.example.test', password: 'synthetic-demo-owner' };
 const NAME = 'Dana Demo';
 const DEMO = 'Demo restaurant';
 const OWN = 'Synthetic Diner';
+const MANAGER = { email: 'mina@demo.example.test', password: 'synthetic-demo-manager' };
+const HERS = 'Synthetic Bakery';
 let OUT;
 
 const same = (shown, wanted, what) => check(shown === wanted, `${what}: ${shown}${shown === wanted ? '' : `, ${wanted} expected`}`);
@@ -25,6 +27,13 @@ const shot = async (page, name) => {
 };
 const place = (page) => page.locator('.o-place strong').innerText();
 const label = (page) => page.locator('[data-testid="demo-label"]:visible');
+
+async function signIn(page, who) {
+  await id(page, 'signin-email').fill(who.email);
+  await id(page, 'signin-password').fill(who.password);
+  await id(page, 'signin-submit').click();
+  await id(page, 'today').waitFor();
+}
 
 /** Every owner screen of the demo that has something to show. */
 const SCREENS = ['/today', '/today/completed', '/orders', '/overview', '/days', '/kitchen', '/inventory', '/recipes', '/setup', '/setup/menu', '/setup/categories', '/setup/stations', '/setup/recipes', '/setup/opening-count', '/setup/team', '/setup/devices', '/setup/pin', '/setup/restaurant', '/setup/problems', '/setup/audit', '/setup/export', '/setup/recovery', '/setup/nothing-here'];
@@ -124,7 +133,14 @@ await run({ name: 'demo', database: 'relay_test_webdemo', seed: false, folders: 
   await measure(page, 'too many sample orders');
   await id(page, 'refusal').getByRole('button', { name: 'OK' }).click();
 
-  say('== Starting over');
+  say('== Starting over, with the demo open in another window too');
+  const other = await (await browser.newContext({ ...TABLET, locale: 'en-US' })).newPage();
+  watch(other, 'the other window');
+  await other.goto(OWNER);
+  await signIn(other, PERSON);
+  await id(other, 'tab-inventory').click();
+  await id(other, 'ingredient-Ground beef').click();
+  await id(other, 'stock-on-hand').waitFor();
   await go(page, '/setup');
   await id(page, 'demo-start-over').click();
   await id(page, 'confirm').waitFor();
@@ -146,6 +162,15 @@ await run({ name: 'demo', database: 'relay_test_webdemo', seed: false, folders: 
   await id(line, 'pairing-code').waitFor({ timeout: 45_000 });
   check(true, 'the screen paired to the old demo is unpaired');
   await line.context().close();
+  await at(other, '/today');
+  await settled(other);
+  same(await place(other), DEMO, 'the other window, still signed in, is in');
+  await eventually(() => other.evaluate(() => sessionStorage.getItem('relay.owner.place')), server.locationId, 'and that is the new demo');
+  await id(other, 'tab-inventory').click();
+  check((await text(other, 'ingredient-Ground beef')).includes('On hand 6.000 kg'), 'with the full shelf');
+  await sleep(2500);
+  same(await id(other, 'connection-banner').count(), 0, 'notices that it is reconnecting');
+  await other.context().close();
 
   say('== On to a real restaurant');
   await go(page, '/setup');
@@ -183,4 +208,29 @@ await run({ name: 'demo', database: 'relay_test_webdemo', seed: false, folders: 
   await id(anew, 'today').waitFor();
   same(await place(anew), OWN, 'signing in opens the real restaurant before the demo');
   await anew.context().close();
+
+  say('== Someone removed from one restaurant stays signed in to their own');
+  const own = await person.at(OWN);
+  const invited = await own.command('access.invite', { email: MANAGER.email, displayName: 'Mina Manager', role: 'manager' });
+  const { token } = await http('POST', `${API}/auth/invitations/redeem`, { body: { code: invited.shownOnce.code, password: MANAGER.password } });
+  await http('POST', `${API}/businesses`, { token, body: { businessName: HERS, locationName: 'Main kitchen', timezone: 'UTC' } });
+  const manager = await (await browser.newContext({ ...TABLET, locale: 'en-US' })).newPage();
+  watch(manager, 'manager');
+  await manager.goto(OWNER);
+  await signIn(manager, MANAGER);
+  // Whichever of the two opens first, the one they will lose is the one on screen.
+  await manager.evaluate((where) => sessionStorage.setItem('relay.owner.place', where), own.locationId);
+  await go(manager, '/orders');
+  await eventually(() => place(manager), OWN, 'the open restaurant');
+  const signedIn = await manager.evaluate(() => sessionStorage.getItem('relay.owner'));
+  const member = (await own.get('/team')).members.find((m) => m.displayName === 'Mina Manager');
+  await own.command('access.revokeMember', { membershipId: member.membershipId, reason: 'Moved to another restaurant' });
+  await eventually(() => place(manager), HERS, 'the open restaurant after they were removed');
+  await at(manager, '/today');
+  await settled(manager);
+  same((await manager.evaluate(() => sessionStorage.getItem('relay.owner'))) === signedIn, true, 'the sign-in is the same one');
+  await sleep(2500);
+  same(await id(manager, 'connection-banner').count(), 0, 'notices that it is reconnecting');
+  await shot(manager, '05-removed-from-one');
+  await manager.context().close();
 });

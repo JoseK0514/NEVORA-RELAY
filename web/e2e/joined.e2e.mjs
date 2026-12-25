@@ -175,6 +175,20 @@ async function theBurgers(browser, page, server) {
   await id(page, 'tab-today').click();
   await eventually(() => text(page, 'today-remakes-value'), '1', 'remakes today');
   await eventually(() => text(page, 'today-completed-value'), '1', 'orders completed today');
+
+  say('== A new PIN for someone locks the kitchen screen they had unlocked');
+  await server.command('access.setPin', { pin: '5917' });
+  await id(line, 'access-notice').waitFor();
+  same(await text(line, 'access-notice'), 'This device was locked. Enter your PIN to continue.', 'the kitchen screen');
+  const enter = async (pin) => {
+    await id(line, `staff-${NAME}`).click();
+    for (const digit of pin) await line.getByRole('button', { name: `Digit ${digit}` }).click();
+    await id(line, 'unlock').click();
+  };
+  await shot(line, '05-locked-by-a-new-pin');
+  await enter('5917');
+  await id(line, 'board-title').waitFor();
+  check(true, 'the new PIN opens it again');
   await line.context().close();
 }
 
