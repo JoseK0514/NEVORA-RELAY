@@ -43,7 +43,7 @@ http://127.0.0.1:4320/owner with their email and password.
 npm run check             # everything below; about two and a half minutes on four processors
 ```
 
-It runs the type check, the unit tests and the build, then the five browser runs side by side, and
+It runs the type check, the unit tests and the build, then the six browser runs side by side, and
 prints one line for each. It uses the project's own PostgreSQL (`RELAY_PG_PORT`, 54329 unless set),
 starts it if needed and stops it only if it started it. A port that belongs to another PostgreSQL is
 refused. Each run has its own servers, ports (twenty each from `RELAY_CHECK_PORT`, 4400) and
@@ -63,6 +63,7 @@ running and leaves it stopped:
 | `npm run e2e:owner-day` | `relay_test_webday` | The day, orders, people, devices, POS and records, compared with the server's answers; a new restaurant; an outage; every screen on tablet and phone, light and dark. |
 | `npm run e2e:owner-stock` | `relay_test_webstock` | Inventory, counts, waste, recipes, menu and stations; setting a restaurant up on a phone. |
 | `npm run e2e:joined` | `relay_test_webjoined` | One owner from signing up to the first ticket, stock numbers, and from stock history to the order; typing left alone by live updates; focus; the page's language. |
+| `npm run e2e:layout` | `relay_test_weblayout` | Whether everything fits: every screen and sheet on tablet and phone, both ways round, with text at 100% and 200%, with ordinary and very long names, the kitchen in English and Spanish. No text cut off, nothing on top of something else, nothing left behind a bar, nothing wider than the screen. |
 | `npm run e2e:demo` | `relay_test_webdemo` | The demo restaurant: opening it, sample orders, training, starting over, on to a real restaurant and back. |
 
 `e2e`, `e2e:owner-stock`, `e2e:joined` and `e2e:demo` each cook two burgers and one replacement, and

@@ -1,0 +1,326 @@
+#!/usr/bin/env node
+// Whether every screen fits (relay_test_weblayout): each one at every size and shape, with the
+// browser's text at 100% and at 200%, with ordinary names and with very long ones, and the kitchen
+// in English and in Spanish, half of it in dark. No text cut off or shortened, nothing on top of something else,
+// nothing left behind a bar, nothing wider than the screen.
+//
+//   npm run build && npm run e2e:layout
+//
+// The long names are put into the server's answers on their way to the page: the screens are what
+// is looked at here, and what they do is checked in the other runs.
+import { join } from 'node:path';
+import { misfits } from './fit.mjs';
+import { API, check, http, OWNER, run, say, sleep, WEB, watch } from './lib.mjs';
+
+const HARBOR = { email: 'owner@harbor.example.test', password: 'relay-demo-2026' };
+
+/** A tablet both ways, a phone both ways, and the narrowest screen there is, which is also a computer at 400%. */
+const SHAPES = { tablet: [1180, 820], 'tablet upright': [820, 1180], phone: [390, 844], 'phone sideways': [844, 390], 'small phone': [320, 568] };
+
+// MARK: Long names and large numbers
+
+const LONG = [
+  'Rindfleischetikettierungsüberwachungsaufgabe mit Röstzwiebeln',
+  'Hamburguesa extraordinaria de ternera madurada con cebolla caramelizada',
+  'Donaudampfschifffahrtsgesellschaftskapitänsfrühstück',
+  'Pechuga de pollo a la plancha con guarnición de verduras de temporada',
+];
+const NAMES = new Set(['name', 'itemName', 'ingredient', 'displayName', 'label', 'stationLabel', 'title', 'recipeName', 'modifierName', 'actor', 'by', 'createdBy', 'enrolledBy', 'unlockedBy', 'publishedBy', 'finalizedBy', 'startedBy', 'readyBy', 'device', 'category', 'pickupRef', 'summary', 'note', 'externalLocationName', 'businessName', 'locationName', 'fromUnit']);
+const AMOUNTS = new Set(['onHand', 'reserved', 'available', 'onHandAfter', 'usedToday', 'wastedToday', 'consumed', 'received', 'lowStockThreshold', 'expectedAtCutoff', 'observedQuantity']);
+const pick = (text) => LONG[[...text].reduce((sum, c) => sum + c.charCodeAt(0), 0) % LONG.length];
+
+function stretched(value, key = '') {
+  if (Array.isArray(value)) return value.map((v) => stretched(v, key));
+  if (value && typeof value === 'object') {
+    // What this build calls itself, the setup steps and the names of roles are Relay's own words.
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, ['environment', 'provider', 'parts', 'steps', 'roles', 'capabilities', 'result'].includes(k) ? v : k === 'numbers' ? { ...v, ordersCompleted: 12840, averageTicketSeconds: 45296 } : stretched(v, k)]));
+  }
+  if (typeof value !== 'string' || !value) return value;
+  if (NAMES.has(key)) return `${pick(value)} ${value}`;
+  if (AMOUNTS.has(key)) return /^-?0*(\.0*)?$/.test(value) ? value : '123456.125';
+  if (key === 'email') return `very.long.address.for.a.kitchen.${value}`;
+  if (key === 'tableRef') return 'Terrasse Nord 12';
+  return value;
+}
+
+const stretch = (page) =>
+  page.route(
+    (url) => url.pathname.startsWith('/api/v1/') && !url.pathname.includes('/stream'),
+    async (route) => {
+      if (route.request().method() !== 'GET' || route.request().headers().accept?.includes('event-stream')) return route.fallback();
+      try {
+        const response = await route.fetch();
+        if (!(response.headers()['content-type'] ?? '').includes('json')) return await route.fulfill({ response });
+        await route.fulfill({ response, json: stretched(await response.json()) });
+      } catch {
+        // The page moved on before the answer was here.
+        await route.abort().catch(() => {});
+      }
+    },
+  );
+
+// MARK: A kitchen in the middle of its day
+
+async function prepare() {
+  const { token } = await http('POST', `${API}/auth/signin`, { body: HARBOR });
+  const session = await http('GET', `${API}/session`, { token });
+  const at = `${API}/locations/${session.businesses[0].locations[0].id}`;
+  const get = (path) => http('GET', `${at}${path}`, { token });
+  const command = async (type, payload) => (await http('POST', `${at}/commands`, { token, body: { commandId: crypto.randomUUID(), type, payload } })).result;
+  const onBoard = async (ticket) => (await get('/board')).orders.find((o) => o.displayReference === ticket);
+  const send = async (ticket, table, items) => {
+    const { order } = await http('POST', `${at}/dev/simpos/orders`, { token, body: { ticket, table, items: items.map((i) => ({ hold: 'NONE', ...i })) } });
+    for (let i = 0; i < 100 && !(await onBoard(ticket)); i++) await sleep(150);
+    return order;
+  };
+  const work = async (ticket, step, wanted = () => true) => {
+    for (;;) {
+      const order = await onBoard(ticket);
+      const next = order?.portions.flatMap((portion) => portion.tasks.map((task) => ({ portion, task }))).find(({ portion, task }) => task.state === (step === 'start' ? 'queued' : 'preparing') && wanted(portion));
+      if (!next) return;
+      await command(`kitchen.${step}Task`, { taskId: next.task.id, expectedOrderVersion: order.version, expectedRunVersion: order.run.version, expectedAttemptVersion: next.portion.version });
+    }
+  };
+  const remake = async (ticket) => {
+    const order = await onBoard(ticket);
+    const portion = order.portions.find((p) => p.state !== 'queued');
+    await command('kitchen.remake', { attemptId: portion.attemptId, reason: 'Dropped', disposition: 'waste', expectedOrderVersion: order.version, expectedRunVersion: order.run.version, expectedAttemptVersion: portion.version });
+  };
+  const handoff = async (ticket) => {
+    const order = await onBoard(ticket);
+    await command('kitchen.handoff', { runId: order.run.id, expectedOrderVersion: order.version, expectedRunVersion: order.run.version });
+  };
+
+  // Every kind of ticket at once: handed off with a remake behind it, waiting for a decision, half
+  // made, ready to go, held, and one with an item no station prepares.
+  await send('8201', '4', [{ catalogId: 'itm_burger', qty: '2', mods: [{ id: 'mod_well_done' }], note: 'No onions' }, { catalogId: 'itm_fries', qty: '1' }]);
+  await work('8201', 'start');
+  await remake('8201');
+  await work('8201', 'start');
+  await work('8201', 'ready');
+  await handoff('8201');
+  const undecided = await send('8202', '9', [{ catalogId: 'itm_burger', qty: '2' }]);
+  await work('8202', 'start');
+  await http('POST', `${at}/dev/simpos/orders/${undecided.id}/actions`, { token, body: { action: 'set_mods', uid: undecided.items[0].uid, mods: [{ id: 'mod_no_bun' }, { id: 'mod_well_done' }] } });
+  await send('8203', '12', [{ catalogId: 'itm_burger', qty: '3', mods: [{ id: 'mod_gluten_free' }], note: 'Sauce on the side, please' }, { catalogId: 'itm_fries', qty: '2' }, { catalogId: 'itm_salad', qty: '1' }, { catalogId: 'itm_brisket', qty: '0.25' }]);
+  await work('8203', 'start', (portion) => portion.portionNo === 1);
+  await send('8204', '7', [{ catalogId: 'itm_soda', qty: '1' }, { catalogId: 'itm_burger', qty: '1', hold: 'HOLD' }]);
+  await work('8204', 'start');
+  await work('8204', 'ready');
+  await send('8205', '2', [{ catalogId: 'itm_special', qty: '1' }, { catalogId: 'itm_burger', qty: '1' }]);
+
+  const stock = Object.fromEntries((await get('/inventory')).ingredients.map((i) => [i.name, i]));
+  await command('inventory.setConversion', { ingredientId: stock['Burger buns'].id, fromUnit: 'case', basePerUnit: '48' });
+  await command('inventory.updateIngredient', { ingredientId: stock['Ground beef'].id, lowStockThreshold: '50' });
+  const { countId } = await command('inventory.openCount', { ingredientId: stock.Potatoes.id });
+  await command('inventory.recordCount', { countId, observedQuantity: '11', unit: 'kg', timing: 'ambiguous' });
+  await command('access.invite', { displayName: 'Nadia New', email: 'nadia@example.test', role: 'expediter', permissions: ['expedite.view'] }).catch(() => command('access.invite', { displayName: 'Nadia New', email: 'nadia@example.test', role: 'support', reason: 'Looking at a printer', accessHours: 24 }));
+  const stations = (await get('/menu')).stations;
+  const screen = async (label, mode) => (await command('access.createEnrollment', { label, mode, ...(mode === 'station' ? { stationIds: stations.map((s) => s.id) } : {}) })).shownOnce.code;
+
+  // A second owner with nothing yet, and a third in the demo.
+  const person = async (name, email) => {
+    const it = { email, password: 'synthetic-layout-owner' };
+    const { token } = await http('POST', `${API}/auth/signup`, { body: { ...it, displayName: name } });
+    return { ...it, token };
+  };
+  const fresh = await person('Nora New', 'nora.layout@example.test');
+  await http('POST', `${API}/businesses`, { token: fresh.token, body: { businessName: 'Synthetic Bistro', locationName: 'Main', timezone: 'America/Chicago' } });
+  const homeless = await person('Dana Demo', 'dana.layout@example.test');
+  const orders = Object.fromEntries((await get('/orders')).orders.map((o) => [o.displayReference, o.id]));
+  const recipes = (await get('/recipes')).recipes;
+  const attempt = (await get(`/orders/${orders['8201']}`)).runs[0].attempts[0].id;
+  return { screen, fresh, homeless, orders, beef: stock['Ground beef'].id, buns: stock['Burger buns'].id, potatoes: stock.Potatoes.id, recipe: recipes.find((r) => r.name === 'Burger').id, attempt };
+}
+
+// MARK: Going round
+
+const settled = (page) => page.waitForFunction(() => document.querySelector('h1') && !document.querySelector('.o-loading, .spinner'));
+const first = (page, prefix) => page.locator(`[data-testid^="${prefix}"]`).first();
+const sheet = (page) => page.locator('dialog[open]').last();
+
+/** Every owner screen, then every sheet: what to press to open it. */
+const ownerScreens = (now) => [
+  ...['/today', '/today/completed', '/today/times', '/today/late', '/today/remakes', '/today/low', '/today/waste', '/orders', '/overview', '/days', '/kitchen'].map((path) => [path]),
+  [`/orders/${now.orders['8201']}`],
+  [`/orders/${now.orders['8202']}`],
+  [`/orders/${now.orders['8201']}/portions/${now.attempt}`],
+  ['/inventory'],
+  [`/inventory/${now.beef}`],
+  [`/inventory/${now.beef}/details`],
+  [`/inventory/${now.potatoes}`],
+  [`/inventory/${now.buns}/details`],
+  ['/recipes'],
+  [`/recipes/${now.recipe}`],
+  ...['', '/checklist', '/menu', '/categories', '/stations', '/recipes', '/opening-count', '/test-ticket', '/team', '/devices', '/pin', '/pos', '/restaurant', '/problems', '/audit', '/export', '/recovery', '/simulated-pos', '/nothing-here'].map((path) => [`/setup${path}`]),
+];
+const ownerSheets = (now) => [
+  ['/inventory', (page) => page.getByTestId('add-ingredient').click()],
+  [`/inventory/${now.buns}`, (page) => page.getByTestId('action-receive').click()],
+  [`/inventory/${now.beef}`, (page) => page.getByTestId('action-spoilage').click()],
+  [`/recipes/${now.recipe}`, (page) => page.getByTestId('edit-recipe').click()],
+  ['/recipes', async (page) => {
+    await page.getByTestId('add-recipe').click();
+    await page.getByTestId('component-new').click();
+  }],
+  ['/setup/menu', (page) => first(page, 'menu-').click()],
+  ['/setup/categories', (page) => first(page, 'category-').click()],
+  ['/setup/stations', (page) => first(page, 'station-remove-').click()],
+  ['/setup/team', (page) => page.getByTestId('invite-person').click()],
+  ['/setup/team', (page) => page.locator('button[data-testid^="member-"]').first().click()],
+  ['/setup/devices', (page) => page.getByTestId('pair-device').click()],
+  ['/setup/restaurant', (page) => page.getByTestId('zone').click()],
+  ['/setup/problems', (page) => page.getByTestId('resolve-exception').first().click()],
+  ['/setup/pos', (page) => page.getByTestId('disconnect-pos').click()],
+  ['/setup/simulated-pos', (page) => page.getByTestId('simpos-new-ticket').click()],
+  ['/setup/simulated-pos', (page) => first(page, 'simpos-order-').click()],
+  ['/setup', (page) => page.getByTestId('sign-out').click()],
+  [`/orders/${now.orders['8202']}`, (page) => first(page, 'order-decision-').click()],
+];
+
+export function rounds(browsers, now, out, { only = () => true, misfit, shots = false }) {
+  let looked = 0;
+  /** One screen as it is open now, at every size. */
+  const everyShape = async (page, name) => {
+    for (const [shape, [width, height]] of Object.entries(SHAPES)) {
+      // 320 wide is a phone at 200% already, or a computer at 400%: nobody has both.
+      if (shape === 'small phone' && name.includes('200%')) continue;
+      await page.setViewportSize({ width, height });
+      for (const what of await misfits(page)) misfit(`${name}, ${shape}`, what);
+      if (shots) await page.screenshot({ path: join(out, `${`${name}-${shape}`.replace(/[^\w%]+/g, '-')}.png`) });
+      looked += 1;
+    }
+  };
+  const open = async (size, who, { long = false, locale = 'en-US' } = {}) => {
+    const page = await (await browsers[size].newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true, locale, reducedMotion: 'reduce', colorScheme: long ? 'dark' : 'light' })).newPage();
+    watch(page, who);
+    if (long) await stretch(page);
+    return page;
+  };
+  const signIn = async (page, person) => {
+    await page.goto(`${OWNER}/setup`);
+    await page.getByTestId('signin-email').fill(person.email);
+    await page.getByTestId('signin-password').fill(person.password);
+    await page.getByTestId('signin-submit').click();
+  };
+  const visit = async (page, kind, list) => {
+    for (const [path, press] of list) {
+      const name = `${path.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, 'one')}${press ? ', sheet' : ''}, ${kind}`;
+      if (!only(name)) continue;
+      await page.setViewportSize({ width: 1180, height: 820 });
+      await page.goto(`${OWNER}${path}`);
+      await settled(page);
+      if (path === '/kitchen') await first(page, 'ticket-').waitFor();
+      if (press) {
+        await press(page);
+        await sheet(page).waitFor();
+        await page.waitForFunction(() => !document.querySelector('dialog[open] .spinner'));
+      }
+      await everyShape(page, name);
+    }
+  };
+
+  return {
+    looked: () => looked,
+    async owner(size, long) {
+      const kind = `${size}${long ? ', long names' : ''}`;
+      const page = await open(size, `owner ${kind}`, { long });
+      await signIn(page, HARBOR);
+      await page.getByTestId('setup').waitFor();
+      await visit(page, kind, ownerScreens(now));
+      await visit(page, kind, ownerSheets(now));
+      await page.context().close();
+    },
+    /** Nothing on any list yet, and what comes before a restaurant. */
+    async beginnings(size) {
+      const page = await open(size, `a new owner ${size}`);
+      for (const [path, name] of [['/', 'sign in'], ['/sign-up', 'sign up'], ['/invitation', 'invitation']]) {
+        if (!only(name)) continue;
+        await page.goto(`${OWNER}${path}`);
+        await page.locator('form').waitFor();
+        await everyShape(page, `${name}, ${size}`);
+      }
+      await signIn(page, now.fresh);
+      await page.getByTestId('setup').waitFor();
+      await visit(page, `${size}, nothing yet`, ['/today', '/orders', '/overview', '/inventory', '/recipes', '/setup/checklist', '/setup/menu', '/setup/stations', '/setup/team', '/setup/devices', '/setup/pos', '/setup/problems'].map((path) => [path]));
+      await page.context().close();
+    },
+    async demo(size) {
+      const page = await open(size, `demo ${size}`);
+      await signIn(page, now.homeless);
+      await page.getByTestId('setup').or(page.getByTestId('open-demo')).first().waitFor();
+      if ((await page.getByTestId('setup').count()) === 0) {
+        await everyShape(page, `the offer, ${size}`);
+        await page.getByTestId('open-demo').click();
+        await page.getByTestId('today').waitFor({ timeout: 40_000 });
+      }
+      await visit(page, `${size}, demo`, [['/today'], ['/kitchen'], ['/setup']]);
+      await page.context().close();
+    },
+    /** A paired screen: who is working, the PIN, the tickets, a row opened, and what can be reported. */
+    async kitchen(size, mode, locale, long) {
+      const kind = `${mode === 'station' ? 'line' : 'pass'}, ${locale.slice(0, 2)}, ${size}${long ? ', long names' : ''}`;
+      if (!only(`kitchen ${kind}`)) return;
+      const code = await now.screen(`Layout ${kind}`.slice(0, 60), mode);
+      const page = await open(size, `kitchen ${kind}`, { locale, long });
+      await page.goto(WEB);
+      await page.getByTestId('pairing-code').waitFor();
+      await everyShape(page, `pairing, ${kind}`);
+      await page.getByTestId('pairing-code').fill(code);
+      await page.getByTestId('pair-submit').click();
+      await first(page, 'staff-').waitFor();
+      await everyShape(page, `who is working, ${kind}`);
+      // The owner may do everything on either kind of screen, and is last in the alphabet; a long
+      // name would hide who is who.
+      await page.locator('[data-testid^="staff-"]').last().click();
+      await everyShape(page, `PIN, ${kind}`);
+      for (const digit of '9051') await page.getByRole('button', { name: new RegExp(`(Digit|Dígito) ${digit}$`) }).click();
+      await page.getByTestId('unlock').click();
+      await first(page, 'ticket-').waitFor();
+      await everyShape(page, `tickets, ${kind}`);
+      for (const row of await page.locator('[data-testid^="each-"]').all()) await row.click();
+      if (mode === 'expediter') await page.getByTestId('handed-off-toggle').click();
+      await everyShape(page, `tickets opened, ${kind}`);
+      const sheets = mode === 'station' ? ['mistake-82'] : ['remake-82', 'decision-replace', 'replacement-82'];
+      for (const which of sheets) {
+        await first(page, which).click();
+        await sheet(page).waitFor();
+        await everyShape(page, `${which.replace(/-82$/, '')} sheet, ${kind}`);
+        await page.keyboard.press('Escape');
+        await sheet(page).waitFor({ state: 'detached' });
+      }
+      await page.context().close();
+    },
+  };
+}
+
+export const twice = (browser) => browser.browserType().launch({ args: ['--blink-settings=defaultFontSize=32,defaultFixedFontSize=26'] });
+export { prepare };
+
+if (process.argv[1] === import.meta.filename) {
+  await run({ name: 'layout', database: 'relay_test_weblayout' }, async (browser, out) => {
+    const large = await twice(browser);
+    try {
+      say('== A kitchen in the middle of its day');
+      const now = await prepare();
+      const found = [];
+      const go = rounds({ 'text 100%': browser, 'text 200%': large }, now, out, {
+        misfit: (where, what) => {
+          found.push(`${where}: ${what}`);
+          say(`  misfit  ${where}: ${what}`);
+        },
+      });
+      const queue = [];
+      for (const size of ['text 100%', 'text 200%']) {
+        queue.push(() => go.owner(size, true), () => go.owner(size, false), () => go.beginnings(size), () => go.demo(size));
+        for (const mode of ['station', 'expediter']) for (const locale of ['en-US', 'es-US']) queue.push(() => go.kitchen(size, mode, locale, locale === 'es-US'));
+      }
+      await Promise.all([0, 1, 2].map(async () => {
+        for (let next = queue.shift(); next; next = queue.shift()) await next();
+      }));
+      check(found.length === 0, `on ${go.looked()} screens and sizes nothing is cut off, shortened, on top of something else, behind a bar or wider than the screen${found.length ? `: ${found.length} do not fit` : ''}`);
+    } finally {
+      await large.close();
+    }
+  });
+}
