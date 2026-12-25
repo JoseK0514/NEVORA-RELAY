@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { amount, display, inputText, parseInput, sign, signed } from '../src/owner/quantity.ts';
+import { amount, BASE_UNITS, display, entryUnits, inputText, parseInput, sign, signed } from '../src/owner/quantity.ts';
 import { draftOf, publishable, RecipePublisher, recipePayload } from '../src/owner/stock/recipe.ts';
 import type { IngredientDetail, InventoryList, MenuCatalog, Movement, RecipeList, RecipeVersions, SetupProgress, SimState } from '../src/owner/stock/types.ts';
 import {
@@ -213,6 +213,27 @@ test('a new recipe is published with what was typed, as plain decimals', () => {
   assert.equal(publishable(draft, ingredients, GERMANY), false);
   draft.rules.mod_no_bun = { effect: 'remove', ingredientId: buns.id, quantity: '' };
   assert.equal(publishable(draft, ingredients, GERMANY), false);
+});
+
+test('kilograms and pounds are offered together, and a count never becomes a weight', () => {
+  assert.deepEqual(BASE_UNITS, ['kg', 'g', 'lb', 'oz', 'l', 'ml', 'each']);
+  assert.deepEqual(entryUnits('kg', ['case']), ['kg', 'case', 'g', 'lb', 'oz']);
+  assert.deepEqual(entryUnits('lb'), ['lb', 'kg', 'g', 'oz']);
+  assert.deepEqual(entryUnits('l'), ['l', 'ml']);
+  assert.deepEqual(entryUnits('each', ['box']), ['each', 'box']);
+  assert.deepEqual(entryUnits(''), []);
+});
+
+test('a recipe line and a modifier amount are sent in the unit they were typed in', () => {
+  const { ingredients } = fixture<InventoryList>('inventory');
+  const beef = ingredients.find((i) => i.name === 'Ground beef');
+  assert.ok(beef);
+  const draft = draftOf(null, { name: 'Burger' }, US);
+  draft.components = [{ key: 1, ingredientId: beef.id, quantity: '5.3', unit: 'oz' }];
+  draft.rules = { mod_extra_patty: { effect: 'add', ingredientId: beef.id, quantity: '0.25', unit: 'lb' } };
+  const sent = recipePayload(draft, ingredients, null, US);
+  assert.deepEqual(sent?.components, [{ ingredientId: beef.id, quantity: '5.3', unit: 'oz' }]);
+  assert.deepEqual(sent?.modifierRules, [{ externalModifierId: 'mod_extra_patty', effect: 'adjust', ingredientId: beef.id, quantity: '0.25', unit: 'lb', direction: 'add' }]);
 });
 
 test('a new version starts from the current one and changes only what was changed', () => {

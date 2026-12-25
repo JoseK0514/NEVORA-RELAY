@@ -185,6 +185,7 @@ struct RecipeEditorSheet: View {
         var effect = "unset"
         var ingredientId = ""
         var quantity = ""
+        var unit = ""
     }
 
     @State private var name = ""
@@ -207,7 +208,7 @@ struct RecipeEditorSheet: View {
     /// publish the same recipe again as another version.
     @State private var publishedPayload: JSONValue?
 
-    private static let units = ["kg", "g", "l", "ml", "each"]
+    private static let units = Quantity.trackingUnits
 
     private var sheetTitle: String {
         if let menuItem { return menuItem.name }
@@ -274,7 +275,7 @@ struct RecipeEditorSheet: View {
                             ForEach(ingredients) { Text($0.name).tag($0.id) }
                         }
                         .onChange(of: component.ingredientId) { _, id in
-                            component.unit = ingredients.first { $0.id == id }?.baseUnit ?? ""
+                            component.unit = baseUnit(id)
                         }
                         .accessibilityIdentifier("component-ingredient")
                         if creatingFor == component.id {
@@ -296,7 +297,8 @@ struct RecipeEditorSheet: View {
                             TextField("Amount", text: $component.quantity)
                                 .keyboardType(.decimalPad)
                                 .accessibilityIdentifier("component-amount")
-                            Text(Quantity.unitLabel(component.unit)).foregroundStyle(.secondary)
+                            UnitChoice(unit: $component.unit, baseUnit: baseUnit(component.ingredientId))
+                                .accessibilityIdentifier("component-unit")
                         }
                     }
                 }
@@ -381,9 +383,13 @@ struct RecipeEditorSheet: View {
                     Text("Choose…").tag("")
                     ForEach(ingredients) { Text($0.name).tag($0.id) }
                 }
+                .onChange(of: binding.wrappedValue.ingredientId) { _, id in
+                    binding.wrappedValue.unit = baseUnit(id)
+                }
                 HStack {
                     TextField("Amount", text: binding.quantity).keyboardType(.decimalPad)
-                    Text(Quantity.unitLabel(ingredients.first { $0.id == binding.wrappedValue.ingredientId }?.baseUnit ?? "")).foregroundStyle(.secondary)
+                    UnitChoice(unit: binding.unit, baseUnit: baseUnit(binding.wrappedValue.ingredientId))
+                        .accessibilityIdentifier("rule-unit-\(modifier.externalModifierId)")
                 }
                 if lookupsReady, !binding.wrappedValue.ingredientId.isEmpty, !knows(binding.wrappedValue.ingredientId) {
                     Label("The ingredient this rule used is no longer in Inventory. Choose another one, or change what this modifier does.", systemImage: "exclamationmark.triangle.fill")
@@ -392,6 +398,10 @@ struct RecipeEditorSheet: View {
                 }
             }
         }
+    }
+
+    private func baseUnit(_ ingredientId: String) -> String {
+        ingredients.first { $0.id == ingredientId }?.baseUnit ?? ""
     }
 
     private func prepare() async {
@@ -447,7 +457,7 @@ struct RecipeEditorSheet: View {
                 ruleValues.append(["externalModifierId": .string(modifierId), "effect": "none"])
             case "add", "remove":
                 // Never publish around a rule that cannot be written out: stop and say so.
-                guard let quantity = Quantity.parseInput(rule.quantity), let unit = ingredients.first(where: { $0.id == rule.ingredientId })?.baseUnit else {
+                guard let quantity = Quantity.parseInput(rule.quantity), knows(rule.ingredientId) else {
                     runner.failure = ActionRunner.Failure(
                         title: String(localized: "Not published"),
                         message: String(localized: "A modifier rule has no ingredient or amount. Check the Modifiers section, then publish again."),
@@ -456,7 +466,8 @@ struct RecipeEditorSheet: View {
                 }
                 ruleValues.append([
                     "externalModifierId": .string(modifierId), "effect": "adjust", "ingredientId": .string(rule.ingredientId),
-                    "quantity": .string(quantity), "unit": .string(unit), "direction": .string(rule.effect),
+                    "quantity": .string(quantity), "unit": .string(rule.unit.isEmpty ? baseUnit(rule.ingredientId) : rule.unit),
+                    "direction": .string(rule.effect),
                 ])
             default:
                 continue
@@ -800,5 +811,30 @@ struct StationsScreen: View {
 
     private func load() async {
         await loader.load { try await model.get("/menu") }
+    }
+}
+
+/// The unit beside an amount: a choice when the ingredient can be measured more than one way
+/// (kg, g, lb, oz), plain text when it cannot ("each").
+private struct UnitChoice: View {
+    @Binding var unit: String
+    let baseUnit: String
+
+    private var units: [String] {
+        let known = Quantity.entryUnits(for: baseUnit)
+        // A recipe written with a pack size keeps it until someone picks something else.
+        return unit.isEmpty || known.contains(unit) ? known : [unit] + known
+    }
+
+    var body: some View {
+        if units.count > 1 {
+            Picker("Unit", selection: Binding(get: { unit.isEmpty ? baseUnit : unit }, set: { unit = $0 })) {
+                ForEach(units, id: \.self) { Text(Quantity.unitLabel($0)).tag($0) }
+            }
+            .labelsHidden()
+            .fixedSize()
+        } else {
+            Text(Quantity.unitLabel(unit.isEmpty ? baseUnit : unit)).foregroundStyle(.secondary)
+        }
     }
 }

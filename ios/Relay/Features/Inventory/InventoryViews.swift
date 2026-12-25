@@ -170,7 +170,7 @@ struct AddIngredientSheet: View {
     @State private var opening = ""
     @State private var threshold = ""
 
-    private let units = ["kg", "g", "l", "ml", "each"]
+    private let units = Quantity.trackingUnits
 
     private var valid: Bool {
         !name.trimmingCharacters(in: .whitespaces).isEmpty
@@ -704,7 +704,7 @@ struct StockEntrySheet: View {
     @State private var note = ""
     @State private var ambiguous = false
 
-    private var units: [String] { [ingredient.baseUnit] + conversions.map(\.fromUnit).filter { $0 != ingredient.baseUnit } }
+    private var units: [String] { Quantity.entryUnits(for: ingredient.baseUnit, packs: conversions.map(\.fromUnit)) }
     private var parsed: String? { Quantity.parseInput(quantity) }
 
     private var title: String {

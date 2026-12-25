@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { ActionButton, Badge, Icon } from '../../ui/parts.tsx';
 import { Empty, Field, FormSheet, LinkButton, Row, Screen, Section, StockBadge, useActions, useLoad, useOwner } from '../kit.tsx';
-import { parseInput, unitLabel } from '../quantity.ts';
+import { BASE_UNITS, parseInput, unitLabel } from '../quantity.ts';
 import { Link } from '../router.tsx';
 import { Amount, AmountField, Remark, Segments, Select, TextField, wrongAmount } from './parts.tsx';
 import type { InventoryIngredient, InventoryList } from './types.ts';
-import { BASE_UNITS, shownIngredients } from './words.ts';
+import { shownIngredients } from './words.ts';
 
 /** Stock by ingredient. On hand, reserved and available are always three separate numbers. */
 export function InventoryScreen() {

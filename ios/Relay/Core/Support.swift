@@ -40,6 +40,20 @@ enum Quantity {
         unit == "l" ? "L" : unit
     }
 
+    /// The units an ingredient can be tracked in.
+    static let trackingUnits = weights + volumes + ["each"]
+    private static let weights = ["kg", "g", "lb", "oz"]
+    private static let volumes = ["l", "ml"]
+
+    /// What an amount of an ingredient can be entered in: its own unit first, then its pack sizes,
+    /// then the other weights or volumes. The server converts; stock stays in the ingredient's unit.
+    static func entryUnits(for baseUnit: String, packs: [String] = []) -> [String] {
+        let related = [weights, volumes].first { $0.contains(baseUnit) } ?? []
+        var units: [String] = []
+        for unit in [baseUnit] + packs + related where !unit.isEmpty && !units.contains(unit) { units.append(unit) }
+        return units
+    }
+
     /// A stored quantity as editable text in the person's locale, without grouping separators.
     static func inputText(_ text: String, locale: Locale = .current) -> String {
         guard let value = decimal(text) else { return text }

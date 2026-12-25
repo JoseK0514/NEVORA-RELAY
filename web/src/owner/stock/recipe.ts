@@ -15,6 +15,8 @@ export interface RuleDraft {
   effect: RuleEffect;
   ingredientId: string;
   quantity: string;
+  /** Left out, the amount is in the ingredient's own unit. */
+  unit?: string;
 }
 
 export interface RecipeDraft {
@@ -69,7 +71,7 @@ export function recipePayload(draft: RecipeDraft, ingredients: Known, recipeId: 
     .sort(([a], [b]) => (a < b ? -1 : 1))
     .map(([externalModifierId, rule]) =>
       adjusts(rule)
-        ? { externalModifierId, effect: 'adjust', ingredientId: rule.ingredientId, quantity: parseInput(rule.quantity, locale), unit: unitOf(ingredients, rule.ingredientId), direction: rule.effect }
+        ? { externalModifierId, effect: 'adjust', ingredientId: rule.ingredientId, quantity: parseInput(rule.quantity, locale), unit: rule.unit || unitOf(ingredients, rule.ingredientId), direction: rule.effect }
         : { externalModifierId, effect: 'none' },
     );
   return {

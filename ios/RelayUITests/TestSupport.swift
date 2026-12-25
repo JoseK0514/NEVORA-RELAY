@@ -297,20 +297,27 @@ class RelayUITestCase: XCTestCase {
         return true
     }
 
+    /// Drags by the distance needed and holds, so the element comes to rest in the upper part of
+    /// the screen: clear of the keyboard, and not flung past the top bar. False when it is there.
+    private func dragTowards(_ target: XCUIElement) -> Bool {
+        let window = app.frame
+        let distance = target.frame.midY - window.height * 0.35
+        guard abs(distance) > 24 else { return false }
+        let step = max(-window.height * 0.3, min(window.height * 0.3, distance))
+        let from = app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: window.width * 0.5, dy: window.height * (step > 0 ? 0.48 : 0.2)))
+        from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -step)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        return true
+    }
+
     /// Taps an element. A tall row at a large text size can have its centre under a bar, where
     /// the system reports no tap point; it is then scrolled a little and tapped near its top.
     func press(_ target: XCUIElement) {
         if target.isHittable { target.tap(); return }
         if answerPasswordPrompt(), target.isHittable { target.tap(); return }
         let window = app.frame
-        // Drags by the distance needed and holds, so the element comes to rest in the upper part
-        // of the screen: clear of the keyboard, and not flung under the top bar.
         for _ in 0..<4 where !target.isHittable {
-            let distance = target.frame.midY - window.height * 0.35
-            guard abs(distance) > 24 else { break }
-            let step = max(-window.height * 0.3, min(window.height * 0.3, distance))
-            let from = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: window.width * 0.5, dy: window.height * (step > 0 ? 0.48 : 0.2)))
-            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -step)), withVelocity: .slow, thenHoldForDuration: 0.3)
+            guard dragTowards(target) else { break }
         }
         if target.isHittable { target.tap(); return }
         let frame = target.frame
@@ -494,8 +501,13 @@ class RelayUITestCase: XCTestCase {
         var swipes = 0
         while !(target.exists && target.isHittable), swipes < maxSwipes {
             if answerPasswordPrompt() { continue }
-            if direction == .up { app.swipeUp() } else { app.swipeDown() }
             swipes += 1
+            // Already in the list: go to where it is, up or down. A swipe could fling past it.
+            if target.exists, !target.frame.isEmpty {
+                if dragTowards(target) { continue }
+                break
+            }
+            if direction == .up { app.swipeUp() } else { app.swipeDown() }
         }
         if !target.exists {
             capture("failure-\(what)")

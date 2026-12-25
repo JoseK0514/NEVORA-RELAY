@@ -157,7 +157,7 @@ final class OnboardingTests: RelayUITestCase {
         let burger = try XCTUnwrap(menuItems.first { $0["name"] as? String == "Burger" }, "Burger is on the imported menu")
         XCTAssertEqual(burger["recipeName"] as? String, "Burger", "The recipe written for Burger is linked to it")
         XCTAssertEqual(Set((burger["stationIds"] as? [String]) ?? []).count, 2, "Linking a recipe leaves the routing alone")
-        XCTAssertEqual(try api.stock("Ground beef").onHand, "0.000", "A new ingredient starts at nothing until it is counted")
+        XCTAssertEqual(Decimal(string: try api.stock("Ground beef").onHand), 0, "A new ingredient starts at nothing until it is counted")
         goBack()
         waitForSetup(api, nextStep: "opening_count")
 
@@ -167,7 +167,7 @@ final class OnboardingTests: RelayUITestCase {
         type("5", into: "opening-Ground beef")
         capture("11-opening-count")
         tap("opening-save")
-        waitUntil("the opening count is on the books", timeout: 30) { (try? api.stock("Ground beef").onHand) == "5.000" }
+        waitUntil("the opening count is on the books", timeout: 30) { Decimal(string: (try? api.stock("Ground beef").onHand) ?? "") == 5 }
         goBack()
         waitUntil("setup is complete on the server", timeout: 30) { (try? api.setupComplete()) == true }
         capture("12-setup-complete")

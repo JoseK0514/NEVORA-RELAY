@@ -8,9 +8,6 @@ export { dateTime };
 
 export const NOT_A_NUMBER = 'Enter a number, for example 5 or 2.5.';
 
-/** The units an ingredient can be tracked in. */
-export const BASE_UNITS = ['kg', 'g', 'l', 'ml', 'each'];
-
 // ---- Inventory
 
 export function shownIngredients(ingredients: InventoryIngredient[], alertsOnly: boolean, search: string): InventoryIngredient[] {
