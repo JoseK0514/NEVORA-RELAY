@@ -344,7 +344,7 @@ function Run({ orderId, run }: { orderId: string; run: OrderRun }) {
                 {attempt.consumed ? <Badge text="Stock used" tone="info" icon="package" /> : null}
                 {attempt.current ? null : <Badge text="Replaced" tone="neutral" icon="undo" />}
               </span>
-              {attempt.dispositionRecord ? <span>{join([`Prepared food: ${dispositionName(attempt.dispositionRecord.classification)}`, attempt.dispositionRecord.reason])}</span> : null}
+              {attempt.dispositionRecord ? <span className="d-reason">{join([`Prepared food: ${dispositionName(attempt.dispositionRecord.classification)}`, attempt.dispositionRecord.reason])}</span> : null}
             </>
           }
           testId={`attempt-${run.generation}-${attempt.portionNo}-${attempt.attemptNumber}`}

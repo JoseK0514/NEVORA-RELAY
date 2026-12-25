@@ -28,7 +28,7 @@ export function DemoLabel({ place }: { place: 'nav' | 'top' }) {
   return (
     <p className={`o-demo o-demo-${place}`} data-testid="demo-label">
       <Icon name="mask" size={18} />
-      <span>Demo · sample orders and stock</span>
+      <span>Demo · sample data</span>
     </p>
   );
 }
