@@ -73,7 +73,7 @@ export function IngredientScreen({ ingredientId }: { ingredientId: string }) {
                 ) : null}
                 {ingredient.usedToday !== undefined && ingredient.wastedToday !== undefined ? (
                   <p className="s-today" data-testid="stock-today">
-                    Used today {display(ingredient.usedToday, unit)} · Wasted today {display(ingredient.wastedToday, unit)}
+                    <span>Used today {display(ingredient.usedToday, unit)}</span> · <span>Wasted today {display(ingredient.wastedToday, unit)}</span>
                   </p>
                 ) : null}
               </div>
@@ -107,7 +107,7 @@ export function IngredientDetailsScreen({ ingredientId }: { ingredientId: string
             <Section title="Warning level">
               <Row
                 title={threshold === null ? 'No warning level set' : 'Low-stock warning'}
-                value={threshold === null ? undefined : `Below ${display(threshold, unit)}`}
+                detail={threshold === null ? undefined : `Below ${display(threshold, unit)}`}
                 testId="warning-level"
                 trailing={
                   manage ? (
@@ -119,11 +119,10 @@ export function IngredientDetailsScreen({ ingredientId }: { ingredientId: string
 
             {open ? <OpenCount count={open} unit={unit} runner={runner} onSheet={setSheet} /> : null}
             {manage && !open ? (
-              <Section title="Long count" footer="For a count that takes a while. Deliveries and tickets recorded after you start are kept when the count is finalized.">
-                <Row
-                  title="Count while stock is moving"
-                  trailing={<Act title="Start" label="Count while stock is moving" kind="plain" small pending={runner.isPending('open-count')} onClick={() => void startLongCount()} testId="action-count-long" />}
-                />
+              <Section footer="For a count that takes a while. Deliveries and tickets recorded after you start are kept when the count is finalized.">
+                <div className="s-inset">
+                  <Act title="Count while stock is moving" glyph="number" kind="plain" pending={runner.isPending('open-count')} onClick={() => void startLongCount()} testId="action-count-long" />
+                </div>
               </Section>
             ) : null}
 

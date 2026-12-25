@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Banner } from '../../ui/parts.tsx';
 import { Field, FormSheet, useActions, useOwner } from '../kit.tsx';
 import { UnitField } from './Inventory.tsx';
-import { Act, AmountField, Remark, Select, TextField } from './parts.tsx';
+import { Act, AmountField, Glyph, Remark, Select, TextField } from './parts.tsx';
 import { type ComponentDraft, draftOf, emptyComponent, NO_RULE, publishable, type RecipeDraft, RecipePublisher, type RuleDraft, type RuleEffect } from './recipe.ts';
 import type { InventoryIngredient, InventoryList, MenuCatalog, MenuItem, Recipe } from './types.ts';
 
@@ -131,6 +131,11 @@ export function RecipeEditor({ existing, menuItem = null, onClose, done }: { exi
                     )}
                   </Field>
                   <AmountField label="Amount" value={component.quantity} onChange={(quantity) => change(component.key, { quantity })} unit={component.unit} testId="component-amount" />
+                  {draft.components.length > 1 ? (
+                    <button type="button" className="s-remove" aria-label={`Remove ${chosen?.name ?? `ingredient ${i + 1}`}`} title="Remove" data-testid="component-remove" onClick={() => setDraft((d) => ({ ...d, components: d.components.filter((c) => c.key !== component.key) }))}>
+                      <Glyph name="remove" size={18} />
+                    </button>
+                  ) : null}
                 </div>
                 {creatingFor === component.key ? (
                   <NewIngredient
@@ -139,15 +144,12 @@ export function RecipeEditor({ existing, menuItem = null, onClose, done }: { exi
                     onCreate={(name, unit) => void createIngredient(component.key, name, unit)}
                     onCancel={() => setCreatingFor(null)}
                   />
-                ) : (
-                  <div className="s-component-foot">
-                    {/* An ingredient that is not in Inventory yet is created here, with its unit. */}
-                    {!component.ingredientId && lookups && owner.can('inventory.manage') ? <Act title="Not in the list? Create it" glyph="add" kind="plain" small onClick={() => setCreatingFor(component.key)} testId="component-new" /> : <span />}
-                    {draft.components.length > 1 ? (
-                      <Act title="Remove" label={`Remove ${chosen?.name ?? `ingredient ${i + 1}`}`} glyph="remove" kind="plain" small onClick={() => setDraft((d) => ({ ...d, components: d.components.filter((c) => c.key !== component.key) }))} testId="component-remove" />
-                    ) : null}
+                ) : !component.ingredientId && lookups && owner.can('inventory.manage') ? (
+                  // An ingredient that is not in Inventory yet is created here, with its unit.
+                  <div>
+                    <Act title="Not in the list? Create it" glyph="add" kind="plain" small onClick={() => setCreatingFor(component.key)} testId="component-new" />
                   </div>
-                )}
+                ) : null}
               </div>
             );
           })}

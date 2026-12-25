@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Badge, Banner } from '../../ui/parts.tsx';
+import { type ReactNode, useState } from 'react';
+import { Badge, Banner, Icon } from '../../ui/parts.tsx';
 import { Field, FormSheet, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
 import { Glyph, type GlyphName, Remark, Segments, Select, StationSwitches } from './parts.tsx';
 import type { MenuCatalog, MenuCategory, MenuItem, RecipeList, Station } from './types.ts';
@@ -14,6 +14,16 @@ function Nothing({ glyph, title, children }: { glyph: GlyphName; title: string; 
         <p>{children}</p>
       </div>
     </Section>
+  );
+}
+
+/** The state of a row that opens a sheet, with the mark that says it opens. */
+function Opens({ on, children }: { on: boolean; children: ReactNode }) {
+  return (
+    <span className="s-opens">
+      {children}
+      {on ? <Icon name="chevron" size={16} /> : null}
+    </span>
   );
 }
 
@@ -46,7 +56,7 @@ export function MenuScreen() {
                     </>
                   }
                   // "Ready" means food at the pass everywhere else in Relay.
-                  trailing={item.ready ? <Badge text="Set up" tone="good" /> : <Badge text="Not set up" tone="warning" />}
+                  trailing={<Opens on={canEdit}>{item.ready ? <Badge text="Set up" tone="good" /> : <Badge text="Not set up" tone="warning" />}</Opens>}
                   onClick={canEdit ? () => setEditing(item) : undefined}
                   testId={`menu-${item.name}`}
                 />
@@ -119,7 +129,7 @@ export function CategoriesScreen() {
                         <span className={all ? 's-line' : 's-line tone-warning'}>{categoryStations(category, menu.stations)}</span>
                       </>
                     }
-                    trailing={all ? <span className="tone-good"><Glyph name="done" size={22} /></span> : <span className="tone-warning"><Glyph name="route" size={20} /></span>}
+                    trailing={<Opens on={canEdit}>{all ? <span className="tone-good"><Glyph name="done" size={22} /></span> : <span className="tone-warning"><Glyph name="route" size={20} /></span>}</Opens>}
                     onClick={canEdit ? () => setEditing(category) : undefined}
                     testId={`category-${category.name ?? 'none'}`}
                   />

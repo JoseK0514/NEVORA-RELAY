@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Badge, Banner } from '../../ui/parts.tsx';
 import { Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
-import { Act, Glyph, Remark } from './parts.tsx';
+import { Act, Glyph } from './parts.tsx';
 import { display, unitLabel } from './quantity.ts';
 import { RecipeEditor } from './RecipeEditor.tsx';
 import type { RecipeList, RecipeVersions } from './types.ts';
@@ -112,7 +112,10 @@ export function RecipeScreen({ recipeId }: { recipeId: string }) {
           </>
         ) : (
           <Section>
-            <Remark glyph="recipe">Recipe not found</Remark>
+            <div className="o-empty">
+              <Glyph name="recipe" size={30} />
+              <h2>Recipe not found</h2>
+            </div>
           </Section>
         )
       }

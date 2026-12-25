@@ -28,11 +28,11 @@
 .s-cell-main.tone-critical { color: var(--critical); }
 .s-cell-main.tone-warning { color: var(--warning); }
 .s-cell .s-number { white-space: nowrap; }
-.s-cell .s-unit { display: inline-block; min-width: 2.3em; text-align: start; font-size: 0.82rem; font-weight: 500; color: var(--quiet); }
+.s-cell .s-unit { display: inline-block; min-width: 2.6em; text-align: start; font-size: 0.82rem; font-weight: 500; color: var(--quiet); }
 .s-cell-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* One ingredient */
-.s-summary { display: grid; gap: 20px; padding: 22px; }
+.s-summary { display: grid; gap: 20px; padding: 20px 18px; }
 .s-figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .s-figures dt { color: var(--quiet); font-size: 0.88rem; font-weight: 500; }
 .s-figures dd { font-size: 1.85rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
@@ -40,6 +40,7 @@
 .s-figures .s-unit { font-size: 1rem; font-weight: 500; letter-spacing: 0; color: var(--quiet); }
 .s-summary .s-remark { padding: 0; }
 .s-record { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.s-today span { white-space: nowrap; }
 .s-today { color: var(--quiet); font-size: 0.94rem; font-variant-numeric: tabular-nums; }
 .s-entry { flex: 1; min-width: 0; display: grid; gap: 4px; padding: 14px 18px; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
 .s-entry .quiet { font-size: 0.9rem; }
@@ -50,12 +51,16 @@
 .s-entry-head strong { font-weight: 600; }
 .s-entry-head strong:last-child { white-space: nowrap; }
 .s-movement { display: flex; align-items: center; }
-.s-movement > .button { margin-inline: 0 18px; }
+/* "Reverse" sits under the amount, so that every amount in the list lines up. */
+.s-movement { position: relative; }
+.s-movement > .button { position: absolute; right: 18px; bottom: 12px; }
+.s-movement:has(> .button) > .s-entry { padding-inline-end: 18px; }
+.s-movement:has(> .button) > .s-entry > .quiet { padding-inline-end: 132px; }
 .s-pinned { display: flex; align-items: center; gap: 6px; }
 
 /* Fields */
 .s-select { position: relative; display: block; min-width: 0; }
-.s-select select { appearance: none; padding-inline-end: 38px !important; text-overflow: ellipsis; cursor: pointer; }
+.o-field .s-select select { appearance: none; padding-inline-end: 38px; text-overflow: ellipsis; cursor: pointer; }
 .s-select > .icon { position: absolute; right: 14px; top: 16px; color: var(--quiet); pointer-events: none; }
 .s-amount { display: flex; align-items: center; gap: 10px; }
 .s-amount input { flex: 1 1 0; min-width: 0; }
@@ -64,13 +69,15 @@
 .o-field input[aria-invalid="true"], .s-count-line input[aria-invalid="true"] { border-color: var(--critical); box-shadow: 0 0 0 1px var(--critical); }
 .s-about { margin-top: -8px; color: var(--quiet); font-weight: 500; }
 .s-reason { display: grid; gap: 14px; }
-.s-reason textarea { min-height: 84px; padding-block: 11px; line-height: 1.4; resize: vertical; }
+.s-reason .o-field textarea { min-height: 84px; padding: 11px 14px; line-height: 1.4; resize: vertical; }
 .s-group { min-width: 0; border: 0; display: grid; gap: 8px; }
 .s-group legend, .s-label { padding: 0 0 8px; font-weight: 600; }
 .s-label { padding: 0; }
 .s-switches { border-radius: var(--r-control); background: var(--inset); }
 .s-switch { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; padding: 8px 14px; font-weight: 500; cursor: pointer; }
 .s-switch + .s-switch { border-top: 1px solid var(--line); }
+/* On its own, outside a list of switches, it lines up with the fields around it. */
+.s-switch:not(.s-switches > *) { padding-inline: 0; }
 /* The real control covers its whole row, so the row is what a finger or a screen reader hits. */
 .s-switch input, .s-segments input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .s-switch:has(input:focus-visible), .s-segments label:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 1px; border-radius: var(--r-control); }
@@ -82,6 +89,10 @@
 .s-segments label { position: relative; min-height: 44px; padding: 0 16px; display: grid; place-items: center; border-radius: 12px; font-weight: 600; font-size: 0.94rem; white-space: nowrap; }
 .s-segments label:has(input:checked) { background: var(--raised); box-shadow: var(--shadow-control); }
 
+/* A sheet's title starts where its fields start. */
+.sheet:has(.o-form [class^="s-"]) > h2 { padding-inline: 0; }
+.sheet .s-remark { padding: 0; }
+
 /* The recipe editor needs more room than an ordinary sheet, and keeps Publish within reach. */
 .sheet:has(.s-editor) { width: min(100% - 24px, 640px); }
 .sheet:has(.s-editor) .sheet-actions { position: sticky; bottom: -16px; margin: 0 -16px -16px; padding: 12px 16px 16px; background: var(--surface); border-top: 1px solid var(--line); }
@@ -90,9 +101,10 @@
 .s-blocked { display: grid; gap: 8px; }
 .s-component { display: grid; gap: 12px; padding: 14px; border-radius: 20px; background: var(--inset); }
 .s-pair { display: grid; grid-template-columns: minmax(0, 1fr) 180px; align-items: start; gap: 12px; }
-.s-component-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; }
-.s-component-foot:not(:has(button)) { display: none; }
-.s-component .s-remark { padding: 0; font-size: 0.9rem; }
+.s-pair:has(> .s-remove) { grid-template-columns: minmax(0, 1fr) 180px 48px; }
+/* Beside the field, below the height of its label. */
+.s-remove { width: 48px; height: 48px; margin-top: 29px; display: grid; place-items: center; border: 0; border-radius: var(--r-control); background: var(--tint); color: var(--accent); cursor: pointer; }
+.s-component .s-remark { font-size: 0.9rem; }
 .s-new { display: grid; gap: 14px; padding: 14px; border-radius: var(--r-control); background: var(--surface); box-shadow: var(--shadow-control); }
 
 /* Setup */
@@ -118,13 +130,16 @@
 .s-count-line { display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 10px 18px; }
 .s-count-line input { width: 124px; height: 48px; padding: 0 14px; text-align: end; font-variant-numeric: tabular-nums; border: 1px solid var(--field-line); border-radius: var(--r-control); background: var(--surface); }
 .s-count-unit { min-width: 2.4em; color: var(--quiet); }
-.s-save { position: sticky; bottom: 16px; display: grid; }
+.s-save { display: grid; }
+/* Within reach once there is something to save; before that it stays out of the way. */
+.s-save:has(:enabled) { position: sticky; bottom: 16px; }
+.s-opens { display: flex; align-items: center; gap: 12px; color: var(--faint); }
 
 @media (prefers-reduced-motion: no-preference) {
   .s-track, .s-track::before { transition: background-color 150ms ease-out, translate 200ms cubic-bezier(0.2, 0, 0, 1); }
 }
 @media (max-width: 760px) {
-  .s-save { bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .s-save:has(:enabled) { bottom: calc(84px + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 640px) {
   .s-stock-head { display: none; }
@@ -137,9 +152,16 @@
   .s-figures { gap: 10px; }
   .s-figures dd { font-size: 1.25rem; }
   .s-figures .s-unit { font-size: 0.82rem; }
-  .s-record .button { flex-direction: column; gap: 4px; padding: 10px 6px; font-size: 0.94rem; }
+  .s-record .button.button { flex-direction: column; gap: 4px; padding: 10px 2px; font-size: 0.9rem; white-space: nowrap; }
+  .s-tools .s-segments { flex: 1 1 100%; }
+  .s-count-line { gap: 8px; }
+  .s-count-line input { width: 104px; padding-inline: 10px; }
+  .s-count-line .o-row-detail { font-size: 0.82rem; }
   .s-movement { flex-wrap: wrap; }
   .s-movement > .s-entry { flex-basis: 100%; }
-  .s-movement > .button { margin: 0 18px 14px; }
+  .s-movement > .button { position: static; margin: 0 18px 14px; }
+  .s-movement:has(> .button) > .s-entry > .quiet { padding-inline-end: 0; }
   .s-pair { grid-template-columns: minmax(0, 1fr); }
+  .s-pair:has(> .s-remove) { grid-template-columns: minmax(0, 1fr) 48px; }
+  .s-pair:has(> .s-remove) > :first-child { grid-column: 1 / -1; }
 }
