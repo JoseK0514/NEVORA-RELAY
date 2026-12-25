@@ -47,6 +47,13 @@ export function serviceDay(day: string): string {
   return date ? new Intl.DateTimeFormat(EN, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(date) : day;
 }
 
+/** Why this day cannot be exported, or null. `day` is what a date field holds: empty unless it is a whole date. */
+export function whyNotDay(day: string, today: string): string | null {
+  if (!day) return 'Enter the whole date: day, month and year.';
+  if (!/^2\d{3}-\d{2}-\d{2}$/.test(day)) return 'Check the year.';
+  return day > today ? `That day hasn’t started yet. The latest is ${serviceDay(today)}.` : null;
+}
+
 export function shiftDay(day: string, by: number): string {
   const date = dayAt(day);
   if (!date) return day;

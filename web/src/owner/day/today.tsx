@@ -27,6 +27,8 @@ const TODAY_SHAPE: Part[] = [{ rows: 1, icon: true }, { title: true, rows: 6, ic
 const DEMO_SHAPE: Part[] = [{ title: true, rows: 1, icon: true, foot: true }, { rows: 1, icon: true }, { title: true, rows: 6, icon: true, end: true }, { rows: 1, icon: true, detail: 1 }, { rows: 3, icon: true }];
 const LIST_SHAPE: Part[] = [{ rows: 4, detail: 1, end: true, foot: true }];
 
+const AGAIN_MS = 15_000;
+
 /**
  * An order becomes late by waiting, which nothing announces. The numbers are read again when the
  * next open order passes the target, so Today never says that all is well when it no longer is.
@@ -39,8 +41,18 @@ function useToday(): Loaded<Today> {
     const target = data.targetTicketMinutes * 60;
     const waits = data.tickets.flatMap((t) => (t.handedOffAt === null && !t.closedByManager && !t.late && t.seconds !== null ? [target - t.seconds] : []));
     if (waits.length === 0) return;
-    const timer = setTimeout(() => void reload(), Math.max(3, Math.min(...waits) + 2) * 1000);
-    return () => clearTimeout(timer);
+    let over = false;
+    let timer: ReturnType<typeof setTimeout>;
+    // New numbers end this and start it over. While a read fails there are none, so it is tried again.
+    const readAgain = async () => {
+      await reload();
+      if (!over) timer = setTimeout(() => void readAgain(), AGAIN_MS);
+    };
+    timer = setTimeout(() => void readAgain(), Math.max(3, Math.min(...waits) + 2) * 1000);
+    return () => {
+      over = true;
+      clearTimeout(timer);
+    };
   }, [data, reload]);
   return load;
 }

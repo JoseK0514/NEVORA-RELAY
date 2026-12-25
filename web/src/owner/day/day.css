@@ -111,6 +111,9 @@
 .d-danger { display: contents; }
 .d-danger .button { background-color: var(--critical-fill); color: var(--critical); }
 .d-current { display: inline-flex; }
+/* A day that cannot be exported: its files look as closed as they are. */
+.d-export-day:has([aria-invalid="true"]) + .o-section .o-row-link:disabled,
+.d-export-day:has([aria-invalid="true"]) + .o-section .o-row-link:disabled * { color: var(--faint); cursor: default; }
 .d-mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: 0.04em; }
 .d-code { padding: 24px 12px; border-radius: var(--r-control); background: var(--inset); text-align: center; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: clamp(1.35rem, 6.4vw, 1.9rem); font-weight: 650; letter-spacing: 0.04em; user-select: all; overflow-wrap: anywhere; }
 .d-file { padding-inline: 18px; }

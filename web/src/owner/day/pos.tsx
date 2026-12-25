@@ -90,7 +90,7 @@ export function PosScreen() {
                 </Section>
                 {manages && connection.externalLocationId === null ? <LocationChoice busy={runner.pending.size > 0} pendingKey={(id) => runner.isPending(`map-${id}`)} choose={(id) => void choose(connection, id)} /> : null}
                 <div className="d-tools">
-                  {manages && connection.externalLocationId !== null ? (
+                  {owner.canAny(['pos.manage', 'config.manage']) && connection.externalLocationId !== null ? (
                     <Tool
                       title="Update the menu from the POS"
                       icon="download"

@@ -108,6 +108,8 @@ export class OwnerModel {
    * with the same details opens it, and does not create a second one.
    */
   private madeButNotOpened: { details: string; locationId: string } | null = null;
+  /** A location asked for without an answer, and the locations there were before: any other one with its name is it. */
+  private unanswered: { wanted: string; before: ReadonlySet<string> } | null = null;
 
   constructor(api: ApiClient = new ApiClient('/api/v1', ownerTokens)) {
     this.api = api;
@@ -284,7 +286,24 @@ export class OwnerModel {
   async createLocation(names: { locationName: string; timezone: string; serviceDayCutoff: string }): Promise<void> {
     const businessId = this.state.place?.businessId;
     if (!businessId) throw new ApiError('server', 'Choose a restaurant first.');
-    await this.makeAndOpen(`/businesses/${businessId}/locations`, names);
+    const name = names.locationName.trim().toLowerCase();
+    const wanted = JSON.stringify([businessId, name]);
+    const before = this.unanswered?.wanted === wanted ? this.unanswered.before : new Set(this.state.session ? placesOf(this.state.session).map((p) => p.location.id) : []);
+    try {
+      await this.makeAndOpen(`/businesses/${businessId}/locations`, names);
+    } catch (error) {
+      if (!(error instanceof ApiError)) throw error;
+      if (error.kind !== 'server' || error.status >= 500) this.unanswered = { wanted, before };
+      if (error.code !== 'LOCATION_EXISTS') throw error;
+      // It may be the one just asked for, when the answer to that was lost on the way.
+      const session = await this.guarded(() => this.api.get<SessionOverview>('/session'));
+      const made = placesOf(session).find((p) => p.businessId === businessId && !before.has(p.location.id) && p.location.name.toLowerCase() === name)?.location;
+      const asAsked = made?.timezone === names.timezone && made.serviceDayCutoff?.slice(0, 5) === names.serviceDayCutoff;
+      // Made with other details than these, it is listed from now on, and the name is taken.
+      if (made) this.enter(session, asAsked ? made.id : undefined);
+      if (!asAsked) throw error;
+    }
+    this.unanswered = null;
   }
 
   private async makeAndOpen(path: string, names: Record<string, string>): Promise<void> {

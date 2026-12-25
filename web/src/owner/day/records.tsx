@@ -6,13 +6,13 @@ import { useOpenedFrom, useQuery } from '../router.tsx';
 import { toSetup } from '../setup.ts';
 import type { Part } from '../skeleton.tsx';
 import { Segments, StationSwitches } from '../stock/parts.tsx';
-import { RecipeEditor } from '../stock/RecipeEditor.tsx';
-import type { MenuCatalog, MenuItem, Recipe, RecipeList, Station } from '../stock/types.ts';
+import { type Dish, RecipeEditor } from '../stock/RecipeEditor.tsx';
+import type { MenuCatalog, Recipe, RecipeList, Station } from '../stock/types.ts';
 import { inOrder, itemTitle } from '../stock/words.ts';
 import { Choices, EmptyCard, Fact, Note, useZone } from './parts.tsx';
-import { fixFor, ordersSentText, problemText, resolvable } from './problems.ts';
+import { fixFor, mayRoute, ordersSentText, problemText, resolvable } from './problems.ts';
 import type { AuditLog, DailyReview, ExceptionItem, IntegrationStatus, RecoveryStatus } from './shapes.ts';
-import { amount, auditAction, dash, dateTime, decisionWords, humanize, join, joinPages, kitchenWords, parseAmount, reasonValid, resolutionName, serviceDay, unitLabel } from './words.ts';
+import { amount, auditAction, dash, dateTime, decisionWords, humanize, join, joinPages, kitchenWords, parseAmount, reasonValid, resolutionName, serviceDay, unitLabel, whyNotDay } from './words.ts';
 
 // MARK: Exceptions
 
@@ -94,7 +94,7 @@ function ProblemActions({ item, fixes, resolve }: { item: ExceptionItem; fixes: 
   );
 }
 
-type FixSheet = { kind: 'route'; item: ExceptionItem; dish: MenuItem; stations: Station[] } | { kind: 'recipe'; dish: MenuItem; recipe: Recipe | null; modifiers: boolean };
+type FixSheet = { kind: 'route'; item: ExceptionItem; dish: Dish; stationIds: string[]; stations: Station[] } | { kind: 'recipe'; dish: Dish; recipe: Recipe | null; modifiers: boolean };
 
 /** Starts a fix: reads what its sheet needs, then opens the sheet here, over the problem it is about. */
 function useFixes(runner: ReturnType<typeof useActions>) {
@@ -104,9 +104,7 @@ function useFixes(runner: ReturnType<typeof useActions>) {
   const keyOf = (item: ExceptionItem) => `fix-${item.id}`;
   const route = async (item: ExceptionItem) => {
     const { items, stations } = await owner.get<MenuCatalog>('/menu');
-    const dish = items.find((m) => m.id === item.menuItemId);
-    if (!dish) throw new Error('This item is no longer in the menu. Update the menu from the POS, then try again.');
-    setSheet({ kind: 'route', item, dish, stations });
+    setSheet({ kind: 'route', item, dish: dishOf(item, items), stationIds: items.find((m) => m.id === item.menuItemId)?.stationIds ?? [], stations });
   };
   const begin: Record<'route' | 'menu' | 'recipe', (item: ExceptionItem) => Promise<void>> = {
     route,
@@ -117,15 +115,15 @@ function useFixes(runner: ReturnType<typeof useActions>) {
       await owner.command('pos.importMenu', { connectionId: connection.id });
       const { exceptions } = await owner.get<{ exceptions: ExceptionItem[] }>('/exceptions', { status: 'open' });
       const now = exceptions.find((e) => e.id === item.id);
-      if (!now) return;
+      if (!now) return runner.confirm('Menu updated');
       if (now.menuItemId === null) throw new Error(`The menu is up to date, but the POS does not list ${item.itemName ?? 'this item'}. Add it to the menu in the POS, then try again.`);
-      await route(now);
+      if (owner.canAny(mayRoute)) await route(now);
+      else runner.confirm('Menu updated. An owner or manager can choose its station.');
     },
     recipe: async (item) => {
       const [{ items }, { recipes }] = await Promise.all([owner.get<MenuCatalog>('/menu'), owner.get<RecipeList>('/recipes')]);
-      const dish = items.find((m) => m.id === item.menuItemId);
-      if (!dish) throw new Error('This item is no longer in the menu. Update the menu from the POS, then try again.');
-      setSheet({ kind: 'recipe', dish, recipe: recipes.find((r) => r.id === dish.recipeId) ?? null, modifiers: item.type === 'UNMAPPED_MODIFIER' });
+      const recipeId = items.find((m) => m.id === item.menuItemId)?.recipeId ?? item.recipeId;
+      setSheet({ kind: 'recipe', dish: dishOf(item, items), recipe: recipes.find((r) => r.id === recipeId) ?? null, modifiers: item.type === 'UNMAPPED_MODIFIER' });
     },
   };
   return {
@@ -134,18 +132,29 @@ function useFixes(runner: ReturnType<typeof useActions>) {
     start: (item: ExceptionItem, kind: 'route' | 'menu' | 'recipe') => runner.run(keyOf(item), () => begin[kind](item)),
     sheet:
       sheet?.kind === 'route' ? (
-        <RouteSheet {...sheet} done={(sent) => runner.confirm(ordersSentText(itemTitle(sheet.dish), sent))} onClose={close} />
+        <RouteSheet {...sheet} done={(sent) => runner.confirm(ordersSentText(sheet.dish.name, sent))} onClose={close} />
       ) : sheet?.kind === 'recipe' ? (
         <RecipeEditor existing={sheet.recipe} menuItem={sheet.dish} atModifiers={sheet.modifiers} done={() => runner.confirm('Recipe published')} onClose={close} />
       ) : null,
   };
 }
 
+/**
+ * The dish a problem is about. The menu lists only what the POS still sells, but orders for a dish
+ * it has dropped are still waiting, and its stations and recipe can still be set.
+ */
+function dishOf(item: ExceptionItem, items: MenuCatalog['items']): Dish {
+  const listed = items.find((m) => m.id === item.menuItemId);
+  if (listed) return { id: listed.id, name: itemTitle(listed) };
+  if (!item.menuItemId) throw new Error('This item is not in the menu yet. Update the menu first.');
+  return { id: item.menuItemId, name: item.itemName ?? 'This item', sold: false };
+}
+
 /** Where an item is prepared, and with the same tap the orders waiting for it. */
-function RouteSheet({ item, dish, stations, done, onClose }: { item: ExceptionItem; dish: MenuItem; stations: Station[]; done: (sent: number) => void; onClose: () => void }) {
+function RouteSheet({ item, dish, stationIds: current, stations, done, onClose }: { item: ExceptionItem; dish: Dish; stationIds: string[]; stations: Station[]; done: (sent: number) => void; onClose: () => void }) {
   const owner = useOwner();
   const runner = useActions();
-  const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set(dish.stationIds));
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set(current));
   const stationIds = inOrder(chosen, stations);
   const submit = async () => {
     let sent = 0;
@@ -156,8 +165,8 @@ function RouteSheet({ item, dish, stations, done, onClose }: { item: ExceptionIt
     return ok;
   };
   return (
-    <FormSheet title={itemTitle(dish)} confirm="Save and send" disabled={stationIds.length === 0} runner={runner} submit={submit} onClose={onClose} testId="route-sheet">
-      <StationSwitches stations={stations} chosen={chosen} onChange={setChosen} hint="Orders waiting for this item go to the kitchen now, and new ones from now on." testId="route-station" />
+    <FormSheet title={dish.name} confirm="Save and send" disabled={stationIds.length === 0} runner={runner} submit={submit} onClose={onClose} testId="route-sheet">
+      <StationSwitches stations={stations} chosen={chosen} onChange={setChosen} hint={dish.sold === false ? 'The POS no longer sells this item. The orders still waiting for it go to the kitchen now.' : 'Orders waiting for this item go to the kitchen now, and new ones from now on.'} testId="route-station" />
     </FormSheet>
   );
 }
@@ -263,11 +272,21 @@ export function ExportScreen() {
   const owner = useOwner();
   const runner = useActions();
   const [file, setFile] = useState<string | null>(null);
-  const [day, setDay] = useState<string | null>(null);
+  /** What the field holds, half typed or not. `null`: untouched, so it follows today. */
+  const [typed, setTyped] = useState<string | null>(null);
+  const [settled, setSettled] = useState(true);
   // Which day it is now is the restaurant's to say: its day does not start at midnight.
   const review = useLoad<DailyReview>(owner.can('export.run') ? '/daily-review' : null);
   const today = review.data?.serviceDay ?? null;
-  const chosen = day ?? today;
+  const chosen = typed ?? today;
+  const refusal = today === null || chosen === null ? null : whyNotDay(chosen, today);
+  // On the way to a date every key makes another one, so what is wrong with it is said after a pause.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each key starts the pause again.
+  useEffect(() => {
+    if (settled) return;
+    const pause = setTimeout(() => setSettled(true), 1200);
+    return () => clearTimeout(pause);
+  }, [typed, settled]);
   if (!owner.can('export.run')) {
     return (
       <Screen title="Export" back={toSetup}>
@@ -279,14 +298,14 @@ export function ExportScreen() {
   }
   const create = (kind: string) =>
     runner.run(kind, async () => {
-      const { name, blob } = await owner.download(`/exports/${kind}`, { serviceDay: day });
+      const { name, blob } = await owner.download(`/exports/${kind}`, { serviceDay: chosen });
       save(name, blob);
       setFile(name);
     });
   return (
     <Screen title="Export" back={toSetup} runner={runner} testId="export">
       <div className="o-card d-form d-export-day">
-        <Field label="Service day" hint={review.error ? 'Today’s date couldn’t be read, so only today can be exported.' : chosen === null ? '\u00a0' : chosen === today ? `Today so far · ${serviceDay(chosen)}` : serviceDay(chosen)}>
+        <Field label="Service day" error={settled ? refusal : null} hint={refusal ? 'Finish typing the date.' : today === null && review.error ? 'Today’s date couldn’t be read, so only today can be exported.' : chosen === null ? '\u00a0' : chosen === today ? `Today so far · ${serviceDay(chosen)}` : serviceDay(chosen)}>
           {(id, describedBy) => (
             <input
               id={id}
@@ -295,12 +314,14 @@ export function ExportScreen() {
               max={today ?? undefined}
               disabled={today === null}
               aria-describedby={describedBy}
+              aria-invalid={settled && refusal ? true : undefined}
               onChange={(e) => {
-                const wanted = e.target.value;
-                // Cleared, or a day that has not begun: today, which is what an empty field means.
-                setDay(!wanted || !today || wanted >= today ? null : wanted);
+                // Kept as typed: a date changed half way would send the keys that follow somewhere else.
+                setTyped(e.target.value);
+                setSettled(false);
                 setFile(null);
               }}
+              onBlur={() => setSettled(true)}
               data-testid="export-day"
             />
           )}
@@ -312,7 +333,7 @@ export function ExportScreen() {
             key={kind}
             icon={icon}
             title={title}
-            disabled={runner.pending.size > 0}
+            disabled={runner.pending.size > 0 || refusal !== null}
             onClick={() => void create(kind)}
             trailing={runner.isPending(kind) ? <span className="spinner" aria-hidden="true" /> : <span className="tone-info d-current"><Icon name="download" size={20} /></span>}
             testId={`export-${kind}`}

@@ -12,13 +12,16 @@ export type Fix =
   | { kind: 'open'; title: string; to: string }
   | { kind: 'ask'; text: string };
 
-const mayRoute = ['config.manage', 'recipes.manage'];
+export const mayRoute = ['config.manage', 'recipes.manage'];
+
+/** The server lets whoever manages the POS or the setup refresh the menu; which connection to ask is read with one of the others. */
+const mayRefreshMenu = (canAny: (permissions: string[]) => boolean): boolean => canAny(['pos.manage']) || (canAny(['config.manage']) && canAny(['diagnostics.view']));
 
 /** `null`: there is nothing to press, only something to read and resolve. */
 export function fixFor(item: Pick<ExceptionItem, 'type' | 'menuItemId' | 'recipeId' | 'orderId' | 'orderReference' | 'sourceId'>, canAny: (permissions: string[]) => boolean): Fix | null {
   switch (item.type) {
     case 'UNROUTED_ITEM':
-      if (item.menuItemId === null) return canAny(['pos.manage']) ? { kind: 'menu', title: 'Update the menu' } : { kind: 'ask', text: 'Ask the owner to update the menu. Then its station can be chosen.' };
+      if (item.menuItemId === null) return mayRefreshMenu(canAny) ? { kind: 'menu', title: 'Update the menu' } : { kind: 'ask', text: 'Ask an owner or manager to update the menu. Then its station can be chosen.' };
       return canAny(mayRoute) ? { kind: 'route', title: 'Choose stations' } : { kind: 'ask', text: 'An owner or manager can choose its station.' };
     case 'MISSING_RECIPE':
       return canAny(['recipes.manage']) ? { kind: 'recipe', title: item.recipeId ? 'Open the recipe' : 'Add the recipe' } : { kind: 'ask', text: 'An owner or manager can add its recipe.' };
