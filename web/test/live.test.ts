@@ -156,6 +156,25 @@ test('under a steady stream of events the board keeps up, and the last change is
   assert.ok(server.reads() - before <= 6, `${server.reads() - before} reads for 20 events`);
 });
 
+test('the steps of one burst are read together, when it ends', async () => {
+  const server = fakeServer();
+  const live = follow(server);
+  live.start();
+  await wait(100);
+  const before = server.reads();
+  for (const n of ['102', '103', '104', '105', '106']) {
+    server.newTicket(n);
+    await wait(60);
+  }
+  const during = server.reads() - before;
+  await wait(400);
+  const board = shown(live);
+  live.stop();
+  assert.equal(during, 0, 'nothing half-finished is shown');
+  assert.equal(server.reads() - before, 1);
+  assert.equal(board?.length, 6);
+});
+
 /** Follows a place until access to it ends, and says how it ended. */
 function followUntilLost(server: ReturnType<typeof fakeServer>) {
   const lost: ApiError[] = [];

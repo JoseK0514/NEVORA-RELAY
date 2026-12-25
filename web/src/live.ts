@@ -29,8 +29,11 @@ interface StreamPayload {
 
 /** Silence this long means the stream is dead: the server sends a heartbeat every few seconds. */
 const SILENCE_MS = 25_000;
-/** Changes that arrive together are read once, this long after the first of them. */
+/** Changes that arrive together are read once, this long after the last of them, so that a ticket's
+ *  half-finished steps don't flash by ... */
 const SETTLE_MS = 120;
+/** ... but never later than this after the first: a steady stream must not hold the board back. */
+const LONGEST_SETTLE_MS = 500;
 /** How long to wait after a board read that failed: twice as long each time, up to the longest. */
 const FIRST_PAUSE_MS = 500;
 const LONGEST_PAUSE_MS = 10_000;
@@ -46,6 +49,8 @@ export class LiveStore {
   private readonly listeners = new Set<() => void>();
   private stopper: AbortController | null = null;
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
+  /** When the read that is waiting has to go ahead, whatever else is reported. */
+  private readBy = 0;
   /** A read for a reported change is on its way. It is never cut short: another follows it if need be. */
   private catchingUp = false;
   /** The stream is up and the server is heard on it. */
@@ -297,12 +302,14 @@ export class LiveStore {
     this.onChange();
     this.needed = this.asked + 1;
     // While reads fail, the next one is already due, no sooner than its pause allows.
-    if (this.failedReads === 0 && !this.refreshTimer) this.catchUpIn(SETTLE_MS);
+    if (this.failedReads > 0) return;
+    this.catchUpIn(this.refreshTimer ? Math.min(SETTLE_MS, Math.max(0, this.readBy - Date.now())) : SETTLE_MS);
   }
 
   private catchUpIn(ms: number): void {
     if (!this.stopper) return;
     if (this.refreshTimer) clearTimeout(this.refreshTimer);
+    else this.readBy = Date.now() + LONGEST_SETTLE_MS;
     this.refreshTimer = setTimeout(() => {
       this.refreshTimer = null;
       void this.catchUp();

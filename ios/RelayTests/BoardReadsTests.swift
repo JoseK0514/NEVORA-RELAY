@@ -12,7 +12,7 @@ final class BoardReadsTests: XCTestCase {
         private(set) var reads = 0
         private(set) var cutShort = 0
         private(set) var screen = 0
-        let board = BoardReads(settle: .milliseconds(20), firstPause: .milliseconds(40), longestPause: .milliseconds(80))
+        let board = BoardReads(settle: .milliseconds(20), longestSettle: .milliseconds(60), firstPause: .milliseconds(40), longestPause: .milliseconds(80))
 
         init() {
             board.read = { [unowned self] in try await self.load() }
@@ -115,6 +115,24 @@ final class BoardReadsTests: XCTestCase {
         await eventually("the last change is on the board") { kitchen.screen == 26 }
         XCTAssertEqual(kitchen.cutShort, 0)
         XCTAssertLessThan(kitchen.reads, 15, "a burst is read once, not once for each event")
+    }
+
+    func testTheStepsOfOneBurstAreReadTogetherWhenItEnds() async {
+        var read = 0
+        let board = BoardReads(settle: .milliseconds(300), longestSettle: .seconds(60))
+        board.read = {
+            read += 1
+            _ = board.show(board.ask())
+        }
+        for _ in 0 ..< 8 {
+            board.need()
+            await wait(80)
+        }
+        XCTAssertEqual(read, 0, "a burst that goes on is not read half-way")
+        await eventually("it is read when it ends") { read == 1 }
+        await wait(400)
+        XCTAssertEqual(read, 1)
+        board.stop()
     }
 
     func testAnOlderAnswerNeverReplacesANewerOne() {

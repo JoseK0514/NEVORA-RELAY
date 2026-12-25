@@ -13,8 +13,11 @@ final class BoardReads {
     /// Told of a read that failed. Answers whether to try again.
     var failed: (Error) -> Bool = { _ in true }
 
-    /// Changes that arrive together are read once, this long after the first of them.
+    /// Changes that arrive together are read once, this long after the last of them, so that a
+    /// ticket's half-finished steps don't flash by, but never later than `longestSettle` after the
+    /// first: a steady stream must not hold the board back.
     private let settle: Duration
+    private let longestSettle: Duration
     /// The wait after a failed read: twice as long each time, up to the longest.
     private let firstPause: Duration
     private let longestPause: Duration
@@ -27,9 +30,12 @@ final class BoardReads {
     private var failures = 0
     private var reader: Task<Void, Never>?
     private var pausing = false
+    /// When the read that is waiting for a burst to end has to go ahead. Nil while nothing waits for that.
+    private var readBy: ContinuousClock.Instant?
 
-    init(settle: Duration = .milliseconds(120), firstPause: Duration = .milliseconds(500), longestPause: Duration = .seconds(10)) {
+    init(settle: Duration = .milliseconds(120), longestSettle: Duration = .milliseconds(500), firstPause: Duration = .milliseconds(500), longestPause: Duration = .seconds(10)) {
         self.settle = settle
+        self.longestSettle = longestSettle
         self.firstPause = firstPause
         self.longestPause = longestPause
     }
@@ -62,7 +68,11 @@ final class BoardReads {
     /// The stream reported a change. A read in progress goes on, and another follows it.
     func need() {
         needed = asked + 1
-        if reader == nil { start(after: settle) }
+        if reader == nil {
+            start(after: settle)
+        } else if let readBy {
+            start(after: min(settle, max(ContinuousClock.now.duration(to: readBy), .zero)), readBy: readBy)
+        }
     }
 
     /// The stream is up again. What it reported before it dropped is not reported again.
@@ -77,6 +87,7 @@ final class BoardReads {
         reader?.cancel()
         reader = nil
         pausing = false
+        readBy = nil
     }
 
     /// Nothing is held any more, so nothing is old.
@@ -89,8 +100,9 @@ final class BoardReads {
 
     private var pause: Duration { min(firstPause * (1 << min(failures - 1, 10)), longestPause) }
 
-    private func start(after wait: Duration) {
+    private func start(after wait: Duration, readBy limit: ContinuousClock.Instant? = nil) {
         stop()
+        readBy = limit ?? .now + longestSettle
         reader = Task { [weak self] in await self?.run(after: wait) }
     }
 
@@ -98,10 +110,12 @@ final class BoardReads {
         var wait = wait
         while behind {
             pausing = failures > 0
+            if pausing { readBy = nil } else if readBy == nil { readBy = .now + longestSettle }
             try? await Task.sleep(for: wait)
             // Whoever cancelled this has already taken its place or put it away.
             if Task.isCancelled { return }
             pausing = false
+            readBy = nil
             // Another read, such as the one after an action, may have made it good meanwhile.
             guard behind else { break }
             do {
