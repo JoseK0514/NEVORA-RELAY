@@ -79,7 +79,8 @@ Fixture password for every seeded email sign-in: `relay-demo-2026`.
 - Backend: `./scripts/verify --backend-only` (Linux or macOS).
 - iOS: GitHub Actions on macOS runners builds Debug and Release, runs unit tests, then runs the
   two-simulator acceptance scenario and the UI tests against a real local API and database.
-  Screenshots, recordings and observed totals are kept as the `ios-ui-evidence` artifact.
+  Screenshots, recordings and observed totals are kept as the `ios-ui-evidence-*`
+  artifacts, one for each of the four groups that run at the same time on separate machines.
 
 Results, commands and evidence paths are in `docs/test-report.md`. What is done and what is not
 is in `docs/BUILD-STATUS.md`.

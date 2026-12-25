@@ -1,5 +1,6 @@
 // Composition root: builds the dependencies every process shares. The simulated provider is
 // wired only in development and verification environments (config refuses any other).
+import { SampleOrdersAdapter } from './adapters/sample.ts';
 import { SimulatedPosAdapter } from './adapters/simulated.ts';
 import type { AppDeps } from './app/executor.ts';
 import { registerHandlers } from './app/executor.ts';
@@ -34,7 +35,7 @@ export function buildRuntime(config: Config, opts: { poolSize?: number; faultHoo
   const pool = makePool(config.database.app, opts.poolSize ?? 16);
   const registry = openRegistry(config.database.control);
   const simulatorClient = makeSimulatorClient(config.simBaseUrl, config.simControlToken);
-  const adapters = { simulated: new SimulatedPosAdapter(config.simBaseUrl) };
+  const adapters = { simulated: new SimulatedPosAdapter(config.simBaseUrl), sample: new SampleOrdersAdapter() };
   // Every committed sequence is acknowledged outside the operational database, so a later
   // restore can tell how much acknowledged history the restored copy is missing.
   const onCommitted = (locationId: string, businessId: string, epoch: number, sequence: number) => registry.acknowledge(locationId, businessId, epoch, sequence);

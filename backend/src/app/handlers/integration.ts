@@ -7,6 +7,7 @@ import { withTx } from '../../db/pool.ts';
 import type { Scope } from '../../domain/permissions.ts';
 import { conflict, notFound, RelayError, unprocessable } from '../../errors.ts';
 import { sealSecret } from '../crypto.ts';
+import { isDemo } from '../demo.ts';
 import { resolveExceptionByKey } from '../exceptions.ts';
 import { type AppDeps, defineHandler } from '../executor.ts';
 import { enqueueJob, loadCredentials } from '../integration.ts';
@@ -101,6 +102,7 @@ export const connect = defineHandler({
     return { endpointId, creds, locations, capabilityVersion: adapter.capabilities().interfaceVersion };
   },
   async handle(ctx, p, prep) {
+    if (await isDemo(ctx)) throw conflict('DEMO_RESTAURANT', 'A POS can’t be connected to the demo restaurant. Set up your own restaurant first.');
     const active = await ctx.tx.maybeOne(`SELECT id FROM pos_connections WHERE location_id = $1 AND status <> 'disconnected'`, [ctx.locationId]);
     if (active) throw conflict('CONNECTION_EXISTS', 'This location already has a POS connection. Disconnect it first.');
     const secretRef = `sec_${randomBytes(12).toString('hex')}`;
@@ -206,6 +208,7 @@ export const disconnect = defineHandler({
   async handle(ctx, p) {
     const row = await ctx.tx.maybeOne('SELECT id, status FROM pos_connections WHERE id = $1 FOR UPDATE', [p.connectionId]);
     if (!row) throw notFound('POS connection');
+    if (await isDemo(ctx)) throw conflict('DEMO_RESTAURANT', 'The demo restaurant keeps its sample orders. Start it over if you want a fresh one.');
     // New events stop being accepted. Orders and history already received stay exactly as they are.
     await ctx.tx.query(`UPDATE pos_connections SET status = 'disconnected' WHERE id = $1`, [p.connectionId]);
     await resolveExceptionByKey(ctx, `connection-degraded:${p.connectionId}`, 'disconnected', p.reason);

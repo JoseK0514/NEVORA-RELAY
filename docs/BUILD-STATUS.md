@@ -237,8 +237,7 @@ step.
       - Not done in phase 2: the web owner screens (not approved). Owner screens are English
         only, as before.
 - [ ] Phase 3, "setup in two parts". Written; server parts tested here; **the iOS screens
-      have not been compiled or run on a simulator yet**. The demo restaurant is **not
-      started**: decision 8 goes to José first.
+      have not been compiled or run on a simulator yet**.
       - Server (97 tests pass): the setup checklist is two parts, "The kitchen is live"
         (restaurant, POS, POS location, menu, stations, routing, a kitchen screen, staff, a
         first ticket) and "Every ingredient accounted for" (recipes for the best sellers, the
@@ -265,6 +264,27 @@ step.
         item routed where its category was sent, exactly one test ticket and the kitchen part
         done, the recipe linked without changing routing, a new ingredient at 0 until
         counted, 5.000 after the opening count, and the cook seeing the test ticket.
+- [ ] Demo restaurant (decision 8, approved: a sample restaurant with sample orders, for
+      sales and staff training). Server tested here (9 tests); **the iOS screens have not been
+      compiled or run yet**; web screens not started.
+      - It is a restaurant of its own, one per person, so nothing done in it can reach a real
+        restaurant's stock, tickets or records (migration 009 also stops the sample feed being
+        attached to a real restaurant, and a real POS to a demo). It has no sign-in, PIN or
+        password of its own. It is made through the same commands an owner's setup uses.
+      - iOS: "Try the demo restaurant" on the first screen of a new account and in Setup; "Send
+        a sample order" on Today, Kitchen and Setup; "Start the demo over"; and a way to go to
+        or create a real restaurant. The setup checklist, POS rows and Simulated POS are hidden
+        there. Simulator test: `DemoRestaurantTests`.
+- [x] Simulator run 51708166107 (`ef797cd`) read. Failures and what was done:
+      - The PIN screen's Unlock button above the keyboard did not send anything when tapped, in
+        six stages. The app now has one Unlock button, in the screen itself, and the tests
+        check that the keyboard does not cover it. To be confirmed by the next run.
+      - The "New station" prompt's text field could not be found by its identifier (iOS drops
+        it on prompts); the test finds it by the prompt instead.
+      - "Potentially inaccessible text" on the owner's first screen: that screen has since been
+        replaced by Today, so it needs the next run.
+      - Found while reading it: "Reconnecting…" flashed on every sign-in and pushed the page
+        down. The notice now appears only after two seconds without a connection.
 - [x] Logo. José supplied the official logo (25 Dec). It is pixel-for-pixel the image the iOS
       app icon already used, so the icon is unchanged. Added: `docs/brand/relay-logo-1024.png`
       (his file) and `relay-logo.svg` (redrawn; differs from his file only at the rounded
@@ -310,12 +330,12 @@ gh run list --limit 5
 ```
 
 Then, for the newest iOS run: `gh run view <id> --log-failed` and
-`gh run download <id> -n ios-ui-evidence` to read failures and screenshots.
+`gh run download <id> -p 'ios-ui-evidence-*'` to read failures and screenshots.
 
 ## Evidence
 
 - Backend: `./scripts/verify --backend-only` output; GitHub Actions "Backend" workflow.
-- iOS: GitHub Actions "iOS" workflow; artifact `ios-ui-evidence` (screenshots, recordings,
+- iOS: GitHub Actions "iOS" workflow; artifacts `ios-ui-evidence-*` (screenshots, recordings,
   per-test logs, `summary.json`, observed totals, stack logs).
 
 ## Rules that stay in force

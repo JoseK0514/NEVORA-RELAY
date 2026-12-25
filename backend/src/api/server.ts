@@ -5,6 +5,7 @@ import swagger from '@fastify/swagger';
 import { Type } from '@sinclair/typebox';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import * as auth from '../app/auth.ts';
+import { openDemo } from '../app/demo.ts';
 import { type AppDeps, commandSchemas, executeCommand, receiptFromRow } from '../app/executor.ts';
 import { registerAllHandlers } from '../app/handlers/index.ts';
 import { providerLocations } from '../app/handlers/integration.ts';
@@ -219,6 +220,16 @@ export async function buildApi(deps: ApiDeps): Promise<Api> {
           },
         },
         async (req) => auth.createBusiness(authDeps, await session(req), req.body as any),
+      );
+      api.post(
+        '/demo-restaurant',
+        {
+          schema: {
+            body: Type.Object({ timezone: Type.String({ minLength: 1, maxLength: 64 }), startOver: Type.Optional(Type.Boolean()) }, { additionalProperties: false }),
+            response: responses(),
+          },
+        },
+        async (req) => openDemo(deps, authDeps, await session(req), req.body as any),
       );
 
       // ---- Commands ----

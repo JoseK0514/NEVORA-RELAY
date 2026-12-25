@@ -31,6 +31,7 @@ struct ManagerShell: View {
                         BoardScreen(workspace: workspace, mode: .expediter)
                             .navigationTitle("Kitchen")
                             .managerToolbar()
+                            .modifier(SampleOrderToolbar(isDemo: workspace.isDemo && workspace.canAny(["config.manage", "pos.manage"])))
                     }
                     .environment(\.horizontalSizeClass, sizeClass)
                 }
@@ -75,6 +76,7 @@ private struct ManagerToolbar: ViewModifier {
 /// devices, the POS, the restaurant's own settings, and the records kept of everything.
 struct SetupTabScreen: View {
     @EnvironmentObject private var model: AppModel
+    @StateObject private var demoRunner = ActionRunner()
     let workspace: Workspace
     @State private var confirmSignOut = false
 
@@ -98,7 +100,7 @@ struct SetupTabScreen: View {
                         Label("Switch location", systemImage: "arrow.left.arrow.right")
                     }
                 }
-                if workspace.canAny(["config.manage", "business.manage"]) {
+                if !workspace.isDemo, workspace.canAny(["config.manage", "business.manage"]) {
                     NavigationLink {
                         SetupScreen(workspace: workspace)
                     } label: {
@@ -106,6 +108,9 @@ struct SetupTabScreen: View {
                     }
                     .accessibilityIdentifier("more-setup")
                 }
+            }
+            if workspace.isDemo, !workspace.isSharedDevice, workspace.can("business.manage") {
+                DemoSection(runner: demoRunner, full: true)
             }
             // A section is shown only when this person can open something in it.
             if workspace.canAny(["recipes.manage", "config.manage", "pos.manage"]) {
@@ -165,7 +170,7 @@ struct SetupTabScreen: View {
             }
             if workspace.canAny(["pos.manage", "diagnostics.view", "config.manage", "business.manage"]) {
                 Section("POS and restaurant") {
-                    if workspace.canAny(["pos.manage", "diagnostics.view"]) {
+                    if !workspace.isDemo, workspace.canAny(["pos.manage", "diagnostics.view"]) {
                         NavigationLink {
                             IntegrationScreen(workspace: workspace)
                         } label: {
@@ -227,8 +232,11 @@ struct SetupTabScreen: View {
                     }
                 }
             }
+            if !workspace.isDemo, !workspace.isSharedDevice, workspace.canAny(["business.manage", "config.manage"]) {
+                OpenDemoSection(runner: demoRunner)
+            }
             #if DEBUG
-            if workspace.can("pos.manage"), model.meta?.developmentControls == true {
+            if !workspace.isDemo, workspace.can("pos.manage"), model.meta?.developmentControls == true {
                 Section {
                     NavigationLink {
                         SimulatedPOSScreen(workspace: workspace)
@@ -264,6 +272,7 @@ struct SetupTabScreen: View {
         }
         .navigationTitle("Setup")
         .managerToolbar()
+        .actionFeedback(demoRunner)
         .confirmationDialog("Sign out of Relay on this device?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button("Sign out", role: .destructive) { Task { await model.signOut() } }
             Button("Cancel", role: .cancel) {}

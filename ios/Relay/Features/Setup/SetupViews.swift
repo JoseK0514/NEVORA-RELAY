@@ -4,6 +4,9 @@ import SwiftUI
 /// a business can gain locations later without being rebuilt.
 struct CreateRestaurantView: View {
     @EnvironmentObject private var model: AppModel
+    @Environment(\.dismiss) private var dismiss
+    /// The first screen of a new account also offers the demo. Opened from the demo it is a sheet.
+    var offersDemo = true
     @StateObject private var runner = ActionRunner()
     @State private var businessName = ""
     @State private var locationName = ""
@@ -49,16 +52,19 @@ struct CreateRestaurantView: View {
                     .listRowBackground(Color.clear)
                     .accessibilityIdentifier("create-restaurant")
                 }
-                Section {
-                    Button("Sign out") {
-                        // Nothing typed is kept after signing out, so ask first once there is something to lose.
-                        if businessName.isEmpty, locationName.isEmpty {
-                            Task { await model.signOut() }
-                        } else {
-                            confirmSignOut = true
+                if offersDemo {
+                    OpenDemoSection(runner: runner)
+                    Section {
+                        Button("Sign out") {
+                            // Nothing typed is kept after signing out, so ask first once there is something to lose.
+                            if businessName.isEmpty, locationName.isEmpty {
+                                Task { await model.signOut() }
+                            } else {
+                                confirmSignOut = true
+                            }
                         }
+                        .frame(minHeight: 44)
                     }
-                    .frame(minHeight: 44)
                 }
             }
             .confirmationDialog("Sign out without creating the restaurant?", isPresented: $confirmSignOut, titleVisibility: .visible) {
@@ -69,6 +75,11 @@ struct CreateRestaurantView: View {
             }
             .navigationTitle("Set up")
             .toolbar {
+                if !offersDemo {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel") { dismiss() }.disabled(runner.busy)
+                    }
+                }
                 if let label = model.environmentLabel {
                     ToolbarItem(placement: .topBarTrailing) { EnvironmentBadge(label: label) }
                 }

@@ -6,6 +6,7 @@ struct Workspace: Equatable {
     let businessId: String
     let businessName: String
     let role: String
+    let isDemo: Bool
     let location: SessionOverview.Location
     let deviceMode: String?
     let deviceLabel: String?
@@ -64,7 +65,7 @@ final class AppModel: ObservableObject {
         guard let session else { return nil }
         for business in session.businesses {
             for location in business.locations where location.id == selectedLocationId {
-                return Workspace(businessId: business.id, businessName: business.name, role: business.role, location: location,
+                return Workspace(businessId: business.id, businessName: business.name, role: business.role, isDemo: business.isDemo, location: location,
                                  deviceMode: session.device?.mode, deviceLabel: session.device?.label, userName: session.user.displayName)
             }
         }
@@ -204,6 +205,14 @@ final class AppModel: ObservableObject {
             "businessName": .string(businessName), "locationName": .string(locationName), "timezone": .string(timezone), "serviceDayCutoff": .string(cutoff),
         ])
         selectedLocationId = created.locationId
+        try await loadSession()
+    }
+
+    /// Opens this person's demo restaurant, making it the first time. Starting over replaces it.
+    func openDemo(startOver: Bool = false) async throws {
+        guard let api else { throw APIError.notConfigured }
+        let demo: OpenedDemo = try await api.post("/demo-restaurant", body: ["timezone": .string(TimeZone.current.identifier), "startOver": .bool(startOver)])
+        selectedLocationId = demo.locationId
         try await loadSession()
     }
 

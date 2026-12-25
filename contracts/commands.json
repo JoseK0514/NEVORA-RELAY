@@ -1702,6 +1702,18 @@
       }
     },
     {
+      "type": "demo.sendOrder",
+      "permissions": [
+        "config.manage",
+        "pos.manage"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
       "type": "recovery.decide",
       "permissions": [
         "inventory.correct",

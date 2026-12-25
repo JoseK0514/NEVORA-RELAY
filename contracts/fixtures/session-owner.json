@@ -2,7 +2,7 @@
   "user": {
     "id": "00000000-0000-4000-8000-000000000012",
     "displayName": "Olivia Owner",
-    "email": "owner1.ba8598@example.test"
+    "email": "owner1.44ee7e@example.test"
   },
   "sessionKind": "password",
   "expiresAt": "2026-01-15T17:30:00.000Z",
@@ -12,6 +12,7 @@
       "id": "00000000-0000-4000-8000-000000000008",
       "name": "Contract Kitchen",
       "synthetic": true,
+      "demo": false,
       "role": "owner",
       "membershipId": "00000000-0000-4000-8000-000000000013",
       "locations": [

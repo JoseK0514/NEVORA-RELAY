@@ -240,6 +240,17 @@ export async function createBusiness(
   session: SessionInfo,
   input: { businessName: string; locationName: string; timezone: string; serviceDayCutoff?: string },
 ): Promise<{ businessId: string; locationId: string }> {
+  const { businessId, locationId } = await insertRestaurant(deps, session, input);
+  return { businessId, locationId };
+}
+
+/** A demo restaurant starts hidden (suspended) and is made active once it is complete; see demo.ts. */
+export async function insertRestaurant(
+  deps: AuthDeps,
+  session: SessionInfo,
+  input: { businessName: string; locationName: string; timezone: string; serviceDayCutoff?: string },
+  opts: { demo?: boolean } = {},
+): Promise<{ businessId: string; locationId: string; membershipId: string }> {
   if (session.device) throw forbidden('PERMISSION_DENIED', 'Create a restaurant from your own sign-in, not a shared device.');
   const businessName = input.businessName.trim();
   const locationName = input.locationName.trim();
@@ -248,8 +259,13 @@ export async function createBusiness(
   const cutoff = input.serviceDayCutoff ?? '04:00';
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(cutoff)) throw unprocessable('INVALID_CUTOFF', 'Service day cutoff is a time such as 04:00.');
   const businessId = randomUUID();
-  const locationId = await withTx(deps.pool, { businessId }, async (tx) => {
-    await tx.query('INSERT INTO businesses (id, display_name, synthetic) VALUES ($1, $2, true)', [businessId, businessName]);
+  const { locationId, membershipId } = await withTx(deps.pool, { businessId }, async (tx) => {
+    await tx.query('INSERT INTO businesses (id, display_name, synthetic, demo_for, status) VALUES ($1, $2, true, $3, $4)', [
+      businessId,
+      businessName,
+      opts.demo ? session.userId : null,
+      opts.demo ? 'suspended' : 'active',
+    ]);
     const loc = await tx.one<{ id: string }>('INSERT INTO locations (business_id, name, timezone, service_day_cutoff) VALUES ($1, $2, $3, $4) RETURNING id', [
       businessId,
       locationName,
@@ -269,10 +285,10 @@ export async function createBusiness(
       `INSERT INTO audit_events (business_id, location_id, actor_user_id, actor_label, action, object_type, object_id, detail) VALUES ($1::uuid, $2, $3, $4, 'business.created', 'business', $1::text, $5)`,
       [businessId, loc.id, session.userId, session.userName, JSON.stringify({ businessName, locationName, timezone: input.timezone, serviceDayCutoff: cutoff })],
     );
-    return loc.id;
+    return { locationId: loc.id, membershipId: m.id };
   });
   if (deps.onCommitted) await deps.onCommitted(locationId, businessId, 1, 0);
-  return { businessId, locationId };
+  return { businessId, locationId, membershipId };
 }
 
 // ---- Invitations (local redemption; nothing is sent) ----
@@ -553,7 +569,7 @@ export async function unlockDevice(deps: AuthDeps, deviceToken: string | null, i
 export async function sessionOverview(deps: AuthDeps, session: SessionInfo): Promise<Record<string, unknown>> {
   const db = direct(deps.pool);
   const memberships = (await db.query('SELECT * FROM auth_memberships($1)', [session.userId])).rows.filter((m) => m.status === 'active');
-  const businesses: Array<Record<string, unknown>> = [];
+  const businesses: Array<{ demo: boolean } & Record<string, unknown>> = [];
   for (const m of memberships) {
     if (session.device && session.device.businessId !== m.business_id) continue;
     const locations = await withTx(
@@ -561,8 +577,9 @@ export async function sessionOverview(deps: AuthDeps, session: SessionInfo): Pro
       { businessId: m.business_id },
       async (tx) => {
         const rows = await tx.query(
-          `SELECT l.id, l.name, l.timezone, to_char(l.service_day_cutoff, 'HH24:MI') AS cutoff, l.target_ticket_minutes, r.authority_epoch, r.status AS runtime_status, g.permissions, g.station_ids
-           FROM locations l JOIN location_runtime r ON r.location_id = l.id
+          `SELECT l.id, l.name, l.timezone, to_char(l.service_day_cutoff, 'HH24:MI') AS cutoff, l.target_ticket_minutes, r.authority_epoch, r.status AS runtime_status, g.permissions, g.station_ids,
+                  b.demo_for IS NOT NULL AS demo
+           FROM locations l JOIN businesses b ON b.id = l.business_id JOIN location_runtime r ON r.location_id = l.id
            LEFT JOIN location_grants g ON g.location_id = l.id AND g.membership_id = $1 AND g.revoked_at IS NULL AND (g.expires_at IS NULL OR g.expires_at > now())
            WHERE l.status = 'active' ORDER BY l.created_at`,
           [m.membership_id],
@@ -591,8 +608,18 @@ export async function sessionOverview(deps: AuthDeps, session: SessionInfo): Pro
         };
       });
     if (visible.length === 0) continue;
-    businesses.push({ id: m.business_id, name: m.business_name, synthetic: m.synthetic, role, membershipId: m.membership_id, locations: visible });
+    businesses.push({
+      id: m.business_id,
+      name: m.business_name,
+      synthetic: m.synthetic,
+      demo: locations[0]?.demo === true,
+      role,
+      membershipId: m.membership_id,
+      locations: visible,
+    });
   }
+  // A person's own restaurants come first: a client that opens the first one never lands in the demo by accident.
+  businesses.sort((a, b) => Number(a.demo) - Number(b.demo));
   return {
     user: { id: session.userId, displayName: session.userName, email: session.device ? null : session.email },
     sessionKind: session.kind,

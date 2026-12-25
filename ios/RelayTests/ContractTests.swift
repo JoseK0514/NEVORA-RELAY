@@ -10,6 +10,8 @@ final class ContractTests: XCTestCase {
         XCTAssertEqual(owner.businesses.first?.role, "owner")
         XCTAssertTrue(owner.businesses.first?.locations.first?.permissions.contains("kitchen.handoff") ?? false)
         XCTAssertNil(owner.device)
+        XCTAssertEqual(owner.businesses.first?.demo, false, "The server says whether a restaurant is the demo")
+        XCTAssertEqual(owner.businesses.first?.isDemo, false)
 
         let station = try Fixture.decode(SessionOverview.self, "session-station")
         XCTAssertEqual(station.sessionKind, "pin")

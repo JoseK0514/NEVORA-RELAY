@@ -6,6 +6,9 @@
 //   ios-test all          both (default)
 //
 // Options: --keep-stack (leave the local stack running afterwards).
+//          --group=<name> (only one group of the UI tests: acceptance, phone, owner or accessibility).
+//            The groups do not depend on each other, so CI runs them at the same time on separate
+//            machines, each with its own stack and simulators. Without it every group runs in turn.
 // Each test's result bundle includes Xcode's own screen recording, exported with the screenshots.
 //
 // The UI tests coordinate two simulators through a small conductor that only exists for tests:
@@ -28,6 +31,11 @@ const DERIVED = join(IOS, 'build', 'DerivedData');
 const args = process.argv.slice(2);
 const mode = args.find((a) => !a.startsWith('--')) ?? 'all';
 const has = (flag) => args.includes(flag);
+const GROUPS = { acceptance: ['phone', 'pad'], phone: ['phone'], owner: ['phone', 'pad'], accessibility: ['phone', 'pad'] };
+const group = args.find((a) => a.startsWith('--group='))?.slice('--group='.length) ?? null;
+if (group && !GROUPS[group]) throw new Error(`Unknown group "${group}". Use one of: ${Object.keys(GROUPS).join(', ')}.`);
+const inGroup = (name) => !group || group === name;
+const uses = (kind) => !group || GROUPS[group].includes(kind);
 const CONDUCTOR_PORT = Number(process.env.RELAY_CONDUCTOR_PORT ?? 4399);
 
 function sh(cmd, argv, opts = {}) {
@@ -245,7 +253,7 @@ async function main() {
       : null;
   // A first boot takes minutes on a fresh machine; let the simulators boot while the app builds.
   startBoot(phone);
-  if (pad) startBoot(pad);
+  if (pad && uses('pad')) startBoot(pad);
 
   if (!existsSync(join(DERIVED, 'Build', 'Products')) || !has('--skip-build')) build();
   const results = [];
@@ -274,8 +282,8 @@ async function main() {
       TEST_RUNNER_RELAY_API_BASE_URL: `http://127.0.0.1:${API_PORT}`,
       TEST_RUNNER_RELAY_CONDUCTOR_URL: `http://127.0.0.1:${CONDUCTOR_PORT}`,
     };
-    boot(phone);
-    boot(pad);
+    if (uses('phone')) boot(phone);
+    if (uses('pad')) boot(pad);
     // Asking xcodebuild for destinations once warms up device discovery, which can exceed its own
     // one-minute limit on a freshly started machine.
     sh('xcodebuild', ['-showdestinations', '-project', 'Relay.xcodeproj', '-scheme', 'Relay'], { cwd: IOS, allowFailure: true, timeout: 240_000 });
@@ -288,48 +296,58 @@ async function main() {
       // server"; its job is to take the slow first launch. So it is run again after any failure,
       // and the summary says how many runs it took.
       say('== Warm-up: first launch on each simulator');
-      results.push(await runTests('warm-up-iphone', phone, ['RelayUITests/WarmUpTests'], out, env, { retryAnyFailure: true }));
-      results.push(await runTests('warm-up-ipad', pad, ['RelayUITests/WarmUpTests'], out, env, { retryAnyFailure: true }));
+      if (uses('phone')) results.push(await runTests('warm-up-iphone', phone, ['RelayUITests/WarmUpTests'], out, env, { retryAnyFailure: true }));
+      if (uses('pad')) results.push(await runTests('warm-up-ipad', pad, ['RelayUITests/WarmUpTests'], out, env, { retryAnyFailure: true }));
 
-      say('== Acceptance A on two simulators at once (iPhone = line device, iPad = pass device)');
-      // The two devices depend on each other, so they are retried together, from fresh data.
-      let pair;
-      let pairRuns = 0;
-      for (let attempt = 0; attempt < 3; attempt++) {
-        if (attempt > 0) {
-          say(`== Acceptance A: a simulator or test runner did not start or stopped responding; starting both again from fresh data (${attempt} of 2)`);
-          conductor.close();
-          await freshStack();
-          conductor = await startConductor();
+      if (inGroup('acceptance')) {
+        say('== Acceptance A on two simulators at once (iPhone = line device, iPad = pass device)');
+        // The two devices depend on each other, so they are retried together, from fresh data.
+        let pair;
+        let pairRuns = 0;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          if (attempt > 0) {
+            say(`== Acceptance A: a simulator or test runner did not start or stopped responding; starting both again from fresh data (${attempt} of 2)`);
+            conductor.close();
+            await freshStack();
+            conductor = await startConductor();
+          }
+          pair = await Promise.all([
+            runTests('acceptance-line-iphone', phone, ['RelayUITests/AcceptanceLineDeviceTests'], out, env, { retries: 0 }),
+            runTests('acceptance-pass-ipad', pad, ['RelayUITests/AcceptancePassDeviceTests'], out, env, { retries: 0 }),
+          ]);
+          pairRuns += 1;
+          if (!pair.some((r) => r.infrastructure)) break;
         }
-        pair = await Promise.all([
-          runTests('acceptance-line-iphone', phone, ['RelayUITests/AcceptanceLineDeviceTests'], out, env, { retries: 0 }),
-          runTests('acceptance-pass-ipad', pad, ['RelayUITests/AcceptancePassDeviceTests'], out, env, { retries: 0 }),
-        ]);
-        pairRuns += 1;
-        if (!pair.some((r) => r.infrastructure)) break;
+        results.push(...pair.map((r) => ({ ...r, runs: pairRuns })));
       }
-      results.push(...pair.map((r) => ({ ...r, runs: pairRuns })));
 
       // One simulator at a time from here: a small CI machine cannot start two UI test runners reliably.
-      say('== Onboarding from a clean install (iPhone)');
-      results.push(await runTests('onboarding-iphone', phone, ['RelayUITests/OnboardingTests'], out, env));
-      say('== Reconnect, changed order and revocation (iPad)');
-      results.push(await runTests('reconnect-ipad', pad, ['RelayUITests/ReconnectTests'], out, env));
-      say('== Owner tour (iPad, then iPhone)');
-      results.push(await runTests('owner-tour-ipad', pad, ['RelayUITests/OwnerTourTests'], out, env));
-      results.push(await runTests('owner-tour-iphone', phone, ['RelayUITests/OwnerTourTests'], out, env));
-      say('== Station screen in Spanish and a cook reporting a mistake (iPhone)');
-      results.push(await runTests('kitchen-spanish-iphone', phone, ['RelayUITests/KitchenSpanishTests'], out, env));
-      say('== A cook takes back a Start tapped by mistake (iPhone)');
-      results.push(await runTests('undo-start-iphone', phone, ['RelayUITests/UndoStartTests'], out, env));
-      say('== Larger text, dark appearance and the accessibility audit (iPhone, then iPad)');
-      appearance(phone, 'dark');
-      appearance(pad, 'dark');
-      results.push(await runTests('accessibility-iphone', phone, ['RelayUITests/AccessibilityTests'], out, env));
-      results.push(await runTests('accessibility-ipad', pad, ['RelayUITests/AccessibilityTests'], out, env));
-      appearance(phone, 'light');
-      appearance(pad, 'light');
+      if (inGroup('phone')) {
+        say('== Onboarding from a clean install (iPhone)');
+        results.push(await runTests('onboarding-iphone', phone, ['RelayUITests/OnboardingTests'], out, env));
+        say('== The demo restaurant (iPhone)');
+        results.push(await runTests('demo-restaurant-iphone', phone, ['RelayUITests/DemoRestaurantTests'], out, env));
+        say('== Station screen in Spanish and a cook reporting a mistake (iPhone)');
+        results.push(await runTests('kitchen-spanish-iphone', phone, ['RelayUITests/KitchenSpanishTests'], out, env));
+        say('== A cook takes back a Start tapped by mistake (iPhone)');
+        results.push(await runTests('undo-start-iphone', phone, ['RelayUITests/UndoStartTests'], out, env));
+      }
+      if (inGroup('owner')) {
+        say('== Reconnect, changed order and revocation (iPad)');
+        results.push(await runTests('reconnect-ipad', pad, ['RelayUITests/ReconnectTests'], out, env));
+        say('== Owner tour (iPad, then iPhone)');
+        results.push(await runTests('owner-tour-ipad', pad, ['RelayUITests/OwnerTourTests'], out, env));
+        results.push(await runTests('owner-tour-iphone', phone, ['RelayUITests/OwnerTourTests'], out, env));
+      }
+      if (inGroup('accessibility')) {
+        say('== Larger text, dark appearance and the accessibility audit (iPhone, then iPad)');
+        appearance(phone, 'dark');
+        appearance(pad, 'dark');
+        results.push(await runTests('accessibility-iphone', phone, ['RelayUITests/AccessibilityTests'], out, env));
+        results.push(await runTests('accessibility-ipad', pad, ['RelayUITests/AccessibilityTests'], out, env));
+        appearance(phone, 'light');
+        appearance(pad, 'light');
+      }
     } finally {
       conductor.close();
       if (!has('--keep-stack')) await down();

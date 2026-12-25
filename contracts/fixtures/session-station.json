@@ -20,6 +20,7 @@
       "id": "00000000-0000-4000-8000-000000000008",
       "name": "Contract Kitchen",
       "synthetic": true,
+      "demo": false,
       "role": "kitchen",
       "membershipId": "00000000-0000-4000-8000-000000000011",
       "locations": [

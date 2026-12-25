@@ -7,6 +7,7 @@ struct TodayScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
     @StateObject private var loader = Loader<Today>()
+    @StateObject private var demoRunner = ActionRunner()
     @State private var setup: SetupProgress?
     let workspace: Workspace
     @Binding var tab: ManagerTab
@@ -14,13 +15,14 @@ struct TodayScreen: View {
     var body: some View {
         LoadedContent(loader: loader, retry: load) { today in
             List {
-                if live.connection != .live {
+                if live.interrupted {
                     Section {
                         Banner(text: connectionText, tone: .warning)
                             .listRowInsets(EdgeInsets())
                             .accessibilityIdentifier("connection-banner")
                     }
                 }
+                if workspace.isDemo, workspace.canAny(["config.manage", "pos.manage"]) { DemoSection(runner: demoRunner) }
                 attention(today)
                 Section {
                     number(.completed, id: "today-completed", title: String(localized: "Orders completed"), value: "\(today.numbers.ordersCompleted)",
@@ -101,6 +103,7 @@ struct TodayScreen: View {
         }
         .navigationTitle("Today")
         .managerToolbar()
+        .actionFeedback(demoRunner)
         .task(id: live.changeCount) { await load() }
     }
 
@@ -113,9 +116,10 @@ struct TodayScreen: View {
     /// Rows that exist only while something needs the owner.
     @ViewBuilder private func attention(_ today: Today) -> some View {
         let a = today.attention
-        let unfinishedSetup = setup.map { !$0.complete } ?? false
+        // The demo restaurant arrives ready, and has no POS to connect.
+        let unfinishedSetup = !workspace.isDemo && (setup.map { !$0.complete } ?? false)
         let posOff = a.pos == nil || a.pos?.status == "disconnected"
-        let posNeedsALook = posOff || a.pos?.status == "degraded"
+        let posNeedsALook = !workspace.isDemo && (posOff || a.pos?.status == "degraded")
         if a.inRecovery || unfinishedSetup || a.needsDecision > 0 || posNeedsALook || a.openExceptions > 0 {
             Section {
                 if a.inRecovery {
@@ -126,7 +130,7 @@ struct TodayScreen: View {
                             .foregroundStyle(Color.statusCritical)
                     }
                 }
-                if let setup, !setup.complete {
+                if unfinishedSetup, let setup {
                     NavigationLink {
                         SetupScreen(workspace: workspace)
                     } label: {

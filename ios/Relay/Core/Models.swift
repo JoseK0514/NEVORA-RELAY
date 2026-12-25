@@ -32,6 +32,13 @@ struct CreatedBusiness: Decodable {
     let locationId: String
 }
 
+struct OpenedDemo: Decodable {
+    let businessId: String
+    let locationId: String
+    /// False when it was already there and is only being opened again.
+    let created: Bool
+}
+
 struct ServerMeta: Decodable {
     struct Environment: Decodable {
         let name: String
@@ -79,9 +86,13 @@ struct SessionOverview: Decodable {
         let id: String
         let name: String
         let synthetic: Bool
+        /// The demo restaurant with sample orders. Absent from an older server.
+        let demo: Bool?
         let role: String
         let membershipId: String
         let locations: [Location]
+
+        var isDemo: Bool { demo == true }
     }
     struct Environment: Decodable {
         let name: String

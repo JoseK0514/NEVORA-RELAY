@@ -96,7 +96,8 @@ and the server cannot drift apart unnoticed. The same 20 tests also pass on Linu
 Command (on a Mac), from the repository root:
 
 ```bash
-./scripts/ios-test ui
+./scripts/ios-test ui                    # everything, one stage after another
+./scripts/ios-test ui --group=phone      # one group; CI runs the four groups side by side
 ```
 
 It starts the local stack on its own disposable database, boots an iPhone and an iPad simulator,
@@ -183,6 +184,7 @@ one wait looked for a row that is off screen at that text size (both addressed, 
 ## Evidence
 
 - GitHub Actions run logs for the "Backend" and "iOS" workflows on `development`.
-- Artifact `ios-ui-evidence` on the iOS run: screenshots per test and device, Xcode's screen
+- Artifacts `ios-ui-evidence-acceptance`, `-phone`, `-owner` and `-accessibility` on the iOS
+  run (one artifact, `ios-ui-evidence`, up to run 51708166107): screenshots per test and device, Xcode's screen
   recording of every test, per-test logs, `summary.json`, the observed stock totals at each
   checkpoint, the accessibility audit report, and the API, worker and Simulated POS logs.
