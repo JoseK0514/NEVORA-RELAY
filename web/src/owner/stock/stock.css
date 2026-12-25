@@ -35,7 +35,7 @@
 .s-cell .s-number, .s-cell .s-unit { white-space: nowrap; }
 /* With numbers this long the name has a line of its own above them. */
 .s-stock-long { grid-template-columns: minmax(0, 1fr) repeat(3, auto auto); }
-.s-stock-long .s-stock-head span:first-child { visibility: hidden; width: 0; }
+.s-stock-long .s-stock-head span:first-child { visibility: hidden; width: 0; height: 1px; overflow: hidden; }
 .s-stock-long .s-stock-name { grid-column: 1 / -1; }
 .s-stock-long .s-cell:nth-child(2) { grid-column: 2 / span 2; }
 .s-cell .s-unit { padding-inline-start: 0.4em; text-align: start; font-size: 0.82rem; font-weight: 500; color: var(--quiet); }
@@ -77,7 +77,7 @@
 .s-select > .icon { position: absolute; right: 14px; top: 50%; translate: 0 -50%; color: var(--quiet); pointer-events: none; }
 .s-amount { display: flex; align-items: center; gap: 10px; }
 .s-amount input { flex: 1 1 0; min-width: 0; }
-.s-amount .s-select { flex: 0 1 132px; }
+.s-amount .s-select { flex: 0 1 8.2rem; }
 .s-suffix { flex: none; min-width: 2.4em; color: var(--quiet); font-weight: 500; }
 /* In a recipe line a unit that is chosen and one that is not take the same room, so the numbers line up. */
 .s-pair .s-amount { gap: 8px; }
@@ -163,7 +163,7 @@
 .s-row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-start: auto; }
 .o-row:has(> .s-row-actions) { flex-wrap: wrap; }
 .o-row:has(> .s-row-actions) > .o-words { flex-basis: 7rem; }
-.s-presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; padding: 16px 18px; }
+.s-presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.6rem), 1fr)); gap: 10px; padding: 16px 18px; }
 .s-invite { display: flex; align-items: center; gap: 6px; color: var(--accent); font-weight: 600; font-size: 0.94rem; white-space: nowrap; }
 .s-waiting { display: grid; justify-items: center; gap: 10px; padding: 40px 24px; text-align: center; }
 .s-waiting h2 { font-size: 1.3rem; }
@@ -173,7 +173,7 @@
 .s-count-line { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 68px; padding: 10px 18px; }
 .s-count-line > .o-words { flex-basis: 8.5rem; }
 .s-count-entry { display: flex; align-items: center; gap: 12px; margin-inline-start: auto; }
-.s-count-line input { width: 124px; height: 48px; padding: 0 14px; text-align: end; font-variant-numeric: tabular-nums; border: 1px solid var(--field-line); border-radius: var(--r-control); background: var(--surface); }
+.s-count-line input { width: 7.3rem; height: 48px; padding: 0 14px; text-align: end; font-variant-numeric: tabular-nums; border: 1px solid var(--field-line); border-radius: var(--r-control); background: var(--surface); }
 .s-count-unit { min-width: 2.4em; color: var(--quiet); }
 .s-save { display: grid; }
 /* Within reach once there is something to save; before that it stays out of the way. */
@@ -202,7 +202,7 @@
   .s-record .button.button { flex-direction: column; gap: 4px; padding: 10px 2px; font-size: 0.9rem; white-space: nowrap; }
   .s-tools .s-segments { flex: 1 1 100%; }
   .s-count-line, .s-count-entry { gap: 8px; }
-  .s-count-line input { width: 104px; padding-inline: 10px; }
+  .s-count-line input { width: 6.1rem; padding-inline: 10px; }
   .s-count-line .o-row-detail { font-size: 0.82rem; }
   .s-movement { flex-wrap: wrap; }
   .s-movement > .s-entry { flex-basis: 100%; }
@@ -221,4 +221,15 @@
   .s-row-actions { max-width: 100%; margin-inline-start: 0; }
   .s-pair:has(> .s-remove) { grid-template-columns: minmax(0, 1fr); }
   .s-remove { margin-top: 0; }
+  .s-component { padding: 10px; }
+  .s-switch { gap: 10px; padding-inline: 10px; }
+  .s-select { padding-inline: 10px 30px; }
+  .s-select > .icon { right: 9px; }
+}
+/* The narrowest phones: the number keeps enough room beside its unit. */
+@media (max-width: 22em) {
+  .s-pair .s-amount > :is(.s-select, .s-suffix) { flex-basis: 4.3rem; padding-inline-start: 10px; }
+  .s-pair .s-amount > .s-select { padding-inline-end: 24px; }
+  .s-pair .s-amount > .s-select > .icon { right: 7px; }
+  .s-pair .s-amount input { padding-inline: 10px; }
 }

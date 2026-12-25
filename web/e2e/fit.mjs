@@ -84,7 +84,7 @@ function look(end) {
         range.setEnd(node, word.index + word[0].length);
         const pieces = [...range.getClientRects()].filter((r) => r.width > 0.5);
         const wide = pieces.reduce((sum, r) => sum + r.width, 0);
-        if (new Set(pieces.map((r) => Math.round(r.top))).size > 1 && wide < W * 0.6) out.add(`a short word is broken: “${word[0]}”`);
+        if (new Set(pieces.map((r) => Math.round(r.top))).size > 1 && wide < W * 0.6) out.add(`a short word is broken: “${word[0]}” in ${el.className || el.parentElement.className}`);
       }
     }
     if (style(el).overflowX === 'hidden' && el.scrollWidth > el.clientWidth + 1) out.add(`shortened with dots: ${short(words)}`);
@@ -96,8 +96,9 @@ function look(end) {
     if (!shown(field)) continue;
     const st = style(field);
     const words = field.matches('select') ? (field.selectedOptions[0]?.textContent ?? '') : field.type === 'password' ? '' : field.value || field.placeholder;
-    ink.font = field.matches('input') && !field.value ? getComputedStyle(field, '::placeholder').font : st.font;
-    const room = field.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight);
+    const drawn = field.matches('input') && !field.value ? getComputedStyle(field, '::placeholder') : st;
+    ink.font = `${drawn.fontWeight} ${drawn.fontSize} ${drawn.fontFamily}`;
+    const room = field.getBoundingClientRect().width - ['paddingLeft', 'paddingRight', 'borderLeftWidth', 'borderRightWidth'].reduce((sum, side) => sum + parseFloat(st[side]), 0);
     if (ink.measureText(words).width > room + 1) out.add(`does not fit its field: ${short(words)}`);
   }
 

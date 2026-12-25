@@ -454,7 +454,7 @@ button {
   background: radial-gradient(900px 520px at 50% -8%, var(--tint), transparent 70%);
 }
 .access-card {
-  width: min(100%, 440px);
+  width: min(100%, 26rem);
   background: var(--surface);
   border: 1px solid transparent;
   border-radius: var(--r-sheet);
@@ -1091,6 +1091,8 @@ button {
 }
 /* Sheets */
 .sheet {
+  /* The browser would hold back two letters of width, which is a lot when they are large. */
+  max-width: none;
   width: min(100% - 24px, max(480px, 28rem));
   max-height: calc(100dvh - 24px);
   padding: 22px 20px 20px;
@@ -1139,7 +1141,7 @@ button {
   gap: 10px;
 }
 .sheet-actions .button {
-  flex: 1 1 140px;
+  flex: 1 1 8.25rem;
 }
 .stack {
   display: flex;
@@ -1386,6 +1388,13 @@ button {
 }
 /* A phone with text about twice as large: what stands side by side goes one under another. */
 @media (max-width: 18em) {
+  /* The initials repeat the name; without them it keeps its line. */
+  .avatar {
+    display: none;
+  }
+  .person {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
   .device > div {
     display: grid;
     justify-content: start;
@@ -1402,6 +1411,23 @@ button {
   }
   .bar .environment {
     justify-self: start;
+  }
+  .row-open {
+    padding-left: 0;
+  }
+  .total {
+    max-width: 86vw;
+  }
+  .prep-long {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .ticket-header {
+    flex-direction: column;
+  }
+  .steppers li {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }
 @media (max-width: 18em) and (min-height: 32.01em) {
