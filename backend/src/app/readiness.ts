@@ -8,6 +8,11 @@ export async function blockedReasons(tx: Tx, runId: string): Promise<string[]> {
     [runId],
   );
   for (const c of changes.rows) reasons.push(c.summary);
+  const blocked = await tx.query(
+    `SELECT l.name FROM order_lines l JOIN fulfillment_runs r ON r.order_id = l.order_id WHERE r.id = $1 AND l.blocked_reason IS NOT NULL AND NOT l.canceled ORDER BY l.name`,
+    [runId],
+  );
+  for (const l of blocked.rows) reasons.push(`${l.name} is not routed to a station`);
   const waiting = await tx.query(
     `SELECT s.label, a.snapshot->>'itemName' AS item, count(*)::int AS n, bool_or(t.state = 'preparing') AS cooking
      FROM fulfillment_requirements q

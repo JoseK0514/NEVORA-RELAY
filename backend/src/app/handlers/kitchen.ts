@@ -1,7 +1,7 @@
 // Kitchen commands. Every one checks station scope, current versions and current requirement
 // membership under row locks taken in a stable order: order → run → attempt → task → balances.
 import { Type } from '@sinclair/typebox';
-import { parseQty } from '../../domain/decimal.ts';
+import { formatQty, fromDb, isWhole, type Micro, parseQty, wholeUnits } from '../../domain/decimal.ts';
 import { canSeeStation } from '../../domain/permissions.ts';
 import { conflict, forbidden, notFound, unprocessable } from '../../errors.ts';
 import { resolveExceptionByKey } from '../exceptions.ts';
@@ -69,11 +69,11 @@ async function lockGraph(ctx: CommandCtx, attemptId: string, v: { expectedOrderV
   return { order, run, attempt, requirementCurrent: !!req };
 }
 
-async function versions(ctx: CommandCtx, orderId: string, runId: string, attemptId?: string): Promise<Record<string, unknown>> {
-  // Order version is bumped at the end of the transaction when the order was marked changed.
+async function versions(ctx: CommandCtx, orderId: string, runId: string, attemptId?: string, opts: { bumped?: boolean } = {}): Promise<Record<string, unknown>> {
+  // The order version goes up at the end of the transaction when the order was marked changed.
   const o = await ctx.tx.one('SELECT version FROM commercial_orders WHERE id = $1', [orderId]);
   const r = await ctx.tx.one('SELECT version, state FROM fulfillment_runs WHERE id = $1', [runId]);
-  const out: Record<string, unknown> = { orderId, orderVersion: o.version, fulfillmentRunId: runId, runVersion: r.version, runState: r.state };
+  const out: Record<string, unknown> = { orderId, orderVersion: opts.bumped ? o.version + 1 : o.version, fulfillmentRunId: runId, runVersion: r.version, runState: r.state };
   if (attemptId) {
     const a = await ctx.tx.one('SELECT version, state FROM preparation_attempts WHERE id = $1', [attemptId]);
     out.attemptId = attemptId;
@@ -249,27 +249,48 @@ export const handoff = defineHandler({
   },
 });
 
-async function lineOf(ctx: CommandCtx, workUnitId: string): Promise<LineRow> {
+async function lineOf(ctx: CommandCtx, workUnitId: string): Promise<LineRow & Record<string, any>> {
   return ctx.tx.one<LineRow & Record<string, any>>('SELECT l.* FROM order_lines l JOIN work_units w ON w.order_line_id = l.id WHERE w.id = $1', [workUnitId]);
 }
 
-async function replaceAttempt(ctx: CommandCtx, g: Graph, reason: string, disposition: string): Promise<string> {
+async function replaceAttempt(ctx: CommandCtx, g: Graph, reason: string, disposition: string, deciding: string | null = null): Promise<string> {
   // The old attempt stays in history with its consumption; the new one reserves and consumes on its own.
   await cancelAttempt(ctx, g.attempt as never, { reason, disposition, keepRequirement: true });
   const line = await lineOf(ctx, g.attempt.work_unit_id);
+  const unit = await ctx.tx.one<{ quantity_kind: string; stands_in: boolean }>(
+    `SELECT coalesce(m.quantity_kind, 'count') AS quantity_kind, EXISTS (SELECT 1 FROM preparation_attempts f WHERE f.work_unit_id = w.id AND f.attempt_number = 1 AND f.remake_of_id IS NOT NULL) AS stands_in
+     FROM work_units w JOIN order_lines l ON l.id = w.order_line_id LEFT JOIN menu_items m ON m.id = l.menu_item_id WHERE w.id = $1`,
+    [g.attempt.work_unit_id],
+  );
+  // A weighed item is cooked again at the weight the order has now, not the one it started with.
+  const weight = fromDb(line.released_qty);
+  const qty = unit.quantity_kind === 'weighed' && !unit.stands_in && weight > 0n ? weight : parseQty(g.attempt.qty);
   const next = await ctx.tx.one<{ n: number }>('SELECT max(attempt_number) + 1 AS n FROM preparation_attempts WHERE work_unit_id = $1', [g.attempt.work_unit_id]);
   const newId = await createAttempt(ctx, {
     orderId: g.order.id,
     runId: g.run.id,
     workUnitId: g.attempt.work_unit_id,
     attemptNumber: next.n,
-    qty: parseQty(g.attempt.qty),
+    qty,
     line,
     revisionNo: g.order.current_revision_no,
     remakeOfId: g.attempt.id,
     remakeReason: reason,
   });
+  if (qty !== parseQty(g.attempt.qty)) {
+    await ctx.tx.query('UPDATE work_units SET qty = $2, version = version + 1 WHERE id = $1', [g.attempt.work_unit_id, formatQty(qty)]);
+    await ctx.tx.query('UPDATE fulfillment_requirements SET required_qty = $2 WHERE current_attempt_id = $1', [g.attempt.id, formatQty(qty)]);
+  }
   await ctx.tx.query('UPDATE fulfillment_requirements SET current_attempt_id = $2, version = version + 1 WHERE current_attempt_id = $1', [g.attempt.id, newId]);
+  // "Keep the extra portion" was decided for the portion, whoever cooks it again.
+  if (g.attempt.qty_exempt) await ctx.tx.query('UPDATE preparation_attempts SET qty_exempt = true WHERE id = $1', [newId]);
+  // The new portion is made from the order as it is now, so a changed item is answered by it. A
+  // portion the POS took away still needs a person's decision, now about the new portion.
+  await ctx.tx.query(
+    `UPDATE order_changes SET status = 'superseded', closed_at = now() WHERE attempt_id = $1 AND status = 'open' AND kind = 'modifier_changed' AND id IS DISTINCT FROM $2`,
+    [g.attempt.id, deciding],
+  );
+  await ctx.tx.query(`UPDATE order_changes SET attempt_id = $2 WHERE attempt_id = $1 AND status = 'open' AND kind <> 'modifier_changed'`, [g.attempt.id, newId]);
   await ctx.tx.query('UPDATE fulfillment_runs SET version = version + 1 WHERE id = $1', [g.run.id]);
   return newId;
 }
@@ -286,9 +307,12 @@ export const remake = defineHandler({
     await recomputeRun(ctx, g.run.id);
     touchOrder(ctx, g.order.id, { bump: true });
     ctx.audit('kitchen.remake.requested', 'preparation_attempt', p.attemptId, { orderId: g.order.id, replacementAttemptId: newId, disposition: p.disposition }, p.reason);
-    return { ...(await versions(ctx, g.order.id, g.run.id, newId)), replacedAttemptId: p.attemptId };
+    return { ...(await versions(ctx, g.order.id, g.run.id, newId, { bumped: true })), replacedAttemptId: p.attemptId };
   },
 });
+
+/** The most pieces of a weighed item one replacement can send. */
+const MAX_PIECES = 50;
 
 const MISTAKE_REASON = { dropped: 'Dropped', made_wrong: 'Made wrong' } as const;
 
@@ -337,7 +361,7 @@ export const reportMistake = defineHandler({
       { orderId: g.order.id, replacementAttemptId: newId, disposition: 'waste', reportedAtStation: true, stationIds: started.map((t) => t.station_id) },
       reason,
     );
-    return { ...(await versions(ctx, g.order.id, g.run.id, newId)), replacedAttemptId: p.attemptId };
+    return { ...(await versions(ctx, g.order.id, g.run.id, newId, { bumped: true })), replacedAttemptId: p.attemptId };
   },
 });
 
@@ -391,7 +415,7 @@ export const resolveChange = defineHandler({
         await cancelAttempt(ctx, attempt as never, { reason: p.reason, disposition: p.disposition });
         await ctx.tx.query('UPDATE fulfillment_runs SET version = version + 1 WHERE id = $1', [run.id]);
       } else if (p.decision === 'replace') {
-        replacementAttemptId = await replaceAttempt(ctx, g, p.reason, p.disposition as string);
+        replacementAttemptId = await replaceAttempt(ctx, g, p.reason, p.disposition as string, p.changeId);
       }
     }
     await ctx.tx.query(`UPDATE order_changes SET status = 'resolved', closed_at = now() WHERE id = $1`, [p.changeId]);
@@ -449,7 +473,14 @@ export const openReplacementRun = defineHandler({
         `SELECT a.id FROM preparation_attempts a JOIN work_units w ON w.id = a.work_unit_id WHERE w.order_line_id = $1 ORDER BY a.created_at DESC LIMIT 1`,
         [line.id],
       );
-      for (const q of portionsFor(qty, mi.quantity_kind)) {
+      // "1" of a weighed item is one piece, as heavy as the one on the order.
+      let portionsOf: Micro[];
+      if (mi.quantity_kind === 'weighed') {
+        if (!isWhole(qty) || wholeUnits(qty) > MAX_PIECES) throw unprocessable('WHOLE_PIECES_ONLY', `Say how many pieces of ${line.name} to send, from 1 to ${MAX_PIECES}.`);
+        const released = fromDb(line.released_qty);
+        portionsOf = Array.from({ length: wholeUnits(qty) }, () => (released > 0n ? released : fromDb(line.ordered_qty)));
+      } else portionsOf = portionsFor(qty, mi.quantity_kind);
+      for (const q of portionsOf) {
         await createPortion(ctx, { orderId: p.orderId, runId, line, qty: q, revisionNo: order.current_revision_no, remakeOfId: original?.id ?? null, remakeReason: p.reason });
         portions++;
       }

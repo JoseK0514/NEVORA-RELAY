@@ -66,10 +66,14 @@ execution and platform scope.
    same portion, changes nothing.
 4. One active fulfillment run per order. No partial handoff. One readiness unit per started
    portion.
-5. Handoff needs every required station task ready and no unresolved change. Two concurrent
+5. Handoff needs every required station task ready, no unresolved change and no released item
+   without a station (someone can settle such an item without the kitchen). Two concurrent
    handoffs produce one.
 6. A remake after handoff is an authorized action with a reason. It opens a second run; the
    original handoff stays visible.
+   A replacement answers no part of the order, so later POS changes never add the original
+   quantity to it. An item that was held at the POS and is released after a handoff opens its own
+   later run; an item added after a handoff stays a decision for the pass.
 7. Changes that arrive after preparation started are never applied silently. They become a
    decision (keep, replace, cancel) and prepared food needs a disposition (waste, comped, staff
    meal, served anyway).

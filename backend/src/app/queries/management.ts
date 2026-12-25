@@ -260,7 +260,7 @@ export async function orderDetail(tx: Tx, scope: Scope, orderId: string): Promis
   ).rows;
   const handoffs = (
     await tx.query(
-      'SELECT h.*, r.generation, u.display_name AS actor FROM handoffs h JOIN fulfillment_runs r ON r.id = h.run_id LEFT JOIN users u ON u.id = h.actor_user_id WHERE h.order_id = $1 ORDER BY h.committed_at',
+      'SELECT h.*, r.generation, r.kind, u.display_name AS actor FROM handoffs h JOIN fulfillment_runs r ON r.id = h.run_id LEFT JOIN users u ON u.id = h.actor_user_id WHERE h.order_id = $1 ORDER BY h.committed_at',
       [orderId],
     )
   ).rows;
@@ -280,7 +280,7 @@ export async function orderDetail(tx: Tx, scope: Scope, orderId: string): Promis
     timeline.push({
       at: r.opened_at,
       kind: 'run_opened',
-      text: r.kind === 'replacement' ? `Replacement sent to the kitchen: ${r.reason}` : 'Sent to the kitchen',
+      text: r.kind === 'replacement' ? `Replacement sent to the kitchen: ${r.reason}` : r.generation > 1 ? 'Later items sent to the kitchen' : 'Sent to the kitchen',
       actor: r.opened_by_name,
       refId: r.id,
     });
@@ -308,7 +308,13 @@ export async function orderDetail(tx: Tx, scope: Scope, orderId: string): Promis
       refId: d.change_id,
     });
   for (const h of handoffs)
-    timeline.push({ at: h.committed_at, kind: 'handoff', text: h.generation > 1 ? 'Replacement handed off' : 'Order handed off', actor: h.actor, refId: h.id });
+    timeline.push({
+      at: h.committed_at,
+      kind: 'handoff',
+      text: h.kind === 'replacement' ? 'Replacement handed off' : h.generation > 1 ? 'Later items handed off' : 'Order handed off',
+      actor: h.actor,
+      refId: h.id,
+    });
   timeline.sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
 
   return {
@@ -424,7 +430,7 @@ export async function orderDetail(tx: Tx, scope: Scope, orderId: string): Promis
         .filter((d) => d.change_id === c.id)
         .map((d) => ({ decision: d.decision, disposition: d.disposition, reason: d.reason, actor: d.actor, status: d.status, at: d.created_at })),
     })),
-    handoffs: handoffs.map((h) => ({ id: h.id, generation: h.generation, committedAt: h.committed_at, actor: h.actor })),
+    handoffs: handoffs.map((h) => ({ id: h.id, generation: h.generation, kind: h.kind, committedAt: h.committed_at, actor: h.actor })),
     timeline,
   };
 }

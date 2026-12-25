@@ -357,21 +357,22 @@ export interface RunStatus {
   openChanges: number;
 }
 
-/** Derive run state from its requirements. Ready only when every required attempt is ready and no change is unresolved. */
+/** Derive run state from its requirements. Ready only when every required attempt is ready, no change is unresolved and no released item is without a station. */
 export async function recomputeRun(ctx: LocationCtx, runId: string): Promise<RunStatus> {
   const r = await ctx.tx.one(
     `SELECT r.id, r.state, r.order_id,
        (SELECT count(*)::int FROM fulfillment_requirements q WHERE q.run_id = r.id AND q.status = 'required') AS required,
        (SELECT count(*)::int FROM fulfillment_requirements q JOIN preparation_attempts a ON a.id = q.current_attempt_id
           WHERE q.run_id = r.id AND q.status = 'required' AND a.state = 'ready') AS ready,
-       (SELECT count(*)::int FROM order_changes c WHERE c.order_id = r.order_id AND c.status = 'open') AS open_changes
+       (SELECT count(*)::int FROM order_changes c WHERE c.order_id = r.order_id AND c.status = 'open') AS open_changes,
+       (SELECT count(*)::int FROM order_lines l WHERE l.order_id = r.order_id AND l.blocked_reason IS NOT NULL AND NOT l.canceled) AS blocked
      FROM fulfillment_runs r WHERE r.id = $1 FOR UPDATE OF r`,
     [runId],
   );
   let state: string = r.state;
   if (state === 'active' || state === 'ready') {
     if (r.required === 0 && r.open_changes === 0) state = 'canceled';
-    else if (r.required > 0 && r.ready === r.required && r.open_changes === 0) state = 'ready';
+    else if (r.required > 0 && r.ready === r.required && r.open_changes === 0 && r.blocked === 0) state = 'ready';
     else state = 'active';
   }
   if (state !== r.state) {

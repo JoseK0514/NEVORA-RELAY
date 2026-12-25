@@ -5,7 +5,7 @@ import { formatQty, fromDb, type Micro, parseQty } from '../../domain/decimal.ts
 import { BASE_UNITS, type Dimension, dimensionOf, type PackConversion, plainAmount, STANDARD_UNITS, toBase } from '../../domain/units.ts';
 import { conflict, notFound, unprocessable } from '../../errors.ts';
 import { type CommandCtx, defineHandler } from '../executor.ts';
-import { lockBalances, postMovement } from '../stock.ts';
+import { countAfter, lockBalances, postMovement } from '../stock.ts';
 
 const Id = Type.String({ format: 'uuid' });
 const Qty = Type.String({ minLength: 1, maxLength: 24 });
@@ -231,6 +231,11 @@ export const correctMovement = defineHandler({
     const balances = await lockBalances(ctx, [orig.ingredient_id]);
     const already = await ctx.tx.maybeOne('SELECT id FROM stock_movements WHERE corrects_movement_id = $1', [p.movementId]);
     if (already) throw conflict('ALREADY_CORRECTED', 'This entry was already reversed.', { correctionMovementId: already.id });
+    // The count replaced the books' amount with what was on the shelf; reversing an entry from
+    // before it would move the amount away from what was counted.
+    if (await countAfter(ctx, orig.ingredient_id, orig.location_sequence)) {
+      throw conflict('COUNTED_SINCE', 'This ingredient was counted after this entry, so the count already put the amount right. If it is still wrong, count it again.');
+    }
     // History is never edited: the reversal is a new linked movement.
     const m = await postMovement(ctx, balances, {
       ingredientId: orig.ingredient_id,
@@ -330,7 +335,14 @@ export const finalizeCount = defineHandler({
     if (rewrite) return needsRecount('An earlier entry for this ingredient was corrected during the count. Count again.');
     // Observed minus the frozen expected-at-cutoff, applied to the current balance: later
     // receipts and consumption stay in place and open reservations are untouched.
-    const adjustment = fromDb(count.observed_qty) - fromDb(count.expected_at_cutoff);
+    // A Start from before the cutoff that was taken back during the count never left the shelf.
+    const undone = await ctx.tx.one<{ qty: string }>(
+      `SELECT coalesce(sum(m.signed_qty), 0)::numeric(18, 6) AS qty FROM stock_movements m JOIN stock_movements o ON o.id = m.corrects_movement_id
+       WHERE m.ingredient_id = $1 AND m.kind = 'consumption' AND m.location_sequence > $2 AND o.location_sequence <= $2`,
+      [ing.id, count.cutoff_sequence],
+    );
+    const expected = fromDb(count.expected_at_cutoff) + fromDb(undone.qty);
+    const adjustment = fromDb(count.observed_qty) - expected;
     let movementId: string | null = null;
     if (adjustment !== 0n) {
       const m = await postMovement(ctx, balances, {
@@ -340,7 +352,7 @@ export const finalizeCount = defineHandler({
         effectKey: `count:${p.countId}`,
         sourceType: 'count',
         sourceId: p.countId,
-        reason: countReason('Count', fromDb(count.observed_qty), fromDb(count.expected_at_cutoff), ing.baseUnit),
+        reason: countReason('Count', fromDb(count.observed_qty), expected, ing.baseUnit),
       });
       movementId = m.id;
     }

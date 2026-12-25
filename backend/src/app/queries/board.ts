@@ -47,10 +47,13 @@ export async function board(tx: Tx, scope: Scope): Promise<Record<string, unknow
        WHERE o.location_id = $1 AND (
          o.kitchen_state IN ('active', 'ready')
          OR (o.kitchen_state = 'held' AND o.commercial_state = 'open' AND o.placed_at > now() - interval '18 hours')
-         OR (o.kitchen_state = 'handed_off' AND o.updated_at > now() - interval '4 hours')
+         OR o.id IN (
+           -- Only what is finished is ever cut short, the oldest first: a ticket with work in it is always here.
+           SELECT h.id FROM commercial_orders h WHERE h.location_id = $1 AND h.kitchen_state = 'handed_off' AND h.updated_at > now() - interval '4 hours'
+           ORDER BY h.updated_at DESC LIMIT 100)
          OR EXISTS (SELECT 1 FROM order_changes c WHERE c.order_id = o.id AND c.status = 'open')
          OR EXISTS (SELECT 1 FROM order_lines l WHERE l.order_id = o.id AND l.blocked_reason IS NOT NULL AND NOT l.canceled AND o.commercial_state = 'open' AND o.placed_at > now() - interval '18 hours'))
-       ORDER BY coalesce(o.first_released_at, o.placed_at), o.placed_at LIMIT 150`,
+       ORDER BY coalesce(o.first_released_at, o.placed_at), o.placed_at`,
       [scope.locationId],
     )
   ).rows;

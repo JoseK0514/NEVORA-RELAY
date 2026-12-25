@@ -8,6 +8,7 @@ import { toBase } from '../../domain/units.ts';
 import { conflict, notFound, unprocessable } from '../../errors.ts';
 import { resolveExceptionByKey } from '../exceptions.ts';
 import { defineHandler } from '../executor.ts';
+import { recomputeRun, touchOrder } from '../kitchen.ts';
 import { loadIngredient } from './inventory.ts';
 
 const Id = Type.String({ format: 'uuid' });
@@ -247,11 +248,19 @@ export const resolveException = defineHandler({
   }),
   permissions: ['exceptions.manage'],
   async handle(ctx, p) {
-    const e = await ctx.tx.maybeOne('SELECT id, status, dedupe_key, type FROM operational_exceptions WHERE id = $1 FOR UPDATE', [p.exceptionId]);
+    const e = await ctx.tx.maybeOne('SELECT id, status, dedupe_key, type, order_id, source_id FROM operational_exceptions WHERE id = $1 FOR UPDATE', [p.exceptionId]);
     if (!e) throw notFound('Exception');
     if (e.status !== 'open') throw conflict('EXCEPTION_ALREADY_RESOLVED', 'This item was already resolved.');
     if (e.type === 'LATE_CHANGE_AFTER_HANDOFF') throw unprocessable('RESOLVE_ON_ORDER', 'Decide this on the order: acknowledge the change or send a replacement.');
     await resolveExceptionByKey(ctx, e.dedupe_key, p.resolution, p.note);
+    if (e.type === 'UNROUTED_ITEM' && e.order_id && p.resolution !== 'fixed') {
+      // Served without the kitchen, or not needed: the item no longer keeps the ticket open.
+      await ctx.tx.query('SELECT id FROM commercial_orders WHERE id = $1 FOR UPDATE', [e.order_id]);
+      await ctx.tx.query('UPDATE order_lines SET blocked_reason = NULL WHERE id = $1', [e.source_id]);
+      const run = await ctx.tx.maybeOne<{ id: string }>(`SELECT id FROM fulfillment_runs WHERE order_id = $1 AND state IN ('active', 'ready')`, [e.order_id]);
+      if (run) await recomputeRun(ctx, run.id);
+      touchOrder(ctx, e.order_id, { bump: true });
+    }
     ctx.audit('exception.resolved', 'operational_exception', p.exceptionId, { resolution: p.resolution, exceptionType: e.type }, p.note);
     return { exceptionId: p.exceptionId, status: 'resolved' };
   },

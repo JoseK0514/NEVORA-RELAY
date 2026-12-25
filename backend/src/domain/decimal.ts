@@ -11,7 +11,8 @@ export class QuantityError extends Error {
   readonly code = 'INVALID_QUANTITY';
 }
 
-const PATTERN = /^-?\d{1,12}(\.\d{1,6})?$/;
+// No leading zeros: "0150" is a mistyped "0,150" far more often than it is 150.
+const PATTERN = /^-?(0|[1-9]\d{0,11})(\.\d{1,6})?$/;
 
 /** Parse a decimal string. Rejects numbers, exponents, NaN/Infinity, more than 6 decimals and out-of-range values. */
 export function parseQty(input: unknown, opts: { allowNegative?: boolean; allowZero?: boolean } = {}): Micro {
