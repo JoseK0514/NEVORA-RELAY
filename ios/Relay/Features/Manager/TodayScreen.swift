@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The owner's day in six numbers. Each opens the list it counts, so a number can always be
-/// checked against what is behind it. There are no charts and no percentages. A problem appears as
-/// a row of its own only while it exists.
+/// checked against what is behind it. There are no charts and no percentages. Above them, one
+/// sentence says what needs someone first, or that nothing does.
 struct TodayScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
@@ -22,8 +22,8 @@ struct TodayScreen: View {
                             .accessibilityIdentifier("connection-banner")
                     }
                 }
-                if workspace.isDemo, workspace.canAny(["config.manage", "pos.manage"]) { DemoSection(runner: demoRunner) }
                 attention(today)
+                if workspace.isDemo, workspace.canAny(["config.manage", "pos.manage"]) { DemoSection(runner: demoRunner) }
                 Section {
                     number(.completed, id: "today-completed", title: String(localized: "Orders completed"), value: "\(today.numbers.ordersCompleted)",
                            symbol: "checkmark.seal", quiet: today.numbers.ordersCompleted == 0)
@@ -40,8 +40,9 @@ struct TodayScreen: View {
                            quiet: today.numbers.runningLow == 0)
                     number(.waste, id: "today-wasted", title: String(localized: "Wasted"), value: "\(today.numbers.wasted)", symbol: "trash", quiet: today.numbers.wasted == 0)
                 } header: {
-                    Text(Format.serviceDay(today.serviceDay))
+                    Text(dayAndPlace(today.serviceDay))
                 }
+                oldTickets(today)
                 // Stock grows item by item: while some of the menu has no recipe, say how far it
                 // has come and offer the next items.
                 if today.coverage.total > 0, today.coverage.tracked < today.coverage.total, workspace.can("recipes.manage") {
@@ -113,46 +114,79 @@ struct TodayScreen: View {
             : String(localized: "\(coverage.tracked) of \(coverage.total) items track stock")
     }
 
-    /// Rows that exist only while something needs the owner.
+    /// The sentence at the top of Today: the most urgent thing, opening where it is handled, or that
+    /// there is nothing. Whatever else needs someone follows as a row of its own.
     @ViewBuilder private func attention(_ today: Today) -> some View {
-        let a = today.attention
         // The demo restaurant arrives ready, and has no POS to connect.
-        let unfinishedSetup = !workspace.isDemo && (setup.map { !$0.complete } ?? false)
-        let posOff = a.pos == nil || a.pos?.status == "disconnected"
-        let posNeedsALook = !workspace.isDemo && (posOff || a.pos?.status == "degraded")
-        if a.inRecovery || unfinishedSetup || a.needsDecision > 0 || posNeedsALook || a.openExceptions > 0 {
-            Section {
-                if a.inRecovery {
-                    NavigationLink {
-                        RecoveryScreen(workspace: workspace)
-                    } label: {
-                        Label("This location is being recovered. Review open orders and stock.", systemImage: "cross.case.fill")
-                            .foregroundStyle(Color.statusCritical)
+        let unfinished = workspace.isDemo ? nil : setup.flatMap { $0.complete ? nil : $0 }
+        let settingUp = unfinished.map { !$0.kitchenLive } ?? false
+        let all = TodayAttention.list(today.attention, hasPOS: !workspace.isDemo,
+                                      seesProblems: workspace.canAny(["exceptions.manage", "expedite.view", "diagnostics.view"]))
+        // While the kitchen is being set up, connecting the POS is one of its steps and not an alarm.
+        let first = all.first { !(settingUp && $0.kind == .posOff) }
+        Section {
+            if let first {
+                attentionRow(first, id: "today-attention", leads: true)
+            } else if !settingUp {
+                Label {
+                    Text(TodayAttention.calm)
+                } icon: {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.statusGood)
+                }
+                .frame(minHeight: 32)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("today-attention")
+            }
+            if let unfinished {
+                NavigationLink {
+                    SetupScreen(workspace: workspace)
+                } label: {
+                    VStack(alignment: .leading, spacing: 4) {
+                        // The kitchen comes first. Once it is live, what is left is stock.
+                        Label(unfinished.kitchenLive ? String(localized: "The kitchen is live. Next: stock") : String(localized: "Finish setting up the kitchen"),
+                              systemImage: "checklist").font(.headline)
+                        Text("\(unfinished.completedCount) of \(unfinished.steps.count) steps done")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
                     }
                 }
-                if unfinishedSetup, let setup {
-                    NavigationLink {
-                        SetupScreen(workspace: workspace)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 4) {
-                            // The kitchen comes first. Once it is live, what is left is stock.
-                            Label(setup.kitchenLive ? String(localized: "The kitchen is live. Next: stock") : String(localized: "Finish setting up the kitchen"),
-                                  systemImage: "checklist").font(.headline)
-                            Text("\(setup.completedCount) of \(setup.steps.count) steps done")
-                                .font(.subheadline)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .accessibilityIdentifier("overview-setup")
-                }
-                if a.needsDecision > 0 {
+                .accessibilityIdentifier("overview-setup")
+            }
+            ForEach(all.filter { $0 != first }) { item in
+                attentionRow(item, id: Self.rowId(item.kind), leads: false)
+            }
+        }
+    }
+
+    private static func rowId(_ kind: TodayAttention.Kind) -> String {
+        switch kind {
+        case .recovery: return "today-recovery"
+        case .late: return "today-late-now"
+        case .oldTickets: return "today-old-tickets"
+        case .decisions: return "today-decisions"
+        case .posOff, .posDegraded: return "today-pos"
+        case .problems: return "today-problems"
+        }
+    }
+
+    /// Opens where the thing is handled. Someone who may not go there still reads the sentence.
+    @ViewBuilder private func attentionRow(_ item: TodayAttention, id: String, leads: Bool) -> some View {
+        let words = attentionLabel(item, leads: leads)
+        Group {
+            switch item.kind {
+            case .recovery:
+                NavigationLink { RecoveryScreen(workspace: workspace) } label: { words }
+            case .late:
+                NavigationLink { TodayListScreen(workspace: workspace, kind: .late) } label: { words }
+            case .oldTickets:
+                NavigationLink { TodayListScreen(workspace: workspace, kind: .old) } label: { words }
+            case .decisions:
+                if workspace.canAny(["kitchen.view", "expedite.view", "kitchen.work"]) {
                     Button {
                         tab = .kitchen
                     } label: {
                         HStack {
-                            Label(a.needsDecision == 1 ? String(localized: "1 order needs a decision") : String(localized: "\(a.needsDecision) orders need a decision"),
-                                  systemImage: "pencil.circle.fill")
-                                .foregroundStyle(Color.statusWarning)
+                            words
                             Spacer()
                             Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
                         }
@@ -161,29 +195,58 @@ struct TodayScreen: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityHint(Text("Opens the kitchen"))
-                    .accessibilityIdentifier("today-decisions")
+                } else {
+                    words
                 }
-                if posNeedsALook {
+            case .posOff, .posDegraded:
+                if workspace.canAny(["pos.manage", "diagnostics.view"]) {
+                    NavigationLink { IntegrationScreen(workspace: workspace) } label: { words }
+                } else {
+                    words
+                }
+            case .problems:
+                NavigationLink { ExceptionsScreen(workspace: workspace) } label: { words }
+            }
+        }
+        .accessibilityIdentifier(id)
+    }
+
+    private func attentionLabel(_ item: TodayAttention, leads: Bool) -> some View {
+        let symbol: String
+        let tone: Tone
+        switch item.kind {
+        case .recovery: (symbol, tone) = ("cross.case.fill", .critical)
+        case .late: (symbol, tone) = ("clock.badge.exclamationmark", .warning)
+        case .oldTickets: (symbol, tone) = ("tray.full.fill", .warning)
+        case .decisions: (symbol, tone) = ("pencil.circle.fill", .warning)
+        case .posOff: (symbol, tone) = ("bolt.slash.fill", .critical)
+        case .posDegraded: (symbol, tone) = ("exclamationmark.triangle.fill", .warning)
+        case .problems: (symbol, tone) = ("exclamationmark.bubble.fill", .warning)
+        }
+        return Label(item.text, systemImage: symbol)
+            .font(leads ? .headline : .body)
+            .foregroundStyle(tone.textColor)
+    }
+
+    /// Tickets nobody finished on an earlier day. They are kept apart from today's, and out of its
+    /// numbers, until someone says what happened to them.
+    @ViewBuilder private func oldTickets(_ today: Today) -> some View {
+        let old = today.oldTickets ?? []
+        if !old.isEmpty {
+            Section {
+                ForEach(old.prefix(3)) { OldTicketRow(ticket: $0, workspace: workspace) }
+                if old.count > 3 {
                     NavigationLink {
-                        IntegrationScreen(workspace: workspace)
+                        TodayListScreen(workspace: workspace, kind: .old)
                     } label: {
-                        Label(posOff ? String(localized: "POS not connected") : String(localized: "The POS connection needs a look"),
-                              systemImage: posOff ? "bolt.slash.fill" : "exclamationmark.triangle.fill")
-                            .foregroundStyle(posOff ? Color.statusCritical : Color.statusWarning)
+                        Text("Show all \(old.count)")
                     }
-                    .disabled(!workspace.canAny(["pos.manage", "diagnostics.view"]))
-                    .accessibilityIdentifier("today-pos")
+                    .accessibilityIdentifier("old-tickets-all")
                 }
-                if a.openExceptions > 0, workspace.canAny(["exceptions.manage", "expedite.view", "diagnostics.view"]) {
-                    NavigationLink {
-                        ExceptionsScreen(workspace: workspace)
-                    } label: {
-                        Label(a.openExceptions == 1 ? String(localized: "1 problem to review") : String(localized: "\(a.openExceptions) problems to review"),
-                              systemImage: "exclamationmark.bubble.fill")
-                            .foregroundStyle(Color.statusWarning)
-                    }
-                    .accessibilityIdentifier("today-problems")
-                }
+            } header: {
+                Text("Still open from an earlier day")
+            } footer: {
+                Text("Not part of today’s numbers. Open one to close it.")
             }
         }
     }
@@ -199,6 +262,12 @@ struct TodayScreen: View {
         }
         .accessibilityValue(Text(value == "—" ? String(localized: "No orders handed off yet") : value))
         .accessibilityIdentifier(id)
+    }
+
+    /// With more than one location, the day also says which one this is.
+    private func dayAndPlace(_ day: String) -> String {
+        let places = (model.session?.businesses ?? []).flatMap(\.locations).count
+        return places > 1 ? "\(workspace.location.name) · \(Format.serviceDay(day))" : Format.serviceDay(day)
     }
 
     private var connectionText: String {
@@ -275,10 +344,34 @@ private struct TodayNumber: View {
     }
 }
 
+/// A ticket still open from an earlier day, opening its order, where it can be closed.
+private struct OldTicketRow: View {
+    let ticket: Today.OldTicket
+    let workspace: Workspace
+
+    var body: some View {
+        NavigationLink {
+            OrderDetailScreen(workspace: workspace, orderId: ticket.orderId)
+        } label: {
+            NameAndMore {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: "#\(ticket.displayReference)").font(.headline).monospacedDigit()
+                    Text(TodayListScreen.place(ticket.serviceType, table: ticket.tableRef, pickup: ticket.pickupRef)).font(.subheadline).foregroundStyle(.secondary)
+                }
+            } more: {
+                Text(Format.dayAwareTime(ticket.openedAt, timeZone: workspace.timeZone)).font(.subheadline).foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .combine)
+        }
+        .disabled(!workspace.can("orders.view"))
+        .accessibilityIdentifier("old-\(ticket.displayReference)")
+    }
+}
+
 /// The list behind one of Today's numbers. It loads the same answer as Today, so the list and the
 /// number it was opened from cannot disagree, and it keeps itself current while open.
 struct TodayListScreen: View {
-    enum Kind { case completed, times, late, remakes, low, waste }
+    enum Kind { case completed, times, late, old, remakes, low, waste }
 
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
@@ -292,7 +385,8 @@ struct TodayListScreen: View {
                 switch kind {
                 case .completed: completed(today)
                 case .times: tickets(today.tickets, today, lateOnly: false)
-                case .late: tickets(today.tickets.filter(\.late).sorted { $0.seconds > $1.seconds }, today, lateOnly: true)
+                case .late: tickets(Self.lateOrders(today.tickets), today, lateOnly: true)
+                case .old: old(today)
                 case .remakes: remakes(today)
                 case .low: low(today)
                 case .waste: waste(today)
@@ -311,6 +405,7 @@ struct TodayListScreen: View {
         case .completed: return String(localized: "Orders completed")
         case .times: return String(localized: "Time per order")
         case .late: return String(localized: "Late orders")
+        case .old: return String(localized: "From an earlier day")
         case .remakes: return String(localized: "Remakes today")
         case .low: return String(localized: "Running low")
         case .waste: return String(localized: "Wasted today")
@@ -356,6 +451,14 @@ struct TodayListScreen: View {
 
     // MARK: Time per order, and the late ones
 
+    /// The ones still in the kitchen first, because something can still be done about them.
+    static func lateOrders(_ tickets: [Today.Ticket]) -> [Today.Ticket] {
+        tickets.filter(\.late).sorted {
+            let open = ($0.handedOffAt == nil, $1.handedOffAt == nil)
+            return open.0 == open.1 ? ($0.seconds ?? 0) > ($1.seconds ?? 0) : open.0
+        }
+    }
+
     @ViewBuilder private func tickets(_ rows: [Today.Ticket], _ today: Today, lateOnly: Bool) -> some View {
         if rows.isEmpty {
             Section {
@@ -390,8 +493,9 @@ struct TodayListScreen: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: "#\(ticket.displayReference)").font(.headline).monospacedDigit()
                 Text(place(ticket)).font(.subheadline).foregroundStyle(.secondary)
-                if ticket.replacement || ticket.late {
+                if ticket.replacement || ticket.late || ticket.closedByManager == true {
                     SideBySide {
+                        if ticket.closedByManager == true { StatusBadge(text: String(localized: "Closed by a manager"), tone: .neutral, symbol: "checkmark.seal") }
                         if ticket.late { StatusBadge(text: String(localized: "Late"), tone: .warning, symbol: "exclamationmark.circle.fill") }
                         if ticket.replacement { StatusBadge(text: String(localized: "Replacement"), tone: .info, symbol: "arrow.triangle.2.circlepath") }
                     }
@@ -399,10 +503,12 @@ struct TodayListScreen: View {
             }
             Spacer(minLength: 12)
             VStack(alignment: .trailing, spacing: 4) {
-                Text(Format.duration(seconds: ticket.seconds))
+                // A ticket a manager closed has no time: nobody knows when it left the kitchen.
+                Text(ticket.seconds.map { Format.duration(seconds: $0) } ?? "—")
                     .font(.body.weight(.semibold))
                     .monospacedDigit()
                     .foregroundStyle(ticket.late ? Color.statusWarning : Color.primary)
+                    .accessibilityLabel(Text(ticket.seconds.map { Format.duration(seconds: $0) } ?? String(localized: "No time")))
                 Text(ticket.handedOffAt == nil ? String(localized: "Still in the kitchen") : Format.time(ticket.openedAt, timeZone: workspace.timeZone))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -412,10 +518,31 @@ struct TodayListScreen: View {
     }
 
     private func place(_ ticket: Today.Ticket) -> String {
-        var parts = [Format.serviceType(ticket.serviceType)]
-        if let table = ticket.tableRef, !table.isEmpty { parts.append(String(localized: "Table \(table)")) }
-        if let pickup = ticket.pickupRef, !pickup.isEmpty { parts.append(pickup) }
+        Self.place(ticket.serviceType, table: ticket.tableRef, pickup: ticket.pickupRef)
+    }
+
+    static func place(_ serviceType: String, table: String?, pickup: String?) -> String {
+        var parts = [Format.serviceType(serviceType)]
+        if let table, !table.isEmpty { parts.append(String(localized: "Table \(table)")) }
+        if let pickup, !pickup.isEmpty { parts.append(pickup) }
         return parts.joined(separator: " · ")
+    }
+
+    // MARK: Still open from an earlier day
+
+    @ViewBuilder private func old(_ today: Today) -> some View {
+        let rows = today.oldTickets ?? []
+        if rows.isEmpty {
+            Section {
+                ContentUnavailableView("No old tickets", systemImage: "checkmark.circle", description: Text("Every ticket from an earlier day is finished or closed."))
+            }
+        } else {
+            Section {
+                ForEach(rows) { OldTicketRow(ticket: $0, workspace: workspace) }
+            } footer: {
+                Text("Nobody finished these on the kitchen screens. Open one and choose Close ticket to say whether it was cooked.")
+            }
+        }
     }
 
     // MARK: Remakes
