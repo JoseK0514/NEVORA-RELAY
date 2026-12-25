@@ -892,11 +892,21 @@ button {
 .row-main > .badge {
   margin-left: auto;
 }
-/* While Undo is offered the name gives up a little room, so the two buttons stay on its line and
-   the row keeps its height when Undo leaves. */
-.row-main:has(.undo) > .prep,
+/* While Undo is offered the name gives up room, so the two buttons stay on its line and the row
+   keeps its height when Undo leaves. It gives up no more than its longest word needs. */
+.row-main:has(.undo) {
+  column-gap: 6px;
+}
 .row-main:has(.undo) > .disclosure {
-  flex-basis: 6.5rem;
+  gap: 4px;
+}
+.row-main:has(.undo, .badge + .button) > .prep,
+.row-main:has(.undo, .badge + .button) > .disclosure {
+  flex-basis: min-content;
+  max-width: 100%;
+}
+.row-main:has(.undo, .badge + .button) :is(.prep-name, .prep-station) {
+  overflow-wrap: break-word;
 }
 /* A long name takes the whole line and its step goes below, where nothing squeezes either. */
 .row-main:has(.prep-long) > .prep,

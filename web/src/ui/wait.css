@@ -233,10 +233,6 @@
 .row-main {
   min-height: 56px;
 }
-.row-main:has(.badge + .button):not(:has(.prep-long)) > .prep,
-.row-main:has(.badge + .button):not(:has(.prep-long)) > .disclosure {
-  flex-basis: 6.5rem;
-}
 /* What is left to make has one height, whether or not its items have a second line. */
 .totals {
   min-height: 62px;
