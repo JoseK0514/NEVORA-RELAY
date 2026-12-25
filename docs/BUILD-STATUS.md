@@ -139,9 +139,9 @@ step.
       restaurant until one real POS has been observed and the kitchen screen is simpler".
       José then approved phases 0 and 1 of its plan, and later phases 2 and 3 ("Approve
       phases 2 and 3"). Phase 4 (a real POS) is not approved and needs its own approval.
-      Order of work: phase 0, phase 1, web kitchen and pass screens, phase 2, phase 3, then
-      the owner screens on web once phases 2 and 3 have settled their layout. The web order
-      (kitchen first) is the recommendation given to José; he has not answered it yet.
+      Order of work, set by José: phases 0 to 3 in the iOS app first ("lets get them done in
+      iOS first, once done let me know"); tell him when they are done; the web version comes
+      after that, on his word.
 - [ ] Phase 0: the simulator suite fully passing, Acceptance A to its final state.
 - [ ] Phase 1, "a kitchen a cook reads in one look". Written and checked as far as Linux
       allows (server tests, shared Swift logic, translations); **the SwiftUI screens are not
@@ -175,12 +175,14 @@ step.
       - New simulator test `KitchenSpanishTests` (stage "kitchen-spanish-iphone"): the
         station in Spanish, a dropped burger reported from the cook's device, beef on hand
         checked after each step.
-- [ ] Web version, approved by José to start after phases 0 and 1 are green ("go with the
-      web version after phases 0 and 1"). A second front end in the browser on the same
-      server, so Android tablets and phones, iPads and laptops can use RELAY. Not started;
-      no plan written yet. Hosting is still a separate approval. He also agreed to have the
-      app set up in the simulators on his Mac once phase 1 passes; nothing on the Mac has
-      been changed yet.
+- [ ] Web version: José wants one (a second front end in the browser on the same server, so
+      Android tablets and phones, iPads and laptops can use RELAY), but only after phases 0
+      to 3 are done in iOS and he has been told. Not started; no plan written. Hosting is
+      still a separate approval.
+- [ ] Set the app up in the simulators on José's Mac once phase 1 passes (he agreed). The
+      Mac has Xcode 27.2, Node 24 and both simulators; its `Relay-cb2b8bd` folder is not a
+      Git checkout, so this means a fresh clone in a new folder, after showing him the
+      commit. Nothing on the Mac has been changed yet.
 - [ ] `docs/test-report.md`: written; UI results to be completed after the next run.
 - Do not push while an iOS run is in progress: a push cancels it.
 
