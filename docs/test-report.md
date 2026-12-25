@@ -29,16 +29,23 @@ PostgreSQL database created for the run and dropped afterwards.
 | --- | --- |
 | Type check | Passed |
 | Lint and format | Passed |
-| Backend tests | 71 passed, 0 failed |
+| Backend tests | 148 passed, 0 failed |
 
-The 71 tests:
+The 148 tests:
 
 | File | Tests | What it proves |
 | --- | --- | --- |
 | `backend/test/domain/acceptance-a.test.ts` | 8 | The burger scenario with the exact stock totals at every checkpoint, at engine level |
 | `backend/test/http/acceptance-a.http.test.ts` | 14 | The same scenario over HTTP with real sessions, devices, the Simulated POS, the worker and the live stream |
-| `backend/test/domain/acceptance-b.test.ts` | 27 | Changes, cancellations, remakes, a cook reporting a mistake at their own station (three portions, never four), counts, corrections, conversions, races, retries, rollback |
-| `backend/test/http/acceptance-b.http.test.ts` | 22 | Access and devices, POS delivery faults, live stream recovery, restart, resumed setup, device time zones, recovery drill |
+| `backend/test/domain/acceptance-b.test.ts` | 28 | Changes, cancellations, remakes, a cook reporting a mistake at their own station (three portions, never four), counts, corrections, conversions, races, retries, rollback |
+| `backend/test/http/acceptance-b.http.test.ts` | 32 | Access and devices, POS delivery faults, live stream recovery, restart, resumed setup, device time zones, recovery drill |
+| `backend/test/domain/awkward-moments.test.ts` | 22 | The faults the bug hunt found: changes during a replacement, items released after a handoff, counts between Start and Undo, more than 150 recent orders |
+| `backend/test/domain/setup.test.ts` | 8 | The two-part setup, categories to stations, the opening count, the test ticket, names refused in words |
+| `backend/test/domain/today.test.ts` | 10 | The Today figures and the lists behind them |
+| `backend/test/domain/service-pace.test.ts` | 10 | Undo Start: who, for how long, and the stock it returns; the target time and late orders |
+| `backend/test/domain/units.test.ts` | 4 | Pounds and ounces to kilograms and back, how amounts are written, and that a weight never becomes a count or a volume |
+| `backend/test/domain/pin-rules.test.ts` | 2 | Easy PINs are refused, ordinary ones accepted |
+| `backend/test/http/demo-restaurant.http.test.ts` | 10 | The demo restaurant opens ready and stays apart from real ones |
 
 Also run on GitHub Actions on every push ("Backend" workflow, Linux, Node 22, PostgreSQL 16).
 
@@ -85,11 +92,11 @@ backup used where `pg_dump` is not installed (`RELAY_BACKUP_MODE=copy`).
 | Debug build for the simulator | Passed |
 | Release build | Passed |
 | Release build contains no developer code (Simulated POS, fixture sign-in, local server address) | Passed |
-| Unit and contract tests on an iPhone simulator (20 tests) | Passed |
+| Unit and contract tests on an iPhone simulator (71 tests) | Passed |
 
-The contract tests decode the 44 recorded server responses in `contracts/fixtures`, so the app
-and the server cannot drift apart unnoticed. The same 20 tests also pass on Linux
-(`RELAY_FIXTURES_DIR=$PWD/contracts/fixtures swift test --package-path ios/CoreCheck`).
+The contract tests decode the 46 recorded server responses in `contracts/fixtures`, so the app
+and the server cannot drift apart unnoticed. 66 of the 71 tests also run on Linux
+(`swift test --package-path ios/CoreCheck`).
 
 ### UI tests on two simulators
 
@@ -101,20 +108,27 @@ Command (on a Mac), from the repository root:
 ```
 
 It starts the local stack on its own disposable database, boots an iPhone and an iPad simulator,
-and drives the real app against the real server. On GitHub this is the job "Two-simulator
-acceptance and UI tests".
+and drives the real app against the real server. On GitHub these are the four jobs
+"UI tests (acceptance, phone, owner, accessibility)".
 
-Latest complete run: 51670448908 (commit 2a3d0a7). Not yet all passing.
+Latest complete run: 51753219612 (commit 1e1cdd5). Every job passed.
 
-| Test | Device | Result in run 51670448908 |
+| Test | Device | Result |
 | --- | --- | --- |
 | First launch reaches the server | iPhone, iPad | Passed |
-| Reconnect, catch-up after an outage, background and return, changed order, revoked device | iPad | Passed |
-| Owner tour: every management area, a delivery and a stock count | iPad | Passed |
-| Owner tour | iPhone | Passed |
-| Acceptance A, line device and pass device at the same time | iPhone + iPad | Passed the first five stock checkpoints, then failed when the app was reopened (see below) |
-| Onboarding from a clean install | iPhone | Failed at choosing the POS location (see below) |
-| Larger text, dark appearance, accessibility audit | iPhone, iPad | Failed (see below) |
+| Acceptance A, line device and pass device at the same time | iPhone + iPad | Passed, every checkpoint |
+| Onboarding from a clean install, resumed, invitation, pairing, wrong PIN | iPhone | Passed |
+| Demo restaurant | iPhone | Passed |
+| Undo Start | iPhone | Passed |
+| Kitchen in Spanish, a cook reports a dropped burger | iPhone | Passed |
+| Owner tour: every management area, a delivery in kg and in lb, a stock count | iPhone, iPad | Passed |
+| Reconnect, catch-up after an outage, background and return, changed order, revoked device | iPad | Passed on the second try (see below) |
+| Larger text, dark appearance, accessibility audit | iPhone, iPad | Passed |
+
+The runner repeats a test only when the simulator or the test program stops responding, never
+for a failed check (the warm-up launch is the exception: it may be repeated for any reason). That happened once: the reconnect test's first try hung when the keyboard
+opened (the app's event loop did not go idle for 60 s and the query timed out) before the app
+had been paired. Both logs are in the evidence.
 
 Acceptance A totals observed on the simulators in that run (beef kg, buns each; on hand /
 reserved / available), each equal to the required value:
@@ -122,30 +136,21 @@ reserved / available), each equal to the required value:
 | Checkpoint | Beef | Buns |
 | --- | --- | --- |
 | Start | 5.000 / 0 / 5.000 | 10 / 0 / 10 |
-| Held (the pass device showed the held ticket without refreshing) | 5.000 / 0 / 5.000 | 10 / 0 / 10 |
+| Held | 5.000 / 0 / 5.000 | 10 / 0 / 10 |
 | Both released | 5.000 / 0.300 / 4.700 | 10 / 2 / 8 |
 | Same POS delivery replayed | 5.000 / 0.300 / 4.700 | 10 / 2 / 8 |
 | First started | 4.850 / 0.150 / 4.700 | 9 / 1 / 8 |
 | Assembly starts the same burger | 4.850 / 0.150 / 4.700 | 9 / 1 / 8 |
 | Second started | 4.700 / 0 / 4.700 | 8 / 0 / 8 |
+| Grill ready, Assembly not | 4.700 / 0 / 4.700 | 8 / 0 / 8 |
+| Both ready and handed off once | 4.700 / 0 / 4.700 | 8 / 0 / 8 |
+| Replacement released | 4.700 / 0.150 / 4.550 | 8 / 1 / 7 |
+| Replacement started | 4.550 / 0 / 4.550 | 7 / 0 / 7 |
+| Replacement handed off | 4.550 / 0 / 4.550 | 7 / 0 / 7 |
 
-The remaining checkpoints (ready, handoff, replacement, final state) have not yet been reached
-on the simulators; they pass at engine and HTTP level.
-
-What the failures were, and what was changed (not yet re-run):
-
-- **Acceptance A, reopening the app.** After the app was closed and reopened the device was no
-  longer paired. The test build was unsigned, and an unsigned app has no keychain, so the
-  pairing was held in memory only. Simulator builds are now signed ad hoc, a unit test
-  (`KeychainTests`) proves a saved value survives, and a failed save is logged.
-- **Onboarding.** A real gap. The synthetic POS merchant has two locations, and the app had
-  no screen for choosing between them, so setup could not continue in the app. The POS screen
-  now lists the provider's locations, maps the chosen one and imports its menu, and offers a
-  menu update afterwards. A new server route supplies the list; a backend test covers it.
-- **Earlier runs.** Held tickets are shown at the pass and not on station screens (the test
-  had expected otherwise); the server refused the simulator's "GMT" time zone (fixed, with a
-  test); main buttons were white on light teal in dark appearance (fixed); the Orders list
-  broke ticket numbers at the largest text sizes (fixed).
+One failure in the run before (51750960640) was the test's own: it began at 3:58 in New York and
+the restaurant's day ended at 4:00, so its ticket belonged to yesterday. Test runs now start the
+restaurant's day far from the present.
 
 ### Accessibility
 
@@ -169,9 +174,26 @@ How findings are judged (the test's header says the same):
   the screenshots found two real problems, both fixed: a cut-off environment badge and broken
   ticket numbers in the Orders list.
 
-Status: the audit has run on all ten screens on both devices in dark appearance at an
-accessibility text size. The test has not yet passed: on the iPhone one audit timed out and
-one wait looked for a row that is off screen at that text size (both addressed, not re-run).
+Status: passed on both devices in dark appearance at an accessibility text size.
+
+## Web
+
+Command: `cd web && npm run check`. It builds the app, checks types and drives it in Chromium
+against the real local server.
+
+| Part | Checks |
+| --- | --- |
+| Unit tests | 109 |
+| Owner: stock, recipes, menu | 120 |
+| Owner: today, orders, records, settings | 113 |
+| Layout: nothing cut off or overlapping, phone to desktop, up to 200% text | 21 |
+| Loading, waiting and confirmation states | 132 |
+| Kitchen and pass | 47 |
+| Other states | 49 |
+| Demo restaurant | 52 |
+| Two screens at once | 46 |
+
+All passed. Not tried in Safari or Firefox, on a real tablet or phone, or with a screen reader.
 
 ## Not run
 

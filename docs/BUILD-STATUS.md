@@ -335,13 +335,18 @@ step.
         no Spanish. Added. The local check had skipped that kind of string and now covers it
         (290 literals, was 129). The core tests' failures did not stop the job either (a missing
         `pipefail`, and fixtures not found through the package's links); both fixed.
-- [ ] Simulator run on the final commit, then: certification by the connecting engineer, a gap
-      review and a user experience review (both report only).
+- [x] Simulator run 51753219612 (`1e1cdd5`): every job passed on iPhone and iPad. The iPad
+      reconnect test needed its second try (the simulator hung when the keyboard opened).
+      Run 51750960640 before it failed once: the test ran across 4:00 in New York, when the
+      restaurant's day ends. Test runs now keep that hour away from the present.
+- [x] iPhone: the "Development" badge cut off long titles; it now reads "Dev" there.
+- [ ] Simulator run 51770238531 on the final commit (`0fbb83b`), and certification by the
+      connecting engineer. Then a gap review and a user experience review (both report only).
 - [ ] Set the app up in the simulators on José's Mac once phase 1 passes (he agreed). The
       Mac has Xcode 27.2, Node 24 and both simulators; its `Relay-cb2b8bd` folder is not a
       Git checkout, so this means a fresh clone in a new folder, after showing him the
       commit. Nothing on the Mac has been changed yet.
-- [ ] `docs/test-report.md`: written; UI results to be completed after the next run.
+- [x] `docs/test-report.md`: brought up to date with run 51753219612.
 - Do not push while an iOS run is in progress: a push cancels it.
 
 ## Not started / outside this build
