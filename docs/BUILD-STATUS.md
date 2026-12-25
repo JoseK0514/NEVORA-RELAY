@@ -393,10 +393,13 @@ step.
       `~/Documents/Codex/NEVORA-RELAY`, packages installed inside it, the local stack running.
       Not done: he stopped the first build (Xcode 27.2), and no simulator was made.
 - [x] R00 to R20 marked item by item: `requirements-r00-r20.md`.
-- [ ] `./scripts/demo` builds and opens the app on two simulators, `doctor` checks simulators and space,
-      `verify` runs the UI tests and fails when a part cannot run. Written; being tested on a GitHub Mac.
+- [x] `./scripts/demo` builds and opens the app on two simulators and `doctor` checks simulators and space:
+      run 51862323827, on a clean GitHub Mac. A second start used the same two simulators and kept the data.
+      `verify` runs the UI tests and fails when a part cannot run: its parts run in the workflow, the whole
+      command in one go has not been run on a Mac.
 - [ ] A way back for an owner who forgot the password: a recovery code (José chose it over email). Built on the
-      branch `owner-recovery-code` for the server, web and iOS; checks and a separate review are running.
+      branch `owner-recovery-code` for the server, web and iOS. A separate review found nine problems, all
+      fixed and confirmed, and three smaller ones in those fixes, fixed too. The UI test on a simulator is open.
 - [x] `docs/test-report.md`: brought up to date with run 51807181744.
 - Do not push while an iOS run is in progress: a push cancels it.
 

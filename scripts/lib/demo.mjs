@@ -97,7 +97,7 @@ RELAY is open on two simulators: RELAY iPad and RELAY iPhone.
 
 First three things to do:
   1. RELAY iPad: sign in as the owner, with the email and password above.
-  2. RELAY iPad: Setup, Devices, Pair a device. RELAY iPhone: Use a kitchen device, and type the code.
+  2. RELAY iPad: Setup, Devices, Pair a device. RELAY iPhone: Pair this device with a kitchen, and type the code.
   3. Send a ticket: ./scripts/demo-order
 
 The rest is in docs/owner-walkthrough.md (five minutes).
