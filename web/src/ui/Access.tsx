@@ -4,19 +4,9 @@ import { role } from '../format.ts';
 import { t } from '../i18n.ts';
 import type { AppModel, AppState } from '../model.ts';
 import type { DeviceContext } from '../types.ts';
+import { RelayMark } from './mark.tsx';
 import { ActionButton, Banner, EnvironmentBadge, Icon, Sheet } from './parts.tsx';
-
-/** The Relay logo: two tickets and a short amber one, on teal. Same drawing as the app icon. */
-export function RelayMark() {
-  return (
-    <svg className="brand-mark" viewBox="0 0 1024 1024" aria-hidden="true" focusable="false">
-      <rect width="1024" height="1024" fill="#184a54" />
-      <rect x="232" y="300" width="561" height="121" rx="38" fill="#fff" />
-      <rect x="232" y="452" width="561" height="121" rx="38" fill="#fff" />
-      <rect x="232" y="604" width="329" height="121" rx="38" fill="#ffc457" />
-    </svg>
-  );
-}
+import { PageWait, Retry, SlowNote } from './wait.tsx';
 
 function Frame({ state, children }: { state: AppState; children: React.ReactNode }) {
   return (
@@ -33,14 +23,8 @@ function Frame({ state, children }: { state: AppState; children: React.ReactNode
   );
 }
 
-export function Launching({ state }: { state: AppState }) {
-  return (
-    <Frame state={state}>
-      <p className="quiet" role="status">
-        <span className="spinner" aria-hidden="true" /> {t('Connecting…')}
-      </p>
-    </Frame>
-  );
+export function Launching() {
+  return <PageWait title={t('Connecting…')} slow={t('This takes longer than usual. Relay keeps trying.')} />;
 }
 
 export function Unreachable({ state, model }: { state: AppState; model: AppModel }) {
@@ -50,8 +34,21 @@ export function Unreachable({ state, model }: { state: AppState; model: AppModel
       <p className="quiet" data-testid="unreachable">
         {t('Check that this device is connected. Relay keeps trying on its own.')}
       </p>
-      <ActionButton title={t('Try again')} kind="plain" onClick={() => void model.start()} />
+      <Retry again={() => model.start(true)} />
     </Frame>
+  );
+}
+
+/** Why it was refused. The line has its room before it is needed, so the keys stay under the fingers. */
+function Refusal({ text, testId }: { text: string | null; testId?: string }) {
+  return (
+    <div className="access-room" role="alert">
+      {text ? (
+        <p className="error" data-testid={testId}>
+          {text}
+        </p>
+      ) : null}
+    </div>
   );
 }
 
@@ -99,15 +96,12 @@ export function Pair({ state, model }: { state: AppState; model: AppModel }) {
         <p id="pair-help" className="quiet">
           {t('A manager creates a pairing code under Devices. It works once and expires after a few minutes.')}
         </p>
-        {error ? (
-          <p className="error" role="alert" data-testid="pair-error">
-            {error}
-          </p>
-        ) : null}
+        <Refusal text={error} testId="pair-error" />
         <button type="submit" className="button button-action" disabled={!ready || busy} aria-busy={busy || undefined} data-testid="pair-submit">
           {busy ? <span className="spinner" aria-hidden="true" /> : null}
           <span>{t('Pair this screen')}</span>
         </button>
+        <SlowNote on={busy} />
       </form>
       <a className="link" href="/owner" data-testid="go-owner">
         {t('Owner or manager? Sign in here')}
@@ -220,13 +214,10 @@ function RemovePairing({ context, model, onClose }: { context: DeviceContext; mo
       ) : person ? (
         <>
           <PinEntry value={pin} onChange={setPin} label={t('Enter PIN for %@', person.displayName)} error={error} testId="unpair-pin" />
-          {error ? (
-            <p className="error" role="alert">
-              {error}
-            </p>
-          ) : null}
+          <Refusal text={error} />
           <p className="quiet">{t('This device stops showing tickets straight away. Anyone using it is signed out, and it must be paired again with a new code.')}</p>
           <ActionButton title={t('Remove')} kind="danger" pending={busy} disabled={pin.length < 4} testId="unpair-confirm" onClick={() => void remove()} />
+          <SlowNote on={busy} />
         </>
       ) : (
         <>
@@ -249,7 +240,7 @@ export function Unlock({ state, model }: { state: AppState; model: AppModel }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [removing, setRemoving] = useState(false);
-  if (!context) return <Launching state={state} />;
+  if (!context) return <Launching />;
 
   async function unlock(event?: FormEvent) {
     event?.preventDefault();
@@ -292,15 +283,13 @@ export function Unlock({ state, model }: { state: AppState; model: AppModel }) {
       ) : person ? (
         <form onSubmit={(event) => void unlock(event)} noValidate>
           <PinEntry value={pin} onChange={setPin} label={t('Enter PIN for %@', person.displayName)} error={error} testId="pin" />
-          {error ? (
-            <p className="error" role="alert" data-testid="unlock-error">
-              {error}
-            </p>
-          ) : null}
+          <Refusal text={error} testId="unlock-error" />
           <button type="submit" className="button button-action" disabled={pin.length < 4 || busy} aria-busy={busy || undefined} data-testid="unlock">
-            {busy ? <span className="spinner" aria-hidden="true" /> : <Icon name="unlock" />}
+            <Icon name="unlock" />
+            {busy ? <span className="spinner" aria-hidden="true" /> : null}
             <span>{t('Unlock')}</span>
           </button>
+          <SlowNote on={busy} />
           <ActionButton
             title={t('Choose someone else')}
             kind="plain"
