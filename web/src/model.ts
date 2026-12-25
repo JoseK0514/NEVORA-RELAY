@@ -22,6 +22,9 @@ export interface Commander {
   command(type: string, payload: Record<string, unknown>): Promise<CommandReceipt>;
 }
 
+/** The pauses between attempts to read whose session it is, after a PIN that was right. */
+const WHO_PAUSES_MS = [300, 700, 1500, 3000];
+
 export interface AppState {
   phase: Phase;
   meta: Meta | null;
@@ -178,6 +181,8 @@ export class AppModel {
   /** The PIN sheet was closed without a PIN: what was tapped is not sent. */
   cancelPin(): void {
     this.closePin(false);
+    // If the answer to a PIN was lost, this finds out whether the session is still there.
+    this.state.live?.changed();
   }
 
   /** Who may unlock this device. The page may have been opened on a screen that was left alone, so it is read when it is needed. */
@@ -185,28 +190,41 @@ export class AppModel {
     this.set({ deviceContext: await this.api.get<DeviceContext>('/auth/device', { credential: 'device' }) });
   }
 
-  /** Somebody is back at a screen that was left alone. The board stays as it is, now with their session, and what was tapped goes on. */
+  /**
+   * Somebody is back at a screen that was left alone. The board stays as it is, now with their session,
+   * and what was tapped goes on. Not before the server has said who they are: the board never acts for
+   * somebody it does not name. If that cannot be read, the screen names nobody and asks for a PIN again.
+   */
   async returnWithPin(membershipId: string, pin: string): Promise<void> {
     const { live } = this.state;
     if (!live) return;
     await live.changeSession(async () => {
       const token = await this.api.post<{ token: string }>('/auth/device/unlock', { membershipId, pin }, 'device');
+      if (this.state.live !== live) return;
       this.api.sessionToken = token.token;
+      const session = await this.whoIsIt(live);
+      if (session) this.set({ session, workspace: workspaceOf(session) });
     });
-    for (;;) {
+    if (this.state.live === live) this.closePin(true);
+  }
+
+  /** Whose the new session is. Null when the board has been left meanwhile. */
+  private async whoIsIt(live: LiveStore): Promise<SessionOverview | null> {
+    for (const pause of [...WHO_PAUSES_MS, null]) {
       try {
         const session = await this.api.get<SessionOverview>('/session');
-        if (this.state.live !== live) return;
-        this.set({ session, workspace: workspaceOf(session) });
-        break;
+        return this.state.live === live ? session : null;
       } catch (error) {
-        if (this.state.live !== live) return;
-        if (!(error instanceof ApiError) || error.kind !== 'unreachable') throw error;
-        // The PIN was right and the connection dropped. The board must not name the person before, so this waits.
-        await new Promise((resolve) => setTimeout(resolve, 1000));
+        if (this.state.live !== live) return null;
+        if (error instanceof ApiError && (error.sessionEnded || error.locked)) {
+          this.accessLost(error);
+          return null;
+        }
+        if (pause !== null) await new Promise((resolve) => setTimeout(resolve, pause));
       }
     }
-    this.closePin(true);
+    if (this.state.workspace) this.set({ workspace: { ...this.state.workspace, userName: '' } });
+    throw new Error(t('Relay couldn’t check who is working. Enter your PIN again.'));
   }
 
   /** Locks the shared screen so the next person must enter their own PIN. */

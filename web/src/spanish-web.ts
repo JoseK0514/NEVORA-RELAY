@@ -17,5 +17,7 @@ export const WEB_SPANISH: Record<string, string> = {
   'Ticket %@: %@ not ready': 'Orden %@: %@ no está listo',
   'Sound for new tickets is on': 'El sonido de órdenes nuevas está activado',
   'Sound for new tickets is off': 'El sonido de órdenes nuevas está apagado',
+  'Tap once for sound': 'Toca para activar el sonido',
+  'Relay couldn’t check who is working. Enter your PIN again.': 'Relay no pudo comprobar quién está trabajando. Escribe tu PIN otra vez.',
   'Only %lld of %lld undone': 'Solo se deshicieron %lld de %lld',
 };

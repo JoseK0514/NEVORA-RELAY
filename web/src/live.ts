@@ -71,7 +71,9 @@ export class LiveStore {
   /** Counts the sessions this place was followed with. */
   private reader = 0;
   /** A new session is being opened: nothing is read until that is over. */
-  private changing: Promise<void> | null = null;
+  private changing: { over: Promise<void>; end: () => void; following: boolean; lost: boolean } | null = null;
+  /** The last attempt to open one did not get as far as a person with a name: whoever acts types their PIN first. */
+  private nobody = false;
   private stopped = false;
 
   constructor(api: ApiClient, locationId: string, onAccessLost: (error: ApiError) => void, onChange: () => void = () => {}) {
@@ -116,27 +118,51 @@ export class LiveStore {
   }
 
   /**
-   * Goes on with another session, which `open` opens. The tickets stay on the screen. The server ends
-   * the old session as it opens the new one, and what it says about that end is not listened to.
+   * Goes on with another session, which `open` opens and says whose it is. The tickets stay on the
+   * screen. The server ends the old session as it opens the new one, and what it says about that end
+   * is not listened to. If `open` fails the screen still asks for a PIN, whatever the server says.
    */
   async changeSession(open: () => Promise<void>): Promise<void> {
-    const following = this.stopper !== null;
+    const before = this.api.sessionToken;
+    const following = this.stopper !== null || this.changing?.following === true;
     this.stopper?.abort();
     this.stopper = null;
     this.reader += 1;
-    let over = () => {};
-    this.changing = new Promise((resolve) => {
-      over = resolve;
-    });
+    if (this.changing) this.changing.following = following;
+    else {
+      let end = () => {};
+      const over = new Promise<void>((resolve) => {
+        end = resolve;
+      });
+      this.changing = { over, end, following, lost: false };
+    }
+    const { changing } = this;
     try {
       await open();
-      this.needsSnapshot = true;
+      this.nobody = false;
       this.set({ pinRequired: false });
-    } finally {
-      this.changing = null;
-      over();
-      if (following && !this.stopped) this.start();
+    } catch (error) {
+      this.nobody = true;
+      // The answer was lost on its way: the old session may have ended, and nobody can tell. Nothing is
+      // read with it while the PIN can be typed again, or that end would close the board under it.
+      if (error instanceof ApiError && error.kind !== 'server') changing.lost = true;
+      if (changing.lost && this.api.sessionToken === before) {
+        this.streaming = false;
+        if (following && !this.stopped) this.set({ connection: 'reconnecting' });
+      } else this.changed();
+      throw error;
     }
+    this.changed();
+  }
+
+  /** Reads on with the session there is now, whichever that is. */
+  changed(): void {
+    const { changing } = this;
+    if (!changing) return;
+    this.changing = null;
+    this.needsSnapshot = true;
+    changing.end();
+    if (changing.following && !this.stopped) this.start();
   }
 
   /** The session ended or was locked, or this place was closed to the person: there is nothing left to follow here. */
@@ -200,7 +226,7 @@ export class LiveStore {
   /** The board as the session that is on now reads it. What was asked for with an earlier one is asked again. */
   private async readBoard(gently: boolean): Promise<{ board: Board; offset: number; reader: number }> {
     for (;;) {
-      await this.changing;
+      while (this.changing) await this.changing.over;
       const reader = this.reader;
       try {
         const board = await this.api.get<Board>(`/locations/${this.locationId}/board`);
@@ -221,7 +247,7 @@ export class LiveStore {
       if (turn > this.shown) {
         this.shown = turn;
         this.failedReads = 0;
-        this.set({ board: fresh, boardError: null, boardAvailable: true, lastSyncedAt: Date.now(), serverClockOffset: Number.isFinite(offset) ? offset : 0, pinRequired: fresh.pinRequired === true, reader });
+        this.set({ board: fresh, boardError: null, boardAvailable: true, lastSyncedAt: Date.now(), serverClockOffset: Number.isFinite(offset) ? offset : 0, pinRequired: this.nobody || fresh.pinRequired === true, reader });
         this.showConnection();
         if (!this.catchingUp) {
           // Reads work, so there is no pause left to wait out. This one may still have been asked
