@@ -48,6 +48,11 @@ function sh(cmd, argv, opts = {}) {
 /** Picks the newest-runtime simulator whose name matches one of the preferences, in order. */
 function pickSimulator(kind, preferences) {
   const all = JSON.parse(sh('xcrun', ['simctl', 'list', 'devices', 'available', '-j'])).devices;
+  // RELAY's own simulator, made by ./scripts/demo, before any that belongs to other work.
+  for (const [runtime, devices] of Object.entries(all)) {
+    const own = devices.find((d) => d.name === `RELAY ${kind}`);
+    if (own) return { ...own, runtime };
+  }
   const runtimes = Object.keys(all)
     .filter((k) => k.includes('iOS'))
     .sort()

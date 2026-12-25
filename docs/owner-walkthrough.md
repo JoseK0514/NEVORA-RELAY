@@ -9,11 +9,9 @@ is synthetic and stays on your Mac.
 ./scripts/demo
 ```
 
-This starts the local stack, loads Harbor Street Grill and opens the Xcode project. In Xcode:
-
-1. Choose the **Relay** scheme.
-2. Run it on an **iPad** simulator. This will be the pass.
-3. Run it again on an **iPhone** simulator. This will be the grill and assembly line.
+This starts the local stack, loads Harbor Street Grill, builds the app and opens it on two
+simulators: **RELAY iPad**, which will be the pass, and **RELAY iPhone**, the grill and assembly line.
+The first time takes several minutes and about 5 GB of disk space.
 
 The iPad shows "Development · synthetic data" at the top and the iPhone "Dev". That label is always there in this build.
 

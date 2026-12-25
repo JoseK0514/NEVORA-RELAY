@@ -2,6 +2,12 @@ name: iOS
 
 on:
   workflow_dispatch:
+    inputs:
+      part:
+        description: What to run
+        type: choice
+        options: [all, build]
+        default: all
   push:
     branches: [development]
     paths:
@@ -22,7 +28,7 @@ jobs:
   build:
     name: Build and unit tests
     runs-on: macos-26
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - name: Toolchain
@@ -79,6 +85,21 @@ jobs:
             -only-testing:RelayTests \
             -resultBundlePath build/unit.xcresult \
             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES 2>&1 | tee unit.log | xcbeautify --renderer github-actions --quiet
+      # The one command the owner starts with: from a fresh checkout to the app on two simulators.
+      - name: ./scripts/demo opens the app on two simulators
+        run: |
+          set -o pipefail
+          ./scripts/demo --no-open 2>&1 | tee ios/demo.log
+          sleep 20
+          for name in "RELAY iPhone" "RELAY iPad"; do
+            xcrun simctl spawn "$name" launchctl list | grep -q com.nevora.relay.dev || { echo "::error::The app is not running on $name"; exit 1; }
+            xcrun simctl io "$name" screenshot "ios/demo-${name#RELAY }.png"
+          done
+          ./scripts/doctor
+          # A second time it uses the same two simulators and keeps the data.
+          ./scripts/demo --no-open
+          test "$(xcrun simctl list devices available | grep -c 'RELAY i')" = 2
+          ./scripts/dev-down
       - name: Keep logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -86,11 +107,13 @@ jobs:
           name: ios-build-logs
           path: |
             ios/*.log
+            ios/demo-*.png
           retention-days: 14
 
   ui:
     # Four groups that do not depend on each other, each on its own machine with its own stack.
     name: UI tests (${{ matrix.group }})
+    if: inputs.part != 'build'
     runs-on: macos-26
     timeout-minutes: 110
     strategy:

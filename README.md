@@ -32,8 +32,9 @@ Nothing is installed system-wide.
 ```
 
 `demo` starts PostgreSQL, the API, the worker and the Simulated POS, loads a ready synthetic
-restaurant, prints the sign-ins and opens the Xcode project. In Xcode choose the **Relay**
-scheme and an iPhone or iPad simulator, then Run.
+restaurant and prints the sign-ins. Then it builds the app and opens it on two simulators of its own,
+"RELAY iPhone" and "RELAY iPad". The first time it creates them, which takes about 5 GB together with
+the build. Other simulators on the Mac are not used. To work in Xcode instead: `./scripts/demo --xcode`.
 
 Then follow `docs/owner-walkthrough.md` (five minutes).
 
@@ -45,13 +46,13 @@ Then follow `docs/owner-walkthrough.md` (five minutes).
 
 | Command | What it does |
 | --- | --- |
-| `./scripts/doctor` | Checks Node, PostgreSQL, ports and Xcode. Changes nothing. |
+| `./scripts/doctor` | Checks Node, PostgreSQL, ports, Xcode, simulators and free disk space. Changes nothing. |
 | `./scripts/dev-up` | Starts the local stack and loads synthetic fixtures. Safe to run again. |
-| `./scripts/demo` | `dev-up`, prints the sign-ins, opens the Xcode project. |
+| `./scripts/demo` | `dev-up`, prints the sign-ins, builds the app and opens it on two simulators. `--xcode` opens the Xcode project instead. |
 | `./scripts/demo-order` | Sends ticket 0042 (two burgers, held) from the Simulated POS. `./scripts/demo-order release <order>` releases it. |
 | `./scripts/sim` | Full control of the Simulated POS: tickets, holds, edits, cancel, refund, resend, skip, out-of-order delivery. Run with no arguments for help. |
 | `./scripts/status` | Shows what is running. |
-| `./scripts/verify` | Type check, lint, the whole backend suite on fresh databases, and on a Mac the iOS unit tests. `--backend-only` skips iOS. |
+| `./scripts/verify` | Type check, lint, the whole backend suite on fresh databases, and the iOS unit and UI tests on simulators (an hour or more). Fails when a part cannot run. `--no-ui` leaves out the UI tests, `--backend-only` all of iOS. |
 | `./scripts/ios-test ui` | Builds the app and runs the two-simulator acceptance and UI tests against the local stack. Needs macOS. |
 | `./scripts/recovery-drill` | Runs the restore-and-recover drill on disposable test databases. |
 | `./scripts/dev-down` | Stops everything this project started. Keeps the data. |

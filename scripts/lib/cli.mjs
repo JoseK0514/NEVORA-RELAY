@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
+import { DEMO_NEEDS_GB, freeGigabytes, runDemo, simulators } from './demo.mjs';
 import { dropDatabase, ensureCluster, findPgBin, LOCAL, PG_PORT, ROOT } from './pg.mjs';
 import { API_PORT, BACKEND, down, ensureDependencies, ensurePostgresBinaries, nodeOk, runNode, SIM_PORT, say, status, up } from './stack.mjs';
 
@@ -47,11 +48,21 @@ async function doctor() {
   line(!existsSync(join(LOCAL, 'secrets.env')) || (readFileSync(join(LOCAL, 'secrets.env'), 'utf8').length > 0), 'Local development secrets', existsSync(join(LOCAL, 'secrets.env')) ? '.local/secrets.env (not in Git)' : 'created on first ./scripts/dev-up');
   if (process.platform === 'darwin') {
     const xb = spawnSync('xcodebuild', ['-version'], { encoding: 'utf8' });
-    if (xb.status === 0) note('Xcode', xb.stdout.trim().split('\n')[0]);
-    else note('Xcode', 'not found — needed only to build the iOS app');
+    if (xb.status === 0) {
+      note('Xcode', xb.stdout.trim().split('\n')[0]);
+      try {
+        for (const { name, device, choice, family } of simulators()) {
+          line(Boolean(device || choice), `Simulator "${name}"`, device ? 'ready' : choice ? `./scripts/demo creates it (${choice.type.name}, ${choice.runtime.name})` : `no runtime offers an ${family}`, 'install an iOS simulator runtime in Xcode: Settings, Components');
+        }
+      } catch (e) {
+        line(false, 'iOS simulators', e.message.split('\n')[0], 'open Xcode once and let it finish installing');
+      }
+    } else line(false, 'Xcode', 'not found, and the iOS app needs it', 'install Xcode and open it once');
   } else {
     note('Xcode', 'not available on this system; the iOS app builds on macOS (GitHub Actions macOS runners in CI)');
   }
+  const free = freeGigabytes();
+  line(free >= 1, 'Free disk space', `${free.toFixed(1)} GB${process.platform === 'darwin' && free < DEMO_NEEDS_GB ? `; the first ./scripts/demo needs about ${DEMO_NEEDS_GB} GB` : ''}`, 'free some space on this disk');
   note('Environment', 'Development · synthetic data · Simulated POS only');
   say(bad === 0 ? '\nEverything needed is in place.' : `\n${bad} problem${bad === 1 ? '' : 's'} to fix.`);
   process.exit(bad === 0 ? 0 : 1);
@@ -75,7 +86,7 @@ Second, unrelated business: Cedar Table Café — owner@cedar.example.test
 These sign-ins exist only in this disposable local database.
 
 Next:
-  open ios/Relay.xcodeproj         build and run the "Relay" scheme on an iPhone or iPad simulator
+  ./scripts/demo                   build the app and open it on two simulators (needs a Mac)
   ./scripts/demo-order             send the two-burger ticket from the Simulated POS
   ./scripts/dev-down               stop everything
 `);
@@ -93,10 +104,11 @@ try {
   } else if (cmd === 'demo') {
     await up({ seed: true });
     printAccounts();
-    if (process.platform === 'darwin' && existsSync(join(ROOT, 'ios', 'Relay.xcodeproj')) && !has('--no-open')) {
+    if (process.platform !== 'darwin' || !which('xcodebuild')) throw new Error('RELAY is running, but the app was not opened: that needs a Mac with Xcode.');
+    if (has('--xcode')) {
       say('Opening the Xcode project…');
       spawnSync('open', [join(ROOT, 'ios', 'Relay.xcodeproj')], { stdio: 'inherit' });
-    }
+    } else runDemo({ show: !has('--no-open') });
   } else if (cmd === 'demo-order') {
     const st = await status();
     if (!String(st.api).startsWith('healthy')) throw new Error('The stack is not running. Start it with ./scripts/dev-up.');
@@ -138,13 +150,17 @@ try {
       say(`== ${label}: ${r.status === 0 ? 'passed' : `FAILED (exit ${r.status})`}`);
       if (r.status !== 0) failed++;
     }
-    if (process.platform === 'darwin' && existsSync(join(ROOT, 'ios', 'Relay.xcodeproj')) && which('xcodebuild') && !has('--backend-only')) {
-      say('\n== iOS unit tests');
-      const r = spawnSync(join(ROOT, 'scripts', 'ios-test'), ['unit'], { cwd: ROOT, stdio: 'inherit' });
-      say(`== iOS unit tests: ${r.status === 0 ? 'passed' : `FAILED (exit ${r.status})`}`);
+    if (has('--backend-only')) say('\n== iOS: left out, as asked');
+    else if (process.platform === 'darwin' && which('xcodebuild')) {
+      const what = has('--no-ui') ? 'iOS unit tests' : 'iOS unit tests, and the UI tests on two simulators';
+      say(`\n== ${what}`);
+      const r = spawnSync(join(ROOT, 'scripts', 'ios-test'), [has('--no-ui') ? 'unit' : 'all'], { cwd: ROOT, stdio: 'inherit' });
+      say(`== ${what}: ${r.status === 0 ? 'passed' : `FAILED (exit ${r.status})`}`);
       if (r.status !== 0) failed++;
-    } else if (!has('--backend-only')) {
-      say('\n== iOS: skipped here (needs macOS with Xcode). CI runs it on GitHub macOS runners.');
+    } else {
+      // A check that cannot run has not passed.
+      say('\n== iOS: NOT RUN, it needs a Mac with Xcode. Use --backend-only to leave it out.');
+      failed++;
     }
     process.exit(failed === 0 ? 0 : 1);
   } else {
