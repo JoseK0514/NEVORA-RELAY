@@ -10,35 +10,49 @@
 .s-lack { display: flex; align-items: flex-start; gap: 7px; }
 .s-lack > .icon { margin-top: 2px; }
 
-/* The list of ingredients: a name, then three numbers in columns that line up. */
+/* The list of ingredients: a name, then three numbers. The numbers of a column end on one line,
+   under the end of its heading, and the units start on the next: every row uses the columns of
+   the list, so a longer number or unit widens its column for all of them. */
 .s-tools { display: flex; flex-wrap: wrap; gap: 12px; }
 .s-tools .o-search { flex: 1 1 240px; }
 .s-count-line input::placeholder { color: var(--quiet); opacity: 1; }
-.s-stock { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 116px); align-items: center; gap: 12px; min-height: 64px; padding: 12px 18px; color: inherit; text-decoration: none; }
+.s-stock-list { display: grid; grid-template-columns: minmax(7rem, 1fr) repeat(3, auto auto); }
+.s-stock-list > ul, .s-stock-list li, .s-stock, .s-cell { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
+.s-stock { align-items: center; min-height: 64px; padding: 12px 18px; color: inherit; text-decoration: none; }
 .s-stock-head { min-height: 44px; padding-block: 8px; border-bottom: 1px solid var(--line); color: var(--quiet); font-size: 0.82rem; font-weight: 600; }
-.s-stock-head span:not(:first-child) { text-align: end; }
-.o-card > ul:not([class]) > li + li { border-top: 1px solid var(--line); }
+.s-stock-head span:not(:first-child) { padding-inline-start: 1rem; text-align: end; white-space: nowrap; }
+.s-stock-head span:nth-child(2) { grid-column: 2; }
+.s-stock-head span:nth-child(3) { grid-column: 4; }
+.s-stock-head span:nth-child(4) { grid-column: 6; }
+.o-card > ul:not([class]) > li + li, .s-stock-list > ul > li + li { border-top: 1px solid var(--line); }
 .s-stock-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; overflow-wrap: anywhere; }
 .s-stock-name strong { font-weight: 600; }
-.s-cell { text-align: end; color: var(--quiet); }
+.s-cell { grid-column: span 2; align-items: baseline; padding-inline-start: 1rem; text-align: end; color: var(--quiet); }
+.s-cell > span:last-child { display: contents; }
 .s-cell-main { color: var(--text); font-weight: 700; }
 .s-cell-main.tone-critical { color: var(--critical); }
 .s-cell-main.tone-warning { color: var(--warning); }
-.s-cell .s-number { white-space: nowrap; }
-.s-cell .s-unit { display: inline-block; min-width: 2.6em; text-align: start; font-size: 0.82rem; font-weight: 500; color: var(--quiet); }
+.s-cell .s-number, .s-cell .s-unit { white-space: nowrap; }
+/* With numbers this long the name has a line of its own above them. */
+.s-stock-long { grid-template-columns: minmax(0, 1fr) repeat(3, auto auto); }
+.s-stock-long .s-stock-head span:first-child { visibility: hidden; width: 0; }
+.s-stock-long .s-stock-name { grid-column: 1 / -1; }
+.s-stock-long .s-cell:nth-child(2) { grid-column: 2 / span 2; }
+.s-cell .s-unit { padding-inline-start: 0.4em; text-align: start; font-size: 0.82rem; font-weight: 500; color: var(--quiet); }
 .s-cell-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* One ingredient */
 .s-summary { display: grid; gap: 20px; padding: 20px 18px; }
-.s-figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+/* Thirds, unless one number needs more; then they take a second line. */
+.s-figures { display: flex; flex-wrap: wrap; gap: 12px 16px; }
+.s-figures > * { flex: 1 1 0; min-width: max-content; }
 .s-figures dt { color: var(--quiet); font-size: 0.88rem; font-weight: 500; }
 .s-figures dd { font-size: 1.85rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
 .s-figures .s-number { white-space: nowrap; }
 .s-figures .s-unit { font-size: 1rem; font-weight: 500; letter-spacing: 0; color: var(--quiet); }
 .s-summary .s-remark { padding: 0; }
 .s-record { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.s-today span { white-space: nowrap; }
-.s-today { color: var(--quiet); font-size: 0.94rem; font-variant-numeric: tabular-nums; }
+.s-today { display: flex; flex-wrap: wrap; gap: 2px 20px; color: var(--quiet); font-size: 0.94rem; font-variant-numeric: tabular-nums; }
 .s-entry { flex: 1; min-width: 0; display: grid; gap: 4px; padding: 14px 18px; color: inherit; text-decoration: none; overflow-wrap: anywhere; }
 .s-entry .quiet { font-size: 0.9rem; }
 .s-entry .quiet.small { font-size: 0.82rem; }
@@ -56,13 +70,15 @@
 .s-pinned { display: flex; align-items: center; gap: 6px; }
 
 /* Fields */
-.s-select { position: relative; display: block; min-width: 0; }
-.o-field .s-select select { appearance: none; padding-inline-end: 38px; text-overflow: ellipsis; cursor: pointer; }
-.s-select > .icon { position: absolute; right: 14px; top: 16px; color: var(--quiet); pointer-events: none; }
+/* The choice is written over as many lines as it needs; the real select lies on top of it, unseen. */
+.s-select { position: relative; display: flex; align-items: center; min-width: 0; min-height: 48px; padding: 8px 38px 8px 14px; border: 1px solid var(--field-line); border-radius: var(--r-control); background: var(--surface); font-weight: 400; line-height: 1.3; }
+.s-select:has(select:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+.s-select select { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.s-select > .icon { position: absolute; right: 14px; top: 50%; translate: 0 -50%; color: var(--quiet); pointer-events: none; }
 .s-amount { display: flex; align-items: center; gap: 10px; }
 .s-amount input { flex: 1 1 0; min-width: 0; }
 .s-amount .s-select { flex: 0 1 132px; }
-.s-suffix { min-width: 2.4em; color: var(--quiet); font-weight: 500; }
+.s-suffix { flex: none; min-width: 2.4em; color: var(--quiet); font-weight: 500; }
 .o-field input[aria-invalid="true"], .s-count-line input[aria-invalid="true"] { border-color: var(--critical); box-shadow: 0 0 0 1px var(--critical); }
 .s-about { margin-top: -8px; color: var(--quiet); font-weight: 500; }
 .s-group { min-width: 0; border: 0; display: grid; gap: 8px; }
@@ -80,24 +96,52 @@
 .s-track::before { content: ""; display: block; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / 30%); }
 .s-switch input:checked ~ .s-track { background: var(--action); }
 .s-switch input:checked ~ .s-track::before { translate: 20px 0; }
-.s-segments { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 2px; border-radius: var(--r-control); background: var(--neutral-fill); }
-.s-segments label { position: relative; min-height: 44px; padding: 0 16px; display: grid; place-items: center; border-radius: 12px; font-weight: 600; font-size: 0.94rem; white-space: nowrap; }
+/* As wide as each other where they fit on one line, and on a second line where they do not. */
+.s-segments { display: flex; flex-wrap: wrap; padding: 2px; border-radius: var(--r-control); background: var(--neutral-fill); }
+.s-segments label { flex: 1 1 0; min-width: max-content; position: relative; min-height: 44px; padding: 0 16px; display: grid; place-items: center; border-radius: 12px; font-weight: 600; font-size: 0.94rem; white-space: nowrap; }
+/* Six do not fit on one line of a small screen: three and three, or two and two with large text. */
+@media (max-width: 62em) {
+  .s-segments:has(> :nth-child(6)) { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(5rem, 30%), 1fr)); }
+  .s-segments:has(> :nth-child(6)) label { min-width: 0; padding: 4px 6px; text-align: center; white-space: normal; }
+}
 .s-segments label:has(input:checked) { background: var(--raised); box-shadow: var(--shadow-control); }
 
 .sheet .s-remark { padding: 0; }
 
-/* The recipe editor needs more room than an ordinary sheet. */
-.sheet:has(.s-editor) { width: min(100% - 24px, 640px); }
-.s-editor, .s-part { display: grid; gap: 14px; }
-.s-editor { gap: 24px; }
+/* The recipe editor uses the width there is, so a whole recipe is seen at once: what a portion
+   uses on one side, what the modifiers change on the other, one line for each. */
+.sheet:has(.s-editor) { width: min(100% - 24px, 46rem); }
+.s-editor, .s-part, .s-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.s-editor { gap: 22px; }
+.s-part { align-content: start; }
 .s-blocked { display: grid; gap: 8px; }
-.s-component { display: grid; gap: 12px; padding: 14px; border-radius: 20px; background: var(--inset); }
-.s-pair { display: grid; grid-template-columns: minmax(0, 1fr) 180px; align-items: start; gap: 12px; }
-.s-pair:has(> .s-remove) { grid-template-columns: minmax(0, 1fr) 180px 48px; }
+.s-component { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 14px; border-radius: 20px; background: var(--inset); }
+.s-pair { display: grid; grid-template-columns: minmax(0, 1fr) 9.5rem; align-items: start; gap: 12px; }
+.s-pair:has(> .s-remove) { grid-template-columns: minmax(0, 1fr) 9.5rem 48px; }
 /* Beside the field, below the height of its label. */
-.s-remove { width: 48px; height: 48px; margin-top: 29px; display: grid; place-items: center; border: 0; border-radius: var(--r-control); background: var(--tint); color: var(--accent); cursor: pointer; }
+.s-remove { width: 48px; height: 48px; margin-top: calc(1.35rem + 6px); display: grid; place-items: center; border: 0; border-radius: var(--r-control); background: var(--tint); color: var(--accent); cursor: pointer; }
 .s-component .s-remark { font-size: 0.9rem; }
 .s-new { display: grid; gap: 14px; padding: 14px; border-radius: var(--r-control); background: var(--surface); box-shadow: var(--shadow-control); }
+
+@media (min-width: 40.01em) {
+  /* One panel with a line for each, headed once. The labels of the other lines stay for screen readers. */
+  .s-panel { gap: 0; padding: 14px; border-radius: 20px; background: var(--inset); }
+  .s-panel > .s-component { padding: 0; border-radius: 0; background: none; }
+  .s-panel > .s-component + .s-component { margin-top: 10px; }
+  .s-panel > .s-component:not(:first-child) > .s-pair:first-child label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .s-panel > .s-component:not(:first-child) > .s-pair:first-child > .s-remove { margin-top: 0; }
+  .s-rules .s-component > .o-field { grid-template-columns: minmax(0, 1fr) minmax(0, 14rem); align-items: center; gap: 14px; }
+  /* The row already says which modifier and what it does; “Choose…” and the unit say the rest. */
+  .s-rules .s-component { gap: 8px; }
+  .s-rules .s-component > .s-pair { padding-bottom: 8px; }
+  .s-rules .s-component > .s-pair label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+@media (min-width: 62em) {
+  .sheet:has(.s-rules) { width: min(100% - 48px, 64rem); }
+  .s-editor:has(.s-rules) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 22px 28px; }
+  .s-editor:has(.s-rules) > :not(.s-rules) { grid-column: 1; }
+  .s-editor:has(.s-rules) > .s-rules { grid-column: 2; grid-row: 1 / span 2; }
+}
 
 /* Setup */
 .s-progress { display: grid; gap: 12px; }
@@ -111,7 +155,9 @@
 .s-step { flex: none; display: grid; color: var(--faint); }
 .s-step.tone-good { color: var(--good); }
 .s-step.tone-info { color: var(--accent); }
-.s-row-actions { display: flex; gap: 8px; }
+.s-row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-start: auto; }
+.o-row:has(> .s-row-actions) { flex-wrap: wrap; }
+.o-row:has(> .s-row-actions) > .o-words { flex-basis: 7rem; }
 .s-presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; padding: 16px 18px; }
 .s-invite { display: flex; align-items: center; gap: 6px; color: var(--accent); font-weight: 600; font-size: 0.94rem; white-space: nowrap; }
 .s-waiting { display: grid; justify-items: center; gap: 10px; padding: 40px 24px; text-align: center; }
@@ -119,7 +165,9 @@
 .s-waiting p { max-width: 46ch; text-wrap: pretty; }
 .s-waiting-mark { display: grid; place-items: center; height: 48px; font-size: 1.9rem; color: var(--accent); }
 .s-waiting-mark.tone-good { color: var(--good); }
-.s-count-line { display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 10px 18px; }
+.s-count-line { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; min-height: 68px; padding: 10px 18px; }
+.s-count-line > .o-words { flex-basis: 8.5rem; }
+.s-count-entry { display: flex; align-items: center; gap: 12px; margin-inline-start: auto; }
 .s-count-line input { width: 124px; height: 48px; padding: 0 14px; text-align: end; font-variant-numeric: tabular-nums; border: 1px solid var(--field-line); border-radius: var(--r-control); background: var(--surface); }
 .s-count-unit { min-width: 2.4em; color: var(--quiet); }
 .s-save { display: grid; }
@@ -130,23 +178,25 @@
 @media (prefers-reduced-motion: no-preference) {
   .s-track, .s-track::before { transition: background-color 150ms ease-out, translate 200ms cubic-bezier(0.2, 0, 0, 1); }
 }
-@media (max-width: 760px) {
+@media (max-width: 47.5em) {
   .s-save:has(:enabled) { bottom: calc(84px + env(safe-area-inset-bottom)); }
 }
-@media (max-width: 640px) {
+@media (max-width: 40em) {
+  .s-stock-list, .s-stock-list > ul, .s-stock-list li { display: block; }
+  .s-stock { display: flex; flex-wrap: wrap; gap: 8px 12px; padding-block: 14px; }
+  .s-stock-name { flex: 1 1 100%; }
   .s-stock-head { display: none; }
-  .s-stock { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 12px; padding-block: 14px; }
-  .s-stock-name { grid-column: 1 / -1; }
-  .s-cell { display: grid; gap: 1px; text-align: start; font-size: 0.94rem; }
-  .s-cell .s-unit { min-width: 0; }
-  .s-cell-label { position: static; width: auto; height: auto; clip-path: none; color: var(--quiet); font-size: 0.76rem; font-weight: 500; }
+  .s-cell { flex: 1 1 0; min-width: max-content; display: block; padding: 0; text-align: start; font-size: 0.94rem; }
+  .s-cell > span:last-child { display: inline; }
+  .s-cell .s-unit { padding: 0; }
+  .s-cell-label { display: block; position: static; width: auto; height: auto; clip-path: none; color: var(--quiet); font-size: 0.76rem; font-weight: 500; }
   .s-summary { padding: 18px; }
   .s-figures { gap: 10px; }
   .s-figures dd { font-size: 1.25rem; }
   .s-figures .s-unit { font-size: 0.82rem; }
   .s-record .button.button { flex-direction: column; gap: 4px; padding: 10px 2px; font-size: 0.9rem; white-space: nowrap; }
   .s-tools .s-segments { flex: 1 1 100%; }
-  .s-count-line { gap: 8px; }
+  .s-count-line, .s-count-entry { gap: 8px; }
   .s-count-line input { width: 104px; padding-inline: 10px; }
   .s-count-line .o-row-detail { font-size: 0.82rem; }
   .s-movement { flex-wrap: wrap; }
@@ -156,4 +206,13 @@
   .s-pair { grid-template-columns: minmax(0, 1fr); }
   .s-pair:has(> .s-remove) { grid-template-columns: minmax(0, 1fr) 48px; }
   .s-pair:has(> .s-remove) > :first-child { grid-column: 1 / -1; }
+}
+@media (max-width: 18em) {
+  .s-record { grid-template-columns: minmax(0, 1fr); }
+  .s-entry-head { flex-wrap: wrap; }
+  .s-amount { flex-wrap: wrap; }
+  .s-amount input { flex-basis: 7rem; }
+  .s-row-actions { max-width: 100%; margin-inline-start: 0; }
+  .s-pair:has(> .s-remove) { grid-template-columns: minmax(0, 1fr); }
+  .s-remove { margin-top: 0; }
 }

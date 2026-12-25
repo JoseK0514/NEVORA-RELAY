@@ -58,20 +58,22 @@ export function OpeningCountScreen() {
                       <span className="o-row-title">{ingredient.name}</span>
                       <span className="o-row-detail s-tabular">Books say {display(ingredient.onHand, ingredient.baseUnit)}</span>
                     </span>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      autoComplete="off"
-                      enterKeyHint="next"
-                      placeholder="Counted"
-                      value={typed[ingredient.id] ?? ''}
-                      aria-label={`Counted ${ingredient.name}, in ${unitLabel(ingredient.baseUnit)}`}
-                      aria-invalid={invalid.includes(ingredient.id) || undefined}
-                      data-testid={`opening-${ingredient.name}`}
-                      onKeyDown={next}
-                      onChange={(event) => setTyped((t) => ({ ...t, [ingredient.id]: event.target.value }))}
-                    />
-                    <span className="s-count-unit" aria-hidden="true">{unitLabel(ingredient.baseUnit)}</span>
+                    <span className="s-count-entry">
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        autoComplete="off"
+                        enterKeyHint="next"
+                        placeholder="Counted"
+                        value={typed[ingredient.id] ?? ''}
+                        aria-label={`Counted ${ingredient.name}, in ${unitLabel(ingredient.baseUnit)}`}
+                        aria-invalid={invalid.includes(ingredient.id) || undefined}
+                        data-testid={`opening-${ingredient.name}`}
+                        onKeyDown={next}
+                        onChange={(event) => setTyped((t) => ({ ...t, [ingredient.id]: event.target.value }))}
+                      />
+                      <span className="s-count-unit" aria-hidden="true">{unitLabel(ingredient.baseUnit)}</span>
+                    </span>
                   </li>
                 ))}
               </ul>

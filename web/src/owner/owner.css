@@ -1,12 +1,13 @@
 /* The owner screens. Colours, shadows, radii and type come from ../styles.css. */
-.o-shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100dvh; }
-.o-nav { position: sticky; top: 0; z-index: 3; height: 100dvh; padding: 24px 14px; display: flex; flex-direction: column; gap: 20px; background: var(--surface); box-shadow: var(--shadow-card); }
+.o-shell { display: grid; grid-template-columns: 14.6rem minmax(0, 1fr); min-height: 100dvh; }
+.o-nav { position: sticky; top: 0; z-index: 3; height: 100dvh; overflow-y: auto; padding: 24px 14px; display: flex; flex-direction: column; gap: 20px; background: var(--surface); box-shadow: var(--shadow-card); }
 .o-place { display: grid; padding: 0 12px; }
 .o-place strong { font-size: 1.05rem; letter-spacing: -0.015em; }
 .o-place span { color: var(--quiet); font-size: 0.88rem; }
 /* The demo says so beside the tabs, always in view; on a phone, above the title of each screen.
-   An outline, because a tinted fill is what marks the tab one is on. */
-.o-demo { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border: 1px solid var(--field-line); border-radius: var(--r-control); color: var(--accent); font-size: 0.86rem; font-weight: 600; line-height: 1.3; }
+   A small tag, as the others that say what something is: not a field, not a button, not a tab. */
+.o-demo { justify-self: start; align-self: flex-start; display: flex; align-items: center; gap: 6px; width: fit-content; padding: 4px 11px 4px 8px; border-radius: 14px; background: var(--neutral-fill); color: var(--quiet); font-size: 0.82rem; font-weight: 600; line-height: 1.3; }
+.o-demo-nav { margin-inline: 12px; }
 .o-demo-top { display: none; }
 .o-nav ul { display: grid; gap: 4px; }
 .o-nav li a { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 12px; border-radius: var(--r-control); color: var(--quiet); font-weight: 600; text-decoration: none; }
@@ -16,11 +17,12 @@
 .o-screen { display: grid; gap: 24px; max-width: 860px; margin-inline: auto; }
 .o-head { display: grid; gap: 6px; }
 .o-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
-.o-title h1 { font-size: 2rem; font-weight: 750; letter-spacing: -0.03em; }
+.o-title h1 { font-size: min(2rem, 13vw); font-weight: 750; letter-spacing: -0.03em; }
 .o-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .o-back { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; justify-self: start; color: var(--accent); font-weight: 600; text-decoration: none; }
 .o-back > .icon { transform: scaleX(-1); }
 .o-section { display: grid; gap: 8px; }
+.o-section, .o-head, .o-screen, .o-form, .o-field { grid-template-columns: minmax(0, 1fr); }
 .o-section > h2 { padding-inline: 18px; font-size: 0.95rem; font-weight: 650; color: var(--quiet); }
 .o-card { background: var(--surface); border-radius: var(--r-card); box-shadow: var(--shadow-card); overflow: hidden; }
 .o-foot { padding-inline: 18px; color: var(--quiet); font-size: 0.88rem; text-wrap: pretty; }
@@ -34,10 +36,10 @@
 .o-icon.tone-good { background: var(--good-fill); color: var(--good); }
 .o-icon.tone-warning { background: var(--warning-fill); color: var(--warning); }
 .o-icon.tone-critical { background: var(--critical-fill); color: var(--critical); }
-.o-words { flex: 1; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.o-words { flex: 1 1 0; min-width: min(8rem, 50%); display: grid; gap: 2px; overflow-wrap: anywhere; }
 .o-row-title { font-weight: 600; }
 .o-row-detail { color: var(--quiet); font-size: 0.9rem; }
-.o-value { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.o-value { max-width: 55%; font-weight: 700; font-variant-numeric: tabular-nums; text-align: end; overflow-wrap: break-word; }
 .o-value.tone-warning { color: var(--warning); }
 .o-value.tone-critical { color: var(--critical); }
 .o-value.tone-good { color: var(--good); }
@@ -63,31 +65,36 @@
 .o-notice { max-width: 860px; margin: 0 auto 20px; }
 .o-good { display: flex; align-items: center; gap: 8px; color: var(--good); font-weight: 600; }
 
-/* A sheet's title starts where its fields start. */
-.sheet:has(> .o-form) > h2 { padding-inline: 0; }
 /* A long form keeps its two answers in reach; what is under them fades out instead of being cut. */
 .sheet:has(> .o-form) { scroll-padding-bottom: 96px; }
-.sheet .o-form > .sheet-actions { position: sticky; bottom: -16px; z-index: 1; margin: 0 -16px -16px; padding: 4px 16px 16px; background: var(--surface); }
+.sheet .o-form > .sheet-actions { position: sticky; bottom: -20px; z-index: 1; margin: 0 -20px -20px; padding: 4px 20px 20px; background: var(--surface); }
 .sheet .o-form > .sheet-actions::before { content: ""; position: absolute; inset: -18px 0 100%; background: linear-gradient(to top, var(--surface), transparent); pointer-events: none; }
 
 /* Before a restaurant is open. */
-.o-access .o-form { padding-inline: 6px; }
-.o-access .o-back { margin: -8px 0 -8px 6px; }
+.o-access .o-back { margin: -8px 0; }
 .o-more { display: grid; margin-top: 4px; padding-top: 14px; border-top: 1px solid var(--line); }
-.o-more > h2 { padding: 0 6px 4px; font-size: 0.95rem; color: var(--quiet); }
-.o-more .o-row { padding-inline: 6px; border-radius: var(--r-control); }
+.o-more > h2 { padding: 0 0 4px; font-size: 0.95rem; color: var(--quiet); }
+.o-more .o-row { padding-inline: 0; border-radius: var(--r-control); }
 .o-access > .link { align-self: center; }
 
-@media (max-width: 760px) {
+@media (max-width: 47.5em) {
   .o-shell { grid-template-columns: minmax(0, 1fr); }
-  .o-nav { position: fixed; inset: auto 0 0; z-index: 5; height: auto; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: var(--glass); backdrop-filter: blur(20px); }
+  .o-nav { position: fixed; inset: auto 0 0; z-index: 5; height: auto; overflow: visible; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); box-shadow: 0 -1px 0 var(--line); }
   .o-place, .o-nav .environment, .o-demo-nav { display: none; }
   .o-demo-top { display: flex; margin-bottom: 14px; }
-  .o-nav ul { grid-template-columns: repeat(4, 1fr); }
+  .o-nav ul { grid-template-columns: repeat(4, minmax(max-content, 1fr)); }
   .o-nav li a { flex-direction: column; justify-content: center; gap: 2px; min-height: 52px; padding: 0; font-size: 0.75rem; }
   .o-main { padding-bottom: 110px; }
-}
-@media (max-width: 760px) {
   /* Above the tabs, which sit at the bottom here. */
   .o-shell .toast { bottom: calc(92px + env(safe-area-inset-bottom)); }
+}
+/* A phone with text about twice as large: the name keeps the line, its value goes under it. */
+@media (max-width: 18em) {
+  .o-row { flex-wrap: wrap; position: relative; }
+  .o-row > .o-words { flex: 1 1 calc(100% - 52px); min-width: 0; }
+  .o-row > :is(.o-value, .d-pair, .d-time, .d-number, .s-invite) { max-width: 100%; margin-inline-start: auto; }
+  .o-row:has(> .icon:last-child:not(:first-child)) { padding-inline-end: 38px; }
+  .o-row > .icon:last-child:not(:first-child) { position: absolute; right: 14px; top: 50%; translate: 0 -50%; }
+  .o-search input::placeholder { font-size: min(1em, 7vw); }
+  .o-field input::placeholder { font-size: min(1em, 7vw); }
 }

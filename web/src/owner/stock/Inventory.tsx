@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ActionButton, Badge, Icon } from '../../ui/parts.tsx';
 import { Empty, Field, FormSheet, LinkButton, Row, Screen, Section, StockBadge, useActions, useLoad, useOwner } from '../kit.tsx';
-import { parseInput, unitLabel } from '../quantity.ts';
+import { amount, parseInput, unitLabel } from '../quantity.ts';
 import { Link } from '../router.tsx';
 import { Amount, AmountField, Remark, Segments, Select, TextField, wrongAmount } from './parts.tsx';
 import type { InventoryIngredient, InventoryList } from './types.ts';
@@ -30,6 +30,7 @@ export function InventoryScreen() {
     >
       {(inventory) => {
         const shown = shownIngredients(inventory.ingredients, filter === 'attention', search);
+        const long = shown.some((i) => [i.onHand, i.reserved, i.available].some((text) => amount(text, i.baseUnit).length > 9));
         return (
           <>
             {inventory.ingredients.length === 0 ? (
@@ -50,7 +51,7 @@ export function InventoryScreen() {
                 </div>
                 <Section footer="Balances are estimates worked out from recipes and recorded stock changes. Count to confirm.">
                   {shown.length > 0 ? (
-                    <>
+                    <div className={long ? 's-stock-list s-stock-long' : 's-stock-list'}>
                       <div className="s-stock s-stock-head" aria-hidden="true">
                         <span>Ingredient</span>
                         <span>On hand</span>
@@ -64,7 +65,7 @@ export function InventoryScreen() {
                           </li>
                         ))}
                       </ul>
-                    </>
+                    </div>
                   ) : search.trim() ? (
                     <Empty title={`No results for “${search.trim()}”`}>Check the spelling or try a new search.</Empty>
                   ) : (

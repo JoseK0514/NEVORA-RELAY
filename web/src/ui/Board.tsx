@@ -140,17 +140,19 @@ export function Board({ model, live, workspace, mode, environment, lock }: Board
   return (
     <TicketTarget value={board?.targetTicketMinutes ?? defaultTargetMinutes}>
       <div className="board">
-        {lock ? (
-          <header className="bar">
-            <button type="button" className="button button-plain button-small" onClick={lock} data-testid="lock-device">
-              <Icon name="lock" />
-              <span>{t('Lock')}</span>
-            </button>
-            <h1 data-testid="board-title">{title}</h1>
-            {environment ? <EnvironmentBadge label={environment} /> : <span />}
-          </header>
-        ) : null}
-        <StatusBar state={state} live={live} timeZone={workspace.location.timezone} totals={stationTotals} highlighted={highlighted} setHighlighted={setHighlighted} />
+        <div className="board-top">
+          {lock ? (
+            <header className={title.length > 48 ? 'bar bar-long' : 'bar'}>
+              <button type="button" className="button button-plain button-small" onClick={lock} data-testid="lock-device">
+                <Icon name="lock" />
+                <span>{t('Lock')}</span>
+              </button>
+              <h1 data-testid="board-title">{title}</h1>
+              {environment ? <EnvironmentBadge label={environment} /> : <span />}
+            </header>
+          ) : null}
+          <StatusBar state={state} live={live} timeZone={workspace.location.timezone} totals={stationTotals} highlighted={highlighted} setHighlighted={setHighlighted} />
+        </div>
         <Tickets className="tickets">
           {!board ? (
             !state.boardAvailable ? (
@@ -315,7 +317,7 @@ function TicketHeader({ order }: { order: BoardOrder }) {
 function Preparation({ portion, count, station, atPass = false }: { portion: Portion; count: number; station?: string; atPass?: boolean }) {
   const note = shownNote(portion);
   return (
-    <span className="prep">
+    <span className={displayName(portion).length > 26 ? 'prep prep-long' : 'prep'}>
       <span className="count">{count}</span>
       <span className="prep-body">
         {station ? <span className="prep-station">{station}</span> : null}
