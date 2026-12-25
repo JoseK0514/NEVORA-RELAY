@@ -248,6 +248,65 @@ describe('Access, devices and sessions', () => {
     assert.equal((await unlock(pass, '8264')).status, 200);
   });
 
+  it('removing a person ends their access here at once, and leaves their other restaurant alone', async () => {
+    const other = await burgerRestaurant(s, 'Second Bistro');
+    const inv = await s.cmd(r.owner, r.locationId, 'access.invite', { displayName: 'Bo Both', email: other.email, role: 'manager' });
+    const joined = await s.http('POST', '/api/v1/auth/invitations/redeem', { body: { code: inv.result.shownOnce.code, password: other.password, pin: '4827' } });
+    assert.equal(joined.status, 200);
+    const both = other.owner;
+    const [m] = await s.sql('SELECT m.id FROM memberships m JOIN users u ON u.id = m.user_id WHERE u.email = $1 AND m.business_id = $2', [other.email, r.businessId]);
+    // The same person on a shared screen of each restaurant.
+    const onDevice = async (auth: { token: string }, locationId: string, membershipId: string, pin: string) => {
+      const enr = await s.cmd(auth, locationId, 'access.createEnrollment', { label: 'Pass', mode: 'expediter' });
+      const device = (await s.http('POST', '/api/v1/auth/devices/enroll', { body: { code: enr.result.shownOnce.code } })).body.deviceToken as string;
+      const res = await s.http('POST', '/api/v1/auth/device/unlock', { device, body: { membershipId, pin } });
+      assert.equal(res.status, 200, JSON.stringify(res.body));
+      return { token: res.body.token as string };
+    };
+    const [home] = await s.sql('SELECT m.id FROM memberships m JOIN users u ON u.id = m.user_id WHERE u.email = $1 AND m.business_id = $2', [other.email, other.businessId]);
+    await s.cmd(other.owner, other.locationId, 'access.setPin', { pin: '4827' });
+    const here = await onDevice(r.owner, r.locationId, m.id, '4827');
+    const there = await onDevice(other.owner, other.locationId, home.id, '4827');
+    const streams = { own: await s.sse(both, r.locationId), device: await s.sse(here, r.locationId), elsewhere: await s.sse(both, other.locationId) };
+    for (const x of Object.values(streams)) await x.waitFor((e) => e.event === 'stream.open');
+
+    await s.cmd(r.owner, r.locationId, 'access.revokeMember', { membershipId: m.id, reason: 'Left' });
+    assert.equal((await s.http('GET', `${L(r)}/board`, both)).status, 404);
+    assert.equal((await s.tryCmd(both, r.locationId, 'config.createStation', { label: 'Mine' })).status, 404);
+    assert.equal((await s.sse(both, r.locationId)).status, 404);
+    assert.equal((await s.http('GET', `${L(r)}/board`, here)).status, 401);
+    await streams.own.waitFor((e) => e.event === 'location.closed', 3000);
+    await streams.own.closed;
+    assert.ok(!streams.own.events.some((e) => e.event === 'session.revoked'), 'their own sign-in did not end');
+    await streams.device.waitFor((e) => e.event === 'session.revoked', 3000);
+    await streams.device.closed;
+
+    assert.equal((await s.http('GET', `${L(other)}/board`, both)).status, 200);
+    assert.equal((await s.http('GET', `${L(other)}/board`, there)).status, 200, 'also on the shared screen there');
+    const session = await s.get(both, '/api/v1/session');
+    assert.deepEqual(
+      session.businesses.map((b: any) => b.id ?? b.businessId),
+      [other.businessId],
+    );
+    const beats = streams.elsewhere.events.length;
+    await streams.elsewhere.waitFor((e) => e.event === 'heartbeat' && streams.elsewhere.events.indexOf(e) >= beats, 3000);
+    streams.elsewhere.close();
+
+    // With no other restaurant left, the sign-in itself ends.
+    const email = `only.${randomBytes(4).toString('hex')}@example.test`;
+    const only = await s.cmd(r.owner, r.locationId, 'access.invite', { displayName: 'Una Only', email, role: 'manager' });
+    const una = {
+      token: (await s.http('POST', '/api/v1/auth/invitations/redeem', { body: { code: only.result.shownOnce.code, password: 'manager-password-1', pin: '4827' } })).body
+        .token as string,
+    };
+    const [um] = await s.sql('SELECT m.id FROM memberships m JOIN users u ON u.id = m.user_id WHERE u.email = $1', [email]);
+    const last = await s.sse(una, r.locationId);
+    await last.waitFor((e) => e.event === 'stream.open');
+    await s.cmd(r.owner, r.locationId, 'access.revokeMember', { membershipId: um.id, reason: 'Left' });
+    assert.equal((await s.http('GET', '/api/v1/session', una)).status, 401);
+    await last.waitFor((e) => e.event === 'session.revoked', 3000);
+  });
+
   it('a pairing is removed from the lock screen only with the PIN of someone who manages devices, and the server forgets the device too', async () => {
     const fay = await staffOnDevice(
       s,

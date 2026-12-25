@@ -151,10 +151,15 @@ export const revokeMember = defineHandler({
     const m = await targetMember(ctx, p.membershipId);
     await ctx.tx.query(`UPDATE memberships SET status = 'revoked', revoked_at = now(), pin_hash = NULL, version = version + 1 WHERE id = $1`, [p.membershipId]);
     await ctx.tx.query('UPDATE location_grants SET revoked_at = now() WHERE membership_id = $1 AND revoked_at IS NULL', [p.membershipId]);
-    // Revocation is immediate: every session of this person ends in the same transaction.
-    const ended = await ctx.tx.query(`UPDATE sessions SET revoked_at = now(), revoked_reason = 'access_revoked' WHERE user_id = $1 AND revoked_at IS NULL RETURNING id`, [
-      m.user_id,
-    ]);
+    // Revocation is immediate: from this transaction on, no session of this person reaches this
+    // restaurant. Sessions on its shared devices end. The person's own sign-in ends too, unless it
+    // still opens another restaurant, which is not this one's to take away.
+    const elsewhere = await ctx.tx.maybeOne(`SELECT 1 FROM auth_memberships($1) WHERE status = 'active' AND business_id <> $2 LIMIT 1`, [m.user_id, ctx.businessId]);
+    const ended = await ctx.tx.query(
+      `UPDATE sessions s SET revoked_at = now(), revoked_reason = 'access_revoked' WHERE s.user_id = $1 AND s.revoked_at IS NULL
+         AND ($2 OR EXISTS (SELECT 1 FROM auth_device(NULL, s.device_id) d WHERE d.business_id = $3)) RETURNING s.id`,
+      [m.user_id, elsewhere === null, ctx.businessId],
+    );
     ctx.emit({ type: 'access.changed', payload: { area: 'grants', userId: m.user_id, revoked: true } });
     ctx.audit('access.member.revoked', 'membership', p.membershipId, { member: m.display_name, sessionsEnded: ended.rowCount }, p.reason);
     return { membershipId: p.membershipId, sessionsEnded: ended.rowCount };

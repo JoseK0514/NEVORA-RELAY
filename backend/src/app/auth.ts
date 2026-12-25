@@ -182,8 +182,11 @@ export async function resolveSession(deps: AuthDeps, token: string | null): Prom
   return { sessionId: s.id, userId: s.user_id, userName: s.display_name, email: s.email, kind: s.kind, device, expiresAt: s.expires_at };
 }
 
-/** Cheap liveness check used by long-lived streams. */
-export async function sessionStillValid(deps: AuthDeps, sessionId: string, membershipId: string): Promise<'ok' | 'revoked' | 'locked'> {
+/**
+ * Cheap liveness check used by long-lived streams. `closed` means the person is still signed in but
+ * has nothing at this place any more: they were removed from it, or a demo restaurant was replaced.
+ */
+export async function sessionStillValid(deps: AuthDeps, sessionId: string, membershipId: string): Promise<'ok' | 'revoked' | 'locked' | 'closed'> {
   const r = await direct(deps.pool).maybeOne(
     `SELECT s.revoked_at, s.revoked_reason, s.expires_at < now() AS expired, s.kind, s.last_active_at < now() - make_interval(mins => $2) AS idle,
             (SELECT d.status FROM auth_device(NULL, s.device_id) d) AS device_status, s.device_id, s.user_id
@@ -194,7 +197,8 @@ export async function sessionStillValid(deps: AuthDeps, sessionId: string, membe
   if (r.revoked_at) return r.revoked_reason === 'locked' ? 'locked' : 'revoked';
   if (r.expired || (r.device_id && r.device_status !== 'active')) return 'revoked';
   const m = await direct(deps.pool).maybeOne('SELECT status FROM auth_memberships($1) WHERE membership_id = $2', [r.user_id, membershipId]);
-  if (m?.status !== 'active') return 'revoked';
+  // A shared device belongs to one place, so there the session ends with it.
+  if (m?.status !== 'active') return r.device_id ? 'revoked' : 'closed';
   return 'ok';
 }
 
@@ -302,10 +306,11 @@ export async function insertRestaurant(
 // ---- Invitations (local redemption; nothing is sent) ----
 
 /**
- * Tells open manager screens that a code was used. The person or device is already in by now, so a
- * failure here must not undo or fail that: a screen that misses the news shows it on its next load.
+ * Tells open screens that access here changed: a code was used, or the place was closed. That has
+ * already happened, so a failure here must not undo or fail it: a screen that misses the news finds
+ * out on its next load, or when its stream is next checked.
  */
-async function announceAccess(deps: AuthDeps, businessId: string, locationId: string, payload: Record<string, unknown>): Promise<void> {
+export async function announceAccess(deps: AuthDeps, businessId: string, locationId: string, payload: Record<string, unknown>): Promise<void> {
   try {
     const actor = { userId: null, deviceId: null, label: 'Relay', requestId: null };
     await runLocationTx(deps, { businessId, locationId, actor, allowInRecovery: true }, async (ctx) => {

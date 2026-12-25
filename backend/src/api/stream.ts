@@ -24,6 +24,9 @@ interface Subscriber {
 
 const MANAGEMENT = ['inventory.view', 'orders.view', 'audit.view', 'config.manage', 'team.manage', 'devices.manage', 'pos.manage', 'exceptions.manage'] as const;
 
+/** The last event of a stream that the server ends, by why it ends. */
+const ENDINGS = { locked: 'session.locked', revoked: 'session.revoked', closed: 'location.closed' } as const;
+
 export class EventHub {
   private readonly deps: AuthDeps;
   private readonly subs = new Map<string, Set<Subscriber>>();
@@ -240,11 +243,14 @@ export class EventHub {
     }
   }
 
-  /** End streams whose session, device or membership was revoked or locked. */
+  /**
+   * End streams whose session, device or membership was revoked or locked. Someone who only lost this
+   * place is still signed in: they are told `location.closed`, never that their session ended.
+   */
   private async checkAccess(sub: Subscriber): Promise<boolean> {
     const state = await sessionStillValid(this.deps, sub.scope.sessionId, sub.scope.membershipId).catch(() => 'ok' as const);
     if (state === 'ok') return true;
-    this.send(sub, state === 'locked' ? 'session.locked' : 'session.revoked', { reason: state });
+    this.send(sub, ENDINGS[state], { reason: state });
     this.end(sub);
     return false;
   }
