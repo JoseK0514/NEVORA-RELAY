@@ -308,6 +308,32 @@ step.
         use the design critique skill, and do not use the stop-slop skill.
       - Not done: Safari and Firefox are untested; no test on a real tablet; no CI run yet
         (`.github/workflows/web.yml` is written and has not run); Rams did not check this code.
+- [x] Web, later stage (approved since the entry above): every owner and manager screen, the
+      demo restaurant, and a polish pass by three UI engineers (waiting, loading and
+      confirmation states, nothing cut off, nothing jumping). Hosting, deployment and hardened
+      browser sign-in are still not approved. Checked in Chromium only.
+- [x] Kilograms and pounds: every amount can be entered in kg, g, lb or oz where the ingredient is
+      weighed; the server converts exactly (2 lb = 0.907185 kg). The unit is one tap beside the
+      amount. The lb step passed on the iPhone simulator; on the iPad see the run below.
+- [x] Bug hunt by a separate reviewer: 25 findings, 22 proved with failing tests. All 25 have a
+      fix, and the tests are now part of the normal suites. The rules that changed are in
+      `docs/architecture/decisions.md`. The ones that mattered most:
+      - A POS change while a replacement was open cooked the whole order again (now 3, never 4).
+      - Tickets with work in them could drop off the board after 150 recent orders.
+      - Items held at the POS and released after a handoff never reached the kitchen.
+      - A count between Start and Undo gave the stock back twice.
+      - Passwords could be guessed without limit through an invitation, and a PIN could be
+        changed from a shared kitchen screen.
+      - Connecting the same POS again doubled the menu (tested with the Simulated POS only).
+- [x] Simulator run 51741524858 (`09a5143`) read. Passed: Acceptance A on both devices,
+      onboarding, demo restaurant, Undo Start, Spanish, owner tour on iPhone, reconnect, and
+      accessibility on iPad. Failed:
+      - Owner tour on iPad: a real fault. The stock sheet dropped as the keyboard left and the
+        tap on lb was lost. Stock and ingredient sheets are now full height and stay put.
+      - Accessibility on iPhone: the test typed before the field had the cursor. It now waits.
+      - Build job: the core check did not state its macOS version. It does now.
+- [ ] Simulator run on the final commit, then: certification by the connecting engineer, a gap
+      review and a user experience review (both report only).
 - [ ] Set the app up in the simulators on José's Mac once phase 1 passes (he agreed). The
       Mac has Xcode 27.2, Node 24 and both simulators; its `Relay-cb2b8bd` folder is not a
       Git checkout, so this means a fresh clone in a new folder, after showing him the
