@@ -9,7 +9,7 @@ struct WelcomeView: View {
     @State private var path: [Route] = []
 
     enum Route: Hashable {
-        case signUp, invitation, pair
+        case signUp, invitation, pair, passwordCode
     }
 
     var body: some View {
@@ -56,6 +56,12 @@ struct WelcomeView: View {
                     .listRowBackground(Color.clear)
                     .accessibilityIdentifier("signin-submit")
                 }
+                Section {
+                    NavigationLink(value: Route.passwordCode) {
+                        Label("Forgot your password? I have a code", systemImage: "key")
+                    }
+                    .accessibilityIdentifier("go-password-code")
+                }
                 Section("New here?") {
                     NavigationLink(value: Route.signUp) {
                         Label("Set up a restaurant", systemImage: "building.2")
@@ -82,6 +88,7 @@ struct WelcomeView: View {
                 case .signUp: SignUpView()
                 case .invitation: RedeemInvitationView()
                 case .pair: PairDeviceView()
+                case .passwordCode: ResetPasswordView()
                 }
             }
             .actionFeedback(runner)
@@ -146,6 +153,7 @@ struct RedeemInvitationView: View {
     @State private var code = ""
     @State private var password = ""
     @State private var pin = ""
+    @State private var forgotOld = false
     @State private var accepted: RedeemResponse?
     @FocusState private var pinFocused: Bool
 
@@ -184,10 +192,18 @@ struct RedeemInvitationView: View {
                     Text("At least \(minimumLength) characters for the password. The PIN unlocks shared kitchen devices as you: kitchen and pass staff must choose one.")
                 }
                 Section {
+                    Toggle("I worked here before and forgot my password", isOn: $forgotOld)
+                        .accessibilityIdentifier("invite-new-password")
+                } footer: {
+                    Text(forgotOld
+                        ? "The password you choose above replaces the old one. This works only if you no longer have access at any restaurant."
+                        : "If this email already has a Relay account, enter the password you already use.")
+                }
+                Section {
                     ActionButton(title: String(localized: "Accept invitation"), pending: runner.isPending("redeem"), disabled: !valid) {
                         Task {
                             await runner.run("redeem") {
-                                let response = try await model.redeemInvitation(code: code.trimmingCharacters(in: .whitespaces), password: password, pin: pin.isEmpty ? nil : pin)
+                                let response = try await model.redeemInvitation(code: code.trimmingCharacters(in: .whitespaces), password: password, pin: pin.isEmpty ? nil : pin, newPassword: forgotOld)
                                 if response.token == nil { accepted = response }
                             }
                             // The role is only known to the server; when it says this role needs a PIN, go straight to it.
@@ -201,6 +217,53 @@ struct RedeemInvitationView: View {
             }
         }
         .navigationTitle("Invitation")
+        .navigationBarTitleDisplayMode(.inline)
+        .actionFeedback(runner)
+    }
+}
+
+/// The way back in for someone who forgot their password. The owner makes the code in Team and gives
+/// it to them in person; nothing is sent.
+struct ResetPasswordView: View {
+    @EnvironmentObject private var model: AppModel
+    @StateObject private var runner = ActionRunner()
+    @State private var code = ""
+    @State private var password = ""
+
+    private var minimumLength: Int { model.meta?.minimumPasswordLength ?? 10 }
+    private var cleanCode: String { code.trimmingCharacters(in: .whitespaces) }
+
+    var body: some View {
+        Form {
+            Section {
+                TextField("Password code", text: $code)
+                    .textInputAutocapitalization(.characters)
+                    .autocorrectionDisabled()
+                    .font(.body.monospaced())
+                    .accessibilityIdentifier("reset-code")
+            } footer: {
+                Text("The owner of the restaurant makes the code under Setup, then Team, and gives it to you in person. It works once, for one hour.")
+            }
+            Section {
+                SecureField("New password", text: $password)
+                    .credentialType(.newPassword)
+                    .accessibilityIdentifier("reset-password")
+            } footer: {
+                Text("At least \(minimumLength) characters. You are signed out everywhere else you signed in with your password.")
+            }
+            Section {
+                ActionButton(title: String(localized: "Save and sign in"), pending: runner.isPending("reset"),
+                             disabled: cleanCode.count < 6 || password.count < minimumLength) {
+                    Task {
+                        await runner.run("reset") { try await model.resetPassword(code: cleanCode, password: password) }
+                    }
+                }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .accessibilityIdentifier("reset-submit")
+            }
+        }
+        .navigationTitle("New password")
         .navigationBarTitleDisplayMode(.inline)
         .actionFeedback(runner)
     }

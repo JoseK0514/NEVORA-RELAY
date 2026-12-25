@@ -92,6 +92,7 @@ final class ContractTests: XCTestCase {
         let detail = try Fixture.decode(OrderDetail.self, "order-0042")
         XCTAssertEqual(detail.order.displayReference, "0042")
         XCTAssertFalse(detail.timeline.isEmpty)
+        XCTAssertTrue(detail.runs.allSatisfy { $0.canClose == false && $0.closedOutcome == nil }, "handed off in time: nothing to close")
         let attempts = detail.runs.flatMap(\.attempts)
         XCTAssertFalse(attempts.isEmpty)
         // A started portion links to the stock it used and to who started it.
@@ -124,7 +125,9 @@ final class ContractTests: XCTestCase {
         _ = try Fixture.decode(RecipeVersions.self, "recipe-versions")
         let menu = try Fixture.decode(MenuCatalog.self, "menu")
         XCTAssertFalse(menu.items.isEmpty)
-        _ = try Fixture.decode(Team.self, "team")
+        let team = try Fixture.decode(Team.self, "team")
+        XCTAssertEqual(team.canManageAll, true)
+        XCTAssertTrue(team.members.allSatisfy { $0.canSetPin != nil && $0.canRemove != nil && $0.canResetPassword != nil })
         _ = try Fixture.decode(DeviceList.self, "devices")
         let setup = try Fixture.decode(SetupProgress.self, "setup-in-progress")
         XCTAssertFalse(setup.complete)
@@ -158,7 +161,9 @@ final class ContractTests: XCTestCase {
         let choices = try Fixture.decode(ProviderLocations.self, "provider-locations")
         XCTAssertEqual(choices.locations.count, 2)
         XCTAssertEqual(choices.mappedLocationId, choices.locations.first?.externalLocationId)
-        XCTAssertFalse(try Fixture.decode(ExceptionList.self, "exceptions-open").exceptions.isEmpty)
+        let open = try Fixture.decode(ExceptionList.self, "exceptions-open").exceptions
+        XCTAssertFalse(open.isEmpty)
+        XCTAssertTrue(open.allSatisfy { $0.itemName != nil && ProblemFix($0) != nil }, "every recorded problem names its dish and has its step")
         let resolved = try Fixture.decode(ExceptionList.self, "exceptions-resolved")
         XCTAssertNotNil(resolved.exceptions.first?.resolvedBy)
         XCTAssertFalse(try Fixture.decode(AuditLog.self, "audit").events.isEmpty)
@@ -175,6 +180,8 @@ final class ContractTests: XCTestCase {
         XCTAssertEqual(today.waste.count, today.numbers.wasted)
         XCTAssertFalse(today.attention.inRecovery)
         XCTAssertNotNil(today.attention.pos)
+        XCTAssertNotNil(today.attention.lateNow)
+        XCTAssertEqual(today.attention.oldTickets, today.oldTickets?.count)
         // An order that was handed off says how long it was in the kitchen.
         let handedOff = try Fixture.decode(OrderDetail.self, "order-0044")
         XCTAssertNotNil(handedOff.runs.first?.seconds)

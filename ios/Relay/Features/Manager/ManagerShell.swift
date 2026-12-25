@@ -99,6 +99,16 @@ struct SetupTabScreen: View {
                     } label: {
                         Label("Switch location", systemImage: "arrow.left.arrow.right")
                     }
+                    .accessibilityIdentifier("switch-location")
+                }
+                // From the owner's own sign-in only, and never in the demo, which has one location.
+                if workspace.role == "owner", !workspace.isDemo, !workspace.isSharedDevice {
+                    NavigationLink {
+                        AddLocationScreen(workspace: workspace)
+                    } label: {
+                        Label("Add location", systemImage: "plus.circle")
+                    }
+                    .accessibilityIdentifier("add-location")
                 }
                 if !workspace.isDemo, workspace.canAny(["config.manage", "business.manage"]) {
                     NavigationLink {
@@ -146,7 +156,7 @@ struct SetupTabScreen: View {
                 }
             }
             Section("Team and devices") {
-                if workspace.can("team.manage") {
+                if workspace.canAny(["team.manage", "team.kitchen"]) {
                     NavigationLink {
                         TeamScreen(workspace: workspace)
                     } label: {
@@ -166,6 +176,16 @@ struct SetupTabScreen: View {
                     ChangePinScreen()
                 } label: {
                     Label("My PIN", systemImage: "number")
+                }
+                .accessibilityIdentifier("my-pin")
+                // A shared device is opened with a PIN, and a password is never typed on one.
+                if !workspace.isSharedDevice {
+                    NavigationLink {
+                        ChangePasswordScreen()
+                    } label: {
+                        Label("My password", systemImage: "key")
+                    }
+                    .accessibilityIdentifier("my-password")
                 }
             }
             if workspace.canAny(["pos.manage", "diagnostics.view", "config.manage", "business.manage"]) {
@@ -301,7 +321,10 @@ struct LocationPicker: View {
                                 }
                             }
                             .frame(minHeight: 44)
+                            .contentShape(Rectangle())
                         }
+                        .accessibilityAddTraits(location.id == model.selectedLocationId ? .isSelected : [])
+                        .accessibilityIdentifier("location-\(location.name)")
                     }
                 }
             }
@@ -362,6 +385,68 @@ struct ChangePinScreen: View {
         // Typing again means a new, unsaved PIN: the earlier confirmation no longer describes the form.
         .onChange(of: pin) { _, now in if !now.isEmpty { saved = false } }
         .navigationTitle("My PIN")
+        .managerToolbar()
+        .actionFeedback(runner)
+    }
+}
+
+/// Changing one's own password. The current one is asked for, so a phone left open is not enough.
+struct ChangePasswordScreen: View {
+    @EnvironmentObject private var model: AppModel
+    @StateObject private var runner = ActionRunner()
+    @State private var current = ""
+    @State private var new = ""
+    @State private var saved = false
+
+    private var minimumLength: Int { model.meta?.minimumPasswordLength ?? 10 }
+    private var valid: Bool { !current.isEmpty && new.count >= minimumLength }
+
+    var body: some View {
+        Form {
+            Section {
+                // Shown, and there for a password manager: it saves the new password under this name.
+                if let email = model.session?.user.email {
+                    TextField("Email", text: .constant(email))
+                        .credentialType(.username)
+                        .foregroundStyle(.secondary)
+                        .disabled(true)
+                }
+                SecureField("Current password", text: $current)
+                    .credentialType(.password)
+                    .accessibilityIdentifier("password-current")
+                SecureField("New password", text: $new)
+                    .credentialType(.newPassword)
+                    .accessibilityIdentifier("password-new")
+            } footer: {
+                Text("At least \(minimumLength) characters. You stay signed in here, and are signed out everywhere else you signed in with your password.")
+            }
+            Section {
+                ActionButton(title: String(localized: "Change password"), pending: runner.isPending("password"), disabled: !valid) {
+                    Task {
+                        let ok = await runner.run("password", success: String(localized: "Password changed")) {
+                            try await model.changePassword(current: current, new: new)
+                        }
+                        if ok {
+                            current = ""
+                            new = ""
+                            saved = true
+                        } else if runner.failure?.code == "WRONG_PASSWORD" {
+                            // The new one was fine and stays; only the wrong one is typed again.
+                            current = ""
+                        }
+                    }
+                }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .accessibilityIdentifier("password-save")
+                if saved {
+                    Label("Password changed", systemImage: "checkmark.circle.fill").foregroundStyle(Color.statusGood).accessibilityIdentifier("password-changed")
+                }
+            }
+        }
+        // Typing again means another, unsaved change: the earlier confirmation no longer describes the form.
+        .onChange(of: new) { _, now in if !now.isEmpty { saved = false } }
+        .navigationTitle("My password")
         .managerToolbar()
         .actionFeedback(runner)
     }

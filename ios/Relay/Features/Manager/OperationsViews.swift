@@ -418,18 +418,35 @@ struct ConnectPOSSheet: View {
 
 // MARK: - Exceptions
 
+/// What went wrong, and on each problem the one step that puts it right. Someone who may not take
+/// that step reads who can.
 struct ExceptionsScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
     @StateObject private var loader = Loader<ExceptionList>()
-    @StateObject private var feedback = ActionRunner()
+    @StateObject private var runner = ActionRunner()
     let workspace: Workspace
     @State private var status = "open"
-    @State private var resolving: ExceptionList.Item?
+    @State private var step: Step?
 
     private struct Trigger: Equatable {
         let change: Int
         let status: String
+    }
+
+    /// The sheet a problem's button opens, with what it needs already loaded.
+    private enum Step: Identifiable {
+        case resolve(ExceptionList.Item)
+        case stations(ExceptionList.Item, [StationRef])
+        case recipe(ExceptionList.Item, RecipeList.Recipe?, MenuCatalog.Item?)
+
+        var id: String {
+            switch self {
+            case let .resolve(item): return "resolve-\(item.id)"
+            case let .stations(item, _): return "stations-\(item.id)"
+            case let .recipe(item, _, _): return "recipe-\(item.id)"
+            }
+        }
     }
 
     var body: some View {
@@ -450,46 +467,207 @@ struct ExceptionsScreen: View {
                     }
                 }
                 ForEach(list.exceptions) { item in
-                    Section {
-                        Text(item.summary)
-                        ValueRow(label: String(localized: "Raised"), value: Format.dateTime(item.createdAt, timeZone: workspace.timeZone))
-                        if let orderId = item.orderId, let reference = item.orderReference, workspace.can("orders.view") {
-                            NavigationLink("Open order #\(reference)") { OrderDetailScreen(workspace: workspace, orderId: orderId) }
-                        }
-                        if item.status == "open" {
-                            if workspace.can("exceptions.manage") {
-                                Button("Resolve…") { resolving = item }
-                                    .frame(minHeight: 44)
-                                    .accessibilityIdentifier("resolve-exception")
-                            }
-                        } else {
-                            ValueRow(label: String(localized: "Resolution"), value: ResolveExceptionSheet.outcomeName(item.resolution ?? item.status))
-                            if let note = item.resolutionNote { ValueRow(label: String(localized: "Note"), value: note) }
-                            if let by = item.resolvedBy, let at = item.resolvedAt {
-                                ValueRow(label: String(localized: "Resolved by"), value: "\(by) · \(Format.dateTime(at, timeZone: workspace.timeZone))")
-                            }
-                        }
-                    } header: {
-                        Text(Format.humanize(item.type.lowercased()))
-                    }
+                    problem(item)
                 }
             }
             .refreshable { await load() }
         }
         .navigationTitle("Exceptions")
         .managerToolbar()
-        .sheet(item: $resolving) { item in
-            ResolveExceptionSheet(item: item) {
-                feedback.confirm(String(localized: "Exception resolved"))
-                Task { await load() }
-            }
+        .sheet(item: $step) { step in
+            stepSheet(step)
         }
         .task(id: Trigger(change: live.changeCount, status: status)) { await load() }
-        .actionFeedback(feedback)
+        .actionFeedback(runner)
+    }
+
+    private func problem(_ item: ExceptionList.Item) -> some View {
+        Section {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(item.title).font(.headline)
+                Text(item.explanation).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            .accessibilityElement(children: .combine)
+            if item.status == "open", let fix = ProblemFix(item) {
+                if fix.allowed(workspace.can) {
+                    fixRow(item, fix)
+                } else {
+                    Label(fix.whoCan, systemImage: "person.fill.questionmark").font(.subheadline).foregroundStyle(.secondary)
+                }
+            }
+            ValueRow(label: String(localized: "Raised"), value: Format.dateTime(item.createdAt, timeZone: workspace.timeZone))
+            if let orderId = item.orderId, let reference = item.orderReference, workspace.can("orders.view") {
+                NavigationLink("Open order #\(reference)") { OrderDetailScreen(workspace: workspace, orderId: orderId) }
+            }
+            if item.status == "open" {
+                if workspace.can("exceptions.manage") {
+                    Button("Resolve…") { step = .resolve(item) }
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier("resolve-exception")
+                }
+            } else {
+                ValueRow(label: String(localized: "Resolution"), value: ResolveExceptionSheet.outcomeName(item.resolution ?? item.status))
+                if let note = item.resolutionNote { ValueRow(label: String(localized: "Note"), value: note) }
+                if let by = item.resolvedBy, let at = item.resolvedAt {
+                    ValueRow(label: String(localized: "Resolved by"), value: "\(by) · \(Format.dateTime(at, timeZone: workspace.timeZone))")
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func fixRow(_ item: ExceptionList.Item, _ fix: ProblemFix) -> some View {
+        switch fix {
+        case .chooseStations:
+            fixButton(item, String(localized: "Choose its station"), symbol: "arrow.triangle.branch") { try await chooseStations(item) }
+        case .refreshMenu:
+            fixButton(item, String(localized: "Refresh the menu from the POS"), symbol: "arrow.down.circle") { try await refreshMenu(item) }
+        case let .writeRecipe(menuItemId):
+            fixButton(item, String(localized: "Add its recipe"), symbol: "book") { try await writeRecipe(item, menuItemId) }
+        case let .editRecipe(recipeId):
+            fixButton(item, String(localized: "Open its recipe"), symbol: "book") { try await editRecipe(item, recipeId) }
+        case let .checkStock(ingredientId):
+            NavigationLink {
+                IngredientDetailScreen(workspace: workspace, ingredientId: ingredientId)
+            } label: {
+                Label("Count or add stock", systemImage: "shippingbox")
+            }
+            .accessibilityIdentifier("fix-\(item.type)")
+        case .countStock:
+            NavigationLink {
+                InventoryScreen(workspace: workspace)
+            } label: {
+                Label("Count its ingredients", systemImage: "shippingbox")
+            }
+            .accessibilityIdentifier("fix-\(item.type)")
+        }
+    }
+
+    private func fixButton(_ item: ExceptionList.Item, _ title: String, symbol: String, _ action: @escaping () async throws -> Void) -> some View {
+        Button {
+            Task { await runner.run("fix-\(item.id)", action) }
+        } label: {
+            HStack {
+                Label(title, systemImage: symbol).fontWeight(.semibold)
+                Spacer()
+                if runner.isPending("fix-\(item.id)") { ProgressView() }
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .disabled(runner.busy)
+        .accessibilityIdentifier("fix-\(item.type)")
+    }
+
+    private func chooseStations(_ item: ExceptionList.Item) async throws {
+        let menu: MenuCatalog = try await model.get("/menu")
+        step = .stations(item, menu.stations)
+    }
+
+    /// Brings in the new item, then goes straight on to choosing its station.
+    private func refreshMenu(_ item: ExceptionList.Item) async throws {
+        let integration: IntegrationStatus = try await model.get("/integration")
+        guard let connection = integration.connection else {
+            stop(String(localized: "The POS is not connected"), String(localized: "Connect it under Setup, then POS connection. The menu comes from there."))
+            return
+        }
+        try await model.command("pos.importMenu", ["connectionId": .string(connection.id)])
+        await load()
+        // Gone from the list means that it was put right meanwhile.
+        guard let now = loader.value?.exceptions.first(where: { $0.id == item.id }), now.status == "open" else { return }
+        if now.menuItemId == nil {
+            stop(String(localized: "Still not in the menu"), String(localized: "The menu is up to date, and the POS doesn’t list this item in it. Check the item in the POS, then refresh again."))
+        } else if ProblemFix.chooseStations.allowed(workspace.can) {
+            try await chooseStations(now)
+        } else {
+            runner.confirm(String(localized: "Menu updated"))
+        }
+    }
+
+    private func writeRecipe(_ item: ExceptionList.Item, _ menuItemId: String) async throws {
+        let menu: MenuCatalog = try await model.get("/menu")
+        guard let dish = menu.items.first(where: { $0.id == menuItemId }) else {
+            stop(String(localized: "No longer in the menu"), String(localized: "The POS doesn’t sell this item any more, so it needs no recipe. Choose Resolve to close the problem."))
+            return
+        }
+        // Somebody may have given it one since this list was read.
+        if let recipeId = dish.recipeId { return try await editRecipe(item, recipeId) }
+        step = .recipe(item, nil, dish)
+    }
+
+    private func editRecipe(_ item: ExceptionList.Item, _ recipeId: String) async throws {
+        let list: RecipeList = try await model.get("/recipes")
+        guard let recipe = list.recipes.first(where: { $0.id == recipeId }) else {
+            stop(String(localized: "Recipe not found"), String(localized: "Pull down to refresh this list and try again."))
+            return
+        }
+        step = .recipe(item, recipe, nil)
+    }
+
+    private func stop(_ title: String, _ message: String) {
+        runner.failure = ActionRunner.Failure(title: title, message: message, reasons: [])
+    }
+
+    @ViewBuilder private func stepSheet(_ step: Step) -> some View {
+        switch step {
+        case let .resolve(item):
+            ResolveExceptionSheet(item: item) { finished(String(localized: "Exception resolved")) }
+        case let .stations(item, stations):
+            RouteItemSheet(item: item, stations: stations) { finished($0) }
+        case let .recipe(_, recipe, dish):
+            RecipeEditorSheet(existing: recipe, menuItem: dish) {
+                finished(String(localized: "Recipe saved. Portions nobody has started use it from now on."))
+            }
+        }
+    }
+
+    private func finished(_ words: String) {
+        runner.confirm(words)
+        Task { await load() }
     }
 
     private func load() async {
         await loader.load { try await model.get("/exceptions", query: ["status": status]) }
+    }
+}
+
+/// The whole answer to "this item has no station": where it is made. The orders that were waiting
+/// for it go to the kitchen in the same step.
+struct RouteItemSheet: View {
+    @EnvironmentObject private var model: AppModel
+    @StateObject private var runner = ActionRunner()
+    let item: ExceptionList.Item
+    let stations: [StationRef]
+    /// Called with the words that say how many orders were sent.
+    let done: (String) -> Void
+    @State private var chosen: Set<String> = []
+
+    private var name: String { item.itemName ?? String(localized: "The item") }
+
+    var body: some View {
+        FormSheet(title: String(localized: "Choose station"), confirmTitle: String(localized: "Send"), confirmDisabled: chosen.isEmpty, runner: runner, confirm: submit) {
+            Section {
+                if stations.isEmpty {
+                    Text("There are no stations yet. Add one under Setup, then Stations.").foregroundStyle(.secondary)
+                }
+                StationToggles(stations: stations, selection: $chosen)
+            } header: {
+                Text("Where is \(name) made?")
+            } footer: {
+                Text("New orders go there from now on, and every order waiting for it is sent to the kitchen now.")
+            }
+        }
+    }
+
+    private func submit() async -> Bool {
+        var words = ""
+        let ok = await runner.run("route-item") {
+            let receipt = try await model.command("exceptions.routeItem", [
+                "exceptionId": .string(item.id), "stationIds": .array(stations.map(\.id).filter(chosen.contains).map { .string($0) }),
+            ])
+            words = OwnerWords.ordersSent(receipt.result["itemName"]?.stringValue ?? name, receipt.result["ordersSent"]?.intValue ?? 0)
+        }
+        if ok { done(words) }
+        return ok
     }
 }
 
@@ -710,13 +888,8 @@ struct DailyReviewScreen: View {
     }
 
     private func shift(_ day: String, by days: Int) {
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: "UTC")
-        formatter.dateFormat = "yyyy-MM-dd"
-        guard let date = formatter.date(from: day), let moved = formatter.calendar.date(byAdding: .day, value: days, to: date) else { return }
-        serviceDay = formatter.string(from: moved)
+        guard let moved = ServiceDay.moved(day, by: days) else { return }
+        serviceDay = moved
     }
 
     private func load() async {
@@ -732,6 +905,17 @@ struct ExportScreen: View {
     @StateObject private var runner = ActionRunner()
     let workspace: Workspace
     @State private var file: SharedFile?
+    /// Nil is today, which the server decides, so a phone left on this screen overnight still asks for the day it is.
+    @State private var day: String?
+
+    private var today: String { ServiceDay.current(timeZone: workspace.timeZone, cutoff: workspace.location.serviceDayCutoff) }
+
+    private var picked: Binding<Date> {
+        Binding(get: { ServiceDay.date(day ?? today) ?? Date() }, set: { date in
+            let chosen = ServiceDay.text(date)
+            day = chosen == today ? nil : chosen
+        })
+    }
 
     private let kinds: [(String, String, String)] = [
         ("orders", String(localized: "Orders"), "list.bullet.rectangle"),
@@ -742,11 +926,20 @@ struct ExportScreen: View {
     var body: some View {
         List {
             Section {
+                DatePicker("Day", selection: picked, in: ...(ServiceDay.date(today) ?? Date()), displayedComponents: .date)
+                    .environment(\.timeZone, ServiceDay.utc)
+                    .frame(minHeight: 44)
+                    .disabled(runner.busy)
+                    .accessibilityIdentifier("export-day")
+            } footer: {
+                Text(day == nil ? "Today so far. A service day starts at \(Format.clockTime(workspace.location.serviceDayCutoff))." : "The whole of that day. A service day starts at \(Format.clockTime(workspace.location.serviceDayCutoff)).")
+            }
+            Section {
                 ForEach(kinds, id: \.0) { kind in
                     Button {
                         Task {
                             await runner.run(kind.0) {
-                                let url = try await model.download("/exports/\(kind.0)")
+                                let url = try await model.download("/exports/\(kind.0)", query: ["serviceDay": day])
                                 file = SharedFile(url: url)
                             }
                         }
@@ -762,7 +955,7 @@ struct ExportScreen: View {
                     .accessibilityIdentifier("export-\(kind.0)")
                 }
             } footer: {
-                Text("Creates a CSV file for this location and opens the share sheet. Who exported what, and when, is kept in the audit log.")
+                Text("Creates a CSV file of that day for this location and opens the share sheet. Who exported what, and when, is kept in the audit log.")
             }
         }
         .navigationTitle("Export")

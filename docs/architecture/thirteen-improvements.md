@@ -10,6 +10,8 @@ are in `contracts/commands.json` and `contracts/openapi.json`, recorded answers 
 José's rule: tickets stay visible after 15 quiet minutes, and the PIN is asked for only when
 someone taps to act.
 
+- Quiet means 15 minutes with no tap and no new order: a screen that keeps receiving tickets stays
+  unlocked, as it did before.
 - `pinRequired` in `GET /session` and `GET …/board` says the screen was left alone. The stream says
   `session.idle` once and stays open; tickets keep arriving.
 - Any command, and any read other than board, session and events, answers 423 `PIN_REQUIRED`. The

@@ -229,6 +229,30 @@ export const SPANISH = {
   'At least %lld characters for the password. The PIN unlocks shared kitchen devices as you: kitchen and pass staff must choose one.':
     'Al menos %lld caracteres para la contraseña. El PIN desbloquea a tu nombre los dispositivos compartidos de la cocina: el personal de cocina y de pase debe elegir uno.',
   'Accept invitation': 'Aceptar invitación',
+  'I worked here before and forgot my password': 'Ya trabajé aquí y olvidé mi contraseña',
+  'The password you choose above replaces the old one. This works only if you no longer have access at any restaurant.':
+    'La contraseña que elijas arriba reemplaza la anterior. Solo funciona si ya no tienes acceso en ningún restaurante.',
+  'If this email already has a Relay account, enter the password you already use.': 'Si este correo ya tiene una cuenta de Relay, escribe la contraseña que ya usas.',
+  'Forgot your password? I have a code': '¿Olvidaste tu contraseña? Tengo un código',
+  'Password code': 'Código de contraseña',
+  'The owner of the restaurant makes the code under Setup, then Team, and gives it to you in person. It works once, for one hour.':
+    'El dueño del restaurante crea el código en Setup (configuración) y luego Team (equipo), y te lo da en persona. Sirve una sola vez, durante una hora.',
+  'New password': 'Contraseña nueva',
+  'At least %lld characters. You are signed out everywhere else you signed in with your password.':
+    'Al menos %lld caracteres. Se cierra tu sesión en los demás lugares donde entraste con tu contraseña.',
+  'Save and sign in': 'Guardar e iniciar sesión',
+  'Too many attempts. Try again in %@.': 'Demasiados intentos. Vuelve a intentarlo en %@.',
+  'That code isn’t right. Check it and try again.': 'Ese código no es correcto. Revísalo e inténtalo de nuevo.',
+  'This code was already used. If you have just chosen a new password, sign in with it. If not, ask the owner for a new code.':
+    'Este código ya se usó. Si acabas de elegir una contraseña nueva, inicia sesión con ella. Si no, pide al dueño un código nuevo.',
+  'This account is also used at another restaurant, so this code can’t change its password.':
+    'Esta cuenta también se usa en otro restaurante, así que este código no puede cambiar su contraseña.',
+  'This invitation was already used. If it was you, you already have access. If not, ask for a new one.':
+    'Esta invitación ya se usó. Si fuiste tú, ya tienes acceso. Si no, pide una nueva.',
+  'This email already has a Relay account with a different password. Enter the one you already use.':
+    'Este correo ya tiene una cuenta de Relay con otra contraseña. Escribe la que ya usas.',
+  'You have a different role at another location of this restaurant. Ask for an invitation with the same role.':
+    'Tienes otro puesto en otra ubicación de este restaurante. Pide una invitación con el mismo puesto.',
   'Invitation': 'Invitación',
   'Pairing code': 'Código de vinculación',
   'A manager creates a pairing code under Devices. It works once and expires after a few minutes.': 'Un gerente crea el código de vinculación en Dispositivos. Sirve una sola vez y caduca a los pocos minutos.',
@@ -338,4 +362,4 @@ export const SPANISH = {
 
 /// Swift sources whose every string must have a translation above. The rest of the app (owner and
 /// manager screens) stays in English for now and is not checked.
-export const REQUIRED_SOURCES = ['KitchenViews.swift', 'NewTicketSound.swift', 'PinPad.swift', 'Pin.swift', 'KitchenWork.swift', 'Components.swift', 'AccessViews.swift', 'APIClient.swift', 'LiveStore.swift', 'AppModel.swift', 'RelayApp.swift'];
+export const REQUIRED_SOURCES = ['KitchenViews.swift', 'NewTicketSound.swift', 'PinPad.swift', 'Pin.swift', 'KitchenWork.swift', 'Components.swift', 'AccessViews.swift', 'AccessWords.swift', 'APIClient.swift', 'LiveStore.swift', 'AppModel.swift', 'RelayApp.swift'];

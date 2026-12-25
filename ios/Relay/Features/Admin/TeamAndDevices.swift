@@ -5,6 +5,7 @@ enum PermissionText {
         switch permission {
         case "business.manage": return String(localized: "Manage the business")
         case "team.manage": return String(localized: "Invite people and change access")
+        case "team.kitchen": return String(localized: "Look after kitchen and pass staff: PINs and removing access")
         case "devices.manage": return String(localized: "Pair and remove devices")
         case "pos.manage": return String(localized: "Connect and manage the POS")
         case "config.manage": return String(localized: "Change stations, routing and settings")
@@ -28,7 +29,8 @@ enum PermissionText {
     }
 }
 
-/// People with access to this location, and invitations that have not been accepted yet.
+/// People with access to this location, and invitations that have not been accepted yet. A manager
+/// who only looks after the kitchen and pass staff sees those people, and nothing to invite with.
 struct TeamScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
@@ -43,47 +45,28 @@ struct TeamScreen: View {
     var body: some View {
         LoadedContent(loader: loader, retry: load) { team in
             List {
-                Section("People") {
+                let managesAll = team.canManageAll ?? true
+                Section {
+                    if team.members.isEmpty {
+                        Text("No kitchen or pass staff yet.").foregroundStyle(.secondary)
+                    }
                     ForEach(team.members) { member in
                         Button {
                             editing = member
                         } label: {
                             memberRow(member, team)
                         }
-                        .disabled(member.role == "owner" || member.isYou)
+                        .disabled(member.role == "owner" || member.isYou || (member.canSetPin == false && member.canRemove == false))
                         .accessibilityIdentifier("member-\(member.displayName)")
                     }
-                }
-                Section {
-                    if team.invitations.isEmpty {
-                        Text("No open invitations.").foregroundStyle(.secondary)
-                    }
-                    ForEach(team.invitations) { invitation in
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(invitation.displayName).font(.headline)
-                            Text("\(Format.role(invitation.role)) · \(invitation.email)").font(.subheadline).foregroundStyle(.secondary)
-                            Text("Code expires \(Format.dateTime(invitation.expiresAt, timeZone: workspace.timeZone)) · invited by \(invitation.createdBy)")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            if let reason = invitation.reason { Text("Reason: \(reason)").font(.caption).foregroundStyle(.secondary) }
-                        }
-                        .accessibilityElement(children: .combine)
-                        // A swipe never cancels on its own: the code would stop working with no way back.
-                        .swipeActions(allowsFullSwipe: false) {
-                            Button("Cancel invitation") { canceling = invitation }.tint(Color.statusCritical)
-                        }
-                        .contextMenu {
-                            Button(role: .destructive) { canceling = invitation } label: { Label("Cancel invitation", systemImage: "xmark.circle") }
-                        }
-                        .accessibilityAction(named: Text("Cancel invitation")) { canceling = invitation }
-                    }
                 } header: {
-                    Text("Invitations")
+                    Text(managesAll ? "People" : "Kitchen and pass staff")
                 } footer: {
-                    Text(team.invitations.isEmpty
-                        ? String(localized: "Relay doesn’t send the invitation. Give the code to the person yourself; it works once.")
-                        : String(localized: "Relay doesn’t send the invitation. Give the code to the person yourself; it works once. To cancel one, swipe it or touch and hold."))
+                    if !managesAll {
+                        Text("Choose someone to set a new PIN or remove their access. The owner invites people and manages everyone else.")
+                    }
                 }
+                if managesAll { invitations(team) }
             }
             .refreshable { await load() }
             .sheet(isPresented: $inviting) {
@@ -116,10 +99,12 @@ struct TeamScreen: View {
         .navigationTitle("Team")
         .managerToolbar()
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button { inviting = true } label: { Label("Invite", systemImage: "person.badge.plus") }
-                    .disabled(loader.value == nil)
-                    .accessibilityIdentifier("invite-person")
+            if workspace.can("team.manage") {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { inviting = true } label: { Label("Invite", systemImage: "person.badge.plus") }
+                        .disabled(loader.value == nil)
+                        .accessibilityIdentifier("invite-person")
+                }
             }
         }
         .sheet(item: $code) { code in
@@ -129,6 +114,39 @@ struct TeamScreen: View {
         }
         .task(id: live.changeCount) { await load() }
         .actionFeedback(runner)
+    }
+
+    private func invitations(_ team: Team) -> some View {
+        Section {
+            if team.invitations.isEmpty {
+                Text("No open invitations.").foregroundStyle(.secondary)
+            }
+            ForEach(team.invitations) { invitation in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(invitation.displayName).font(.headline)
+                    Text("\(Format.role(invitation.role)) · \(invitation.email)").font(.subheadline).foregroundStyle(.secondary)
+                    Text("Code expires \(Format.dateTime(invitation.expiresAt, timeZone: workspace.timeZone)) · invited by \(invitation.createdBy)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    if let reason = invitation.reason { Text("Reason: \(reason)").font(.caption).foregroundStyle(.secondary) }
+                }
+                .accessibilityElement(children: .combine)
+                // A swipe never cancels on its own: the code would stop working with no way back.
+                .swipeActions(allowsFullSwipe: false) {
+                    Button("Cancel invitation") { canceling = invitation }.tint(Color.statusCritical)
+                }
+                .contextMenu {
+                    Button(role: .destructive) { canceling = invitation } label: { Label("Cancel invitation", systemImage: "xmark.circle") }
+                }
+                .accessibilityAction(named: Text("Cancel invitation")) { canceling = invitation }
+            }
+        } header: {
+            Text("Invitations")
+        } footer: {
+            Text(team.invitations.isEmpty
+                ? String(localized: "Relay doesn’t send the invitation. Give the code to the person yourself; it works once.")
+                : String(localized: "Relay doesn’t send the invitation. Give the code to the person yourself; it works once. To cancel one, swipe it or touch and hold."))
+        }
     }
 
     private func memberRow(_ member: Team.Member, _ team: Team) -> some View {
@@ -141,7 +159,7 @@ struct TeamScreen: View {
             } more: {
                 StatusBadge(text: Format.role(member.role), tone: .neutral, symbol: "person.fill")
             }
-            Text(member.email).font(.subheadline).foregroundStyle(.secondary)
+            if let email = member.email { Text(email).font(.subheadline).foregroundStyle(.secondary) }
             if let stationIds = member.stationIds, !stationIds.isEmpty {
                 Text("Stations: \(stationIds.compactMap { id in team.stations.first { $0.id == id }?.label }.joined(separator: ", "))")
                     .font(.caption)
@@ -300,74 +318,162 @@ struct MemberSheet: View {
     @State private var permissions: Set<String> = []
     @State private var stations: Set<String> = []
     @State private var pin = ""
+    @State private var code: IdentifiedText?
     @State private var confirmRemove = false
     @State private var removed = false
+    @State private var stillElsewhere = false
     @Environment(\.dismiss) private var dismiss
 
     private var option: Team.RoleOption? { team.roles.first { $0.role == member.role } }
+    /// False for a manager who only looks after the kitchen and pass staff: a PIN and removing, no more.
+    private var managesAll: Bool { team.canManageAll ?? true }
+    private var pinValid: Bool { pin.count >= 4 && pin.count <= 8 && pin.allSatisfy(\.isNumber) }
 
     var body: some View {
-        FormSheet(title: member.displayName, confirmTitle: String(localized: "Save"), confirmDisabled: permissions.isEmpty, runner: runner, confirm: save) {
-            Section {
-                ValueRow(label: String(localized: "Role"), value: Format.role(member.role))
-                ValueRow(label: String(localized: "Email"), value: member.email)
+        form
+            .onAppear {
+                permissions = Set(member.permissions ?? [])
+                stations = Set(member.stationIds ?? [])
             }
-            if let option {
-                Section("Can do") {
-                    PermissionToggles(allowed: Array(Set(option.allowed).union(member.permissions ?? [])).sorted(), selection: $permissions)
-                }
+            .sheet(item: $code) { code in
+                OneTimeCodeView(title: String(localized: "Password code"),
+                                explanation: String(localized: "Give this code to \(member.displayName) in person. On the sign-in screen they choose “Forgot your password? I have a code”, enter it and choose a new password. It works once, for one hour."),
+                                code: code.text)
             }
-            if member.role == "kitchen", !team.stations.isEmpty {
+            .sheet(isPresented: $confirmRemove, onDismiss: {
+                // Close this sheet only after the reason sheet has gone, so the two never fight.
+                guard removed else { return }
+                done(OwnerWords.removed(member.displayName, stillElsewhere: stillElsewhere))
+                dismiss()
+            }) {
+                ReasonSheet(title: String(localized: "Remove \(member.displayName)’s access?"),
+                            message: String(localized: "They lose access to this location immediately, on every device. Someone who also works at another location keeps that one. The reason is kept in the audit log."),
+                            confirmTitle: String(localized: "Remove access"),
+                            suggestions: [String(localized: "No longer works here"), String(localized: "Changed role"), String(localized: "Added by mistake")],
+                            submit: { reason in
+                                let receipt = try await model.command("access.revokeMember", ["membershipId": .string(member.membershipId), "reason": .string(reason)])
+                                stillElsewhere = receipt.result["stillAtAnotherLocation"]?.boolValue ?? false
+                            }, done: { removed = true })
+            }
+    }
+
+    @ViewBuilder private var form: some View {
+        if managesAll {
+            FormSheet(title: member.displayName, confirmTitle: String(localized: "Save"), confirmDisabled: permissions.isEmpty, runner: runner, confirm: save) {
                 Section {
-                    StationToggles(stations: team.stations, selection: $stations)
-                } header: {
-                    Text("Stations")
-                } footer: {
-                    Text("Leave all off to allow every station.")
+                    ValueRow(label: String(localized: "Role"), value: Format.role(member.role))
+                    if let email = member.email { ValueRow(label: String(localized: "Email"), value: email) }
                 }
-            }
-            Section {
-                SecureField("New PIN (4 to 8 digits)", text: $pin).keyboardType(.numberPad)
-                Button("Set PIN") {
-                    Task {
-                        let ok = await runner.run("pin", success: String(localized: "PIN set")) {
-                            try await model.command("access.setPin", ["membershipId": .string(member.membershipId), "pin": .string(pin)])
-                        }
-                        if ok { pin = ""; done(nil) }
+                if let option {
+                    Section("Can do") {
+                        PermissionToggles(allowed: Array(Set(option.allowed).union(member.permissions ?? [])).sorted(), selection: $permissions)
                     }
                 }
-                .frame(minHeight: 44)
-                .disabled(pin.count < 4 || pin.count > 8 || !pin.allSatisfy(\.isNumber) || runner.busy)
-            } header: {
-                Text("PIN")
-            } footer: {
-                Text("Setting a new PIN signs this person out of any device they’re using.")
-            }
-            Section {
-                Button("Remove access", role: .destructive) { confirmRemove = true }
+                if member.role == "kitchen", !team.stations.isEmpty {
+                    Section {
+                        StationToggles(stations: team.stations, selection: $stations)
+                    } header: {
+                        Text("Stations")
+                    } footer: {
+                        Text("Leave all off to allow every station.")
+                    }
+                }
+                Section {
+                    pinField
+                    Button("Set PIN") {
+                        Task { if await setPin() { pin = ""; done(nil) } }
+                    }
                     .frame(minHeight: 44)
-                    .accessibilityIdentifier("remove-access")
-            } footer: {
-                Text("Takes effect immediately on every device.")
+                    .disabled(!pinValid || runner.busy)
+                } header: {
+                    Text("PIN")
+                } footer: {
+                    pinFooter
+                }
+                if member.canResetPassword == true { passwordSection }
+                if member.canRemove ?? true { removeSection }
+            }
+        } else {
+            FormSheet(title: member.displayName, confirmTitle: String(localized: "Set PIN"), confirmDisabled: !pinValid, runner: runner, confirm: {
+                let ok = await setPin()
+                if ok { done(String(localized: "New PIN set for \(member.displayName)")) }
+                return ok
+            }) {
+                Section {
+                    ValueRow(label: String(localized: "Role"), value: Format.role(member.role))
+                }
+                if member.canSetPin ?? true {
+                    Section {
+                        pinField
+                    } header: {
+                        Text("New PIN")
+                    } footer: {
+                        pinFooter
+                    }
+                }
+                if member.canRemove ?? true { removeSection }
             }
         }
-        .onAppear {
-            permissions = Set(member.permissions ?? [])
-            stations = Set(member.stationIds ?? [])
+    }
+
+    private var pinField: some View {
+        SecureField("New PIN (4 to 8 digits)", text: $pin)
+            .keyboardType(.numberPad)
+            .accessibilityIdentifier("member-pin")
+    }
+
+    private var pinFooter: some View {
+        Text("Setting a new PIN signs this person out of any device they’re using.")
+    }
+
+    /// For someone who signs in with a password and forgot it. Making a code changes nothing until it is used.
+    private var passwordSection: some View {
+        Section {
+            Button {
+                Task {
+                    var shown: String?
+                    let ok = await runner.run("password-code") {
+                        shown = try await model.command("access.createPasswordReset", ["membershipId": .string(member.membershipId)]).shownOnceCode
+                    }
+                    guard ok else { return }
+                    if let shown {
+                        code = IdentifiedText(text: shown)
+                    } else {
+                        // The answer with the code was lost, and it is given once. Another code replaces it.
+                        runner.failure = ActionRunner.Failure(title: String(localized: "The code couldn’t be shown"), message: String(localized: "Tap Password code again to make a new one."), reasons: [])
+                    }
+                }
+            } label: {
+                HStack {
+                    Label("Password code", systemImage: "key")
+                    Spacer()
+                    if runner.isPending("password-code") { ProgressView() }
+                }
+                .frame(minHeight: 44)
+            }
+            .disabled(runner.busy)
+            .accessibilityIdentifier("password-code")
+        } header: {
+            Text("Forgot their password?")
+        } footer: {
+            Text("Makes a code you give them in person. It works once, for one hour, and replaces any earlier code.")
         }
-        .sheet(isPresented: $confirmRemove, onDismiss: {
-            // Close this sheet only after the reason sheet has gone, so the two never fight.
-            guard removed else { return }
-            done(String(localized: "Access removed for \(member.displayName)"))
-            dismiss()
-        }) {
-            ReasonSheet(title: String(localized: "Remove \(member.displayName)’s access?"),
-                        message: String(localized: "They are signed out everywhere, immediately. The reason is kept in the audit log."),
-                        confirmTitle: String(localized: "Remove access"),
-                        suggestions: [String(localized: "No longer works here"), String(localized: "Changed role"), String(localized: "Added by mistake")],
-                        submit: { reason in
-                            try await model.command("access.revokeMember", ["membershipId": .string(member.membershipId), "reason": .string(reason)])
-                        }, done: { removed = true })
+    }
+
+    private var removeSection: some View {
+        Section {
+            Button("Remove access", role: .destructive) { confirmRemove = true }
+                .frame(minHeight: 44)
+                .disabled(runner.busy)
+                .accessibilityIdentifier("remove-access")
+        } footer: {
+            Text("Takes effect immediately on every device.")
+        }
+    }
+
+    private func setPin() async -> Bool {
+        await runner.run("pin", success: managesAll ? String(localized: "PIN set") : nil) {
+            try await model.command("access.setPin", ["membershipId": .string(member.membershipId), "pin": .string(pin)])
         }
     }
 
