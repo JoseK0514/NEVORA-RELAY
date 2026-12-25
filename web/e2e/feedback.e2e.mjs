@@ -561,6 +561,9 @@ async function kitchen(browser, server) {
   await server.work('7101', 'start');
   await server.work('7101', 'ready');
   await pass.waitForFunction(() => document.querySelector('[data-testid="handoff-7101"]')?.disabled === false);
+  // A ticket that is ready goes first, once the hands are still. That movement is over before this one is looked at.
+  await eventually(() => pass.evaluate(() => document.querySelector('.grid .ticket')?.dataset.testid), 'ticket-7101', 'first at the pass, now that it is ready');
+  await sleep(500);
   const glides = await pass.evaluate(() => {
     window.__glides = 0;
     const animate = Element.prototype.animate;
@@ -572,6 +575,11 @@ async function kitchen(browser, server) {
   });
   await saysOnce(pass, 'an order handed off', 'Order 7101 handed off', () => id(pass, 'handoff-7101').click(), { picture: 'pass-handed-off-dark' });
   await measure(pass, 'pass with a message, dark', { inView: true });
+  same(await pass.evaluate(() => window.__glides), 0, 'tickets that move while the Hand off can still be undone');
+  await saysOnce(pass, 'a hand off undone', 'Hand off undone on ticket 7101', () => id(pass, 'undo-handoff-7101').click());
+  await saysOnce(pass, 'the order handed off after all', 'Order 7101 handed off', () => id(pass, 'handoff-7101').click());
+  await id(pass, 'undo-handoff-7101').waitFor({ state: 'detached', timeout: 40_000 });
+  await pass.waitForFunction(() => window.__glides > 0, undefined, { timeout: 5000 });
   check(glides > 1 && (await pass.evaluate(() => window.__glides)) > 0, 'the tickets after it glide into its place');
 
   say('== The same on a phone, in Spanish');
@@ -593,6 +601,8 @@ async function kitchen(browser, server) {
   await signIn(own, '/kitchen');
   await id(own, 'handoff-7104').waitFor();
   await saysOnce(own, 'an order handed off by the owner', 'Order 7104 handed off', () => id(own, 'handoff-7104').click(), { picture: 'owner-kitchen-handed-off' });
+  // The ticket stays where it is while the Hand off can be undone, and then joins the others.
+  await id(own, 'undo-handoff-7104').waitFor({ state: 'detached', timeout: 40_000 });
   await id(own, 'handed-off-toggle').click();
   await id(own, 'replacement-7104').click();
   await id(own, 'replacement-qty-Burger').getByRole('button', { name: /^More/ }).click();

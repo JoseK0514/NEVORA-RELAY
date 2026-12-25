@@ -8,11 +8,12 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { dropDatabase } from '../../scripts/lib/pg.mjs';
+import { dropDatabase, ROOT, urls } from '../../scripts/lib/pg.mjs';
 import { API_PORT, down, farDayCutoff, up } from '../../scripts/lib/stack.mjs';
 import { misfits } from './fit.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
+const { Client } = createRequire(join(ROOT, 'backend', 'package.json'))('pg');
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB_PORT = Number(process.env.RELAY_WEB_PORT ?? 4320);
 export const API = `http://127.0.0.1:${API_PORT}/api/v1`;
@@ -196,6 +197,46 @@ async function waitForWeb(child) {
   throw new Error('The web server did not start.');
 }
 
+/** The database of the run that is going on. */
+let running;
+
+/**
+ * A kitchen screen that nobody has touched for a while, without the wait: its session's last action
+ * is moved back past the server's limit. The server finds out by itself, at its next heartbeat.
+ */
+export async function leaveAlone(person) {
+  const db = new Client({ connectionString: urls(running).owner });
+  await db.connect();
+  try {
+    const { rowCount } = await db.query(
+      `UPDATE sessions SET last_active_at = now() - interval '16 minutes'
+        WHERE kind = 'pin' AND revoked_at IS NULL AND user_id = (SELECT id FROM users WHERE display_name = $1)`,
+      [person],
+    );
+    if (rowCount === 0) throw new Error(`${person} has no open kitchen screen`);
+  } finally {
+    await db.end();
+  }
+}
+
+/** Writes down each sound the page starts and each time it asks to keep the screen on or lets go. */
+export const listen = (context) =>
+  context.addInitScript(() => {
+    window.heard = { tones: 0, awake: 0 };
+    const tone = AudioContext.prototype.createOscillator;
+    AudioContext.prototype.createOscillator = function (...args) {
+      window.heard.tones += 1;
+      return tone.apply(this, args);
+    };
+    const request = async () => {
+      window.heard.awake += 1;
+      const lock = { released: false, release: async () => void (lock.released || ((lock.released = true), (window.heard.awake -= 1))) };
+      window.heard.lock = lock;
+      return lock;
+    };
+    Object.defineProperty(navigator, 'wakeLock', { value: { request }, configurable: true });
+  });
+
 /**
  * One run from an empty database to its verdict. `work` gets the browser and the folder for
  * pictures. A development stack on the same ports is stopped first and is not started again.
@@ -203,6 +244,7 @@ async function waitForWeb(child) {
 export async function run({ name: given, database: base, seed = true, folders = [] }, work) {
   const name = RELEASE ? `${given}-release` : given;
   const database = RELEASE ? `${base}_release` : base;
+  running = database;
   const out = join(HERE, 'out', name);
   rmSync(out, { recursive: true, force: true });
   for (const folder of ['', ...folders]) mkdirSync(join(out, folder), { recursive: true });

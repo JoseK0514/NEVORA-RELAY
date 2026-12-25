@@ -8,7 +8,7 @@
 // A running development stack is stopped first and is not restarted afterwards.
 import { join } from 'node:path';
 import { startService, stopService } from '../../scripts/lib/stack.mjs';
-import { API, check, http, id, measure as measureScreen, run, say, sleep, WEB, watch } from './lib.mjs';
+import { API, check, eventually, http, id, leaveAlone, listen, measure as measureScreen, run, say, sleep, WEB, watch } from './lib.mjs';
 
 let OUT;
 /** A board can be of any length: what is on the screen is what is measured. */
@@ -35,6 +35,13 @@ async function ownerApi() {
       const { ingredients } = await http('GET', `${at}/inventory`, { token });
       const row = ingredients.find((i) => i.name === name);
       return { onHand: Number(row.onHand), reserved: Number(row.reserved), available: Number(row.available) };
+    },
+    /** What a manager does from the pass on another device. */
+    async remakeFirst(ticket) {
+      const { orders } = await http('GET', `${at}/board`, { token });
+      const order = orders.find((o) => o.displayReference === ticket);
+      const portion = order.portions.find((p) => p.portionNo === 1);
+      await command('kitchen.remake', { attemptId: portion.attemptId, reason: 'Dropped', disposition: 'waste', expectedOrderVersion: order.version, expectedRunVersion: order.run.version, expectedAttemptVersion: portion.version });
     },
     // The Simulated POS: an external system as far as the screens are concerned.
     async posSendTicket(ticket, table, items) {
@@ -76,6 +83,9 @@ async function pair(page, code) {
   await id(page, 'pair-submit').click();
 }
 
+/** Where a ticket stands, and how large it is. */
+const placeOf = async (page, ticket) => JSON.stringify(await id(page, `ticket-${ticket}`).boundingBox());
+
 async function unlock(page, [name, pin]) {
   await id(page, `staff-${name}`).click();
   // The PIN goes in on the screen's own keys, as on a wall tablet.
@@ -89,7 +99,11 @@ await run({ name: 'kitchen', database: 'relay_test_webkitchen' }, async (browser
   const stations = await api.stations();
   const ticket = `7${String(Date.now() % 1000).padStart(3, '0')}`;
   const tablet = { viewport: { width: 1180, height: 820 }, deviceScaleFactor: 2, hasTouch: true };
-  const line = await (await browser.newContext({ ...tablet, locale: 'en-US' })).newPage();
+  const lineContext = await browser.newContext({ ...tablet, locale: 'en-US' });
+  await listen(lineContext);
+  const line = await lineContext.newPage();
+  const tones = () => line.evaluate(() => window.heard.tones);
+  const awake = () => line.evaluate(() => window.heard.awake);
   const pass = await (await browser.newContext({ ...tablet, locale: 'en-US' })).newPage();
   watch(line, 'line');
   watch(pass, 'pass');
@@ -98,6 +112,7 @@ await run({ name: 'kitchen', database: 'relay_test_webkitchen' }, async (browser
   await pair(line, await api.pairingCode(`Web line ${ticket}`, 'station', [stations.Grill, stations.Assembly]));
   await pair(pass, await api.pairingCode(`Web pass ${ticket}`, 'expediter'));
   await id(line, `staff-${FIXTURES.grill[0]}`).waitFor();
+  check((await awake()) === 0, 'with no board open the screen may go to sleep');
   check((await id(line, 'device-label').innerText()).includes('Grill'), 'the line screen says which stations it is paired to');
   check((await id(line, 'environment').innerText()).includes('synthetic'), 'the screen says the data is synthetic');
   await shot(line, '01-who-is-working');
@@ -117,6 +132,8 @@ await run({ name: 'kitchen', database: 'relay_test_webkitchen' }, async (browser
   await unlock(line, FIXTURES.grill);
   await id(line, 'board-empty').waitFor();
   check((await id(line, 'board-title').innerText()).includes('Gary Grill'), 'the board names who is working');
+  await eventually(awake, 1, 'an open board keeps the screen on');
+  check((await tones()) === 0, 'a board that opens makes no sound');
   await unlock(pass, FIXTURES.expediter);
   await id(pass, 'board-title').waitFor();
   check((await id(pass, 'board-title').innerText()).startsWith('Pass'), 'the pass screen opens as the pass');
@@ -132,21 +149,26 @@ await run({ name: 'kitchen', database: 'relay_test_webkitchen' }, async (browser
   check((await startBoth.getAttribute('aria-label')) === 'Start 2 Burger', 'two identical burgers are one row with one Start');
   check((await id(line, 'totals-strip').innerText()).includes('Burger'), 'the totals strip adds up what is left to make');
   check((await id(line, 'announcement').innerText()).includes(ticket), 'a new ticket is announced for screen readers');
+  await eventually(tones, 2, 'two burgers on one ticket make one sound, of two tones');
+  check((await id(line, `ticket-${ticket}`).innerText()).includes('New'), 'the ticket is marked as new');
   await id(pass, `readiness-${ticket}`).waitFor();
-  check((await id(pass, `readiness-${ticket}`).innerText()).includes('Missing'), 'the pass sees the ticket as Missing');
-  const owed = await id(pass, `reasons-${ticket}`).innerText();
-  check(owed.includes('2 Burger at Grill') && owed.includes('2 Burger at Assembly'), 'the pass sees which station owes what');
+  check((await id(pass, `readiness-${ticket}`).innerText()).trim() === 'Being made', 'the pass sees that the ticket is being made');
+  check((await id(pass, `readiness-${ticket}`).getAttribute('class')).includes('tone-neutral'), 'in a calm colour, as the order is not late');
+  const owed = () => id(pass, `owed-${ticket}-1`).innerText();
+  check((await owed()).trim() === 'Assembly · Grill', 'on the item, the pass sees which stations still owe it');
+  check((await id(pass, `ticket-${ticket}`).innerText()).split('Grill').length === 2, 'and each station is named once');
   check(await id(pass, `handoff-${ticket}`).isDisabled(), 'Hand off cannot be pressed yet');
   await expectStock(api, 'Released, nothing started', before, { beef: 0, buns: 0, beefReserved: 0.3, bunsReserved: 2 });
   await shot(line, '02-line-released');
-  await shot(pass, '03-pass-missing');
+  await shot(pass, '03-pass-being-made');
   await measure(line, 'line, released');
-  await measure(pass, 'pass, missing');
+  await measure(pass, 'pass, being made');
 
   say('== Grill taps Start by mistake and takes it back');
   await startBoth.click();
   const undoBoth = id(line, `undo-group-${ticket}-1`);
   await undoBoth.waitFor();
+  check(!(await id(line, `ticket-${ticket}`).innerText()).includes('New'), 'once somebody starts, the ticket is no longer marked as new');
   check((await undoBoth.getAttribute('aria-label')) === 'Undo Start for 2 Burger', 'for a short time after Start the row offers Undo, beside Ready');
   await expectStock(api, 'Started by mistake', before, { beef: 0.3, buns: 2 });
   await shot(line, '02b-line-undo-offered');
@@ -155,7 +177,7 @@ await run({ name: 'kitchen', database: 'relay_test_webkitchen' }, async (browser
   await startBoth.waitFor();
   check((await id(line, 'toast').innerText()).includes(`Start undone on ticket ${ticket}`), 'the undo is confirmed in words');
   await expectStock(api, 'Start undone: everything back, and held for the ticket again', before, { beef: 0, buns: 0, beefReserved: 0.3, bunsReserved: 2 });
-  check((await id(pass, `reasons-${ticket}`).innerText()).includes('2 Burger at Grill'), 'the pass sees Grill owing both again');
+  check((await owed()).includes('Grill'), 'the pass sees Grill owing both again');
 
   say('== Grill starts both with one tap');
   await startBoth.click();
@@ -190,8 +212,9 @@ await run({ name: 'kitchen', database: 'relay_test_webkitchen' }, async (browser
   await id(line, `ready-${ticket}-2`).click();
   await id(line, `done-${ticket}-1`).waitFor();
   await id(line, `done-${ticket}-2`).waitFor();
-  await pass.waitForFunction((t) => document.querySelector(`[data-testid="reasons-${t}"]`)?.textContent?.includes('Grill') === false, ticket);
-  check((await id(pass, `reasons-${ticket}`).innerText()).includes('2 Burger at Assembly'), 'the pass now waits for Assembly only');
+  // The remake has a row of its own, so each burger says what it waits for.
+  await eventually(async () => (await owed()).trim(), 'Assembly', 'the pass now waits for Assembly only');
+  await eventually(async () => (await id(pass, `owed-${ticket}-2`).innerText()).trim(), 'Assembly', 'for the other burger too');
 
   say('== The cook locks the screen; Assembly unlocks it with their own PIN');
   await id(line, 'lock-device').click();
@@ -209,17 +232,80 @@ await run({ name: 'kitchen', database: 'relay_test_webkitchen' }, async (browser
   await pass.waitForFunction((t) => document.querySelector(`[data-testid="readiness-${t}"]`)?.textContent?.includes('Ready to hand off'), ticket);
   await shot(pass, '06-pass-ready');
   await measure(pass, 'pass, ready');
+  // One ticket of the synthetic history is gone already.
+  const goneBefore = await id(pass, 'handed-off-toggle').innerText();
+  const placeBefore = await placeOf(pass, ticket);
   await id(pass, `handoff-${ticket}`).click();
   await id(pass, 'toast').waitFor();
   check((await id(pass, 'toast').innerText()).includes(ticket), 'the handoff is confirmed in words');
-  await id(pass, 'handed-off-toggle').waitFor();
   await line.waitForFunction((t) => !document.querySelector(`[data-testid="ticket-${t}"]`), ticket);
   check(true, 'the handed-off ticket leaves the line screen on its own');
+
+  say('== It was the wrong plate: the pass takes the Hand off back');
+  const undoHandoff = id(pass, `undo-handoff-${ticket}`);
+  await undoHandoff.waitFor();
+  check((await id(pass, `readiness-${ticket}`).innerText()).includes('Handed off'), 'for a short time the ticket stays where it was, as handed off, with Undo');
+  check((await id(pass, 'handed-off-toggle').innerText()) === goneBefore, 'and is not among the ones that are gone yet');
+  check((await placeOf(pass, ticket)) === placeBefore, 'nothing on the pass has moved');
+  await shot(pass, '06b-pass-undo-offered');
+  await measure(pass, 'pass, undo offered');
+  const heardBefore = await tones();
+  await undoHandoff.click();
+  await id(pass, `handoff-${ticket}`).waitFor();
+  check((await id(pass, 'toast').innerText()).includes(`Hand off undone on ticket ${ticket}`), 'the undo is confirmed in words');
+  check((await id(pass, `readiness-${ticket}`).innerText()).includes('Ready to hand off'), 'the ticket can be handed off again');
+  await id(line, `ticket-${ticket}`).waitFor();
+  check((await tones()) === heardBefore && !(await id(line, `ticket-${ticket}`).innerText()).includes('New'), 'a ticket that comes back to the line screen is not new, and makes no sound');
+  await expectStock(api, 'Hand off undone: no stock moves', before, { beef: 0.45, buns: 3 });
+  await id(pass, `handoff-${ticket}`).click();
+  await undoHandoff.waitFor();
+  await undoHandoff.waitFor({ state: 'detached', timeout: 40_000 });
+  await eventually(async () => (await id(pass, 'handed-off-toggle').innerText()) !== goneBefore, true, 'the ticket is counted among the ones that are gone');
+  await id(pass, `ticket-${ticket}`).waitFor({ state: 'detached' });
+  check((await id(pass, `ticket-${ticket}`).count()) === 0, '30 seconds later the ticket has moved to the ones that are gone');
   await id(pass, 'handed-off-toggle').click();
   check((await id(pass, `handoffs-${ticket}`).innerText()).includes('Eli Expediter'), 'the pass keeps who handed it off');
   await expectStock(api, 'Handed off', before, { beef: 0.45, buns: 3 });
 
+  say('== Assembly finishes two at once, and takes both back with one tap');
+  const pair2 = `${Number(ticket) + 2}`;
+  await api.posSendTicket(pair2, '6', [{ catalogId: 'itm_burger', qty: '2', hold: 'NONE' }]);
+  await id(line, `start-group-${pair2}-1`).click();
+  await id(line, `ready-group-${pair2}-1`).click();
+  const undoReady = id(line, `undo-ready-group-${pair2}-1`);
+  await undoReady.waitFor();
+  check((await undoReady.getAttribute('aria-label')) === 'Undo Ready for 2 Burger', 'after Ready the whole row offers Undo, before the word Ready');
+  await shot(line, '06c-line-undo-ready');
+  await measure(line, 'line, undo ready offered');
+  await undoReady.click();
+  await id(line, `ready-group-${pair2}-1`).waitFor();
+  check((await id(line, 'toast').innerText()).includes(`Ready undone on ticket ${pair2}`), 'both are being made again, and one message says so');
+
+  say('== One of two cannot be taken back');
+  await id(line, `ready-group-${pair2}-1`).click();
+  await undoReady.waitFor();
+  let recalls = 0;
+  await line.route('**/commands', async (route) => {
+    if (route.request().postDataJSON().type !== 'kitchen.recallTask' || ++recalls !== 2) return route.continue();
+    return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: { code: 'TASK_NOT_READY', message: 'This task is not ready.' } }) });
+  });
+  await undoReady.click();
+  await id(line, 'refusal').waitFor();
+  check((await id(line, 'refusal').innerText()).includes('Only 1 of 2 undone'), 'it says how many were taken back');
+  await shot(line, '06d-line-one-of-two');
+  await measure(line, 'line, one of two undone');
+  await id(line, 'refusal-ok').click();
+  await line.unroute('**/commands');
+  check((await id(line, `ready-${pair2}-1`).count()) === 1 && (await id(line, `done-${pair2}-2`).count()) === 1, 'and the ticket shows one being made and one ready');
+  await id(line, `ready-${pair2}-1`).click();
+  await id(line, `done-group-${pair2}-1`).waitFor();
+  await undoReady.waitFor({ state: 'detached', timeout: 40_000 });
+  check((await id(line, `done-group-${pair2}-1`).count()) === 1, '30 seconds after Ready its Undo is gone and Ready stays');
+
   say('== The server goes away and comes back');
+  // The server looks at each open screen at every heartbeat, which finds one left alone sooner below.
+  process.env.RELAY_HEARTBEAT_MS = '1000';
+  const heardSoFar = await tones();
   await stopService('api');
   await id(pass, 'connection-banner').waitFor({ timeout: 45_000 });
   check((await id(pass, 'connection-banner').innerText()).includes('Reconnecting'), 'the pass says its tickets may be out of date');
@@ -233,6 +319,112 @@ await run({ name: 'kitchen', database: 'relay_test_webkitchen' }, async (browser
   check(true, 'after the outage the pass catches up on its own and the notice goes away');
   await id(line, `start-${later}-1`).waitFor({ timeout: 45_000 });
   check((await id(line, `start-${later}-1`).getAttribute('aria-label')) === 'Start 1 Burger', 'the line screen catches up too (Assembly waits for Grill, so only Grill work shows a Start)') ;
+  await eventually(tones, heardSoFar + 2, 'only the ticket that came meanwhile is heard, not the ones that were there');
+  check((await id(line, `ticket-${later}`).innerText()).includes('New') && !(await id(line, `ticket-${pair2}`).innerText()).includes('New'), 'and only that one is marked as new');
+
+  say('== Nobody has touched the line screen for a while');
+  const [cook] = FIXTURES.assembly;
+  await leaveAlone(cook);
+  await id(line, 'pin-notice').waitFor();
+  check((await id(line, `ticket-${later}`).count()) === 1, 'the tickets stay on the screen, which says that the next action asks for a PIN');
+  await shot(line, '11-line-left-alone');
+  await measure(line, 'line, left alone');
+  const idleTicket = `${Number(ticket) + 3}`;
+  const heardIdle = await tones();
+  await api.posSendTicket(idleTicket, '2', [{ catalogId: 'itm_burger', qty: '2', hold: 'NONE' }]);
+  await id(line, `ticket-${idleTicket}`).waitFor();
+  await eventually(tones, heardIdle + 2, 'a new ticket still arrives, and is heard');
+  await line.reload();
+  await id(line, `ticket-${idleTicket}`).waitFor();
+  await id(line, 'pin-notice').waitFor();
+  check((await id(line, 'pin-sheet').count()) === 0, 'the page opened again shows the board, and asks nothing yet');
+  const heardReload = await tones();
+
+  say('== The cook taps Start and changes their mind');
+  const startIdle = id(line, `start-group-${idleTicket}-1`);
+  await startIdle.click();
+  await id(line, 'pin-sheet').waitFor();
+  await id(line, `staff-${cook}`).waitFor();
+  check((await id(line, `ticket-${idleTicket}`).count()) === 1, 'the PIN is asked for over the board');
+  await shot(line, '12-line-pin-over-board');
+  await measure(line, 'who is working, over the board');
+  await id(line, 'pin-cancel').click();
+  await id(line, 'pin-sheet').waitFor({ state: 'detached' });
+  await eventually(() => startIdle.isEnabled(), true, 'closing it gives the button back');
+  check((await startIdle.count()) === 1 && (await id(line, 'pin-notice').count()) === 1 && (await id(line, 'refusal').count()) === 0, 'nothing was started, for either burger, and nothing complains');
+
+  say('== The cook taps Start and types the PIN');
+  await line.evaluate(() => {
+    window.flashes = 0;
+    const board = document.querySelector('.tickets');
+    new MutationObserver(() => {
+      if (document.querySelector('.tickets') !== board || document.querySelector('.board-loading') || !document.querySelector('.ticket')) window.flashes += 1;
+    }).observe(document.getElementById('root') ?? document.body, { childList: true, subtree: true });
+  });
+  await startIdle.click();
+  await id(line, `staff-${cook}`).click();
+  for (const digit of '0000') await line.getByRole('button', { name: `Digit ${digit}` }).click();
+  await shot(line, '13-line-pin-typed');
+  await measure(line, 'PIN, over the board');
+  await id(line, 'unlock').click();
+  await id(line, 'unlock-error').waitFor();
+  check((await id(line, 'pin-sheet').count()) === 1, 'a wrong PIN is refused in the sheet, which stays');
+  for (const digit of FIXTURES.assembly[1]) await line.getByRole('button', { name: `Digit ${digit}` }).click();
+  await id(line, 'unlock').click();
+  await id(line, `ready-group-${idleTicket}-1`).waitFor();
+  check((await id(line, 'pin-sheet').count()) === 0, 'after the PIN both burgers are started, as tapped');
+  check((await line.evaluate(() => window.flashes)) === 0, 'the board stayed on the screen all the time');
+  check((await id(line, 'pin-notice').count()) === 0, 'the screen asks for no PIN any more');
+  check((await tones()) === heardReload, 'coming back makes no sound');
+
+  say('== Somebody else types their PIN, for work that is not theirs');
+  const [helper, helperPin] = FIXTURES.grill;
+  await leaveAlone(cook);
+  await id(line, 'pin-notice').waitFor();
+  await id(line, `ready-group-${idleTicket}-1`).click();
+  await unlock(line, [helper, helperPin]);
+  await id(line, 'refusal').waitFor();
+  check((await id(line, 'refusal').innerText()).includes('station you are not assigned to'), 'the action is refused in plain words, once for both burgers');
+  await id(line, 'refusal-ok').click();
+  check((await id(line, 'board-title').innerText()) === `Grill · ${helper}`, 'the board names the person who typed the PIN, and shows their station');
+  check((await tones()) === heardReload && (await line.locator('.new-mark').count()) === 0, 'the tickets of that station were there before: none is new');
+
+  say('== The ticket changes while the PIN is typed');
+  await leaveAlone(helper);
+  await id(line, 'pin-notice').waitFor();
+  await id(line, `start-group-${idleTicket}-1`).click();
+  await id(line, `staff-${helper}`).click();
+  await api.remakeFirst(idleTicket);
+  for (const digit of helperPin) await line.getByRole('button', { name: `Digit ${digit}` }).click();
+  await id(line, 'unlock').click();
+  await id(line, 'pin-sheet').waitFor({ state: 'detached' });
+  await id(line, `start-${idleTicket}-2`).waitFor();
+  await eventually(() => id(line, `start-${idleTicket}-2`).isEnabled(), true, 'the ticket can be acted on again');
+  await sleep(800);
+  check((await line.locator(`[data-testid^="ready-${idleTicket}"]`).count()) === 0 && (await id(line, 'refusal').count()) === 0, 'nothing was started, and the board just shows the ticket as it is now');
+
+  say('== The sound can be turned off on this screen');
+  await id(line, 'sound').click();
+  check((await id(line, 'sound').getAttribute('aria-pressed')) === 'false', 'the switch says that it is off');
+  const heardOff = await tones();
+  const quiet = `${Number(ticket) + 4}`;
+  await api.posSendTicket(quiet, '3', [{ catalogId: 'itm_burger', qty: '1', hold: 'NONE' }]);
+  await id(line, `ticket-${quiet}`).waitFor();
+  await sleep(300);
+  check((await tones()) === heardOff && (await id(line, `ticket-${quiet}`).innerText()).includes('New'), 'a new ticket is then marked, and not heard');
+  await line.reload();
+  await id(line, 'sound').waitFor();
+  check((await id(line, 'sound').getAttribute('aria-pressed')) === 'false', 'the screen remembers it');
+  await eventually(awake, 1, 'and stays on');
+  await line.evaluate(() => window.heard.lock.release());
+  await line.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await eventually(awake, 1, 'a page that comes back into view asks again to stay on');
+  await id(line, 'lock-device').click();
+  await id(line, `staff-${helper}`).waitFor();
+  await eventually(awake, 0, 'a locked screen may go to sleep again');
+  check((await id(line, `ticket-${quiet}`).count()) === 0, 'Lock still puts the tickets away');
+  await unlock(line, FIXTURES.grill);
+  await id(line, `ticket-${quiet}`).waitFor();
 
   say('== The same line screen in Spanish, on a phone-sized browser');
   const spanish = await (await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true, locale: 'es-US' })).newPage();
@@ -267,4 +459,20 @@ await run({ name: 'kitchen', database: 'relay_test_webkitchen' }, async (browser
   await shot(pass, '10-pass-dark');
   await measure(line, 'line, dark');
   await measure(pass, 'pass, dark');
+
+  say('== An order that is late');
+  const calm = id(pass, `readiness-${quiet}`);
+  check((await calm.getAttribute('class')).includes('tone-neutral'), 'food being made is calm at first');
+  await pass.route('**/board', async (route) => {
+    const response = await route.fetch();
+    const board = await response.json();
+    for (const order of board.orders) if (order.displayReference === quiet) order.firstReleasedAt = new Date(Date.now() - board.targetTicketMinutes * 60_000 - 1000).toISOString();
+    await route.fulfill({ response, json: board });
+  });
+  await pass.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await eventually(async () => (await calm.getAttribute('class')).includes('tone-warning'), true, 'past the target time it turns amber');
+  check((await id(pass, `readiness-${idleTicket}`).getAttribute('class')).includes('tone-neutral'), 'and the orders beside it, which are not late, stay calm');
+  await pass.emulateMedia({ colorScheme: 'light' });
+  await shot(pass, '14-pass-late');
+  await measure(pass, 'pass, one order late');
 });
