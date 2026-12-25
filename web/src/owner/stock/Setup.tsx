@@ -106,7 +106,7 @@ export function TestTicketScreen() {
           {owner.can('pos.manage') && owner.state.meta?.developmentControls === true ? (
             <Section title="Testing tools" footer="Sends one synthetic ticket from the Simulated POS through the same intake path a real POS uses.">
               <div className="s-inset">
-                <ActionButton title="Send a test ticket" icon="send" kind={arrived ? 'plain' : 'action'} pending={runner.isPending('test-ticket')} onClick={() => void runner.run('test-ticket', send, arrived ? 'Another test ticket sent. It appears on the Kitchen tab.' : 'Test ticket sent. It arrives in a few seconds.')} testId="send-test-ticket" />
+                <ActionButton title="Send a test ticket" icon="send" kind={arrived ? 'plain' : 'action'} pending={runner.isPending('test-ticket')} onClick={() => void runner.run('test-ticket', send, arrived ? 'Another test ticket sent. It appears on the Kitchen tab.' : 'Test ticket sent to the kitchen')} testId="send-test-ticket" />
               </div>
             </Section>
           ) : null}

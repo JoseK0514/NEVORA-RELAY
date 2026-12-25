@@ -1,6 +1,6 @@
 // The short words that confirm an action. One place says them on each side of the product, once,
 // in a live region that is there before anything is said, so that screen readers read it.
-import { createContext, type ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, type CSSProperties, type ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ActionRunner } from '../model.ts';
 import { Icon, useStore } from './parts.tsx';
 
@@ -64,20 +64,22 @@ export function DrawnCheck({ size = 22 }: { size?: number }) {
   );
 }
 
-/** Buttons and fields. A row of a list is left out: it runs the whole width, and a tap goes through to it. */
+/** Buttons and fields, but not those of a sheet: it is closing, or lies over the message anyway. A row of a list is left out: it runs the whole width, and a tap goes through to it. */
 const CONTROLS = 'main :is(button:not(.o-row), input, select, textarea, .button)';
 
-/** How far to rise so that no button or field is covered, or 0 where nothing is free. */
-function clearance(pill: HTMLElement): number {
-  // Where it rests, whatever its entrance is doing and however far it had to rise before.
-  const left = pill.offsetLeft;
-  const top = pill.offsetTop + (Number.parseFloat(pill.style.marginBottom) || 0);
-  const blocks = [...document.querySelectorAll(CONTROLS)].map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0 && r.right > left && r.left < left + pill.offsetWidth);
-  for (let lift = 0; lift < window.innerHeight / 2; lift += 4) {
-    if (!blocks.some((r) => r.bottom > top - lift - 6 && r.top < top + pill.offsetHeight - lift + 6)) return lift;
-  }
+/** How far to rise so that no button or field is covered; it stays at `now` while that is free. */
+function clearance(pill: HTMLElement, now: number): number {
+  // Where it rests, whatever its entrance is doing and however far it has risen.
+  const { offsetLeft: left, offsetTop: top, offsetWidth: width, offsetHeight: height } = pill;
+  const blocks = [...document.querySelectorAll(CONTROLS)].filter((el) => !el.closest('dialog')).map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0 && r.right > left && r.left < left + width);
+  const free = (lift: number) => !blocks.some((r) => r.bottom > top - lift - 6 && r.top < top + height - lift + 6);
+  if (now > 0 && free(now)) return now;
+  for (let lift = 0; lift < window.innerHeight / 2; lift += 4) if (free(lift)) return lift;
   return 0;
 }
+
+/** Keeps a figure on one line with what it counts: “4.000 kg”. */
+const unbroken = (text: string): string => text.replace(/(\d) (?=\p{L})/gu, '$1\u00a0');
 
 /** Says each message for as long as it takes to read, then lets it go. It never takes a tap. */
 export function Toast({ messages, rises = false }: { messages: Messages; rises?: boolean }) {
@@ -98,19 +100,26 @@ export function Toast({ messages, rises = false }: { messages: Messages; rises?:
     const timer = setTimeout(() => setShown(null), LEAVE_MS);
     return () => clearTimeout(timer);
   }, [current, shown]);
-  // Measured before it is painted, so it is never seen in the wrong place.
+  // Measured before it is painted, and again while it is up: the screen below may still be taking
+  // in what the action changed.
   useLayoutEffect(() => {
-    if (rises && current && pill.current) setLift(clearance(pill.current));
+    if (!rises || !current) return;
+    const measure = () => {
+      if (pill.current) setLift((now) => clearance(pill.current as HTMLElement, now));
+    };
+    setLift(pill.current ? clearance(pill.current, 0) : 0);
+    const again = setInterval(measure, 200);
+    return () => clearInterval(again);
   }, [current, rises]);
 
   return (
     <div className="toast-region" role="status" aria-live="polite" aria-atomic="true" data-testid="toast-region">
       {shown ? (
-        <div ref={pill} className={`toast${current ? '' : ' toast-leaving'}`} style={lift ? { marginBottom: lift } : undefined} data-testid="toast">
+        <div ref={pill} className={`toast${current ? '' : ' toast-leaving'}`} style={lift ? ({ '--lift': `${lift}px` } as CSSProperties) : undefined} data-testid="toast">
           {/* A new element for each message: the same words said again are read again. */}
           <span className="toast-words" key={shown.id}>
             {shown.mark ? <DrawnCheck /> : <Icon name="done" />}
-            <span>{shown.text}</span>
+            <span>{unbroken(shown.text)}</span>
           </span>
         </div>
       ) : null}

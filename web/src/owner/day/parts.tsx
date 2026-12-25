@@ -124,10 +124,12 @@ export function OneTimeCodeSheet({ title, explanation, code, onDone }: OneTimeCo
     <Sheet title={title} onClose={() => {}} testId="code-sheet">
       <p className="quiet">{explanation}</p>
       <p className="d-code">
-        <span aria-hidden="true" data-testid="one-time-code">
+        <span aria-hidden="true" data-secret="" data-testid="one-time-code">
           {code}
         </span>
-        <span className="sr-only">Code {[...code].join(' ')}</span>
+        <span className="sr-only" data-secret="">
+          Code {[...code].join(' ')}
+        </span>
       </p>
       <p className="quiet small">This code is shown once. It can’t be recovered after you close this screen.</p>
       <div className="sheet-actions">

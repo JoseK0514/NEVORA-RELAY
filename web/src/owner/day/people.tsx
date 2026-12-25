@@ -377,7 +377,7 @@ export function DevicesScreen() {
               <ConfirmSheet
                 title={`Remove ${sheet.device.label}?`}
                 message={`Anyone using ${sheet.device.label} is signed out right away, and it stops showing tickets. To use it again, pair it with a new code.`}
-                confirm="Remove device"
+                confirm={`Remove ${sheet.device.label}`}
                 act={() => owner.command('access.revokeDevice', { deviceId: sheet.device.id })}
                 done={() => runner.confirm(`${sheet.device.label} removed and signed out`)}
                 onClose={close}

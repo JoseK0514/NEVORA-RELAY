@@ -1013,6 +1013,7 @@ button {
   width: fit-content;
   max-width: min(100% - 32px, 520px);
   margin-inline: auto;
+  translate: 0 calc(-1 * var(--lift, 0px));
   padding: 12px 18px 12px 14px;
   border-radius: 24px;
   background: var(--toast);
@@ -1030,6 +1031,7 @@ button {
   align-items: flex-start;
   gap: 9px;
   overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
 .toast-words > .icon,
 .toast-words > .drawn-check {
@@ -1227,11 +1229,11 @@ button {
     transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
     @starting-style {
       opacity: 0;
-      translate: 0 12px;
+      translate: 0 calc(12px - var(--lift, 0px));
     }
   }
   .toast-leaving {
-    translate: 0 6px;
+    translate: 0 calc(6px - var(--lift, 0px));
     transition-duration: 150ms;
     transition-timing-function: cubic-bezier(0.4, 0, 1, 1);
   }
@@ -1275,6 +1277,17 @@ button {
   }
 }
 
+@media (max-width: 700px) {
+  /* From the column after Lock to the edge, over the title and the label, however wide Lock is. */
+  .bar > .toast-region {
+    grid-column: 2 / auto;
+    inset: 6px 12px 6px 0;
+    justify-items: end;
+  }
+  .bar:has(.toast:not(.toast-leaving)) .environment {
+    opacity: 0;
+  }
+}
 @media (max-width: 480px) {
   .bar {
     grid-template-columns: auto 1fr;
@@ -1285,14 +1298,6 @@ button {
   .bar .environment {
     grid-column: 1 / -1;
     justify-self: center;
-  }
-  /* Beside Lock, over the title and the label below it. */
-  .bar > .toast-region {
-    inset: 6px 12px 6px 124px;
-    justify-items: end;
-  }
-  .bar:has(.toast:not(.toast-leaving)) .environment {
-    opacity: 0;
   }
   .status {
     position: static;

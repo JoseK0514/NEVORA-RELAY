@@ -296,6 +296,21 @@ export function Sheet({ title, onClose, children, testId, alert = false, describ
         event.preventDefault();
         onClose();
       }}
+      onKeyDown={(event) => {
+        // Handled here, because a browser closes a sheet by itself at the second Escape, also while
+        // it waits for an answer. A sheet over a sheet keeps the key to itself.
+        if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      }}
+      onClose={() => {
+        // Closed by the browser all the same (a back gesture): only the screen decides that.
+        if (ref.current?.isConnected && !ref.current.open) {
+          ref.current.showModal();
+          onClose();
+        }
+      }}
     >
       <h2 id={titleId}>{title}</h2>
       {children}

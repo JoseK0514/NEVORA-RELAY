@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import './owner.css';
 import type { Connection, LiveStore } from '../live.ts';
 import { ActionButton, Banner, EnvironmentBadge, Icon, type IconName, useStore } from '../ui/parts.tsx';
-import { MessagesHere } from '../ui/messages.tsx';
+import { MessagesHere, useMessages } from '../ui/messages.tsx';
 import { dayRoutes } from './day/routes.tsx';
 import { time } from './day/words.ts';
 import { DemoLabel } from './demo.tsx';
@@ -46,6 +46,12 @@ function OwnerScreens() {
   const [model] = useState(() => new OwnerModel());
   const state = useStore(model, model.getState);
   const path = usePath();
+  const messages = useMessages();
+  const signedOut = state.phase === 'signedOut';
+  // What was said to one person is not left on screen for the next.
+  useEffect(() => {
+    if (signedOut) messages?.clear();
+  }, [signedOut, messages]);
   useEffect(() => {
     void model.start();
     // Coming back to the tab: read again instead of trusting what was left on screen.

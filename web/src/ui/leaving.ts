@@ -51,6 +51,8 @@ function pictureOf(dialog: HTMLDialogElement): Picture | null {
   Object.assign(element.style, { left: `${offsetLeft}px`, top: `${offsetTop}px`, width: `${offsetWidth}px`, height: `${offsetHeight}px` });
   // Nothing in the picture may be found by its name or its number: those belong to the real page.
   for (const part of element.querySelectorAll('*')) for (const name of ['id', 'data-testid', 'name', 'role', 'for', 'autofocus']) part.removeAttribute(name);
+  // A code that is shown once is gone the moment its sheet closes: its picture holds dots.
+  for (const secret of element.querySelectorAll('[data-secret]')) secret.textContent = '•'.repeat(secret.textContent.length);
   // What was typed is not part of the markup. A secret stays one: only its length is drawn.
   const typed = dialog.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('input, textarea, select');
   element.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('input, textarea, select').forEach((field, index) => {
