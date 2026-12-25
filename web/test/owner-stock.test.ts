@@ -19,6 +19,8 @@ import {
   inOrder,
   itemStations,
   missingPresets,
+  movedText,
+  withOrders,
   movementTitle,
   movementTrace,
   partTitle,
@@ -364,4 +366,13 @@ test('times are the restaurant’s own', () => {
   assert.match(dateTime('2026-01-15T17:30:00.000Z', 'America/New_York'), /^Jan 15, 2026, 12:30\sPM$/);
   assert.match(dateTime('2026-01-15T17:30:00.000Z', 'America/Chicago'), /^Jan 15, 2026, 11:30\sAM$/);
   assert.equal(dateTime('not a time'), 'not a time');
+});
+
+test('what moving work and saving a dish did is said in full', () => {
+  assert.equal(movedText('Fry', 'Grill', 3, false), '3 portions moved from Fry to Grill.');
+  assert.equal(movedText('Fry', 'Grill', 1, true), '1 portion moved from Fry to Grill. New orders go to Grill from now on.');
+  assert.equal(movedText('Fry', 'Grill', 0, true), 'Fry had nothing open. New orders go to Grill from now on.');
+  assert.equal(withOrders('Burger saved', 0), 'Burger saved');
+  assert.equal(withOrders('Burger saved', undefined), 'Burger saved');
+  assert.equal(withOrders('Burger saved', 2), 'Burger saved. 2 open orders updated.');
 });

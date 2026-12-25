@@ -5,7 +5,7 @@ import type { Part } from '../skeleton.tsx';
 import { useBackToSetup } from '../setup.ts';
 import { Remark, Segments, Select, StationSwitches } from './parts.tsx';
 import type { MenuCatalog, MenuCategory, MenuItem, RecipeList, Station } from './types.ts';
-import { categoryStations, inOrder, itemStations, itemTitle } from './words.ts';
+import { categoryStations, inOrder, itemStations, itemTitle, withOrders } from './words.ts';
 
 const CATEGORIES_SHAPE: Part[] = [{ title: true, rows: 4, detail: 2, end: true }];
 const MENU_SHAPE: Part[] = [{ rows: 6, detail: 2, end: true }];
@@ -66,14 +66,14 @@ export function MenuScreen() {
               ))}
             </Section>
           )}
-          {editing ? <MenuItemSheet item={editing} stations={menu.stations} onClose={() => setEditing(null)} done={() => runner.confirm(`${editing.name} saved`)} /> : null}
+          {editing ? <MenuItemSheet item={editing} stations={menu.stations} onClose={() => setEditing(null)} done={(updated) => runner.confirm(withOrders(`${editing.name} saved`, updated))} /> : null}
         </>
       )}
     </Screen>
   );
 }
 
-function MenuItemSheet({ item, stations, onClose, done }: { item: MenuItem; stations: Station[]; onClose: () => void; done: () => void }) {
+function MenuItemSheet({ item, stations, onClose, done }: { item: MenuItem; stations: Station[]; onClose: () => void; done: (ordersUpdated: unknown) => void }) {
   const owner = useOwner();
   const runner = useActions();
   const recipes = useLoad<RecipeList>('/recipes');
@@ -85,8 +85,11 @@ function MenuItemSheet({ item, stations, onClose, done }: { item: MenuItem; stat
   // While the list loads, the choice still names the recipe the item has now.
   if (item.recipeId && !published.some((o) => o.value === item.recipeId)) options.push({ value: item.recipeId, label: item.recipeName ?? 'Recipe' });
   const submit = async () => {
-    const ok = await runner.run('map', () => owner.command('config.mapMenuItem', { menuItemId: item.id, recipeId: recipeId || null, stationIds: inOrder(chosen, stations), quantityKind }));
-    if (ok) done();
+    let updated: unknown;
+    const ok = await runner.run('map', async () => {
+      updated = (await owner.command('config.mapMenuItem', { menuItemId: item.id, recipeId: recipeId || null, stationIds: inOrder(chosen, stations), quantityKind })).result?.ordersUpdated;
+    });
+    if (ok) done(updated);
     return ok;
   };
   return (
@@ -144,7 +147,7 @@ export function CategoriesScreen() {
               <Row title="One item at a time" to="/setup/menu" testId="routing-by-item" />
             </Section>
             {editing ? (
-              <CategorySheet category={editing} stations={menu.stations} onClose={() => setEditing(null)} done={() => runner.confirm(editing.items === 1 ? '1 item sent to its stations' : `${editing.items} items sent to their stations`)} />
+              <CategorySheet category={editing} stations={menu.stations} onClose={() => setEditing(null)} done={(updated) => runner.confirm(withOrders(editing.items === 1 ? '1 item sent to its stations' : `${editing.items} items sent to their stations`, updated))} />
             ) : null}
           </>
         );
@@ -153,13 +156,16 @@ export function CategoriesScreen() {
   );
 }
 
-function CategorySheet({ category, stations, onClose, done }: { category: MenuCategory; stations: Station[]; onClose: () => void; done: () => void }) {
+function CategorySheet({ category, stations, onClose, done }: { category: MenuCategory; stations: Station[]; onClose: () => void; done: (ordersUpdated: unknown) => void }) {
   const owner = useOwner();
   const runner = useActions();
   const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set(category.stationIds ?? []));
   const submit = async () => {
-    const ok = await runner.run('route', () => owner.command('config.routeCategory', { category: category.name, stationIds: inOrder(chosen, stations) }));
-    if (ok) done();
+    let updated: unknown;
+    const ok = await runner.run('route', async () => {
+      updated = (await owner.command('config.routeCategory', { category: category.name, stationIds: inOrder(chosen, stations) })).result?.ordersUpdated;
+    });
+    if (ok) done(updated);
     return ok;
   };
   return (
@@ -169,7 +175,7 @@ function CategorySheet({ category, stations, onClose, done }: { category: MenuCa
         stations={stations}
         chosen={chosen}
         onChange={setChosen}
-        hint={category.items === 1 ? 'The 1 item in this category goes to the stations switched on.' : `All ${category.items} items in this category go to the stations switched on. Tickets already in the kitchen stay where they are.`}
+        hint={category.items === 1 ? 'The 1 item in this category goes to the stations switched on.' : `All ${category.items} items in this category go to the stations switched on. Portions already in the kitchen stay where they are; orders waiting for a station go now.`}
         testId="category-station"
       />
     </FormSheet>

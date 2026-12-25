@@ -1,15 +1,16 @@
 import { useState } from 'react';
+import { ApiError } from '../../api.ts';
 import { ActionButton } from '../../ui/parts.tsx';
-import { ConfirmSheet, Empty, FormSheet, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
+import { ConfirmSheet, Empty, Field, FormSheet, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
 import { useBackToSetup } from '../setup.ts';
 import type { Part } from '../skeleton.tsx';
-import { TextField } from './parts.tsx';
+import { Select, Switch, TextField } from './parts.tsx';
 import type { MenuCatalog, Station } from './types.ts';
-import { missingPresets } from './words.ts';
+import { missingPresets, movedText } from './words.ts';
 
 const STATIONS_SHAPE: Part[] = [{ title: true, rows: 3, end: true, foot: true }];
 
-type Open = { kind: 'add' } | { kind: 'rename' | 'remove'; station: Station };
+type Open = { kind: 'add' } | { kind: 'rename' | 'remove'; station: Station } | { kind: 'move'; station: Station; hides: boolean };
 
 /** Where food is prepared. Each station gets its own ticket screen. */
 export function StationsScreen() {
@@ -42,7 +43,7 @@ export function StationsScreen() {
                 </Empty>
               </Section>
             ) : (
-              <Section title="Your stations" footer="A station with open tickets or routed items can’t be removed.">
+              <Section title="Your stations" footer="Closing a station, or it broke down? Move its work to another one first.">
                 {stations.map((station) => (
                   <Row
                     key={station.id}
@@ -51,6 +52,7 @@ export function StationsScreen() {
                     trailing={
                       manage ? (
                         <span className="s-row-actions">
+                          {stations.length > 1 ? <ActionButton title="Move work" label={`Move the work of ${station.label} to another station`} kind="plain" small onClick={() => setOpen({ kind: 'move', station, hides: false })} testId={`station-move-${station.label}`} /> : null}
                           <ActionButton title="Rename" label={`Rename ${station.label}`} kind="plain" small onClick={() => setOpen({ kind: 'rename', station })} testId={`station-rename-${station.label}`} />
                           <ActionButton title="Remove" label={`Remove ${station.label}`} kind="plain" small onClick={() => setOpen({ kind: 'remove', station })} testId={`station-remove-${station.label}`} />
                         </span>
@@ -76,20 +78,91 @@ export function StationsScreen() {
               <NameSheet title="Rename station" label="Name" confirm="Save" start={open.station.label} send={(label) => owner.command('config.updateStation', { stationId: open.station.id, label })} done={(label) => runner.confirm(`Renamed to ${label}`)} onClose={close} />
             ) : null}
             {open?.kind === 'remove' ? (
-              <ConfirmSheet
-                title="Remove this station?"
-                message="Its screen stops receiving tickets. A station with open tickets or routed items can’t be removed."
-                confirm={`Remove ${open.station.label}`}
-                cancel="Keep it"
-                act={() => owner.command('config.updateStation', { stationId: open.station.id, active: false })}
+              <RemoveSheet
+                station={open.station}
+                others={stations.length > 1}
+                move={() => setOpen({ kind: 'move', station: open.station, hides: true })}
                 done={() => runner.confirm(`${open.station.label} removed`)}
                 onClose={close}
               />
             ) : null}
+            {open?.kind === 'move' ? <MoveSheet station={open.station} hides={open.hides} stations={stations} done={(message) => runner.confirm(message)} onClose={close} /> : null}
           </>
         );
       }}
     </Screen>
+  );
+}
+
+/** Refused for work that is still there: these are answered by moving it. */
+const STILL_NEEDED = new Set(['STATION_HAS_OPEN_WORK', 'STATION_IN_ROUTING']);
+
+const hide = (owner: ReturnType<typeof useOwner>, station: Station) => owner.command('config.updateStation', { stationId: station.id, active: false });
+
+function RemoveSheet({ station, others, move, done, onClose }: { station: Station; others: boolean; move: () => void; done: () => void; onClose: () => void }) {
+  const owner = useOwner();
+  const [needed, setNeeded] = useState(false);
+  const act = async () => {
+    try {
+      await hide(owner, station);
+    } catch (error) {
+      setNeeded(others && error instanceof ApiError && STILL_NEEDED.has(error.code));
+      throw error;
+    }
+  };
+  return (
+    <ConfirmSheet
+      title="Remove this station?"
+      message="Its screen stops receiving tickets. Work that is still open there has to go to another station first."
+      confirm={`Remove ${station.label}`}
+      cancel="Keep it"
+      instead={needed ? { title: 'Move its work…', go: move, testId: 'remove-move' } : null}
+      act={act}
+      done={done}
+      onClose={onClose}
+    />
+  );
+}
+
+/** What a station still has to do goes to another one. With `hides`, the station is removed right after. */
+function MoveSheet({ station, stations, hides, done, onClose }: { station: Station; stations: Station[]; hides: boolean; done: (message: string) => void; onClose: () => void }) {
+  const owner = useOwner();
+  const runner = useActions();
+  const others = stations.filter((s) => s.id !== station.id);
+  const [to, setTo] = useState(others.length === 1 ? (others[0]?.id ?? '') : '');
+  const [future, setFuture] = useState(hides);
+  // Moved, but then not removed: trying again only removes, it does not move twice.
+  const [moved, setMoved] = useState<string | null>(null);
+  const target = others.find((s) => s.id === to);
+  const submit = async () => {
+    if (!target) return false;
+    let said = moved;
+    const ok = await runner.run('move', async () => {
+      if (said === null) {
+        const { result } = await owner.command('config.moveStationWork', { fromStationId: station.id, toStationId: target.id, futureOrders: future || hides });
+        said = movedText(station.label, target.label, Number(result?.portions ?? 0), future || hides);
+        setMoved(said);
+      }
+      if (hides) await hide(owner, station);
+    });
+    if (ok && said !== null) done(hides ? `${said} ${station.label} is removed.` : said);
+    return ok;
+  };
+  return (
+    <FormSheet title={`Move the work of ${station.label}`} confirm={hides ? 'Move and remove' : 'Move work'} disabled={!target} runner={runner} submit={submit} onClose={onClose} testId="move-station-sheet">
+      <p className="quiet">Everything {station.label} still has to do goes to the other station. Portions already started stay started, and stock doesn’t change.</p>
+      <Field label="Move it to">
+        {(id) => <Select id={id} value={to} onChange={setTo} options={[...(others.length === 1 ? [] : [{ value: '', label: 'Choose a station' }]), ...others.map((s) => ({ value: s.id, label: s.label }))]} testId="move-to" />}
+      </Field>
+      {hides ? (
+        <p>New orders go there too, because {station.label} is removed.</p>
+      ) : (
+        <div>
+          <Switch label="Send new orders there too" checked={future} onChange={setFuture} testId="move-future" />
+          <p className="o-note">{future ? `Every dish of ${station.label} goes to the other station from now on.` : `Only what is open now is moved. New orders still go to ${station.label}.`}</p>
+        </div>
+      )}
+    </FormSheet>
   );
 }
 

@@ -23,7 +23,7 @@ interface Lookups {
  * Publishes a new recipe or a new version of one. With `menuItem`, publishing also links the two,
  * so the item tracks stock from the next ticket on. The server checks units and quantities.
  */
-export function RecipeEditor({ existing, menuItem = null, onClose, done }: { existing: Recipe | null; menuItem?: MenuItem | null; onClose: () => void; done: () => void }) {
+export function RecipeEditor({ existing, menuItem = null, atModifiers = false, onClose, done }: { existing: Recipe | null; menuItem?: MenuItem | null; /** Opened to decide a modifier: go to that part. */ atModifiers?: boolean; onClose: () => void; done: () => void }) {
   const owner = useOwner();
   const runner = useActions();
   const [draft, setDraft] = useState<RecipeDraft>(() => draftOf(existing, menuItem));
@@ -51,6 +51,12 @@ export function RecipeEditor({ existing, menuItem = null, onClose, done }: { exi
   useEffect(() => {
     if (refused !== null) top.current?.closest('dialog')?.scrollTo({ top: 0 });
   }, [refused]);
+
+  const rules = useRef<HTMLElement>(null);
+  const loaded = lookups !== null;
+  useEffect(() => {
+    if (loaded && atModifiers) rules.current?.scrollIntoView({ block: 'start' });
+  }, [loaded, atModifiers]);
 
   const ingredients = lookups?.ingredients ?? [];
   // A rule for a modifier that has left the POS menu is still part of this recipe: show it too.
@@ -164,9 +170,9 @@ export function RecipeEditor({ existing, menuItem = null, onClose, done }: { exi
         </section>
 
         {modifiers.length > 0 ? (
-          <section className="s-part s-rules" aria-labelledby="editor-modifiers">
+          <section className="s-part s-rules" ref={rules} aria-labelledby="editor-modifiers">
             <h3 id="editor-modifiers">Modifiers</h3>
-            <p className="o-note">A modifier left as “Not decided” blocks tickets that use it until someone decides, so stock is never guessed.</p>
+            <p className="o-note">A modifier left as “Not decided” doesn’t stop a ticket. Its stock isn’t counted, and it stays under Exceptions until someone decides.</p>
             <div className="s-panel">
               {modifiers.map((modifier) => (
                 <RuleEditor key={modifier.externalModifierId} modifier={modifier} rule={draft.rules[modifier.externalModifierId] ?? NO_RULE} ingredients={ingredients} options={options} onChange={(patch) => setRule(modifier.externalModifierId, patch)} />
