@@ -92,7 +92,7 @@ jobs:
     # Four groups that do not depend on each other, each on its own machine with its own stack.
     name: UI tests (${{ matrix.group }})
     runs-on: macos-26
-    timeout-minutes: 90
+    timeout-minutes: 110
     strategy:
       fail-fast: false
       matrix:

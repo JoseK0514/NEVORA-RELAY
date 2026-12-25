@@ -96,7 +96,9 @@ function build() {
   if (r.status !== 0) throw new Error('The iOS build failed.');
 }
 
-const INFRASTRUCTURE_FAILURE = /Unable to find a device matching|Timed out while enabling automation mode|hung before establishing connection|failed to initialize for UI testing|Failed to background test runner|Lost connection to the application/;
+// "Signal kill before establishing connection" is macOS ending the test program before any test began,
+// as it does when memory runs out. A test program that keeps being killed still fails after the retries.
+const INFRASTRUCTURE_FAILURE = /Unable to find a device matching|Timed out while enabling automation mode|hung before establishing connection|failed to initialize for UI testing|crashed with signal kill before establishing connection|Failed to background test runner|Lost connection to the application/;
 // XCTest reports these as test errors, but they say the test runner lost the app or the
 // simulator, not that the app did something wrong. Checks that fail after one of them are
 // consequences of it; checks that failed before it still count as failed checks.
@@ -274,8 +276,16 @@ async function main() {
       ? pickSimulator('iPad', ['iPad Pro 11-inch (M5)', 'iPad Pro 11-inch (M4)', 'iPad Air 11-inch (M3)', 'iPad Air 11-inch (M2)', 'iPad (A16)'])
       : null;
   // A first boot takes minutes on a fresh machine; let the simulators boot while the app builds.
-  startBoot(phone);
-  if (pad && uses('pad')) startBoot(pad);
+  // Only acceptance needs both simulators at once. The other groups open one at a time: a second
+  // one that is only waiting its turn makes a small CI machine several times busier.
+  const together = !group || group === 'acceptance';
+  const first = group === 'owner' && pad ? pad : phone;
+  if (together) {
+    startBoot(phone);
+    if (pad) startBoot(pad);
+  } else {
+    startBoot(first);
+  }
 
   if (!existsSync(join(DERIVED, 'Build', 'Products')) || !has('--skip-build')) build();
   const results = [];
@@ -305,24 +315,45 @@ async function main() {
       TEST_RUNNER_RELAY_API_BASE_URL: `http://127.0.0.1:${API_PORT}`,
       TEST_RUNNER_RELAY_CONDUCTOR_URL: `http://127.0.0.1:${CONDUCTOR_PORT}`,
     };
-    if (uses('phone')) boot(phone);
-    if (uses('pad')) boot(pad);
+    if (together) {
+      boot(phone);
+      boot(pad);
+    } else {
+      boot(first);
+    }
     // Asking xcodebuild for destinations once warms up device discovery, which can exceed its own
     // one-minute limit on a freshly started machine.
     sh('xcodebuild', ['-showdestinations', '-project', 'Relay.xcodeproj', '-scheme', 'Relay'], { cwd: IOS, allowFailure: true, timeout: 240_000 });
     const stopWatching = watchMachine(join(out, 'machine.log'));
     const testsBegan = Date.now();
+    const labelOf = (sim) => (sim === phone ? 'iphone' : 'ipad');
+    const logKept = new Set();
+    const keepLogOf = (sim) => {
+      if (logKept.has(sim)) return;
+      logKept.add(sim);
+      keepAppLog(sim, Math.ceil((Date.now() - testsBegan) / 60_000), join(out, `app-${labelOf(sim)}.log`));
+    };
+    // The warm-up checks nothing about the product beyond "the app starts and reaches the
+    // server"; its job is to take the slow first launch. So it is run again after any failure,
+    // and the summary says how many runs it took.
+    const warmUp = async (sim) => results.push(await runTests(`warm-up-${labelOf(sim)}`, sim, ['RelayUITests/WarmUpTests'], out, env, { retryAnyFailure: true }));
+    /** Moves on from one simulator to the other, when only one is open at a time. */
+    const changeTo = async (next, previous) => {
+      if (together) return;
+      keepLogOf(previous);
+      // A simulator that was already open before this run is somebody's own; leave it open.
+      if (previous.state === 'Shutdown') sh('xcrun', ['simctl', 'shutdown', previous.udid], { allowFailure: true });
+      boot(next);
+      await settle(8);
+      await warmUp(next);
+    };
     const appearance = (sim, mode) => sh('xcrun', ['simctl', 'ui', sim.udid, 'appearance', mode], { allowFailure: true });
     try {
       // The first launch on a simulator that has just started can take minutes. Doing it once
       // per simulator, one at a time, keeps that out of the scenario where both run together.
       await settle();
-      // The warm-up checks nothing about the product beyond "the app starts and reaches the
-      // server"; its job is to take the slow first launch. So it is run again after any failure,
-      // and the summary says how many runs it took.
       say('== Warm-up: first launch on each simulator');
-      if (uses('phone')) results.push(await runTests('warm-up-iphone', phone, ['RelayUITests/WarmUpTests'], out, env, { retryAnyFailure: true }));
-      if (uses('pad')) results.push(await runTests('warm-up-ipad', pad, ['RelayUITests/WarmUpTests'], out, env, { retryAnyFailure: true }));
+      for (const sim of together ? [phone, pad] : [first]) await warmUp(sim);
 
       if (inGroup('acceptance')) {
         say('== Acceptance A on two simulators at once (iPhone = line device, iPad = pass device)');
@@ -362,22 +393,23 @@ async function main() {
         results.push(await runTests('reconnect-ipad', pad, ['RelayUITests/ReconnectTests'], out, env));
         say('== Owner tour (iPad, then iPhone)');
         results.push(await runTests('owner-tour-ipad', pad, ['RelayUITests/OwnerTourTests'], out, env));
+        await changeTo(phone, pad);
         results.push(await runTests('owner-tour-iphone', phone, ['RelayUITests/OwnerTourTests'], out, env));
       }
       if (inGroup('accessibility')) {
         say('== Larger text, dark appearance and the accessibility audit (iPhone, then iPad)');
         appearance(phone, 'dark');
-        appearance(pad, 'dark');
         results.push(await runTests('accessibility-iphone', phone, ['RelayUITests/AccessibilityTests'], out, env));
-        results.push(await runTests('accessibility-ipad', pad, ['RelayUITests/AccessibilityTests'], out, env));
         appearance(phone, 'light');
+        await changeTo(pad, phone);
+        appearance(pad, 'dark');
+        results.push(await runTests('accessibility-ipad', pad, ['RelayUITests/AccessibilityTests'], out, env));
         appearance(pad, 'light');
       }
     } finally {
       stopWatching();
-      const minutes = Math.ceil((Date.now() - testsBegan) / 60_000);
-      if (uses('phone')) keepAppLog(phone, minutes, join(out, 'app-iphone.log'));
-      if (uses('pad')) keepAppLog(pad, minutes, join(out, 'app-ipad.log'));
+      if (uses('phone')) keepLogOf(phone);
+      if (uses('pad')) keepLogOf(pad);
       conductor.close();
       if (!has('--keep-stack')) await down();
     }
