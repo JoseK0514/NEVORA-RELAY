@@ -45,3 +45,148 @@ test('when the session cannot be read after a restaurant was created, one stays 
   assert.equal(server.made.length, 3);
   model.state.live?.stop();
 });
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** A server with several restaurants, any of which can close while it is being followed. */
+function severalPlaces(...ids: string[]) {
+  let places = ids;
+  let sessionDown = false;
+  let ended = false;
+  let sessions = 0;
+  let stored: string | null = 'token';
+  let startOver: (() => void) | null = null;
+  const streams = new Map<string, ReadableStreamDefaultController<Uint8Array>>();
+  const say = (id: string, event: string, data: unknown) => streams.get(id)?.enqueue(new TextEncoder().encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+  const fetcher = (async (url: string, init?: RequestInit) => {
+    const path = url.replace('/api/v1', '').replace(/\?.*/, '');
+    if (path === '/meta') return Response.json({ apiVersion: 1 });
+    if (path === '/session') {
+      sessions += 1;
+      if (sessionDown) throw new TypeError('Failed to fetch');
+      if (ended) return Response.json({ error: { code: 'SESSION_REVOKED', message: 'Ended' } }, { status: 401 });
+      return Response.json({ businesses: places.map((id) => ({ id: `b-${id}`, name: id, role: 'owner', demo: id.startsWith('demo'), locations: [{ id, name: 'Main', timezone: 'UTC', permissions: [], stationIds: [] }] })) });
+    }
+    if (path === '/demo-restaurant') {
+      await new Promise<void>((resolve) => (startOver = resolve));
+      return Response.json({ locationId: places.find((id) => id.startsWith('demo')) });
+    }
+    const [, , id = '', what] = path.split('/');
+    if (!places.includes(id)) return Response.json({ error: { code: 'NOT_FOUND', message: 'Location not found.' } }, { status: 404 });
+    if (what === 'events') {
+      const body = new ReadableStream<Uint8Array>({
+        start(c) {
+          streams.set(id, c);
+          init?.signal?.addEventListener('abort', () => c.error(new DOMException('Stopped', 'AbortError')));
+        },
+      });
+      setTimeout(() => say(id, 'stream.open', { cursor: 'x:1:1' }), 5);
+      return new Response(body, { status: 200 });
+    }
+    return Response.json({ serverTime: new Date().toISOString(), cursor: 'x:1:1', orders: [], stations: [] });
+  }) as unknown as typeof fetch;
+  const store: TokenStore = { get: (key) => (key === 'session' ? stored : null), set: (key, value) => void (key === 'session' && (stored = value)) };
+  return {
+    model: new OwnerModel(new ApiClient('/api/v1', store, fetcher)),
+    token: () => stored,
+    sessions: () => sessions,
+    /** `now` are the restaurants this person has from here on. */
+    close(id: string, ...now: string[]) {
+      places = now;
+      say(id, 'location.closed', { reason: 'closed' });
+    },
+    change(...now: string[]) {
+      places = now;
+    },
+    setSessionDown: (value: boolean) => (sessionDown = value),
+    setEnded: (value: boolean) => (ended = value),
+    demoIsReady: () => startOver?.(),
+  };
+}
+const open = (model: OwnerModel) => model.state.place?.location.id ?? null;
+
+test('when a restaurant closes to someone, they stay signed in and are taken to another one of the same kind', async () => {
+  for (const [from, left, to] of [
+    ['real-1', ['demo-1', 'real-2'], 'real-2'],
+    ['demo-1', ['real-1', 'demo-2'], 'demo-2'],
+    ['real-1', ['demo-1'], 'demo-1'],
+  ] as const) {
+    const server = severalPlaces(from, 'demo-0', 'real-0');
+    const { model } = server;
+    await model.start();
+    assert.equal(open(model), from);
+    await wait(50);
+    server.close(from, ...left);
+    await wait(50);
+    assert.equal(model.state.phase, 'ready');
+    assert.equal(open(model), to);
+    assert.equal(server.token(), 'token');
+    assert.equal(model.state.moves, 1, 'the open screen belonged to the old restaurant');
+    await wait(50);
+    assert.equal(model.state.live?.getState().connection, 'live', 'the new one is followed');
+    model.state.live?.stop();
+  }
+});
+
+test('with no restaurant left, the screen for someone without one is shown, still signed in', async () => {
+  const server = severalPlaces('real-1');
+  const { model } = server;
+  await model.start();
+  await wait(50);
+  server.close('real-1');
+  await wait(50);
+  assert.equal(model.state.phase, 'noRestaurant');
+  assert.equal(model.state.live, null);
+  assert.equal(server.token(), 'token');
+  assert.equal(model.state.moves, 1);
+});
+
+test('when the session cannot be read after a restaurant closed, it is tried again until it can', async () => {
+  const server = severalPlaces('real-1');
+  const { model } = server;
+  await model.start();
+  await wait(50);
+  server.setSessionDown(true);
+  server.close('real-1', 'real-2');
+  await wait(200);
+  assert.equal(open(model), 'real-1');
+  assert.equal(model.state.live?.getState().connection, 'reconnecting', 'meanwhile it does not claim to be live');
+  server.setSessionDown(false);
+  await wait(1200);
+  assert.equal(open(model), 'real-2');
+  model.state.live?.stop();
+});
+
+test('when the sign-in ended as well, that is what is said', async () => {
+  const server = severalPlaces('real-1');
+  const { model } = server;
+  await model.start();
+  await wait(50);
+  server.setEnded(true);
+  server.close('real-1', 'real-2');
+  await wait(50);
+  assert.equal(model.state.phase, 'signedOut');
+  assert.equal(server.token(), null);
+});
+
+test('starting the demo over here is not mistaken for losing it', async () => {
+  const server = severalPlaces('demo-1', 'real-1');
+  const { model } = server;
+  await model.start();
+  await wait(50);
+  const before = server.sessions();
+  const over = model.openDemo(true);
+  await wait(20);
+  // The old demo closes before the answer to starting over is there.
+  server.close('demo-1', 'real-1', 'demo-2');
+  await wait(50);
+  assert.equal(server.sessions(), before, 'nobody is moved while it is being made');
+  server.demoIsReady();
+  await over;
+  assert.equal(open(model), 'demo-2');
+  await wait(1200);
+  assert.equal(open(model), 'demo-2');
+  assert.equal(model.state.moves, 0, 'whoever started over chooses the next screen');
+  assert.equal(server.sessions(), before + 1);
+  model.state.live?.stop();
+});

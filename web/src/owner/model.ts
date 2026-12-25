@@ -40,6 +40,8 @@ export interface OwnerState {
   elsewhere: boolean;
   /** The demo restaurant is being made or opened, which takes seconds. */
   openingDemo: 'open' | 'over' | null;
+  /** Goes up when the restaurant being looked at was closed to this person and another took its place. */
+  moves: number;
 }
 
 /**
@@ -83,6 +85,10 @@ const rememberPlace = (id: string | null): void => {
   }
 };
 
+/** How long to wait before asking again where to go: twice as long each time, up to the longest. */
+const FIRST_PAUSE_MS = 1000;
+const LONGEST_PAUSE_MS = 10_000;
+
 /** Bursts of events (one tap can cause several) reload the open screen once. */
 const COALESCE_MS = 200;
 
@@ -91,7 +97,7 @@ export function placesOf(session: SessionOverview): Place[] {
 }
 
 export class OwnerModel {
-  state: OwnerState = { phase: 'launching', meta: null, session: null, place: null, notice: null, live: null, changes: 0, elsewhere: false, openingDemo: null };
+  state: OwnerState = { phase: 'launching', meta: null, session: null, place: null, notice: null, live: null, changes: 0, elsewhere: false, openingDemo: null, moves: 0 };
   readonly api: ApiClient;
   private readonly listeners = new Set<() => void>();
   private retry: ReturnType<typeof setTimeout> | null = null;
@@ -136,11 +142,51 @@ export class OwnerModel {
 
   /** Reads who is signed in, and opens `goTo` or stays where one was. Call it again after changing a restaurant's settings. */
   async loadSession(goTo?: string): Promise<void> {
-    const session = await this.api.get<SessionOverview>('/session');
+    this.enter(await this.api.get<SessionOverview>('/session'), goTo);
+  }
+
+  private enter(session: SessionOverview, goTo?: string): void {
     const places = placesOf(session);
-    const wanted = goTo ?? this.state.place?.location.id ?? rememberedPlace();
-    const place = places.find((p) => p.location.id === wanted) ?? places[0] ?? null;
-    this.open(place, { session, phase: place ? 'ready' : 'noRestaurant', notice: null });
+    const current = this.state.place;
+    const wanted = goTo ?? current?.location.id ?? rememberedPlace();
+    // From a restaurant that is gone, stay among the real ones or in the demo: a lesson in the demo
+    // must not go on in a real kitchen.
+    const place = places.find((p) => p.location.id === wanted) ?? places.find((p) => p.demo === current?.demo) ?? places[0] ?? null;
+    const wentThere = goTo !== undefined && place?.location.id === goTo;
+    const moved = current !== null && !wentThere && !places.some((p) => p.location.id === current.location.id);
+    this.open(place, { session, phase: place ? 'ready' : 'noRestaurant', notice: null, moves: this.state.moves + (moved ? 1 : 0) });
+  }
+
+  /**
+   * The restaurant being followed is no longer open to this person, who is still signed in: they
+   * were removed from it, or the demo was started over somewhere else. Go where they still may.
+   */
+  private async leaveClosed(live: LiveStore): Promise<void> {
+    let pause = FIRST_PAUSE_MS;
+    while (this.state.live === live) {
+      // Whoever starts the demo over here is taken to the new one by that.
+      if (!this.state.openingDemo) {
+        try {
+          const session = await this.api.get<SessionOverview>('/session');
+          if (this.state.live !== live) return;
+          this.enter(session);
+          if (this.state.live !== live) return;
+          // The server still lists it: follow it again, though not at once.
+          await new Promise((resolve) => setTimeout(resolve, LONGEST_PAUSE_MS));
+          if (this.state.live === live) live.start();
+          return;
+        } catch (error) {
+          if (this.state.live !== live) return;
+          if (error instanceof ApiError && error.sessionEnded) {
+            this.accessLost();
+            return;
+          }
+          // Not reached: the screen says that it is reconnecting, and this tries again.
+        }
+      }
+      await new Promise((resolve) => setTimeout(resolve, pause));
+      pause = Math.min(pause * 2, LONGEST_PAUSE_MS);
+    }
   }
 
   /** Shows a place and follows it live. Nothing of one restaurant is carried into another. */
@@ -156,7 +202,15 @@ export class OwnerModel {
   }
 
   private follow(locationId: string): LiveStore {
-    const live = new LiveStore(this.api, locationId, () => this.accessLost(), () => this.bumpSoon());
+    const live: LiveStore = new LiveStore(
+      this.api,
+      locationId,
+      (error) => {
+        if (error.placeClosed) void this.leaveClosed(live);
+        else this.accessLost();
+      },
+      () => this.bumpSoon(),
+    );
     let before = live.getState().connection;
     live.subscribe(() => {
       const now = live.getState().connection;

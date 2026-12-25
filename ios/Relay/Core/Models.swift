@@ -106,6 +106,17 @@ struct SessionOverview: Decodable {
     let businesses: [Business]
     let environment: Environment
     let idleLockSeconds: Int
+
+    /// The location to show: the one a shared device belongs to, the one asked for (`opening`), or
+    /// the one that was open. If that is gone, another one, or nil when there is none. `inDemo` says
+    /// whether the one that was open is the demo: a lesson in the demo must not go on in a real kitchen.
+    func location(opening: String?, current: String?, inDemo: Bool?) -> String? {
+        let all = businesses.flatMap { business in business.locations.map { (id: $0.id, demo: business.isDemo) } }
+        for wanted in [device?.locationId, opening, current] {
+            if let wanted, all.contains(where: { $0.id == wanted }) { return wanted }
+        }
+        return (all.first { $0.demo == inDemo } ?? all.first)?.id
+    }
 }
 
 struct DeviceContext: Decodable {

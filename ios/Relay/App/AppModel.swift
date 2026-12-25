@@ -46,6 +46,7 @@ final class AppModel: ObservableObject {
     /// A restaurant that was created while the session that lists it could not be loaded. Trying
     /// again with the same details opens it, and does not create a second one.
     private var madeButNotOpened: (details: JSONValue, locationId: String)?
+    private var openingRestaurant = false
 
     private static let sessionKey = "session-token"
     private static let deviceKey = "device-token"
@@ -133,22 +134,53 @@ final class AppModel: ObservableObject {
     /// that lists it has loaded, so a failure leaves them where they were.
     private func loadSession(opening: String? = nil) async throws {
         guard let api else { throw APIError.notConfigured }
-        let overview: SessionOverview = try await api.get("/session")
+        enter(try await api.get("/session"), opening: opening)
+    }
+
+    private func enter(_ overview: SessionOverview, opening: String? = nil) {
+        let inDemo = workspace?.isDemo
         session = overview
-        let locations = overview.businesses.flatMap(\.locations)
-        if let pinned = overview.device?.locationId, locations.contains(where: { $0.id == pinned }) {
-            select(locationId: pinned)
-        } else if let opening, locations.contains(where: { $0.id == opening }) {
-            select(locationId: opening)
-        } else if let current = selectedLocationId, locations.contains(where: { $0.id == current }) {
-            select(locationId: current)
-        } else if let first = locations.first {
-            select(locationId: first.id)
-        } else {
-            select(locationId: nil)
-        }
+        select(locationId: overview.location(opening: opening, current: selectedLocationId, inDemo: inDemo))
         notice = nil
         phase = .ready
+    }
+
+    /// The location being followed is no longer open to this person, who is still signed in: they
+    /// were removed from it, or the demo was started over somewhere else. Go where they still may.
+    private func leaveClosed(_ closed: LiveStore) async {
+        guard let api else { return }
+        var pause = 1.0
+        while live === closed {
+            // Whoever starts the demo over here is taken to the new one by that.
+            if !openingRestaurant {
+                do {
+                    let overview: SessionOverview = try await api.get("/session")
+                    guard live === closed else { return }
+                    enter(overview)
+                    guard live === closed else { return }
+                    // The server still lists it: follow it again, though not at once.
+                    try? await Task.sleep(for: .seconds(10))
+                    if live === closed { closed.start() }
+                    return
+                } catch let error as APIError where error.isSessionEnded || error.isLocked {
+                    if live === closed { accessLost(error) }
+                    return
+                } catch {
+                    // Not reached: the screen says that it is reconnecting, and this tries again.
+                }
+            }
+            try? await Task.sleep(for: .seconds(pause))
+            pause = min(pause * 2, 10)
+        }
+    }
+
+    private func liveEnded(_ error: APIError) {
+        // A shared device belongs to one location, so there it asks for a PIN again.
+        if error.isLocationClosed, session?.device == nil, let live {
+            Task { await leaveClosed(live) }
+        } else {
+            accessLost(error)
+        }
     }
 
     /// Re-reads access after something changed it (a new restaurant, an updated grant).
@@ -170,7 +202,7 @@ final class AppModel: ObservableObject {
             selectedLocationId = locationId
             UserDefaults.standard.set(locationId, forKey: "selectedLocationId")
             if let locationId, let api {
-                let store = LiveStore(api: api, locationId: locationId) { [weak self] error in self?.accessLost(error) }
+                let store = LiveStore(api: api, locationId: locationId) { [weak self] error in self?.liveEnded(error) }
                 live = store
                 store.start()
             }
@@ -229,6 +261,8 @@ final class AppModel: ObservableObject {
 
     private func openRestaurant(_ make: (APIClient) async throws -> String) async throws {
         guard let api else { throw APIError.notConfigured }
+        openingRestaurant = true
+        defer { openingRestaurant = false }
         do {
             let locationId = try await make(api)
             try await loadSession(opening: locationId)

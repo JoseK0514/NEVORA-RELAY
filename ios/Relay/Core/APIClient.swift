@@ -85,6 +85,38 @@ enum APIError: Error, Equatable {
     var isWrongSecret: Bool { code == "INVALID_PIN" || code == "INVALID_CREDENTIALS" }
     var isLocked: Bool { status == 423 }
 
+    private static let locationClosedCode = "LOCATION_CLOSED"
+    /// Still signed in, but this place is no longer open to this person. Only the live store says so.
+    var isLocationClosed: Bool { code == APIError.locationClosedCode }
+    /// Nothing more can be read of this place with this session.
+    var endsAccess: Bool { isSessionEnded || isLocked || isLocationClosed }
+
+    private static func ended(_ status: Int, _ code: String) -> APIError {
+        .server(status: status, code: code, message: status == 423 ? String(localized: "This device was locked.") : String(localized: "Your access on this device has ended."),
+                reasons: [], retryAfterSeconds: nil)
+    }
+
+    static var locationClosed: APIError { ended(404, locationClosedCode) }
+
+    /// Why a location's event stream did not open.
+    static func streamRefused(status: Int) -> APIError {
+        switch status {
+        case 404: return locationClosed
+        case 423: return ended(status, "SESSION_LOCKED")
+        default: return ended(status, "STREAM_REFUSED")
+        }
+    }
+
+    /// The error that the last event of a stream stands for, when the server ends it. Nil for any other event.
+    static func streamEnded(by event: String) -> APIError? {
+        switch event {
+        case "session.revoked": return ended(401, "SESSION_REVOKED")
+        case "session.locked": return ended(423, "SESSION_LOCKED")
+        case "location.closed": return locationClosed
+        default: return nil
+        }
+    }
+
     /// Refusals a cook or the pass meets while working a ticket, worded here so they read in the
     /// device's language. Every other refusal is shown in the server's own words.
     private var kitchenWording: String? {

@@ -81,6 +81,17 @@ final class LiveStore: ObservableObject {
         noticeTimer = nil
     }
 
+    /// The session ended or was locked, or this place was closed to the person: there is nothing left
+    /// to follow here. Until the app has moved on, the screen says that it is not up to date.
+    private func ended(_ error: APIError) {
+        runner?.cancel()
+        runner = nil
+        reads.stop()
+        streamOpen = false
+        connection = .reconnecting
+        onAccessLost(error)
+    }
+
     /// Live means that the stream is up and that what it reported is on screen, or is being read.
     private func showConnection() {
         guard streamOpen else { return }
@@ -130,8 +141,9 @@ final class LiveStore: ObservableObject {
                 try await consume { delay = 1.0 }
             } catch is CancellationError {
                 return
-            } catch let error as APIError where error.isSessionEnded || error.isLocked {
-                onAccessLost(error)
+            } catch let error as APIError where error.endsAccess {
+                if Task.isCancelled { return }
+                ended(error)
                 return
             } catch let error as APIError {
                 if board == nil, boardAvailable { boardError = error.message }
@@ -168,6 +180,8 @@ final class LiveStore: ObservableObject {
                 streamCursor = fresh.cursor
                 needsSnapshot = false
             }
+        } catch let error as APIError where error.status == 404 {
+            throw APIError.locationClosed
         } catch let error as APIError where error.status == 403 {
             // No kitchen access: the stream still reports changes for the screens this person can see.
             if reads.show(turn) {
@@ -199,8 +213,7 @@ final class LiveStore: ObservableObject {
         }
         guard let http = response as? HTTPURLResponse else { throw APIError.unreachable }
         guard http.statusCode == 200 else {
-            throw APIError.server(status: http.statusCode, code: http.statusCode == 423 ? "SESSION_LOCKED" : "STREAM_REFUSED",
-                                  message: String(localized: "Your access on this device has ended."), reasons: [], retryAfterSeconds: nil)
+            throw APIError.streamRefused(status: http.statusCode)
         }
         var parser = ServerEventParser()
         for try await byte in bytes {
@@ -211,6 +224,7 @@ final class LiveStore: ObservableObject {
     }
 
     private func handle(_ event: ServerEvent) throws {
+        if let end = APIError.streamEnded(by: event.name) { throw end }
         let payload = (try? RelayJSON.decoder.decode(StreamPayload.self, from: Data(event.data.utf8)))
         switch event.name {
         case "stream.open":
@@ -234,10 +248,6 @@ final class LiveStore: ObservableObject {
             board = nil
             scheduleRefresh()
             changeCount += 1
-        case "session.revoked":
-            throw APIError.server(status: 401, code: "SESSION_REVOKED", message: String(localized: "Your access on this device has ended."), reasons: [], retryAfterSeconds: nil)
-        case "session.locked":
-            throw APIError.server(status: 423, code: "SESSION_LOCKED", message: String(localized: "This device was locked."), reasons: [], retryAfterSeconds: nil)
         default:
             guard accept(payload) else { return }
             changeCount += 1
@@ -271,8 +281,8 @@ final class LiveStore: ObservableObject {
 
     /// Answers whether to try again.
     private func readFailed(_ error: Error) -> Bool {
-        if let error = error as? APIError, error.isSessionEnded || error.isLocked {
-            onAccessLost(error)
+        if let error = error as? APIError, error.endsAccess {
+            ended(error)
             return false
         }
         if board == nil { boardError = error.userMessage }

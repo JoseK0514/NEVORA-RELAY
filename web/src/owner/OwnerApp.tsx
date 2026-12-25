@@ -87,6 +87,14 @@ function Rooms({ model }: { model: OwnerModel }) {
   useEffect(() => {
     if (ready && BEFORE.has(path)) navigate(home, { replace: true });
   }, [ready, path, home]);
+  // What was open belongs to a restaurant that is no longer there: start at the beginning of the next.
+  const { moves } = state;
+  const moved = useRef(moves);
+  useEffect(() => {
+    if (moved.current === moves) return;
+    moved.current = moves;
+    navigate('/', { replace: true });
+  }, [moves]);
   // A new screen is announced and read from its title, as a new page would be.
   const main = useRef<HTMLElement>(null);
   const shown = useRef<string | null>(null);

@@ -3,7 +3,7 @@
 // The store never computes kitchen state. An event only says "something changed"; the store then
 // reloads the server's snapshot. If continuity cannot be proven (a gap, an expired cursor, a new
 // authority after recovery) it reloads. The same rules as ios/Relay/Core/LiveStore.swift.
-import { ApiError, type ApiClient } from './api.ts';
+import { ApiError, type ApiClient, placeClosed } from './api.ts';
 import { hands } from './calm.ts';
 import { t } from './i18n.ts';
 import { continuity, ServerEventParser, type ServerEvent } from './sse.ts';
@@ -94,6 +94,12 @@ export class LiveStore {
     if (this.state.connection === 'live') this.set({ connection: 'reconnecting' });
   }
 
+  /** The session ended or was locked, or this place was closed to the person: there is nothing left to follow here. */
+  private ended(error: ApiError): void {
+    this.stop();
+    this.onAccessLost(error);
+  }
+
   /** The stream reported a change that the board on screen does not hold yet. */
   private get behind(): boolean {
     return this.state.boardAvailable && this.shown < this.needed;
@@ -115,7 +121,7 @@ export class LiveStore {
     try {
       await this.loadSnapshot(false);
     } catch (error) {
-      if (error instanceof ApiError && (error.sessionEnded || error.locked)) this.onAccessLost(error);
+      if (error instanceof ApiError && error.endsAccess) this.ended(error);
       else if (!this.state.board) this.set({ boardError: error instanceof Error ? error.message : String(error) });
     }
   }
@@ -130,8 +136,8 @@ export class LiveStore {
         });
       } catch (error) {
         if (signal.aborted) return;
-        if (error instanceof ApiError && (error.sessionEnded || error.locked)) {
-          this.onAccessLost(error);
+        if (error instanceof ApiError && error.endsAccess) {
+          this.ended(error);
           return;
         }
         if (error instanceof ApiError && error.kind === 'server' && !this.state.board && this.state.boardAvailable) this.set({ boardError: error.message });
@@ -170,6 +176,7 @@ export class LiveStore {
         this.needsSnapshot = false;
       }
     } catch (error) {
+      if (error instanceof ApiError && error.status === 404) throw placeClosed();
       if (!(error instanceof ApiError) || error.status !== 403) throw error;
       // No kitchen access for this person.
       if (turn > this.shown) {
@@ -201,6 +208,7 @@ export class LiveStore {
         response = await this.api.open('GET', `/locations/${this.locationId}/events`, { query: { cursor: this.streamCursor }, accept: 'text/event-stream', signal: attempt.signal });
       } catch (error) {
         if (error instanceof ApiError && error.kind === 'server') {
+          if (error.status === 404) throw placeClosed();
           const code = error.status === 423 ? 'SESSION_LOCKED' : error.status === 401 ? 'SESSION_REVOKED' : 'STREAM_REFUSED';
           throw new ApiError('server', t('Your access on this device has ended.'), error.status, code);
         }
@@ -263,6 +271,8 @@ export class LiveStore {
         throw new ApiError('server', t('Your access on this device has ended.'), 401, 'SESSION_REVOKED');
       case 'session.locked':
         throw new ApiError('server', t('This device was locked.'), 423, 'SESSION_LOCKED');
+      case 'location.closed':
+        throw placeClosed();
       default:
         if (this.accept(payload)) this.scheduleRefresh();
     }
@@ -306,8 +316,8 @@ export class LiveStore {
     try {
       await this.loadSnapshot(false, true);
     } catch (error) {
-      if (error instanceof ApiError && (error.sessionEnded || error.locked)) {
-        this.onAccessLost(error);
+      if (error instanceof ApiError && error.endsAccess) {
+        this.ended(error);
         return;
       }
       this.failedReads += 1;

@@ -2,7 +2,7 @@
 // ios/RelayTests/BoardReadsTests.swift checks.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ApiClient, type TokenStore } from '../src/api.ts';
+import { ApiClient, type ApiError, type TokenStore } from '../src/api.ts';
 import { LiveStore } from '../src/live.ts';
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -14,6 +14,8 @@ function fakeServer() {
   let sequence = 1;
   let down = false;
   let boardDown = false;
+  let gone = false;
+  let opened = 0;
   let slow = 0;
   let reads = 0;
   let stream: ReadableStreamDefaultController<Uint8Array> | null = null;
@@ -21,6 +23,8 @@ function fakeServer() {
   const cursor = () => `loc:1:${sequence}`;
   const fetcher = (async (url: string, init?: RequestInit) => {
     if (down) throw new TypeError('Failed to fetch');
+    if (url.includes('/events')) opened += 1;
+    if (gone) return Response.json({ error: { code: 'NOT_FOUND', message: 'Location not found.' } }, { status: 404 });
     if (url.includes('/events')) {
       const body = new ReadableStream<Uint8Array>({
         start(c) {
@@ -56,6 +60,12 @@ function fakeServer() {
     },
     setDown(value: boolean) {
       down = value;
+    },
+    /** How often the stream was asked for. */
+    opened: () => opened,
+    /** The person is still signed in, but this place answers as if it were not there. */
+    setGone(value: boolean) {
+      gone = value;
     },
     /** The stream stays up, but the board cannot be read. */
     setBoardDown(value: boolean) {
@@ -144,4 +154,63 @@ test('under a steady stream of events the board keeps up, and the last change is
   assert.ok(during > 5, `after a second of events the board holds ${during} of 21 tickets`);
   assert.equal(board?.length, 21);
   assert.ok(server.reads() - before <= 6, `${server.reads() - before} reads for 20 events`);
+});
+
+/** Follows a place until access to it ends, and says how it ended. */
+function followUntilLost(server: ReturnType<typeof fakeServer>) {
+  const lost: ApiError[] = [];
+  const live = new LiveStore(new ApiClient('http://x', tokens, server.fetcher), 'loc', (error) => lost.push(error));
+  live.start();
+  return { live, lost };
+}
+
+test('a place that closes is reported once, as closed and not as signed out, and is not asked for again', async () => {
+  const server = fakeServer();
+  const { live, lost } = followUntilLost(server);
+  await wait(100);
+  server.say('location.closed', { reason: 'closed' });
+  await wait(1500);
+  assert.equal(lost.length, 1);
+  assert.equal(lost[0]?.placeClosed, true);
+  assert.equal(lost[0]?.sessionEnded, false);
+  assert.equal(lost[0]?.locked, false);
+  assert.equal(server.opened(), 1);
+  assert.equal(live.getState().connection, 'reconnecting', 'it does not claim to be live');
+});
+
+test('a place that closed while the connection was down is found out on the way back', async () => {
+  const server = fakeServer();
+  const { lost } = followUntilLost(server);
+  await wait(100);
+  server.setGone(true);
+  server.cut();
+  server.back();
+  await wait(1500);
+  assert.equal(lost.length, 1);
+  assert.equal(lost[0]?.placeClosed, true);
+  assert.equal(server.opened(), 2);
+});
+
+test('a place whose board is gone after a change is closed too', async () => {
+  const server = fakeServer();
+  const { lost } = followUntilLost(server);
+  await wait(100);
+  server.setGone(true);
+  server.newTicket('102');
+  await wait(1500);
+  assert.equal(lost.length, 1);
+  assert.equal(lost[0]?.placeClosed, true);
+});
+
+test('a locked or ended session is still told apart from a closed place', async () => {
+  for (const [event, kind] of [['session.locked', 'locked'], ['session.revoked', 'sessionEnded']] as const) {
+    const server = fakeServer();
+    const { lost } = followUntilLost(server);
+    await wait(100);
+    server.say(event, {});
+    await wait(50);
+    assert.equal(lost.length, 1);
+    assert.equal(lost[0]?.[kind], true, event);
+    assert.equal(lost[0]?.placeClosed, false, event);
+  }
 });

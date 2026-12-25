@@ -4,6 +4,8 @@ import { t } from './i18n.ts';
 
 export type ApiErrorKind = 'server' | 'unreachable' | 'unreadable';
 
+const PLACE_CLOSED = 'LOCATION_CLOSED';
+
 export class ApiError extends Error {
   readonly kind: ApiErrorKind;
   readonly status: number;
@@ -26,7 +28,19 @@ export class ApiError extends Error {
   get locked(): boolean {
     return this.kind === 'server' && this.status === 423;
   }
+
+  /** Still signed in, but this place is no longer open to this person. Only the live store says so. */
+  get placeClosed(): boolean {
+    return this.code === PLACE_CLOSED;
+  }
+
+  /** Nothing more can be read of this place with this session. */
+  get endsAccess(): boolean {
+    return this.sessionEnded || this.locked || this.placeClosed;
+  }
 }
+
+export const placeClosed = () => new ApiError('server', t('Your access on this device has ended.'), 404, PLACE_CLOSED);
 
 export const unreachable = () => new ApiError('unreachable', t('Can’t reach the server. Check the connection and try again.'));
 

@@ -192,3 +192,56 @@ final class PagesTests: XCTestCase {
         XCTAssertEqual(join(first, [Row(id: 2, at: 5), Row(id: 3, at: 5), Row(id: 4, at: 4)]).map(\.id), [1, 2, 3, 4])
     }
 }
+
+/// Losing one restaurant is not losing the sign-in. The same rules as web/src/owner/model.ts.
+final class ClosedLocationTests: XCTestCase {
+    func testAStreamThatEndsSaysWhy() throws {
+        let closed = try XCTUnwrap(APIError.streamEnded(by: "location.closed"))
+        XCTAssertTrue(closed.isLocationClosed)
+        XCTAssertFalse(closed.isSessionEnded || closed.isLocked, "the person stays signed in")
+        XCTAssertEqual(APIError.streamEnded(by: "session.revoked")?.isSessionEnded, true)
+        XCTAssertEqual(APIError.streamEnded(by: "session.locked")?.isLocked, true)
+        XCTAssertNil(APIError.streamEnded(by: "kitchen.order.changed"))
+        XCTAssertNil(APIError.streamEnded(by: "access.changed"))
+    }
+
+    func testAStreamThatDoesNotOpenSaysWhy() {
+        XCTAssertTrue(APIError.streamRefused(status: 404).isLocationClosed)
+        XCTAssertTrue(APIError.streamRefused(status: 401).isSessionEnded)
+        XCTAssertTrue(APIError.streamRefused(status: 423).isLocked)
+        XCTAssertFalse(APIError.streamRefused(status: 503).endsAccess, "a server in trouble is tried again")
+        let missing = APIError.server(status: 404, code: "NOT_FOUND", message: "", reasons: [], retryAfterSeconds: nil)
+        XCTAssertFalse(missing.endsAccess, "something else that is missing does not close the location")
+    }
+
+    func testWhereToGoFromALocationThatIsGone() throws {
+        let session = try session([("demo", true), ("real", false), ("other", false)])
+        XCTAssertEqual(session.location(opening: nil, current: "other", inDemo: false), "other", "what is still open stays")
+        XCTAssertEqual(session.location(opening: "real", current: "demo", inDemo: true), "real")
+        XCTAssertEqual(session.location(opening: nil, current: "gone", inDemo: false), "real", "not from a real kitchen into the demo")
+        XCTAssertEqual(session.location(opening: nil, current: "gone", inDemo: true), "demo", "and not from the demo into a real kitchen")
+        XCTAssertEqual(session.location(opening: nil, current: nil, inDemo: nil), "demo")
+        XCTAssertEqual(try self.session([("real", false)]).location(opening: nil, current: "gone", inDemo: true), "real")
+        XCTAssertNil(try self.session([]).location(opening: nil, current: "gone", inDemo: false))
+    }
+
+    func testASharedDeviceStaysWithItsLocation() throws {
+        let session = try session([("one", false), ("two", false)], device: "two")
+        XCTAssertEqual(session.location(opening: nil, current: "one", inDemo: false), "two")
+    }
+
+    private func session(_ places: [(id: String, demo: Bool)], device: String? = nil) throws -> SessionOverview {
+        let businesses = places.map { place in
+            """
+            {"id":"b-\(place.id)","name":"\(place.id)","synthetic":true,"demo":\(place.demo),"role":"owner","membershipId":"m","locations":[
+              {"id":"\(place.id)","name":"Main","timezone":"UTC","serviceDayCutoff":"04:00","authorityEpoch":1,"status":"active","permissions":[]}]}
+            """
+        }
+        let paired = device.map { "{\"id\":\"d\",\"label\":\"Tablet\",\"mode\":\"station\",\"locationId\":\"\($0)\",\"stationIds\":[]}" } ?? "null"
+        let json = """
+        {"user":{"id":"u","displayName":"Dana"},"sessionKind":"password","expiresAt":"2026-01-15T17:30:00.000Z","device":\(paired),
+         "businesses":[\(businesses.joined(separator: ","))],"environment":{"name":"local","label":"Local","synthetic":true},"idleLockSeconds":300}
+        """
+        return try RelayJSON.decoder.decode(SessionOverview.self, from: Data(json.utf8))
+    }
+}
