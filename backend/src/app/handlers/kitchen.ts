@@ -37,7 +37,7 @@ interface Graph {
 async function lockOrder(ctx: CommandCtx, orderId: string, expectedOrderVersion: number): Promise<Record<string, any>> {
   const order = await ctx.tx.maybeOne('SELECT * FROM commercial_orders WHERE id = $1 FOR UPDATE', [orderId]);
   if (!order) throw notFound('Order');
-  if (order.recovery_required) throw conflict('ORDER_IN_RECOVERY', 'This order is quarantined until a manager reconciles it.');
+  if (order.recovery_required) throw conflict('ORDER_IN_RECOVERY', 'This order is on hold until a manager reviews it.');
   if (order.version !== expectedOrderVersion) {
     throw conflict('ORDER_VERSION_CONFLICT', 'This order changed. Review the current ticket before acting.', { currentOrderVersion: order.version });
   }
@@ -435,7 +435,7 @@ export const openReplacementRun = defineHandler({
     if (runs.some((r) => r.state === 'active' || r.state === 'ready')) {
       throw conflict('RUN_STILL_OPEN', 'This order still has kitchen work in progress. Use a remake on the ticket instead.');
     }
-    if (!runs.some((r) => r.state === 'handed_off')) throw unprocessable('NOT_HANDED_OFF', 'A replacement run is only for an order that was already handed off.');
+    if (!runs.some((r) => r.state === 'handed_off')) throw unprocessable('NOT_HANDED_OFF', 'A replacement is only for an order that was already handed off.');
     // The completed run stays immutable. This opens a new numbered run for replacement work only; it is never a second sale.
     const runId = await openRun(ctx, p.orderId, 'replacement', p.reason);
     let portions = 0;

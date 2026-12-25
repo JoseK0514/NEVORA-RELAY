@@ -239,7 +239,7 @@ struct TestTicketScreen: View {
     #if DEBUG
     /// One portion of the first item in the Simulated POS's catalog.
     private func sendFromSimulatedPOS() async {
-        await runner.run("test-ticket", success: String(localized: "Test ticket sent")) {
+        await runner.run("test-ticket", success: String(localized: "Test ticket sent to the kitchen")) {
             let state: SimState = try await model.get("/dev/simpos/state")
             // An item sold by the portion, so the test ticket is one plain portion.
             guard let item = state.catalog.items.first(where: { $0.soldBy != "WEIGHT" }) ?? state.catalog.items.first else { throw APIError.notConfigured }
@@ -453,7 +453,7 @@ struct OpeningCountScreen: View {
         let counts: [JSONValue] = ready.map { line in
             ["ingredientId": .string(line.ingredient.id), "observedQuantity": .string(line.quantity), "unit": .string(line.ingredient.baseUnit)]
         }
-        let ok = await runner.run("opening", success: ready.count == 1 ? String(localized: "1 ingredient counted") : String(localized: "\(ready.count) ingredients counted")) {
+        let ok = await runner.run("opening", success: ready.count == 1 ? String(localized: "1 ingredient counted. On hand is now what you typed.") : String(localized: "\(ready.count) ingredients counted. On hand is now what you typed.")) {
             try await model.command("inventory.countMany", ["opening": true, "counts": .array(counts)])
         }
         if ok {

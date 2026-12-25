@@ -39,6 +39,12 @@ export class UnitError extends Error {
   }
 }
 
+/** An amount in a sentence for people: "4.2 kg", "20 L", "15" for things that are counted. */
+export function plainAmount(quantity: string, unit: string): string {
+  const number = quantity.replace(/\.?0+$/, '');
+  return unit === 'each' ? number : `${number} ${unit === 'l' ? 'L' : unit}`;
+}
+
 export function dimensionOf(unit: string): Dimension | null {
   return STANDARD_UNITS[unit]?.dimension ?? null;
 }

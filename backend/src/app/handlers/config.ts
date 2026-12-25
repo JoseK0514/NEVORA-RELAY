@@ -250,7 +250,7 @@ export const resolveException = defineHandler({
     const e = await ctx.tx.maybeOne('SELECT id, status, dedupe_key, type FROM operational_exceptions WHERE id = $1 FOR UPDATE', [p.exceptionId]);
     if (!e) throw notFound('Exception');
     if (e.status !== 'open') throw conflict('EXCEPTION_ALREADY_RESOLVED', 'This item was already resolved.');
-    if (e.type === 'LATE_CHANGE_AFTER_HANDOFF') throw unprocessable('RESOLVE_ON_ORDER', 'Resolve this from the order: dismiss the change or open a replacement run.');
+    if (e.type === 'LATE_CHANGE_AFTER_HANDOFF') throw unprocessable('RESOLVE_ON_ORDER', 'Decide this on the order: acknowledge the change or send a replacement.');
     await resolveExceptionByKey(ctx, e.dedupe_key, p.resolution, p.note);
     ctx.audit('exception.resolved', 'operational_exception', p.exceptionId, { resolution: p.resolution, exceptionType: e.type }, p.note);
     return { exceptionId: p.exceptionId, status: 'resolved' };

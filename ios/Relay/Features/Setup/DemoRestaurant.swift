@@ -74,7 +74,7 @@ struct DemoSection: View {
                 // On the button itself: anything attached to a list section is repeated on each of
                 // its rows, and a sheet asked for by several rows at once does not open.
                 .confirmationDialog("Start the demo over?", isPresented: $confirmStartOver, titleVisibility: .visible) {
-                    Button("Start over", role: .destructive) {
+                    Button("Start over") {
                         Task { await runner.run("start-over") { try await model.openDemo(startOver: true) } }
                     }
                     Button("Cancel", role: .cancel) {}

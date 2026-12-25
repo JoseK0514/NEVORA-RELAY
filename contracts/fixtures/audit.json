@@ -99,7 +99,7 @@
       "reason": null,
       "detail": {
         "ingredientId": "00000000-0000-4000-8000-000000000032",
-        "cutoffSequence": 54,
+        "cutoffSequence": 59,
         "expectedAtCutoff": "4.700000"
       },
       "at": "2026-01-15T17:30:00.000Z"
@@ -143,7 +143,7 @@
       "reason": null,
       "detail": {
         "ingredientId": "00000000-0000-4000-8000-000000000036",
-        "cutoffSequence": 49,
+        "cutoffSequence": 54,
         "expectedAtCutoff": "16.000000"
       },
       "at": "2026-01-15T17:30:00.000Z"

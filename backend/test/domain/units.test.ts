@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { formatQty, parseQty } from '../../src/domain/decimal.ts';
-import { toBase, UnitError } from '../../src/domain/units.ts';
+import { plainAmount, toBase, UnitError } from '../../src/domain/units.ts';
 
 const to = (quantity: string, from: string, baseUnit: string, dimension: 'mass' | 'volume' | 'count' = 'mass') =>
   formatQty(toBase(parseQty(quantity), from, { baseUnit, dimension }, []).base);
@@ -20,6 +20,13 @@ describe('weights in either system', () => {
     assert.equal(to('16', 'oz', 'lb'), '1.000000');
     assert.equal(to('1600000', 'oz', 'lb'), '100000.000000');
     assert.equal(to('100000', 'lb', 'oz'), '1600000.000000');
+  });
+
+  it('writes an amount the way a person reads it', () => {
+    assert.deepEqual(
+      [plainAmount('4.200000', 'kg'), plainAmount('20.000000', 'l'), plainAmount('15.000000', 'each'), plainAmount('0.000000', 'lb')],
+      ['4.2 kg', '20 L', '15', '0 lb'],
+    );
   });
 
   it('never turns a weight into a count or a volume', () => {

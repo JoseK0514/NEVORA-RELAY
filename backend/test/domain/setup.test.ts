@@ -181,7 +181,7 @@ test('one list for the opening count: every line counted and applied, or none', 
       ['Potatoes', 'count_adjustment', 25.5],
     ],
   );
-  assert.match(journal[0].reason, /^Opening count: observed 20/);
+  assert.match(journal[0].reason, /^Opening count: 20 L counted, 0 L expected$/);
   assert.equal((await biz.sql(`SELECT count(*)::int AS n FROM stock_counts WHERE status = 'finalized'`))[0].n, 3, 'each line is its own recorded count');
 
   s = await setup();
