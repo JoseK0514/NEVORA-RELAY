@@ -26,6 +26,7 @@
           "name": "Main",
           "timezone": "America/New_York",
           "serviceDayCutoff": "04:00",
+          "targetTicketMinutes": 10,
           "authorityEpoch": 1,
           "status": "active",
           "permissions": [

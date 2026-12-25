@@ -5,7 +5,7 @@ import { formatQty, fromDb, isWhole, type Micro, mulQty, ONE, wholeUnits } from 
 import { conflict } from '../errors.ts';
 import { openException, resolveExceptionByKey } from './exceptions.ts';
 import type { LocationCtx } from './location-tx.ts';
-import { consumeReservations, lockBalances, releaseReservations, reserve, txBalances } from './stock.ts';
+import { consumeReservations, lockBalances, releaseReservations, reserve, restoreConsumption, txBalances } from './stock.ts';
 
 export interface LineModifier {
   externalModifierId: string;
@@ -326,11 +326,28 @@ export async function cancelAttempt(
 export async function beginPreparation(ctx: LocationCtx, attempt: { id: string; order_id: string }): Promise<number> {
   const r = await ctx.tx.query(
     `UPDATE preparation_attempts SET state = 'preparing', consumed = true, started_at = now(), version = version + 1
-     WHERE id = $1 AND state = 'queued' AND consumed = false RETURNING id`,
+     WHERE id = $1 AND state = 'queued' AND consumed = false RETURNING id, start_undos`,
     [attempt.id],
   );
   if (r.rowCount !== 1) throw conflict('ATTEMPT_NOT_QUEUED', 'This portion already started.');
-  return consumeReservations(ctx, txBalances(ctx), { id: attempt.id, orderId: attempt.order_id });
+  return consumeReservations(ctx, txBalances(ctx), { id: attempt.id, orderId: attempt.order_id, startUndos: r.rows[0].start_undos });
+}
+
+/** How long after tapping Start the same person may take it back. */
+export const UNDO_START_SECONDS = 30;
+
+/**
+ * The reverse of beginPreparation, for a Start tapped by mistake: the portion is waiting again,
+ * what it used is back on the shelf and held for it.
+ */
+export async function revertPreparation(ctx: LocationCtx, attempt: { id: string; order_id: string }): Promise<number> {
+  const r = await ctx.tx.query(
+    `UPDATE preparation_attempts SET state = 'queued', consumed = false, started_at = NULL, start_undos = start_undos + 1, version = version + 1
+     WHERE id = $1 AND state = 'preparing' AND consumed = true RETURNING id`,
+    [attempt.id],
+  );
+  if (r.rowCount !== 1) throw conflict('ATTEMPT_NOT_PREPARING', 'This portion is no longer being prepared.');
+  return restoreConsumption(ctx, txBalances(ctx), { id: attempt.id, orderId: attempt.order_id });
 }
 
 export interface RunStatus {

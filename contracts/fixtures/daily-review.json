@@ -14,7 +14,10 @@
     "replacementRuns": 0,
     "remakes": 0,
     "portionsStarted": 2,
-    "averagePrepSeconds": 0
+    "averagePrepSeconds": 0,
+    "targetTicketMinutes": 10,
+    "averageTicketSeconds": 0,
+    "lateTickets": 0
   },
   "exceptions": {
     "opened": 2,

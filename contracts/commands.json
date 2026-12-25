@@ -35,6 +35,40 @@
       }
     },
     {
+      "type": "kitchen.undoStart",
+      "permissions": [
+        "kitchen.work"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "taskId",
+          "expectedOrderVersion",
+          "expectedRunVersion",
+          "expectedAttemptVersion"
+        ],
+        "properties": {
+          "taskId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "expectedOrderVersion": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "expectedRunVersion": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "expectedAttemptVersion": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
       "type": "kitchen.readyTask",
       "permissions": [
         "kitchen.work"
@@ -918,6 +952,11 @@
           "serviceDayCutoff": {
             "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
             "type": "string"
+          },
+          "targetTicketMinutes": {
+            "minimum": 1,
+            "maximum": 120,
+            "type": "integer"
           }
         }
       }

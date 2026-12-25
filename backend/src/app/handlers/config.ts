@@ -180,16 +180,24 @@ export const updateLocation = defineHandler({
     name: Type.Optional(Type.String({ minLength: 1, maxLength: 120 })),
     timezone: Type.Optional(Type.String({ minLength: 1, maxLength: 64 })),
     serviceDayCutoff: Type.Optional(Type.String({ pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' })),
+    // Minutes from reaching the kitchen to handoff before a ticket counts as late.
+    targetTicketMinutes: Type.Optional(Type.Integer({ minimum: 1, maximum: 120 })),
   }),
   permissions: ['config.manage'],
   async handle(ctx, p) {
     if (p.timezone && !isTimeZone(p.timezone)) throw unprocessable('INVALID_TIMEZONE', `“${p.timezone}” is not a recognized time zone.`);
     await ctx.tx.query(
-      `UPDATE locations SET name = coalesce($2, name), timezone = coalesce($3, timezone), service_day_cutoff = coalesce($4::time, service_day_cutoff), version = version + 1 WHERE id = $1`,
-      [ctx.locationId, p.name?.trim() ?? null, p.timezone ?? null, p.serviceDayCutoff ?? null],
+      `UPDATE locations SET name = coalesce($2, name), timezone = coalesce($3, timezone), service_day_cutoff = coalesce($4::time, service_day_cutoff),
+         target_ticket_minutes = coalesce($5, target_ticket_minutes), version = version + 1 WHERE id = $1`,
+      [ctx.locationId, p.name?.trim() ?? null, p.timezone ?? null, p.serviceDayCutoff ?? null, p.targetTicketMinutes ?? null],
     );
     ctx.emit({ type: 'config.changed', payload: { area: 'location' } });
-    ctx.audit('config.location.updated', 'location', ctx.locationId, { name: p.name, timezone: p.timezone, serviceDayCutoff: p.serviceDayCutoff });
+    ctx.audit('config.location.updated', 'location', ctx.locationId, {
+      name: p.name,
+      timezone: p.timezone,
+      serviceDayCutoff: p.serviceDayCutoff,
+      targetTicketMinutes: p.targetTicketMinutes,
+    });
     return { locationId: ctx.locationId };
   },
 });

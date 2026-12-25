@@ -2,6 +2,7 @@
 // Station-scoped sessions receive only their stations' work; the server never sends hidden tickets.
 import type { Tx } from '../../db/pool.ts';
 import { type Scope, seesWholeKitchen } from '../../domain/permissions.ts';
+import { UNDO_START_SECONDS } from '../kitchen.ts';
 import { cursorOf } from '../location-tx.ts';
 
 const ALLOWED_DECISIONS: Record<string, string[]> = {
@@ -20,10 +21,17 @@ export async function runtimeOf(tx: Tx, locationId: string): Promise<{ cursor: s
   return { cursor: cursorOf(locationId, rt.authority_epoch, rt.last_sequence), authority: { mode: rt.authority_mode, epoch: rt.authority_epoch, status: rt.status } };
 }
 
+/** The restaurant's target time for a ticket: screens use it to say which tickets are late. */
+async function paceOf(tx: Tx, locationId: string): Promise<{ targetTicketMinutes: number }> {
+  const l = await tx.one<{ target_ticket_minutes: number }>('SELECT target_ticket_minutes FROM locations WHERE id = $1', [locationId]);
+  return { targetTicketMinutes: l.target_ticket_minutes };
+}
+
 export async function board(tx: Tx, scope: Scope): Promise<Record<string, unknown>> {
   const whole = seesWholeKitchen(scope);
   const visibleStations = scope.stationIds;
-  const rt = await runtimeOf(tx, scope.locationId);
+  const rt = { ...(await runtimeOf(tx, scope.locationId)), ...(await paceOf(tx, scope.locationId)) };
+  const mayWork = scope.permissions.has('kitchen.work');
   const stations = (
     await tx.query(
       `SELECT id, label, sort_order AS "sortOrder" FROM stations WHERE location_id = $1 AND status = 'active' AND ($2::uuid[] IS NULL OR id = ANY($2::uuid[])) ORDER BY sort_order, label`,
@@ -67,10 +75,11 @@ export async function board(tx: Tx, scope: Scope): Promise<Record<string, unknow
   ).rows;
   const tasks = (
     await tx.query(
-      `SELECT t.id, t.attempt_id, t.station_id, t.state, t.started_at, t.ready_at, u.display_name AS started_by
+      `SELECT t.id, t.attempt_id, t.station_id, t.state, t.started_at, t.ready_at, u.display_name AS started_by, t.started_by AS started_by_id,
+              CASE WHEN t.state = 'preparing' AND t.started_at + make_interval(secs => $2) > now() THEN t.started_at + make_interval(secs => $2) END AS undo_until
        FROM station_tasks t LEFT JOIN users u ON u.id = t.started_by
        WHERE t.attempt_id = ANY($1::uuid[]) AND t.state <> 'canceled'`,
-      [attempts.map((a) => a.id)],
+      [attempts.map((a) => a.id), UNDO_START_SECONDS],
     )
   ).rows;
   const changes = (
@@ -145,6 +154,10 @@ export async function board(tx: Tx, scope: Scope): Promise<Record<string, unknow
             readyAt: t.ready_at,
             startedBy: t.started_by,
             mine: canSee(t.station_id),
+            // Until when the person looking may take this Start back; null when they may not.
+            // The same rules as kitchen.undoStart, which decides when the command arrives.
+            undoStartUntil:
+              mayWork && canSee(t.station_id) && t.started_by_id === scope.userId && t.undo_until && all.every((x) => x.id === t.id || x.state === 'queued') ? t.undo_until : null,
           }))
           .sort((x, y) => x.stationLabel.localeCompare(y.stationLabel)),
       });

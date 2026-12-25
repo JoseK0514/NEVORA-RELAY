@@ -146,7 +146,7 @@ export async function releaseReservations(ctx: LocationCtx, balances: Balances, 
  * First start of preparation: convert the attempt's reservations into consumption movements.
  * One movement per attempt/ingredient, guarded by the reservation state and a unique effect key.
  */
-export async function consumeReservations(ctx: LocationCtx, balances: Balances, attempt: { id: string; orderId: string }): Promise<number> {
+export async function consumeReservations(ctx: LocationCtx, balances: Balances, attempt: { id: string; orderId: string; startUndos?: number }): Promise<number> {
   const { rows } = await ctx.tx.query(
     `SELECT id, ingredient_id, remaining_qty FROM stock_reservations WHERE attempt_id = $1 AND state = 'active' ORDER BY ingredient_id FOR UPDATE`,
     [attempt.id],
@@ -165,7 +165,8 @@ export async function consumeReservations(ctx: LocationCtx, balances: Balances, 
       ingredientId: r.ingredient_id,
       signedQty: -qty,
       kind: 'consumption',
-      effectKey: `consume:${attempt.id}:${r.ingredient_id}`,
+      // A Start that follows an undone Start is a new effect; the first keeps its original key.
+      effectKey: attempt.startUndos ? `consume:${attempt.id}:${r.ingredient_id}:${attempt.startUndos}` : `consume:${attempt.id}:${r.ingredient_id}`,
       sourceType: 'attempt',
       sourceId: attempt.id,
       orderId: attempt.orderId,
@@ -175,6 +176,51 @@ export async function consumeReservations(ctx: LocationCtx, balances: Balances, 
   await ctx.tx.query(`UPDATE stock_reservations SET state = 'consumed', remaining_qty = 0, version = version + 1, closed_at = now() WHERE attempt_id = $1 AND state = 'active'`, [
     attempt.id,
   ]);
+  return rows.length;
+}
+
+/**
+ * A Start taken back: return what it used and hold it for the portion again. The journal is never
+ * edited, so each use gets a linked entry of the same kind with the opposite sign, and the day's
+ * usage sums to what was really used.
+ */
+export async function restoreConsumption(ctx: LocationCtx, balances: Balances, attempt: { id: string; orderId: string }): Promise<number> {
+  const { rows } = await ctx.tx.query(
+    `SELECT r.id, r.ingredient_id, m.id AS movement_id, m.signed_qty
+     FROM stock_reservations r
+     JOIN LATERAL (
+       SELECT m.id, m.signed_qty FROM stock_movements m
+       WHERE m.attempt_id = r.attempt_id AND m.ingredient_id = r.ingredient_id AND m.kind = 'consumption' AND m.signed_qty < 0
+         AND NOT EXISTS (SELECT 1 FROM stock_movements c WHERE c.corrects_movement_id = m.id)
+       ORDER BY m.location_sequence DESC LIMIT 1
+     ) m ON true
+     WHERE r.attempt_id = $1 AND r.state = 'consumed' ORDER BY r.ingredient_id FOR UPDATE OF r`,
+    [attempt.id],
+  );
+  await lockBalances(
+    ctx,
+    rows.map((r) => r.ingredient_id),
+    balances,
+  );
+  for (const r of rows) {
+    const qty = -fromDb(r.signed_qty);
+    await postMovement(ctx, balances, {
+      ingredientId: r.ingredient_id,
+      signedQty: qty,
+      kind: 'consumption',
+      effectKey: `undo-consume:${r.movement_id}`,
+      sourceType: 'attempt',
+      sourceId: attempt.id,
+      orderId: attempt.orderId,
+      attemptId: attempt.id,
+      correctsMovementId: r.movement_id,
+      reason: 'Start undone',
+    });
+    const b = bal(balances, r.ingredient_id);
+    b.reserved += qty;
+    b.dirty = true;
+    await ctx.tx.query(`UPDATE stock_reservations SET state = 'active', remaining_qty = $2, version = version + 1, closed_at = NULL WHERE id = $1`, [r.id, formatQty(qty)]);
+  }
   return rows.length;
 }
 

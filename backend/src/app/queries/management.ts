@@ -248,7 +248,8 @@ export async function orderDetail(tx: Tx, scope: Scope, orderId: string): Promis
     timeline.push({
       at: m.occurred_at,
       kind: 'stock_movement',
-      text: `${m.kind === 'consumption' ? 'Consumed' : m.kind} ${String(m.signed_qty)
+      // A consumption with a positive quantity is a Start that was taken back.
+      text: `${m.kind === 'consumption' ? (String(m.signed_qty).startsWith('-') ? 'Consumed' : 'Start undone: returned') : m.kind} ${String(m.signed_qty)
         .replace(/^-/, '')
         .replace(/\.?0+$/, '')} ${m.base_unit} ${m.ingredient}`,
       actor: m.actor,
@@ -845,9 +846,10 @@ export async function audit(tx: Tx, scope: Scope, f: { before?: string; limit?: 
 
 export async function dailyReview(tx: Tx, scope: Scope, serviceDay?: string): Promise<Record<string, unknown>> {
   if (serviceDay && !/^\d{4}-\d{2}-\d{2}$/.test(serviceDay)) throw unprocessable('INVALID_DATE', 'Service day is a date such as 2026-12-24.');
-  const loc = await tx.one(`SELECT l.timezone, to_char(l.service_day_cutoff, 'HH24:MI') AS cutoff, ${SERVICE_DAY_NOW} AS today FROM locations l WHERE l.id = $1`, [
-    scope.locationId,
-  ]);
+  const loc = await tx.one(
+    `SELECT l.timezone, to_char(l.service_day_cutoff, 'HH24:MI') AS cutoff, l.target_ticket_minutes AS target, ${SERVICE_DAY_NOW} AS today FROM locations l WHERE l.id = $1`,
+    [scope.locationId],
+  );
   const day: string = serviceDay ?? loc.today;
   // The service day runs from the cutoff on that calendar date to the cutoff on the next, in the location's time zone.
   const window = await tx.one(`SELECT (($1::date + $2::time) AT TIME ZONE $3) AS start_at, (($1::date + 1 + $2::time) AT TIME ZONE $3) AS end_at`, [day, loc.cutoff, loc.timezone]);
@@ -858,12 +860,18 @@ export async function dailyReview(tx: Tx, scope: Scope, serviceDay?: string): Pr
        (SELECT count(*)::int FROM commercial_orders o WHERE o.location_id = $1 AND o.service_day = $4::date AND o.commercial_state = 'canceled') AS canceled_orders,
        (SELECT count(*)::int FROM handoffs h WHERE h.location_id = $1 AND h.committed_at >= $2 AND h.committed_at < $3) AS handoffs,
        (SELECT count(*)::int FROM fulfillment_runs r WHERE r.location_id = $1 AND r.kind = 'replacement' AND r.opened_at >= $2 AND r.opened_at < $3) AS replacement_runs,
+       (SELECT round(avg(extract(epoch FROM (h.committed_at - r.opened_at))))::int FROM handoffs h JOIN fulfillment_runs r ON r.id = h.run_id
+          WHERE h.location_id = $1 AND h.committed_at >= $2 AND h.committed_at < $3) AS avg_ticket_seconds,
+       (SELECT count(*)::int FROM handoffs h JOIN fulfillment_runs r ON r.id = h.run_id
+          WHERE h.location_id = $1 AND h.committed_at >= $2 AND h.committed_at < $3 AND h.committed_at - r.opened_at > make_interval(mins => $5)) AS late_handed_off,
+       (SELECT count(*)::int FROM fulfillment_runs r
+          WHERE r.location_id = $1 AND r.state IN ('active', 'ready') AND r.opened_at >= $2 AND r.opened_at < $3 AND now() - r.opened_at > make_interval(mins => $5)) AS late_open,
        (SELECT count(*)::int FROM preparation_attempts a WHERE a.location_id = $1 AND a.remake_of_id IS NOT NULL AND a.created_at >= $2 AND a.created_at < $3) AS remakes,
        (SELECT count(*)::int FROM preparation_attempts a WHERE a.location_id = $1 AND a.consumed AND a.started_at >= $2 AND a.started_at < $3) AS portions_started,
        (SELECT round(avg(extract(epoch FROM (a.ready_at - a.started_at))))::int FROM preparation_attempts a WHERE a.location_id = $1 AND a.ready_at IS NOT NULL AND a.started_at >= $2 AND a.started_at < $3) AS avg_prep_seconds,
        (SELECT count(*)::int FROM operational_exceptions e WHERE e.location_id = $1 AND e.created_at >= $2 AND e.created_at < $3) AS exceptions_opened,
        (SELECT count(*)::int FROM operational_exceptions e WHERE e.location_id = $1 AND e.status = 'open') AS exceptions_still_open`,
-    [...p, day],
+    [...p, day, loc.target],
   );
   const usage = (
     await tx.query(
@@ -896,6 +904,11 @@ export async function dailyReview(tx: Tx, scope: Scope, serviceDay?: string): Pr
       remakes: k.remakes,
       portionsStarted: k.portions_started,
       averagePrepSeconds: k.avg_prep_seconds,
+      // A ticket's time runs from reaching the kitchen to handoff. Late means longer than the
+      // restaurant's target; tickets still open and already past it count too.
+      targetTicketMinutes: loc.target,
+      averageTicketSeconds: k.avg_ticket_seconds,
+      lateTickets: k.late_handed_off + k.late_open,
     },
     exceptions: { opened: k.exceptions_opened, stillOpen: k.exceptions_still_open },
     usage: usage.map((u) => ({ ingredientId: u.id, name: u.name, baseUnit: u.base_unit, consumed: u.consumed, received: u.received, spoiled: u.spoiled, adjusted: u.adjusted })),

@@ -5,6 +5,7 @@
     "epoch": 1,
     "status": "active"
   },
+  "targetTicketMinutes": 10,
   "serverTime": "2026-01-15T17:30:00.000Z",
   "wholeKitchen": false,
   "stations": [
@@ -95,7 +96,8 @@
               "startedAt": null,
               "readyAt": null,
               "startedBy": null,
-              "mine": false
+              "mine": false,
+              "undoStartUntil": null
             },
             {
               "id": "00000000-0000-4000-8000-000000000023",
@@ -105,7 +107,8 @@
               "startedAt": "2026-01-15T17:30:00.000Z",
               "readyAt": null,
               "startedBy": "Gary Grill",
-              "mine": true
+              "mine": true,
+              "undoStartUntil": "2026-01-15T17:30:00.000Z"
             }
           ]
         },
@@ -142,7 +145,8 @@
               "startedAt": null,
               "readyAt": null,
               "startedBy": null,
-              "mine": false
+              "mine": false,
+              "undoStartUntil": null
             },
             {
               "id": "00000000-0000-4000-8000-000000000043",
@@ -152,7 +156,8 @@
               "startedAt": null,
               "readyAt": null,
               "startedBy": null,
-              "mine": true
+              "mine": true,
+              "undoStartUntil": null
             }
           ]
         }
@@ -214,7 +219,8 @@
               "startedAt": null,
               "readyAt": null,
               "startedBy": null,
-              "mine": false
+              "mine": false,
+              "undoStartUntil": null
             },
             {
               "id": "00000000-0000-4000-8000-000000000050",
@@ -224,7 +230,8 @@
               "startedAt": null,
               "readyAt": null,
               "startedBy": null,
-              "mine": true
+              "mine": true,
+              "undoStartUntil": null
             }
           ]
         }
@@ -286,7 +293,8 @@
               "startedAt": "2026-01-15T17:30:00.000Z",
               "readyAt": "2026-01-15T17:30:00.000Z",
               "startedBy": "Olivia Owner",
-              "mine": false
+              "mine": false,
+              "undoStartUntil": null
             },
             {
               "id": "00000000-0000-4000-8000-000000000056",
@@ -296,7 +304,8 @@
               "startedAt": "2026-01-15T17:30:00.000Z",
               "readyAt": "2026-01-15T17:30:00.000Z",
               "startedBy": "Olivia Owner",
-              "mine": true
+              "mine": true,
+              "undoStartUntil": null
             }
           ]
         }

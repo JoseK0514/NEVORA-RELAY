@@ -561,7 +561,7 @@ export async function sessionOverview(deps: AuthDeps, session: SessionInfo): Pro
       { businessId: m.business_id },
       async (tx) => {
         const rows = await tx.query(
-          `SELECT l.id, l.name, l.timezone, to_char(l.service_day_cutoff, 'HH24:MI') AS cutoff, r.authority_epoch, r.status AS runtime_status, g.permissions, g.station_ids
+          `SELECT l.id, l.name, l.timezone, to_char(l.service_day_cutoff, 'HH24:MI') AS cutoff, l.target_ticket_minutes, r.authority_epoch, r.status AS runtime_status, g.permissions, g.station_ids
            FROM locations l JOIN location_runtime r ON r.location_id = l.id
            LEFT JOIN location_grants g ON g.location_id = l.id AND g.membership_id = $1 AND g.revoked_at IS NULL AND (g.expires_at IS NULL OR g.expires_at > now())
            WHERE l.status = 'active' ORDER BY l.created_at`,
@@ -583,6 +583,7 @@ export async function sessionOverview(deps: AuthDeps, session: SessionInfo): Pro
           name: l.name,
           timezone: l.timezone,
           serviceDayCutoff: l.cutoff,
+          targetTicketMinutes: l.target_ticket_minutes,
           authorityEpoch: l.authority_epoch,
           status: l.runtime_status,
           permissions: [...perms].sort(),

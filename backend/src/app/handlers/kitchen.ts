@@ -6,7 +6,19 @@ import { canSeeStation } from '../../domain/permissions.ts';
 import { conflict, forbidden, notFound, unprocessable } from '../../errors.ts';
 import { resolveExceptionByKey } from '../exceptions.ts';
 import { type CommandCtx, defineHandler } from '../executor.ts';
-import { beginPreparation, cancelAttempt, createAttempt, createPortion, type LineRow, openRun, portionsFor, recomputeRun, touchOrder } from '../kitchen.ts';
+import {
+  beginPreparation,
+  cancelAttempt,
+  createAttempt,
+  createPortion,
+  type LineRow,
+  openRun,
+  portionsFor,
+  recomputeRun,
+  revertPreparation,
+  touchOrder,
+  UNDO_START_SECONDS,
+} from '../kitchen.ts';
 import { blockedReasons } from '../readiness.ts';
 
 const Id = Type.String({ format: 'uuid' });
@@ -108,6 +120,49 @@ export const startTask = defineHandler({
     await recomputeRun(ctx, g.run.id);
     ctx.audit('kitchen.task.started', 'station_task', p.taskId, { orderId: g.order.id, attemptId: g.attempt.id, stationId: t.station_id, inventoryEffectRecorded });
     return { ...(await versions(ctx, g.order.id, g.run.id, g.attempt.id)), taskId: p.taskId, taskState: 'preparing', inventoryEffectRecorded };
+  },
+});
+
+/**
+ * Takes back a Start tapped by mistake. Only the person who tapped it, only for a short time, and
+ * only while no other station has touched the portion: after that the food is real, and the
+ * honest record is a mistake (which keeps the stock used), not an undo.
+ */
+export const undoStart = defineHandler({
+  type: 'kitchen.undoStart',
+  schema: TaskCommand,
+  permissions: ['kitchen.work'],
+  async handle(ctx, p) {
+    const t = await loadTask(ctx, p.taskId);
+    const g = await lockGraph(ctx, t.attempt_id, p);
+    requireOpen(g);
+    const task = await ctx.tx.one(`SELECT *, (now() - started_at) > make_interval(secs => $2) AS undo_expired FROM station_tasks WHERE id = $1 FOR UPDATE`, [
+      p.taskId,
+      UNDO_START_SECONDS,
+    ]);
+    if (task.state !== 'preparing') {
+      throw conflict(
+        task.state === 'queued' ? 'TASK_NOT_STARTED' : 'UNDO_NOT_AVAILABLE',
+        task.state === 'queued' ? 'This task has not been started.' : 'This task is already ready. Recall it, or report a mistake.',
+        { taskState: task.state },
+      );
+    }
+    if (task.started_by !== ctx.scope.userId) throw forbidden('UNDO_NOT_YOURS', 'Only the person who tapped Start can undo it.');
+    if (task.undo_expired) {
+      throw conflict('UNDO_WINDOW_CLOSED', `Start can be undone for ${UNDO_START_SECONDS} seconds. If the food will not be served, report a mistake.`, { taskState: task.state });
+    }
+    const others = await ctx.tx.one<{ n: number }>(`SELECT count(*)::int AS n FROM station_tasks WHERE attempt_id = $1 AND id <> $2 AND state <> 'queued'`, [
+      g.attempt.id,
+      p.taskId,
+    ]);
+    if (others.n > 0)
+      throw conflict('UNDO_OTHER_STATION_STARTED', 'Another station has already started this portion, so Start can no longer be undone.', { taskState: task.state });
+    await ctx.tx.query(`UPDATE station_tasks SET state = 'queued', started_by = NULL, started_at = NULL, version = version + 1 WHERE id = $1`, [p.taskId]);
+    // No other station has started, so this Start was the one that used the stock.
+    await revertPreparation(ctx, { id: g.attempt.id, order_id: g.order.id });
+    await recomputeRun(ctx, g.run.id);
+    ctx.audit('kitchen.task.start_undone', 'station_task', p.taskId, { orderId: g.order.id, attemptId: g.attempt.id, stationId: t.station_id, inventoryEffectReversed: true });
+    return { ...(await versions(ctx, g.order.id, g.run.id, g.attempt.id)), taskId: p.taskId, taskState: 'queued', inventoryEffectReversed: true };
   },
 });
 
@@ -422,4 +477,4 @@ export const openReplacementRun = defineHandler({
   },
 });
 
-export const kitchenHandlers = [startTask, readyTask, recallTask, handoff, remake, reportMistake, resolveChange, openReplacementRun];
+export const kitchenHandlers = [startTask, undoStart, readyTask, recallTask, handoff, remake, reportMistake, resolveChange, openReplacementRun];

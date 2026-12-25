@@ -5,6 +5,7 @@
     "epoch": 1,
     "status": "active"
   },
+  "targetTicketMinutes": 10,
   "serverTime": "2026-01-15T17:30:00.000Z",
   "wholeKitchen": true,
   "stations": [

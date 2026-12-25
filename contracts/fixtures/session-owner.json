@@ -2,7 +2,7 @@
   "user": {
     "id": "00000000-0000-4000-8000-000000000012",
     "displayName": "Olivia Owner",
-    "email": "owner1.f20d58@example.test"
+    "email": "owner1.1b2f5a@example.test"
   },
   "sessionKind": "password",
   "expiresAt": "2026-01-15T17:30:00.000Z",
@@ -20,6 +20,7 @@
           "name": "Main",
           "timezone": "America/New_York",
           "serviceDayCutoff": "04:00",
+          "targetTicketMinutes": 10,
           "authorityEpoch": 1,
           "status": "active",
           "permissions": [
