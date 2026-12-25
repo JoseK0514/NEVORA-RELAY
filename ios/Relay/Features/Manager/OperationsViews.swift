@@ -10,6 +10,8 @@ struct IntegrationScreen: View {
     @StateObject private var runner = ActionRunner()
     let workspace: Workspace
     @State private var choices: ProviderLocations?
+    /// The connection those locations belong to. Another account has its own.
+    @State private var choicesFor: String?
     /// Why the POS's list of locations could not be loaded, when it could not.
     @State private var choicesError: String?
     @State private var connecting = false
@@ -172,6 +174,7 @@ struct IntegrationScreen: View {
                             guard let id = loader.value?.connection?.id else { return }
                             try await model.command("pos.disconnect", ["connectionId": .string(id), "reason": .string(reason)])
                         }, done: {
+                            forgetChoices()
                             runner.confirm(String(localized: "POS disconnected"))
                             Task { await load() }
                         })
@@ -234,7 +237,7 @@ struct IntegrationScreen: View {
     /// Shown until a POS location is chosen: tickets only arrive for the location picked here.
     @ViewBuilder private func locationChoice(_ connection: IntegrationStatus.Connection) -> some View {
         Section {
-            if let choices {
+            if choicesFor == connection.id, let choices {
                 if choices.locations.isEmpty {
                     Text("The POS account has no locations yet.").foregroundStyle(.secondary)
                 }
@@ -252,11 +255,11 @@ struct IntegrationScreen: View {
                     .disabled(runner.busy)
                     .accessibilityIdentifier("pos-location-\(location.name)")
                 }
-            } else if let choicesError {
+            } else if choicesFor == connection.id, let choicesError {
                 Label(choicesError, systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(Color.statusWarning)
                     .accessibilityIdentifier("pos-locations-error")
-                Button("Try again") { Task { await loadChoices() } }
+                Button("Try again") { Task { await loadChoices(for: connection.id) } }
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("pos-locations-retry")
             } else {
@@ -303,23 +306,36 @@ struct IntegrationScreen: View {
 
     private func load() async {
         await loader.load { try await model.get("/integration") }
+        // It may also have been disconnected, or connected to another account, from another device.
+        if loader.value?.connection?.id != choicesFor { forgetChoices() }
         // Only a connection without a chosen location needs the provider's list.
         if workspace.can("pos.manage"), let connection = loader.value?.connection, connection.externalLocationId == nil {
             // A list already on screen stays while it is refreshed; a failure never hides it.
-            if choices == nil { await loadChoices() }
+            if choices == nil { await loadChoices(for: connection.id) }
         }
     }
 
-    private func loadChoices() async {
+    private func forgetChoices() {
+        choices = nil
+        choicesError = nil
+        choicesFor = nil
+    }
+
+    private func loadChoices(for connectionId: String) async {
+        choicesFor = connectionId
         choicesError = nil
         do {
-            choices = try await model.get("/integration/provider-locations")
+            let answer: ProviderLocations = try await model.get("/integration/provider-locations")
+            // An answer that comes after a disconnect is about the account that was left.
+            guard choicesFor == connectionId else { return }
+            choices = answer
         } catch let error as APIError {
-            guard !error.isSessionEnded, !error.isLocked else { return }
+            guard choicesFor == connectionId, !error.isSessionEnded, !error.isLocked else { return }
             choicesError = error.isUnreachable
                 ? String(localized: "Couldn’t reach the server to ask the POS for its locations.")
                 : String(localized: "The POS didn’t send its locations. \(error.message)")
         } catch {
+            guard choicesFor == connectionId else { return }
             choicesError = String(localized: "The POS didn’t send its locations.")
         }
     }
