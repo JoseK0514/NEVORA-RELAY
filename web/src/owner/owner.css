@@ -1,0 +1,51 @@
+/* The owner screens. Colours, shadows, radii and type come from ../styles.css. */
+.o-shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100dvh; }
+.o-nav { position: sticky; top: 0; height: 100dvh; padding: 24px 14px; display: flex; flex-direction: column; gap: 20px; background: var(--surface); box-shadow: var(--shadow-card); }
+.o-place { display: grid; padding: 0 12px; }
+.o-place strong { font-size: 1.05rem; letter-spacing: -0.015em; }
+.o-place span { color: var(--quiet); font-size: 0.88rem; }
+.o-nav ul { display: grid; gap: 4px; }
+.o-nav li a { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 12px; border-radius: var(--r-control); color: var(--quiet); font-weight: 600; text-decoration: none; }
+.o-nav li a[aria-current="page"] { background: var(--tint); color: var(--accent); }
+.o-nav .environment { margin-top: auto; align-self: start; }
+.o-main { padding: 28px clamp(16px, 4vw, 48px) 64px; min-width: 0; }
+.o-screen { display: grid; gap: 24px; max-width: 860px; margin-inline: auto; }
+.o-head { display: grid; gap: 6px; }
+.o-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.o-title h1 { font-size: 2rem; font-weight: 750; letter-spacing: -0.03em; }
+.o-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.o-back { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; justify-self: start; color: var(--accent); font-weight: 600; text-decoration: none; }
+.o-back > .icon { transform: scaleX(-1); }
+.o-section { display: grid; gap: 8px; }
+.o-section > h2 { padding-inline: 18px; font-size: 0.95rem; font-weight: 650; color: var(--quiet); }
+.o-card { background: var(--surface); border-radius: var(--r-card); box-shadow: var(--shadow-card); overflow: hidden; }
+.o-foot { padding-inline: 18px; color: var(--quiet); font-size: 0.88rem; text-wrap: pretty; }
+.o-row { width: 100%; min-height: 60px; padding: 12px 18px; display: flex; align-items: center; gap: 14px; text-align: start; color: inherit; background: none; border: 0; text-decoration: none; }
+.o-row + .o-row { border-top: 1px solid var(--line); }
+.o-row > .icon { flex: none; color: var(--faint); }
+.o-row-link { cursor: pointer; }
+.o-row-link:focus-visible { outline-offset: -3px; }
+@media (hover: hover) { .o-row-link:hover { background: var(--tint); } }
+.o-icon { flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 11px; background: var(--neutral-fill); color: var(--accent); }
+.o-words { flex: 1; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
+.o-row-title { font-weight: 600; }
+.o-row-detail { color: var(--quiet); font-size: 0.9rem; }
+.o-value { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.o-value.tone-warning { color: var(--warning); }
+.o-value.tone-critical { color: var(--critical); }
+.o-value.tone-good { color: var(--good); }
+.o-empty { display: grid; justify-items: center; gap: 8px; padding: 48px 24px; text-align: center; color: var(--quiet); }
+.o-empty h2 { color: var(--text); font-size: 1.15rem; }
+.o-form { display: grid; gap: 18px; }
+.o-field { display: grid; gap: 6px; font-weight: 600; }
+.o-field input, .o-field select, .o-field textarea { width: 100%; min-height: 48px; padding: 0 14px; border-radius: var(--r-control); border: 1px solid var(--field-line); background: var(--surface); color: var(--text); font: inherit; font-weight: 400; }
+.o-note { font-weight: 400; font-size: 0.88rem; color: var(--quiet); }
+.o-note.tone-critical { color: var(--critical); }
+@media (max-width: 760px) {
+  .o-shell { grid-template-columns: minmax(0, 1fr); }
+  .o-nav { position: fixed; inset: auto 0 0; z-index: 5; height: auto; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: var(--glass); backdrop-filter: blur(20px); }
+  .o-place, .o-nav .environment { display: none; }
+  .o-nav ul { grid-template-columns: repeat(4, 1fr); }
+  .o-nav li a { flex-direction: column; justify-content: center; gap: 2px; min-height: 52px; padding: 0; font-size: 0.75rem; }
+  .o-main { padding-bottom: 110px; }
+}

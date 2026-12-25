@@ -1,4 +1,4 @@
-import { StrictMode, useEffect } from 'react';
+import { lazy, StrictMode, Suspense, useEffect } from 'react';
 import { createRoot } from 'react-dom/client';
 import { currentLanguage, pickLanguage, setLanguage, t } from './i18n.ts';
 import { AppModel } from './model.ts';
@@ -10,6 +10,10 @@ import './styles.css';
 // The screen follows the browser's language: Spanish when it is set to Spanish, English otherwise.
 setLanguage(pickLanguage(navigator.languages?.length ? navigator.languages : [navigator.language]));
 document.documentElement.lang = currentLanguage();
+
+// Addresses under /owner are the owner's screens; everything else is the paired kitchen screen.
+const owner = location.pathname === '/owner' || location.pathname.startsWith('/owner/');
+const OwnerApp = lazy(() => import('./owner/OwnerApp.tsx'));
 
 const model = new AppModel();
 
@@ -56,7 +60,13 @@ const root = document.getElementById('root');
 if (root) {
   createRoot(root).render(
     <StrictMode>
-      <App />
+      {owner ? (
+        <Suspense fallback={null}>
+          <OwnerApp />
+        </Suspense>
+      ) : (
+        <App />
+      )}
     </StrictMode>,
   );
 }
