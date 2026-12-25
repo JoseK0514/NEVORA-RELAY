@@ -1,8 +1,8 @@
 # RELAY for the browser
 
 The kitchen and pass screens of RELAY at `/`, and the owner's and manager's screens at `/owner`,
-for any tablet, phone or computer with a browser. They talk to the same server as the iOS app, with the same commands, and shows the same words (English
-and Spanish from one shared table, `scripts/lib/spanish.mjs`).
+for any tablet, phone or computer with a browser. They talk to the same server as the iOS app, with the
+same commands, and show the same words (English and Spanish from one shared table, `scripts/lib/spanish.mjs`).
 
 **What is here:** pairing a screen with a code, unlocking with a PIN, the station ticket (grouped
 rows, per-portion controls, totals strip, report a mistake), the pass ticket (what each station
@@ -12,8 +12,15 @@ connection drops.
 **At `/owner`:** sign in, set up a restaurant, or accept an invitation; Today and the list behind
 each of its numbers; orders and one order in full; right now, station by station; the daily
 review; the live kitchen; and Setup with the team, devices, own PIN, POS connection, restaurant
-settings, exceptions, audit log, exports and recovery. Each person sees what the server lets them
-see. Open screens reload by themselves when something changes. These screens are in English only.
+settings, exceptions, audit log, exports and recovery. Inventory with counts, waste, pack sizes and
+stock history; recipes; the menu, stations and routing; and the setup checklist in two parts, up to
+the first ticket and the opening count. Each person sees what the server lets them see. Open
+screens reload by themselves when something changes, and leave what someone is typing alone. These
+screens are in English only.
+
+**The demo restaurant:** a ready kitchen with sample orders, for showing Relay and training staff,
+the same as in the iOS app. It is offered to someone without a restaurant and in Setup. Every owner
+screen of it says it is a demo.
 
 **What is not here:** hosting, deployment, and hardened browser sign-in. This runs on a
 development machine against synthetic data only.
@@ -33,25 +40,35 @@ http://127.0.0.1:4320/owner with their email and password.
 ## Check it
 
 ```bash
-npm run typecheck
-npm test                  # grouping, totals, the pass's "missing" list, stream parsing, Spanish coverage, command retry
-npm run build && npm run e2e
-npm run e2e:owner-day     # the owner's day, people, POS and records
+npm run check             # everything below; about two and a half minutes on four processors
 ```
 
-`npm run e2e` starts the real server on a disposable database (`relay_test_webkitchen`), opens a
-line screen and a pass screen in Chromium at once, and walks a ticket through: two burgers, one
-dropped and remade (three portions used, never four, checked against the server's stock
-numbers), hand off, a server outage, Spanish on a phone-sized screen, dark mode. On every screen
-it measures that each control is at least 44 by 44 CSS pixels and that text meets WCAG AA
-contrast. It stops a running development stack first and leaves it stopped. Screenshots and
-the list of checks go to `web/e2e/out/kitchen` (not committed).
+It runs the type check, the unit tests and the build, then the five browser runs side by side, and
+prints one line for each. It uses the project's own PostgreSQL (`RELAY_PG_PORT`, 54329 unless set),
+starts it if needed and stops it only if it started it. A port that belongs to another PostgreSQL is
+refused. Each run has its own servers, ports (twenty each from `RELAY_CHECK_PORT`, 4400) and
+disposable databases, so a development stack can stay up. `npm run check -- joined demo` does only
+those runs; `RELAY_CHECK_JOBS` sets how many go at once. Logs: `.local/web-check`.
 
-`npm run e2e:owner-day` does the same for the owner's screens on `relay_test_webday`: it compares
-the numbers on screen with the server's answers, works a day while the screens are open, invites
-and removes a person, pairs and removes a device, sets up a new restaurant, stops and restarts the
-server, and measures every screen on a tablet and a phone, in light and in dark. Its output goes to
-`web/e2e/out/owner-day`.
+The browser runs need Playwright 1.63.0 and its Chromium where Node finds them:
+`npm install --global playwright@1.63.0 && playwright install chromium`, with `NODE_PATH` set to
+`npm root --global`.
+
+One at a time, after `npm run build`. A run started this way stops a development stack that is
+running and leaves it stopped:
+
+| Command | Database | What it walks through |
+| --- | --- | --- |
+| `npm run e2e` | `relay_test_webkitchen` | A line screen and a pass screen at once: a ticket from start to hand off, a server outage, Spanish on a phone. |
+| `npm run e2e:owner-day` | `relay_test_webday` | The day, orders, people, devices, POS and records, compared with the server's answers; a new restaurant; an outage; every screen on tablet and phone, light and dark. |
+| `npm run e2e:owner-stock` | `relay_test_webstock` | Inventory, counts, waste, recipes, menu and stations; setting a restaurant up on a phone. |
+| `npm run e2e:joined` | `relay_test_webjoined` | One owner from signing up to the first ticket, stock numbers, and from stock history to the order; typing left alone by live updates; focus; the page's language. |
+| `npm run e2e:demo` | `relay_test_webdemo` | The demo restaurant: opening it, sample orders, training, starting over, on to a real restaurant and back. |
+
+`e2e`, `e2e:owner-stock`, `e2e:joined` and `e2e:demo` each cook two burgers and one replacement, and
+check with the server that three portions are used, never four. All of them measure screens: every
+control at least 44 by 44 CSS pixels, text in WCAG AA contrast, nothing wider than the screen.
+Screenshots and the list of checks go to `web/e2e/out/` (not committed).
 
 ## How it is put together
 
@@ -63,7 +80,7 @@ server, and measures every screen on a tablet and a phone, in light and in dark.
 - `src/model.ts`: pairing, unlocking, locking.
 - `src/ui/`: the kitchen's screens and the shared parts (buttons, badges, sheets, icons).
 - `src/owner/`: the owner's side. `model.ts` is the session and the open restaurant, `router.tsx`
-  the addresses, `kit.tsx` what every screen is built from. `day/` holds the day, people, POS and
+  the addresses, `kit.tsx` what every screen is built from, `demo.tsx` the demo restaurant. `day/` holds the day, people, POS and
   records, with its wording in `day/words.ts`; `stock/` holds inventory, recipes and the menu.
 
 The development server forwards `/api` to the RELAY server, so the browser and the API share an
