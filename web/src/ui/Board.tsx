@@ -5,6 +5,8 @@ import { contributes, defaultTargetMinutes, missing, passGroups, type PassGroup,
 import type { LiveState, LiveStore } from '../live.ts';
 import { ActionRunner, type Commander, SKIPPED, type Workspace } from '../model.ts';
 import type { BoardOrder, Change, Portion, Task } from '../types.ts';
+import { useGlide } from './glide.ts';
+import { Messages, Toast, useConfirmations, useMessages } from './messages.tsx';
 import { ActionButton, Badge, Banner, Elapsed, EnvironmentBadge, Icon, type IconName, Sheet, TicketTarget, type Tone, useNow, useStore } from './parts.tsx';
 import { DecisionSheet, decisionTitle, MistakeSheet, RemakeSheet, ReplacementSheet, type SheetContext } from './Sheets.tsx';
 
@@ -31,7 +33,8 @@ export function Board({ model, live, workspace, mode, environment, lock }: Board
   const [sheet, setSheet] = useState<BoardSheet | null>(null);
   const [showsHandedOff, setShowsHandedOff] = useState(false);
   const [highlighted, setHighlighted] = useState<string | null>(null);
-  const [announcement, setAnnouncement] = useState('');
+  const [announcement, setAnnouncement] = useState({ text: '', id: 0 });
+  const announce = (text: string) => setAnnouncement((last) => ({ text, id: last.id + 1 }));
   const known = useRef<Set<string> | null>(null);
 
   const board = state.board;
@@ -53,42 +56,48 @@ export function Board({ model, live, workspace, mode, environment, lock }: Board
     known.current = new Set(now);
     if (!before) return;
     const added = now.filter((reference) => !before.has(reference));
-    if (added.length === 1) setAnnouncement(t('New ticket %@', added[0] ?? ''));
-    else if (added.length > 1) setAnnouncement(t('%lld new tickets', added.length));
+    if (added.length === 0) return;
+    const text = added.length === 1 ? t('New ticket %@', added[0] ?? '') : t('%lld new tickets', added.length);
+    setAnnouncement((last) => ({ text, id: last.id + 1 }));
   }, [board, orders]);
 
-  // A confirmation is read once, then leaves on its own.
+  // On a kitchen screen its bar says what an action did; inside the owner's page, the page does.
+  const page = useMessages();
+  const [own] = useState(() => new Messages());
+  useConfirmations(runner, page ?? own);
   const feedback = runner.feedback;
-  useEffect(() => {
-    if (feedback?.kind !== 'success') return;
-    const timer = setTimeout(() => runner.dismiss(), 3500);
-    return () => clearTimeout(timer);
-  }, [feedback, runner]);
 
-  function send(type: string, orderId: string, taskId: string) {
-    // Taking a Start back is the one step a cook should see confirmed in words.
-    const reference = live.getState().board?.orders.find((o) => o.id === orderId)?.displayReference;
-    const success = type === 'kitchen.undoStart' && reference ? t('Start undone on ticket %@', reference) : undefined;
-    void runner.enqueue(
-      orderId,
-      taskId,
-      async () => {
-      const now = live.getState().board?.orders.find((o) => o.id === orderId);
-      const portion = now?.portions.find((p) => p.tasks.some((task) => task.id === taskId));
-      if (!now?.run || !portion) {
-        // The ticket left the board while this waited its turn: nothing to send.
-        await live.refresh();
-        throw SKIPPED;
-      }
-      try {
-        await model.command(type, { taskId, expectedOrderVersion: now.version, expectedRunVersion: now.run.version, expectedAttemptVersion: portion.version });
-      } finally {
-        // Whatever the outcome, show what the server now holds before the next action is sent.
-        await live.refresh();
-      }
-      },
-      success,
+  /** One tap, for one portion or for a whole row: every portion is sent, and the result is said once. */
+  function send(type: string, order: BoardOrder, tasks: Task[], name: string) {
+    let sent = 0;
+    const answers = tasks.map((task) =>
+      runner.enqueue(order.id, task.id, async () => {
+        const now = live.getState().board?.orders.find((o) => o.id === order.id);
+        const portion = now?.portions.find((p) => p.tasks.some((other) => other.id === task.id));
+        if (!now?.run || !portion) {
+          // The ticket left the board while this waited its turn: nothing to send.
+          await live.refresh();
+          throw SKIPPED;
+        }
+        try {
+          await model.command(type, { taskId: task.id, expectedOrderVersion: now.version, expectedRunVersion: now.run.version, expectedAttemptVersion: portion.version });
+          sent += 1;
+        } finally {
+          // Whatever the outcome, show what the server now holds before the next action is sent.
+          await live.refresh();
+        }
+      }),
     );
+    void Promise.all(answers).then(() => {
+      if (sent < tasks.length) return;
+      keepFocus(tasks[0]?.id);
+      // Taking a Start back is the one step a cook should see confirmed in words. The others show
+      // on the row itself, at once; a screen reader is told.
+      if (type === 'kitchen.undoStart') runner.confirm(t('Start undone on ticket %@', order.displayReference));
+      else if (type === 'kitchen.startTask') announce(t('Ticket %@: %@ started', order.displayReference, name));
+      else if (type === 'kitchen.readyTask') announce(t('Ticket %@: %@ ready', order.displayReference, name));
+      else if (type === 'kitchen.recallTask') announce(t('Ticket %@: %@ not ready', order.displayReference, name));
+    });
   }
 
   function handoff(order: BoardOrder) {
@@ -117,7 +126,7 @@ export function Board({ model, live, workspace, mode, environment, lock }: Board
   const Tickets = lock ? 'main' : 'div';
   const ctx: SheetContext = { model, live, board: runner, close: () => setSheet(null) };
   const grid = (list: BoardOrder[]) => (
-    <div className="grid">
+    <TicketGrid keys={list.map((order) => order.id).join(' ')}>
       {list.map((order) =>
         mode === 'station' ? (
           <StationTicket
@@ -127,14 +136,14 @@ export function Board({ model, live, workspace, mode, environment, lock }: Board
             highlighted={highlighted !== null && contributes(order, highlighted)}
             canReport={workspace.can('kitchen.work')}
             clockOffset={state.serverClockOffset}
-            act={(task, type) => send(type, order.id, task.id)}
+            act={(tasks, type, name) => send(type, order, tasks, name)}
             report={(portion) => setSheet({ kind: 'mistake', order, portion })}
           />
         ) : (
           <PassTicket key={order.id} order={order} workspace={workspace} runner={runner} handoff={() => handoff(order)} present={setSheet} />
         ),
       )}
-    </div>
+    </TicketGrid>
   );
 
   return (
@@ -148,6 +157,7 @@ export function Board({ model, live, workspace, mode, environment, lock }: Board
             </button>
             <h1 data-testid="board-title">{title}</h1>
             {environment ? <EnvironmentBadge label={environment} /> : <span />}
+            {page ? null : <Toast messages={own} />}
           </header>
         ) : null}
         <StatusBar state={state} live={live} timeZone={workspace.location.timezone} totals={stationTotals} highlighted={highlighted} setHighlighted={setHighlighted} />
@@ -202,13 +212,8 @@ export function Board({ model, live, workspace, mode, environment, lock }: Board
           )}
         </Tickets>
         <div className="sr-only" role="status" aria-live="polite" data-testid="announcement">
-          {announcement}
+          <span key={announcement.id}>{announcement.text}</span>
         </div>
-        {feedback?.kind === 'success' ? (
-          <div className="toast" role="status" data-testid="toast">
-            <Icon name="done" /> {feedback.message}
-          </div>
-        ) : null}
         {feedback?.kind === 'error' ? (
           <Sheet title={feedback.title ?? t('Couldn’t do that')} onClose={() => runner.dismiss()} testId="refusal" alert>
             <p data-testid="refusal-message">{feedback.message}</p>
@@ -226,6 +231,25 @@ export function Board({ model, live, workspace, mode, environment, lock }: Board
       </div>
     </TicketTarget>
   );
+}
+
+function TicketGrid({ keys, children }: { keys: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useGlide(ref, keys);
+  return (
+    <div className="grid" ref={ref}>
+      {children}
+    </div>
+  );
+}
+
+/** Start turns into Ready under the same finger; for a keyboard, the row's next step takes the focus the last one had. */
+function keepFocus(taskId: string | undefined): void {
+  requestAnimationFrame(() => {
+    if (!taskId || document.activeElement !== document.body) return;
+    const row = document.querySelector(`[data-tasks~="${CSS.escape(taskId)}"]`);
+    (row?.querySelector<HTMLElement>('.button:not(.undo, :disabled)') ?? row?.querySelector<HTMLElement>('button:not(:disabled)'))?.focus({ preventScroll: true });
+  });
 }
 
 function Empty({ title, text, icon, testId }: { title: string; text: string; icon: IconName; testId?: string }) {
@@ -359,7 +383,7 @@ interface StationTicketProps {
   canReport: boolean;
   /** How far the server's clock is ahead of this device's; the time left to undo is the server's. */
   clockOffset: number;
-  act: (task: Task, type: string) => void;
+  act: (tasks: Task[], type: string, name: string) => void;
   report: (portion: Portion) => void;
 }
 
@@ -403,7 +427,7 @@ function StationTicket({ order, runner, highlighted, canReport, clockOffset, act
       className="button button-plain button-small"
       disabled={runner.isPending(entry.task.id)}
       aria-label={t('Mark %@, portion %lld not ready', displayName(entry.portion), entry.portion.portionNo)}
-      onClick={() => act(entry.task, 'kitchen.recallTask')}
+      onClick={() => act([entry.task], 'kitchen.recallTask', displayName(entry.portion))}
       data-testid={`recall-${ref}-${entry.portion.portionNo}`}
     >
       {t('Not ready')}
@@ -419,9 +443,7 @@ function StationTicket({ order, runner, highlighted, canReport, clockOffset, act
         pending={entries.some((entry) => runner.isPending(entry.task.id))}
         label={t('Undo Start for %@', name)}
         testId={`undo-${id}`}
-        undo={(open) => {
-          for (const entry of open) act(entry.task, 'kitchen.undoStart');
-        }}
+        undo={(open) => act(open.map((entry) => entry.task), 'kitchen.undoStart', name)}
       />
     ) : null;
 
@@ -430,9 +452,7 @@ function StationTicket({ order, runner, highlighted, canReport, clockOffset, act
     const name = displayName(group.portion);
     const id = `${group.count > 1 ? 'group-' : ''}${ref}-${group.portion.portionNo}`;
     const pending = group.entries.some((entry) => runner.isPending(entry.task.id));
-    const all = (type: string) => () => {
-      for (const entry of group.entries) act(entry.task, type);
-    };
+    const all = (type: string) => () => act(group.entries.map((entry) => entry.task), type, counted(group.count, name));
     switch (group.state) {
       case 'queued':
         return <ActionButton title={t('Start')} icon="flame" pending={pending} label={t('Start %@', counted(group.count, name))} testId={`start-${id}`} onClick={all('kitchen.startTask')} />;
@@ -465,12 +485,12 @@ function StationTicket({ order, runner, highlighted, canReport, clockOffset, act
     const pending = runner.isPending(entry.task.id);
     switch (entry.task.state) {
       case 'queued':
-        return <ActionButton title={t('Start')} icon="flame" kind="plain" small pending={pending} label={t('Start %@, portion %lld', name, n)} testId={`start-${ref}-${n}`} onClick={() => act(entry.task, 'kitchen.startTask')} />;
+        return <ActionButton title={t('Start')} icon="flame" kind="plain" small pending={pending} label={t('Start %@, portion %lld', name, n)} testId={`start-${ref}-${n}`} onClick={() => act([entry.task], 'kitchen.startTask', name)} />;
       case 'preparing':
         return (
           <span className="row-end">
             {undoStart([entry], name, `${ref}-${n}`)}
-            <ActionButton title={t('Ready')} icon="check" kind="plain" small pending={pending} label={t('Mark %@, portion %lld ready', name, n)} testId={`ready-${ref}-${n}`} onClick={() => act(entry.task, 'kitchen.readyTask')} />
+            <ActionButton title={t('Ready')} icon="check" kind="plain" small pending={pending} label={t('Mark %@, portion %lld ready', name, n)} testId={`ready-${ref}-${n}`} onClick={() => act([entry.task], 'kitchen.readyTask', name)} />
           </span>
         );
       case 'ready':
@@ -505,7 +525,7 @@ function StationTicket({ order, runner, highlighted, canReport, clockOffset, act
         const summary = <Preparation portion={group.portion} count={group.count} station={namesStation ? group.stationLabel : undefined} />;
         const others = otherStations(group);
         return (
-          <div className="row" key={group.id}>
+          <div className="row" key={group.id} data-tasks={group.entries.map((entry) => entry.task.id).join(' ')}>
             <div className="row-main">
               {canOpen(group) ? (
                 <Disclosure open={isOpen} toggle={() => toggle(group.id)} hint={group.count > 1 ? t('Shows each portion') : t('Shows more for this item')} testId={`each-${ref}-${group.portion.portionNo}`}>
