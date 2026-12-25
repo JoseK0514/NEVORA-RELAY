@@ -29,16 +29,16 @@ PostgreSQL database created for the run and dropped afterwards.
 | --- | --- |
 | Type check | Passed |
 | Lint and format | Passed |
-| Backend tests | 68 passed, 0 failed |
+| Backend tests | 71 passed, 0 failed |
 
-The 68 tests:
+The 71 tests:
 
 | File | Tests | What it proves |
 | --- | --- | --- |
 | `backend/test/domain/acceptance-a.test.ts` | 8 | The burger scenario with the exact stock totals at every checkpoint, at engine level |
 | `backend/test/http/acceptance-a.http.test.ts` | 14 | The same scenario over HTTP with real sessions, devices, the Simulated POS, the worker and the live stream |
-| `backend/test/domain/acceptance-b.test.ts` | 25 | Changes, cancellations, remakes, counts, corrections, conversions, races, retries, rollback |
-| `backend/test/http/acceptance-b.http.test.ts` | 21 | Access and devices, POS delivery faults, live stream recovery, restart, resumed setup, device time zones, recovery drill |
+| `backend/test/domain/acceptance-b.test.ts` | 27 | Changes, cancellations, remakes, a cook reporting a mistake at their own station (three portions, never four), counts, corrections, conversions, races, retries, rollback |
+| `backend/test/http/acceptance-b.http.test.ts` | 22 | Access and devices, POS delivery faults, live stream recovery, restart, resumed setup, device time zones, recovery drill |
 
 Also run on GitHub Actions on every push ("Backend" workflow, Linux, Node 22, PostgreSQL 16).
 

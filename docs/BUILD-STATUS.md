@@ -134,6 +134,43 @@ step.
         sizes"; the reconnect banner says when the data was last current; no empty sections in
         More; one spelling of "Canceled"; service-day hours in readable form.
       - Not built: password recovery. It needs real email, which this build must not send.
+- [x] Direction review asked for by José (Codex's competitive investigation against the
+      code): delivered as a document, verdict "go on the simplified direction, not into a
+      restaurant until one real POS has been observed and the kitchen screen is simpler".
+      José then approved phases 0 and 1 of its plan. Phases 2 to 4 are not approved.
+- [ ] Phase 0: the simulator suite fully passing, Acceptance A to its final state.
+- [ ] Phase 1, "a kitchen a cook reads in one look". Written and checked as far as Linux
+      allows (server tests, shared Swift logic, translations); **the SwiftUI screens are not
+      yet compiled or run on a simulator**.
+      - Station ticket: one row for each different thing to make, with its count and one
+        button. The button acts on every portion in the row, each still sent as its own
+        action in order. Tapping the row opens it to act on one portion. Removed from the
+        cook's view: "N of M started", the separate "Start all" / "All ready" buttons, who
+        started what and when, and held lines (the pass still has them).
+      - "To make": one line above the tickets that adds the same item up across every open
+        ticket at this station. Read-only; tapping a total outlines its tickets.
+      - A cook reports a mistake in one tap from their own station: Dropped or Made wrong
+        (`kitchen.reportMistake`, allowed by `kitchen.work`, only for a portion that cook's
+        station has started). The spoiled portion stays used and is recorded as waste; the
+        remake uses stock when started. Permissions for `kitchen.remake` are unchanged. Two
+        server tests, including "two burgers and one remake use three portions, never four".
+      - Pass ticket: the first line says whether it can go; if not, which station owes what
+        ("2 Burger at Assembly"). Identical portions are one row; opening it shows each
+        portion's stations and Remake. Remake is one tap (Dropped, Made wrong, Guest change)
+        with "Something else…" leading to the full form, so no choice was lost.
+      - Spanish for the kitchen device: pairing, PIN unlock, station, pass, their sheets and
+        notices (237 strings, `scripts/lib/spanish.mjs`). It follows the device language.
+        `node scripts/lib/strings.mjs check` fails when a string on those screens has no
+        translation; the iOS build job also checks against what the compiler extracted.
+        The server now sends the facts behind a changed item so the device words it, and the
+        common kitchen refusals are worded on the device. Still English in Spanish mode:
+        owner and manager screens, reasons typed or picked by other people, item and station
+        names (they come from the POS and from setup), the details list of a refused handoff,
+        and less common server refusals. **The Spanish was written by the development team
+        and has not been read by a Spanish-speaking cook.**
+      - New simulator test `KitchenSpanishTests` (stage "kitchen-spanish-iphone"): the
+        station in Spanish, a dropped burger reported from the cook's device, beef on hand
+        checked after each step.
 - [ ] `docs/test-report.md`: written; UI results to be completed after the next run.
 - Do not push while an iOS run is in progress: a push cancels it.
 
