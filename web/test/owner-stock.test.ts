@@ -12,6 +12,7 @@ import {
   categoryStations,
   componentText,
   countLines,
+  countFinalized,
   countSaved,
   dateTime,
   type History,
@@ -27,6 +28,7 @@ import {
   stepAddress,
   withNewest,
   withOlder,
+  withOnHand,
 } from '../src/owner/stock/words.ts';
 
 const US = 'en-US';
@@ -172,6 +174,15 @@ test('a one-step count says what it did', () => {
   assert.equal(countSaved({ adjustment: '-0.350000' }, 'kg'), 'Count saved. On hand changed by −0.350 kg.');
   assert.equal(countSaved({ adjustment: '0.000000' }, 'kg'), 'Count saved. It matched the books.');
   assert.equal(countSaved(undefined, 'kg'), 'Count saved');
+});
+
+test('what changed stock is said with what is on hand now', () => {
+  assert.equal(withOnHand('Stock added', { onHand: '6.500000' }, 'kg'), 'Stock added. 6.500 kg on hand now.');
+  assert.equal(withOnHand(countSaved({ adjustment: '-0.350000' }, 'kg'), { onHand: '2.000000' }, 'kg'), 'Count saved. On hand changed by −0.350 kg. 2.000 kg on hand now.');
+  assert.equal(withOnHand('Waste recorded', { onHand: '-2.000000' }, 'each'), 'Waste recorded. -2 each on hand now.');
+  assert.equal(withOnHand('Stock added', {}, 'kg'), 'Stock added', 'no figure is made up when the server gave none');
+  assert.equal(countFinalized({ status: 'finalized', onHand: '3.000000' }, 'kg'), 'Count finalized. 3.000 kg on hand now.');
+  assert.equal(countFinalized({ status: 'needs_recount' }, 'kg'), 'Stock count marked for recount. On hand stays as it was.');
 });
 
 test('the recipe answers carry what the recipe screens read', () => {

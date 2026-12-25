@@ -216,6 +216,8 @@ export interface Feedback {
   title?: string;
   message: string;
   id: number;
+  /** A rare success worth a drawn check mark. */
+  mark?: boolean;
 }
 
 /**
@@ -250,8 +252,8 @@ export class ActionRunner {
     return this.pending.has(key);
   }
 
-  confirm(message: string): void {
-    this.feedback = { kind: 'success', message, id: ++this.counter };
+  confirm(message: string, mark = false): void {
+    this.feedback = { kind: 'success', message, id: ++this.counter, mark };
     this.changed();
   }
 

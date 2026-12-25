@@ -338,9 +338,11 @@ struct IngredientDetailScreen: View {
                         if workspace.can("inventory.correct"), count.observedQuantity != nil {
                             ActionButton(title: String(localized: "Finalize count"), symbol: "checkmark.seal", pending: runner.isPending("finalize")) {
                                 Task {
-                                    await runner.run("finalize", success: String(localized: "Count finalized")) {
-                                        try await model.command("inventory.finalizeCount", ["countId": .string(count.id)])
+                                    var receipt: CommandReceipt?
+                                    let ok = await runner.run("finalize") {
+                                        receipt = try await model.command("inventory.finalizeCount", ["countId": .string(count.id)])
                                     }
+                                    if ok { runner.confirm(Self.countFinalized(receipt, unit: ingredient.baseUnit)) }
                                     await load()
                                 }
                             }
@@ -467,12 +469,12 @@ struct IngredientDetailScreen: View {
             .sheet(item: $sheet) { sheet in
                 switch sheet {
                 case .receive:
-                    StockEntrySheet(kind: .receive, ingredient: ingredient, conversions: detail.conversions) { _ in saved(String(localized: "Stock added")) }
+                    StockEntrySheet(kind: .receive, ingredient: ingredient, conversions: detail.conversions) { receipt in saved(Self.withOnHand(String(localized: "Stock added."), receipt, unit: ingredient.baseUnit)) }
                 case .spoilage:
-                    StockEntrySheet(kind: .spoilage, ingredient: ingredient, conversions: detail.conversions) { _ in saved(String(localized: "Waste recorded")) }
+                    StockEntrySheet(kind: .spoilage, ingredient: ingredient, conversions: detail.conversions) { receipt in saved(Self.withOnHand(String(localized: "Waste recorded."), receipt, unit: ingredient.baseUnit)) }
                 case .countNow:
                     StockEntrySheet(kind: .countNow, ingredient: ingredient, conversions: detail.conversions) { receipt in
-                        saved(Self.countSaved(receipt, unit: ingredient.baseUnit))
+                        saved(Self.withOnHand(Self.countSaved(receipt, unit: ingredient.baseUnit), receipt, unit: ingredient.baseUnit))
                     }
                 case let .record(count):
                     StockEntrySheet(kind: .count(count.id), ingredient: ingredient, conversions: detail.conversions) { _ in
@@ -502,13 +504,15 @@ struct IngredientDetailScreen: View {
         .confirmationDialog("Discard this count?", isPresented: Binding(get: { voiding != nil }, set: { if !$0 { voiding = nil } }), titleVisibility: .visible, presenting: voiding) { count in
             Button("Discard count", role: .destructive) {
                 Task {
-                    await runner.run("void") {
+                    await runner.run("void", success: String(localized: "Count discarded. On hand stays as it was.")) {
                         try await model.command("inventory.voidCount", ["countId": .string(count.id), "reason": "Discarded before finalizing"])
                     }
                     await load()
                 }
             }
             Button("Keep counting", role: .cancel) {}
+        } message: { _ in
+            Text("On hand stays as it is. The discarded count is kept in the history.")
         }
     }
 
@@ -560,13 +564,26 @@ struct IngredientDetailScreen: View {
         }
     }
 
+    /// What was done, with what is on hand now when the server said so.
+    static func withOnHand(_ said: String, _ receipt: CommandReceipt?, unit: String) -> String {
+        guard let onHand = receipt?.result["onHand"]?.stringValue, Quantity.decimal(onHand) != nil else { return said }
+        return said + " " + String(localized: "\(Quantity.display(onHand, unit: unit)) on hand now.")
+    }
+
     /// What a one-step count did, in the words of the person who counted.
     static func countSaved(_ receipt: CommandReceipt?, unit: String) -> String {
         guard let adjustment = receipt?.result["adjustment"]?.stringValue, let value = Quantity.decimal(adjustment) else {
-            return String(localized: "Count saved")
+            return String(localized: "Count saved.")
         }
         if value == 0 { return String(localized: "Count saved. It matched the books.") }
         return String(localized: "Count saved. On hand changed by \(Quantity.signed(adjustment, unit: unit)).")
+    }
+
+    static func countFinalized(_ receipt: CommandReceipt?, unit: String) -> String {
+        if receipt?.result["status"]?.stringValue == "needs_recount" {
+            return String(localized: "Stock count marked for recount. On hand stays as it was.")
+        }
+        return withOnHand(String(localized: "Count finalized."), receipt, unit: unit)
     }
 
     @ViewBuilder private func countBadge(_ count: IngredientDetail.Count) -> some View {

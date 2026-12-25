@@ -79,9 +79,6 @@
   .o-shell .o-main {
     padding-bottom: 176px;
   }
-  .o-shell:has(.o-notices:not(:empty)) .toast {
-    bottom: calc(168px + env(safe-area-inset-bottom));
-  }
 }
 
 /* What a skeleton has beside its lines of text. */

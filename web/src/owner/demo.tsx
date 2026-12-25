@@ -4,6 +4,7 @@
 // (ios/Relay/Features/Setup/DemoRestaurant.swift).
 import { useState } from 'react';
 import type { ActionRunner } from '../model.ts';
+import { useMessages } from '../ui/messages.tsx';
 import { ActionButton, Icon } from '../ui/parts.tsx';
 import { ConfirmSheet, FormSheet, Row, Section, useActions, useOwner } from './kit.tsx';
 import { placesOf } from './model.ts';
@@ -85,6 +86,7 @@ export function SampleOrderButton({ runner }: { runner: ActionRunner }) {
 export function DemoSection({ runner, full = false }: { runner: ActionRunner; full?: boolean }) {
   const owner = useOwner();
   const { offered, sending, send } = useSampleOrder(runner);
+  const messages = useMessages();
   const [sheet, setSheet] = useState<'over' | 'own' | null>(null);
   const { place, session } = owner.state;
   if (!place?.demo) return null;
@@ -120,10 +122,12 @@ export function DemoSection({ runner, full = false }: { runner: ActionRunner; fu
           title="Start the demo over?"
           message="You get a fresh demo restaurant with full shelves. Tickets, changes and paired devices in this one are left behind."
           confirm="Start over"
+          danger={false}
           act={async () => {
             await owner.openDemo(true);
             navigate('/today');
           }}
+          done={() => messages?.show('A fresh demo is ready. Shelves are full again.', true)}
           onClose={close}
         />
       ) : null}
@@ -135,10 +139,14 @@ export function DemoSection({ runner, full = false }: { runner: ActionRunner; fu
 function OwnRestaurantSheet({ onClose }: { onClose: () => void }) {
   const owner = useOwner();
   const runner = useActions();
+  const messages = useMessages();
   const form = useRestaurantForm();
   const submit = async () => {
     const ok = await runner.run('create', () => owner.createRestaurant(form.names));
-    if (ok) navigate('/today');
+    if (ok) {
+      messages?.show(`${form.names.businessName} is ready to set up`, true);
+      navigate('/today');
+    }
     return ok;
   };
   return (

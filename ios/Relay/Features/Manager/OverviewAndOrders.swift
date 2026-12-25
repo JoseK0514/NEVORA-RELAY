@@ -566,7 +566,7 @@ struct OrderDetailScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .managerToolbar()
         .sheet(item: $deciding) { item in
-            DecisionSheet(order: item.order, change: item.change, decision: item.decision)
+            DecisionSheet(order: item.order, change: item.change, decision: item.decision, done: { runner.confirm($0) })
         }
         .task(id: live.changeCount) { await load() }
         .actionFeedback(runner)

@@ -95,6 +95,18 @@ export function countSaved(result: Record<string, unknown> | undefined, unit: st
   return `Count saved. On hand changed by ${signed(adjustment, unit)}.`;
 }
 
+/** The figure after a change, as the server answered it: "Stock added. 6.500 kg on hand now." */
+export function withOnHand(said: string, result: Record<string, unknown> | undefined, unit: string): string {
+  const onHand = result?.onHand;
+  return typeof onHand === 'string' && sign(onHand) !== null ? `${said.replace(/\.$/, '')}. ${display(onHand, unit)} on hand now.` : said;
+}
+
+/** What finalizing a count in three steps did. */
+export function countFinalized(result: Record<string, unknown> | undefined, unit: string): string {
+  if (result?.status === 'needs_recount') return 'Stock count marked for recount. On hand stays as it was.';
+  return withOnHand('Count finalized', result, unit);
+}
+
 // ---- Recipes
 
 export function componentText(recipe: Pick<Recipe, 'components'>): string {

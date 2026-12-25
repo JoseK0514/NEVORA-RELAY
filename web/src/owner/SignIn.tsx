@@ -5,6 +5,7 @@ import { ApiError } from '../api.ts';
 import { role } from '../format.ts';
 import { Launching } from '../ui/Access.tsx';
 import { RelayMark } from '../ui/mark.tsx';
+import { useMessages } from '../ui/messages.tsx';
 import { Banner, EnvironmentBadge, Icon } from '../ui/parts.tsx';
 import { Retry, SlowNote } from '../ui/wait.tsx';
 import { pinWellFormed } from './day/words.ts';
@@ -239,9 +240,14 @@ function CreateRestaurant({ model, state }: Props) {
   const [leaving, setLeaving] = useState(false);
   const { busy, refusal, send } = useSend();
   const demo = useSend();
+  const messages = useMessages();
+  const create = async () => {
+    await model.createRestaurant(form.names);
+    messages?.show(`${form.names.businessName} is ready to set up`, true);
+  };
   return (
     <Frame state={state} title="Your restaurant">
-      <form className="o-form" onSubmit={onSubmit(() => form.valid && void send(() => model.createRestaurant(form.names)))} noValidate>
+      <form className="o-form" onSubmit={onSubmit(() => form.valid && void send(create))} noValidate>
         <RestaurantFields form={form} />
         <Refused text={refusal?.message} />
         <Submit title="Create restaurant" busy={busy} disabled={!form.valid || demo.busy} testId="create-restaurant" />

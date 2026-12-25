@@ -6,6 +6,7 @@ import './owner.css';
 import './wait.css';
 import type { LiveStore } from '../live.ts';
 import { ActionButton, Banner, EnvironmentBadge, Icon, type IconName, useStore } from '../ui/parts.tsx';
+import { MessagesHere, useMessages } from '../ui/messages.tsx';
 import { useInterrupted, WaitingRoom } from '../ui/wait.tsx';
 import { dayRoutes } from './day/routes.tsx';
 import { time } from './day/words.ts';
@@ -34,7 +35,16 @@ const NOT_IN_DEMO = new Set(['/setup/checklist', '/setup/test-ticket', '/setup/p
 /** Addresses that only mean something before signing in. */
 const BEFORE = new Set(['/', '/sign-up', '/invitation']);
 
+/** Around everything, signed in or not: what confirms an action outlives the screen it was done on. */
 export default function OwnerApp() {
+  return (
+    <MessagesHere>
+      <OwnerScreens />
+    </MessagesHere>
+  );
+}
+
+function OwnerScreens() {
   const [model] = useState(() => new OwnerModel());
   const state = useStore(model, model.getState);
   return (
@@ -56,6 +66,12 @@ function Rooms({ model }: { model: OwnerModel }) {
   const state = useStore(model, model.getState);
   const [notices, setNotices] = useState<HTMLElement | null>(null);
   const path = usePath();
+  const messages = useMessages();
+  const signedOut = state.phase === 'signedOut';
+  // What was said to one person is not left on screen for the next.
+  useEffect(() => {
+    if (signedOut) messages?.clear();
+  }, [signedOut, messages]);
   useEffect(() => {
     void model.start();
     // Coming back to the tab: read again instead of trusting what was left on screen.

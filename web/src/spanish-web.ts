@@ -15,4 +15,9 @@ export const WEB_SPANISH: Record<string, string> = {
   'Reconnecting…': 'Reconectando…',
   'Still waiting for the server. The connection may be slow.': 'Aún se espera al servidor. La conexión puede ser lenta.',
   'This takes longer than usual. Relay keeps trying.': 'Esto tarda más de lo normal. Relay sigue intentándolo.',
+  'Nothing was sent': 'No se envió nada',
+  'This item is no longer on the board, so there was nothing to remake.': 'Este plato ya no está en la pantalla; no había nada que rehacer.',
+  'Ticket %@: %@ started': 'Orden %@: %@ empezado',
+  'Ticket %@: %@ ready': 'Orden %@: %@ listo',
+  'Ticket %@: %@ not ready': 'Orden %@: %@ no está listo',
 };

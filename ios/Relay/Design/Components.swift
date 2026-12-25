@@ -319,6 +319,8 @@ final class ActionRunner: ObservableObject {
     struct Success: Identifiable, Equatable {
         let id = UUID()
         let text: String
+        /// As long as it takes to read, from 2.5 to 7 seconds.
+        var seconds: Double { min(7, max(2.5, 1.5 + Double(text.count) * 0.06)) }
     }
 
     func isPending(_ key: String) -> Bool { pending.contains(key) }
@@ -381,8 +383,9 @@ final class ActionRunner: ObservableObject {
 }
 
 extension View {
-    /// Presents an action's failure, and confirms success on screen and to VoiceOver.
-    func actionFeedback(_ runner: ActionRunner) -> some View {
+    /// Presents an action's failure, and confirms success on screen, to VoiceOver and to the hand.
+    /// `felt` is off on the board, where the same action is done all day long.
+    func actionFeedback(_ runner: ActionRunner, felt: Bool = true) -> some View {
         alert(runner.failure?.title ?? "", isPresented: Binding(get: { runner.failure != nil }, set: { if !$0 { runner.failure = nil } }), presenting: runner.failure) { _ in
             Button("OK", role: .cancel) {}
         } message: { failure in
@@ -396,6 +399,7 @@ extension View {
             guard let success else { return }
             AccessibilityNotification.Announcement(success.text).post()
         }
+        .sensoryFeedback(.success, trigger: runner.success?.id) { _, now in felt && now != nil }
         .overlay(alignment: .bottom) { SuccessToast(runner: runner) }
     }
 
@@ -446,7 +450,7 @@ private struct SuccessToast: View {
                 .accessibilityHidden(true)
                 .accessibilityIdentifier("success-toast")
                 .task(id: success.id) {
-                    try? await Task.sleep(nanoseconds: 2_500_000_000)
+                    try? await Task.sleep(nanoseconds: UInt64(success.seconds * 1_000_000_000))
                     runner.clearSuccess(success.id)
                 }
             }
@@ -639,7 +643,9 @@ struct FormSheet<Content: View>: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
+                        // Not while the answer is on its way: it could no longer be shown.
                         Button("Cancel") { dismiss() }
+                            .disabled(runner.busy)
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         if runner.busy {

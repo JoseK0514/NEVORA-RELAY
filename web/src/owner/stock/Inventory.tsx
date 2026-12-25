@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ActionButton, Badge, Icon } from '../../ui/parts.tsx';
 import { Empty, Field, FormSheet, LinkButton, Row, Screen, Section, StockBadge, useActions, useLoad, useOwner } from '../kit.tsx';
-import { BASE_UNITS, parseInput, unitLabel } from '../quantity.ts';
+import { BASE_UNITS, display, parseInput, unitLabel } from '../quantity.ts';
 import { Link, useQuery } from '../router.tsx';
 import type { Part } from '../skeleton.tsx';
 import { Amount, AmountField, Remark, Segments, Select, TextField, wrongAmount } from './parts.tsx';
@@ -103,7 +103,7 @@ export function InventoryScreen() {
                 {owner.canAny(['recipes.manage', 'config.manage']) ? <Row title="Fix in Menu and routing" to="/setup/menu" testId="fix-coverage" /> : null}
               </Section>
             ) : null}
-            {adding ? <AddIngredientSheet onClose={() => setAdding(false)} done={() => runner.confirm('Ingredient added')} /> : null}
+            {adding ? <AddIngredientSheet onClose={() => setAdding(false)} done={(name, onHand) => runner.confirm(`Ingredient added: ${name}, ${onHand} on hand`)} /> : null}
           </>
         );
       }}
@@ -135,7 +135,7 @@ function IngredientRow({ ingredient }: { ingredient: InventoryIngredient }) {
   );
 }
 
-function AddIngredientSheet({ onClose, done }: { onClose: () => void; done: () => void }) {
+function AddIngredientSheet({ onClose, done }: { onClose: () => void; done: (name: string, onHand: string) => void }) {
   const owner = useOwner();
   const runner = useActions();
   const [name, setName] = useState('');
@@ -153,7 +153,7 @@ function AddIngredientSheet({ onClose, done }: { onClose: () => void; done: () =
         ...(warnBelow ? { lowStockThreshold: warnBelow } : {}),
       }),
     );
-    if (ok) done();
+    if (ok) done(name.trim(), display(onHand ?? '0', unit));
     return ok;
   };
   return (

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ActionButton, Badge, Icon } from '../../ui/parts.tsx';
+import { DrawnCheck } from '../../ui/messages.tsx';
 import { Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
 import type { Part } from '../skeleton.tsx';
 import { Link } from '../router.tsx';
@@ -73,6 +74,8 @@ export function TestTicketScreen() {
   const runner = useActions();
   const back = useBackToSetup(toChecklist);
   const arrived = load.data?.steps.find((s) => s.key === 'test_ticket')?.done ?? false;
+  const [waited, setWaited] = useState(false);
+  if (load.data && !arrived && !waited) setWaited(true);
   /** One portion of the first item in the Simulated POS's catalog. */
   const send = async () => {
     const { catalog } = await owner.get<SimState>('/dev/simpos/state');
@@ -89,7 +92,8 @@ export function TestTicketScreen() {
             <div className="s-waiting" role="status">
               {arrived ? (
                 <>
-                  <span className="s-waiting-mark tone-good"><Icon name="done" size={44} /></span>
+                  {/* Drawn only for whoever was here to see it arrive. */}
+                  <span className="s-waiting-mark tone-good">{waited ? <DrawnCheck size={48} /> : <Icon name="done" size={44} />}</span>
                   <h2 data-testid="test-ticket-arrived">A ticket has reached the kitchen</h2>
                   <p className="quiet">Open the Kitchen tab to see it the way your staff will. It also appears on every paired kitchen screen whose station prepares it.</p>
                 </>
@@ -105,7 +109,7 @@ export function TestTicketScreen() {
           {owner.can('pos.manage') && owner.state.meta?.developmentControls === true ? (
             <Section title="Testing tools" footer="Sends one synthetic ticket from the Simulated POS through the same intake path a real POS uses.">
               <div className="s-inset">
-                <ActionButton title="Send a test ticket" icon="send" kind={arrived ? 'plain' : 'action'} pending={runner.isPending('test-ticket')} onClick={() => void runner.run('test-ticket', send, 'Test ticket sent')} testId="send-test-ticket" />
+                <ActionButton title="Send a test ticket" icon="send" kind={arrived ? 'plain' : 'action'} pending={runner.isPending('test-ticket')} onClick={() => void runner.run('test-ticket', send, arrived ? 'Another test ticket sent. It appears on the Kitchen tab.' : 'Test ticket sent to the kitchen')} testId="send-test-ticket" />
               </div>
             </Section>
           ) : null}
