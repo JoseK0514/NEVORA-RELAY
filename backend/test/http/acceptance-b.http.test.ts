@@ -652,6 +652,134 @@ describe('POS delivery pipeline', () => {
     assert.ok(await boardOrder(s, r.owner, r.locationId, '0407'), 'retried by a person, it applies');
   });
 
+  describe('connecting a POS again', () => {
+    let q: Restaurant;
+    let merchant: { merchantId: string; apiKey: string; signingSecret: string };
+    const menuOf = async () => (await s.get(q.owner, `${L(q)}/menu`)) as { items: any[]; modifiers: any[] };
+    const burgerOf = async () => (await menuOf()).items.find((i) => i.externalItemId === 'itm_burger');
+    const coverage = async () => (await s.get(q.owner, `${L(q)}/setup`)).coverage;
+    const connect = async (creds: object = merchant) => (await s.cmd(q.owner, q.locationId, 'pos.connect', { provider: 'simulated', ...creds })).result;
+    const map = (c: any, i = 0) => s.cmd(q.owner, q.locationId, 'pos.mapLocation', { connectionId: c.connectionId, externalLocationId: c.locations[i].externalLocationId });
+    const importMenu = async (c: any) => (await s.cmd(q.owner, q.locationId, 'pos.importMenu', { connectionId: c.connectionId })).result;
+    const disconnect = async () => {
+      const id = (await s.get(q.owner, `${L(q)}/integration`)).connection.id as string;
+      await s.cmd(q.owner, q.locationId, 'pos.disconnect', { connectionId: id, reason: 'Connecting again' });
+      return id;
+    };
+    before(async () => {
+      q = await burgerRestaurant(s, 'Reconnect Bistro');
+      merchant = await s.sim('POST', '/control/merchants', { name: 'Same merchant' });
+    });
+
+    it('a different POS replaces the menu, and tickets from the old one can still be cooked', async () => {
+      const size = (await menuOf()).items.length;
+      const modifiers = (await menuOf()).modifiers.length;
+      await sendTicket(s, q, { ticket: '0601', table: '1', items: [burger('1')] });
+      await s.drain();
+      await disconnect();
+      const c = await connect();
+      await map(c);
+      assert.equal((await menuOf()).items.length, 0, 'the old items are not this menu, even before the new one is imported');
+      assert.equal((await importMenu(c)).added, size);
+      assert.equal((await menuOf()).items.length, size);
+      assert.equal((await menuOf()).modifiers.length, modifiers);
+      assert.deepEqual(await coverage(), { tracked: 0, total: size });
+      assert.notEqual((await burgerOf()).id, q.menu.itm_burger);
+
+      // Nothing was deleted, and the open ticket keeps its item, recipe and stations.
+      const [kept] = await s.sql('SELECT recipe_id, connection_id, active FROM menu_items WHERE id = $1', [q.menu.itm_burger]);
+      assert.deepEqual(kept, { recipe_id: q.recipeId, connection_id: q.connectionId, active: false });
+      const old = await boardOrder(s, q.owner, q.locationId, '0601');
+      assert.equal((await s.tryCmd(q.owner, q.locationId, 'orders.reprocess', { orderId: old.id })).status, 200);
+      const again = await boardOrder(s, q.owner, q.locationId, '0601');
+      assert.equal(again.portions.length, 1);
+      const started = await taskCommand(s, q.owner, q.locationId, 'kitchen.startTask', again, again.portions[0], q.stations.grill!);
+      assert.equal(started.status, 200, JSON.stringify(started.body));
+    });
+
+    it('the same POS goes on where it stopped: recipes, stations, tickets and unfinished work', async () => {
+      const { id: burgerId } = await burgerOf();
+      await s.cmd(q.owner, q.locationId, 'config.mapMenuItem', { menuItemId: burgerId, recipeId: q.recipeId, stationIds: [q.stations.grill, q.stations.assembly] });
+      const before = await menuOf();
+      const covered = await coverage();
+      const t = await sendTicket(s, q, { ticket: '0602', table: '2', items: [burger('2')] });
+      await s.drain();
+      const orderId = (await boardOrder(s, q.owner, q.locationId, '0602')).id;
+      // Received, but not read yet when the POS is disconnected.
+      await sendTicket(s, q, { ticket: '0603', table: '3', items: [burger('1')] });
+      const oldId = await disconnect();
+      await s.drain();
+      assert.equal(await boardOrder(s, q.owner, q.locationId, '0603'), null);
+      const [stuck] = await s.sql(`SELECT id FROM jobs WHERE location_id = $1 AND state = 'needs_review'`, [q.locationId]);
+
+      const c = await connect();
+      await map(c);
+      assert.equal((await importMenu(c)).added, 0);
+      assert.deepEqual(await menuOf(), before, 'the same items, with their recipes and stations');
+      assert.deepEqual(await coverage(), covered);
+
+      // A late change reaches the ticket that is already in the kitchen; no second one is cooked.
+      await posAction(s, q, t.order.id, { action: 'set_qty', uid: 'li_1', qty: '3' });
+      await s.cmd(q.owner, q.locationId, 'pos.retryJob', { jobId: stuck.id });
+      await s.drain();
+      await s.cmd(q.owner, q.locationId, 'pos.reconcile', { connectionId: c.connectionId });
+      await s.drain();
+      const orders = await s.sql(`SELECT id, display_reference FROM commercial_orders WHERE location_id = $1 AND display_reference IN ('0602', '0603') ORDER BY 2`, [q.locationId]);
+      assert.deepEqual(
+        orders.map((o) => o.display_reference),
+        ['0602', '0603'],
+      );
+      assert.equal(orders[0]!.id, orderId);
+      assert.equal((await boardOrder(s, q.owner, q.locationId, '0602')).portions.filter((p: any) => p.state !== 'canceled').length, 3);
+      assert.equal((await boardOrder(s, q.owner, q.locationId, '0603')).portions.length, 1, 'the unfinished delivery was applied after a retry');
+
+      // The old address stays closed, even for a correctly signed delivery.
+      const [ep] = await s.sql('SELECT endpoint_id FROM pos_connections WHERE id = $1', [oldId]);
+      const body = JSON.stringify({
+        id: 'evt_late',
+        type: 'order.updated',
+        merchant_id: merchant.merchantId,
+        location_id: c.locations[0].externalLocationId,
+        order_id: t.order.id,
+      });
+      const ts = String(Date.now());
+      const headers = { 'content-type': 'application/json', 'x-sim-timestamp': ts, 'x-sim-signature': signSimWebhook(merchant.signingSecret, ts, body) };
+      assert.equal((await s.http('POST', `/api/v1/ingress/${ep.endpoint_id}`, { raw: body, headers })).status, 401);
+    });
+
+    it('a menu imported before the location was chosen takes over what was set up, once', async () => {
+      const size = (await menuOf()).items.length;
+      await disconnect();
+      const c = await connect();
+      await importMenu(c);
+      await map(c);
+      assert.equal((await menuOf()).items.length, size);
+      const item = await burgerOf();
+      assert.deepEqual([item.recipeId, item.stationIds], [q.recipeId, [q.stations.grill, q.stations.assembly]]);
+
+      // A later choice is not undone by the next import.
+      await s.cmd(q.owner, q.locationId, 'config.mapMenuItem', { menuItemId: item.id, recipeId: null, stationIds: [q.stations.grill] });
+      await importMenu(c);
+      const after = await burgerOf();
+      assert.deepEqual([after.id, after.recipeId, after.stationIds], [item.id, null, [q.stations.grill]]);
+      await s.cmd(q.owner, q.locationId, 'config.mapMenuItem', { menuItemId: item.id, recipeId: q.recipeId });
+    });
+
+    it('another location of the same merchant is a different POS, and going back brings the set-up back', async () => {
+      const { id } = await burgerOf();
+      await disconnect();
+      const patio = await connect();
+      await map(patio, 1);
+      await importMenu(patio);
+      assert.deepEqual([(await burgerOf()).recipeId, (await burgerOf()).id === id], [null, false]);
+      await disconnect();
+      const main = await connect();
+      await map(main);
+      await importMenu(main);
+      assert.deepEqual([(await burgerOf()).recipeId, (await burgerOf()).id], [q.recipeId, id]);
+    });
+  });
+
   it('an invalid POS connection is shown as invalid, not as connected, and recovers when fixed', async () => {
     await sim('/settings', { credentialsValid: false });
     const failed = await s.tryCmd(r.owner, r.locationId, 'pos.reconcile', { connectionId: r.connectionId });
