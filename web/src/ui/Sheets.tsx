@@ -2,13 +2,13 @@ import { useState } from 'react';
 import { change as changeText, displayName, disposition as dispositionName, oneLine, remakeReason } from '../format.ts';
 import { t } from '../i18n.ts';
 import { shownNote } from '../kitchen.ts';
-import { ActionRunner, type AppModel } from '../model.ts';
+import { ActionRunner, type Commander } from '../model.ts';
 import type { LiveStore } from '../live.ts';
 import type { BoardOrder, Change, Portion } from '../types.ts';
 import { ActionButton, type IconName, Sheet, useStore } from './parts.tsx';
 
 export interface SheetContext {
-  model: AppModel;
+  model: Commander;
   live: LiveStore;
   /** The board's own runner, for the words that confirm an action after its sheet has closed. */
   board: ActionRunner;

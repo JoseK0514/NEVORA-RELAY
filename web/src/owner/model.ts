@@ -1,9 +1,20 @@
 // Who is signed in as an owner or manager, which restaurant they are looking at, and how the
 // owner screens talk to the server. Every number and every rule stays on the server.
 import { ApiClient, ApiError, type CommandReceipt, type TokenStore } from '../api.ts';
+import { LiveStore } from '../live.ts';
 import type { Meta, SessionLocation, SessionOverview } from '../types.ts';
 
 export type OwnerPhase = 'launching' | 'unreachable' | 'signedOut' | 'noRestaurant' | 'ready';
+
+/** What the server says about itself, with the two facts only the owner's screens use. */
+export type OwnerMeta = Meta & { developmentControls?: boolean; minimumPasswordLength?: number };
+
+/** The answer to an invitation code. Without a token the person works on a paired kitchen screen. */
+export interface Redeemed {
+  token: string | null;
+  role: string;
+  displayName: string;
+}
 
 /** A place this person can manage, with the restaurant it belongs to. */
 export interface Place {
@@ -15,10 +26,12 @@ export interface Place {
 
 export interface OwnerState {
   phase: OwnerPhase;
-  meta: Meta | null;
+  meta: OwnerMeta | null;
   session: SessionOverview | null;
   place: Place | null;
   notice: string | null;
+  /** The kitchen board and the event stream of the restaurant being looked at. */
+  live: LiveStore | null;
   /** Goes up whenever something on the server may have changed; every screen reloads on it. */
   changes: number;
 }
@@ -47,15 +60,36 @@ const ownerTokens: TokenStore = {
   },
 };
 
+const PLACE = 'relay.owner.place';
+const rememberedPlace = (): string | null => {
+  try {
+    return sessionStorage.getItem(PLACE);
+  } catch {
+    return null;
+  }
+};
+const rememberPlace = (id: string | null): void => {
+  try {
+    if (id) sessionStorage.setItem(PLACE, id);
+    else sessionStorage.removeItem(PLACE);
+  } catch {
+    // Storage is blocked: the choice lasts for this visit only.
+  }
+};
+
+/** Bursts of events (one tap can cause several) reload the open screen once. */
+const COALESCE_MS = 200;
+
 export function placesOf(session: SessionOverview): Place[] {
   return session.businesses.flatMap((b) => b.locations.map((location) => ({ businessId: b.id, businessName: b.name, role: b.role, location })));
 }
 
 export class OwnerModel {
-  state: OwnerState = { phase: 'launching', meta: null, session: null, place: null, notice: null, changes: 0 };
+  state: OwnerState = { phase: 'launching', meta: null, session: null, place: null, notice: null, live: null, changes: 0 };
   readonly api: ApiClient;
   private readonly listeners = new Set<() => void>();
   private retry: ReturnType<typeof setTimeout> | null = null;
+  private soon: ReturnType<typeof setTimeout> | null = null;
 
   constructor(api: ApiClient = new ApiClient('/api/v1', ownerTokens)) {
     this.api = api;
@@ -93,8 +127,50 @@ export class OwnerModel {
   async loadSession(): Promise<void> {
     const session = await this.api.get<SessionOverview>('/session');
     const places = placesOf(session);
-    const place = places.find((p) => p.location.id === this.state.place?.location.id) ?? places[0] ?? null;
-    this.set({ session, place, phase: place ? 'ready' : 'noRestaurant', notice: null });
+    const wanted = this.state.place?.location.id ?? rememberedPlace();
+    const place = places.find((p) => p.location.id === wanted) ?? places[0] ?? null;
+    this.open(place, { session, phase: place ? 'ready' : 'noRestaurant', notice: null });
+  }
+
+  /** Shows a place and follows it live. Nothing of one restaurant is carried into another. */
+  private open(place: Place | null, patch: Partial<OwnerState>): void {
+    const id = place?.location.id ?? null;
+    let live = this.state.live;
+    if (this.state.place?.location.id !== id || !live) {
+      live?.stop();
+      live = id ? this.follow(id) : null;
+    }
+    rememberPlace(id);
+    this.set({ ...patch, place, live });
+  }
+
+  private follow(locationId: string): LiveStore {
+    const live = new LiveStore(this.api, locationId, () => this.accessLost(), () => this.bumpSoon());
+    let before = live.getState().connection;
+    live.subscribe(() => {
+      const now = live.getState().connection;
+      // Something may have failed to load while the connection was down.
+      if (before === 'reconnecting' && now === 'live') this.bumpSoon();
+      before = now;
+    });
+    live.start();
+    return live;
+  }
+
+  /** Back to this tab after a while: access, the board and the open screen may all have changed. */
+  async resume(): Promise<void> {
+    if (this.state.phase !== 'ready') return;
+    try {
+      await this.loadSession();
+    } catch (error) {
+      if (error instanceof ApiError && error.sessionEnded) {
+        this.accessLost();
+        return;
+      }
+      // A failure on the way changes nothing: what is on screen stays, with the reconnecting notice.
+    }
+    void this.state.live?.refresh();
+    this.bump();
   }
 
   async signIn(email: string, password: string): Promise<void> {
@@ -109,6 +185,22 @@ export class OwnerModel {
     await this.loadSession();
   }
 
+  /** Accepts an invitation. Kitchen staff get no sign-in here: they unlock a paired screen with their PIN. */
+  async redeem(code: string, password: string, pin: string | null): Promise<Redeemed> {
+    const answer = await this.api.post<Redeemed>('/auth/invitations/redeem', { code, password, ...(pin ? { pin } : {}) }, 'none');
+    if (answer.token) {
+      this.api.sessionToken = answer.token;
+      await this.loadSession();
+    }
+    return answer;
+  }
+
+  async createRestaurant(names: { businessName: string; locationName: string; timezone: string; serviceDayCutoff: string }): Promise<void> {
+    const { locationId } = await this.api.post<{ locationId: string }>('/businesses', names);
+    rememberPlace(locationId);
+    await this.loadSession();
+  }
+
   async signOut(): Promise<void> {
     try {
       await this.api.post('/auth/signout');
@@ -119,7 +211,7 @@ export class OwnerModel {
   }
 
   choose(place: Place): void {
-    this.set({ place, changes: this.state.changes + 1 });
+    this.open(place, { changes: this.state.changes + 1 });
   }
 
   /** Something on the server may have changed: every open screen reloads. */
@@ -127,13 +219,22 @@ export class OwnerModel {
     this.set({ changes: this.state.changes + 1 });
   }
 
+  private bumpSoon(): void {
+    if (this.soon) return;
+    this.soon = setTimeout(() => {
+      this.soon = null;
+      this.bump();
+    }, COALESCE_MS);
+  }
+
   private leave(notice: string | null): void {
     this.api.sessionToken = null;
-    this.set({ session: null, place: null, phase: 'signedOut', notice });
+    // Everything of this person and place goes before anything else is shown.
+    this.open(null, { session: null, phase: 'signedOut', notice });
   }
 
   private accessLost(): void {
-    this.leave('Your session ended. Sign in to continue.');
+    this.leave('Your access ended. Sign in again to continue.');
   }
 
   private at(path: string): string {
@@ -162,6 +263,15 @@ export class OwnerModel {
   /** Posts to something of this restaurant that is not a command (the Simulated POS, exports). */
   post<T>(path: string, body: unknown = {}): Promise<T> {
     return this.guarded(() => this.api.post<T>(this.at(path), body));
+  }
+
+  /** Reads a file of this restaurant, such as an export, with the name the server gave it. */
+  download(path: string): Promise<{ name: string; blob: Blob }> {
+    return this.guarded(async () => {
+      const response = await this.api.open('GET', this.at(path), { accept: '*/*', signal: AbortSignal.timeout(60_000) });
+      const name = /filename="([^"]+)"/.exec(response.headers.get('content-disposition') ?? '')?.[1] ?? 'relay-export.csv';
+      return { name, blob: await response.blob() };
+    });
   }
 
   /** Sends one command, once, whatever happens to the answer; open screens then reload. */

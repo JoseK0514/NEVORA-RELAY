@@ -1,5 +1,6 @@
 // The building blocks every owner screen shares: loading, lists, rows and forms.
 import { createContext, type FormEvent, type ReactNode, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
+import { ApiError } from '../api.ts';
 import { ActionRunner } from '../model.ts';
 import { ActionButton, Banner, Icon, type IconName, Sheet, type Tone, useStore } from '../ui/parts.tsx';
 import type { OwnerModel } from './model.ts';
@@ -18,15 +19,37 @@ export function useOwner(): OwnerModel {
 export interface Loaded<T> {
   data: T | null;
   error: string | null;
+  /** The server refused: this person's access does not include it. Trying again would not help. */
+  refused?: boolean;
   reload: () => Promise<void>;
 }
 
-/** Reads a path of this restaurant, again after every change. What was loaded stays up meanwhile. */
-export function useLoad<T>(path: string | null, query?: Record<string, string | null | undefined>): Loaded<T> {
+interface Held<T> {
+  key: string;
+  data: T | null;
+  error: string | null;
+  refused?: boolean;
+}
+
+/** What long lists showed last, so going back to one finds the same rows where they were. */
+const remembered = new WeakMap<object, Map<string, unknown>>();
+/** Held with the open restaurant, so signing out or switching leaves nothing behind. */
+export const memoryOf = (owner: OwnerModel): Map<string, unknown> => {
+  const holder = owner.state.live ?? owner;
+  const memory = remembered.get(holder) ?? new Map<string, unknown>();
+  remembered.set(holder, memory);
+  return memory;
+};
+
+/**
+ * Reads a path of this restaurant, again after every change. What was loaded stays up meanwhile.
+ * `keep` is for lists that open details: the list is shown at once when coming back, then refreshed.
+ */
+export function useLoad<T>(path: string | null, query?: Record<string, string | null | undefined>, { keep = false }: { keep?: boolean } = {}): Loaded<T> {
   const owner = useOwner();
   const place = owner.state.place?.location.id;
   const key = JSON.stringify([place, path, query ?? null]);
-  const [held, setHeld] = useState<{ key: string; data: T | null; error: string | null }>({ key, data: null, error: null });
+  const [held, setHeld] = useState<Held<T>>(() => ({ key, data: keep ? ((memoryOf(owner).get(key) as T | undefined) ?? null) : null, error: null }));
   const latest = useRef(0);
   const reload = useCallback(async () => {
     const [, wanted, params] = JSON.parse(key) as [string, string | null, Record<string, string> | null];
@@ -34,16 +57,19 @@ export function useLoad<T>(path: string | null, query?: Record<string, string | 
     const turn = ++latest.current;
     try {
       const data = await owner.get<T>(wanted, params ?? undefined);
+      if (keep) memoryOf(owner).set(key, data);
       if (turn === latest.current) setHeld({ key, data, error: null });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      if (turn === latest.current) setHeld((h) => ({ key, data: h.key === key ? h.data : null, error: message }));
+      const refused = error instanceof ApiError && error.status === 403;
+      if (turn === latest.current) setHeld((h) => ({ key, data: h.key === key && !refused ? h.data : null, error: message, refused }));
     }
-  }, [owner, key]);
+  }, [owner, key, keep]);
   const changes = owner.state.changes;
   // biome-ignore lint/correctness/useExhaustiveDependencies: `changes` is the reason to read again.
   useEffect(() => void reload(), [reload, changes]);
-  return { data: held.key === key ? held.data : null, error: held.key === key ? held.error : null, reload };
+  const current = held.key === key;
+  return { data: current ? held.data : null, error: current ? held.error : null, refused: current ? held.refused : false, reload };
 }
 
 /** Actions with their pending state and their result message. One per screen. */
@@ -77,17 +103,25 @@ export function Screen<T>({ title, back, actions, runner, load, children, testId
     <div className="o-screen" data-testid={testId}>
       <header className="o-head">
         {back ? (
-          <Link to={back.to} className="o-back" data-testid="back">
+          <Link to={back.to} back className="o-back" data-testid="back">
             <Icon name="chevron" size={18} />
             <span>{back.label}</span>
           </Link>
         ) : null}
         <div className="o-title">
-          <h1>{title}</h1>
+          <h1 tabIndex={-1}>{title}</h1>
           {actions ? <div className="o-actions">{actions}</div> : null}
         </div>
       </header>
-      {load?.error ? <Banner tone="critical" text={load.error} action="Try again" onAction={() => void load.reload()} testId="load-error" /> : null}
+      {load?.error && load.refused ? (
+        <div className="o-card" data-testid="refused">
+          <Empty title="No access" icon="lock">
+            {load.error}
+          </Empty>
+        </div>
+      ) : load?.error ? (
+        <Banner tone="critical" text={load.error} action="Try again" onAction={() => void load.reload()} testId="load-error" />
+      ) : null}
       {load && load.data === null && !load.error ? (
         <p className="quiet o-loading" role="status">
           <span className="spinner" aria-hidden="true" /> Loading…
@@ -157,12 +191,14 @@ export function Row({ title, detail, value, icon, tone = 'neutral', to, onClick,
   return <div className="o-row" data-testid={testId}>{inside}</div>;
 }
 
-export function Empty({ title, children, icon = 'info' }: { title: string; children?: ReactNode; icon?: IconName }) {
+export function Empty({ title, children, icon = 'info', testId }: { title: string; children?: ReactNode; icon?: IconName; testId?: string }) {
   return (
-    <div className="o-empty">
-      <Icon name={icon} size={30} />
+    <div className="o-empty" data-testid={testId}>
+      <span className="empty-mark">
+        <Icon name={icon} size={34} />
+      </span>
       <h2>{title}</h2>
-      {children ? <p>{children}</p> : null}
+      {children ? <div>{children}</div> : null}
     </div>
   );
 }

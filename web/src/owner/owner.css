@@ -1,6 +1,6 @@
 /* The owner screens. Colours, shadows, radii and type come from ../styles.css. */
 .o-shell { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100dvh; }
-.o-nav { position: sticky; top: 0; height: 100dvh; padding: 24px 14px; display: flex; flex-direction: column; gap: 20px; background: var(--surface); box-shadow: var(--shadow-card); }
+.o-nav { position: sticky; top: 0; z-index: 3; height: 100dvh; padding: 24px 14px; display: flex; flex-direction: column; gap: 20px; background: var(--surface); box-shadow: var(--shadow-card); }
 .o-place { display: grid; padding: 0 12px; }
 .o-place strong { font-size: 1.05rem; letter-spacing: -0.015em; }
 .o-place span { color: var(--quiet); font-size: 0.88rem; }
@@ -27,6 +27,9 @@
 .o-row-link:focus-visible { outline-offset: -3px; }
 @media (hover: hover) { .o-row-link:hover { background: var(--tint); } }
 .o-icon { flex: none; width: 38px; height: 38px; display: grid; place-items: center; border-radius: 11px; background: var(--neutral-fill); color: var(--accent); }
+.o-icon.tone-good { background: var(--good-fill); color: var(--good); }
+.o-icon.tone-warning { background: var(--warning-fill); color: var(--warning); }
+.o-icon.tone-critical { background: var(--critical-fill); color: var(--critical); }
 .o-words { flex: 1; min-width: 0; display: grid; gap: 2px; overflow-wrap: anywhere; }
 .o-row-title { font-weight: 600; }
 .o-row-detail { color: var(--quiet); font-size: 0.9rem; }
@@ -35,12 +38,27 @@
 .o-value.tone-critical { color: var(--critical); }
 .o-value.tone-good { color: var(--good); }
 .o-empty { display: grid; justify-items: center; gap: 8px; padding: 48px 24px; text-align: center; color: var(--quiet); }
+.o-empty > div { display: grid; justify-items: center; gap: 18px; max-width: 46ch; text-wrap: pretty; }
+.o-empty .button { margin-top: 6px; }
 .o-empty h2 { color: var(--text); font-size: 1.15rem; }
 .o-form { display: grid; gap: 18px; }
 .o-field { display: grid; gap: 6px; font-weight: 600; }
 .o-field input, .o-field select, .o-field textarea { width: 100%; min-height: 48px; padding: 0 14px; border-radius: var(--r-control); border: 1px solid var(--field-line); background: var(--surface); color: var(--text); font: inherit; font-weight: 400; }
 .o-note { font-weight: 400; font-size: 0.88rem; color: var(--quiet); }
 .o-note.tone-critical { color: var(--critical); }
+.o-title h1:focus { outline: none; }
+.o-loading { padding: 24px 18px; }
+.o-notice { max-width: 860px; margin: 0 auto 20px; }
+.o-good { display: flex; align-items: center; gap: 8px; color: var(--good); font-weight: 600; }
+
+/* Before a restaurant is open. */
+.o-access .o-form { padding-inline: 6px; }
+.o-access .o-back { margin: -8px 0 -8px 6px; }
+.o-more { display: grid; margin-top: 4px; padding-top: 14px; border-top: 1px solid var(--line); }
+.o-more > h2 { padding: 0 6px 4px; font-size: 0.95rem; color: var(--quiet); }
+.o-more .o-row { padding-inline: 6px; border-radius: var(--r-control); }
+.o-access > .link { align-self: center; }
+
 @media (max-width: 760px) {
   .o-shell { grid-template-columns: minmax(0, 1fr); }
   .o-nav { position: fixed; inset: auto 0 0; z-index: 5; height: auto; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: var(--glass); backdrop-filter: blur(20px); }

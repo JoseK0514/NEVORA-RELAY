@@ -7,12 +7,13 @@ import { Board } from './ui/Board.tsx';
 import { ActionButton, useStore } from './ui/parts.tsx';
 import './styles.css';
 
-// The screen follows the browser's language: Spanish when it is set to Spanish, English otherwise.
-setLanguage(pickLanguage(navigator.languages?.length ? navigator.languages : [navigator.language]));
-document.documentElement.lang = currentLanguage();
-
 // Addresses under /owner are the owner's screens; everything else is the paired kitchen screen.
 const owner = location.pathname === '/owner' || location.pathname.startsWith('/owner/');
+
+// The kitchen follows the browser's language: Spanish when it is set to Spanish, English otherwise.
+// The owner's screens are in English only, and so is the kitchen board inside them.
+setLanguage(owner ? 'en' : pickLanguage(navigator.languages?.length ? navigator.languages : [navigator.language]));
+document.documentElement.lang = currentLanguage();
 const OwnerApp = lazy(() => import('./owner/OwnerApp.tsx'));
 
 const model = new AppModel();
@@ -41,7 +42,7 @@ function App() {
     case 'ready': {
       const { workspace, live, session } = state;
       if (workspace && live && workspace.mode !== 'none') {
-        return <Board key={workspace.location.id} model={model} live={live} workspace={workspace} mode={workspace.mode} environment={session?.environment.label ?? state.meta?.environment.label ?? null} />;
+        return <Board key={workspace.location.id} model={model} live={live} workspace={workspace} mode={workspace.mode} environment={session?.environment.label ?? state.meta?.environment.label ?? null} lock={() => void model.lock()} />;
       }
       return (
         <main className="access">

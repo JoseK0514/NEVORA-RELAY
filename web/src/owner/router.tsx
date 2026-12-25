@@ -1,64 +1,107 @@
 // Addresses for the owner screens: /owner/today, /owner/inventory/:id and so on.
-import { type AnchorHTMLAttributes, type ReactNode, useSyncExternalStore } from 'react';
+import { type AnchorHTMLAttributes, type ReactNode, useMemo, useSyncExternalStore } from 'react';
+import type { Params } from './match.ts';
+
+export { match, type Params } from './match.ts';
 
 export const BASE = '/owner';
-export type Params = Record<string, string>;
 export interface OwnerRoute {
   /** Below /owner, with :names for the parts that vary, e.g. '/inventory/:id'. */
   path: string;
   render: (params: Params) => ReactNode;
 }
 
+/** What each entry of the browser's history remembers: where it was opened from, and how far down it was read. */
+interface Visit {
+  from?: string;
+  fromTitle?: string;
+  scroll?: number;
+}
+const visit = (): Visit => (history.state as Visit | null) ?? {};
+const here = () => `${location.pathname.slice(BASE.length).replace(/\/+$/, '') || '/'}${location.search}`;
+const pathOf = (address: string) => address.split('?')[0];
+
 const listeners = new Set<() => void>();
 const changed = () => {
   for (const listener of listeners) listener();
 };
-if (typeof window !== 'undefined') window.addEventListener('popstate', changed);
+if (typeof window !== 'undefined') {
+  window.addEventListener('popstate', () => {
+    changed();
+    // Back to a long list: at the row that was opened, not at the top.
+    const { scroll } = visit();
+    if (scroll) requestAnimationFrame(() => window.scrollTo(0, scroll));
+  });
+}
 
 export function navigate(path: string, replace = false): void {
-  history[replace ? 'replaceState' : 'pushState'](null, '', `${BASE}${path}`);
+  if (replace) history.replaceState(null, '', `${BASE}${path}`);
+  else {
+    const from = here();
+    history.replaceState({ ...visit(), scroll: window.scrollY }, '');
+    history.pushState({ from, fromTitle: document.title.split(' · ')[0] } satisfies Visit, '', `${BASE}${path}`);
+  }
   window.scrollTo(0, 0);
   changed();
 }
 
-export function usePath(): string {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    () => location.pathname.slice(BASE.length).replace(/\/+$/, '') || '/',
-  );
+/** Goes to the screen a back button names: a real step back when that is where this one was opened from. */
+export function goBack(to: string): void {
+  const { from } = visit();
+  if (from && pathOf(from) === pathOf(to)) history.back();
+  else navigate(to);
 }
 
-export function match(pattern: string, path: string): Params | null {
-  const want = pattern.split('/');
-  const have = path.split('/');
-  if (want.length !== have.length) return null;
-  const params: Params = {};
-  for (const [i, part] of want.entries()) {
-    const value = have[i] ?? '';
-    if (part.startsWith(':')) {
-      try {
-        params[part.slice(1)] = decodeURIComponent(value);
-      } catch {
-        return null;
-      }
-    } else if (part !== value) return null;
-  }
-  return params;
+/** Where this screen was opened from, for one that several lists open. `fallback` when it was opened by its address. */
+export function useOpenedFrom(accept: (path: string) => boolean, fallback: { to: string; label: string }): { to: string; label: string } {
+  // Read once: the entry this screen was opened with does not change while it is up.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: see above
+  return useMemo(() => {
+    const { from, fromTitle } = visit();
+    return from && fromTitle && accept(pathOf(from) ?? '') ? { to: from, label: fromTitle } : fallback;
+  }, []);
+}
+
+function useAddress<T extends string>(read: () => T): T {
+  return useSyncExternalStore((listener) => {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  }, read);
+}
+
+export function usePath(): string {
+  return useAddress(() => location.pathname.slice(BASE.length).replace(/\/+$/, '') || '/');
+}
+
+/** The part of the address after "?", for filters: they survive going into a row and back. */
+export function useQuery(): [URLSearchParams, (patch: Record<string, string>) => void] {
+  const search = useAddress(() => location.search);
+  const query = useMemo(() => new URLSearchParams(search), [search]);
+  const set = (patch: Record<string, string>) => {
+    const next = new URLSearchParams(location.search);
+    for (const [key, value] of Object.entries(patch)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    const text = next.toString();
+    history.replaceState(history.state, '', `${location.pathname}${text ? `?${text}` : ''}`);
+    changed();
+  };
+  return [query, set];
 }
 
 /** A real link: it can be opened in a new tab, and an ordinary click stays in the page. */
-export function Link({ to, children, ...rest }: { to: string; children: ReactNode } & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'>) {
+export function Link({ to, back = false, children, ...rest }: { to: string; back?: boolean; children: ReactNode } & Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'>) {
   return (
     <a
       {...rest}
       href={`${BASE}${to}`}
       onClick={(event) => {
+        rest.onClick?.(event);
         if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         event.preventDefault();
-        navigate(to);
+        if (back) goBack(to);
+        else navigate(to);
       }}
     >
       {children}
