@@ -202,3 +202,56 @@ test('the first ticket to reach the kitchen completes "Send a test ticket"', asy
   assert.deepEqual([step(fresh, 'opening_count').done, step(fresh, 'opening_count').detail], [false, 'No ingredients yet']);
   assert.deepEqual(fresh.coverage, { tracked: 0, total: 0 });
 });
+
+test('a name in use or a blank one is refused in words, when creating, renaming and bringing back', async () => {
+  const own = await world.business('Names');
+  const o = await burgerKitchen(own);
+  const codes = async (list: Array<[string, Record<string, unknown>]>) => {
+    const out: string[] = [];
+    for (const [type, payload] of list) {
+      const e = await own.fail(type, payload);
+      assert.ok(e.status === 409 || e.status === 422, `${type} answered ${e.status}`);
+      out.push(e.code);
+    }
+    return out;
+  };
+  assert.deepEqual(
+    await codes([
+      ['config.updateStation', { stationId: o.grill, label: 'Assembly' }],
+      ['config.updateStation', { stationId: o.grill, label: ' assembly ' }],
+      ['inventory.updateIngredient', { ingredientId: o.beef, name: 'burger buns' }],
+    ]),
+    ['STATION_EXISTS', 'STATION_EXISTS', 'INGREDIENT_EXISTS'],
+  );
+  assert.deepEqual(
+    new Set(
+      await codes([
+        ['config.createStation', { label: '   ' }],
+        ['config.updateStation', { stationId: o.grill, label: '   ' }],
+        ['inventory.updateIngredient', { ingredientId: o.beef, name: '   ' }],
+        ['config.publishRecipe', { name: '   ', components: [{ ingredientId: o.beef, quantity: '1', unit: 'kg' }] }],
+        ['config.updateLocation', { name: '   ' }],
+        ['access.invite', { displayName: '   ', email: 'blank@example.test', role: 'manager' }],
+        ['access.createEnrollment', { label: '   ', mode: 'expediter' }],
+      ]),
+    ),
+    new Set(['INVALID_NAME']),
+  );
+
+  // Its own name, in other capitals, is not a clash.
+  await own.cmd('config.updateStation', { stationId: o.grill, label: ' GRILL ' });
+  await own.cmd('inventory.updateIngredient', { ingredientId: o.beef, name: 'Ground Beef' });
+  assert.equal((await own.sql('SELECT label FROM stations WHERE id = $1', [o.grill]))[0].label, 'GRILL');
+
+  // An archived name is free. Bringing the old one back needs a free name again.
+  const fry = (await own.cmd('config.createStation', { label: 'Fry' })).result.stationId;
+  await own.cmd('config.updateStation', { stationId: fry, active: false });
+  await own.cmd('config.createStation', { label: 'fry' });
+  assert.equal((await own.fail('config.updateStation', { stationId: fry, active: true })).code, 'STATION_EXISTS');
+  await own.cmd('config.updateStation', { stationId: fry, active: true, label: 'Fry 2' });
+  const salt = (await own.cmd('inventory.createIngredient', { name: 'Salt', baseUnit: 'kg' })).result.ingredientId;
+  await own.cmd('inventory.updateIngredient', { ingredientId: salt, active: false });
+  await own.cmd('inventory.createIngredient', { name: 'salt', baseUnit: 'kg' });
+  assert.equal((await own.fail('inventory.updateIngredient', { ingredientId: salt, active: true })).code, 'INGREDIENT_EXISTS');
+  await own.cmd('inventory.updateIngredient', { ingredientId: salt, active: true, name: 'Sea salt' });
+});

@@ -46,6 +46,8 @@ export const invite = defineHandler({
   permissions: ['team.manage'],
   async handle(ctx, p) {
     const role = p.role as Role;
+    const displayName = p.displayName.trim();
+    if (!displayName) throw unprocessable('INVALID_NAME', 'Enter the person’s name.');
     const email = p.email.trim().toLowerCase();
     if (!/^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(email)) throw unprocessable('INVALID_EMAIL', 'Enter a valid email address.');
     const permissions = (p.permissions ?? ROLE_DEFAULTS[role]) as Permission[];
@@ -74,7 +76,7 @@ export const invite = defineHandler({
         ctx.businessId,
         ctx.locationId,
         hashToken(normalizeCode(code)),
-        p.displayName.trim(),
+        displayName,
         email,
         role,
         permissions,
@@ -201,6 +203,8 @@ export const createEnrollment = defineHandler({
   }),
   permissions: ['devices.manage'],
   async handle(ctx, p) {
+    const label = p.label.trim();
+    if (!label) throw unprocessable('INVALID_NAME', 'Enter a name for the device.');
     const stationIds = p.mode === 'station' ? (p.stationIds ?? []) : [];
     if (p.mode === 'station' && stationIds.length === 0) throw unprocessable('STATION_REQUIRED', 'Choose the station this tablet works for.');
     await checkStations(ctx, stationIds);
@@ -208,10 +212,10 @@ export const createEnrollment = defineHandler({
     const row = await ctx.tx.one<{ id: string; expires_at: string }>(
       `INSERT INTO device_enrollments (business_id, location_id, code_hash, label, mode, station_ids, expires_at, created_by)
        VALUES ($1,$2,$3,$4,$5,$6, now() + interval '15 minutes', $7) RETURNING id, expires_at`,
-      [ctx.businessId, ctx.locationId, hashToken(normalizeCode(code)), p.label.trim(), p.mode, stationIds, ctx.scope.userId],
+      [ctx.businessId, ctx.locationId, hashToken(normalizeCode(code)), label, p.mode, stationIds, ctx.scope.userId],
     );
     ctx.emit({ type: 'access.changed', audience: 'management', payload: { area: 'devices' } });
-    ctx.audit('access.enrollment.created', 'device_enrollment', row.id, { label: p.label, mode: p.mode, stationIds });
+    ctx.audit('access.enrollment.created', 'device_enrollment', row.id, { label, mode: p.mode, stationIds });
     return { enrollmentId: row.id, expiresAt: row.expires_at, [SHOWN_ONCE]: { code } };
   },
 });
