@@ -198,6 +198,23 @@ export function restoreDatabase(name, dump) {
   psqlAdmin(`GRANT CONNECT ON DATABASE ${name} TO relay_app, relay_sim`);
 }
 
+/**
+ * Makes the PIN sessions of one paired device look unused for 20 minutes, as on a kitchen screen that
+ * was left alone. Used by the UI tests; refuses anything that is not a disposable test database.
+ * Returns how many sessions there were.
+ */
+export function ageSessions(name, deviceLabel) {
+  if (!/^relay_test_[a-z0-9_]{4,40}$/.test(name)) throw new Error(`Refusing to change sessions in database "${name}".`);
+  const label = `'${String(deviceLabel).replace(/'/g, "''")}'`;
+  const aged = psqlAdmin(
+    `WITH aged AS (UPDATE sessions s SET last_active_at = now() - interval '20 minutes' FROM devices d
+       WHERE d.id = s.device_id AND d.label = ${label} AND s.kind = 'pin' AND s.revoked_at IS NULL RETURNING s.id)
+     SELECT count(*) FROM aged`,
+    name,
+  );
+  return Number(aged);
+}
+
 export function listDatabases(prefix) {
   return psqlAdmin(`SELECT datname FROM pg_database WHERE datname LIKE '${prefix}%'`).split('\n').filter(Boolean);
 }

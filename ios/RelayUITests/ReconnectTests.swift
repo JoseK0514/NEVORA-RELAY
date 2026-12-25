@@ -34,8 +34,18 @@ final class ReconnectTests: RelayUITestCase {
         capture("02-reconnected")
 
         // Hand off tapped on the wrong ticket: it stays where it was, and Undo brings it back.
-        try api.cookFirstPortion(orderReference: second, station: "Fry", staff: Fixtures.fryer, steps: ["kitchen.startTask", "kitchen.readyTask"])
-        try undoAHandoff(second)
+        // Another ticket is used only when the 30 seconds ran out during the tap itself.
+        var undo = UndoResult.unclear
+        for attempt in 1 ... 3 where undo == .unclear {
+            let ticket = attempt == 1 ? second : String(format: "%d%03d", attempt, base)
+            if attempt > 1 {
+                _ = try api.posSendTicket(ticket: ticket, table: "8", items: [["catalogId": "itm_fries", "qty": "1", "hold": "NONE", "mods": []]])
+                waitFor(element("ticket-\(ticket)"), "another ticket to hand off", timeout: 60)
+            }
+            try api.cookFirstPortion(orderReference: ticket, station: "Fry", staff: Fixtures.fryer, steps: ["kitchen.startTask", "kitchen.readyTask"])
+            undo = try undoAHandoff(ticket, api)
+        }
+        XCTAssertNotEqual(undo, .unclear, "Three times nobody can say whether Undo was tapped in time; see the checkpoints")
 
         // 3. Background and foreground: changes made meanwhile are there on return.
         XCUIDevice.shared.press(.home)
@@ -77,32 +87,30 @@ final class ReconnectTests: RelayUITestCase {
     }
 
     /// The offer lasts 30 seconds by the server's clock, which a busy simulator can miss. A Hand off
-    /// whose offer ran out stands, and is then not a failure of the app: the checkpoint says so.
-    private func undoAHandoff(_ ticket: String) throws {
+    /// whose offer ran out before the tap stands, and the checkpoint says so. A tap made in time must
+    /// work, by the order's own timeline at the server.
+    private func undoAHandoff(_ ticket: String, _ api: OwnerAPI) throws -> UndoResult {
         let handoff = element("handoff-\(ticket)")
         waitUntil("ticket \(ticket) can be handed off", timeout: 60) { handoff.exists && handoff.isEnabled }
         press(handoff)
         let undo = waitFor(element("undo-handoff-\(ticket)"), "Undo after Hand off, on the ticket", timeout: 25)
         XCTAssertTrue(element("readiness-\(ticket)").label.contains("Handed off"), "The ticket says that it was handed off")
         capture("02b-handed-off-undo-offered")
-        if undo.exists { press(undo) }
-        let deadline = Date().addingTimeInterval(30)
-        while Date() < deadline {
-            if handoff.exists, handoff.isEnabled {
-                XCTAssertTrue(element("readiness-\(ticket)").label.contains("Ready"), "The order is ready again")
-                capture("02c-handoff-undone")
-                return
-            }
-            if app.alerts.firstMatch.exists || !element("ticket-\(ticket)").exists {
-                if app.alerts.firstMatch.exists { app.alerts.buttons.firstMatch.tap() }
-                let order = try XCTUnwrap(try OwnerAPI().order(reference: ticket))
-                XCTAssertEqual((order["handoffs"] as? [[String: Any]])?.count, 1, "Too late to undo: the Hand off stands")
-                checkpoints.append("Ticket \(ticket): the 30 seconds ran out before the simulator tapped Undo; it stays handed off")
-                return
-            }
-            Thread.sleep(forTimeInterval: 0.5)
+        func standing() throws -> [[String: Any]] { (try api.order(reference: ticket)?["handoffs"] as? [[String: Any]]) ?? [] }
+        let result = try pressUndo(undo, "Hand off of ticket \(ticket)",
+                                   done: { OwnerAPI.time(try standing().first?["committedAt"]) },
+                                   undone: {
+                                       let timeline = (try api.order(reference: ticket)?["timeline"] as? [[String: Any]]) ?? []
+                                       return timeline.contains { $0["kind"] as? String == "handoff_undone" }
+                                   })
+        guard result == .undone else {
+            XCTAssertEqual(try standing().count, 1, "Not undone: the Hand off stands")
+            return result
         }
-        capture("failure-undo-handoff")
-        XCTFail("Hand off was neither undone nor refused")
+        XCTAssertEqual(try standing().count, 0, "Undone: no Hand off stands")
+        waitUntil("ticket \(ticket) can be handed off again", timeout: 30) { handoff.exists && handoff.isEnabled }
+        XCTAssertTrue(element("readiness-\(ticket)").label.contains("Ready"), "The order is ready again")
+        capture("02c-handoff-undone")
+        return result
     }
 }

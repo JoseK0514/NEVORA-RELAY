@@ -36,8 +36,14 @@ final class OwnerTourTests: RelayUITestCase {
         signIn()
         waitFor(element("today-completed"), "Today", timeout: 60)
         XCTAssertTrue(waitFor(element("environment-badge"), "the environment badge").label.contains("Development"))
-        // The sentence at the top: a dish has no station, so it is not the calm one.
-        waitFor(element("today-attention"), "the sentence at the top of Today")
+        // The sentence at the top: a dish has no station, so it is not the calm one. Both have the same
+        // identifier, so the words are read. The problem is the sentence itself, or a row under a more
+        // urgent one.
+        let problems = try XCTUnwrap((api.get("/today")["attention"] as? [String: Any])?["openExceptions"] as? Int, "the open problems from the server")
+        XCTAssertGreaterThan(problems, 0, "The dish without a station is a problem to review")
+        let sentence = waitFor(element("today-attention"), "the sentence at the top of Today")
+        XCTAssertFalse(sentence.label.contains("Nothing needs your attention"), "Today is calm although a dish has no station")
+        XCTAssertTrue(sentence.label.contains("to review") || element("today-problems").label.contains("to review"), "Today says that there is a problem to review, saw “\(sentence.label)”")
         capture("01-today")
 
         // Today: each number is the one the server holds, and each opens the list behind it.

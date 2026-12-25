@@ -20,7 +20,8 @@ final class UndoStartTests: RelayUITestCase {
 
         // The offer lasts 30 seconds by the server's clock. A simulator on a busy runner can take
         // longer than that to find a button, so a ticket whose offer ran out before the tap is
-        // left started and the next ticket is used. How many it took is in the checkpoints.
+        // left started and the next ticket is used. How many it took is in the checkpoints. A tap
+        // made in time must work: `pressUndo` fails the test otherwise.
         var ticket = ""
         var stillStarted = Decimal(0)
         var undone = false
@@ -35,17 +36,13 @@ final class UndoStartTests: RelayUITestCase {
                 XCTAssertTrue(undo.label.contains("Undo"), "The button should say Undo, saw “\(undo.label)”")
                 if attempt == 1 { capture("undo-01-offered") }
                 try expectBeef(api, used: stillStarted + Decimal(string: "0.150")!, from: before, "ticket \(ticket) started")
-                // The offer can run out between seeing the button and tapping it.
-                if undo.exists { press(undo) }
-                undone = element("start-\(ticket)-1").waitForExistence(timeout: 25)
+                undone = try pressUndo(undo, "Start on ticket \(ticket)",
+                                       done: { OwnerAPI.time(try api.task(orderReference: ticket, station: "Grill")["startedAt"]) },
+                                       undone: { try api.task(orderReference: ticket, station: "Grill")["state"] as? String == "queued" }) == .undone
+            } else {
+                checkpoints.append("Ticket \(ticket): Undo was not seen within 20 s")
             }
-            if !undone {
-                // A tap that reached the server too late is refused with a message; close it
-                // so the next ticket can be tried.
-                if app.alerts.firstMatch.exists { app.alerts.buttons.firstMatch.tap() }
-                stillStarted += Decimal(string: "0.150")!
-                checkpoints.append("Ticket \(ticket): the 30 seconds ran out before the simulator tapped Undo; it stays started")
-            }
+            if !undone { stillStarted += Decimal(string: "0.150")! }
         }
         XCTAssertTrue(undone, "Undo was never tapped in time on three tickets; see the checkpoints")
         capture("undo-02-taken-back")
@@ -64,18 +61,20 @@ final class UndoStartTests: RelayUITestCase {
 
         // Ready is taken back in the same place, and moves no stock. When the 30 seconds run out
         // before the tap, "Not ready" stands there and does the same.
-        press(element("ready-\(ticket)-1"))
-        let undoReady = element("undo-ready-\(ticket)-1")
-        waitFor(undoReady, "Undo after Ready", timeout: 25)
-        XCTAssertTrue(undoReady.label.contains("Undo Ready"), "The button should say what it undoes, saw “\(undoReady.label)”")
-        capture("undo-04-ready-offered")
-        press(undoReady)
-        if !element("ready-\(ticket)-1").waitForExistence(timeout: 25) {
-            if app.alerts.firstMatch.exists { app.alerts.buttons.firstMatch.tap() }
-            checkpoints.append("Ticket \(ticket): the 30 seconds ran out before the simulator tapped Undo after Ready; Not ready was used")
-            tap("recall-\(ticket)-1", timeout: 40)
+        var ready = UndoResult.unclear
+        for _ in 1 ... 3 where ready == .unclear {
+            press(element("ready-\(ticket)-1"))
+            let undoReady = element("undo-ready-\(ticket)-1")
+            waitFor(undoReady, "Undo after Ready", timeout: 25)
+            XCTAssertTrue(undoReady.label.contains("Undo Ready"), "The button should say what it undoes, saw “\(undoReady.label)”")
+            capture("undo-04-ready-offered")
+            ready = try pressUndo(undoReady, "Ready on ticket \(ticket)",
+                                  done: { OwnerAPI.time(try api.task(orderReference: ticket, station: "Grill")["readyAt"]) },
+                                  undone: { try api.task(orderReference: ticket, station: "Grill")["state"] as? String == "preparing" })
+            if ready != .undone { tap("recall-\(ticket)-1", timeout: 40) }
             waitFor(element("ready-\(ticket)-1"), "the burger cooking again", timeout: 25)
         }
+        XCTAssertNotEqual(ready, .unclear, "Three times nobody can say whether Undo after Ready was tapped in time; see the checkpoints")
         try expectBeef(api, used: stillStarted + Decimal(string: "0.150")!, from: before, "Ready undone: the burger is still the same one")
     }
 
