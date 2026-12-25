@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
 
 /// When a kitchen screen may move something. A change that comes from another device waits until no
 /// finger is on the glass and nothing was touched or scrolled for a moment, so that nothing slides
