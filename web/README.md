@@ -40,7 +40,7 @@ http://127.0.0.1:4320/owner with their email and password.
 ## Check it
 
 ```bash
-npm run check             # everything below; about five minutes on four processors
+npm run check             # everything below; six to seven minutes on four processors
 ```
 
 It runs the type check, the unit tests and the build, then the eight browser runs side by side, and
