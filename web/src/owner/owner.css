@@ -40,6 +40,10 @@
 .o-row-title { font-weight: 600; }
 .o-row-detail { color: var(--quiet); font-size: 0.9rem; }
 .o-value { max-width: 55%; font-weight: 700; font-variant-numeric: tabular-nums; text-align: end; overflow-wrap: break-word; }
+/* A value that does not fit beside its name goes under it, whole. */
+.o-row:has(> .o-value:last-child) { flex-wrap: wrap; row-gap: 4px; }
+.o-row:has(> .o-value:last-child) > .o-words:not(:has(> .o-row-detail)) { flex-basis: auto; min-width: 0; }
+.o-row > .o-value:last-child { min-width: 0; max-width: 100%; margin-inline-start: auto; }
 .o-value.tone-warning { color: var(--warning); }
 .o-value.tone-critical { color: var(--critical); }
 .o-value.tone-good { color: var(--good); }
@@ -97,4 +101,9 @@
   .o-row > .icon:last-child:not(:first-child) { position: absolute; right: 14px; top: 50%; translate: 0 -50%; }
   .o-search input::placeholder { font-size: min(1em, 7vw); }
   .o-field input::placeholder { font-size: min(1em, 7vw); }
+}
+/* With so little room for the form itself, its answers wait at its end. */
+@media (max-width: 18em), (max-height: 16em) {
+  .sheet .o-form > .sheet-actions { position: static; }
+  .sheet .o-form > .sheet-actions::before { content: none; }
 }

@@ -79,7 +79,7 @@
 .d-target { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .d-stepper { display: inline-flex; align-items: center; gap: 8px; }
 .d-stepper label { display: inline-flex; align-items: center; gap: 6px; }
-.d-stepper input { width: 62px; min-height: 48px; padding: 0 6px; border: 1px solid var(--field-line); border-radius: var(--r-control); background: var(--surface); text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.d-stepper input { width: 3.7rem; min-height: 48px; padding: 0 6px; border: 1px solid var(--field-line); border-radius: var(--r-control); background: var(--surface); text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
 .d-picker { width: 100%; min-height: 48px; padding: 0 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 1px solid var(--field-line); border-radius: var(--r-control); background: var(--surface); text-align: start; cursor: pointer; }
 .d-picker .icon { color: var(--quiet); }
 .d-zones { height: min(46dvh, 420px); overflow-y: auto; border-radius: var(--r-control); background: var(--inset); }
@@ -115,4 +115,10 @@
   .d-member .d-role { grid-column: 2; grid-row: 2; justify-self: start; }
   .d-member > .d-initials, .d-member > .icon { grid-row: 1 / span 2; }
   .d-member > .icon { grid-column: 3; }
+}
+/* Text about twice as large: the initials repeat the name, and the time goes above what happened. */
+@media (max-width: 18em) {
+  .d-initials { display: none; }
+  .d-member { display: flex; }
+  .d-timeline li { flex-direction: column; gap: 0; }
 }
