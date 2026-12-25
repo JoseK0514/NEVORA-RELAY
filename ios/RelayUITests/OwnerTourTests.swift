@@ -81,6 +81,22 @@ final class OwnerTourTests: RelayUITestCase {
         capture("05-ingredient-after-delivery")
         goBack()
 
+        // Two pounds of beef, for an ingredient kept in kilograms: the server converts, exactly.
+        let beefBefore = try XCTUnwrap(Decimal(string: api.stock("Ground beef").onHand))
+        scroll(to: element("ingredient-Ground beef"), "Ground beef in the list", direction: .down)
+        tap("ingredient-Ground beef")
+        tap("action-receive", timeout: 30)
+        type("2", into: "quantity-field")
+        tap("unit-picker")
+        let pounds = waitFor(app.buttons["lb"].firstMatch, "pounds in the unit menu", timeout: 10)
+        capture("05-unit-menu")
+        press(pounds)
+        tap("sheet-confirm")
+        let beefAfter = beefBefore + (try XCTUnwrap(Decimal(string: "0.907185")))
+        waitUntil("two pounds arrive as 0.907185 kg", timeout: 30) { Decimal(string: (try? api.stock("Ground beef").onHand) ?? "") == beefAfter }
+        checkpoints.append("2 lb received for an ingredient kept in kg: \(beefBefore) + 0.907185 = \(beefAfter)")
+        goBack()
+
         // A count of soda cans: 45 counted, then 24 delivered before the count is finalized.
         // Finalizing keeps the delivery: 45 + 24 = 69.
         scroll(to: element("ingredient-Soda cans"), "Soda cans in the list")

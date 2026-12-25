@@ -1,25 +1,28 @@
 // Units and dimensions. Standard conversions exist only within one dimension.
 // Packs and any cross-dimension factor are ingredient-specific, versioned rows.
-import { type Micro, mulQty, parseQty } from './decimal.ts';
+import { type Micro, mulQty } from './decimal.ts';
 
 export type Dimension = 'mass' | 'volume' | 'count';
 
 interface UnitDef {
   dimension: Dimension;
-  /** Micro-units of the dimension's reference unit (g, ml, each) per one of this unit. */
-  toReference: Micro;
+  /**
+   * Billionths of the dimension's reference unit (g, ml, each) per one of this unit. Nine places,
+   * because an ounce is exactly 28.349523125 g: with fewer, 16 oz would not be exactly 1 lb.
+   */
+  toReference: bigint;
 }
 
-const u = (dimension: Dimension, factor: string): UnitDef => ({ dimension, toReference: parseQty(factor) });
+const u = (dimension: Dimension, toReference: bigint): UnitDef => ({ dimension, toReference });
 
 export const STANDARD_UNITS: Record<string, UnitDef> = {
-  g: u('mass', '1'),
-  kg: u('mass', '1000'),
-  oz: u('mass', '28.349523'),
-  lb: u('mass', '453.59237'),
-  ml: u('volume', '1'),
-  l: u('volume', '1000'),
-  each: u('count', '1'),
+  g: u('mass', 1_000_000_000n),
+  kg: u('mass', 1_000_000_000_000n),
+  oz: u('mass', 28_349_523_125n),
+  lb: u('mass', 453_592_370_000n),
+  ml: u('volume', 1_000_000_000n),
+  l: u('volume', 1_000_000_000_000n),
+  each: u('count', 1_000_000_000n),
 };
 
 export const BASE_UNITS: Record<Dimension, string[]> = {
@@ -64,7 +67,7 @@ export function toBase(
   if (!base) throw new UnitError('INVALID_UNIT', `Base unit "${ingredient.baseUnit}" is not a supported unit.`);
   if (from && from.dimension === base.dimension) {
     // qty * from.toReference / base.toReference, exact to 6 decimals.
-    const inReference = qty * from.toReference; // 12 decimals
+    const inReference = qty * from.toReference;
     const scaled = inReference / base.toReference; // back to 6 decimals, truncated
     const remainder = inReference % base.toReference;
     const rounded = remainder * 2n >= base.toReference ? scaled + 1n : scaled;

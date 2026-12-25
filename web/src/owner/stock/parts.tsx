@@ -54,7 +54,7 @@ export function Select({ id, value, onChange, options, label, describedBy, testI
 export const wrongAmount = (text: string) => text.trim() !== '' && parseInput(text) === null;
 
 /** An amount as typed, in the browser's own way of writing numbers, with its unit or a choice of units. */
-export function AmountField({ label, value, onChange, unit, units, onUnit, hint, testId }: {
+export function AmountField({ label, value, onChange, unit, units, onUnit, unitTestId = 'unit-picker', hint, testId }: {
   label: string;
   value: string;
   onChange: (text: string) => void;
@@ -62,6 +62,7 @@ export function AmountField({ label, value, onChange, unit, units, onUnit, hint,
   /** With more than one, the unit is a choice next to the amount. */
   units?: string[];
   onUnit?: (unit: string) => void;
+  unitTestId?: string;
   hint?: string;
   testId?: string;
 }) {
@@ -72,7 +73,7 @@ export function AmountField({ label, value, onChange, unit, units, onUnit, hint,
         <span className="s-amount">
           <input id={id} type="text" inputMode="decimal" autoComplete="off" value={value} aria-invalid={error ? true : undefined} aria-describedby={describedBy} data-testid={testId} onChange={(event) => onChange(event.target.value)} />
           {units && units.length > 1 && onUnit ? (
-            <Select label="Unit" value={unit} onChange={onUnit} options={units.map((u) => ({ value: u, label: unitLabel(u) }))} testId="unit-picker" />
+            <Select label="Unit" value={unit} onChange={onUnit} options={units.map((u) => ({ value: u, label: unitLabel(u) }))} testId={unitTestId} />
           ) : unit ? (
             <span className="s-suffix">{unitLabel(unit)}</span>
           ) : null}

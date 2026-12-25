@@ -63,6 +63,21 @@ export function unitLabel(unit: string): string {
   return unit === 'l' ? 'L' : unit;
 }
 
+const WEIGHTS = ['kg', 'g', 'lb', 'oz'];
+const VOLUMES = ['l', 'ml'];
+
+/** The units an ingredient can be tracked in. */
+export const BASE_UNITS = [...WEIGHTS, ...VOLUMES, 'each'];
+
+/**
+ * What an amount of an ingredient can be entered in: its own unit first, then its pack sizes, then
+ * the other weights or volumes. The server converts; stock stays in the ingredient's unit.
+ */
+export function entryUnits(baseUnit: string, packs: string[] = []): string[] {
+  const related = [WEIGHTS, VOLUMES].find((units) => units.includes(baseUnit)) ?? [];
+  return [...new Set([baseUnit, ...packs, ...related])].filter(Boolean);
+}
+
 /** The number alone. Weights and volumes keep three places ("4.850"); counts drop trailing zeros. */
 export function amount(text: string | null | undefined, unit?: string | null, locale?: string): string {
   const value = decimal(text);

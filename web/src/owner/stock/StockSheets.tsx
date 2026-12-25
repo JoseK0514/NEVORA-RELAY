@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { reasonValid } from '../day/words.ts';
 import { FormSheet, ReasonField, useActions, useOwner } from '../kit.tsx';
-import { inputText, parseInput, unitLabel } from '../quantity.ts';
+import { entryUnits, inputText, parseInput, unitLabel } from '../quantity.ts';
 import { AmountField, Switch, TextField, wrongAmount } from './parts.tsx';
 import type { Conversion, IngredientInfo } from './types.ts';
 
@@ -30,7 +30,10 @@ export function StockEntrySheet({ entry, ingredient, conversions, onClose, done 
   const [unit, setUnit] = useState(ingredient.baseUnit);
   const [note, setNote] = useState('');
   const [ambiguous, setAmbiguous] = useState(false);
-  const units = [ingredient.baseUnit, ...conversions.map((c) => c.fromUnit).filter((u) => u !== ingredient.baseUnit)];
+  const units = entryUnits(
+    ingredient.baseUnit,
+    conversions.map((c) => c.fromUnit),
+  );
   const amount = parseInput(quantity);
 
   const send = (value: string) => {

@@ -3,6 +3,15 @@ import XCTest
 @testable import Relay
 
 final class QuantityTests: XCTestCase {
+    func testKilogramsAndPoundsAreOfferedTogether() {
+        XCTAssertEqual(Quantity.trackingUnits, ["kg", "g", "lb", "oz", "l", "ml", "each"])
+        XCTAssertEqual(Quantity.entryUnits(for: "kg", packs: ["case"]), ["kg", "case", "g", "lb", "oz"])
+        XCTAssertEqual(Quantity.entryUnits(for: "lb"), ["lb", "kg", "g", "oz"])
+        XCTAssertEqual(Quantity.entryUnits(for: "l"), ["l", "ml"])
+        XCTAssertEqual(Quantity.entryUnits(for: "each", packs: ["box"]), ["each", "box"], "A count never becomes a weight")
+        XCTAssertEqual(Quantity.entryUnits(for: ""), [], "No ingredient chosen yet")
+    }
+
     private let us = Locale(identifier: "en_US")
     private let germany = Locale(identifier: "de_DE")
 

@@ -259,6 +259,20 @@ async function stockPart(browser) {
   await save(page, 'stock-sheet');
   await figures(page, server, 'Ground beef', { onHand: 8.95, reserved: 0 });
 
+  say('== Pounds for an ingredient kept in kilograms');
+  await id(page, 'action-receive').click();
+  await id(page, 'unit-picker').selectOption('lb');
+  await id(page, 'quantity-field').fill('10');
+  await look(page, 'add-stock-in-pounds');
+  await save(page, 'stock-sheet');
+  await id(page, 'stock-on-hand').filter({ hasText: '13.486' }).waitFor();
+  same((await server.ingredient('Ground beef')).onHand, '13.485924', 'Ground beef after 10 lb were delivered');
+  await id(page, 'action-count').click();
+  await id(page, 'unit-picker').selectOption('kg');
+  await id(page, 'quantity-field').fill('8.95');
+  await save(page, 'stock-sheet');
+  await figures(page, server, 'Ground beef', { onHand: 8.95, reserved: 0 });
+
   say('== Counting while stock is moving, in three steps');
   await id(page, 'ingredient-details').click();
   // Starting opens the amount at once; whoever counts a full walk-in closes it and comes back.

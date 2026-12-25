@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActionButton, Banner, Icon } from '../../ui/parts.tsx';
 import { Field, FormSheet, useActions, useOwner } from '../kit.tsx';
+import { entryUnits } from '../quantity.ts';
 import { UnitField } from './Inventory.tsx';
 import { AmountField, Remark, Select, TextField } from './parts.tsx';
 import { type ComponentDraft, draftOf, emptyComponent, NO_RULE, publishable, type RecipeDraft, RecipePublisher, type RuleDraft, type RuleEffect } from './recipe.ts';
@@ -131,7 +132,7 @@ export function RecipeEditor({ existing, menuItem = null, onClose, done }: { exi
                         />
                       )}
                     </Field>
-                    <AmountField label="Amount" value={component.quantity} onChange={(quantity) => change(component.key, { quantity })} unit={component.unit} testId="component-amount" />
+                    <AmountField label="Amount" value={component.quantity} onChange={(quantity) => change(component.key, { quantity })} unit={component.unit} units={unitsWith(component.unit, chosen?.baseUnit)} onUnit={(unit) => change(component.key, { unit })} unitTestId="component-unit" testId="component-amount" />
                     {draft.components.length > 1 ? (
                       <button type="button" className="s-remove" aria-label={`Remove ${chosen?.name ?? `ingredient ${i + 1}`}`} title="Remove" data-testid="component-remove" onClick={() => setDraft((d) => ({ ...d, components: d.components.filter((c) => c.key !== component.key) }))}>
                         <Icon name="close" size={18} />
@@ -176,6 +177,12 @@ export function RecipeEditor({ existing, menuItem = null, onClose, done }: { exi
   );
 }
 
+/** The choices beside an amount. A recipe written with a pack size keeps it until someone picks something else. */
+function unitsWith(unit: string, baseUnit = ''): string[] {
+  const known = entryUnits(baseUnit);
+  return !unit || known.includes(unit) ? known : [unit, ...known];
+}
+
 function RuleEditor({ modifier, rule, ingredients, options, onChange }: {
   modifier: { externalModifierId: string; name: string };
   rule: RuleDraft;
@@ -194,9 +201,9 @@ function RuleEditor({ modifier, rule, ingredients, options, onChange }: {
       {adjusts ? (
         <div className="s-pair">
           <Field label="Ingredient">
-            {(id) => <Select id={id} value={missing ? '' : rule.ingredientId} onChange={(ingredientId) => onChange({ ingredientId })} options={options} testId={`rule-ingredient-${modifier.externalModifierId}`} />}
+            {(id) => <Select id={id} value={missing ? '' : rule.ingredientId} onChange={(ingredientId) => onChange({ ingredientId, unit: ingredients.find((i) => i.id === ingredientId)?.baseUnit })} options={options} testId={`rule-ingredient-${modifier.externalModifierId}`} />}
           </Field>
-          <AmountField label="Amount" value={rule.quantity} onChange={(quantity) => onChange({ quantity })} unit={ingredient?.baseUnit ?? ''} testId={`rule-amount-${modifier.externalModifierId}`} />
+          <AmountField label="Amount" value={rule.quantity} onChange={(quantity) => onChange({ quantity })} unit={rule.unit || ingredient?.baseUnit || ''} units={unitsWith(rule.unit ?? '', ingredient?.baseUnit)} onUnit={(unit) => onChange({ unit })} unitTestId={`rule-unit-${modifier.externalModifierId}`} testId={`rule-amount-${modifier.externalModifierId}`} />
         </div>
       ) : null}
       {missing ? <Remark icon="question" tone="warning">The ingredient this rule used is no longer in Inventory. Choose another one, or change what this modifier does.</Remark> : null}

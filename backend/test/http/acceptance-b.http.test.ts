@@ -564,6 +564,37 @@ describe('Live stream', () => {
     }
   }
 
+  it('a manager stream announces a used pairing code, an accepted invitation, a new ingredient and a new pack size', async () => {
+    const stream = await s.sse(r.owner, r.locationId);
+    await stream.waitFor((e) => e.event === 'stream.open');
+    const says = (what: string, pred: (d: any) => boolean) =>
+      stream.waitFor((e) => pred(e.data?.payload ?? e.data ?? {}), 5000).catch(() => assert.fail(`no event for ${what}: ${JSON.stringify(stream.events.slice(-6))}`));
+
+    const enr = await s.cmd(r.owner, r.locationId, 'access.createEnrollment', { label: 'New tablet', mode: 'station', stationIds: [r.stations.grill!] });
+    const paired = await s.http('POST', '/api/v1/auth/devices/enroll', { body: { code: enr.result.shownOnce.code } });
+    assert.equal(paired.status, 200);
+    await says('a paired device', (d) => d.area === 'devices' && d.deviceId === paired.body.device.id);
+
+    const inv = await s.cmd(r.owner, r.locationId, 'access.invite', {
+      displayName: 'New Cook',
+      email: 'new.cook.events@example.test',
+      role: 'kitchen',
+      stationIds: [r.stations.grill!],
+    });
+    const redeemed = await s.http('POST', '/api/v1/auth/invitations/redeem', { body: { code: inv.result.shownOnce.code, password: 'kitchen-staff-password', pin: '4827' } });
+    assert.equal(redeemed.status, 200);
+    await says('an accepted invitation', (d) => d.area === 'grants' && typeof d.userId === 'string');
+
+    const added = await s.cmd(r.owner, r.locationId, 'inventory.createIngredient', { name: 'Pickles for events', baseUnit: 'kg' });
+    const about = (d: any) => (d.ingredientIds ?? []).includes(added.result.ingredientId);
+    await says('a new ingredient with no opening amount', about);
+    const before = stream.events.length;
+    await s.cmd(r.owner, r.locationId, 'inventory.setConversion', { ingredientId: added.result.ingredientId, fromUnit: 'jar', basePerUnit: '0.7' });
+    await stream.waitFor((e) => stream.events.indexOf(e) >= before && about(e.data?.payload ?? e.data ?? {}), 5000);
+    assertContinuous(stream.events);
+    stream.close();
+  });
+
   it('a station stream carries only its own work, with unbroken continuity across everything it is not shown', async () => {
     const gary = await staffOnDevice(
       s,

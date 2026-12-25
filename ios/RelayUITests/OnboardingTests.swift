@@ -99,8 +99,11 @@ final class OnboardingTests: RelayUITestCase {
         type("Grill tablet", into: "device-label")
         toggleOn("station-toggle-Grill")
         tap("sheet-confirm")
-        let pairingCode = readOneTimeCode()
+        let screenCode = readOneTimeCode()
         tap("code-done")
+        // A code alone pairs nothing: the step is done when a kitchen screen has used it.
+        XCTAssertEqual(try api.setupNextStep(), "device", "Making a code does not count as a paired screen")
+        try pairAnotherScreen(code: screenCode)
         goBack()
         waitForSetup(api, nextStep: "team")
 
@@ -154,7 +157,7 @@ final class OnboardingTests: RelayUITestCase {
         let burger = try XCTUnwrap(menuItems.first { $0["name"] as? String == "Burger" }, "Burger is on the imported menu")
         XCTAssertEqual(burger["recipeName"] as? String, "Burger", "The recipe written for Burger is linked to it")
         XCTAssertEqual(Set((burger["stationIds"] as? [String]) ?? []).count, 2, "Linking a recipe leaves the routing alone")
-        XCTAssertEqual(try api.stock("Ground beef").onHand, "0.000", "A new ingredient starts at nothing until it is counted")
+        XCTAssertEqual(Decimal(string: try api.stock("Ground beef").onHand), 0, "A new ingredient starts at nothing until it is counted")
         goBack()
         waitForSetup(api, nextStep: "opening_count")
 
@@ -164,12 +167,14 @@ final class OnboardingTests: RelayUITestCase {
         type("5", into: "opening-Ground beef")
         capture("11-opening-count")
         tap("opening-save")
-        waitUntil("the opening count is on the books", timeout: 30) { (try? api.stock("Ground beef").onHand) == "5.000" }
+        waitUntil("the opening count is on the books", timeout: 30) { Decimal(string: (try? api.stock("Ground beef").onHand) ?? "") == 5 }
         goBack()
         waitUntil("setup is complete on the server", timeout: 30) { (try? api.setupComplete()) == true }
         capture("12-setup-complete")
 
-        // The owner signs out; the cook accepts the invitation and the device is paired.
+        // The owner signs out; the cook accepts the invitation and this simulator becomes a second
+        // Grill screen (pairing codes last 15 minutes, so this one is made now).
+        let pairingCode = try api.pairingCode(label: "Grill phone", mode: "station", stationIds: [try XCTUnwrap(stationIds["Grill"])])
         goBack()
         openTab("Setup")
         scroll(to: element("sign-out"), "Sign out")

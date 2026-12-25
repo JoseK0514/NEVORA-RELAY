@@ -79,6 +79,11 @@
 .s-amount input { flex: 1 1 0; min-width: 0; }
 .s-amount .s-select { flex: 0 1 132px; }
 .s-suffix { flex: none; min-width: 2.4em; color: var(--quiet); font-weight: 500; }
+/* In a recipe line a unit that is chosen and one that is not take the same room, so the numbers line up. */
+.s-pair .s-amount { gap: 8px; }
+.s-pair .s-amount > :is(.s-select, .s-suffix) { flex: 0 0 5.2rem; min-width: 0; padding-inline-start: 12px; }
+.s-pair .s-amount > .s-select { padding-inline-end: 32px; }
+.s-pair .s-amount > .s-select > .icon { right: 11px; }
 .o-field input[aria-invalid="true"], .s-count-line input[aria-invalid="true"] { border-color: var(--critical); box-shadow: 0 0 0 1px var(--critical); }
 .s-about { margin-top: -8px; color: var(--quiet); font-weight: 500; }
 .s-group { min-width: 0; border: 0; display: grid; gap: 8px; }
@@ -116,8 +121,8 @@
 .s-part { align-content: start; }
 .s-blocked { display: grid; gap: 8px; }
 .s-component { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 14px; border-radius: 20px; background: var(--inset); }
-.s-pair { display: grid; grid-template-columns: minmax(0, 1fr) 9.5rem; align-items: start; gap: 12px; }
-.s-pair:has(> .s-remove) { grid-template-columns: minmax(0, 1fr) 9.5rem 48px; }
+.s-pair { display: grid; grid-template-columns: minmax(0, 1fr) 11.8rem; align-items: start; gap: 12px; }
+.s-pair:has(> .s-remove) { grid-template-columns: minmax(0, 1fr) 11.8rem 48px; }
 /* Beside the field, below the height of its label. */
 .s-remove { width: 48px; height: 48px; margin-top: calc(1.35rem + 6px); display: grid; place-items: center; border: 0; border-radius: var(--r-control); background: var(--tint); color: var(--accent); cursor: pointer; }
 .s-component .s-remark { font-size: 0.9rem; }
@@ -212,6 +217,7 @@
   .s-entry-head { flex-wrap: wrap; }
   .s-amount { flex-wrap: wrap; }
   .s-amount input { flex-basis: 7rem; }
+  .s-amount > .s-select, .s-pair .s-amount > .s-select { flex: 1 1 7rem; }
   .s-row-actions { max-width: 100%; margin-inline-start: 0; }
   .s-pair:has(> .s-remove) { grid-template-columns: minmax(0, 1fr); }
   .s-remove { margin-top: 0; }

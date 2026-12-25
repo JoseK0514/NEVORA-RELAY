@@ -8,6 +8,7 @@ import { type DeviceMode, effectivePermissions, intersectStations, PERMISSIONS, 
 import { isTimeZone } from '../domain/timezone.ts';
 import { conflict, forbidden, locked, notFound, tooMany, unauthorized, unprocessable } from '../errors.ts';
 import { hashSecret, hashToken, newToken, normalizeCode, verifySecret } from './crypto.ts';
+import { runLocationTx } from './location-tx.ts';
 
 export interface AuthDeps {
   pool: Pool;
@@ -293,6 +294,21 @@ export async function insertRestaurant(
 
 // ---- Invitations (local redemption; nothing is sent) ----
 
+/**
+ * Tells open manager screens that a code was used. The person or device is already in by now, so a
+ * failure here must not undo or fail that: a screen that misses the news shows it on its next load.
+ */
+async function announceAccess(deps: AuthDeps, businessId: string, locationId: string, payload: Record<string, unknown>): Promise<void> {
+  try {
+    const actor = { userId: null, deviceId: null, label: 'Relay', requestId: null };
+    await runLocationTx(deps, { businessId, locationId, actor, allowInRecovery: true }, async (ctx) => {
+      ctx.emit({ type: 'access.changed', audience: 'management', payload });
+    });
+  } catch {
+    // See above.
+  }
+}
+
 export async function redeemInvitation(
   deps: AuthDeps,
   input: { code: string; password: string; pin?: string },
@@ -358,8 +374,9 @@ export async function redeemInvitation(
       `INSERT INTO audit_events (business_id, location_id, actor_user_id, actor_label, action, object_type, object_id, detail) VALUES ($1,$2,$3,$4,'access.invitation.redeemed','invitation',$5,$6)`,
       [inv.business_id, inv.location_id, user.id, inv.display_name, inv.id, JSON.stringify({ role, membershipId })],
     );
-    return { userId: user.id as string, role, displayName: inv.display_name as string };
+    return { userId: user.id as string, role, displayName: inv.display_name as string, businessId: inv.business_id as string, locationId: inv.location_id as string };
   });
+  await announceAccess(deps, out.businessId, out.locationId, { area: 'grants', userId: out.userId });
   await throttleClear(deps.pool, throttle);
   if (out.role === 'kitchen' || out.role === 'expediter') return { token: null, expiresAt: null, requiresDevice: true, role: out.role, displayName: out.displayName };
   const s = await createSession(direct(deps.pool), deps.config, out.userId, 'password', null);
@@ -401,6 +418,7 @@ export async function enrollDevice(
     const device: DeviceInfo = { id: d.id, businessId: e.business_id, locationId: e.location_id, label: e.label, mode: e.mode, stationIds: e.station_ids ?? [] };
     return { device, locationName: names.location_name as string, businessName: names.business_name as string };
   });
+  await announceAccess(deps, out.device.businessId, out.device.locationId, { area: 'devices', deviceId: out.device.id });
   await throttleClear(deps.pool, throttle);
   return { deviceToken, ...out };
 }
