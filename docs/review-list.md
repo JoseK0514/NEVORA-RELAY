@@ -1,7 +1,10 @@
 # What to improve next
 
 From the gap review and the user experience review of commit 487568c (December 25, 2026). Both only
-reported. Nothing here is fixed or approved yet: José chooses.
+reported. José approved items 1 to 13 the same day; how each one works now is in
+[thirteen-improvements.md](architecture/thirteen-improvements.md), and what was checked is in the
+[test report](test-report.md). Items 14 to 18 are not approved. The tables below describe the
+application as it was before that work.
 
 "Seen" means it was made to happen. "Read" means it was confirmed in the code. "Reported" means a
 reviewer found it and it was not checked a second time. All of it is about both iOS and web unless
