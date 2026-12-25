@@ -715,7 +715,7 @@ struct StationsScreen: View {
             }
         }
         .alert("New station", isPresented: $adding) {
-            TextField("Name, e.g. Grill", text: $newLabel).accessibilityIdentifier("station-name")
+            TextField("Name, e.g. Grill", text: $newLabel)
             Button("Add") {
                 let label = newLabel.trimmingCharacters(in: .whitespaces)
                 guard !label.isEmpty else {

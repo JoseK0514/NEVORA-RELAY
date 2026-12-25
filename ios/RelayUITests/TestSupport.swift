@@ -315,7 +315,17 @@ class RelayUITestCase: XCTestCase {
     }
 
     func type(_ text: String, into identifier: String, timeout: TimeInterval = 30, file: StaticString = #filePath, line: UInt = #line) {
-        let field = waitFor(element(identifier), identifier, timeout: timeout, file: file, line: line)
+        type(text, into: waitFor(element(identifier), identifier, timeout: timeout, file: file, line: line), named: identifier, file: file, line: line)
+    }
+
+    /// Types into the one field of a system prompt. iOS does not pass our identifiers on to a field
+    /// inside an alert, so it is found by the prompt it belongs to.
+    func type(_ text: String, intoAlert title: String, file: StaticString = #filePath, line: UInt = #line) {
+        let field = waitFor(app.alerts[title].textFields.firstMatch, "the field in “\(title)”", timeout: 30, file: file, line: line)
+        type(text, into: field, named: title, file: file, line: line)
+    }
+
+    private func type(_ text: String, into field: XCUIElement, named identifier: String, file: StaticString, line: UInt) {
         // On a busy simulator a tap can land before the field takes the keyboard, and the typed
         // text then goes nowhere. Type only once the field has focus, and check it arrived.
         for attempt in 1...3 {
@@ -402,16 +412,14 @@ class RelayUITestCase: XCTestCase {
         tap("pair-submit")
     }
 
-    /// Unlocks a paired device as one of its staff. The number pad has no return key, so the app
-    /// puts its own Unlock button on the keyboard: that is the one a person reaches, and on a
-    /// small screen the button in the form can be behind the keyboard. Either way the PIN screen
-    /// must go away.
+    /// Unlocks a paired device as one of its staff. The Unlock button stays above the keyboard, so
+    /// it can always be pressed, and the PIN screen must then go away.
     func unlock(_ person: (name: String, pin: String), file: StaticString = #filePath, line: UInt = #line) {
         tap("staff-\(person.name)", timeout: 40, file: file, line: line)
         type(person.pin, into: "unlock-pin", file: file, line: line)
         let pinField = element("unlock-pin")
         for _ in 0..<3 {
-            pressUnlock()
+            pressUnlock(file: file, line: line)
             let gone = Date().addingTimeInterval(20)
             while Date() < gone {
                 if !pinField.exists { return }
@@ -422,15 +430,11 @@ class RelayUITestCase: XCTestCase {
         XCTFail("The PIN screen did not go away after Unlock", file: file, line: line)
     }
 
-    /// Presses Unlock the way a person does: on the keyboard when it is there, else in the form.
-    func pressUnlock() {
-        let onKeyboard = element("unlock-keyboard")
-        let inForm = element("unlock-submit")
-        if onKeyboard.exists, onKeyboard.isHittable, onKeyboard.isEnabled {
-            onKeyboard.tap()
-        } else if inForm.exists, inForm.isHittable {
-            inForm.tap()
-        }
+    /// Presses the screen's one Unlock button, which must be in reach with the keyboard showing.
+    func pressUnlock(file: StaticString = #filePath, line: UInt = #line) {
+        let button = waitFor(element("unlock-submit"), "the Unlock button", timeout: 10, file: file, line: line)
+        XCTAssertTrue(button.isHittable, "Unlock must not be covered by the keyboard", file: file, line: line)
+        button.tap()
     }
 
     /// Opens the pass's list of handed-off tickets if it is closed. It stays open afterwards.

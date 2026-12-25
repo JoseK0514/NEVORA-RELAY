@@ -55,7 +55,7 @@ final class OnboardingTests: RelayUITestCase {
         waitFor(element("station-Grill"), "the Grill station from the ready-made list", timeout: 20)
         XCTAssertFalse(element("preset-Grill").exists, "A ready-made station already added is no longer offered")
         tap("add-station")
-        type("Assembly", into: "station-name")
+        type("Assembly", intoAlert: "New station")
         app.alerts.buttons["Add"].tap()
         waitFor(element("station-Assembly"), "the Assembly station", timeout: 20)
         capture("05-stations")

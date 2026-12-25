@@ -274,24 +274,7 @@ struct DeviceUnlockView: View {
                                 .font(.title2.monospaced())
                                 .submitLabel(.go)
                                 .onSubmit { if pin.count >= 4 { Task { await unlock(selected) } } }
-                                .toolbar {
-                                    // The number pad has no return key, so the keyboard gets its own
-                                    // Unlock button: no reaching past the keyboard with wet hands.
-                                    ToolbarItemGroup(placement: .keyboard) {
-                                        Spacer()
-                                        Button("Unlock") { Task { await unlock(selected) } }
-                                            .fontWeight(.semibold)
-                                            .disabled(pin.count < 4 || runner.busy)
-                                            .accessibilityIdentifier("unlock-keyboard")
-                                    }
-                                }
                                 .accessibilityIdentifier("unlock-pin")
-                            ActionButton(title: String(localized: "Unlock"), symbol: "lock.open.fill", pending: runner.isPending("unlock"), disabled: pin.count < 4) {
-                                Task { await unlock(selected) }
-                            }
-                            .listRowInsets(EdgeInsets())
-                            .listRowBackground(Color.clear)
-                            .accessibilityIdentifier("unlock-submit")
                             Button("Choose someone else") {
                                 self.selected = nil
                                 pin = ""
@@ -338,6 +321,22 @@ struct DeviceUnlockView: View {
                         .accessibilityIdentifier("forget-device")
                 } footer: {
                     Text("Needs the PIN of an owner or manager. Removing the pairing signs this device out of the restaurant until it is paired again.")
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                // The number pad has no return key. The one Unlock button stays above the keyboard,
+                // or at the bottom of the screen without one, so it is never covered. It is part of
+                // the screen on purpose: a button placed on the keyboard itself did not respond.
+                if let selected {
+                    ActionButton(title: String(localized: "Unlock"), symbol: "lock.open.fill", pending: runner.isPending("unlock"), disabled: pin.count < 4) {
+                        Task { await unlock(selected) }
+                    }
+                    .accessibilityIdentifier("unlock-submit")
+                    .frame(maxWidth: 520)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 10)
+                    .frame(maxWidth: .infinity)
+                    .background(.bar)
                 }
             }
             .navigationTitle("Locked")
