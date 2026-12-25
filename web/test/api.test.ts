@@ -1,8 +1,10 @@
 // A command must never apply twice: a retry reuses the same command ID, and a lost answer is
 // asked for before anything is sent again.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { ApiClient, ApiError, type TokenStore } from '../src/api.ts';
+import { refusalTitle } from '../src/model.ts';
 
 function tokens(): TokenStore {
   const held = new Map<string, string>([['session', 'session-token'], ['device', 'device-token']]);
@@ -81,4 +83,19 @@ test('a signed-out answer ends the session; a wrong PIN does not', async () => {
 test('a gateway error with no server answer reads as unreachable', async () => {
   const { api } = client([new Response('Bad gateway', { status: 502 })]);
   await assert.rejects(api.get('/meta', { credential: 'none' }), (e: unknown) => e instanceof ApiError && e.kind === 'unreachable');
+});
+
+const refusal = (code: string) => refusalTitle(new ApiError('server', 'Refused for its own reason.', 409, code));
+
+test('a refusal that is not about another device is not titled "This changed on another device"', () => {
+  for (const code of ['STATION_EXISTS', 'RUN_STILL_OPEN', 'SAMPLE_ORDERS_FULL', 'EMAIL_IN_USE']) assert.equal(refusal(code), 'Couldn’t do that', code);
+  assert.equal(refusal('HANDOFF_BLOCKED'), 'Can’t hand off yet');
+});
+
+test('a refusal because someone got there first says so, for the same codes as the iPad app', () => {
+  const swift = readFileSync(new URL('../../ios/Relay/Core/APIClient.swift', import.meta.url), 'utf8');
+  const list = /movedOnCodes: Set<String> = \[([^\]]+)\]/.exec(swift)?.[1] ?? '';
+  const codes = [...list.matchAll(/"([A-Z_]+)"/g)].map((m) => m[1]!);
+  assert.ok(codes.length > 10);
+  for (const code of [...codes, 'ORDER_VERSION_CONFLICT', 'RUN_VERSION_CONFLICT']) assert.equal(refusal(code), 'This changed on another device', code);
 });

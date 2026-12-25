@@ -200,11 +200,24 @@ export class AppModel {
   }
 }
 
+/** The same list as ios/Relay/Core/APIClient.swift. */
+const MOVED_ON = new Set([
+  'AUTHORITY_EPOCH_MISMATCH', 'TASK_ALREADY_STARTED', 'ALREADY_HANDED_OFF', 'RUN_CLOSED', 'ATTEMPT_CLOSED', 'ATTEMPT_NOT_CURRENT',
+  'ATTEMPT_NOT_QUEUED', 'EXCEPTION_ALREADY_RESOLVED', 'COUNT_CLOSED', 'COUNT_ALREADY_FINALIZED', 'ALREADY_CORRECTED',
+  'ALREADY_RECONCILED', 'RECOVERY_CLOSED', 'JOB_NOT_FAILED',
+]);
+
+/**
+ * Someone got there first, or it was changed elsewhere. Other refusals with the same status ("that
+ * email is already in use") are about what was entered and must not be described this way.
+ */
+const changedElsewhere = (error: ApiError): boolean => error.status === 409 && (error.code.endsWith('_VERSION_CONFLICT') || MOVED_ON.has(error.code));
+
 /** A short title for a refusal, by what kind it is. */
 export function refusalTitle(error: unknown): string {
   if (!(error instanceof ApiError)) return t('Couldn’t do that');
   if (error.kind === 'unreachable') return t('Not sent');
-  if (error.code.endsWith('_VERSION_CONFLICT') || error.status === 409) return t('This changed on another device');
+  if (changedElsewhere(error)) return t('This changed on another device');
   if (error.code === 'HANDOFF_BLOCKED') return t('Can’t hand off yet');
   if (error.status === 403) return t('Not allowed');
   if (error.code === 'INVALID_PIN') return t('That didn’t match');
