@@ -77,11 +77,14 @@ struct StatusBadge: View {
 /// Marks non-production builds and synthetic data wherever staff could mistake them for the real thing.
 struct EnvironmentBadge: View {
     let label: String
-    /// Shows only the environment name ("Development") where a title shares the bar.
+    /// Shows only the environment name, "Dev" for Development, where a title shares the bar. The full
+    /// word cut off longer titles on iPhone.
     var compact = false
 
     private var shown: String {
-        compact ? (label.components(separatedBy: " · ").first ?? label) : label
+        guard compact else { return label }
+        let name = label.components(separatedBy: " · ").first ?? label
+        return name == "Development" ? String(localized: "Dev") : name
     }
 
     var body: some View {

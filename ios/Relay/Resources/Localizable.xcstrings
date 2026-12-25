@@ -511,6 +511,16 @@
         }
       }
     },
+    "Dev" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dev"
+          }
+        }
+      }
+    },
     "Development server: %@. Start it with ./scripts/dev-up." : {
       "localizations" : {
         "es" : {
