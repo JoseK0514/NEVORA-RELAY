@@ -95,6 +95,8 @@ export const createIngredient = defineHandler({
         movementId = m.id;
       }
     }
+    // An opening amount is a stock movement, which announces itself.
+    if (!movementId) ctx.emit({ type: 'inventory.balance.changed', audience: 'management', payload: { ingredientIds: [row.id] } });
     ctx.audit('inventory.ingredient.created', 'ingredient', row.id, { name, baseUnit: p.baseUnit, openingQuantity: p.openingQuantity ?? null });
     return { ingredientId: row.id, movementId };
   },
@@ -152,6 +154,7 @@ export const setConversion = defineHandler({
       `INSERT INTO unit_conversions (business_id, location_id, ingredient_id, from_unit, kind, base_per_unit, version, approved_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
       [ctx.businessId, ctx.locationId, p.ingredientId, fromUnit, kind, formatQty(factor), v.n, kind === 'cross_dimension' ? ctx.scope.userId : null],
     );
+    ctx.emit({ type: 'inventory.balance.changed', audience: 'management', payload: { ingredientIds: [p.ingredientId] } });
     ctx.audit('inventory.conversion.set', 'unit_conversion', row.id, { ingredientId: p.ingredientId, fromUnit, basePerUnit: formatQty(factor), kind, version: v.n });
     return { conversionId: row.id, version: v.n, kind };
   },

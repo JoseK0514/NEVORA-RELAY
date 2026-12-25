@@ -99,8 +99,11 @@ final class OnboardingTests: RelayUITestCase {
         type("Grill tablet", into: "device-label")
         toggleOn("station-toggle-Grill")
         tap("sheet-confirm")
-        let pairingCode = readOneTimeCode()
+        let screenCode = readOneTimeCode()
         tap("code-done")
+        // A code alone pairs nothing: the step is done when a kitchen screen has used it.
+        XCTAssertEqual(try api.setupNextStep(), "device", "Making a code does not count as a paired screen")
+        try pairAnotherScreen(code: screenCode)
         goBack()
         waitForSetup(api, nextStep: "team")
 
@@ -169,7 +172,9 @@ final class OnboardingTests: RelayUITestCase {
         waitUntil("setup is complete on the server", timeout: 30) { (try? api.setupComplete()) == true }
         capture("12-setup-complete")
 
-        // The owner signs out; the cook accepts the invitation and the device is paired.
+        // The owner signs out; the cook accepts the invitation and this simulator becomes a second
+        // Grill screen (pairing codes last 15 minutes, so this one is made now).
+        let pairingCode = try api.pairingCode(label: "Grill phone", mode: "station", stationIds: [try XCTUnwrap(stationIds["Grill"])])
         goBack()
         openTab("Setup")
         scroll(to: element("sign-out"), "Sign out")

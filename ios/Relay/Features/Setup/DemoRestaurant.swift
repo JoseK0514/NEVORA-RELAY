@@ -71,6 +71,16 @@ struct DemoSection: View {
                 }
                 .disabled(runner.busy)
                 .accessibilityIdentifier("demo-start-over")
+                // On the button itself: anything attached to a list section is repeated on each of
+                // its rows, and a sheet asked for by several rows at once does not open.
+                .confirmationDialog("Start the demo over?", isPresented: $confirmStartOver, titleVisibility: .visible) {
+                    Button("Start over", role: .destructive) {
+                        Task { await runner.run("start-over") { try await model.openDemo(startOver: true) } }
+                    }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("You get a fresh demo restaurant with full shelves. Tickets, changes and paired devices in this one are left behind.")
+                }
                 if let own = ownRestaurant, let location = own.locations.first {
                     Button {
                         model.select(locationId: location.id)
@@ -87,6 +97,7 @@ struct DemoSection: View {
                     }
                     .disabled(runner.busy)
                     .accessibilityIdentifier("demo-create-own")
+                    .sheet(isPresented: $creating) { CreateRestaurantView(offersDemo: false) }
                 }
             }
         } header: {
@@ -94,15 +105,6 @@ struct DemoSection: View {
         } footer: {
             Text("Everything here is a sample. No POS is connected and nothing touches a real restaurant.")
         }
-        .confirmationDialog("Start the demo over?", isPresented: $confirmStartOver, titleVisibility: .visible) {
-            Button("Start over", role: .destructive) {
-                Task { await runner.run("start-over") { try await model.openDemo(startOver: true) } }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("You get a fresh demo restaurant with full shelves. Tickets, changes and paired devices in this one are left behind.")
-        }
-        .sheet(isPresented: $creating) { CreateRestaurantView(offersDemo: false) }
     }
 }
 

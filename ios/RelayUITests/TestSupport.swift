@@ -284,13 +284,33 @@ class RelayUITestCase: XCTestCase {
         press(target)
     }
 
+    /// After a sign-in, iOS itself may ask to save the password, on top of whatever screen comes
+    /// next. A person would answer it, so the test does. It is not part of the app.
+    @discardableResult
+    func answerPasswordPrompt() -> Bool {
+        let later = app.buttons["Not Now"]
+        guard later.exists else { return false }
+        later.tap()
+        checkpoints.append("iOS offered to save the password; the test chose Not Now")
+        let deadline = Date().addingTimeInterval(5)
+        while later.exists, Date() < deadline { Thread.sleep(forTimeInterval: 0.25) }
+        return true
+    }
+
     /// Taps an element. A tall row at a large text size can have its centre under a bar, where
     /// the system reports no tap point; it is then scrolled a little and tapped near its top.
     func press(_ target: XCUIElement) {
         if target.isHittable { target.tap(); return }
+        if answerPasswordPrompt(), target.isHittable { target.tap(); return }
         let window = app.frame
-        for _ in 0..<3 where !target.isHittable && target.frame.midY > window.height * 0.6 {
-            app.swipeUp(velocity: .slow)
+        // Drags by the distance needed and holds, so the element comes to rest in the upper part
+        // of the screen: clear of the keyboard, and not flung under the top bar.
+        for _ in 0..<4 where !target.isHittable {
+            let distance = target.frame.midY - window.height * 0.35
+            guard abs(distance) > 24 else { break }
+            let step = max(-window.height * 0.3, min(window.height * 0.3, distance))
+            let from = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: window.width * 0.5, dy: window.height * (step > 0 ? 0.48 : 0.2)))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -step)), withVelocity: .slow, thenHoldForDuration: 0.3)
         }
         if target.isHittable { target.tap(); return }
         let frame = target.frame
@@ -305,10 +325,7 @@ class RelayUITestCase: XCTestCase {
         let destination = element(next)
         for _ in 0..<3 {
             if destination.exists { return }
-            if target.exists {
-                if !target.isHittable { app.swipeUp() }
-                target.tap()
-            }
+            if target.exists { press(target) }
             if destination.waitForExistence(timeout: 12) { return }
         }
         waitFor(destination, next, timeout: 5, file: file, line: line)
@@ -394,10 +411,18 @@ class RelayUITestCase: XCTestCase {
     }
 
     func capture(_ name: String) {
+        answerPasswordPrompt()
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
+    }
+
+    /// Redeems a pairing code the way a second kitchen screen does, for when the simulator under
+    /// test is the owner's own phone.
+    func pairAnotherScreen(code: String) throws {
+        let enrolled = try HTTP.send("POST", "\(TestEnvironment.apiBase)/api/v1/auth/devices/enroll", body: ["code": code]) as? [String: Any]
+        XCTAssertNotNil(enrolled?["deviceToken"] as? String, "The pairing code shown in the app pairs a device")
     }
 
     func signIn(email: String = Fixtures.ownerEmail, password: String = Fixtures.password) {
@@ -468,6 +493,7 @@ class RelayUITestCase: XCTestCase {
     func scroll(to target: XCUIElement, _ what: String, direction: ScrollDirection = .up, maxSwipes: Int = 8, file: StaticString = #filePath, line: UInt = #line) {
         var swipes = 0
         while !(target.exists && target.isHittable), swipes < maxSwipes {
+            if answerPasswordPrompt() { continue }
             if direction == .up { app.swipeUp() } else { app.swipeDown() }
             swipes += 1
         }
@@ -490,6 +516,7 @@ class RelayUITestCase: XCTestCase {
                 if target.frame.midY > app.frame.height * 0.8 { app.swipeUp(velocity: .slow) }
                 return target
             }
+            if answerPasswordPrompt() { continue }
             if swipes < 6 {
                 app.swipeUp()
             } else {
