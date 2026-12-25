@@ -418,6 +418,25 @@ await run({ name: 'kitchen', database: 'relay_test_webkitchen' }, async (browser
   await id(line, 'pin-sheet').waitFor({ state: 'detached' });
   await eventually(() => startIdle.isEnabled(), true, 'closing it gives the button back');
   await eventually(() => focusOf(line), `start-group-${idleTicket}-1`, 'and the keyboard is at that button again');
+  await sleep(1000);
+  await startIdle.click();
+  await id(line, 'pin-cancel').waitFor();
+  await line.evaluate(() => {
+    window.throughSheet = 0;
+    document.body.addEventListener('click', (event) => { if (!event.target.closest('dialog')) window.throughSheet += 1; });
+  });
+  const under = await id(line, 'pin-cancel').boundingBox();
+  await hurriedTaps(line, id(line, 'pin-cancel'), { at: 0.5, after: [150, 300] });
+  await id(line, 'pin-sheet').waitFor({ state: 'detached' });
+  check((await line.evaluate(() => window.throughSheet)) === 0, 'a double tap on the button of a sheet does not reach the board under it');
+  await sleep(1000);
+  await line.touchscreen.tap(under.x + under.width / 2, under.y + under.height / 2);
+  await eventually(() => line.evaluate(() => window.throughSheet), 1, 'and a moment later a tap there counts again');
+  await sleep(500);
+  if (await id(line, 'pin-cancel').count()) await id(line, 'pin-cancel').click();
+  await id(line, 'pin-sheet').waitFor({ state: 'detached' });
+  await sleep(500);
+  await startIdle.focus();
   await line.keyboard.press('Enter');
   await id(line, `staff-${cook}`).waitFor();
   await line.keyboard.press('Escape');

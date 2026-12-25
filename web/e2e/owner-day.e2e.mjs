@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { startService, stopService } from '../../scripts/lib/stack.mjs';
 import { join } from 'node:path';
 import { inDatabase } from './database.mjs';
-import { API, check, checkpoints, eventually, http, id, measure, OWNER, PHONE, run, say, sleep, TABLET, WEB, watch } from './lib.mjs';
+import { API, check, checkpoints, clockOff, eventually, http, id, measure, OWNER, PHONE, run, say, sleep, TABLET, WEB, watch } from './lib.mjs';
 
 let OUT;
 const PASSWORD = 'relay-demo-2026';
@@ -242,6 +242,17 @@ async function rightNowAndDays(page, api) {
   }
   for (const station of now.stations) check(await id(page, `station-${station.label}`).isVisible(), `${station.label} is on the overview`);
   await shot(page, '05-right-now');
+  // The same screen on a computer whose clock is an hour and a half ahead.
+  const ahead = await page.context().newPage();
+  await ahead.addInitScript((stored) => sessionStorage.setItem('relay.owner', stored), await page.evaluate(() => sessionStorage.getItem('relay.owner')));
+  await clockOff(ahead, 90);
+  await ahead.goto(page.url());
+  const oldest = ahead.locator('.elapsed').first();
+  await oldest.waitFor();
+  const waited = Math.floor((Date.parse((await api.get('/overview')).serverTime ?? new Date().toISOString()) - Date.parse(now.kitchen.oldestOpenAt)) / 60_000);
+  const minutes = async () => { const shown = await oldest.innerText(); return shown.includes('sec') ? 0 : (Number(shown.match(/(\d+) hr/)?.[1] ?? 0) * 60 + Number(shown.match(/(\d+) min/)?.[1])); };
+  await eventually(async () => Math.abs((await minutes()) - waited) <= 1, true, `the oldest ticket has waited ${waited} min, whatever this computer's clock says`);
+  await ahead.close();
   await go(page, '/days');
   const review = await api.get('/daily-review');
   check((await text(page, 'days-kitchen')).replace(/\s+/g, ' ').includes(`Orders ${review.kitchen.orders} Handoffs ${review.kitchen.handoffs}`), `daily review: ${review.kitchen.orders} orders, ${review.kitchen.handoffs} handoffs`);
@@ -944,6 +955,8 @@ async function simulatedPos(page, api) {
   let sent;
   await eventually(async () => Boolean((sent = (await api.get('/orders')).orders.find((o) => o.tableRef === '12' && o.summary.includes('2 × Fries')))), true, 'the ticket reached the server through the POS path');
   await eventually(() => id(page, `simpos-order-${sent.displayReference}`).count(), 1, 'and it is in the panel');
+  // Longer than a double tap: a second tap on the spot of a sheet's button is not for the screen under it.
+  await sleep(500);
   await id(page, `simpos-order-${sent.displayReference}`).click();
   await measure(page, 'simulated ticket sheet');
   await id(page, 'sim-cancel').click();

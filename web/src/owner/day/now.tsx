@@ -1,8 +1,9 @@
 // What is happening right now: the live kitchen board, and the overview station by station.
-import { useEffect } from 'react';
+import { type ReactNode, useEffect } from 'react';
+import type { LiveStore } from '../../live.ts';
 import type { Workspace } from '../../model.ts';
 import { Board } from '../../ui/Board.tsx';
-import { Badge, Elapsed, type IconName, TicketTarget, type Tone } from '../../ui/parts.tsx';
+import { Badge, Elapsed, type IconName, ServerClock, TicketTarget, type Tone, useStore } from '../../ui/parts.tsx';
 import { SampleOrderButton } from '../demo.tsx';
 import { Empty, Feedback, Row, Screen, Section, together, useActions, useLoad, useOwner } from '../kit.tsx';
 import type { Part } from '../skeleton.tsx';
@@ -58,9 +59,26 @@ function Count({ to, title, count, icon, tone = 'neutral', testId }: { to?: stri
   return <Row to={to} icon={icon} tone={tone} title={title} value={<span className={count === 0 ? 'd-number d-number-quiet' : 'd-number'}>{count}</span>} testId={testId} />;
 }
 
+/** What is under it counts by the server's clock, as the kitchen's screens do. */
+function OnServerClock({ live, children }: { live: LiveStore; children: ReactNode }) {
+  const { serverClockOffset } = useStore(live, live.getState);
+  return <ServerClock value={serverClockOffset}>{children}</ServerClock>;
+}
+
 const NOW_SHAPE: Part[] = [{ title: true, rows: 3, icon: true, end: true }, { title: true, rows: 3, detail: 1 }, { title: true, rows: 2, icon: true, end: true }];
 
 export function OverviewScreen() {
+  const { live } = useOwner().state;
+  return live ? (
+    <OnServerClock live={live}>
+      <RightNow />
+    </OnServerClock>
+  ) : (
+    <RightNow />
+  );
+}
+
+function RightNow() {
   const owner = useOwner();
   const zone = useZone();
   const load = useLoad<Overview>('/overview');

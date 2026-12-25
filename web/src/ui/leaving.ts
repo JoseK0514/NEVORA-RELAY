@@ -12,6 +12,31 @@ const EASE_IN = 'cubic-bezier(0.4, 0, 1, 1)';
 let opened = 0;
 let changing = false;
 
+/** The last tap, and whether a sheet closed since: another one there, right after it, was meant for that sheet. */
+let last: { x: number; y: number; at: number; closed: boolean } | null = null;
+/** No longer than between two taps of a double tap. */
+const AGAIN_MS = 400;
+/** How far apart two taps of one hurried finger land. */
+const SAME_SPOT = 32;
+
+// The second tap of a double tap on a sheet's button would reach whatever the screen has under it.
+if (typeof window !== 'undefined') {
+  window.addEventListener(
+    'click',
+    (event) => {
+      // A key, or a screen reader: that names a control and does not hit a place.
+      if (event.detail === 0) return;
+      const at = performance.now();
+      const again = last?.closed === true && at - last.at < AGAIN_MS && Math.hypot(event.clientX - last.x, event.clientY - last.y) <= SAME_SPOT;
+      last = { x: event.clientX, y: event.clientY, at, closed: again };
+      if (!again) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    },
+    { capture: true },
+  );
+}
+
 /** Opens the sheet. One that takes the place of another keeps the dimmed screen behind it as it is. */
 export function openSheet(dialog: HTMLDialogElement): void {
   opened += 1;
@@ -28,7 +53,9 @@ export function closeSheet(dialog: HTMLDialogElement): void {
   // By then React has finished: the dialog is gone, and any sheet that takes its place is open.
   queueMicrotask(() => {
     changing = false;
-    if (picture && !dialog.isConnected && opened === before) fade(picture);
+    if (dialog.isConnected || opened !== before) return;
+    if (last) last.closed = true;
+    if (picture) fade(picture);
   });
 }
 
