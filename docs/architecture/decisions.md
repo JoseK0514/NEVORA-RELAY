@@ -144,3 +144,17 @@ These are recorded, not resolved, because resolving them needs a product decisio
   write-back. The provider interface reserves the capability flag and reports it as `false`.
 - The first real POS provider is not chosen. Nothing in this build is evidence about any real
   provider's behavior.
+
+## 11. The thirteen improvements José approved (December 25, 2026)
+
+How each one works is in [thirteen-improvements.md](thirteen-improvements.md). The decisions that
+are his, or that change an earlier rule:
+
+| Topic | Decision | Whose |
+| --- | --- | --- |
+| A shared screen nobody touches | Tickets stay visible after 15 quiet minutes. The PIN is asked for only when someone acts. A device in manager mode still locks. This replaces the earlier rule that the screen locks. | José |
+| Closing an old ticket | A manager or the owner, with one answer: it was cooked (ingredients are deducted) or it was not (nothing is deducted for portions nobody started). What was already deducted stays deducted. | José |
+| What "quiet" means | No tap and no new order for 15 minutes. | Engineering, told to José |
+| Changing how a dish is set up | New orders follow the new setup. Tickets already in the kitchen keep their stations and number of portions; only their missing recipe is filled in. | Engineering |
+| Choosing a new password on an invitation | Only for someone this restaurant already knows, who has no active access that uses a password. | Engineering |
+| People at another location | Looked after by whoever manages that location, also when the manager has full team access here. | Engineering |
