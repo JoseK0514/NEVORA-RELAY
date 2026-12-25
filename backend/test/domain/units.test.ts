@@ -23,8 +23,14 @@ describe('weights in either system', () => {
   });
 
   it('never turns a weight into a count or a volume', () => {
-    for (const [base, dimension] of [['each', 'count'], ['l', 'volume']] as const) {
-      assert.throws(() => to('1', 'lb', base, dimension), (e) => e instanceof UnitError && e.code === 'CROSS_DIMENSION_CONVERSION_REQUIRED');
+    for (const [base, dimension] of [
+      ['each', 'count'],
+      ['l', 'volume'],
+    ] as const) {
+      assert.throws(
+        () => to('1', 'lb', base, dimension),
+        (e) => e instanceof UnitError && e.code === 'CROSS_DIMENSION_CONVERSION_REQUIRED',
+      );
     }
   });
 });
