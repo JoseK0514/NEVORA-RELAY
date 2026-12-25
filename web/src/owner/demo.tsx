@@ -28,7 +28,7 @@ const Working = ({ on, words }: { on: boolean; words: string }) =>
 export function DemoLabel({ place }: { place: 'nav' | 'top' }) {
   return (
     <p className={`o-demo o-demo-${place}`} data-testid="demo-label">
-      <Icon name="mask" size={18} />
+      <Icon name="mask" size={16} />
       <span>Demo · sample data</span>
     </p>
   );
@@ -79,7 +79,7 @@ function useSampleOrder(runner: ActionRunner) {
 /** On the Kitchen tab, so a trainer never has to leave the board. */
 export function SampleOrderButton({ runner }: { runner: ActionRunner }) {
   const { offered, sending, send } = useSampleOrder(runner);
-  return offered ? <ActionButton title="Send a sample order" icon="send" small pending={sending} onClick={send} testId="demo-send-kitchen" /> : null;
+  return offered ? <ActionButton title="Send a sample order" icon="send" kind="plain" small pending={sending} onClick={send} testId="demo-send-kitchen" /> : null;
 }
 
 /** At the top of Today and Setup in the demo. Setup also offers to start over or to go to a real restaurant. */

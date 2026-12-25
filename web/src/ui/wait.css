@@ -118,7 +118,7 @@
   display: grid;
   align-content: center;
   min-width: 0;
-  min-height: 44px;
+  min-height: 2.6rem;
 }
 .bar-title h1 {
   transition: opacity 150ms ease-out, translate 200ms ease-out;
@@ -140,9 +140,9 @@
 .bar-old {
   background-color: var(--warning-fill);
 }
-@media (min-width: 481px) {
+@media (min-width: 30.01em) {
   .bar-old .bar-title h1 {
-    translate: 0 -10px;
+    translate: 0 -0.59rem;
   }
   /* The notice may be longer than the name above it. */
   .bar-notice {
@@ -152,29 +152,40 @@
   }
   /* A message said meanwhile takes the place of the name, never that of the notice. */
   .bar-old > .toast-region {
-    inset-block: 1px 19px;
+    inset-block: 1px 1.12rem;
   }
   .bar-old .toast {
     padding-block: 3px;
   }
   .bar-old:has(.toast) .bar-notice {
-    translate: -50% 8px;
+    translate: -50% 0.47rem;
   }
 }
-@media (max-width: 480px) {
+@media (max-width: 30em) {
   .bar {
-    grid-template-rows: auto minmax(25px, auto);
+    grid-template-rows: auto minmax(1.47rem, auto);
   }
   .bar-title {
     position: static;
   }
   /* On a phone it takes the line under the name, where the environment is written otherwise. */
   .bar-notice {
-    inset: auto 12px 8px;
-    min-height: 25px;
+    inset: auto 12px 3px;
+    min-height: calc(1.47rem + 10px);
+    font-size: min(0.82rem, 5.2vw);
+    line-height: 1.2;
+    text-align: center;
+    text-wrap: balance;
+    white-space: normal;
   }
   .bar-old .environment {
     visibility: hidden;
+  }
+}
+/* With text about twice as large the name has a line of its own. */
+@media (max-width: 18em) {
+  .bar {
+    grid-template-rows: auto auto minmax(1.47rem, auto);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -214,9 +225,9 @@
 .row-main {
   min-height: 56px;
 }
-.row-main:has(.badge + .button) > .prep,
-.row-main:has(.badge + .button) > .disclosure {
-  flex-basis: 110px;
+.row-main:has(.badge + .button):not(:has(.prep-long)) > .prep,
+.row-main:has(.badge + .button):not(:has(.prep-long)) > .disclosure {
+  flex-basis: 6.5rem;
 }
 /* What is left to make has one height, whether or not its items have a second line. */
 .totals {

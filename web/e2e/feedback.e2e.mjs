@@ -7,6 +7,8 @@
 //
 //   npm run build && npm run e2e:feedback
 import { join } from 'node:path';
+import { misfits } from './fit.mjs';
+import { twice } from './layout.e2e.mjs';
 import { API, check, eventually, http, id, measure, OWNER, PHONE, run, say, sleep, TABLET, text, WEB, watch } from './lib.mjs';
 
 const PASSWORD = 'relay-demo-2026';
@@ -402,11 +404,19 @@ async function owner(browser, server, options, shape) {
   await page.context().close();
 }
 
+/** Lock, the bar and every ticket, as they lie on the page. */
+const places = (page) =>
+  page.evaluate(() => [...document.querySelectorAll('.bar, .status, .bar > .button, .ticket')].map((el) => {
+    const r = el.getBoundingClientRect();
+    return [el.dataset.testid ?? el.className.split(' ')[0], Math.round(r.top + scrollY), Math.round(r.height)].join(' ');
+  }));
+
 async function kitchen(browser, server) {
   say('== The kitchen’s own screens');
   const stations = Object.fromEntries((await server.get('/menu')).stations.map((s) => [s.label, s.id]));
-  const screen = async (options, label, enrollment, person, pin) => {
-    const page = await open(browser, options, label);
+  const screen = async (options, label, enrollment, person, pin, { on = browser, before = () => {} } = {}) => {
+    const page = await open(on, options, label);
+    await before(page);
     const { shownOnce } = await server.command('access.createEnrollment', { label, ...enrollment });
     await page.goto(WEB);
     await id(page, 'pairing-code').fill(shownOnce.code);
@@ -443,6 +453,41 @@ async function kitchen(browser, server) {
   await id(line, 'each-7102-1').click();
   await id(line, 'mistake-7102-1').click();
   await saysOnce(line, 'a mistake reported', 'Remake sent for ticket 7102', () => id(line, 'mistake-choice-dropped').click());
+
+  say('== A message while the connection is down: both are read, and nothing moves for either');
+  const large = await twice(browser);
+  const small320 = { ...PHONE, viewport: { width: 320, height: 568 } };
+  try {
+    for (const [what, options, on, spanish] of [
+      ['tablet', TABLET, browser, false],
+      ['tablet upright, dark', { ...TABLET, viewport: { width: 820, height: 1180 }, colorScheme: 'dark' }, browser, true],
+      ['phone', PHONE, browser, true],
+      ['small phone, dark', { ...small320, colorScheme: 'dark' }, browser, true],
+      ['tablet, text 200%', TABLET, large, true],
+      ['phone, text 200%', PHONE, large, true],
+    ]) {
+      // Its event stream never comes through; everything else does.
+      const down = await screen({ ...options, locale: spanish ? 'es-US' : 'en-US' }, `Down ${what}`.slice(0, 40), { mode: 'station', stationIds: [stations.Grill] }, 'Gary Grill', '4827', { on, before: (page) => page.route((url) => url.pathname.endsWith('/events'), (route) => route.abort()) });
+      await id(down, 'ticket-7104').waitFor();
+      await down.evaluate(() => window.scrollTo(0, 0));
+      const first = await places(down);
+      await id(down, 'connection-banner').waitFor({ timeout: 20_000 });
+      await sleep(400);
+      same(JSON.stringify(await places(down)), JSON.stringify(first), `${what}: where the bar and the tickets are once the connection is down`);
+      await id(down, 'start-group-7104-1').click();
+      const undo = id(down, 'undo-group-7104-1');
+      await undo.waitFor();
+      await saysOnce(down, `${what}: a Start taken back meanwhile`, spanish ? 'Inicio deshecho en la orden 7104' : 'Start undone on ticket 7104', () => undo.click());
+      check(await id(down, 'connection-banner').isVisible(), `${what}: the notice is still there beside it`);
+      await down.evaluate(() => window.scrollTo(0, 0));
+      await shot(down, `both-at-once-${what.replace(/[^\w]+/g, '-')}`);
+      same(JSON.stringify(await places(down)), JSON.stringify(first), `${what}: where the bar and the tickets are while both show`);
+      same((await misfits(down)).join(' | ') || 'none', 'none', `${what}: what does not fit`);
+      await down.context().close();
+    }
+  } finally {
+    await large.close();
+  }
 
   say('== The pass');
   const at = await server.ticket('7105', [['itm_burger', '1']]);

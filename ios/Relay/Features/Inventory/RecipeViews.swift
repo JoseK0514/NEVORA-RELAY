@@ -25,7 +25,7 @@ struct RecipesScreen: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(recipe.name).font(.headline)
-                                Text(recipe.components.map { "\(Quantity.display($0.enteredQuantity)) \(Quantity.unitLabel($0.enteredUnit)) \($0.ingredient)" }.joined(separator: " · "))
+                                Text(recipe.components.map { "\(Quantity.display($0.enteredQuantity, unit: $0.enteredUnit)) \($0.ingredient)" }.joined(separator: " · "))
                                     .font(.subheadline)
                                     .foregroundStyle(.secondary)
                                 if let version = recipe.versionNumber {
@@ -83,7 +83,7 @@ struct RecipeDetailScreen: View {
                 List {
                     Section("One portion uses") {
                         ForEach(recipe.components, id: \.ingredientId) { component in
-                            ValueRow(label: component.ingredient, value: "\(Quantity.display(component.enteredQuantity)) \(Quantity.unitLabel(component.enteredUnit))")
+                            ValueRow(label: component.ingredient, value: Quantity.display(component.enteredQuantity, unit: component.enteredUnit))
                         }
                     }
                     if !recipe.modifierRules.isEmpty {
@@ -103,7 +103,7 @@ struct RecipeDetailScreen: View {
                         Section {
                             ForEach(versions.versions) { version in
                                 VStack(alignment: .leading, spacing: 4) {
-                                    HStack {
+                                    SideBySide(spacing: 8) {
                                         Text("Version \(version.versionNumber)").font(.headline)
                                         if version.current { StatusBadge(text: String(localized: "Current"), tone: .good) }
                                     }
@@ -293,10 +293,11 @@ struct RecipeEditorSheet: View {
                             .frame(minHeight: 44)
                             .accessibilityIdentifier("component-new")
                         }
-                        HStack {
+                        AmountAndUnit {
                             TextField("Amount", text: $component.quantity)
                                 .keyboardType(.decimalPad)
                                 .accessibilityIdentifier("component-amount")
+                        } unit: {
                             UnitChoice(unit: $component.unit, baseUnit: baseUnit(component.ingredientId))
                                 .accessibilityIdentifier("component-unit")
                         }
@@ -386,8 +387,9 @@ struct RecipeEditorSheet: View {
                 .onChange(of: binding.wrappedValue.ingredientId) { _, id in
                     binding.wrappedValue.unit = baseUnit(id)
                 }
-                HStack {
+                AmountAndUnit {
                     TextField("Amount", text: binding.quantity).keyboardType(.decimalPad)
+                } unit: {
                     UnitChoice(unit: binding.unit, baseUnit: baseUnit(binding.wrappedValue.ingredientId))
                         .accessibilityIdentifier("rule-unit-\(modifier.externalModifierId)")
                 }
@@ -524,9 +526,9 @@ struct MenuRoutingScreen: View {
                                 editing = item
                             } label: {
                                 VStack(alignment: .leading, spacing: 4) {
-                                    HStack {
+                                    NameAndMore {
                                         Text(item.variationName.map { "\(item.name) (\($0))" } ?? item.name).font(.headline).foregroundStyle(.primary)
-                                        Spacer()
+                                    } more: {
                                         if item.ready {
                                             // "Ready" means food at the pass everywhere else in Relay.
                                             StatusBadge(text: String(localized: "Set up"), tone: .good)
@@ -814,9 +816,27 @@ struct StationsScreen: View {
     }
 }
 
+/// An amount with its unit beside it; under it at the accessibility text sizes, so that a pack size
+/// with a long name never takes the room the number is typed in.
+private struct AmountAndUnit<Amount: View, Unit: View>: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ViewBuilder let amount: () -> Amount
+    @ViewBuilder let unit: () -> Unit
+
+    var body: some View {
+        // One layout that changes its direction: the field keeps its focus and what was typed.
+        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
+        layout {
+            amount()
+            unit()
+        }
+    }
+}
+
 /// The unit beside an amount: a choice when the ingredient can be measured more than one way
 /// (kg, g, lb, oz), plain text when it cannot ("each").
 private struct UnitChoice: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Binding var unit: String
     let baseUnit: String
 
@@ -832,7 +852,8 @@ private struct UnitChoice: View {
                 ForEach(units, id: \.self) { Text(Quantity.unitLabel($0)).tag($0) }
             }
             .labelsHidden()
-            .fixedSize()
+            .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
+            .frame(minHeight: 44)
         } else {
             Text(Quantity.unitLabel(unit.isEmpty ? baseUnit : unit)).foregroundStyle(.secondary)
         }

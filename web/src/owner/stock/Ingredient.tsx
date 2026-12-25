@@ -79,7 +79,8 @@ export function IngredientScreen({ ingredientId }: { ingredientId: string }) {
                 ) : null}
                 {ingredient.usedToday !== undefined && ingredient.wastedToday !== undefined ? (
                   <p className="s-today" data-testid="stock-today">
-                    <span>Used today {display(ingredient.usedToday, unit)}</span> · <span>Wasted today {display(ingredient.wastedToday, unit)}</span>
+                    <span>Used today {display(ingredient.usedToday, unit)}</span>{' '}
+                    <span>Wasted today {display(ingredient.wastedToday, unit)}</span>
                   </p>
                 ) : null}
               </div>
@@ -103,7 +104,7 @@ export function IngredientDetailsScreen({ ingredientId }: { ingredientId: string
   const from = useOpenedFrom((path) => path === `/inventory/${ingredientId}`, { to: `/inventory/${ingredientId}`, label: 'Ingredient' });
   const manage = owner.can('inventory.manage');
   return (
-    <Screen title="Details" back={{ to: `/inventory/${ingredientId}`, label: load.data?.ingredient.name ?? from.label }} load={load} waiting={RECORDS_SHAPE} runner={runner} testId="ingredient-records">
+    <Screen title="Details" called={`${load.data?.ingredient.name ?? from.label} details`} back={{ to: `/inventory/${ingredientId}`, label: load.data?.ingredient.name ?? from.label }} load={load} waiting={RECORDS_SHAPE} runner={runner} testId="ingredient-records">
       {(detail) => {
         const { ingredient, counts, conversions, reservations, usedByRecipes } = detail;
         const unit = ingredient.baseUnit;

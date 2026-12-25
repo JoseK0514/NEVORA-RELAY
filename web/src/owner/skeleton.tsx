@@ -106,7 +106,7 @@ function Shape({ part }: { part: Part }) {
     case 'stock':
       return (
         <div className="o-section">
-          <div className="o-card">
+          <div className="o-card s-stock-list">
             <div className="s-stock s-stock-head">
               <Bar width="6em" />
             </div>
@@ -124,7 +124,12 @@ function Shape({ part }: { part: Part }) {
                         <span className="s-cell-label">
                           <Bar width="4em" />
                         </span>
-                        <Bar width={cell} />
+                        <span>
+                          <span className="s-number">
+                            <Bar width={cell} />
+                          </span>
+                          <span className="s-unit" />
+                        </span>
                       </span>
                     ))}
                   </div>

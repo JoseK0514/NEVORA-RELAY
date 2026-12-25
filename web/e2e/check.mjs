@@ -21,7 +21,7 @@ import { ensureDependencies, ensurePostgresBinaries } from '../../scripts/lib/st
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
 const LOGS = join(LOCAL, 'web-check');
 // The longest first, so the short ones fill the gaps.
-const RUNS = ['owner-day', 'owner-stock', 'kitchen', 'demo', 'joined', 'states', 'feedback'];
+const RUNS = ['layout', 'owner-day', 'owner-stock', 'states', 'feedback', 'kitchen', 'demo', 'joined'];
 const FIRST_PORT = Number(process.env.RELAY_CHECK_PORT ?? 4400);
 const JOBS = Number(process.env.RELAY_CHECK_JOBS) || Math.max(2, availableParallelism() - 1);
 

@@ -162,12 +162,14 @@ export function Board({ model, live, workspace, mode, environment, lock }: Board
   return (
     <TicketTarget value={board?.targetTicketMinutes ?? defaultTargetMinutes}>
       <div className="board">
-        {lock ? (
-          <TopBar live={live} timeZone={workspace.location.timezone} title={title} known={mode === 'expediter' || !waiting} environment={environment} toast={page ? null : <Toast messages={own} />}>
-            <ActionButton title={t('Lock')} icon="lock" kind="plain" small pending={locking} testId="lock-device" onClick={leave} />
-          </TopBar>
-        ) : null}
-        <StatusBar state={state} live={live} strip={mode === 'station' && (waiting || slots.length > 0)} totals={stationTotals} highlighted={highlighted} setHighlighted={setHighlighted} />
+        <div className="board-top">
+          {lock ? (
+            <TopBar live={live} timeZone={workspace.location.timezone} title={title} known={mode === 'expediter' || !waiting} environment={environment} toast={page ? null : <Toast messages={own} />}>
+              <ActionButton title={t('Lock')} icon="lock" kind="plain" small pending={locking} testId="lock-device" onClick={leave} />
+            </TopBar>
+          ) : null}
+          <StatusBar state={state} live={live} strip={mode === 'station' && (waiting || slots.length > 0)} totals={stationTotals} highlighted={highlighted} setHighlighted={setHighlighted} />
+        </div>
         <Tickets className="tickets">
           {!board ? (
             !state.boardAvailable ? (
@@ -279,7 +281,7 @@ function TopBar({ live, timeZone, title, known, environment, toast, children }: 
   const old = useInterrupted(live);
   const text = !board ? t('Connecting to the kitchen…') : lastSyncedAt ? t('Reconnecting. Last updated at %@.', clock(new Date(lastSyncedAt).toISOString(), timeZone)) : t('Reconnecting…');
   return (
-    <header className={old ? 'bar bar-old' : 'bar'}>
+    <header className={`bar${old ? ' bar-old' : ''}${title.length > 48 ? ' bar-long' : ''}`}>
       {children}
       <div className="bar-title">
         <h1 data-testid="board-title">
@@ -444,7 +446,7 @@ function TicketHeader({ order }: { order: BoardOrder }) {
 function Preparation({ portion, count, station, atPass = false }: { portion: Portion; count: number; station?: string; atPass?: boolean }) {
   const note = shownNote(portion);
   return (
-    <span className="prep">
+    <span className={displayName(portion).length > 26 ? 'prep prep-long' : 'prep'}>
       <span className="count">{count}</span>
       <span className="prep-body">
         {station ? <span className="prep-station">{station}</span> : null}

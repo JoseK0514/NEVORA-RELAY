@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ActionButton, Badge, Banner, Icon } from '../../ui/parts.tsx';
 import { Empty, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
-import { display, unitLabel } from '../quantity.ts';
+import { display } from '../quantity.ts';
 import { useOpenedFrom } from '../router.tsx';
 import type { Part } from '../skeleton.tsx';
 import { SkeletonRows } from '../skeleton.tsx';
@@ -91,7 +91,7 @@ export function RecipeScreen({ recipeId }: { recipeId: string }) {
           <>
             <Section title="One portion uses" testId="recipe-components">
               {recipe.components.map((c) => (
-                <Row key={c.ingredientId} title={c.ingredient} value={`${display(c.enteredQuantity)} ${unitLabel(c.enteredUnit)}`} />
+                <Row key={c.ingredientId} title={c.ingredient} value={display(c.enteredQuantity, c.enteredUnit)} />
               ))}
             </Section>
             {recipe.modifierRules.length > 0 ? (

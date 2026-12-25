@@ -7,12 +7,13 @@ import { DecisionSheet, decisionTitle } from '../../ui/Sheets.tsx';
 import { type Loaded, LoadFailed, memoryOf, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
 import { useOpenedFrom, useQuery } from '../router.tsx';
 import { type Part, Skeleton } from '../skeleton.tsx';
+import { Segments } from '../stock/parts.tsx';
 import { EmptyCard, Fact, KitchenStateBadge, Note, useZone } from './parts.tsx';
 import type { Attempt, OrderDetail, OrderList, OrderRun } from './shapes.ts';
 import { amount, blockedReason, dash, dateTime, dayAwareTime, dispositionName, humanize, join, joinPages, kitchenTime, kitchenWords, placeOf, remakeName, replacementName, serviceDay, signed, time } from './words.ts';
 
 const STATES = [
-  ['', 'All'],
+  ['all', 'All'],
   ['held', 'Held'],
   ['active', 'In the kitchen'],
   ['ready', 'Ready'],
@@ -69,14 +70,7 @@ export function OrdersScreen() {
           <span className="sr-only">Search orders</span>
           <input type="search" placeholder="Ticket, table or item" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} data-testid="orders-search" />
         </label>
-        {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would draw a second frame around the chips */}
-        <div className="chips" role="group" aria-label="Kitchen state" data-testid="orders-filter">
-          {STATES.map(([value, label]) => (
-            <button type="button" key={value} className="chip" aria-pressed={state === value} onClick={() => setQuery({ state: value })} data-testid={`orders-state-${value || 'all'}`}>
-              {label}
-            </button>
-          ))}
-        </div>
+        <Segments label="Kitchen state" value={state || 'all'} onChange={(value) => setQuery({ state: value === 'all' ? '' : value })} options={STATES.map(([value, label]) => ({ value, label }))} testId="orders-state" />
         {day ? (
           <p className="d-day">
             <span>
@@ -129,7 +123,8 @@ function OrderRow({ order }: { order: Rows[number] }) {
       }
       detail={
         <>
-          <span className="d-summary">{order.summary}</span>
+          {/* "2 × Burger" is not taken apart at the end of a line. */}
+          <span className="d-summary">{order.summary.replace(/ × /g, '\u00a0×\u00a0')}</span>
           <span className="badges d-badges">
             <KitchenStateBadge state={order.kitchenState} />
             {order.runs > 1 ? <Badge text={order.runs === 2 ? 'Replacement sent' : `${order.runs - 1} replacements sent`} tone="info" icon="again" /> : null}

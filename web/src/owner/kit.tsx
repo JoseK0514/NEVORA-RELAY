@@ -150,10 +150,12 @@ function useTitle(title: string | null, kind: string | undefined): { name: strin
 }
 
 /** One owner screen: its title, the way back, its actions, and its content once loaded. */
-export function Screen<T>({ title, kind, back, actions, runner, load, also, waiting, children, testId }: {
+export function Screen<T>({ title, kind, called, back, actions, runner, load, also, waiting, children, testId }: {
   /** `null` while the name of what is shown is not known: then `kind` is only read aloud. */
   title: string | null;
   kind?: string;
+  /** What the browser's tab and the way back from the next screen call it, where the title says too little on its own. */
+  called?: string;
   back?: { to: string; label: string };
   actions?: ReactNode;
   runner?: ActionRunner;
@@ -169,8 +171,8 @@ export function Screen<T>({ title, kind, back, actions, runner, load, also, wait
   // A name that never came: say what kind of thing could not be shown.
   const { name, spoken } = useTitle(title ?? (failed && kind ? kind : null), kind);
   useEffect(() => {
-    document.title = `${spoken} · Relay`;
-  }, [spoken]);
+    document.title = `${called ?? spoken} · Relay`;
+  }, [called, spoken]);
   const body = typeof children === 'function' ? (load?.data != null ? children(load.data) : null) : children;
   const content = useRef<HTMLDivElement>(null);
   useGlide(content, load?.data, also);

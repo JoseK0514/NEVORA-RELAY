@@ -20,9 +20,9 @@ struct IntegrationScreen: View {
             List {
                 if let connection = status.connection {
                     Section {
-                        HStack {
+                        NameAndMore {
                             Text(connection.displayName).font(.headline)
-                            Spacer()
+                        } more: {
                             IntegrationBadge(status: connection.status)
                         }
                         Text(statusExplanation(connection.status)).font(.subheadline).foregroundStyle(.secondary)
@@ -972,7 +972,7 @@ struct RecoveryScreen: View {
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(balance.name).font(.headline)
                                 Text("Restored balance: \(Quantity.display(balance.onHand, unit: balance.baseUnit)) on hand").font(.subheadline).monospacedDigit()
-                                HStack {
+                                SideBySide(spacing: 8) {
                                     Button("Accept") { Task { await decide(recovery.id, "stock", balance.ingredientId, "accept_balance", nil) } }
                                     Button("Enter a count") {
                                         counted = ""

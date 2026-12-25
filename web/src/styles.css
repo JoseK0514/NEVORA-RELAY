@@ -26,11 +26,11 @@
   --neutral-fill: #ececf1;
   --tint: rgb(15 93 108 / 10%);
   --tint-strong: rgb(15 93 108 / 16%);
-  --glass: rgb(255 255 255 / 82%);
+  --glass: rgb(255 255 255 / 95%);
   --toast: rgb(24 24 27 / 94%);
   --dim: rgb(10 12 16 / 42%);
 
-  /* A button is 14, and sits 12 in from the edge of a card and 16 in from the edge of a sheet. */
+  /* Everything on a card or a sheet starts and ends on the same two lines, 18 and 20 in. */
   --r-control: 14px;
   --r-card: 26px;
   --r-sheet: 30px;
@@ -43,7 +43,9 @@
   --sheen: linear-gradient(180deg, rgb(255 255 255 / 9%), rgb(255 255 255 / 0%) 62%);
 
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  font-size: 17px;
+  /* 17 px, and larger for someone who has set larger text in their browser. Sizes that depend on
+     text are in rem and breakpoints in em, so the layout changes with it. */
+  font-size: 106.25%;
   line-height: 1.35;
   -webkit-text-size-adjust: 100%;
   -webkit-font-smoothing: antialiased;
@@ -75,7 +77,7 @@
     --neutral-fill: #2c2c30;
     --tint: rgb(127 208 222 / 14%);
     --tint-strong: rgb(127 208 222 / 22%);
-    --glass: rgb(22 22 24 / 80%);
+    --glass: rgb(22 22 24 / 95%);
     --toast: rgb(58 58 62 / 96%);
     --dim: rgb(0 0 0 / 60%);
     --shadow-card: inset 0 1px 0 rgb(255 255 255 / 6%), 0 0 0 1px rgb(255 255 255 / 6%);
@@ -96,6 +98,19 @@ body {
   color: var(--text);
   min-height: 100dvh;
   overscroll-behavior-y: none;
+  /* A name longer than its line continues on the next one; it is never cut off or pushed out. */
+  overflow-wrap: anywhere;
+}
+
+/* Short words of our own are not what gives way when a long name needs the room. */
+dt,
+.key,
+.chip,
+.link,
+.badge,
+.elapsed,
+.environment {
+  overflow-wrap: break-word;
 }
 
 h1,
@@ -194,6 +209,9 @@ button {
   letter-spacing: -0.01em;
   cursor: pointer;
   text-align: center;
+  /* What is beside it gives way first; words longer than the whole line continue on the next. */
+  flex-shrink: 0;
+  max-width: 100%;
 }
 /* An icon is lighter than a word, so its side takes a little less room. */
 .button:has(> .icon:first-child),
@@ -334,12 +352,16 @@ button {
   align-items: center;
   gap: 5px;
   padding: 4px 10px 4px 7px;
-  border-radius: 999px;
+  border-radius: 14px;
   font-size: 0.82rem;
   font-weight: 650;
   letter-spacing: -0.005em;
   background: var(--neutral-fill);
   color: var(--text);
+}
+/* Several of them wrap as pieces first, so one with a long name in it may use the whole line. */
+.badges .badge {
+  overflow-wrap: anywhere;
 }
 .badge.tone-good {
   background: var(--good-fill);
@@ -386,15 +408,13 @@ button {
 .environment {
   justify-self: end;
   padding: 4px 10px;
-  border-radius: 999px;
+  border-radius: 14px;
   background: var(--neutral-fill);
   font-size: 0.72rem;
   font-weight: 600;
   letter-spacing: 0.01em;
   color: var(--quiet);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  text-align: center;
   max-width: 100%;
 }
 
@@ -439,15 +459,10 @@ button {
   border: 1px solid transparent;
   border-radius: var(--r-sheet);
   box-shadow: var(--shadow-sheet);
-  padding: 24px 16px 12px;
+  padding: 24px 20px 14px;
   display: flex;
   flex-direction: column;
   gap: 16px;
-}
-.access-card > h1,
-.access-card > h2,
-.access-card > p {
-  padding-inline: 6px;
 }
 .access-card form {
   display: flex;
@@ -458,7 +473,7 @@ button {
   display: flex;
   align-items: center;
   gap: 12px;
-  font-size: 1.7rem;
+  font-size: min(1.7rem, 9vw);
   font-weight: 750;
   letter-spacing: -0.03em;
 }
@@ -525,7 +540,7 @@ button {
   width: 100%;
   min-height: 64px;
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   padding: 10px 14px 10px 12px;
@@ -540,8 +555,9 @@ button {
   color: var(--faint);
 }
 .avatar {
-  width: 40px;
-  height: 40px;
+  flex: none;
+  width: 2.4rem;
+  height: 2.4rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -558,6 +574,7 @@ button {
   min-width: 0;
 }
 .person-name {
+  overflow-wrap: anywhere;
   font-weight: 650;
   font-size: 1.03rem;
   letter-spacing: -0.01em;
@@ -577,7 +594,6 @@ button {
   gap: 8px;
 }
 .pin-label {
-  padding-inline: 6px;
   font-size: 1.2rem;
   font-weight: 700;
   letter-spacing: -0.015em;
@@ -654,7 +670,13 @@ button {
   display: flex;
   flex-direction: column;
 }
-/* The bars float over the tickets as frosted glass, as the navigation bar does on the iPad. */
+/* The bars stay at the top as one piece, however tall either is. They are frosted, as the
+   navigation bar is on the iPad, but no ticket can be read through them. */
+.board-top {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+}
 .bar,
 .status {
   background: var(--glass);
@@ -663,9 +685,7 @@ button {
   border-bottom: 1px solid var(--line);
 }
 .bar {
-  position: sticky;
-  top: 0;
-  z-index: 3;
+  position: relative;
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
@@ -674,6 +694,7 @@ button {
 }
 .bar > .button {
   justify-self: start;
+  min-width: max-content;
 }
 .bar h1 {
   font-size: 1.03rem;
@@ -682,9 +703,6 @@ button {
   overflow-wrap: anywhere;
 }
 .status {
-  position: sticky;
-  top: 61px;
-  z-index: 2;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -711,6 +729,9 @@ button {
   padding: 4px;
   scrollbar-width: none;
 }
+.totals li {
+  display: flex;
+}
 .total {
   display: inline-flex;
   align-items: center;
@@ -723,7 +744,8 @@ button {
   box-shadow: var(--shadow-control);
   text-align: left;
   cursor: pointer;
-  white-space: nowrap;
+  width: max-content;
+  max-width: min(24rem, 68vw);
 }
 .total[aria-pressed="true"] {
   background-color: var(--info-fill);
@@ -744,8 +766,8 @@ button {
 /* How many: the first thing a cook reads on a row, so it gets its own tile. */
 .count {
   flex: none;
-  min-width: 34px;
-  height: 34px;
+  min-width: 2rem;
+  min-height: 2rem;
   padding-inline: 8px;
   display: inline-flex;
   align-items: center;
@@ -773,7 +795,7 @@ button {
 .grid {
   width: 100%;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
   gap: 16px;
   align-items: start;
 }
@@ -811,7 +833,7 @@ button {
   border: 1px solid transparent;
   border-radius: var(--r-card);
   box-shadow: var(--shadow-card);
-  padding: 12px;
+  padding: 18px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -820,16 +842,11 @@ button {
 .ticket-highlighted {
   box-shadow: 0 0 0 3px var(--accent), var(--shadow-card);
 }
-/* Text sits a little further in than the buttons, which run to the card's 12 px inset. */
-.ticket > :not(.button) {
-  margin-inline: 6px;
-}
 .ticket-header {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
   gap: 12px;
-  padding-top: 6px;
 }
 .ticket-header h3 {
   font-size: 1.6rem;
@@ -858,7 +875,7 @@ button {
 }
 .row-main > .prep,
 .row-main > .disclosure {
-  flex: 1 1 170px;
+  flex: 1 1 10rem;
   min-width: 0;
 }
 .row-end {
@@ -879,11 +896,16 @@ button {
    the row keeps its height when Undo leaves. */
 .row-main:has(.undo) > .prep,
 .row-main:has(.undo) > .disclosure {
-  flex-basis: 110px;
+  flex-basis: 6.5rem;
+}
+/* A long name takes the whole line and its step goes below, where nothing squeezes either. */
+.row-main:has(.prep-long) > .prep,
+.row-main:has(.prep-long) > .disclosure {
+  flex-basis: 100%;
 }
 /* Undo is offered for a short time. On a narrow ticket it is its symbol alone, so it fits beside
    Ready without moving it; its name stays for screen readers and as a tooltip. */
-@container ticket (max-width: 440px) {
+@container ticket (max-width: 25.9rem) {
   .undo {
     width: 44px;
     padding: 0;
@@ -957,7 +979,7 @@ button {
   flex-direction: column;
   align-items: flex-start;
   gap: 8px;
-  padding-left: 46px;
+  padding-left: calc(2rem + 12px);
 }
 .portion {
   width: 100%;
@@ -1044,7 +1066,7 @@ button {
 }
 .bar > .toast-region {
   position: absolute;
-  inset: 6px 180px;
+  inset: 6px 10.6rem;
   display: grid;
   place-items: center;
   pointer-events: none;
@@ -1064,9 +1086,9 @@ button {
 
 /* Sheets */
 .sheet {
-  width: min(100% - 24px, 480px);
+  width: min(100% - 24px, max(480px, 28rem));
   max-height: calc(100dvh - 24px);
-  padding: 22px 16px 16px;
+  padding: 22px 20px 20px;
   border: 1px solid transparent;
   border-radius: var(--r-sheet);
   background: var(--surface);
@@ -1095,11 +1117,6 @@ button {
   flex-direction: column;
   gap: 14px;
   pointer-events: none;
-}
-.sheet > h2,
-.sheet > h3,
-.sheet > p {
-  padding-inline: 6px;
 }
 .sheet h2 {
   font-size: 1.3rem;
@@ -1188,6 +1205,7 @@ button {
   font-weight: 600;
 }
 .stepper {
+  flex: none;
   display: inline-flex;
   gap: 6px;
 }
@@ -1276,7 +1294,7 @@ button {
   }
 }
 
-@media (max-width: 700px) {
+@media (max-width: 43.75em) {
   /* From the column after Lock to the edge, over the title and the label, however wide Lock is. */
   .bar > .toast-region {
     grid-column: 2 / auto;
@@ -1284,13 +1302,20 @@ button {
     justify-items: end;
   }
 }
-@media (min-width: 481px) and (max-width: 700px) {
+@media (min-width: 30.01em) and (max-width: 43.75em) {
   .bar:has(.toast:not(.toast-leaving)) .environment {
     opacity: 0;
   }
 }
-@media (max-width: 480px) {
+@media (max-width: 30em) {
+  /* What is left to make scrolls away on a phone; Lock and who is working stay. */
+  .board-top {
+    display: contents;
+  }
   .bar {
+    position: sticky;
+    top: 0;
+    z-index: 3;
     grid-template-columns: auto 1fr;
   }
   /* Beside Lock only: the line under it keeps saying what it said. */
@@ -1301,12 +1326,12 @@ button {
   .bar h1 {
     text-align: right;
   }
+  .bar-long {
+    position: relative;
+  }
   .bar .environment {
     grid-column: 1 / -1;
     justify-self: center;
-  }
-  .status {
-    position: static;
   }
   .button {
     padding-inline: 16px;
@@ -1317,5 +1342,56 @@ button {
   /* On a phone a sheet rises from the bottom edge, within reach of a thumb. */
   .sheet {
     margin-bottom: max(12px, env(safe-area-inset-bottom));
+  }
+}
+/* The smallest phones: three short lines still fit beside Lock. */
+@media (max-width: 22em) {
+  .bar > .toast-region {
+    inset-block: -6px;
+  }
+  .bar .toast {
+    padding: 3px 10px 3px 8px;
+    font-size: min(0.88rem, 4.2vw);
+  }
+  .bar .toast-words {
+    gap: 6px;
+  }
+}
+/* On a low screen, or with very large text, the tickets need the height more than the bars do. */
+@media (max-height: 32em) {
+  .board-top {
+    position: static;
+  }
+  .bar {
+    position: relative;
+  }
+}
+/* A phone with text about twice as large: what stands side by side goes one under another. */
+@media (max-width: 18em) {
+  .device > div {
+    display: grid;
+    justify-content: start;
+    justify-items: start;
+  }
+  .device dd {
+    text-align: left;
+  }
+  .bar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bar h1 {
+    text-align: left;
+  }
+  .bar .environment {
+    justify-self: start;
+  }
+  /* In the line of the name, which is under Lock here. */
+  .bar > .toast-region {
+    grid-area: 2 / 1 / 3 / -1;
+    inset: -10px 12px -10px 0;
+    justify-items: start;
+  }
+  .bar .toast {
+    font-size: min(0.88rem, 5vw);
   }
 }

@@ -162,6 +162,8 @@ async function theBurgers(browser, page, server) {
   await id(page, 'order-items').waitFor();
   same(await page.locator('h1').innerText(), `#${ticket}`, 'the line opens its order');
   same(await page.locator('[data-testid^="attempt-1-"]').count(), 3, 'portions made for two burgers sold');
+  same(await id(page, 'tab-inventory').getAttribute('aria-current'), 'page', 'opened from stock, the order stays in the Inventory tab');
+  same(await text(page, 'back'), 'Ground beef details', 'the way back says whose details');
   await shot(page, '04-order-from-history');
   await measure(page, 'order from history');
   await back(page, `${ingredient}/details`);

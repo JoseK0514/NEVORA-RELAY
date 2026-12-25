@@ -96,7 +96,7 @@ struct OverviewScreen: View {
                                 if station.queued == 0, station.preparing == 0 {
                                     Text("Nothing waiting").font(.subheadline).foregroundStyle(.secondary)
                                 } else {
-                                    HStack(spacing: 8) {
+                                    SideBySide(spacing: 8) {
                                         if station.queued > 0 {
                                             StatusBadge(text: String(localized: "\(station.queued) to start"), tone: .neutral, symbol: "tray.full")
                                         }
@@ -155,7 +155,7 @@ struct OverviewScreen: View {
                         NavigationLink {
                             IntegrationScreen(workspace: workspace)
                         } label: {
-                            HStack {
+                            NameAndMore {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(integration.displayName)
                                     if let last = integration.lastAppliedAt {
@@ -164,7 +164,7 @@ struct OverviewScreen: View {
                                             .foregroundStyle(.secondary)
                                     }
                                 }
-                                Spacer()
+                            } more: {
                                 IntegrationBadge(status: integration.status)
                             }
                         }
@@ -375,7 +375,7 @@ struct OrderRow: View {
                     Text(time).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.trailing)
                 }
             }
-            Text(order.summary).font(.subheadline).lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
+            Text(order.summary).font(.subheadline)
             badges
         }
         .accessibilityElement(children: .combine)
@@ -450,7 +450,7 @@ struct OrderDetailScreen: View {
         LoadedContent(loader: loader, retry: load) { detail in
             List {
                 Section {
-                    HStack {
+                    SideBySide(spacing: 8) {
                         KitchenStateBadge(state: detail.order.kitchenState)
                         if detail.order.recoveryRequired { StatusBadge(text: String(localized: "Needs recovery review"), tone: .critical) }
                     }
@@ -650,7 +650,7 @@ struct OrderDetailScreen: View {
         VStack(alignment: .leading, spacing: 4) {
             Text("\(attempt.itemName) · portion \(attempt.portionNo)" + (attempt.attemptNumber > 1 ? " · " + Self.remakeName(attempt.attemptNumber) : ""))
                 .font(.headline)
-            HStack(spacing: 6) {
+            SideBySide {
                 StatusBadge(text: Self.kitchenWords(attempt.state),
                             tone: attempt.state == "canceled" ? .critical : attempt.state == "ready" || attempt.state == "handed_off" ? .good : attempt.state == "preparing" ? .warning : .neutral,
                             symbol: attempt.state == "preparing" ? "flame.fill" : attempt.state == "queued" ? "circle.dashed" : nil)

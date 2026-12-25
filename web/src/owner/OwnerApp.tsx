@@ -12,9 +12,8 @@ import { dayRoutes } from './day/routes.tsx';
 import { time } from './day/words.ts';
 import { DemoLabel } from './demo.tsx';
 import { Empty, NoticePlace, OwnerContext, Screen } from './kit.tsx';
-import { tabOf } from './match.ts';
 import { OwnerModel } from './model.ts';
-import { lastStep, Link, match, navigate, usePath } from './router.tsx';
+import { lastStep, Link, match, navigate, usePath, useTab } from './router.tsx';
 import { toSetup } from './setup.ts';
 import { SignedOut } from './SignIn.tsx';
 import { stockRoutes } from './stock/routes.tsx';
@@ -66,6 +65,7 @@ function Rooms({ model }: { model: OwnerModel }) {
   const state = useStore(model, model.getState);
   const [notices, setNotices] = useState<HTMLElement | null>(null);
   const path = usePath();
+  const current = useTab();
   const messages = useMessages();
   const signedOut = state.phase === 'signedOut';
   // What was said to one person is not left on screen for the next.
@@ -105,7 +105,6 @@ function Rooms({ model }: { model: OwnerModel }) {
     screen = route.render(params);
     break;
   }
-  const current = tabOf(path);
   const { demo } = state.place;
   if (demo && NOT_IN_DEMO.has(path)) {
     screen = (

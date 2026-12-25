@@ -38,6 +38,7 @@ export function Select({ id, value, onChange, options, label, describedBy, testI
 }) {
   return (
     <span className="s-select">
+      <span aria-hidden="true">{options.find((o) => o.value === value)?.label}</span>
       <select id={id} value={value} aria-label={label} aria-describedby={describedBy} data-testid={testId} onChange={(event) => onChange(event.target.value)}>
         {options.map((o) => (
           <option key={o.value} value={o.value}>

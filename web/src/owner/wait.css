@@ -61,7 +61,7 @@
 .o-notices .banner > .button {
   flex: 1 1 100%;
 }
-@media (max-width: 760px) {
+@media (max-width: 47.5em) {
   /* Over the end of the page, which has room for it, so neither the tabs nor the page move. */
   .o-notices {
     position: absolute;
@@ -126,13 +126,13 @@
 .sk-actions {
   height: 56px;
 }
-@media (max-width: 640px) {
+@media (max-width: 40em) {
   .sk-actions {
     height: 70px;
   }
 }
 /* A long date takes two lines on a phone, a short one takes one: the days below stay in place. */
-@media (max-width: 480px) {
+@media (max-width: 30em) {
   .d-days p {
     min-height: 65px;
     align-content: center;
