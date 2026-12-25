@@ -6,8 +6,12 @@ import { join } from 'node:path';
 import { ensureCluster, ensureDatabase, findPgBin, isRunning, LOCAL, loadSecrets, PG_PORT, ROOT, stopCluster } from './pg.mjs';
 
 export const BACKEND = join(ROOT, 'backend');
-const RUN = join(LOCAL, 'run');
-const LOGS = join(LOCAL, 'logs');
+// A second stack beside the development one (the web checks run several at once) has a name of its
+// own, so each keeps its own pid files and logs and none stops another's processes.
+const NAME = process.env.RELAY_STACK ?? '';
+if (NAME && !/^[a-z0-9-]{1,24}$/.test(NAME)) throw new Error(`RELAY_STACK is a short name in small letters, not "${NAME}".`);
+const RUN = join(LOCAL, NAME ? `run-${NAME}` : 'run');
+const LOGS = join(LOCAL, NAME ? `logs-${NAME}` : 'logs');
 export const API_PORT = Number(process.env.RELAY_API_PORT ?? 4310);
 export const SIM_PORT = Number(process.env.RELAY_SIM_PORT ?? 4311);
 const SERVICES = [

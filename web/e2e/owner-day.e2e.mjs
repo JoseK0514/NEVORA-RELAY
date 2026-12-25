@@ -102,7 +102,7 @@ async function serverAs(email) {
 }
 
 function startWeb() {
-  return spawn(process.execPath, [join(HERE, '..', 'node_modules', 'vite', 'bin', 'vite.js'), 'preview'], {
+  return spawn(process.execPath, [join(HERE, '..', 'node_modules', 'vite', 'bin', 'vite.js'), 'preview', '--bypass-lock'], {
     cwd: join(HERE, '..'),
     env: { ...process.env, RELAY_API_BASE_URL: `http://127.0.0.1:${API_PORT}`, RELAY_WEB_PORT: String(WEB_PORT) },
     stdio: 'ignore',
