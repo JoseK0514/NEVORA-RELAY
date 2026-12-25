@@ -197,6 +197,7 @@ export async function ordersList(tx: Tx, scope: Scope, f: { q?: string; state?: 
       `SELECT o.id, o.display_reference, o.external_order_id, o.service_type, o.table_ref, o.pickup_ref, o.kitchen_state, o.commercial_state, o.payment_state, o.placed_at, o.service_day,
               o.current_revision_no, ${pageCursor('o.placed_at', 'o.id')} AS cursor,
               (SELECT count(*)::int FROM fulfillment_runs r WHERE r.order_id = o.id) AS runs,
+              (SELECT count(*)::int FROM fulfillment_runs r WHERE r.order_id = o.id AND r.kind = 'replacement') AS replacements,
               (SELECT count(*)::int FROM order_changes c WHERE c.order_id = o.id AND c.status = 'open') AS open_changes,
               (SELECT string_agg(trim(trailing '.' FROM trim(trailing '0' FROM l.ordered_qty::text)) || ' × ' || l.name, ', ' ORDER BY l.external_line_id) FROM order_lines l WHERE l.order_id = o.id AND NOT l.canceled) AS summary
        FROM commercial_orders o
@@ -226,6 +227,7 @@ export async function ordersList(tx: Tx, scope: Scope, f: { q?: string; state?: 
       serviceDay: o.service_day,
       revisionNo: o.current_revision_no,
       runs: o.runs,
+      replacements: o.replacements,
       openChanges: o.open_changes,
       summary: o.summary ?? '',
     })),

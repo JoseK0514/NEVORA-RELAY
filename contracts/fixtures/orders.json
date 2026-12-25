@@ -14,6 +14,7 @@
       "serviceDay": "2026-01-15",
       "revisionNo": 1,
       "runs": 1,
+      "replacements": 0,
       "openChanges": 0,
       "summary": "1 × Burger"
     },
@@ -31,6 +32,7 @@
       "serviceDay": "2026-01-15",
       "revisionNo": 1,
       "runs": 1,
+      "replacements": 0,
       "openChanges": 0,
       "summary": "1 × Chef special, 1 × Burger"
     },
@@ -48,6 +50,7 @@
       "serviceDay": "2026-01-15",
       "revisionNo": 3,
       "runs": 1,
+      "replacements": 0,
       "openChanges": 1,
       "summary": "2 × Burger"
     }

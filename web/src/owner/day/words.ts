@@ -81,10 +81,18 @@ export function completedOrders(tickets: Today['tickets']): Today['tickets'] {
 
 export const lateOrders = (tickets: Today['tickets']): Today['tickets'] => tickets.filter((ticket) => ticket.late).sort((a, b) => b.seconds - a.seconds);
 
-/** The orders already shown, then the older ones that are not among them. */
-export function joinPages<T extends { id: string }>(first: readonly T[], older: readonly T[]): T[] {
-  const shown = new Set(first.map((order) => order.id));
-  return [...first, ...older.filter((order) => !shown.has(order.id) && shown.add(order.id))];
+/**
+ * A list read in pages, newest first, while its first page keeps refreshing: the first page as it is
+ * now, then the rows read before that come after it. A row that new ones pushed off the first page
+ * stays; one that is missing although it would still have its place there has left the list.
+ * `more` says whether anything comes after the first page.
+ */
+export function joinPages<T extends { id: string }>(first: readonly T[], more: boolean, older: readonly T[], at: (row: T) => string): T[] {
+  const last = first.at(-1);
+  if (!more || !last) return [...first];
+  const end = Date.parse(at(last));
+  const shown = new Set(first.map((row) => row.id));
+  return [...first, ...older.filter((row) => Date.parse(at(row)) <= end && !shown.has(row.id) && shown.add(row.id))];
 }
 
 export const coverageText = (coverage: { tracked: number; total: number }): string =>

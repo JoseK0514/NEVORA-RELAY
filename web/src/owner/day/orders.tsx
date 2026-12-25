@@ -33,6 +33,8 @@ interface Older {
   next: string | null;
 }
 
+const placedAt = (order: Rows[number]): string => order.placedAt;
+
 export function OrdersScreen() {
   const owner = useOwner();
   const runner = useActions();
@@ -56,10 +58,22 @@ export function OrdersScreen() {
     runner.run('older', async () => {
       const page = await owner.get<OrderList>('/orders', { ...filter, before });
       // The rows on screen are kept too: as new orders push them off the first page, none goes missing.
-      const next = { rows: joinPages(older?.rows ?? load.data?.orders ?? [], page.orders), next: page.nextBefore };
+      const next = { rows: joinPages(older?.rows ?? load.data?.orders ?? [], true, page.orders, placedAt), next: page.nextBefore };
       memoryOf(owner).set(key, next);
       setPages({ key, older: next });
     });
+  // Each new first page takes its place in what was read, so a rush of new orders leaves no gap.
+  const list = load.data;
+  useEffect(() => {
+    if (!list) return;
+    setPages((now) => {
+      const read = now?.key === key ? now.older : (memoryOf(owner).get(key) as Older | undefined);
+      if (!read) return now;
+      const next = { ...read, rows: joinPages(list.orders, list.nextBefore !== null, read.rows, placedAt) };
+      memoryOf(owner).set(key, next);
+      return { key, older: next };
+    });
+  }, [list, key, owner]);
   const back = day ? { to: '/overview', label: 'Right now' } : { to: '/today', label: 'Today' };
   const from = useOpenedFrom((path) => ['/today', '/overview', '/days'].includes(path), back);
 
@@ -102,7 +116,7 @@ function OrderResults({ load, older, searching, pending, showOlder }: { load: Lo
   return (
     <>
       <Section testId="orders-list">
-        {joinPages(list.orders, older?.rows ?? []).map((order) => (
+        {joinPages(list.orders, list.nextBefore !== null, older?.rows ?? [], placedAt).map((order) => (
           <OrderRow key={order.id} order={order} />
         ))}
       </Section>

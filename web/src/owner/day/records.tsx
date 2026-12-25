@@ -1,5 +1,5 @@
 // The records kept of everything: problems, the audit log, exports, and recovery after a restore.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActionButton, Icon, type IconName } from '../../ui/parts.tsx';
 import { Field, FormSheet, LinkButton, LoadGate, ReasonField, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
 import { useOpenedFrom, useQuery } from '../router.tsx';
@@ -100,6 +100,8 @@ interface OlderEvents {
   next: string | null;
 }
 
+const happenedAt = (event: AuditLog['events'][number]): string => event.at;
+
 export function AuditScreen() {
   const owner = useOwner();
   const zone = useZone();
@@ -110,8 +112,13 @@ export function AuditScreen() {
     runner.run('older', async () => {
       const page = await owner.get<AuditLog>('/audit', { limit: '100', before });
       // The rows on screen are kept too: as new events push them off the first page, none goes missing.
-      setOlder({ events: joinPages(older?.events ?? load.data?.events ?? [], page.events), next: page.nextBefore });
+      setOlder({ events: joinPages(older?.events ?? load.data?.events ?? [], true, page.events, happenedAt), next: page.nextBefore });
     });
+  // Each new first page takes its place in what was read, so a burst of events leaves no gap.
+  const log = load.data;
+  useEffect(() => {
+    if (log) setOlder((now) => now && { ...now, events: joinPages(log.events, log.nextBefore !== null, now.events, happenedAt) });
+  }, [log]);
   return (
     <Screen title="Audit log" back={toSetup} runner={runner} load={load} waiting={AUDIT_SHAPE} testId="audit">
       {(log) => {
@@ -120,7 +127,7 @@ export function AuditScreen() {
         return (
           <>
             <Section testId="audit-list">
-              {joinPages(log.events, older?.events ?? []).map((event) => (
+              {joinPages(log.events, log.nextBefore !== null, older?.events ?? [], happenedAt).map((event) => (
                 <Row
                   key={event.id}
                   title={auditAction(event.action)}

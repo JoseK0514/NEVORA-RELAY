@@ -128,7 +128,12 @@ test('completed orders count each order once, most recent first', () => {
 
 test('late orders come longest first, and older pages never repeat a row', () => {
   assert.deepEqual(words.lateOrders([ticket('a', null, 700, true), ticket('b', null, 90), ticket('c', null, 900, true)]).map((r) => r.orderId), ['c', 'a']);
-  assert.deepEqual(words.joinPages([{ id: '1' }, { id: '2' }], [{ id: '2' }, { id: '3' }]).map((r) => r.id), ['1', '2', '3']);
+  const row = (id: string, minute: number) => ({ id, at: `2026-12-24T10:${minute}:00.000Z` });
+  const ids = (first: string[], more: boolean, older: string[]) =>
+    words.joinPages(first.map((id) => row(id, 60 - Number(id))), more, older.map((id) => row(id, 60 - Number(id))), (r) => r.at).map((r) => r.id);
+  assert.deepEqual(ids(['10', '12'], true, ['12', '13']), ['10', '12', '13'], 'nothing twice');
+  assert.deepEqual(ids(['10', '12'], true, ['11', '12', '13']), ['10', '12', '13'], 'a row that left the first page left the list');
+  assert.deepEqual(ids(['10', '12'], false, ['13']), ['10', '12'], 'nothing comes after the only page');
 });
 
 test('small wording', () => {

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { board } from '../../src/app/queries/board.ts';
+import { ordersList } from '../../src/app/queries/management.ts';
 import { withTx } from '../../src/db/pool.ts';
 import type { Scope } from '../../src/domain/permissions.ts';
 import { type Biz, burgerKitchen, createWorld, type OrderDraft, type World } from '../helpers/world.ts';
@@ -295,6 +296,24 @@ test('later items cooked after the first handoff take additions, and the food al
   await finishAll(s);
   await handoff(s);
   assert.deepEqual(await s.biz.stock(s.k.buns), ['8.000', '0.000', '8.000']);
+});
+
+test('the order list counts replacements apart from items that came later', async () => {
+  const s = await burgers('L6', '2', '1');
+  await finishAll(s);
+  await handoff(s);
+  s.order.lines[0]!.releasedQuantity = '2';
+  await s.biz.deliver(s.order);
+  const counts = async () => {
+    const list: any = await read(s.biz, (tx) => ordersList(tx, s.biz.ownerScope, {}));
+    const row = list.orders.find((o: any) => o.id === s.orderId);
+    return [row.runs, row.replacements];
+  };
+  assert.deepEqual(await counts(), [2, 0]);
+  await finishAll(s);
+  await handoff(s);
+  await openReplacement(s, '1');
+  assert.deepEqual(await counts(), [3, 1]);
 });
 
 test('a course released while a replacement is being cooked joins it, and both are used once', async () => {
