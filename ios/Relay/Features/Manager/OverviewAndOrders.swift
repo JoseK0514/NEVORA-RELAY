@@ -737,7 +737,7 @@ struct CloseTicketSheet: View {
     private var effect: TicketClosing { TicketClosing(run) }
 
     var body: some View {
-        FormSheet(title: String(localized: "Close ticket #\(detail.order.displayReference)"), confirmTitle: String(localized: "Close ticket"),
+        FormSheet(title: "#\(detail.order.displayReference)", confirmTitle: String(localized: "Close ticket"),
                   confirmDisabled: cooked == nil, runner: runner, confirm: submit) {
             Section {
                 choice(true, title: String(localized: "It was cooked"), text: effect.effect(cooked: true))

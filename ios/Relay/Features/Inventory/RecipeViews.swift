@@ -864,7 +864,7 @@ private struct MoveStationSheet: View {
     private var removes: Bool { refusal != nil && newOrders }
 
     var body: some View {
-        FormSheet(title: String(localized: "Move \(from.label)’s work"), confirmTitle: removes ? String(localized: "Move and remove") : String(localized: "Move"),
+        FormSheet(title: String(localized: "Move work"), confirmTitle: removes ? String(localized: "Move and remove") : String(localized: "Move"),
                   confirmDisabled: target == nil, runner: runner, confirm: submit) {
             if let refusal {
                 Section { Label(refusal, systemImage: "info.circle").foregroundStyle(.secondary) }
@@ -887,7 +887,7 @@ private struct MoveStationSheet: View {
                     .accessibilityIdentifier("move-to-\(station.label)")
                 }
             } header: {
-                Text("Move to")
+                Text("Move \(from.label)’s work to")
             } footer: {
                 Text("Open portions move as they are: what was started stays started, and stock doesn’t change.")
             }
