@@ -46,8 +46,13 @@ final class AcceptanceLineDeviceTests: RelayUITestCase {
         capture("03-station-held")
 
         // 2. Both released by the POS. The station updates on its own.
+        // Two identical burgers are one row with one Start. Opening the row shows each burger.
         try api.posAction(orderId, ["action": "fire_all"])
-        waitFor(element("start-\(ticket)-1"), "Start for the first burger, without refreshing", timeout: 60)
+        waitFor(element("start-group-\(ticket)-1"), "one Start for both burgers, without refreshing", timeout: 60)
+        XCTAssertTrue(element("totals-strip").exists, "The station shows what is still to make across its tickets")
+        capture("04a-station-released-grouped")
+        showEachPortion(ticket)
+        waitFor(element("start-\(ticket)-1"), "Start for the first burger", timeout: 20)
         waitFor(element("start-\(ticket)-2"), "Start for the second burger", timeout: 20)
         checkpoint("Both released", api: api, beef: Stock("5.000", "0.300", "4.700"), buns: Stock("10", "2", "8"))
         capture("04-station-released")
@@ -68,20 +73,22 @@ final class AcceptanceLineDeviceTests: RelayUITestCase {
         // 4. Assembly starts the same burger: no second deduction.
         lockDevice()
         unlock(Fixtures.assembly)
-        waitFor(element("start-\(ticket)-1"), "Assembly’s own task for the first burger", timeout: 40)
+        waitFor(element("start-group-\(ticket)-1"), "Assembly’s own work for both burgers", timeout: 40)
+        showEachPortion(ticket)
         tap("start-\(ticket)-1")
         waitFor(element("ready-\(ticket)-1"), "the first burger in progress at Assembly", timeout: 30)
         checkpoint("Assembly starts the same burger", api: api, beef: Stock("4.850", "0.150", "4.700"), buns: Stock("9", "1", "8"))
 
         // 5. Second burger started (by Assembly first): reservation becomes use.
+        // With both in progress they are one row again, with one Ready for both.
         tap("start-\(ticket)-2")
-        waitFor(element("ready-\(ticket)-2"), "the second burger in progress", timeout: 30)
+        waitFor(element("ready-group-\(ticket)-1"), "both burgers in progress at Assembly", timeout: 30)
         checkpoint("Second started", api: api, beef: Stock("4.700", "0", "4.700"), buns: Stock("8", "0", "8"))
 
         // The app can be closed and reopened mid-service without losing its place.
         app.terminate()
         launch(reset: false)
-        waitFor(element("ready-\(ticket)-1"), "the same work after reopening the app", timeout: 150)
+        waitFor(element("ready-group-\(ticket)-1"), "the same work after reopening the app", timeout: 150)
         capture("06-station-after-relaunch")
 
         // 6. Grill finishes both. Assembly is still working, so the order cannot be handed off.
@@ -89,11 +96,9 @@ final class AcceptanceLineDeviceTests: RelayUITestCase {
         unlock(Fixtures.grill)
         waitFor(element("ready-\(ticket)-1"), "Grill’s first burger", timeout: 40)
         tap("start-\(ticket)-2")
-        waitFor(element("ready-\(ticket)-2"), "Grill’s second burger cooking", timeout: 30)
-        tap("ready-\(ticket)-1")
-        waitFor(element("done-\(ticket)-1"), "the first burger ready at Grill", timeout: 30)
-        tap("ready-\(ticket)-2")
-        waitFor(element("done-\(ticket)-2"), "the second burger ready at Grill", timeout: 30)
+        // One Ready for the row marks both burgers, each as its own action.
+        tap("ready-group-\(ticket)-1", timeout: 30)
+        waitFor(element("done-group-\(ticket)-1"), "both burgers ready at Grill", timeout: 40)
         checkpoint("Grill ready, Assembly not", api: api, beef: Stock("4.700", "0", "4.700"), buns: Stock("8", "0", "8"))
         Conductor.signal("grill-ready")
         Conductor.wait(for: "pass-saw-blocked")
@@ -101,11 +106,13 @@ final class AcceptanceLineDeviceTests: RelayUITestCase {
         // 7. Assembly finishes. Now the pass can hand off, once.
         lockDevice()
         unlock(Fixtures.assembly)
-        waitFor(element("ready-\(ticket)-1"), "Assembly’s first burger", timeout: 40)
+        // Assembly finishes them one at a time, from the opened row.
+        waitFor(element("ready-group-\(ticket)-1"), "Assembly’s two burgers", timeout: 40)
+        showEachPortion(ticket)
         tap("ready-\(ticket)-1")
         waitFor(element("done-\(ticket)-1"), "the first burger ready at Assembly", timeout: 30)
         tap("ready-\(ticket)-2")
-        waitFor(element("done-\(ticket)-2"), "the second burger ready at Assembly", timeout: 30)
+        waitFor(element("done-group-\(ticket)-1"), "both burgers ready at Assembly", timeout: 30)
         Conductor.signal("all-ready")
         Conductor.wait(for: "first-handoff")
         checkpoint("Both ready and handed off once", api: api, beef: Stock("4.700", "0", "4.700"), buns: Stock("8", "0", "8"))
@@ -214,7 +221,7 @@ final class AcceptancePassDeviceTests: RelayUITestCase {
         Conductor.wait(for: "grill-ready")
         let reasons = element("reasons-\(ticket)")
         waitUntil("the pass names Assembly as the only thing it is waiting for", timeout: 60) {
-            reasons.exists && reasons.label.contains("Waiting for Assembly") && !reasons.label.contains("Waiting for Grill")
+            reasons.exists && reasons.label.contains("2 Burger at Assembly") && !reasons.label.contains("Grill")
         }
         let handoff = element("handoff-\(ticket)")
         waitFor(handoff, "the Hand off button", timeout: 20)
@@ -246,7 +253,7 @@ final class AcceptancePassDeviceTests: RelayUITestCase {
         if !confirm.isEnabled { stepper.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap() }
         waitUntil("one replacement burger is selected", timeout: 10) { confirm.isEnabled }
         tap("sheet-confirm")
-        waitUntil("the replacement is waiting on the stations", timeout: 60) { readiness.exists && readiness.label.contains("Waiting") }
+        waitUntil("the replacement is waiting on the stations", timeout: 60) { readiness.exists && readiness.label.contains("Missing") }
         capture("06-pass-replacement-open")
         Conductor.signal("replacement-open")
 

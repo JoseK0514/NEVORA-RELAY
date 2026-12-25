@@ -1,0 +1,182 @@
+import Foundation
+
+// How the kitchen screens put a ticket's portions together. Nothing here changes what the server
+// holds or what is sent to it: every portion is still its own action. This only decides which
+// portions are read as one row, and what the totals across open tickets are.
+
+extension Portion {
+    /// Two portions with the same key are the same food, made the same way: same item, size,
+    /// quantity, modifiers and note. Anything that differs keeps them apart, so "Burger" and
+    /// "Burger, no onion" are never added together.
+    var preparationKey: String {
+        var parts = [itemName, variationName ?? "", quantity]
+        parts += modifiers.map { "\($0.name)\u{1E}\($0.quantity)" }
+        parts.append("\u{1D}" + (note?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""))
+        return parts.joined(separator: "\u{1F}")
+    }
+
+    /// The item as the kitchen names it: "Burger", "Burger (Large)", "Brisket · 0.25".
+    var displayName: String {
+        var text = itemName
+        if let variation = variationName, !variation.isEmpty { text += " (\(variation))" }
+        if quantity != "1" { text += " · \(Quantity.display(quantity))" }
+        return text
+    }
+
+    /// The note, when there is one worth showing.
+    var shownNote: String? {
+        guard let text = note?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        return text
+    }
+}
+
+enum KitchenWork {
+    static let pendingStates: Set<String> = ["queued", "preparing"]
+
+    /// One portion's work at one of the reader's stations.
+    struct Entry: Equatable, Identifiable {
+        let portion: Portion
+        let task: Portion.Task
+        var id: String { task.id }
+    }
+
+    /// One row on a station ticket: identical portions whose work at this station is at the same
+    /// step. Starting one of two splits the row in two; finishing both joins them again.
+    struct StationGroup: Equatable, Identifiable {
+        let id: String
+        let state: String
+        let stationId: String
+        let stationLabel: String
+        let entries: [Entry]
+
+        var portion: Portion { entries[0].portion }
+        var count: Int { entries.count }
+    }
+
+    /// The reader's rows for a ticket, in ticket order.
+    static func stationGroups(_ order: BoardOrder) -> [StationGroup] {
+        var keys: [String] = []
+        var byKey: [String: [Entry]] = [:]
+        for portion in order.portions {
+            for task in portion.tasks where task.mine {
+                let key = [
+                    portion.preparationKey, task.stationId, task.state,
+                    portion.isRemake ? "remake:\(portion.remakeReason ?? "")" : "", portion.hasOpenChange ? "changed" : "",
+                ].joined(separator: "\u{1C}")
+                if byKey[key] == nil { keys.append(key) }
+                byKey[key, default: []].append(Entry(portion: portion, task: task))
+            }
+        }
+        return keys.compactMap { key in
+            guard let entries = byKey[key], let first = entries.first else { return nil }
+            return StationGroup(id: key, state: first.task.state, stationId: first.task.stationId, stationLabel: first.task.stationLabel, entries: entries)
+        }
+    }
+
+    /// True when the reader works more than one station on this ticket, so rows name their station.
+    static func spansStations(_ groups: [StationGroup]) -> Bool {
+        Set(groups.map(\.stationId)).count > 1
+    }
+
+    /// How many of one preparation the reader's stations still have to finish, over every open ticket.
+    struct Total: Equatable, Identifiable {
+        let key: String
+        let portion: Portion
+        let count: Int
+        var id: String { key }
+    }
+
+    /// Totals of what is not finished yet at the reader's stations. A portion counts once, however
+    /// many of the reader's stations it passes through. Different modifiers or notes are different
+    /// rows. Oldest ticket's items come first, so the strip does not reshuffle as tickets arrive.
+    static func totals(_ orders: [BoardOrder]) -> [Total] {
+        var keys: [String] = []
+        var counts: [String: Int] = [:]
+        var sample: [String: Portion] = [:]
+        for order in orders where order.readiness != "handed_off" {
+            for portion in order.portions where isPendingForReader(portion) {
+                let key = portion.preparationKey
+                if counts[key] == nil {
+                    keys.append(key)
+                    sample[key] = portion
+                }
+                counts[key, default: 0] += 1
+            }
+        }
+        return keys.compactMap { key in
+            guard let portion = sample[key], let count = counts[key] else { return nil }
+            return Total(key: key, portion: portion, count: count)
+        }
+    }
+
+    /// Whether a ticket holds any of the unfinished work a total counts.
+    static func contributes(_ order: BoardOrder, to key: String) -> Bool {
+        order.readiness != "handed_off" && order.portions.contains { $0.preparationKey == key && isPendingForReader($0) }
+    }
+
+    private static func isPendingForReader(_ portion: Portion) -> Bool {
+        portion.tasks.contains { $0.mine && pendingStates.contains($0.state) }
+    }
+
+    /// What a station still owes an order, for the pass: "2 Burger at Assembly".
+    struct Missing: Equatable, Identifiable {
+        struct Item: Equatable {
+            let name: String
+            let count: Int
+        }
+
+        let stationId: String
+        let stationLabel: String
+        let items: [Item]
+        var id: String { stationId }
+    }
+
+    /// Every station that has not finished its part of the order, and what it still has to finish.
+    static func missing(_ order: BoardOrder) -> [Missing] {
+        var stations: [String] = []
+        var labels: [String: String] = [:]
+        var names: [String: [String]] = [:]
+        var counts: [String: [String: Int]] = [:]
+        for portion in order.portions {
+            for task in portion.tasks where pendingStates.contains(task.state) {
+                if labels[task.stationId] == nil {
+                    stations.append(task.stationId)
+                    labels[task.stationId] = task.stationLabel
+                }
+                let name = portion.displayName
+                if counts[task.stationId]?[name] == nil { names[task.stationId, default: []].append(name) }
+                counts[task.stationId, default: [:]][name, default: 0] += 1
+            }
+        }
+        return stations
+            .map { id in
+                Missing(stationId: id, stationLabel: labels[id] ?? "",
+                        items: (names[id] ?? []).map { Missing.Item(name: $0, count: counts[id]?[$0] ?? 0) })
+            }
+            .sorted { $0.stationLabel.localizedStandardCompare($1.stationLabel) == .orderedAscending }
+    }
+
+    /// One row on a pass ticket: every portion of the same preparation, whatever step each is at.
+    struct PassGroup: Equatable, Identifiable {
+        let id: String
+        let portions: [Portion]
+
+        var portion: Portion { portions[0] }
+        var count: Int { portions.count }
+        /// Portions that are cooking or cooked, which is what a remake can be ordered for.
+        var remakeable: [Portion] { portions.filter { $0.state == "preparing" || $0.state == "ready" } }
+    }
+
+    static func passGroups(_ order: BoardOrder) -> [PassGroup] {
+        var keys: [String] = []
+        var byKey: [String: [Portion]] = [:]
+        for portion in order.portions {
+            let key = [
+                portion.preparationKey, portion.isRemake ? "remake:\(portion.remakeReason ?? "")" : "", portion.hasOpenChange ? "changed" : "",
+            ].joined(separator: "\u{1C}")
+            if byKey[key] == nil { keys.append(key) }
+            byKey[key, default: []].append(portion)
+        }
+        return keys.compactMap { key in byKey[key].map { PassGroup(id: key, portions: $0) } }
+    }
+}

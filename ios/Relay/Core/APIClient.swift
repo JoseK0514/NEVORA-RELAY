@@ -85,10 +85,30 @@ enum APIError: Error, Equatable {
     var isWrongSecret: Bool { code == "INVALID_PIN" || code == "INVALID_CREDENTIALS" }
     var isLocked: Bool { status == 423 }
 
+    /// Refusals a cook or the pass meets while working a ticket, worded here so they read in the
+    /// device's language. Every other refusal is shown in the server's own words.
+    private var kitchenWording: String? {
+        guard let code else { return nil }
+        switch code {
+        case "ORDER_VERSION_CONFLICT", "RUN_VERSION_CONFLICT", "ATTEMPT_VERSION_CONFLICT", "ATTEMPT_NOT_CURRENT", "ATTEMPT_NOT_QUEUED", "ATTEMPT_CLOSED",
+             "TASK_ALREADY_STARTED", "TASK_ALREADY_READY", "TASK_NOT_READY":
+            return String(localized: "Someone changed this on another device first. Check the ticket and try again.")
+        case "TASK_NOT_STARTED": return String(localized: "Start it before marking it ready.")
+        case "ALREADY_HANDED_OFF": return String(localized: "This order was already handed off.")
+        case "RUN_CLOSED": return String(localized: "This order was already handed off or canceled.")
+        case "HANDOFF_BLOCKED": return String(localized: "This order is not ready to hand off yet.")
+        case "NOTHING_TO_REMAKE": return String(localized: "This one has not been started, so there is nothing to remake.")
+        case "STATION_NOT_ASSIGNED": return String(localized: "This belongs to a station you are not assigned to.")
+        case "ORDER_IN_RECOVERY": return String(localized: "This order is on hold until a manager checks it.")
+        case "INVALID_PIN" where status == 401: return String(localized: "That PIN didn’t match. Try again.")
+        default: return nil
+        }
+    }
+
     var message: String {
         switch self {
         case let .server(_, _, message, _, _):
-            return message
+            return kitchenWording ?? message
         case .unreachable:
             return String(localized: "Can’t reach the server. Check the connection and try again.")
         case .unreadable:

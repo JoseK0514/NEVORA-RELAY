@@ -1,7 +1,2376 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-
+    "%@ %@ is not sent to any station. A manager needs to give it one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@ no va a ninguna estación. Un gerente tiene que asignarle una."
+          }
+        }
+      }
+    },
+    "%@ at %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ en %2$@"
+          }
+        }
+      }
+    },
+    "%@ changed after cooking started. It now has no modifiers." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ cambió después de empezar a cocinar. Ahora va sin cambios."
+          }
+        }
+      }
+    },
+    "%@ changed after cooking started. Now: %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ cambió después de empezar a cocinar. Ahora: %2$@."
+          }
+        }
+      }
+    },
+    "%@ handed off at %@ by %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ entregada a las %2$@ por %3$@"
+          }
+        }
+      }
+    },
+    "%@ not started" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ sin empezar"
+          }
+        }
+      }
+    },
+    "%@ ready" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ listo"
+          }
+        }
+      }
+    },
+    "%@ ready: %lld of %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ listo: %2$lld de %3$lld"
+          }
+        }
+      }
+    },
+    "%@ started" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ empezó"
+          }
+        }
+      }
+    },
+    "%@ to make" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ por hacer"
+          }
+        }
+      }
+    },
+    "%@ was canceled in the POS after cooking started." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ se canceló en la caja después de empezar a cocinar."
+          }
+        }
+      }
+    },
+    "%@, you’re set up as %@. Your work happens on a kitchen device: open Relay there, choose your name and enter your PIN." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, ya estás dado de alta como %2$@. Tu trabajo se hace en un dispositivo de la cocina: abre Relay ahí, elige tu nombre y escribe tu PIN."
+          }
+        }
+      }
+    },
+    "%lld hr %lld min" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld h %2$lld min"
+          }
+        }
+      }
+    },
+    "%lld min" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld min"
+          }
+        }
+      }
+    },
+    "%lld new tickets" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld órdenes nuevas"
+          }
+        }
+      }
+    },
+    "%lld sec" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld s"
+          }
+        }
+      }
+    },
+    "%lld × %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld × %2$@"
+          }
+        }
+      }
+    },
+    "A manager creates a pairing code under Devices. It works once and expires after a few minutes." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un gerente crea el código de vinculación en Dispositivos. Sirve una sola vez y caduca a los pocos minutos."
+          }
+        }
+      }
+    },
+    "A manager needs to decide what happens to this item." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un gerente tiene que decidir qué pasa con este plato."
+          }
+        }
+      }
+    },
+    "A new portion is queued and uses stock again when it is started." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una porción nueva entra en cola y descuenta inventario otra vez cuando se empieza."
+          }
+        }
+      }
+    },
+    "Accept invitation" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aceptar invitación"
+          }
+        }
+      }
+    },
+    "Acknowledge" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enterado"
+          }
+        }
+      }
+    },
+    "Allergy" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alergia"
+          }
+        }
+      }
+    },
+    "Already plated" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya está servido"
+          }
+        }
+      }
+    },
+    "Ask the person who invited you for the code. It works once and expires." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pide el código a quien te invitó. Sirve una sola vez y caduca."
+          }
+        }
+      }
+    },
+    "At least %lld characters for the password. The PIN unlocks shared kitchen devices as you: kitchen and pass staff must choose one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al menos %lld caracteres para la contraseña. El PIN desbloquea a tu nombre los dispositivos compartidos de la cocina: el personal de cocina y de pase debe elegir uno."
+          }
+        }
+      }
+    },
+    "At least three characters. The reason is kept in the history." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al menos tres letras. El motivo queda en el historial."
+          }
+        }
+      }
+    },
+    "Available" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disponible"
+          }
+        }
+      }
+    },
+    "Being made: %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En preparación: %lld"
+          }
+        }
+      }
+    },
+    "Blocked" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloqueada"
+          }
+        }
+      }
+    },
+    "Cancel" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar"
+          }
+        }
+      }
+    },
+    "Can’t hand off yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía no se puede entregar"
+          }
+        }
+      }
+    },
+    "Can’t reach the server" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay conexión con el servidor"
+          }
+        }
+      }
+    },
+    "Can’t reach the server. Check the connection and try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay conexión con el servidor. Revisa la conexión e intenta de nuevo."
+          }
+        }
+      }
+    },
+    "Change on ticket %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambio en la orden %@"
+          }
+        }
+      }
+    },
+    "Changed · needs a decision" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambió · hay que decidir"
+          }
+        }
+      }
+    },
+    "Changed · waiting for the pass" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambió · esperando al pase"
+          }
+        }
+      }
+    },
+    "Check that this device is connected. Relay keeps trying on its own." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisa que este dispositivo tenga conexión. Relay sigue intentando solo."
+          }
+        }
+      }
+    },
+    "Choose a PIN (4 to 8 digits)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige un PIN (de 4 a 8 dígitos)"
+          }
+        }
+      }
+    },
+    "Choose a password" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige una contraseña"
+          }
+        }
+      }
+    },
+    "Choose someone else" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir a otra persona"
+          }
+        }
+      }
+    },
+    "Code %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Código %@"
+          }
+        }
+      }
+    },
+    "Collapsed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrado"
+          }
+        }
+      }
+    },
+    "Comped to guest" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cortesía para el cliente"
+          }
+        }
+      }
+    },
+    "Confirm" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirmar"
+          }
+        }
+      }
+    },
+    "Connecting to the kitchen…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectando con la cocina…"
+          }
+        }
+      }
+    },
+    "Connecting…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conectando…"
+          }
+        }
+      }
+    },
+    "Couldn’t do that" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo hacer"
+          }
+        }
+      }
+    },
+    "Couldn’t load" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo cargar"
+          }
+        }
+      }
+    },
+    "Create account" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear cuenta"
+          }
+        }
+      }
+    },
+    "Delivery" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A domicilio"
+          }
+        }
+      }
+    },
+    "Development server: %@. Start it with ./scripts/dev-up." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Servidor de desarrollo: %@. Inícialo con ./scripts/dev-up."
+          }
+        }
+      }
+    },
+    "Dine in" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para comer aquí"
+          }
+        }
+      }
+    },
+    "Done" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listo"
+          }
+        }
+      }
+    },
+    "Dropped" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se cayó"
+          }
+        }
+      }
+    },
+    "Dropped by guest" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se le cayó al cliente"
+          }
+        }
+      }
+    },
+    "Email" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correo"
+          }
+        }
+      }
+    },
+    "Enter PIN for %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe el PIN de %@"
+          }
+        }
+      }
+    },
+    "Entered by mistake" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se marcó por error"
+          }
+        }
+      }
+    },
+    "Environment: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entorno: %@"
+          }
+        }
+      }
+    },
+    "Expanded" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abierto"
+          }
+        }
+      }
+    },
+    "Expediter" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pase"
+          }
+        }
+      }
+    },
+    "Fewer %@ are wanted, and this one is already cooking." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se pidieron menos %@ y este ya se está cocinando."
+          }
+        }
+      }
+    },
+    "For owners and managers. Kitchen staff unlock a paired device with a PIN." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para dueños y gerentes. El personal de cocina desbloquea un dispositivo vinculado con su PIN."
+          }
+        }
+      }
+    },
+    "Guest cancelled it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El cliente lo canceló"
+          }
+        }
+      }
+    },
+    "Guest change" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambio del cliente"
+          }
+        }
+      }
+    },
+    "Guest changed the order" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El cliente cambió la orden"
+          }
+        }
+      }
+    },
+    "Guest is happy to keep it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El cliente lo acepta así"
+          }
+        }
+      }
+    },
+    "Hand off" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entregar"
+          }
+        }
+      }
+    },
+    "Handed off" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entregada"
+          }
+        }
+      }
+    },
+    "Handed off at %@ by %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entregada a las %1$@ por %2$@"
+          }
+        }
+      }
+    },
+    "Handed-off tickets stay here for replacements" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las órdenes entregadas quedan aquí por si hay que reponer algo"
+          }
+        }
+      }
+    },
+    "Hands the whole order to the guest or server" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrega la orden completa al cliente o al mesero"
+          }
+        }
+      }
+    },
+    "Held" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En espera"
+          }
+        }
+      }
+    },
+    "Held · %@ %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En espera · %1$@ %2$@"
+          }
+        }
+      }
+    },
+    "Held: %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En espera: %lld"
+          }
+        }
+      }
+    },
+    "Hide handed off (%lld)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultar entregadas (%lld)"
+          }
+        }
+      }
+    },
+    "I have an invitation code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tengo un código de invitación"
+          }
+        }
+      }
+    },
+    "Invitation" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invitación"
+          }
+        }
+      }
+    },
+    "Invitation accepted" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invitación aceptada"
+          }
+        }
+      }
+    },
+    "Invitation code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Código de invitación"
+          }
+        }
+      }
+    },
+    "Keep as made" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dejar como está"
+          }
+        }
+      }
+    },
+    "Kitchen" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cocina"
+          }
+        }
+      }
+    },
+    "Loading tickets…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cargando órdenes…"
+          }
+        }
+      }
+    },
+    "Loading…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cargando…"
+          }
+        }
+      }
+    },
+    "Location" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Local"
+          }
+        }
+      }
+    },
+    "Lock" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloquear"
+          }
+        }
+      }
+    },
+    "Locked" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloqueado"
+          }
+        }
+      }
+    },
+    "Made wrong" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mal hecho"
+          }
+        }
+      }
+    },
+    "Manager" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerente"
+          }
+        }
+      }
+    },
+    "Mark %@ ready" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcar %@ como listo"
+          }
+        }
+      }
+    },
+    "Mark %@, portion %lld not ready" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcar %1$@, porción %2$lld, como no listo"
+          }
+        }
+      }
+    },
+    "Mark %@, portion %lld ready" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcar %1$@, porción %2$lld, como listo"
+          }
+        }
+      }
+    },
+    "Missing" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falta"
+          }
+        }
+      }
+    },
+    "Missing from the order" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faltó en la orden"
+          }
+        }
+      }
+    },
+    "Missing: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falta: %@"
+          }
+        }
+      }
+    },
+    "Needs a decision" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hay que decidir"
+          }
+        }
+      }
+    },
+    "Needs a decision: %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hay que decidir: %lld"
+          }
+        }
+      }
+    },
+    "Needs the PIN of an owner or manager. Removing the pairing signs this device out of the restaurant until it is paired again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hace falta el PIN del dueño o de un gerente. Al quitar la vinculación, este dispositivo sale del restaurante hasta que se vincule de nuevo."
+          }
+        }
+      }
+    },
+    "New here?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Primera vez aquí?"
+          }
+        }
+      }
+    },
+    "New ticket %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orden nueva %@"
+          }
+        }
+      }
+    },
+    "New tickets appear here on their own when the POS releases them." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las órdenes nuevas aparecen aquí solas cuando la caja las envía."
+          }
+        }
+      }
+    },
+    "No access" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin acceso"
+          }
+        }
+      }
+    },
+    "No kitchen access" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin acceso a la cocina"
+          }
+        }
+      }
+    },
+    "No one can unlock this device yet. A manager needs to invite staff and give them access to this station." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nadie puede desbloquear este dispositivo todavía. Un gerente tiene que invitar al personal y darle acceso a esta estación."
+          }
+        }
+      }
+    },
+    "No owner or manager has a PIN yet, so the pairing can’t be removed here. An owner or manager can remove this device from their own phone, under More, then Devices." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ningún dueño o gerente tiene PIN todavía, así que la vinculación no se puede quitar aquí. Un dueño o gerente puede quitar este dispositivo desde su propio teléfono, en Más y luego Dispositivos."
+          }
+        }
+      }
+    },
+    "No tickets for this station" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay órdenes para esta estación"
+          }
+        }
+      }
+    },
+    "Not allowed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No permitido"
+          }
+        }
+      }
+    },
+    "Not connected to a server" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin conexión a un servidor"
+          }
+        }
+      }
+    },
+    "Not ready" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No está listo"
+          }
+        }
+      }
+    },
+    "Not ready yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía no está lista"
+          }
+        }
+      }
+    },
+    "Not sent" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se envió"
+          }
+        }
+      }
+    },
+    "Nothing at the pass" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada en el pase"
+          }
+        }
+      }
+    },
+    "Nothing to prepare" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada que preparar"
+          }
+        }
+      }
+    },
+    "Nothing waiting at the pass" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada esperando en el pase"
+          }
+        }
+      }
+    },
+    "OK" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        }
+      }
+    },
+    "Oldest ticket · %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orden más antigua · %@"
+          }
+        }
+      }
+    },
+    "Oldest ticket · %@, waiting" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orden más antigua · %@ esperando"
+          }
+        }
+      }
+    },
+    "On hand" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En existencia"
+          }
+        }
+      }
+    },
+    "On hold: a manager must check this order" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detenida: un gerente debe revisar esta orden"
+          }
+        }
+      }
+    },
+    "Open replacement" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reponer"
+          }
+        }
+      }
+    },
+    "Order %@ handed off" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orden %@ entregada"
+          }
+        }
+      }
+    },
+    "Out of stock" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se acabó"
+          }
+        }
+      }
+    },
+    "Outlines the tickets with this item" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marca las órdenes que llevan este plato"
+          }
+        }
+      }
+    },
+    "Overcooked" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muy cocido"
+          }
+        }
+      }
+    },
+    "Owner" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dueño"
+          }
+        }
+      }
+    },
+    "Owner account" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta del dueño"
+          }
+        }
+      }
+    },
+    "PIN" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PIN"
+          }
+        }
+      }
+    },
+    "Pair device" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vincular dispositivo"
+          }
+        }
+      }
+    },
+    "Pair this device" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vincular este dispositivo"
+          }
+        }
+      }
+    },
+    "Pair this device with a kitchen" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vincular este dispositivo con una cocina"
+          }
+        }
+      }
+    },
+    "Pairing code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Código de vinculación"
+          }
+        }
+      }
+    },
+    "Pass" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pase"
+          }
+        }
+      }
+    },
+    "Pass · %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pase · %@"
+          }
+        }
+      }
+    },
+    "Password" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contraseña"
+          }
+        }
+      }
+    },
+    "Pickup %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para llevar %@"
+          }
+        }
+      }
+    },
+    "Portion %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Porción %lld"
+          }
+        }
+      }
+    },
+    "Ready" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listo"
+          }
+        }
+      }
+    },
+    "Ready to hand off" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lista para entregar"
+          }
+        }
+      }
+    },
+    "Ready to hand off: %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listas para entregar: %lld"
+          }
+        }
+      }
+    },
+    "Reason" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Motivo"
+          }
+        }
+      }
+    },
+    "Reason: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Motivo: %@"
+          }
+        }
+      }
+    },
+    "Reconnecting. Showing the last known tickets; they may be out of date." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconectando. Se muestran las últimas órdenes conocidas; pueden estar desactualizadas."
+          }
+        }
+      }
+    },
+    "Reconnecting. These tickets were last updated at %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconectando. Estas órdenes se actualizaron por última vez a las %@."
+          }
+        }
+      }
+    },
+    "Relay" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relay"
+          }
+        }
+      }
+    },
+    "Remake" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rehacer"
+          }
+        }
+      }
+    },
+    "Remake %@, portion %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rehacer %1$@, porción %2$lld"
+          }
+        }
+      }
+    },
+    "Remake sent for ticket %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se mandó a rehacer en la orden %@"
+          }
+        }
+      }
+    },
+    "Remake with change" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rehacer con el cambio"
+          }
+        }
+      }
+    },
+    "Remake · %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rehacer · %@"
+          }
+        }
+      }
+    },
+    "Remove" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar"
+          }
+        }
+      }
+    },
+    "Remove pairing" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar vinculación"
+          }
+        }
+      }
+    },
+    "Remove pairing from this device…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar la vinculación de este dispositivo…"
+          }
+        }
+      }
+    },
+    "Replacement" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reposición"
+          }
+        }
+      }
+    },
+    "Replacement %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reposición %lld"
+          }
+        }
+      }
+    },
+    "Report a mistake" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avisar de un error"
+          }
+        }
+      }
+    },
+    "Reserved" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apartado"
+          }
+        }
+      }
+    },
+    "Restaurant" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaurante"
+          }
+        }
+      }
+    },
+    "Retry" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reintentar"
+          }
+        }
+      }
+    },
+    "Scheduled for %@ · %@ %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Programado para las %1$@ · %2$@ %3$@"
+          }
+        }
+      }
+    },
+    "Seen, nothing to change" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visto, nada que cambiar"
+          }
+        }
+      }
+    },
+    "Send to kitchen" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mandar a cocina"
+          }
+        }
+      }
+    },
+    "Sending…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviando…"
+          }
+        }
+      }
+    },
+    "Sent back by guest" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo devolvió el cliente"
+          }
+        }
+      }
+    },
+    "Served anyway" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se sirvió igual"
+          }
+        }
+      }
+    },
+    "Set up a restaurant" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dar de alta un restaurante"
+          }
+        }
+      }
+    },
+    "Share code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartir código"
+          }
+        }
+      }
+    },
+    "Show handed off (%lld)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver entregadas (%lld)"
+          }
+        }
+      }
+    },
+    "Showing the last loaded information. It may be out of date." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se muestra lo último que se cargó. Puede estar desactualizado."
+          }
+        }
+      }
+    },
+    "Shows each portion" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muestra cada porción"
+          }
+        }
+      }
+    },
+    "Shows more for this item" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muestra más de este plato"
+          }
+        }
+      }
+    },
+    "Sign in" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Iniciar sesión"
+          }
+        }
+      }
+    },
+    "Sign out" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar sesión"
+          }
+        }
+      }
+    },
+    "Sign out of the kitchen board?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cerrar sesión en la pantalla de cocina?"
+          }
+        }
+      }
+    },
+    "Someone changed this on another device first. Check the ticket and try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alguien cambió esto antes desde otro dispositivo. Revisa la orden e intenta de nuevo."
+          }
+        }
+      }
+    },
+    "Something else…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otra cosa…"
+          }
+        }
+      }
+    },
+    "Something went wrong. Try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algo salió mal. Intenta de nuevo."
+          }
+        }
+      }
+    },
+    "Staff meal" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comida del personal"
+          }
+        }
+      }
+    },
+    "Start" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empezar"
+          }
+        }
+      }
+    },
+    "Start %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empezar %@"
+          }
+        }
+      }
+    },
+    "Start %@, portion %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empezar %1$@, porción %2$lld"
+          }
+        }
+      }
+    },
+    "Start it before marking it ready." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empiézalo antes de marcarlo como listo."
+          }
+        }
+      }
+    },
+    "Stay signed in" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seguir conectado"
+          }
+        }
+      }
+    },
+    "Stop this item" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parar este plato"
+          }
+        }
+      }
+    },
+    "Support" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soporte"
+          }
+        }
+      }
+    },
+    "Table %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mesa %@"
+          }
+        }
+      }
+    },
+    "Takeout" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para llevar"
+          }
+        }
+      }
+    },
+    "That PIN didn’t match. Try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese PIN no coincide. Intenta de nuevo."
+          }
+        }
+      }
+    },
+    "That didn’t match" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No coincide"
+          }
+        }
+      }
+    },
+    "The first one is recorded as waste. A new one goes to the kitchen and uses stock when it is started." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El primero se anota como desperdicio. Uno nuevo va a la cocina y descuenta inventario cuando se empieza."
+          }
+        }
+      }
+    },
+    "The kitchen makes these again for the same sale, and they use stock again when started. The first handoff stays in the order history." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cocina los hace otra vez para la misma venta, y descuentan inventario de nuevo al empezar. La primera entrega queda en el historial de la orden."
+          }
+        }
+      }
+    },
+    "The reason is kept with the order history." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El motivo queda guardado en el historial de la orden."
+          }
+        }
+      }
+    },
+    "The server couldn’t complete that. Try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El servidor no pudo completarlo. Intenta de nuevo."
+          }
+        }
+      }
+    },
+    "The server sent something this version of the app can’t read. Update the app or try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El servidor mandó algo que esta versión de la app no puede leer. Actualiza la app o intenta de nuevo."
+          }
+        }
+      }
+    },
+    "This belongs to a station you are not assigned to." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esto es de una estación que no tienes asignada."
+          }
+        }
+      }
+    },
+    "This build isn’t connected to a server." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta versión no está conectada a un servidor."
+          }
+        }
+      }
+    },
+    "This changed on another device" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esto cambió en otro dispositivo"
+          }
+        }
+      }
+    },
+    "This code is shown once. It can’t be recovered after you close this screen." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este código se muestra una sola vez. No se puede recuperar después de cerrar esta pantalla."
+          }
+        }
+      }
+    },
+    "This copy of Relay hasn’t been set up to reach a server, so there is nothing to sign in to yet. Ask whoever gave you the app for a copy that has." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta copia de Relay no está configurada para llegar a un servidor, así que todavía no hay dónde iniciar sesión. Pide a quien te dio la app una copia que sí lo esté."
+          }
+        }
+      }
+    },
+    "This device" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este dispositivo"
+          }
+        }
+      }
+    },
+    "This device is no longer paired with the restaurant. Ask a manager for a new pairing code." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este dispositivo ya no está vinculado con el restaurante. Pide a un gerente un código de vinculación nuevo."
+          }
+        }
+      }
+    },
+    "This device stops showing tickets straight away. Anyone using it is signed out, and it must be paired again with a new code." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este dispositivo deja de mostrar órdenes de inmediato. Quien lo esté usando sale de la sesión, y hay que vincularlo de nuevo con un código nuevo."
+          }
+        }
+      }
+    },
+    "This device was locked." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este dispositivo se bloqueó."
+          }
+        }
+      }
+    },
+    "This device was locked. Enter your PIN to continue." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este dispositivo se bloqueó. Escribe tu PIN para seguir."
+          }
+        }
+      }
+    },
+    "This location was recovered from a backup. Review open orders and stock before continuing." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este local se recuperó de una copia de seguridad. Revisa las órdenes abiertas y el inventario antes de seguir."
+          }
+        }
+      }
+    },
+    "This one has not been started, so there is nothing to remake." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este no se ha empezado, así que no hay nada que rehacer."
+          }
+        }
+      }
+    },
+    "This order is not ready to hand off yet." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta orden todavía no está lista para entregar."
+          }
+        }
+      }
+    },
+    "This order is on hold until a manager checks it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta orden está detenida hasta que un gerente la revise."
+          }
+        }
+      }
+    },
+    "This order was already handed off or canceled." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta orden ya se entregó o se canceló."
+          }
+        }
+      }
+    },
+    "This order was already handed off." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta orden ya se entregó."
+          }
+        }
+      }
+    },
+    "Ticket %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orden %@"
+          }
+        }
+      }
+    },
+    "Tickets stop showing on this device until someone signs in again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este dispositivo deja de mostrar órdenes hasta que alguien inicie sesión de nuevo."
+          }
+        }
+      }
+    },
+    "To make" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Por hacer"
+          }
+        }
+      }
+    },
+    "Try again" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intentar de nuevo"
+          }
+        }
+      }
+    },
+    "Type a reason or choose what happened to the food" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe un motivo o elige qué pasó con la comida"
+          }
+        }
+      }
+    },
+    "Undercooked" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poco cocido"
+          }
+        }
+      }
+    },
+    "Unlock" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquear"
+          }
+        }
+      }
+    },
+    "Use a kitchen device" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa un dispositivo de la cocina"
+          }
+        }
+      }
+    },
+    "Use at least %lld characters. Next you’ll name the restaurant and its first location." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa al menos %lld caracteres. Después le pondrás nombre al restaurante y a su primer local."
+          }
+        }
+      }
+    },
+    "Waiting %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperando %@"
+          }
+        }
+      }
+    },
+    "Waste" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desperdicio"
+          }
+        }
+      }
+    },
+    "What happened to 1 %@?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Qué pasó con 1 %@?"
+          }
+        }
+      }
+    },
+    "What happened to the food already made?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Qué pasó con la comida ya hecha?"
+          }
+        }
+      }
+    },
+    "What needs to be made again for ticket %@?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Qué hay que volver a hacer para la orden %@?"
+          }
+        }
+      }
+    },
+    "Who is removing it?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Quién la quita?"
+          }
+        }
+      }
+    },
+    "Who’s working?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Quién está trabajando?"
+          }
+        }
+      }
+    },
+    "Wrong item served" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se sirvió otro plato"
+          }
+        }
+      }
+    },
+    "Your access ended. Sign in again to continue." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu acceso terminó. Inicia sesión de nuevo para seguir."
+          }
+        }
+      }
+    },
+    "Your access on this device has ended." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu acceso en este dispositivo terminó."
+          }
+        }
+      }
+    },
+    "Your account works on a device the restaurant has paired. Open Relay on that device and enter your PIN." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu cuenta funciona en un dispositivo que el restaurante haya vinculado. Abre Relay en ese dispositivo y escribe tu PIN."
+          }
+        }
+      }
+    },
+    "Your name" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu nombre"
+          }
+        }
+      }
+    },
+    "Your role doesn’t include the kitchen board." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu puesto no incluye la pantalla de cocina."
+          }
+        }
+      }
+    },
+    "Your role doesn’t include this. Ask an owner or manager." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu puesto no incluye esto. Pregunta al dueño o a un gerente."
+          }
+        }
+      }
+    },
+    "Your session on this device ended. Enter your PIN to continue." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu sesión en este dispositivo terminó. Escribe tu PIN para seguir."
+          }
+        }
+      }
+    },
+    "a long wait" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "mucha espera"
+          }
+        }
+      }
+    },
+    "getting long" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ya tarda"
+          }
+        }
+      }
+    },
+    "someone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "alguien"
+          }
+        }
+      }
+    }
   },
   "version" : "1.0"
 }

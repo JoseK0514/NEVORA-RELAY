@@ -41,6 +41,7 @@
         "reason": null
       },
       "readiness": "blocked",
+      "recoveryRequired": false,
       "blockedReasons": [
         "Burger changed after cooking started: now Gluten-free bun · “No onions”. Review before handoff.",
         "Waiting for Assembly · 2 Burger",
@@ -51,6 +52,14 @@
           "id": "00000000-0000-4000-8000-000000000037",
           "kind": "modifier_changed",
           "summary": "Burger changed after cooking started: now Gluten-free bun · “No onions”. Review before handoff.",
+          "itemName": "Burger",
+          "newModifiers": [
+            {
+              "name": "Gluten-free bun",
+              "quantity": "1"
+            }
+          ],
+          "newNote": "No onions",
           "attemptId": "00000000-0000-4000-8000-000000000022",
           "orderLineId": "00000000-0000-4000-8000-000000000019",
           "sourceRevisionNo": 3,
@@ -182,6 +191,7 @@
         "reason": null
       },
       "readiness": "blocked",
+      "recoveryRequired": false,
       "blockedReasons": [
         "Chef special is not routed to a station",
         "Waiting for Grill · 1 Burger",
@@ -264,6 +274,7 @@
         "reason": null
       },
       "readiness": "handed_off",
+      "recoveryRequired": false,
       "blockedReasons": [],
       "changes": [],
       "portions": [

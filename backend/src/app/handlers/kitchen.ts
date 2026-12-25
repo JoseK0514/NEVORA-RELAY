@@ -237,6 +237,57 @@ export const remake = defineHandler({
   },
 });
 
+const MISTAKE_REASON = { dropped: 'Dropped', made_wrong: 'Made wrong' } as const;
+
+/**
+ * A cook reports a mistake on a portion their own station has started. It is the remake the pass
+ * can order, narrowed to what a cook is trusted with: only work their station began, only these
+ * two reasons, and the spoiled portion is always recorded as waste. Stock follows the same rule
+ * as any remake: the first portion stays used and the new one uses stock when it is started.
+ */
+export const reportMistake = defineHandler({
+  type: 'kitchen.reportMistake',
+  schema: obj({
+    attemptId: Id,
+    kind: Type.Union([Type.Literal('dropped'), Type.Literal('made_wrong')]),
+    expectedOrderVersion: Version,
+    expectedRunVersion: Version,
+    expectedAttemptVersion: Version,
+  }),
+  permissions: ['kitchen.work'],
+  async handle(ctx, p) {
+    // Station scope is enforced before anything about the portion is revealed.
+    // Canceled tasks count here, so a report on a portion that was already replaced is answered
+    // with "this ticket changed" by the version checks below, not with "not found".
+    const stations = (await ctx.tx.query<{ station_id: string }>('SELECT station_id FROM station_tasks WHERE attempt_id = $1', [p.attemptId])).rows;
+    if (stations.length === 0) throw notFound('Portion');
+    if (!stations.some((t) => canSeeStation(ctx.scope, t.station_id))) {
+      throw forbidden('STATION_NOT_ASSIGNED', 'This portion belongs to a station you are not assigned to.');
+    }
+    const g = await lockGraph(ctx, p.attemptId, p);
+    requireOpen(g);
+    const tasks = (
+      await ctx.tx.query<{ station_id: string; state: string }>(`SELECT station_id, state FROM station_tasks WHERE attempt_id = $1 AND state <> 'canceled' FOR UPDATE`, [
+        p.attemptId,
+      ])
+    ).rows;
+    const started = tasks.filter((t) => canSeeStation(ctx.scope, t.station_id) && (t.state === 'preparing' || t.state === 'ready'));
+    if (started.length === 0) throw unprocessable('NOTHING_TO_REMAKE', 'Your station has not started this portion, so there is nothing to remake.');
+    const reason = MISTAKE_REASON[p.kind];
+    const newId = await replaceAttempt(ctx, g, reason, 'waste');
+    await recomputeRun(ctx, g.run.id);
+    touchOrder(ctx, g.order.id, { bump: true });
+    ctx.audit(
+      'kitchen.remake.requested',
+      'preparation_attempt',
+      p.attemptId,
+      { orderId: g.order.id, replacementAttemptId: newId, disposition: 'waste', reportedAtStation: true, stationIds: started.map((t) => t.station_id) },
+      reason,
+    );
+    return { ...(await versions(ctx, g.order.id, g.run.id, newId)), replacedAttemptId: p.attemptId };
+  },
+});
+
 export const resolveChange = defineHandler({
   type: 'kitchen.resolveChange',
   schema: obj({
@@ -371,4 +422,4 @@ export const openReplacementRun = defineHandler({
   },
 });
 
-export const kitchenHandlers = [startTask, readyTask, recallTask, handoff, remake, resolveChange, openReplacementRun];
+export const kitchenHandlers = [startTask, readyTask, recallTask, handoff, remake, reportMistake, resolveChange, openReplacementRun];

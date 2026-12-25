@@ -41,6 +41,8 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build/DerivedData \
             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES 2>&1 | tee build.log | xcbeautify --renderer github-actions --quiet
+      - name: Every string on the kitchen screens has Spanish
+        run: node scripts/lib/strings.mjs check ios/build/DerivedData/Build/Intermediates.noindex
       - name: Release configuration compiles without development code
         working-directory: ios
         run: |

@@ -5,7 +5,7 @@
     "displayName": "Simulated POS",
     "status": "verified",
     "externalMerchantId": "m_example",
-    "externalLocationId": "m_0070d8f879_main",
+    "externalLocationId": "m_aadf3ad18b_main",
     "externalLocationName": "Main dining room",
     "lastEventAt": "2026-01-15T17:30:00.000Z",
     "lastAppliedAt": "2026-01-15T17:30:00.000Z",

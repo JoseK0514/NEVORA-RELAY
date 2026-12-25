@@ -75,7 +75,8 @@ export async function board(tx: Tx, scope: Scope): Promise<Record<string, unknow
   ).rows;
   const changes = (
     await tx.query(
-      `SELECT id, order_id, attempt_id, order_line_id, kind, summary, source_revision_no, created_at FROM order_changes WHERE order_id = ANY($1::uuid[]) AND status = 'open' ORDER BY created_at`,
+      `SELECT c.id, c.order_id, c.attempt_id, c.order_line_id, c.kind, c.summary, c.detail, c.source_revision_no, c.created_at, l.name AS line_name
+       FROM order_changes c LEFT JOIN order_lines l ON l.id = c.order_line_id WHERE c.order_id = ANY($1::uuid[]) AND c.status = 'open' ORDER BY c.created_at`,
       [ids],
     )
   ).rows;
@@ -186,6 +187,7 @@ export async function board(tx: Tx, scope: Scope): Promise<Record<string, unknow
       revisionNo: o.current_revision_no,
       run: run ? { id: run.id, generation: run.generation, kind: run.kind, state: run.state, version: run.version, reason: run.reason } : null,
       readiness,
+      recoveryRequired: o.recovery_required === true,
       blockedReasons: whole ? reasons : [],
       changes: orderChanges
         .filter((c) => whole || portions.some((p) => p.attemptId === c.attempt_id))
@@ -193,6 +195,10 @@ export async function board(tx: Tx, scope: Scope): Promise<Record<string, unknow
           id: c.id,
           kind: c.kind,
           summary: c.summary,
+          // The same facts as the sentence above, as data, so a device can say them in its own language.
+          itemName: c.line_name ?? null,
+          newModifiers: Array.isArray(c.detail?.modifiers) ? c.detail.modifiers.map((m: any) => ({ name: String(m.name), quantity: trimQty(String(m.quantity ?? '1')) })) : null,
+          newNote: typeof c.detail?.note === 'string' && c.detail.note !== '' ? c.detail.note : null,
           attemptId: c.attempt_id,
           orderLineId: c.order_line_id,
           sourceRevisionNo: c.source_revision_no,

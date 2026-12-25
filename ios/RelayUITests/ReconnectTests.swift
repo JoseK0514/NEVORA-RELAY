@@ -40,7 +40,7 @@ final class ReconnectTests: RelayUITestCase {
         let line = try api.startFirstPortion(orderReference: first, station: "Grill", staff: Fixtures.grill)
         app.activate()
         waitUntil("the board shows work started while the app was in the background", timeout: 60) {
-            self.element("readiness-\(first)").exists && self.element("readiness-\(first)").label.contains("Waiting")
+            self.element("readiness-\(first)").exists && self.element("readiness-\(first)").label.contains("Missing")
         }
 
         // 4. The POS changes a burger that is already cooking: the pass must decide, nothing is guessed.

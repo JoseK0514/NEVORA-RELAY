@@ -409,6 +409,17 @@ class RelayUITestCase: XCTestCase {
         }
     }
 
+    /// Identical portions share one row with one button. Opening the row shows each portion with
+    /// its own button, which is how a cook acts on one of several.
+    func showEachPortion(_ ticket: String, timeout: TimeInterval = 30, file: StaticString = #filePath, line: UInt = #line) {
+        let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "each-\(ticket)-"))
+        waitFor(rows.firstMatch, "a row of ticket \(ticket) that can be opened", timeout: timeout, file: file, line: line)
+        for index in 0 ..< rows.count {
+            let row = rows.element(boundBy: index)
+            if (row.value as? String) == "Collapsed" { press(row) }
+        }
+    }
+
     func lockDevice() {
         tap("lock-device")
         waitFor(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'staff-'")).firstMatch, "the locked screen", timeout: 30)

@@ -68,15 +68,21 @@ struct BoardScreen: View {
     @State private var showsHandedOff = false
     @State private var knownTickets: Set<String>?
     @State private var newTicketCue = 0
+    /// The preparation whose total was tapped; its tickets are outlined until it is tapped again.
+    @State private var highlighted: String?
 
     enum BoardSheet: Identifiable {
         case decision(BoardOrder, BoardOrder.Change, String)
+        /// One tap says what went wrong with a portion and sends its remake.
+        case mistake(BoardOrder, Portion)
+        /// The full remake form, for a reason or an outcome the one-tap choices do not cover.
         case remake(BoardOrder, Portion)
         case replacement(BoardOrder)
 
         var id: String {
             switch self {
             case let .decision(_, change, decision): return "decision-\(change.id)-\(decision)"
+            case let .mistake(_, portion): return "mistake-\(portion.id)"
             case let .remake(_, portion): return "remake-\(portion.id)"
             case let .replacement(order): return "replacement-\(order.id)"
             }
@@ -100,10 +106,14 @@ struct BoardScreen: View {
         .onChange(of: openTickets, initial: true) { _, now in noteTickets(now) }
         .onChange(of: live.board == nil) { _, _ in noteTickets(openTickets) }
         .sensoryFeedback(.impact(weight: .heavy), trigger: newTicketCue)
-        .sheet(item: $sheet) { sheet in
-            switch sheet {
+        .sheet(item: $sheet) { item in
+            switch item {
             case let .decision(order, change, decision):
                 DecisionSheet(order: order, change: change, decision: decision)
+            case let .mistake(order, portion):
+                MistakeSheet(order: order, portion: portion, atPass: mode == .expediter,
+                             other: { sheet = .remake(order, portion) },
+                             done: { runner.confirm($0) })
             case let .remake(order, portion):
                 RemakeSheet(order: order, portion: portion)
             case let .replacement(order):
@@ -123,22 +133,41 @@ struct BoardScreen: View {
         return String(localized: "Reconnecting. Showing the last known tickets; they may be out of date.")
     }
 
+    /// What this station still has to finish, added up over every open ticket.
+    private var totals: [KitchenWork.Total] {
+        guard mode == .station, let board = live.board else { return [] }
+        return KitchenWork.totals(visibleOrders(board))
+    }
+
     /// Shown only while there is something to say; an empty bar would still draw its background.
     @ViewBuilder private var statusBar: some View {
-        if live.connection != .live || live.authorityNotice != nil {
+        let totals = self.totals
+        let hasNotice = live.connection != .live || live.authorityNotice != nil
+        if hasNotice || !totals.isEmpty {
             VStack(spacing: 6) {
-                if live.connection != .live {
-                    Banner(text: connectionText, tone: .warning)
-                        .accessibilityIdentifier("connection-banner")
+                if hasNotice {
+                    VStack(spacing: 6) {
+                        if live.connection != .live {
+                            Banner(text: connectionText, tone: .warning)
+                                .accessibilityIdentifier("connection-banner")
+                        }
+                        if let notice = live.authorityNotice {
+                            Banner(text: notice, tone: .critical, actionTitle: String(localized: "OK")) { live.authorityNotice = nil }
+                        }
+                    }
+                    .padding(.horizontal)
                 }
-                if let notice = live.authorityNotice {
-                    Banner(text: notice, tone: .critical, actionTitle: String(localized: "OK")) { live.authorityNotice = nil }
+                if !totals.isEmpty {
+                    TotalsStrip(totals: totals, highlighted: $highlighted)
                 }
             }
             .frame(maxWidth: .infinity)
-            .padding(.horizontal)
             .padding(.vertical, 6)
             .background(.bar)
+            .onChange(of: totals.map(\.key)) { _, keys in
+                // A total that reached zero has no tickets left to point at.
+                if let key = highlighted, !keys.contains(key) { highlighted = nil }
+            }
         }
     }
 
@@ -190,9 +219,11 @@ struct BoardScreen: View {
             ForEach(orders) { order in
                 switch mode {
                 case .station:
-                    StationTicket(order: order, timeZone: workspace.timeZone, runner: runner) { _, task, type in
-                        Task { await send(type, order: order, task: task) }
-                    }
+                    StationTicket(order: order, runner: runner,
+                                  highlighted: highlighted.map { KitchenWork.contributes(order, to: $0) } ?? false,
+                                  canReport: workspace.can("kitchen.work"),
+                                  act: { task, type in Task { await send(type, order: order, task: task) } },
+                                  report: { sheet = .mistake(order, $0) })
                 case .expediter:
                     ExpediterTicket(order: order, workspace: workspace, runner: runner,
                                     handoff: { Task { await handoff(order) } },
@@ -327,51 +358,101 @@ struct TicketHeader: View {
     }
 }
 
-struct PortionSummary: View {
+/// Words for the kitchen's fixed choices, so the same choice reads the same on every screen and
+/// in every language. What is stored is the English original; this only changes how it is shown.
+enum KitchenWords {
+    static func modifier(_ modifier: Portion.Modifier) -> String {
+        modifier.quantity == "1" ? modifier.name : "\(modifier.name) × \(Quantity.display(modifier.quantity))"
+    }
+
+    /// A remake reason as shown on a ticket. Reasons someone typed are shown as typed.
+    static func remakeReason(_ reason: String) -> String {
+        switch reason {
+        case "Dropped": return String(localized: "Dropped")
+        case "Made wrong": return String(localized: "Made wrong")
+        case "Guest change": return String(localized: "Guest change")
+        default: return reason
+        }
+    }
+
+    /// How many of what: "2 Burger".
+    static func counted(_ count: Int, _ name: String) -> String {
+        "\(count) \(name)"
+    }
+
+    /// Everything that tells one preparation from another, in one line: "Burger · No onion".
+    static func oneLine(_ portion: Portion) -> String {
+        var parts = [portion.displayName]
+        parts += portion.modifiers.map(modifier)
+        if let note = portion.shownNote { parts.append(note) }
+        return parts.joined(separator: " · ")
+    }
+
+    /// A change the POS made after cooking began, from the facts the server sends. An older
+    /// server sends only its own sentence, which is then shown as it is.
+    static func change(_ change: BoardOrder.Change) -> String {
+        guard let item = change.itemName, !item.isEmpty else { return change.summary }
+        switch change.kind {
+        case "modifier_changed":
+            var parts = (change.newModifiers ?? []).map(modifier)
+            if let note = change.newNote, !note.isEmpty { parts.append("“\(note)”") }
+            if parts.isEmpty { return String(localized: "\(item) changed after cooking started. It now has no modifiers.") }
+            return String(localized: "\(item) changed after cooking started. Now: \(parts.joined(separator: ", ")).")
+        case "line_canceled":
+            return String(localized: "\(item) was canceled in the POS after cooking started.")
+        case "quantity_reduced":
+            return String(localized: "Fewer \(item) are wanted, and this one is already cooking.")
+        default:
+            return change.summary
+        }
+    }
+}
+
+/// How many, of what, made how. The count leads because it is what a cook reads first.
+struct PreparationSummary: View {
     let portion: Portion
-    let countOnLine: Int
-    /// More than one when identical portions nobody has started are shown as one row.
-    var together = 1
+    var count = 1
+    /// Named when the reader works more than one station on the same ticket.
+    var station: String?
     /// At the pass a changed item is the reader's own decision; at a station it is someone else's.
     var atPass = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.headline)
-            ForEach(Array(portion.modifiers.enumerated()), id: \.offset) { _, modifier in
-                Label(modifierText(modifier), systemImage: "plus.circle")
-                    .font(.subheadline)
-            }
-            if let note = portion.note, !note.isEmpty {
-                Label(note, systemImage: "text.bubble")
-                    .font(.subheadline.weight(.semibold))
-            }
-            if portion.isRemake {
-                StatusBadge(text: portion.remakeReason.map { String(localized: "Remake · \($0)") } ?? String(localized: "Remake"), tone: .warning, symbol: "arrow.counterclockwise")
-            }
-            if portion.hasOpenChange {
-                StatusBadge(text: atPass ? String(localized: "Changed · needs a decision") : String(localized: "Changed · waiting for the pass"),
-                            tone: .warning, symbol: "pencil.circle.fill")
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(verbatim: "\(count)")
+                .font(.title2.weight(.bold))
+                .monospacedDigit()
+                .frame(minWidth: 26, alignment: .trailing)
+            VStack(alignment: .leading, spacing: 4) {
+                if let station {
+                    Text(station)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+                Text(portion.displayName)
+                    .font(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
+                ForEach(Array(portion.modifiers.enumerated()), id: \.offset) { _, modifier in
+                    Label(KitchenWords.modifier(modifier), systemImage: "arrow.turn.down.right")
+                        .font(.subheadline.weight(.semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let note = portion.shownNote {
+                    Label(note, systemImage: "text.bubble.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if portion.isRemake {
+                    StatusBadge(text: portion.remakeReason.map { String(localized: "Remake · \(KitchenWords.remakeReason($0))") } ?? String(localized: "Remake"),
+                                tone: .warning, symbol: "arrow.counterclockwise")
+                }
+                if portion.hasOpenChange {
+                    StatusBadge(text: atPass ? String(localized: "Changed · needs a decision") : String(localized: "Changed · waiting for the pass"),
+                                tone: .warning, symbol: "pencil.circle.fill")
+                }
             }
         }
     }
-
-    private var title: String {
-        var text = portion.itemName
-        if let variation = portion.variationName, !variation.isEmpty { text += " (\(variation))" }
-        if portion.quantity != "1" { text += " · \(Quantity.display(portion.quantity))" }
-        if together > 1 { return "\(together) × \(text)" }
-        if countOnLine > 1 { text += " · " + String(localized: "\(portion.portionNo) of \(countOnLine)") }
-        return text
-    }
-
-    private func modifierText(_ modifier: Portion.Modifier) -> String {
-        modifier.quantity == "1" ? modifier.name : "\(modifier.name) × \(Quantity.display(modifier.quantity))"
-    }
-}
-
-func portionsOnLine(_ order: BoardOrder, _ portion: Portion) -> Int {
-    order.portions.filter { $0.orderLineId == portion.orderLineId }.count
 }
 
 struct HeldLines: View {
@@ -395,118 +476,286 @@ struct HeldLines: View {
     }
 }
 
-// MARK: - Station
-
-struct StationTicket: View {
-    let order: BoardOrder
-    let timeZone: TimeZone
-    @ObservedObject var runner: ActionRunner
-    let act: (Portion, Portion.Task, String) -> Void
-
-    private var mine: [(Portion, Portion.Task)] {
-        order.portions.flatMap { portion in portion.tasks.filter(\.mine).map { (portion, $0) } }
-    }
-
-    private func work(in state: String) -> [(Portion, Portion.Task)] { mine.filter { $0.1.state == state } }
-
-    /// One tap for a ticket of identical work. Each portion is still sent as its own action, in
-    /// order, exactly as if its own button had been tapped.
-    @ViewBuilder private var bulkActions: some View {
-        let queued = work(in: "queued")
-        let started = work(in: "preparing")
-        if queued.count > 1 {
-            ActionButton(title: String(localized: "Start all \(queued.count)"), symbol: "flame.fill", prominent: false,
-                         disabled: queued.contains { runner.isPending($0.1.id) }) {
-                for (portion, task) in queued { act(portion, task, "kitchen.startTask") }
-            }
-            .accessibilityIdentifier("start-all-\(order.displayReference)")
-        }
-        if started.count > 1 {
-            ActionButton(title: String(localized: "All \(started.count) ready"), symbol: "checkmark", prominent: false,
-                         disabled: started.contains { runner.isPending($0.1.id) }) {
-                for (portion, task) in started { act(portion, task, "kitchen.readyTask") }
-            }
-            .accessibilityIdentifier("ready-all-\(order.displayReference)")
-        }
-    }
-
-    /// What the other stations have done with the same portion, where the server shares it.
-    private func otherStations(_ portion: Portion) -> String? {
-        let others = portion.tasks.filter { !$0.mine }
-        guard !others.isEmpty else { return nil }
-        return others.map { task in
-            switch task.state {
-            case "ready": return String(localized: "\(task.stationLabel) ready")
-            case "preparing": return String(localized: "\(task.stationLabel) started")
-            default: return String(localized: "\(task.stationLabel) not started")
-            }
-        }.joined(separator: " · ")
-    }
+/// A row's own line that opens and closes what is under it. It reads as one button.
+private struct DisclosureRow<Content: View>: View {
+    let isOpen: Bool
+    let spoken: String
+    let identifier: String
+    let toggle: () -> Void
+    @ViewBuilder let label: () -> Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            TicketHeader(order: order)
-            if !mine.isEmpty {
-                let started = mine.filter { $0.1.state != "queued" }.count
-                Text("\(started) of \(mine.count) started")
-                    .font(.subheadline)
+        Button(action: toggle) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                label()
+                Image(systemName: isOpen ? "chevron.up" : "chevron.down")
+                    .font(.footnote.weight(.semibold))
                     .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("started-count-\(order.displayReference)")
-                bulkActions
+                    .accessibilityHidden(true)
             }
-            ForEach(mine, id: \.1.id) { portion, task in
-                Divider()
-                VStack(alignment: .leading, spacing: 10) {
-                    PortionSummary(portion: portion, countOnLine: portionsOnLine(order, portion))
-                    if let others = otherStations(portion) {
-                        Text(others).font(.footnote).foregroundStyle(.secondary)
+            .frame(minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(spoken))
+        .accessibilityValue(isOpen ? Text("Expanded") : Text("Collapsed"))
+        .accessibilityIdentifier(identifier)
+    }
+}
+
+// MARK: - Totals across open tickets
+
+/// What this station still has to finish, over every open ticket, on one line. It is for reading:
+/// tapping a total only outlines the tickets it comes from and marks nothing as done.
+struct TotalsStrip: View {
+    let totals: [KitchenWork.Total]
+    @Binding var highlighted: String?
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                Text("To make")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .accessibilityAddTraits(.isHeader)
+                ForEach(Array(totals.enumerated()), id: \.element.id) { index, total in
+                    let chosen = highlighted == total.key
+                    let name = KitchenWords.oneLine(total.portion)
+                    Button {
+                        highlighted = chosen ? nil : total.key
+                    } label: {
+                        HStack(alignment: .firstTextBaseline, spacing: 6) {
+                            Text(verbatim: "\(total.count)")
+                                .fontWeight(.bold)
+                                .monospacedDigit()
+                            Text(name)
+                        }
+                        .font(.subheadline)
+                        .frame(minHeight: 30)
                     }
-                    taskControls(portion, task)
+                    .buttonStyle(.bordered)
+                    .tint(chosen ? Color.actionFill : nil)
+                    .accessibilityLabel(Text("\(KitchenWords.counted(total.count, name)) to make"))
+                    .accessibilityHint(Text("Outlines the tickets with this item"))
+                    .accessibilityAddTraits(chosen ? .isSelected : [])
+                    .accessibilityIdentifier("total-\(index)")
                 }
             }
-            HeldLines(order: order, timeZone: timeZone)
+            .padding(.horizontal)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("totals-strip")
+    }
+}
+
+// MARK: - Station
+
+/// A ticket as a cook reads it: one row for each different thing to make, with how many and one
+/// button. The button acts on every portion in its row, each sent as its own action. Opening a
+/// row shows its portions one by one, for the time only one of them is started or went wrong.
+struct StationTicket: View {
+    let order: BoardOrder
+    @ObservedObject var runner: ActionRunner
+    var highlighted = false
+    var canReport = false
+    let act: (Portion.Task, String) -> Void
+    let report: (Portion) -> Void
+    @State private var open: Set<String> = []
+
+    private var runIsOpen: Bool { order.run?.state == "active" || order.run?.state == "ready" }
+
+    var body: some View {
+        let groups = KitchenWork.stationGroups(order)
+        let namesStation = KitchenWork.spansStations(groups)
+        VStack(alignment: .leading, spacing: 12) {
+            TicketHeader(order: order)
+            ForEach(groups) { group in
+                Divider()
+                row(group, namesStation: namesStation)
+            }
         }
         .card()
+        .overlay {
+            if highlighted {
+                RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.actionFill, lineWidth: 3)
+            }
+        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ticket-\(order.displayReference)")
     }
 
-    @ViewBuilder private func taskControls(_ portion: Portion, _ task: Portion.Task) -> some View {
-        switch task.state {
-        case "queued":
-            ActionButton(title: String(localized: "Start"), symbol: "flame.fill", pending: runner.isPending(task.id)) {
-                act(portion, task, "kitchen.startTask")
+    /// A row can be opened when there is something under it: single portions, or a mistake to report.
+    private func canOpen(_ group: KitchenWork.StationGroup) -> Bool {
+        group.count > 1 || canReportMistake(group)
+    }
+
+    private func canReportMistake(_ group: KitchenWork.StationGroup) -> Bool {
+        canReport && runIsOpen && group.state != "queued"
+    }
+
+    @ViewBuilder private func row(_ group: KitchenWork.StationGroup, namesStation: Bool) -> some View {
+        let isOpen = open.contains(group.id)
+        let number = group.portion.portionNo
+        VStack(alignment: .leading, spacing: 10) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 12) {
+                    summary(group, namesStation: namesStation, isOpen: isOpen)
+                    Spacer(minLength: 8)
+                    groupControl(group).fixedSize()
+                }
+                VStack(alignment: .leading, spacing: 10) {
+                    summary(group, namesStation: namesStation, isOpen: isOpen)
+                    groupControl(group)
+                }
             }
-            .accessibilityLabel(Text("Start \(portion.itemName), portion \(portion.portionNo)"))
-            .accessibilityIdentifier("start-\(order.displayReference)-\(portion.portionNo)")
-        case "preparing":
-            if let by = task.startedBy, let at = task.startedAt {
-                Label("Started by \(by) at \(Format.time(at, timeZone: timeZone))", systemImage: "flame.fill")
-                    .font(.subheadline)
-                    .foregroundStyle(Color.statusWarning)
-                    .accessibilityIdentifier("cooking-\(order.displayReference)-\(portion.portionNo)")
+            if let others = otherStations(group) {
+                Text(others).font(.footnote).foregroundStyle(.secondary)
             }
-            ActionButton(title: String(localized: "Ready"), symbol: "checkmark", fill: .readyFill, pending: runner.isPending(task.id)) {
-                act(portion, task, "kitchen.readyTask")
-            }
-            .accessibilityLabel(Text("Mark \(portion.itemName), portion \(portion.portionNo) ready"))
-            .accessibilityIdentifier("ready-\(order.displayReference)-\(portion.portionNo)")
-        case "ready":
-            HStack {
-                StatusBadge(text: String(localized: "Ready"), tone: .good)
-                    .accessibilityIdentifier("done-\(order.displayReference)-\(portion.portionNo)")
-                Spacer()
-                if order.run?.state == "active" || order.run?.state == "ready" {
-                    Button("Not ready") { act(portion, task, "kitchen.recallTask") }
+            if isOpen, canOpen(group) {
+                VStack(alignment: .leading, spacing: 8) {
+                    if group.count > 1 {
+                        ForEach(group.entries) { entry in
+                            HStack(spacing: 12) {
+                                Text("Portion \(entry.portion.portionNo)").font(.subheadline)
+                                Spacer(minLength: 8)
+                                singleControl(entry).fixedSize()
+                            }
+                        }
+                    }
+                    if canReportMistake(group) {
+                        Button {
+                            report(group.portion)
+                        } label: {
+                            Label("Report a mistake", systemImage: "exclamationmark.bubble")
+                                .frame(minHeight: 30)
+                        }
                         .buttonStyle(.bordered)
-                        .frame(minHeight: 44)
-                        .disabled(runner.isPending(task.id))
-                        .accessibilityLabel(Text("Mark \(portion.itemName), portion \(portion.portionNo) not ready"))
+                        .accessibilityIdentifier("mistake-\(order.displayReference)-\(number)")
+                    }
+                }
+                .padding(.leading, 36)
+            }
+        }
+        .contextMenu {
+            if canReportMistake(group) {
+                Button {
+                    report(group.portion)
+                } label: {
+                    Label("Report a mistake", systemImage: "exclamationmark.bubble")
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private func summary(_ group: KitchenWork.StationGroup, namesStation: Bool, isOpen: Bool) -> some View {
+        let content = PreparationSummary(portion: group.portion, count: group.count, station: namesStation ? group.stationLabel : nil)
+        if canOpen(group) {
+            DisclosureRow(isOpen: isOpen, spoken: spoken(group), identifier: "each-\(order.displayReference)-\(group.portion.portionNo)") {
+                if isOpen { open.remove(group.id) } else { open.insert(group.id) }
+            } label: {
+                content
+            }
+            .accessibilityHint(group.count > 1 ? Text("Shows each portion") : Text("Shows more for this item"))
+        } else {
+            content
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(spoken(group)))
+        }
+    }
+
+    private func spoken(_ group: KitchenWork.StationGroup) -> String {
+        var text = KitchenWords.counted(group.count, KitchenWords.oneLine(group.portion))
+        if group.portion.isRemake { text += ", " + String(localized: "Remake") }
+        if group.portion.hasOpenChange { text += ", " + String(localized: "Changed · waiting for the pass") }
+        return text
+    }
+
+    /// What another station has finished on the same food, so a cook knows it is waiting on them.
+    private func otherStations(_ group: KitchenWork.StationGroup) -> String? {
+        var labels: [String] = []
+        var ready: [String: Int] = [:]
+        for entry in group.entries {
+            for task in entry.portion.tasks where !task.mine && task.state == "ready" {
+                if ready[task.stationLabel] == nil { labels.append(task.stationLabel) }
+                ready[task.stationLabel, default: 0] += 1
+            }
+        }
+        guard !labels.isEmpty else { return nil }
+        return labels.map { label in
+            let done = ready[label] ?? 0
+            return done == group.count ? String(localized: "\(label) ready") : String(localized: "\(label) ready: \(done) of \(group.count)")
+        }.joined(separator: " · ")
+    }
+
+    /// One button for the whole row. A row of one keeps the single portion's own identifier.
+    @ViewBuilder private func groupControl(_ group: KitchenWork.StationGroup) -> some View {
+        let name = group.portion.displayName
+        let number = group.portion.portionNo
+        let scope = group.count > 1 ? "group-" : ""
+        let pending = group.entries.contains { runner.isPending($0.task.id) }
+        switch group.state {
+        case "queued":
+            ActionButton(title: String(localized: "Start"), symbol: "flame.fill", pending: pending) {
+                for entry in group.entries { act(entry.task, "kitchen.startTask") }
+            }
+            .accessibilityLabel(Text("Start \(KitchenWords.counted(group.count, name))"))
+            .accessibilityIdentifier("start-\(scope)\(order.displayReference)-\(number)")
+        case "preparing":
+            ActionButton(title: String(localized: "Ready"), symbol: "checkmark", fill: .readyFill, pending: pending) {
+                for entry in group.entries { act(entry.task, "kitchen.readyTask") }
+            }
+            .accessibilityLabel(Text("Mark \(KitchenWords.counted(group.count, name)) ready"))
+            .accessibilityIdentifier("ready-\(scope)\(order.displayReference)-\(number)")
+        case "ready":
+            HStack(spacing: 8) {
+                StatusBadge(text: String(localized: "Ready"), tone: .good)
+                    .accessibilityIdentifier("done-\(scope)\(order.displayReference)-\(number)")
+                // Undoing a whole row at once is rarely what is meant; a row of several is undone
+                // portion by portion, from the opened row.
+                if group.count == 1, runIsOpen, let entry = group.entries.first {
+                    notReady(entry)
                 }
             }
         default:
-            StatusBadge(text: Format.humanize(task.state), tone: .neutral)
+            StatusBadge(text: Format.humanize(group.state), tone: .neutral)
         }
+    }
+
+    /// The same step for one portion of an opened row.
+    @ViewBuilder private func singleControl(_ entry: KitchenWork.Entry) -> some View {
+        let name = entry.portion.displayName
+        let number = entry.portion.portionNo
+        switch entry.task.state {
+        case "queued":
+            ActionButton(title: String(localized: "Start"), symbol: "flame.fill", prominent: false, pending: runner.isPending(entry.task.id)) {
+                act(entry.task, "kitchen.startTask")
+            }
+            .accessibilityLabel(Text("Start \(name), portion \(number)"))
+            .accessibilityIdentifier("start-\(order.displayReference)-\(number)")
+        case "preparing":
+            ActionButton(title: String(localized: "Ready"), symbol: "checkmark", prominent: false, pending: runner.isPending(entry.task.id)) {
+                act(entry.task, "kitchen.readyTask")
+            }
+            .accessibilityLabel(Text("Mark \(name), portion \(number) ready"))
+            .accessibilityIdentifier("ready-\(order.displayReference)-\(number)")
+        case "ready":
+            HStack(spacing: 8) {
+                StatusBadge(text: String(localized: "Ready"), tone: .good)
+                    .accessibilityIdentifier("done-\(order.displayReference)-\(number)")
+                if runIsOpen { notReady(entry) }
+            }
+        default:
+            StatusBadge(text: Format.humanize(entry.task.state), tone: .neutral)
+        }
+    }
+
+    private func notReady(_ entry: KitchenWork.Entry) -> some View {
+        Button("Not ready") { act(entry.task, "kitchen.recallTask") }
+            .buttonStyle(.bordered)
+            .frame(minHeight: 44)
+            .disabled(runner.isPending(entry.task.id))
+            .accessibilityLabel(Text("Mark \(entry.portion.displayName), portion \(entry.portion.portionNo) not ready"))
+            .accessibilityIdentifier("recall-\(order.displayReference)-\(entry.portion.portionNo)")
     }
 }
 
@@ -538,31 +787,35 @@ struct PassSummary: View {
     }
 }
 
+/// A ticket as the pass reads it. The first line answers the pass's question: can this go, and if
+/// not, which station still owes what. Each different preparation is one row with its count;
+/// opening a row shows every portion's progress and where a remake is ordered.
 struct ExpediterTicket: View {
     let order: BoardOrder
     let workspace: Workspace
     @ObservedObject var runner: ActionRunner
     let handoff: () -> Void
     let present: (BoardScreen.BoardSheet) -> Void
+    @State private var open: Set<String> = []
+
+    private var runIsOpen: Bool { order.run?.state == "active" || order.run?.state == "ready" }
+    private var missing: [KitchenWork.Missing] { runIsOpen ? KitchenWork.missing(order) : [] }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             TicketHeader(order: order)
-            HStack(spacing: 8) {
-                readinessBadge
-                if let run = order.run, run.generation > 1 {
-                    StatusBadge(text: Self.replacementName(run.generation), tone: .info, symbol: "arrow.triangle.2.circlepath")
-                }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { statusBadges }
+                VStack(alignment: .leading, spacing: 6) { statusBadges }
             }
             if let reason = order.run?.reason, (order.run?.generation ?? 1) > 1 {
                 Text("Reason: \(reason)").font(.subheadline).foregroundStyle(.secondary)
             }
-            if !reasons.isEmpty, order.readiness != "handed_off" {
-                VStack(alignment: .leading, spacing: 6) {
-                    ForEach(reasons, id: \.self) { reason in
-                        // The symbol follows the ticket's state, not the wording of the sentence.
-                        Label(reason, systemImage: order.readiness == "blocked" ? "hand.raised.fill" : "hourglass")
-                            .font(.subheadline.weight(.medium))
+            if order.readiness != "handed_off", !missingLines.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(missingLines, id: \.self) { line in
+                        Label(line, systemImage: "hourglass")
+                            .font(.subheadline.weight(.semibold))
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -573,13 +826,14 @@ struct ExpediterTicket: View {
                 changeBlock(change)
             }
             ForEach(order.blockedLines) { line in
-                Label("\(Quantity.display(line.quantity)) \(line.name): \(line.reason)", systemImage: "exclamationmark.triangle.fill")
+                Label("\(Quantity.display(line.quantity)) \(line.name) is not sent to any station. A manager needs to give it one.", systemImage: "exclamationmark.triangle.fill")
                     .font(.subheadline)
                     .foregroundStyle(Color.statusWarning)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            ForEach(portionGroups) { group in
+            ForEach(KitchenWork.passGroups(order)) { group in
                 Divider()
-                portionRow(group.portion, together: group.count)
+                row(group)
             }
             HeldLines(order: order, timeZone: workspace.timeZone)
             if !order.handoffs.isEmpty {
@@ -601,18 +855,41 @@ struct ExpediterTicket: View {
         .accessibilityIdentifier("ticket-\(order.displayReference)")
     }
 
-    private var readinessBadge: some View {
+    @ViewBuilder private var statusBadges: some View {
+        statusBadge
+        if let run = order.run, run.generation > 1 {
+            StatusBadge(text: Self.replacementName(run.generation), tone: .info, symbol: "arrow.triangle.2.circlepath")
+        }
+    }
+
+    /// The one word that says where the order stands.
+    private var statusBadge: some View {
         let badge: (String, Tone, String)
         switch order.readiness {
         case "held": badge = (String(localized: "Held"), .neutral, "pause.circle.fill")
-        case "blocked": badge = (String(localized: "Blocked"), .critical, "hand.raised.fill")
-        case "waiting": badge = (String(localized: "Waiting"), .warning, "hourglass")
+        case "blocked":
+            if order.recoveryRequired == true {
+                badge = (String(localized: "On hold: a manager must check this order"), .critical, "hand.raised.fill")
+            } else if !order.changes.isEmpty {
+                badge = (String(localized: "Needs a decision"), .warning, "pencil.circle.fill")
+            } else {
+                badge = (String(localized: "Blocked"), .critical, "hand.raised.fill")
+            }
+        case "waiting": badge = (String(localized: "Missing"), .warning, "hourglass")
         case "ready": badge = (String(localized: "Ready to hand off"), .good, "checkmark.circle.fill")
         case "handed_off": badge = (String(localized: "Handed off"), .info, "checkmark.seal.fill")
         default: badge = (String(localized: "Nothing to prepare"), .neutral, "circle")
         }
         return StatusBadge(text: badge.0, tone: badge.1, symbol: badge.2)
             .accessibilityIdentifier("readiness-\(order.displayReference)")
+    }
+
+    /// Which station still owes what: "2 Burger at Assembly".
+    private var missingLines: [String] {
+        missing.map { station in
+            let items = station.items.map { KitchenWords.counted($0.count, $0.name) }.joined(separator: ", ")
+            return String(localized: "\(items) at \(station.stationLabel)")
+        }
     }
 
     /// The kitchen's name for work sent again after a handoff: "Replacement", then "Replacement 2".
@@ -629,16 +906,9 @@ struct ExpediterTicket: View {
         return String(localized: "Handed off at \(time) by \(who)")
     }
 
-    /// Why the order cannot be handed off yet. A change waiting for a decision has its own card
-    /// below, so its sentence is not repeated here.
-    private var reasons: [String] {
-        let shownBelow = Set(order.changes.map(\.summary))
-        return order.blockedReasons.filter { !shownBelow.contains($0) }
-    }
-
     @ViewBuilder private func changeBlock(_ change: BoardOrder.Change) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label(change.summary, systemImage: "pencil.circle.fill")
+            Label(KitchenWords.change(change), systemImage: "pencil.circle.fill")
                 .font(.subheadline.weight(.semibold))
                 .fixedSize(horizontal: false, vertical: true)
             if workspace.can("kitchen.resolve") {
@@ -669,48 +939,66 @@ struct ExpediterTicket: View {
         }
     }
 
-    private struct PortionGroup: Identifiable {
-        let portion: Portion
-        let count: Int
-        let untouched: Bool
-        var id: Portion.ID { portion.id }
+    private var canRemake: Bool { workspace.can("kitchen.remake") && order.run?.state != "handed_off" }
+
+    /// A row opens when there is progress to see or a remake to order under it.
+    private func canOpen(_ group: KitchenWork.PassGroup) -> Bool {
+        group.portions.contains { portion in portion.tasks.contains { $0.state != "queued" } }
     }
 
-    /// The pass reads a ticket at a glance: identical portions that nobody has started yet are
-    /// one row ("2 × Fries"). As soon as work starts on one, each is listed on its own.
-    private var portionGroups: [PortionGroup] {
-        var groups: [PortionGroup] = []
-        for portion in order.portions {
-            let untouched = !portion.isRemake && !portion.hasOpenChange && portion.tasks.allSatisfy { $0.state == "queued" }
-            if untouched, let last = groups.last, last.untouched, last.portion.orderLineId == portion.orderLineId {
-                groups[groups.count - 1] = PortionGroup(portion: last.portion, count: last.count + 1, untouched: true)
+    @ViewBuilder private func row(_ group: KitchenWork.PassGroup) -> some View {
+        let isOpen = open.contains(group.id)
+        let content = PreparationSummary(portion: group.portion, count: group.count, atPass: true)
+        VStack(alignment: .leading, spacing: 8) {
+            if canOpen(group) {
+                DisclosureRow(isOpen: isOpen, spoken: spoken(group), identifier: "each-\(order.displayReference)-\(group.portion.portionNo)") {
+                    if isOpen { open.remove(group.id) } else { open.insert(group.id) }
+                } label: {
+                    content
+                }
+                .accessibilityHint(Text("Shows each portion"))
             } else {
-                groups.append(PortionGroup(portion: portion, count: 1, untouched: untouched))
+                content
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(spoken(group)))
+            }
+            if isOpen, canOpen(group) {
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(group.portions) { portion in
+                        portionDetail(portion, showsNumber: group.count > 1)
+                    }
+                }
+                .padding(.leading, 36)
             }
         }
-        return groups
     }
 
-    @ViewBuilder private func portionRow(_ portion: Portion, together: Int = 1) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            PortionSummary(portion: portion, countOnLine: portionsOnLine(order, portion), together: together, atPass: true)
-            // Untouched portions are already covered by the "Waiting for…" lines above; the
-            // per-station progress appears once work on a portion has begun.
-            if portion.tasks.contains(where: { $0.state != "queued" }) {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) { taskChips(portion) }
-                    VStack(alignment: .leading, spacing: 6) { taskChips(portion) }
-                }
+    private func spoken(_ group: KitchenWork.PassGroup) -> String {
+        var text = KitchenWords.counted(group.count, KitchenWords.oneLine(group.portion))
+        if group.portion.isRemake { text += ", " + String(localized: "Remake") }
+        if group.portion.hasOpenChange { text += ", " + String(localized: "Changed · needs a decision") }
+        return text
+    }
+
+    @ViewBuilder private func portionDetail(_ portion: Portion, showsNumber: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if showsNumber {
+                Text("Portion \(portion.portionNo)").font(.subheadline.weight(.semibold))
             }
-            if workspace.can("kitchen.remake"), ["preparing", "ready"].contains(portion.state), order.run?.state != "handed_off" {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { taskChips(portion) }
+                VStack(alignment: .leading, spacing: 6) { taskChips(portion) }
+            }
+            if canRemake, ["preparing", "ready"].contains(portion.state) {
                 Button {
-                    present(.remake(order, portion))
+                    present(.mistake(order, portion))
                 } label: {
                     Label("Remake", systemImage: "arrow.counterclockwise")
+                        .frame(minHeight: 30)
                 }
                 .buttonStyle(.bordered)
-                .frame(minHeight: 44)
-                .accessibilityLabel(Text("Remake \(portion.itemName), portion \(portion.portionNo)"))
+                .accessibilityLabel(Text("Remake \(portion.displayName), portion \(portion.portionNo)"))
+                .accessibilityIdentifier("remake-\(order.displayReference)-\(portion.portionNo)")
             }
         }
     }
@@ -732,11 +1020,18 @@ struct ExpediterTicket: View {
         }
     }
 
+    /// Said by VoiceOver on a Hand off button that cannot be used yet.
+    private var notReadyHint: String {
+        if let first = missingLines.first { return String(localized: "Missing: \(first)") }
+        if !order.changes.isEmpty { return String(localized: "Needs a decision") }
+        return String(localized: "Not ready yet")
+    }
+
     @ViewBuilder private var actions: some View {
-        if workspace.can("kitchen.handoff"), let run = order.run, run.state == "active" || run.state == "ready" {
+        if workspace.can("kitchen.handoff"), runIsOpen {
             ActionButton(title: String(localized: "Hand off"), symbol: "tray.and.arrow.up.fill", pending: runner.isPending("handoff-\(order.id)"),
                          disabled: order.readiness != "ready", action: handoff)
-                .accessibilityHint(order.readiness == "ready" ? Text("Hands the whole order to the guest or server") : Text(order.blockedReasons.first ?? String(localized: "Not ready yet")))
+                .accessibilityHint(order.readiness == "ready" ? Text("Hands the whole order to the guest or server") : Text(notReadyHint))
                 .accessibilityIdentifier("handoff-\(order.displayReference)")
         }
         if workspace.can("kitchen.remake"), order.readiness == "handed_off", !order.portions.isEmpty {
@@ -813,7 +1108,7 @@ struct DecisionSheet: View {
         FormSheet(title: Self.title(decision), confirmTitle: String(localized: "Confirm"),
                   confirmDisabled: !ReasonField.valid(reason), runner: runner, confirm: submit) {
             Section("Change on ticket \(order.displayReference)") {
-                Text(change.summary)
+                Text(KitchenWords.change(change))
             }
             if needsDisposition {
                 Section { DispositionPicker(selection: $disposition) }
@@ -838,7 +1133,119 @@ struct DecisionSheet: View {
     }
 }
 
-/// Remakes one portion before handoff. The original stays in the history with what happened to it.
+/// One tap says what went wrong with a portion and sends its remake. The spoiled portion is
+/// recorded as waste and stays used; the new one uses stock when it is started. A cook sees the
+/// two mistakes a cook can report. The pass also has a guest's change, and a way to the full form.
+struct MistakeSheet: View {
+    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var live: LiveStore
+    @Environment(\.dismiss) private var dismiss
+    @StateObject private var runner = ActionRunner()
+    let order: BoardOrder
+    let portion: Portion
+    let atPass: Bool
+    /// Opens the full remake form in place of this sheet.
+    let other: () -> Void
+    /// Called with the words that confirm the remake, once the server has accepted it.
+    let done: (String) -> Void
+
+    private struct Choice: Identifiable {
+        let id: String
+        /// What is kept with the order history. Always the same words, whatever language is shown.
+        let stored: String
+        let title: String
+        let symbol: String
+    }
+
+    private var choices: [Choice] {
+        var list = [
+            Choice(id: "dropped", stored: "Dropped", title: String(localized: "Dropped"), symbol: "arrow.down.to.line"),
+            Choice(id: "made_wrong", stored: "Made wrong", title: String(localized: "Made wrong"), symbol: "xmark.circle"),
+        ]
+        if atPass {
+            list.append(Choice(id: "guest_change", stored: "Guest change", title: String(localized: "Guest change"), symbol: "person.crop.circle.badge.exclamationmark"))
+        }
+        return list
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("What happened to 1 \(portion.displayName)?")
+                        .font(.title3.weight(.semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                    if !portion.modifiers.isEmpty || portion.shownNote != nil {
+                        Text(KitchenWords.oneLine(portion))
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    ForEach(choices) { choice in
+                        ActionButton(title: choice.title, symbol: choice.symbol, prominent: false, pending: runner.isPending(choice.id), disabled: runner.busy) {
+                            Task { await send(choice) }
+                        }
+                        .accessibilityIdentifier("mistake-choice-\(choice.id)")
+                    }
+                    if atPass {
+                        ActionButton(title: String(localized: "Something else…"), symbol: "ellipsis.circle", prominent: false, disabled: runner.busy, action: other)
+                            .accessibilityHint(Text("Type a reason or choose what happened to the food"))
+                            .accessibilityIdentifier("mistake-choice-other")
+                    }
+                    Text("The first one is recorded as waste. A new one goes to the kitchen and uses stock when it is started.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding()
+            }
+            .navigationTitle(Text("Ticket \(order.displayReference)"))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+            }
+            .actionFeedback(runner)
+        }
+        .presentationDetents([.medium, .large])
+    }
+
+    private func send(_ choice: Choice) async {
+        // The versions sent are the ones the board holds now, not the ones this sheet opened with.
+        guard let now = live.board?.orders.first(where: { $0.id == order.id }), let run = now.run,
+              let current = now.portions.first(where: { $0.attemptId == portion.attemptId })
+        else {
+            // The portion left the board while this was open: there is nothing to remake any more.
+            await live.refresh()
+            dismiss()
+            return
+        }
+        var payload: [String: JSONValue] = [
+            "attemptId": .string(current.attemptId),
+            "expectedOrderVersion": .int(now.version), "expectedRunVersion": .int(run.version), "expectedAttemptVersion": .int(current.version),
+        ]
+        if atPass {
+            // The pass may remake for any reason; these three are sent as a remake with waste.
+            payload["reason"] = .string(choice.stored)
+            payload["disposition"] = .string("waste")
+        } else {
+            payload["kind"] = .string(choice.id)
+        }
+        let type = atPass ? "kitchen.remake" : "kitchen.reportMistake"
+        let body = JSONValue.object(payload)
+        let ok = await runner.run(choice.id) { try await model.command(type, body) }
+        await live.refresh()
+        if ok {
+            done(String(localized: "Remake sent for ticket \(order.displayReference)"))
+            dismiss()
+        }
+    }
+}
+
+/// The full remake form, for a reason or an outcome the one-tap choices do not cover.
+/// The original stays in the history with what happened to it.
 struct RemakeSheet: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
@@ -852,7 +1259,7 @@ struct RemakeSheet: View {
         FormSheet(title: String(localized: "Remake"), confirmTitle: String(localized: "Remake"),
                   confirmDisabled: !ReasonField.valid(reason), runner: runner, confirm: submit) {
             Section("Ticket \(order.displayReference)") {
-                Text("\(portion.itemName) · portion \(portion.portionNo)")
+                Text(KitchenWords.oneLine(portion))
             }
             Section { DispositionPicker(selection: $disposition) }
             Section {

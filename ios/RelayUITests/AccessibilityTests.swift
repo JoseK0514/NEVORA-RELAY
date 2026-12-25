@@ -89,8 +89,11 @@ final class AccessibilityTests: RelayUITestCase {
         waitFor(element("staff-\(Fixtures.grill.name)"), "the staff list", timeout: 40)
         audit("device-locked")
         unlock(Fixtures.grill)
-        reveal("start-\(ticket)-1", "Start on the station board", timeout: 90)
+        reveal("start-group-\(ticket)-1", "Start on the station board", timeout: 90)
         audit("station-board")
+        showEachPortion(ticket)
+        reveal("start-\(ticket)-1", "Start for one portion in the opened row", timeout: 30)
+        audit("station-board-row-open")
 
         var report = ["Audited at an accessibility text size: \(audited.joined(separator: ", "))", ""]
         report += ["Findings that fail the test: \(findings.count)"] + findings

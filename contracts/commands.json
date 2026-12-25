@@ -193,6 +193,53 @@
       }
     },
     {
+      "type": "kitchen.reportMistake",
+      "permissions": [
+        "kitchen.work"
+      ],
+      "payload": {
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "attemptId",
+          "kind",
+          "expectedOrderVersion",
+          "expectedRunVersion",
+          "expectedAttemptVersion"
+        ],
+        "properties": {
+          "attemptId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "const": "dropped",
+                "type": "string"
+              },
+              {
+                "const": "made_wrong",
+                "type": "string"
+              }
+            ]
+          },
+          "expectedOrderVersion": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "expectedRunVersion": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "expectedAttemptVersion": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
       "type": "kitchen.resolveChange",
       "permissions": [
         "kitchen.resolve"

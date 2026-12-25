@@ -386,6 +386,82 @@ test('remake before handoff: the first attempt stays consumed, the remake consum
   assert.equal((await s.biz.sql('SELECT 1 FROM fulfillment_runs WHERE order_id = $1', [s.orderId])).length, 1, 'a remake before handoff stays in the same run');
 });
 
+test('a cook reports a dropped burger at their own station: two burgers and one remake use three portions, never four', async () => {
+  const s = await burgers('Cook mistake', '2');
+  const grill = await s.biz.staff('Gary Grill', 'kitchen', ['kitchen.work'], [s.k.grill]);
+  const assembly = await s.biz.staff('Ana Assembly', 'kitchen', ['kitchen.work'], [s.k.assembly]);
+  const mistake = async (kind: string, as: Scope, portionNo = 1) => {
+    const t = (await s.biz.tasks(s.orderId)).find((x) => x.portionNo === portionNo)!;
+    return {
+      attemptId: t.attemptId,
+      payload: { attemptId: t.attemptId, kind, expectedOrderVersion: t.orderVersion, expectedRunVersion: t.runVersion, expectedAttemptVersion: t.attemptVersion },
+      as,
+    };
+  };
+
+  // Nothing has been started: there is nothing to remake, and nothing moves.
+  const early = await mistake('dropped', grill);
+  assert.equal((await s.biz.fail('kitchen.reportMistake', early.payload, { as: grill })).code, 'NOTHING_TO_REMAKE');
+
+  // Grill starts both burgers: two portions used.
+  for (const t of (await s.biz.tasks(s.orderId)).filter((x) => x.station === 'Grill')) await s.biz.act('kitchen.startTask', t.taskId, { as: grill });
+  assert.deepEqual(await stock(s), { beef: ['4.700', '0.000', '4.700'], buns: ['8.000', '0.000', '8.000'] });
+
+  // Assembly has not touched the burger, so it is not Assembly's mistake to report.
+  const notMine = await mistake('dropped', assembly);
+  assert.equal((await s.biz.fail('kitchen.reportMistake', notMine.payload, { as: assembly })).code, 'NOTHING_TO_REMAKE');
+  // Only the two fixed reasons are accepted.
+  const other = await mistake('guest_changed_mind', grill);
+  assert.equal((await s.biz.fail('kitchen.reportMistake', other.payload, { as: grill })).code, 'INVALID_PAYLOAD');
+  assert.deepEqual(await stock(s), { beef: ['4.700', '0.000', '4.700'], buns: ['8.000', '0.000', '8.000'] }, 'a refused report moves nothing');
+
+  // Grill drops the first burger. The dropped one stays used; its remake is reserved, not yet used.
+  const drop = await mistake('dropped', grill);
+  const receipt = await s.biz.cmd('kitchen.reportMistake', drop.payload, { as: grill });
+  assert.equal((receipt.result as any).replacedAttemptId, drop.attemptId);
+  assert.deepEqual(await stock(s), { beef: ['4.700', '0.150', '4.550'], buns: ['8.000', '1.000', '7.000'] });
+  const [old] = await s.biz.sql('SELECT state, disposition, canceled_reason, consumed FROM preparation_attempts WHERE id = $1', [drop.attemptId]);
+  assert.deepEqual(old, { state: 'canceled', disposition: 'waste', canceled_reason: 'Dropped', consumed: true });
+  const waste = await s.biz.sql('SELECT classification, reason, actor_user_id FROM inventory_dispositions WHERE attempt_id = $1', [drop.attemptId]);
+  assert.deepEqual(waste, [{ classification: 'waste', reason: 'Dropped', actor_user_id: grill.userId }], 'the dropped burger is recorded as waste, by the cook who reported it');
+
+  // The same report sent again (stale screen, second tap) is refused and moves nothing.
+  const again = await s.biz.fail('kitchen.reportMistake', drop.payload, { as: grill });
+  assert.ok(
+    ['ORDER_VERSION_CONFLICT', 'RUN_VERSION_CONFLICT', 'ATTEMPT_VERSION_CONFLICT', 'ATTEMPT_NOT_CURRENT'].includes(again.code),
+    `a repeated report is refused (${again.code})`,
+  );
+  assert.deepEqual(await stock(s), { beef: ['4.700', '0.150', '4.550'], buns: ['8.000', '1.000', '7.000'] });
+
+  // The remake is cooked and the order goes out once: three portions used in total.
+  await finishAll(s);
+  assert.deepEqual(await stock(s), { beef: ['4.550', '0.000', '4.550'], buns: ['7.000', '0.000', '7.000'] });
+  await handoff(s);
+  const used = await s.biz.sql('SELECT 1 FROM preparation_attempts WHERE order_id = $1 AND consumed', [s.orderId]);
+  assert.equal(used.length, 3, 'two burgers and one remake: three portions used stock');
+  assert.equal((await movements(s, s.k.beef)).filter((m) => m.kind === 'consumption').length, 3);
+  assert.equal((await s.biz.sql('SELECT 1 FROM handoffs WHERE order_id = $1', [s.orderId])).length, 1);
+});
+
+test('a cook cannot report a mistake for a station they are not assigned to', async () => {
+  const s = await burgers('Cook mistake scope', '1');
+  await startPortion(s, 1, 'Grill');
+  const { biz: otherBiz, k: otherK } = await kitchen('Cook mistake elsewhere');
+  const outsider = await otherBiz.staff('Olga Outside', 'kitchen', ['kitchen.work'], [otherK.grill]);
+  const t = (await s.biz.tasks(s.orderId))[0]!;
+  const payload = { attemptId: t.attemptId, kind: 'dropped', expectedOrderVersion: t.orderVersion, expectedRunVersion: t.runVersion, expectedAttemptVersion: t.attemptVersion };
+  const refused = await otherBiz.fail('kitchen.reportMistake', payload, { as: outsider });
+  assert.ok(['NOT_FOUND', 'STATION_NOT_ASSIGNED'].includes(refused.code), `another business cannot reach this portion (${refused.code})`);
+  // Someone at this location without a station on the portion is refused by station scope.
+  const [fryer] = await s.biz.sql<{ id: string }>(`INSERT INTO stations (business_id, location_id, label, sort_order) VALUES ($1, $2, 'Fryer', 9) RETURNING id`, [
+    s.biz.businessId,
+    s.biz.locationId,
+  ]);
+  const fry = await s.biz.staff('Finn Fryer', 'kitchen', ['kitchen.work'], [fryer!.id]);
+  assert.equal((await s.biz.fail('kitchen.reportMistake', payload, { as: fry })).code, 'STATION_NOT_ASSIGNED');
+  assert.deepEqual(await stock(s), { beef: ['4.850', '0.000', '4.850'], buns: ['9.000', '0.000', '9.000'] });
+});
+
 test('payment-only refund changes nothing in the kitchen or in stock; a late item change after handoff becomes a review', async () => {
   const s = await burgers('Refund', '1');
   await finishAll(s);

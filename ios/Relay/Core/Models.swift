@@ -166,6 +166,10 @@ struct BoardOrder: Decodable, Identifiable, Equatable {
         let id: String
         let kind: String
         let summary: String
+        /// The facts behind `summary`, so the notice can be worded in the device's language.
+        let itemName: String?
+        let newModifiers: [Portion.Modifier]?
+        let newNote: String?
         let attemptId: String?
         let orderLineId: String?
         let sourceRevisionNo: Int
@@ -207,6 +211,8 @@ struct BoardOrder: Decodable, Identifiable, Equatable {
     let revisionNo: Int
     let run: Run?
     let readiness: String
+    /// Set while the order is quarantined after a recovery and a manager has to reconcile it.
+    let recoveryRequired: Bool?
     let blockedReasons: [String]
     let changes: [Change]
     let portions: [Portion]

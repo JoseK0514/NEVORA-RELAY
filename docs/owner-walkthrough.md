@@ -47,19 +47,21 @@ Ticket 0042, two burgers, held at the POS. The command prints the order id (`ord
 ./scripts/demo-order release <the ord_… id>
 ```
 
-- iPhone: ticket 0042 appears for Gary without a refresh, with a **Start** button for each
-  burger and **Start all 2** above them.
+- iPhone: ticket 0042 appears for Gary without a refresh, as one row: **2 Burger** with one
+  **Start**. Identical items are one row with their count. The line **To make** at the top
+  adds the same item up across every open ticket; it is for reading and marks nothing done.
 - iPad, **Inventory**: beef 5.000 on hand, 0.300 reserved, 4.700 available. Buns 10, 2, 8.
 
 ## 5. Cook
 
-- iPhone, Gary: tap **Start** on portion 1. Beef becomes 4.850 on hand, 0.150 reserved. The
-  available figure stays 4.700: cooking turns a reservation into consumption, it does not take
-  more.
-- Tap **Start** on portion 2. Beef 4.700, reserved 0, available 4.700. Buns 8, 0, 8.
-- Tap **Ready** on both (or **All 2 ready**).
-- iPad, **Kitchen**: ticket 0042 says **Waiting**, each burger shows **Assembly not started**,
-  and **Hand off** is disabled. One station being done is not the order being done.
+- iPhone, Gary: tap the row to open it, then **Start** on portion 1. (One tap on the row's own
+  **Start** starts both; opening the row is for doing one at a time.) Beef becomes 4.850 on
+  hand, 0.150 reserved. The available figure stays 4.700: cooking turns a reservation into
+  consumption, it does not take more.
+- Tap **Start** on the other burger. Beef 4.700, reserved 0, available 4.700. Buns 8, 0, 8.
+- Tap **Ready**. Both burgers are one row again, and one tap marks both.
+- iPad, **Kitchen**: ticket 0042 says **Missing** and **2 Burger at Assembly**, and **Hand
+  off** is disabled. One station being done is not the order being done.
 - iPhone: tap **Lock**, then unlock as **Ana Assembly**, PIN `5913`. Start and Ready both
   portions. Stock does not move: each burger was already consumed once.
 
@@ -88,6 +90,13 @@ Ticket 0042, two burgers, held at the POS. The command prints the order id (`ord
 
 ## If you have two more minutes
 
+- **A dropped burger.** On the line device, after **Start**: tap the row, **Report a mistake**,
+  **Dropped**. One tap. The dropped burger stays used and is recorded as waste; a remake appears
+  on the ticket and uses stock when it is started. Two burgers and one remake use three
+  portions, never four.
+- **Spanish.** In the simulator: **Settings → General → Language & Region**, add Spanish and
+  put it first. The kitchen device (pairing, PIN, station, pass and their messages) reads in
+  Spanish. The owner and manager screens are still English only.
 - **A replacement.** iPad, **Kitchen**, **Show handed off (1)**, ticket 0042: **Open
   replacement**, one burger, pick or type a reason, **Send to kitchen**.
   A second run opens; the first handoff stays in the history. Cook and hand it off: beef ends at
