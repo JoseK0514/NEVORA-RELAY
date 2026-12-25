@@ -214,7 +214,7 @@ against the real local server.
 
 | Part | Checks |
 | --- | --- |
-| Unit tests | 155 |
+| Unit tests | 156 |
 | Owner: stock, recipes, menu | 135 |
 | Owner: today, orders, records, settings | 241 |
 | Layout: nothing cut off or overlapping, phone to desktop, up to 200% text | 29 |
