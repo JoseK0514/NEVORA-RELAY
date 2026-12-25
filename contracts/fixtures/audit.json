@@ -61,16 +61,14 @@
     },
     {
       "id": "00000000-0000-4000-8000-000000000105",
-      "action": "order.revision.applied",
+      "action": "orders.reprocessed",
       "objectType": "order",
       "objectId": "00000000-0000-4000-8000-000000000044",
       "actor": "Olivia Owner",
       "device": null,
       "reason": null,
       "detail": {
-        "source": "reprocess",
-        "revision": 1,
-        "externalOrderId": "ord_000002"
+        "after": "menu_item_set_up"
       },
       "at": "2026-01-15T17:30:00.000Z"
     },
@@ -91,14 +89,16 @@
     },
     {
       "id": "00000000-0000-4000-8000-000000000107",
-      "action": "orders.reprocessed",
+      "action": "order.revision.applied",
       "objectType": "order",
       "objectId": "00000000-0000-4000-8000-000000000044",
       "actor": "Olivia Owner",
       "device": null,
       "reason": null,
       "detail": {
-        "after": "menu_item_set_up"
+        "source": "reprocess",
+        "revision": 1,
+        "externalOrderId": "ord_000002"
       },
       "at": "2026-01-15T17:30:00.000Z"
     },

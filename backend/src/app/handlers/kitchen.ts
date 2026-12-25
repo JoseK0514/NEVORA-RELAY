@@ -13,10 +13,10 @@ import {
   createPortion,
   type LineRow,
   openRun,
+  placeOf,
   portionsFor,
   recomputeRun,
   revertPreparation,
-  stationsOf,
   touchOrder,
   UNDO_START_SECONDS,
 } from '../kitchen.ts';
@@ -405,20 +405,26 @@ async function lineOf(ctx: CommandCtx, workUnitId: string): Promise<LineRow & Re
 }
 
 async function replaceAttempt(ctx: CommandCtx, g: Graph, reason: string, disposition: string, deciding: string | null = null): Promise<string> {
-  const stationIds = await stationsOf(ctx, g.attempt.id);
-  // The old attempt stays in history with its consumption; the new one reserves and consumes on its own.
-  await cancelAttempt(ctx, g.attempt as never, { reason, disposition, keepRequirement: true });
   const line = await lineOf(ctx, g.attempt.work_unit_id);
-  const unit = await ctx.tx.one<{ quantity_kind: string; stands_in: boolean }>(
-    `SELECT CASE WHEN EXISTS (SELECT 1 FROM work_units x WHERE x.order_line_id = w.order_line_id AND x.id <> w.id AND x.run_id = w.run_id AND x.state <> 'canceled') THEN 'count'
-              ELSE coalesce(m.quantity_kind, 'count') END AS quantity_kind, EXISTS (SELECT 1 FROM preparation_attempts f WHERE f.work_unit_id = w.id AND f.attempt_number = 1 AND f.remake_of_id IS NOT NULL) AS stands_in
+  const own = parseQty(g.attempt.qty);
+  const unit = await ctx.tx.one<{ kind: string; stands_in: boolean; others: string }>(
+    `SELECT coalesce(l.quantity_kind, m.quantity_kind, 'count') AS kind,
+       EXISTS (SELECT 1 FROM preparation_attempts f WHERE f.work_unit_id = w.id AND f.attempt_number = 1 AND f.remake_of_id IS NOT NULL) AS stands_in,
+       (SELECT coalesce(sum(x.qty), 0) FROM fulfillment_requirements q JOIN work_units x ON x.id = q.work_unit_id JOIN fulfillment_runs r ON r.id = q.run_id
+          JOIN preparation_attempts c ON c.id = q.current_attempt_id
+        WHERE x.order_line_id = l.id AND x.id <> w.id AND q.status = 'required' AND (r.state = 'handed_off' OR r.closed_outcome IS NOT NULL OR (r.id = w.run_id AND NOT c.qty_exempt))
+          AND NOT EXISTS (SELECT 1 FROM preparation_attempts f WHERE f.work_unit_id = x.id AND f.attempt_number = 1 AND f.remake_of_id IS NOT NULL)) AS others
      FROM work_units w JOIN order_lines l ON l.id = w.order_line_id LEFT JOIN menu_items m ON m.id = l.menu_item_id WHERE w.id = $1`,
     [g.attempt.work_unit_id],
   );
-  // A weighed item is cooked again at the weight the order has now, not the one it started with. A
-  // line that is in the kitchen as several portions stays counted: each is its own portion.
-  const weight = fromDb(line.released_qty);
-  const qty = unit.quantity_kind === 'weighed' && !unit.stands_in && weight > 0n ? weight : parseQty(g.attempt.qty);
+  // A weighed portion is cooked again at the weight the order has now, not the one it started with:
+  // what is left of the line without its other portions. A unit is a unit.
+  const rest = fromDb(line.released_qty) - fromDb(unit.others);
+  const keeps = unit.stands_in || g.attempt.qty_exempt || (unit.kind === 'count' && own === 1_000_000n) || rest <= 0n;
+  const qty = keeps ? own : rest;
+  const insteadOf = await placeOf(ctx, g.attempt.id);
+  // The old attempt stays in history with its consumption; the new one reserves and consumes on its own.
+  await cancelAttempt(ctx, g.attempt as never, { reason, disposition, keepRequirement: true });
   const next = await ctx.tx.one<{ n: number }>('SELECT max(attempt_number) + 1 AS n FROM preparation_attempts WHERE work_unit_id = $1', [g.attempt.work_unit_id]);
   const newId = await createAttempt(ctx, {
     orderId: g.order.id,
@@ -430,7 +436,7 @@ async function replaceAttempt(ctx: CommandCtx, g: Graph, reason: string, disposi
     revisionNo: g.order.current_revision_no,
     remakeOfId: g.attempt.id,
     remakeReason: reason,
-    stationIds,
+    insteadOf,
   });
   if (qty !== parseQty(g.attempt.qty)) {
     await ctx.tx.query('UPDATE work_units SET qty = $2, version = version + 1 WHERE id = $1', [g.attempt.work_unit_id, formatQty(qty)]);
@@ -631,11 +637,12 @@ export const openReplacementRun = defineHandler({
       );
       // "1" of a weighed item is one piece, as heavy as the one on the order.
       let portionsOf: Micro[];
-      if (mi.quantity_kind === 'weighed') {
+      const kind: string = line.quantity_kind ?? mi.quantity_kind;
+      if (kind === 'weighed') {
         if (!isWhole(qty) || wholeUnits(qty) > MAX_PIECES) throw unprocessable('WHOLE_PIECES_ONLY', `Say how many pieces of ${line.name} to send, from 1 to ${MAX_PIECES}.`);
         const released = fromDb(line.released_qty);
         portionsOf = Array.from({ length: wholeUnits(qty) }, () => (released > 0n ? released : fromDb(line.ordered_qty)));
-      } else portionsOf = portionsFor(qty, mi.quantity_kind);
+      } else portionsOf = portionsFor(qty, kind);
       for (const q of portionsOf) {
         await createPortion(ctx, { orderId: p.orderId, runId, line, qty: q, revisionNo: order.current_revision_no, remakeOfId: original?.id ?? null, remakeReason: p.reason });
         portions++;

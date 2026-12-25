@@ -156,5 +156,5 @@ are his, or that change an earlier rule:
 | Closing an old ticket | A manager or the owner, with one answer: it was cooked (ingredients are deducted) or it was not (nothing is deducted for portions nobody started). What was already deducted stays deducted. | José |
 | What "quiet" means | No tap and no new order for 15 minutes. | Engineering, told to José |
 | Changing how a dish is set up | New orders follow the new setup. Tickets already in the kitchen keep their stations and number of portions; only their missing recipe is filled in. | Engineering |
-| Choosing a new password on an invitation | Only for someone this restaurant already knows, who has no active access that uses a password. | Engineering |
+| Choosing a new password on an invitation | Only for someone this restaurant already knows, who has no active access that uses a password, and only when the person who invited them manages the team everywhere they work. | Engineering |
 | People at another location | Looked after by whoever manages that location, also when the manager has full team access here. | Engineering |

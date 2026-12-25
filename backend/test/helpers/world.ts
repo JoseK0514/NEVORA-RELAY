@@ -70,6 +70,8 @@ export interface OrderDraft {
   serviceType: 'dine_in' | 'takeout' | 'delivery';
   tableRef?: string | null;
   pickupRef?: string | null;
+  /** A fixed day in the past when left out. */
+  placedAt?: string;
   commercialState: 'open' | 'completed' | 'canceled';
   paymentState: 'unpaid' | 'paid' | 'partially_refunded' | 'refunded';
   lines: CanonicalLine[];
@@ -180,7 +182,7 @@ async function createBusiness(w: { deps: AppDeps; app: Pool; owner: Pool }, labe
     ...(d.pickupRef !== undefined ? { pickupRef: d.pickupRef } : {}),
     commercialState: d.commercialState,
     paymentState: d.paymentState,
-    placedAt: '2026-12-24T17:00:00.000Z',
+    placedAt: d.placedAt ?? '2026-12-24T17:00:00.000Z',
     updatedAt: new Date().toISOString(),
     lines: structuredClone(d.lines),
     warnings: [],

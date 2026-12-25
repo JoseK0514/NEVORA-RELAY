@@ -161,6 +161,17 @@ describe('Passwords, locations and screens left alone', () => {
     assert.equal(code(await s.tryCmd(boss, r.locationId, 'access.updateGrant', { membershipId, permissions: ['kitchen.view'] })), 'NOT_FOUND');
     assert.equal(code(await s.tryCmd(r.owner, r.locationId, 'access.revokeMember', { membershipId, reason: 'Not here any more' })), 'NOT_FOUND');
 
+    // Nor can they get into a cook's account with an invitation of their own.
+    await redeem({ code: await invite(r, 'cook.main@example.test', 'kitchen'), password: 'main-cooks-password', pin: '593715' });
+    const HARBOR_BOSS = {
+      ...{ displayName: 'Harbor Boss', email: 'harbor.boss@example.test', role: 'manager' },
+      permissions: ['team.manage', 'kitchen.view', 'kitchen.work'],
+    };
+    const hb = await redeem({ code: (await s.cmd(r.owner, harbor, 'access.invite', HARBOR_BOSS)).result.shownOnce.code, password: 'harbor-boss-password' });
+    const theirs = await s.cmd({ token: hb.body.token }, harbor, 'access.invite', { displayName: 'Cook', email: 'cook.main@example.test', role: 'kitchen' });
+    const taken = await redeem({ code: theirs.result.shownOnce.code, password: 'a-password-of-mine', pin: '640281', newPassword: true });
+    assert.deepEqual([taken.status, taken.body.error?.code], [409, 'ACCOUNT_IN_USE']);
+
     // A cook only ever typed a PIN. Invited to a second kitchen, they may choose a new password.
     const cook = 'cook.two@example.test';
     await redeem({ code: await invite(r, cook, 'kitchen'), password: 'cooks-first-password', pin: '482715' });
