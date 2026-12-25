@@ -92,17 +92,21 @@ final class ReconnectTests: RelayUITestCase {
     private func undoAHandoff(_ ticket: String, _ api: OwnerAPI) throws -> UndoResult {
         let handoff = element("handoff-\(ticket)")
         waitUntil("ticket \(ticket) can be handed off", timeout: 60) { handoff.exists && handoff.isEnabled }
-        press(handoff)
+        // Undo comes where Hand off was. The second tap of a double tap must not take it back.
+        pressTwice(handoff)
         let undo = waitFor(element("undo-handoff-\(ticket)"), "Undo after Hand off, on the ticket", timeout: 25)
         XCTAssertTrue(element("readiness-\(ticket)").label.contains("Handed off"), "The ticket says that it was handed off")
         capture("02b-handed-off-undo-offered")
         func standing() throws -> [[String: Any]] { (try api.order(reference: ticket)?["handoffs"] as? [[String: Any]]) ?? [] }
+        func wasUndone() throws -> Bool {
+            let timeline = (try api.order(reference: ticket)?["timeline"] as? [[String: Any]]) ?? []
+            return timeline.contains { $0["kind"] as? String == "handoff_undone" }
+        }
+        XCTAssertEqual(try standing().count, 1, "A double tap on Hand off leaves the order handed off")
+        XCTAssertFalse(try wasUndone(), "A double tap on Hand off does not undo it")
         let result = try pressUndo(undo, "Hand off of ticket \(ticket)",
                                    done: { OwnerAPI.time(try standing().first?["committedAt"]) },
-                                   undone: {
-                                       let timeline = (try api.order(reference: ticket)?["timeline"] as? [[String: Any]]) ?? []
-                                       return timeline.contains { $0["kind"] as? String == "handoff_undone" }
-                                   })
+                                   undone: wasUndone)
         guard result == .undone else {
             XCTAssertEqual(try standing().count, 1, "Not undone: the Hand off stands")
             return result

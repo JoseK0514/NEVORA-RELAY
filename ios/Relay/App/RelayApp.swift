@@ -111,7 +111,7 @@ private struct ReadyView: View {
                     }
                 }
             }
-            .environmentObject(live)
+            .modifier(FollowsLive(live: live))
             .id(workspace.locationId)
         } else if model.session?.businesses.isEmpty == false {
             NoLocationAccessView()

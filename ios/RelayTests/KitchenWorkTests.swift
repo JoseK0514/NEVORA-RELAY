@@ -311,6 +311,37 @@ final class KitchenWorkTests: XCTestCase {
         XCTAssertEqual(KitchenWork.wait(minutes: 0, target: 0), .onTime, "a nonsense target never makes a new ticket late")
     }
 
+    func testTheLayoutOfATicketChangesWithAStepAndNotWithEveryReading() throws {
+        let ticket = try order("0042", [Spec(), Spec()])
+        let read = lastJSON
+        func again(_ state: String) throws -> BoardOrder {
+            var json = read
+            json["version"] = 2
+            var portions = json["portions"] as? [[String: Any]] ?? []
+            var tasks = portions[0]["tasks"] as? [[String: Any]] ?? []
+            tasks[0]["state"] = state
+            portions[0]["tasks"] = tasks
+            portions[0]["state"] = state
+            json["portions"] = portions
+            return try RelayJSON.decoder.decode(BoardOrder.self, from: JSONSerialization.data(withJSONObject: json))
+        }
+        let before = KitchenWork.stationLayout(ticket)
+        XCTAssertEqual(before.steps.count, 2)
+        XCTAssertEqual(before.rows, 1)
+        XCTAssertEqual(KitchenWork.stationLayout(try again("queued")), before)
+        XCTAssertNotEqual(KitchenWork.stationLayout(try again("preparing")), before)
+    }
+
+    func testTheWaitFollowsTheServersClockWhateverTheDeviceSays() {
+        let released = Date(timeIntervalSince1970: 1_800_000_000), server = released.addingTimeInterval(9 * 60 + 59)
+        for ahead: TimeInterval in [-2700, 0, 2700] {
+            let device = server.addingTimeInterval(-ahead)
+            XCTAssertEqual(KitchenWork.minutesWaited(since: released, deviceNow: device, offset: ahead), 9)
+            XCTAssertEqual(KitchenWork.minutesWaited(since: released, deviceNow: device.addingTimeInterval(1), offset: ahead), 10)
+        }
+        XCTAssertEqual(KitchenWork.minutesWaited(since: released, deviceNow: released.addingTimeInterval(-90), offset: 0), 0, "never below zero")
+    }
+
     func testRecordedBoardsCarryTheTargetTimeAndTheUndoOffer() throws {
         let station = try Fixture.decode(Board.self, "board-station")
         XCTAssertEqual(station.targetTicketMinutes, 10)

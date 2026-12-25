@@ -359,10 +359,21 @@ class RelayUITestCase: XCTestCase {
         press(target)
     }
 
+    /// Taps a button twice, as a nervous finger does.
+    func pressTwice(_ target: XCUIElement) {
+        for _ in 0..<4 where !target.isHittable {
+            guard dragTowards(target) else { break }
+        }
+        target.doubleTap()
+    }
+
     /// Taps an Undo and asks the server what came of it. A tap that was over while the server's 30
     /// seconds still ran must have worked; anything else fails the test here. `done` is the server's
     /// time of the step being undone. The simulator and the server share the Mac's clock.
     func pressUndo(_ undo: XCUIElement, _ what: String, done: () throws -> Date?, undone: () throws -> Bool, file: StaticString = #filePath, line: UInt = #line) throws -> UndoResult {
+        // A button that has just taken the place of another takes no tap for a moment.
+        let shown = Date()
+        while !(undo.exists && undo.isEnabled && undo.isHittable), Date().timeIntervalSince(shown) < 2 { Thread.sleep(forTimeInterval: 0.1) }
         let began = Date()
         if undo.exists { press(undo) }
         let ended = Date()

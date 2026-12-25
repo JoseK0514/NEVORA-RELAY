@@ -609,14 +609,75 @@ private struct TicketTargetMinutesKey: EnvironmentKey {
     static let defaultValue = KitchenWork.defaultTargetMinutes
 }
 
+private struct ServerClockOffsetKey: EnvironmentKey {
+    static let defaultValue: TimeInterval = 0
+}
+
 extension EnvironmentValues {
     var ticketTargetMinutes: Int {
         get { self[TicketTargetMinutesKey.self] }
         set { self[TicketTargetMinutesKey.self] = newValue }
     }
+
+    /// How far the server's clock is ahead of this device's. A tablet on a kitchen wall can be minutes
+    /// off, and how long a ticket has waited must not depend on that.
+    var serverClockOffset: TimeInterval {
+        get { self[ServerClockOffsetKey.self] }
+        set { self[ServerClockOffsetKey.self] = newValue }
+    }
 }
 
-/// Elapsed time that keeps counting without an animation.
+/// Gives the screens under it the live store and the server's clock as that last measured it.
+struct FollowsLive: ViewModifier {
+    @ObservedObject var live: LiveStore
+
+    func body(content: Content) -> some View {
+        content
+            .environmentObject(live)
+            .environment(\.serverClockOffset, live.serverClockOffset)
+    }
+}
+
+/// A button that has just taken the place of another takes no tap for a moment. It looks the same.
+/// VoiceOver and Switch Control act on what they name, not on a place, so for them nothing waits.
+/// Meanwhile it is not in the accessibility tree, so a UI test finds it when it can be tapped.
+private struct HeldButton: ViewModifier {
+    let held: Bool
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+    @Environment(\.accessibilitySwitchControlEnabled) private var switchControl
+
+    func body(content: Content) -> some View {
+        let waits = held && !voiceOver && !switchControl
+        content
+            .allowsHitTesting(!waits)
+            .accessibilityHidden(waits)
+    }
+}
+
+/// Follows what stands on a ticket, and lets go of its buttons when their moment is over.
+private struct FollowsButtons: ViewModifier {
+    @Binding var fresh: FreshButtons
+    let layout: FreshButtons.Layout
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: layout, initial: true) { _, now in fresh.note(now, at: Date()) }
+            .task(id: fresh.nextEnd) {
+                guard let end = fresh.nextEnd else { return }
+                do { try await Task.sleep(for: .seconds(max(0, end.timeIntervalSinceNow))) } catch { return }
+                // Just past it, so that no rounding leaves it held.
+                fresh.release(at: max(Date(), end))
+            }
+    }
+}
+
+extension View {
+    /// See `FreshButtons`.
+    func held(_ held: Bool) -> some View { modifier(HeldButton(held: held)) }
+    func follows(_ layout: FreshButtons.Layout, with fresh: Binding<FreshButtons>) -> some View { modifier(FollowsButtons(fresh: fresh, layout: layout)) }
+}
+
+/// Elapsed time that keeps counting without an animation, by the server's clock.
 struct ElapsedLabel: View {
     let since: Date
     /// Off where the row already has its own clock symbol.
@@ -628,6 +689,7 @@ struct ElapsedLabel: View {
     /// as colour.
     var escalates = false
     @Environment(\.ticketTargetMinutes) private var target
+    @Environment(\.serverClockOffset) private var offset
 
     static func tone(minutes: Int, target: Int = KitchenWork.defaultTargetMinutes) -> Tone {
         switch KitchenWork.wait(minutes: minutes, target: target) {
@@ -639,9 +701,9 @@ struct ElapsedLabel: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 15)) { context in
-            let elapsed = Format.elapsed(since: since, now: context.date)
+            let elapsed = Format.elapsed(since: since, now: context.date.addingTimeInterval(offset))
             let text = oldest ? String(localized: "Oldest ticket · \(elapsed)") : elapsed
-            let tone = escalates ? Self.tone(minutes: max(0, Int(context.date.timeIntervalSince(since))) / 60, target: target) : .neutral
+            let tone = escalates ? Self.tone(minutes: KitchenWork.minutesWaited(since: since, deviceNow: context.date, offset: offset), target: target) : .neutral
             Group {
                 if showsIcon {
                     Label(text, systemImage: tone == .critical ? "exclamationmark.circle.fill" : "clock")
