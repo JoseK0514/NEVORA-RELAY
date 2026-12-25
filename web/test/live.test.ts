@@ -17,6 +17,7 @@ function fakeServer() {
   let gone = false;
   let opened = 0;
   let slow = 0;
+  let ahead = 0;
   let reads = 0;
   let stream: ReadableStreamDefaultController<Uint8Array> | null = null;
   const say = (event: string, data: unknown) => stream?.enqueue(new TextEncoder().encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
@@ -37,7 +38,7 @@ function fakeServer() {
     }
     if (boardDown) throw new TypeError('Failed to fetch');
     reads += 1;
-    const answer = { serverTime: new Date().toISOString(), cursor: cursor(), orders: orders.map((r) => ({ displayReference: r })), stations: [] };
+    const answer = { serverTime: new Date(Date.now() + ahead).toISOString(), cursor: cursor(), orders: orders.map((r) => ({ displayReference: r })), stations: [] };
     if (slow) await wait(slow);
     return Response.json(answer);
   }) as unknown as typeof fetch;
@@ -71,6 +72,10 @@ function fakeServer() {
     setBoardDown(value: boolean) {
       boardDown = value;
     },
+    /** How far the server's clock is ahead of this device's. */
+    setAhead(ms: number) {
+      ahead = ms;
+    },
     /** How long an answer is on its way. It says what was true when it was asked for. */
     setSlow(ms: number) {
       slow = ms;
@@ -96,6 +101,16 @@ test('a ticket whose event arrived just before the network dropped is on the boa
   const board = shown(live);
   live.stop();
   assert.deepEqual(board, ['101', '102'], `connection is live and no notice is shown, but the board holds ${board}`);
+});
+
+test('a device whose clock is wrong counts by the server\'s', async () => {
+  const server = fakeServer();
+  const live = follow(server);
+  for (const minutes of [20, -20]) {
+    server.setAhead(minutes * 60_000);
+    await live.refresh();
+    assert.ok(Math.abs(live.getState().serverClockOffset - minutes * 60_000) < 1000, `${minutes} minutes`);
+  }
 });
 
 test('one failed board read while the stream stays up is made good', async () => {

@@ -13,6 +13,8 @@ export interface SheetContext {
   live: LiveStore;
   /** The board's own runner, for the words that confirm an action after its sheet has closed. */
   board: ActionRunner;
+  /** The replacements sent from this screen: the ticket, and the run it had before. They are not news here. */
+  ownRuns?: Map<string, number>;
   close: () => void;
 }
 
@@ -323,7 +325,14 @@ export function ReplacementSheet({ order, ctx }: { order: BoardOrder; ctx: Sheet
     setSaw(now ?? saw);
     if (check.state === 'reopened') return refuse(runner, t('This ticket went back to the kitchen while this was open. Check it before you send more.'));
     if (check.state === 'changed') return refuse(runner, `${check.changes.map(changeText).join(' ')} ${t('Send again if the replacement is still right.')}`);
-    return ctx.model.command('kitchen.openReplacementRun', { orderId: order.id, items, reason: reason.trim(), expectedOrderVersion: check.version });
+    // Noted before it is sent: the board may show it sooner than the answer is here.
+    ctx.ownRuns?.set(order.id, now?.run?.generation ?? 0);
+    try {
+      return await ctx.model.command('kitchen.openReplacementRun', { orderId: order.id, items, reason: reason.trim(), expectedOrderVersion: check.version });
+    } catch (error) {
+      ctx.ownRuns?.delete(order.id);
+      throw error;
+    }
   }
 
   async function submit() {

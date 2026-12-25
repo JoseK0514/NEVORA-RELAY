@@ -8,7 +8,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { dropDatabase, ROOT, urls } from '../../scripts/lib/pg.mjs';
+import { dropDatabase, ensureCluster, ROOT, urls } from '../../scripts/lib/pg.mjs';
 import { API_PORT, down, farDayCutoff, up } from '../../scripts/lib/stack.mjs';
 import { misfits } from './fit.mjs';
 
@@ -219,7 +219,11 @@ export async function leaveAlone(person) {
   }
 }
 
-/** Writes down each sound the page starts and each time it asks to keep the screen on or lets go. */
+/**
+ * Writes down each sound the page starts and each time it asks to keep the screen on or lets go.
+ * The browser of these runs lets every page make a sound. A tablet's does not until the page is
+ * touched, and again after a reload, so that rule is put in here.
+ */
 export const listen = (context) =>
   context.addInitScript(() => {
     window.heard = { tones: 0, awake: 0 };
@@ -227,6 +231,20 @@ export const listen = (context) =>
     AudioContext.prototype.createOscillator = function (...args) {
       window.heard.tones += 1;
       return tone.apply(this, args);
+    };
+    const state = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'state').get;
+    const resume = AudioContext.prototype.resume;
+    const woken = new WeakSet();
+    Object.defineProperty(AudioContext.prototype, 'state', {
+      get() {
+        return woken.has(this) ? state.call(this) : 'suspended';
+      },
+    });
+    AudioContext.prototype.resume = async function () {
+      if (!navigator.userActivation.hasBeenActive) return new Promise(() => {});
+      woken.add(this);
+      await resume.call(this);
+      this.dispatchEvent(new Event('statechange'));
     };
     const request = async () => {
       window.heard.awake += 1;
@@ -236,6 +254,43 @@ export const listen = (context) =>
     };
     Object.defineProperty(navigator, 'wakeLock', { value: { request }, configurable: true });
   });
+
+/** A tablet whose own clock is wrong by this many minutes, as one that lost its power may be. */
+export const clockOff = (context, minutes) =>
+  context.addInitScript((ms) => {
+    const now = Date.now.bind(Date);
+    Date.now = () => now() + ms;
+  }, minutes * 60_000);
+
+/** The steps this page sends to the kitchen, from now on. */
+export function sentBy(page) {
+  const sent = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.url().endsWith('/commands')) sent.push(request.postDataJSON().type.replace('kitchen.', ''));
+  });
+  return sent;
+}
+
+/**
+ * Taps one spot again and again, as a hurried hand does: at once, and at the moments when what the
+ * first tap was for has just made room for something else.
+ */
+export async function hurriedTaps(page, control, { at = 0.2, after = [150, 300, 500] } = {}) {
+  await control.scrollIntoViewIfNeeded();
+  // It has been there for a while: a person sees it before they tap.
+  await sleep(1000);
+  const box = await control.boundingBox();
+  const spot = [box.x + box.width * at, box.y + box.height / 2];
+  const began = Date.now();
+  await page.touchscreen.tap(...spot);
+  for (const moment of after) {
+    await sleep(Math.max(0, moment - (Date.now() - began)));
+    await page.touchscreen.tap(...spot);
+  }
+}
+
+/** Where the keyboard is. */
+export const focusOf = (page) => page.evaluate(() => document.activeElement?.dataset.testid ?? document.activeElement?.tagName);
 
 /**
  * One run from an empty database to its verdict. `work` gets the browser and the folder for
@@ -260,6 +315,8 @@ export async function run({ name: given, database: base, seed = true, folders = 
     });
   }
   try {
+    // A run by itself may be the first to need PostgreSQL.
+    ensureCluster();
     dropDatabase(database);
     dropDatabase(`${database}_ctl`);
     process.env.RELAY_SEED_DAY_CUTOFF ??= farDayCutoff();

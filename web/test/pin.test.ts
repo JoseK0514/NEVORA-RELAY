@@ -27,6 +27,9 @@ function kitchen() {
   let version = 1;
   let conflict = false;
   let count = 1;
+  /** The next answers to `who is this`, and whether the answer to the next PIN is lost on its way. */
+  let who: ('refused' | 'unreadable' | 'gone')[] = [];
+  let lose = false;
   const sent: Sent[] = [];
   const seen: string[] = [];
   const streams = new Map<string, ReadableStreamDefaultController<Uint8Array>>();
@@ -47,11 +50,19 @@ function kitchen() {
       session = `ben-${++count}`;
       idle = false;
       say(old, 'session.locked');
+      if (lose) {
+        lose = false;
+        throw new TypeError('Failed to fetch');
+      }
       return Response.json({ token: session });
     }
     if (token !== session) return refuse(423, 'SESSION_LOCKED');
     if (locked) return refuse(423, 'SESSION_LOCKED');
     if (path === '/session') {
+      const trouble = who.shift();
+      if (trouble === 'refused') return refuse(500, 'INTERNAL');
+      if (trouble === 'unreadable') return new Response('<html>', { status: 200 });
+      if (trouble === 'gone') throw new TypeError('Failed to fetch');
       return Response.json({
         user: { displayName: session.split('-')[0] }, environment: { label: 'Test' }, pinRequired: idle, device: { locationId: 'loc', mode: 'station' },
         businesses: [{ name: 'B', role: 'staff', locations: [{ id: 'loc', permissions: ['kitchen.work'] }] }],
@@ -86,6 +97,8 @@ function kitchen() {
     leave: () => void (idle = true),
     lock: () => void (locked = true),
     change: () => void (conflict = true),
+    trouble: (...answers: typeof who) => void (who = answers),
+    loseUnlock: () => void (lose = true),
     say: (event: string) => say(session, event),
     streams,
   };
@@ -186,4 +199,95 @@ test('a locked session still leaves for the lock screen', async () => {
   await assert.rejects(act(k), (error: ApiError) => error.locked && !error.pinRequired);
   await until(() => k.model.state.phase === 'locked', 'the lock screen');
   assert.equal(k.model.state.live, null);
+});
+
+/** The bar never names somebody other than the person whose session acts. */
+function watchNames(k: ReturnType<typeof kitchen>, live: { getState(): { pinRequired: boolean } }) {
+  const wrong: string[] = [];
+  const look = () => {
+    const name = k.model.state.workspace?.userName ?? '';
+    const session = (k.model.api.sessionToken ?? '').split('-')[0];
+    if (!live.getState().pinRequired && name !== session) wrong.push(`${name} shown, ${session} acts`);
+  };
+  k.model.subscribe(look);
+  k.model.state.live?.subscribe(look);
+  return wrong;
+}
+
+test('a right PIN whose name cannot be read at once is tried again, and the board waits with it', async () => {
+  const k = kitchen();
+  const live = await open(k);
+  k.leave();
+  const answer = act(k);
+  await until(() => k.model.state.pinAsked, 'the PIN is asked for');
+  const wrong = watchNames(k, live);
+  k.trouble('refused', 'unreadable', 'gone');
+  await k.model.returnWithPin('m-ben', '1234');
+  await answer;
+  assert.deepEqual(k.sent.map((s) => s.token), ['ben-2']);
+  assert.equal(k.model.state.workspace?.userName, 'ben');
+  assert.deepEqual(wrong, []);
+  live.stop();
+});
+
+test('if the name cannot be read at all the screen acts as nobody, until a PIN works', async () => {
+  const k = kitchen();
+  const live = await open(k);
+  k.leave();
+  const first = act(k).then(() => 'sent', (error) => error);
+  await until(() => k.model.state.pinAsked, 'the PIN is asked for');
+  const wrong = watchNames(k, live);
+  k.trouble(...Array<'refused'>(5).fill('refused'));
+  await assert.rejects(k.model.returnWithPin('m-ben', '1234'), /check who is working/);
+  assert.equal(k.model.state.pinAsked, true, 'the sheet stays, for another try');
+  k.model.cancelPin();
+  assert.equal(await first, SKIPPED);
+  await until(() => live.getState().connection === 'live', 'the tickets are followed again');
+  await live.refresh();
+  assert.equal(live.getState().pinRequired, true, 'although the server would let the session act');
+  assert.equal(k.model.state.workspace?.userName, '', 'and the person before is not named');
+  const second = act(k);
+  await until(() => k.model.state.pinAsked, 'the next step asks for a PIN');
+  assert.equal(k.sent.length, 0);
+  await k.model.returnWithPin('m-ben', '1234');
+  await second;
+  assert.deepEqual(k.sent.map((s) => s.token), ['ben-3']);
+  assert.equal(k.model.state.workspace?.userName, 'ben');
+  assert.deepEqual(wrong, []);
+  await until(() => live.getState().connection === 'live' && !live.getState().pinRequired, 'the board goes on');
+  live.stop();
+});
+
+test('an answer to the PIN that was lost leaves the sheet open, also after a slip, and the tap is not forgotten', async () => {
+  const k = kitchen();
+  const live = await open(k);
+  k.leave();
+  const answer = act(k);
+  await until(() => k.model.state.pinAsked, 'the PIN is asked for');
+  k.loseUnlock();
+  await assert.rejects(k.model.returnWithPin('m-ben', '1234'), (error: ApiError) => error.kind === 'unreachable');
+  await assert.rejects(k.model.returnWithPin('m-ben', '0000'), (error: ApiError) => error.code === 'INVALID_PIN');
+  await wait(200);
+  assert.equal(k.model.state.phase, 'ready');
+  assert.equal(k.model.state.pinAsked, true);
+  assert.equal(live.getState().board?.orders.length, 1);
+  await k.model.returnWithPin('m-ben', '1234');
+  await answer;
+  assert.deepEqual(k.sent, [{ token: 'ben-3', payload: { expectedOrderVersion: 7 } }], 'once');
+  await until(() => live.getState().connection === 'live', 'the board goes on');
+  live.stop();
+});
+
+test('closing the sheet after an answer that was lost finds out that the session ended', async () => {
+  const k = kitchen();
+  await open(k);
+  k.leave();
+  const answer = act(k).then(() => 'sent', (error) => error);
+  await until(() => k.model.state.pinAsked, 'the PIN is asked for');
+  k.loseUnlock();
+  await assert.rejects(k.model.returnWithPin('m-ben', '1234'));
+  k.model.cancelPin();
+  assert.equal(await answer, SKIPPED);
+  await until(() => k.model.state.phase === 'locked', 'the lock screen');
+  assert.equal(k.sent.length, 0);
 });

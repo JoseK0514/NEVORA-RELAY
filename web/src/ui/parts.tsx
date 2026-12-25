@@ -1,4 +1,4 @@
-import { createContext, type ReactNode, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { type ButtonHTMLAttributes, createContext, type KeyboardEvent, type ReactNode, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   ArrowBendDownRight,
   ArrowCircleRight,
@@ -62,6 +62,7 @@ import {
   ShieldCheck,
   SignOut,
   SpeakerHigh,
+  SpeakerNone,
   SpeakerSlash,
   SquaresFour,
   Stack,
@@ -79,9 +80,11 @@ import {
   X,
   XCircle,
 } from '@phosphor-icons/react';
+import { hands } from '../calm.ts';
 import { elapsed } from '../format.ts';
 import { t } from '../i18n.ts';
 import { defaultTargetMinutes, wait } from '../kitchen.ts';
+import { SETTLE_AFTER_MS } from '../places.ts';
 import { closeSheet, openSheet } from './leaving.ts';
 
 export type Tone = 'neutral' | 'info' | 'good' | 'warning' | 'critical';
@@ -115,6 +118,7 @@ const ICONS = {
   erase: [Backspace, 'fill'],
   dots: [DotsThreeCircle, 'fill'],
   sound: [SpeakerHigh, 'fill'],
+  soundless: [SpeakerNone, 'fill'],
   silent: [SpeakerSlash, 'fill'],
   // The owner's screens.
   sun: [Sun, 'fill'],
@@ -198,11 +202,50 @@ interface ActionButtonProps {
   hint?: string;
   testId?: string;
   small?: boolean;
+  /** When this took the place of another step. See places.ts. */
+  since?: number;
   onClick: () => void;
 }
 
+/**
+ * For a button in a place where another step was a moment ago. It takes no tap until that moment is
+ * over and no finger is down, and a key that is held down never counts. Nothing about it looks different.
+ */
+export function useGuard(since = 0) {
+  /** The change that has been waited out. */
+  const [settled, setSettled] = useState(() => (Date.now() - since < SETTLE_AFTER_MS ? null : since));
+  const settling = settled !== since;
+  useEffect(() => {
+    if (settling) return hands.whenCalm(() => setSettled(since), { quiet: 0, atLeast: SETTLE_AFTER_MS - (Date.now() - since) });
+  }, [settling, since]);
+  return {
+    guard: {
+      'data-settling': settling || undefined,
+      onKeyDown: (event: KeyboardEvent) => {
+        if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
+      },
+    },
+    /** For what reaches it without a finger: a key, or a screen reader. */
+    tap: (act: () => void) => () => {
+      if (!settling) act();
+    },
+  };
+}
+
+interface GuardedProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'type' | 'onClick' | 'onKeyDown'> {
+  since: number;
+  onClick: () => void;
+}
+
+/** A plain button with that guard. */
+export function Guarded({ since, onClick, ...rest }: GuardedProps) {
+  const { guard, tap } = useGuard(since);
+  return <button type="button" {...rest} {...guard} onClick={tap(onClick)} />;
+}
+
 /** A main action. While it is being sent it says so and cannot be pressed twice. */
-export function ActionButton({ title, icon, kind = 'action', pending = false, disabled = false, label, hint, testId, small = false, onClick }: ActionButtonProps) {
+export function ActionButton({ title, icon, kind = 'action', pending = false, disabled = false, label, hint, testId, small = false, since, onClick }: ActionButtonProps) {
+  const { guard, tap } = useGuard(since);
   return (
     <button
       type="button"
@@ -212,7 +255,8 @@ export function ActionButton({ title, icon, kind = 'action', pending = false, di
       aria-label={pending ? `${label ?? title}, ${t('Sending…')}` : label}
       title={hint}
       data-testid={testId}
-      onClick={onClick}
+      {...guard}
+      onClick={tap(onClick)}
     >
       {/* The spinner lies over the icon, so the button keeps its width. */}
       {icon ? <Icon name={icon} /> : null}
@@ -229,6 +273,9 @@ export function useStore<T>(store: { subscribe: (listener: () => void) => () => 
 /** The restaurant's target time for a ticket, in minutes, for everything under a kitchen board. */
 export const TicketTarget = createContext(defaultTargetMinutes);
 
+/** How far the server's clock is ahead of this device's, in milliseconds. A wait is counted by the server's. */
+export const ServerClock = createContext(0);
+
 export function useNow(everyMs: number): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -240,7 +287,7 @@ export function useNow(everyMs: number): number {
 
 /** How long a ticket has waited. It stands out once it passes the restaurant's target time, and again at twice that. */
 export function Elapsed({ since }: { since: string }) {
-  const now = useNow(15_000);
+  const now = useNow(15_000) + useContext(ServerClock);
   const target = useContext(TicketTarget);
   const { text, minutes } = elapsed(since, now);
   const late = wait(minutes, target);

@@ -1,9 +1,10 @@
-import { type FormEvent, useEffect, useState } from 'react';
+import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../api.ts';
 import { role } from '../format.ts';
 import { t } from '../i18n.ts';
 import type { AppModel, AppState } from '../model.ts';
 import type { DeviceContext } from '../types.ts';
+import { giveBack, lastUsed } from './focus.ts';
 import { RelayMark } from './mark.tsx';
 import { ActionButton, Banner, EnvironmentBadge, Icon, Sheet } from './parts.tsx';
 import { Loading, PageWait, Retry, SlowNote } from './wait.tsx';
@@ -114,6 +115,10 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
 
 /** A PIN typed on the screen's own keys, so a wall tablet never opens its keyboard. A hardware keyboard works too. */
 function PinEntry({ value, onChange, label, error, testId }: { value: string; onChange: (next: string) => void; label: string; error: string | null; testId: string }) {
+  const field = useRef<HTMLInputElement>(null);
+  // What is typed on a keyboard goes here from the start, and again after a PIN that was refused.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `error` is the reason to come back
+  useEffect(() => field.current?.focus({ preventScroll: true }), [error]);
   const add = (digit: string) => {
     if (value.length < 8) onChange(value + digit);
   };
@@ -127,6 +132,7 @@ function PinEntry({ value, onChange, label, error, testId }: { value: string; on
             <span key={index} className={index < value.length ? 'pin-dot pin-dot-set' : 'pin-dot'} aria-hidden="true" />
           ))}
           <input
+            ref={field}
             type="password"
             inputMode="none"
             autoComplete="off"
@@ -167,9 +173,15 @@ function initials(name: string): string {
   return (first + last).toUpperCase();
 }
 
-function PersonList({ people, onPick, prefix }: { people: Person[]; onPick: (person: Person) => void; prefix: string }) {
+/** `back`: the person who was chosen before, when somebody returns to the list. */
+function PersonList({ people, onPick, prefix, back }: { people: Person[]; onPick: (person: Person) => void; prefix: string; back?: Person | null }) {
+  const list = useRef<HTMLUListElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, when the list is there again
+  useEffect(() => {
+    if (back) list.current?.querySelectorAll('button')[people.findIndex((person) => person.membershipId === back.membershipId)]?.focus({ preventScroll: true });
+  }, []);
   return (
-    <ul className="people">
+    <ul className="people" ref={list}>
       {people.map((person) => (
         <li key={person.membershipId}>
           <button type="button" className="person" onClick={() => onPick(person)} data-testid={`${prefix}-${person.displayName}`}>
@@ -236,6 +248,7 @@ function RemovePairing({ context, model, onClose }: { context: DeviceContext; mo
 /** Who it is, then their PIN. On the lock screen, and over the board of a screen that was left alone. */
 function WhoAndPin({ people, unlock, title }: { people: Person[]; unlock: (membershipId: string, pin: string) => Promise<void>; title: React.ReactNode }) {
   const [person, setPerson] = useState<Person | null>(null);
+  const [before, setBefore] = useState<Person | null>(null);
   const [pin, setPin] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -260,7 +273,7 @@ function WhoAndPin({ people, unlock, title }: { people: Person[]; unlock: (membe
     return (
       <>
         {title}
-        <PersonList people={people} onPick={setPerson} prefix="staff" />
+        <PersonList people={people} onPick={setPerson} prefix="staff" back={before} />
       </>
     );
   }
@@ -279,6 +292,7 @@ function WhoAndPin({ people, unlock, title }: { people: Person[]; unlock: (membe
         kind="plain"
         disabled={busy}
         onClick={() => {
+          setBefore(person);
           setPerson(null);
           setPin('');
           setError(null);
@@ -303,6 +317,9 @@ export function PinSheet({ state, model }: { state: AppState; model: AppModel })
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, when it opens
   useEffect(() => {
     void read();
+    // The action waits, so its button is switched off and the browser cannot go back to it by itself.
+    const control = lastUsed();
+    return () => void setTimeout(() => giveBack(control));
   }, []);
   const close = () => {
     if (!sending) model.cancelPin();

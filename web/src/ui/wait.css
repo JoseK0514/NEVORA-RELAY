@@ -145,6 +145,14 @@
   color: var(--quiet);
 }
 @media (min-width: 30.01em) {
+  .bar-notice > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .bar-notice > span + span {
+    margin-inline-start: 10px;
+  }
   .bar-noted .bar-title h1 {
     translate: 0 -0.59rem;
   }
@@ -153,6 +161,12 @@
     inset-inline: 50% auto;
     translate: -50% 0;
     transition: translate 200ms ease-out;
+  }
+}
+/* No room for two notices between the buttons and the environment: the switch still says the second. */
+@media (min-width: 30.01em) and (max-width: 60em) {
+  .bar-notice > span + span {
+    display: none;
   }
 }
 @media (min-width: 30.01em) and (min-height: 32.01em) {
@@ -186,7 +200,7 @@
     text-wrap: balance;
     white-space: normal;
   }
-  .bar-notice > .icon {
+  .bar-notice .icon {
     display: inline;
     vertical-align: -0.16em;
   }

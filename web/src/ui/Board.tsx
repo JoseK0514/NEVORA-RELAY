@@ -5,13 +5,14 @@ import { clock, counted, change as changeText, displayName, elapsed, humanize, m
 import { t } from '../i18n.ts';
 import { closedByManager, contributes, defaultTargetMinutes, isReplacement, missing, owed, passGroups, type PassGroup, shownNote, spansStations, type StationGroup, stationGroups, type Total, totals, tripName, undoable, undoableReady, visibleOrders, wait, type Entry } from '../kitchen.ts';
 import type { LiveState, LiveStore } from '../live.ts';
+import { changed, type Places, since } from '../places.ts';
 import { ActionRunner, changedElsewhere, type Commander, refusalTitle, SKIPPED, type Workspace } from '../model.ts';
 import type { Slot } from '../slots.ts';
 import type { Board as BoardData, BoardOrder, Change, Portion, Task } from '../types.ts';
 import { useAwake } from './awake.ts';
-import { chime, setSound, soundIsOn } from './chime.ts';
+import { chime, makeReady, setSound, soundIsOn, soundSleeps, soundStore, wasWaking } from './chime.ts';
 import { Messages, Toast, useConfirmations, useMessages } from './messages.tsx';
-import { ActionButton, Badge, Banner, Elapsed, EnvironmentBadge, Icon, type IconName, Sheet, TicketTarget, type Tone, useNow, useStore } from './parts.tsx';
+import { ActionButton, Badge, Banner, Elapsed, EnvironmentBadge, Guarded, Icon, type IconName, ServerClock, Sheet, TicketTarget, type Tone, useNow, useStore } from './parts.tsx';
 import { DecisionSheet, decisionTitle, MistakeSheet, RemakeSheet, ReplacementSheet, type SheetContext } from './Sheets.tsx';
 import { Bar, Loading, Retry, SlowNote, useGlide, useInterrupted, useSlots, useSteadyHeight } from './wait.tsx';
 
@@ -35,13 +36,21 @@ interface BoardProps {
 const leftAsItIs = (error: unknown): boolean => error === SKIPPED || (error instanceof ApiError && error.afterPin && changedElsewhere(error));
 
 /** Which tickets have come since the last board. Worked out while rendering, so a new one never shows without its mark. */
-function useArrivals(state: LiveState, tickets: BoardOrder[], others: BoardOrder[]): Seen | null {
+function useArrivals(state: LiveState, tickets: BoardOrder[], others: BoardOrder[], own: ReadonlyMap<string, number>): Seen | null {
   const [last, setLast] = useState<{ board: BoardData | null; seen: Seen | null }>({ board: null, seen: null });
   const { board, reader } = state;
   if (!board || board === last.board) return last.seen;
-  const seen = arrivals(last.seen, { tickets, others, reader, serverTime: board.serverTime }, Date.now());
+  const seen = arrivals(last.seen, { tickets, others, own, reader, serverTime: board.serverTime }, Date.now());
   setLast({ board, seen });
   return seen;
+}
+
+/** When each place on a ticket last changed what it offers. Worked out while rendering, like the above. */
+function usePlaces(now: [place: string, step: string][]): Places {
+  const [last, setLast] = useState<Places>(() => changed(null, now, Date.now()));
+  const next = changed(last, now, Date.now());
+  if (next !== last) setLast(next);
+  return next;
 }
 
 export function Board({ model, live, workspace, mode, environment, lock }: BoardProps) {
@@ -70,7 +79,9 @@ export function Board({ model, live, workspace, mode, environment, lock }: Board
     const timer = setTimeout(() => setHandoffsOver((n) => n + 1), Math.max(0, Math.min(...ends) - Date.now() - serverClockOffset) + 50);
     return () => clearTimeout(timer);
   }, [orders, serverClockOffset]);
-  const seen = useArrivals(state, orders, done);
+  /** The replacements sent from this screen. */
+  const [ownRuns] = useState(() => new Map<string, number>());
+  const seen = useArrivals(state, orders, done, ownRuns);
   useAwake();
   const slots = useSlots(orders);
   const doneSlots = useMemo(() => done.map((item) => ({ item, gone: false })), [done]);
@@ -165,10 +176,12 @@ export function Board({ model, live, workspace, mode, environment, lock }: Board
   const stations = board?.stations.map((s) => s.label).join(' + ') ?? '';
   // The station's name comes with the board: until then its place is held, not filled with half a title.
   const waiting = !board && state.boardAvailable && !state.boardError;
-  const title = mode === 'expediter' ? t('Pass · %@', workspace.userName) : stations ? `${stations} · ${workspace.userName}` : workspace.userName;
+  // Nobody is named while the server cannot say who it is.
+  const who = workspace.userName;
+  const title = mode === 'expediter' ? (who ? t('Pass · %@', who) : t('Pass')) : [stations, who].filter(Boolean).join(' · ');
   // The page around an embedded board has its own <main>.
   const Tickets = lock ? 'main' : 'div';
-  const ctx: SheetContext = { model, live, board: runner, close: () => setSheet(null) };
+  const ctx: SheetContext = { model, live, board: runner, ownRuns, close: () => setSheet(null) };
   const grid = (list: Slot<BoardOrder>[]) => (
     <TicketGrid slots={list}>
       {list.map(({ item: order, gone }) =>
@@ -209,7 +222,7 @@ export function Board({ model, live, workspace, mode, environment, lock }: Board
   };
 
   return (
-    <TicketTarget value={board?.targetTicketMinutes ?? defaultTargetMinutes}>
+    <Timing target={board?.targetTicketMinutes ?? defaultTargetMinutes} offset={serverClockOffset}>
       <div className="board">
         <div className="board-top">
           {lock ? (
@@ -281,6 +294,15 @@ export function Board({ model, live, workspace, mode, environment, lock }: Board
         {sheet?.kind === 'remake' ? <RemakeSheet order={sheet.order} portion={sheet.portion} ctx={ctx} /> : null}
         {sheet?.kind === 'replacement' ? <ReplacementSheet order={sheet.order} ctx={ctx} /> : null}
       </div>
+    </Timing>
+  );
+}
+
+/** What every wait on the board is measured by: the restaurant's target, and the server's clock. */
+function Timing({ target, offset, children }: { target: number; offset: number; children: ReactNode }) {
+  return (
+    <TicketTarget value={target}>
+      <ServerClock value={offset}>{children}</ServerClock>
     </TicketTarget>
   );
 }
@@ -305,14 +327,19 @@ function keepFocusAtPass(orderId: string): void {
 /** Turns the sound of new tickets off on this screen, and on again. */
 function SoundSwitch() {
   const [on, setOn] = useState(soundIsOn);
+  const asleep = useStore(soundStore, soundSleeps) && on;
+  useEffect(() => void makeReady(), []);
   const change = () => {
+    // The tap that the browser waited for: it was on, and now it can be heard.
+    if (on && wasWaking()) return void makeReady().then(chime);
     setSound(!on);
     setOn(!on);
     if (!on) chime();
   };
+  const now = asleep ? t('Tap once for sound') : on ? t('Sound for new tickets is on') : t('Sound for new tickets is off');
   return (
-    <button type="button" className="button button-plain button-small button-icon" aria-pressed={on} aria-label={t('Sound for new tickets')} title={on ? t('Sound for new tickets is on') : t('Sound for new tickets is off')} onClick={change} data-testid="sound">
-      <Icon name={on ? 'sound' : 'silent'} />
+    <button type="button" className="button button-plain button-small button-icon" aria-pressed={on} aria-label={t('Sound for new tickets')} title={now} onClick={change} data-testid="sound">
+      <Icon name={asleep ? 'soundless' : on ? 'sound' : 'silent'} />
     </button>
   );
 }
@@ -341,15 +368,17 @@ interface StatusBarProps {
 
 /**
  * Who is working here. Under it is room that is always there, so that no ticket moves: while the link
- * is down it says how old the tickets are, and on a screen that was left alone, that acting takes a PIN.
+ * is down it says how old the tickets are, on a screen that was left alone, that acting takes a PIN, and
+ * on a page that was just opened, that the browser waits for a tap before it makes a sound.
  */
 function TopBar({ live, timeZone, title, known, environment, toast, children }: { live: LiveStore; timeZone: string; title: string; known: boolean; environment: string | null; toast: ReactNode; children: ReactNode }) {
-  const { board, lastSyncedAt, pinRequired } = useStore(live, live.getState);
+  const { board, lastSyncedAt, serverClockOffset, pinRequired } = useStore(live, live.getState);
+  const asleep = useStore(soundStore, soundSleeps) && soundIsOn();
   const old = useInterrupted(live);
   // “12:50 a. m.” brings its own full stop.
-  const text = !board ? t('Connecting to the kitchen…') : lastSyncedAt ? t('Reconnecting. Last updated at %@.', clock(new Date(lastSyncedAt).toISOString(), timeZone)).replace(/\.\.$/, '.') : t('Reconnecting…');
+  const text = !board ? t('Connecting to the kitchen…') : lastSyncedAt ? t('Reconnecting. Last updated at %@.', clock(new Date(lastSyncedAt + serverClockOffset).toISOString(), timeZone)).replace(/\.\.$/, '.') : t('Reconnecting…');
   return (
-    <header className={`bar${old ? ' bar-noted bar-old' : pinRequired ? ' bar-noted' : ''}${title.length > 48 ? ' bar-long' : ''}`}>
+    <header className={`bar${old ? ' bar-noted bar-old' : pinRequired || asleep ? ' bar-noted' : ''}${title.length > 48 ? ' bar-long' : ''}`}>
       {children}
       <div className="bar-title">
         <h1 data-testid="board-title">
@@ -368,9 +397,18 @@ function TopBar({ live, timeZone, title, known, environment, toast, children }: 
           <p className="bar-notice" role="status" data-testid="connection-banner">
             <Icon name="alert" size={15} /> {text}
           </p>
-        ) : pinRequired ? (
-          <p className="bar-notice" role="status" data-testid="pin-notice">
-            <Icon name="lock" size={15} /> {t('The next step asks for a PIN')}
+        ) : pinRequired || asleep ? (
+          <p className="bar-notice" role="status">
+            {pinRequired ? (
+              <span data-testid="pin-notice">
+                <Icon name="lock" size={15} /> {t('The next step asks for a PIN')}
+              </span>
+            ) : null}{' '}
+            {asleep ? (
+              <span data-testid="sound-notice">
+                <Icon name="soundless" size={15} /> {t('Tap once for sound')}
+              </span>
+            ) : null}
           </p>
         ) : null}
       </div>
@@ -584,14 +622,14 @@ interface StationTicketProps {
  * obvious one. Ready keeps its place while Undo comes and goes: on a narrow ticket Undo is its symbol
  * alone. `after` is what takes its place when the time is up; its room is held from the start.
  */
-function Undo({ entries, still, clockOffset, pending, label, testId, undo, after }: UndoProps) {
+function Undo({ entries, still, clockOffset, pending, label, testId, since: at, undo, after }: UndoProps) {
   const open = still(entries, useNow(1000) + clockOffset);
   if (open.length === 0) return after ?? null;
   const button = (
-    <button type="button" className="button button-plain button-small undo" disabled={pending} aria-label={label(open)} title={t('Undo')} onClick={() => undo(open)} data-testid={testId}>
+    <Guarded since={at} className="button button-plain button-small undo" disabled={pending} aria-label={label(open)} title={t('Undo')} onClick={() => undo(open)} data-testid={testId}>
       <Icon name="undo" size={18} />
       <span>{t('Undo')}</span>
-    </button>
+    </Guarded>
   );
   if (!after) return button;
   return (
@@ -612,6 +650,8 @@ interface UndoProps {
   pending: boolean;
   label: (entries: Entry[]) => string;
   testId: string;
+  /** When it took the place of the step before. */
+  since: number;
   undo: (entries: Entry[]) => void;
   after?: ReactNode;
 }
@@ -638,7 +678,10 @@ function StationTicket({ order, gone, runner, highlighted, canReport, clockOffse
   useGlide(card, order);
   // The portions of a row are sent one after another. The row stays one row until the last is
   // through, instead of splitting in two and closing again.
-  const groups = stationGroups(batch?.taskIds.some((id) => runner.isPending(id)) ? asBefore(order, batch) : order);
+  const shown = batch?.taskIds.some((id) => runner.isPending(id)) ? asBefore(order, batch) : order;
+  const groups = stationGroups(shown);
+  const places = usePlaces(shown.portions.flatMap((portion) => portion.tasks.map((task): [string, string] => [task.id, task.state])));
+  const sinceOf = (entries: Entry[]) => since(places, entries.map((entry) => entry.task.id));
   const together = (entries: Entry[], type: string, name: string, undo = false) => {
     if (entries.length > 1) setBatch({ taskIds: entries.map((entry) => entry.task.id), state: entries[0]?.task.state ?? '' });
     act(entries.map((entry) => entry.task), type, name, undo);
@@ -655,8 +698,8 @@ function StationTicket({ order, gone, runner, highlighted, canReport, clockOffse
     });
 
   const notReady = (entry: Entry) => (
-    <button
-      type="button"
+    <Guarded
+      since={sinceOf([entry])}
       className="button button-plain button-small"
       disabled={runner.isPending(entry.task.id)}
       aria-label={t('Mark %@, portion %lld not ready', displayName(entry.portion), entry.portion.portionNo)}
@@ -664,7 +707,7 @@ function StationTicket({ order, gone, runner, highlighted, canReport, clockOffse
       data-testid={`recall-${ref}-${entry.portion.portionNo}`}
     >
       {t('Not ready')}
-    </button>
+    </Guarded>
   );
 
   /** Mounted only while the server offers the undo, so a board of old tickets keeps no clock running. */
@@ -677,6 +720,7 @@ function StationTicket({ order, gone, runner, highlighted, canReport, clockOffse
         pending={entries.some((entry) => runner.isPending(entry.task.id))}
         label={(open) => t('Undo Start for %@', nameOf(open))}
         testId={`undo-${id}`}
+        since={sinceOf(entries)}
         undo={(open) => together(open, 'kitchen.undoStart', nameOf(open), true)}
       />
     ) : null;
@@ -693,6 +737,7 @@ function StationTicket({ order, gone, runner, highlighted, canReport, clockOffse
         pending={entries.some((entry) => runner.isPending(entry.task.id))}
         label={(open) => t('Undo Ready for %@', nameOf(open))}
         testId={`undo-ready-${id}`}
+        since={sinceOf(entries)}
         undo={(open) => together(open, 'kitchen.recallTask', nameOf(open), true)}
         after={later}
       />
@@ -710,12 +755,12 @@ function StationTicket({ order, gone, runner, highlighted, canReport, clockOffse
     const all = (type: string) => () => together(group.entries, type, counted(group.count, name));
     switch (group.state) {
       case 'queued':
-        return <ActionButton title={t('Start')} icon="flame" pending={pending} label={t('Start %@', counted(group.count, name))} testId={`start-${id}`} onClick={all('kitchen.startTask')} />;
+        return <ActionButton title={t('Start')} icon="flame" pending={pending} label={t('Start %@', counted(group.count, name))} testId={`start-${id}`} since={sinceOf(group.entries)} onClick={all('kitchen.startTask')} />;
       case 'preparing':
         return (
           <span className="row-end">
             {undoStart(group.entries, some, id)}
-            <ActionButton title={t('Ready')} icon="check" kind="ready" pending={pending} label={t('Mark %@ ready', counted(group.count, name))} testId={`ready-${id}`} onClick={all('kitchen.readyTask')} />
+            <ActionButton title={t('Ready')} icon="check" kind="ready" pending={pending} label={t('Mark %@ ready', counted(group.count, name))} testId={`ready-${id}`} since={sinceOf(group.entries)} onClick={all('kitchen.readyTask')} />
           </span>
         );
       case 'ready':
@@ -738,12 +783,12 @@ function StationTicket({ order, gone, runner, highlighted, canReport, clockOffse
     const pending = runner.isPending(entry.task.id);
     switch (entry.task.state) {
       case 'queued':
-        return <ActionButton title={t('Start')} icon="flame" kind="plain" small pending={pending} label={t('Start %@, portion %lld', name, n)} testId={`start-${ref}-${n}`} onClick={() => act([entry.task], 'kitchen.startTask', name)} />;
+        return <ActionButton title={t('Start')} icon="flame" kind="plain" small pending={pending} label={t('Start %@, portion %lld', name, n)} testId={`start-${ref}-${n}`} since={sinceOf([entry])} onClick={() => act([entry.task], 'kitchen.startTask', name)} />;
       case 'preparing':
         return (
           <span className="row-end">
             {undoStart([entry], () => name, `${ref}-${n}`)}
-            <ActionButton title={t('Ready')} icon="check" kind="plain" small pending={pending} label={t('Mark %@, portion %lld ready', name, n)} testId={`ready-${ref}-${n}`} onClick={() => act([entry.task], 'kitchen.readyTask', name)} />
+            <ActionButton title={t('Ready')} icon="check" kind="plain" small pending={pending} label={t('Mark %@, portion %lld ready', name, n)} testId={`ready-${ref}-${n}`} since={sinceOf([entry])} onClick={() => act([entry.task], 'kitchen.readyTask', name)} />
           </span>
         );
       case 'ready':
@@ -889,8 +934,11 @@ function PassTicket({ order, gone, workspace, runner, isNewUntil, leaving, hando
 
   // Food being made is nothing to worry about. It stands out once the order is late, as its time does.
   const target = useContext(TicketTarget);
-  const now = useNow(15_000);
+  const now = useNow(15_000) + useContext(ServerClock);
   const making: Tone = order.firstReleasedAt && wait(elapsed(order.firstReleasedAt, now).minutes, target) !== 'onTime' ? 'warning' : 'neutral';
+
+  // Hand off, its Undo and Open replacement stand in one place.
+  const at = since(usePlaces([['handoff', `${order.run?.id}, ${runIsOpen(order) ? 'here' : leaving ? 'leaving' : 'gone'}`]]), ['handoff']);
 
   /** The one word that says where the order stands. */
   let status: [string, Tone, IconName];
@@ -1044,18 +1092,19 @@ function PassTicket({ order, gone, workspace, runner, isNewUntil, leaving, hando
             disabled={order.readiness !== 'ready'}
             hint={order.readiness === 'ready' ? t('Hands the whole order to the guest or server') : notReadyHint}
             testId={`handoff-${ref}`}
+            since={at}
             onClick={() => handoff(false)}
           />
         </div>
       ) : null}
       {leaving ? (
         <div className="handoff" data-handoff={order.id}>
-          <ActionButton title={t('Undo')} icon="undo" kind="plain" pending={runner.isPending(`undo-handoff-${order.id}`)} label={t('Undo Hand off for ticket %@', ref)} testId={`undo-handoff-${ref}`} onClick={() => handoff(true)} />
+          <ActionButton title={t('Undo')} icon="undo" kind="plain" pending={runner.isPending(`undo-handoff-${order.id}`)} label={t('Undo Hand off for ticket %@', ref)} testId={`undo-handoff-${ref}`} since={at} onClick={() => handoff(true)} />
           {last ? <p className="quiet small">{handoffWords(last)}</p> : null}
         </div>
       ) : null}
       {workspace.can('kitchen.remake') && order.readiness === 'handed_off' && !leaving && order.portions.length > 0 ? (
-        <ActionButton title={t('Open replacement')} icon="again" kind="plain" testId={`replacement-${ref}`} onClick={() => present({ kind: 'replacement', order })} />
+        <ActionButton title={t('Open replacement')} icon="again" kind="plain" testId={`replacement-${ref}`} since={at} onClick={() => present({ kind: 'replacement', order })} />
       ) : null}
     </article>
   );
