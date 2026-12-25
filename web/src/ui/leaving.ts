@@ -12,14 +12,15 @@ const EASE_IN = 'cubic-bezier(0.4, 0, 1, 1)';
 let opened = 0;
 let changing = false;
 
-/** The last tap, and whether a sheet closed since: another one there, right after it, was meant for that sheet. */
-let last: { x: number; y: number; at: number; closed: boolean } | null = null;
+/** The last tap, and whether a sheet opened or closed since: another one there, right after it, was meant for what it covered or uncovered. */
+let last: { x: number; y: number; at: number; moved: boolean } | null = null;
 /** No longer than between two taps of a double tap. */
 const AGAIN_MS = 400;
 /** How far apart two taps of one hurried finger land. */
 const SAME_SPOT = 32;
 
-// The second tap of a double tap on a sheet's button would reach whatever the screen has under it.
+// The second tap of a double tap would reach whatever has just come to its place: a choice in a sheet
+// that opened, which may send at once, or the screen under one that closed.
 if (typeof window !== 'undefined') {
   window.addEventListener(
     'click',
@@ -27,8 +28,8 @@ if (typeof window !== 'undefined') {
       // A key, or a screen reader: that names a control and does not hit a place.
       if (event.detail === 0) return;
       const at = performance.now();
-      const again = last?.closed === true && at - last.at < AGAIN_MS && Math.hypot(event.clientX - last.x, event.clientY - last.y) <= SAME_SPOT;
-      last = { x: event.clientX, y: event.clientY, at, closed: again };
+      const again = last?.moved === true && at - last.at < AGAIN_MS && Math.hypot(event.clientX - last.x, event.clientY - last.y) <= SAME_SPOT;
+      last = { x: event.clientX, y: event.clientY, at, moved: again };
       if (!again) return;
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -42,6 +43,7 @@ export function openSheet(dialog: HTMLDialogElement): void {
   opened += 1;
   dialog.classList.toggle('sheet-next', changing);
   dialog.showModal();
+  if (last) last.moved = true;
 }
 
 /** Closes the sheet and lets a picture of it fade out. Call it while the dialog is still in the page. */
@@ -54,7 +56,7 @@ export function closeSheet(dialog: HTMLDialogElement): void {
   queueMicrotask(() => {
     changing = false;
     if (dialog.isConnected || opened !== before) return;
-    if (last) last.closed = true;
+    if (last) last.moved = true;
     if (picture) fade(picture);
   });
 }

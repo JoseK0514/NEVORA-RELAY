@@ -1,7 +1,7 @@
 // Team, grants and device enrollment. Permissions are granted explicitly per person and location;
 // nobody receives access by default, and a grant can never exceed the role's ceiling or the grantor's own access.
 import { Type } from '@sinclair/typebox';
-import { type DeviceMode, PERMISSIONS, type Permission, ROLE_CEILING, ROLE_DEFAULTS, type Role } from '../../domain/permissions.ts';
+import { type DeviceMode, PERMISSIONS, type Permission, pinPermissions, ROLE_CEILING, ROLE_DEFAULTS, type Role } from '../../domain/permissions.ts';
 import { conflict, forbidden, notFound, unprocessable } from '../../errors.ts';
 import { checkPin } from '../auth.ts';
 import { hashSecret, hashToken, newCode, normalizeCode } from '../crypto.ts';
@@ -224,6 +224,10 @@ export const setPin = defineHandler({
       if (m.role === 'owner') throw forbidden('OWNER_PROTECTED', 'The owner sets their own PIN.');
       await checkMayManage(ctx, m as never);
       if (m.status !== 'active') throw conflict('MEMBER_REVOKED', 'This person no longer has access. Invite them again.');
+      // The PIN is the person's at every location: it would open the others' screens as well.
+      const theirs = await ctx.tx.one<{ all: boolean }>('SELECT auth_looks_after_everywhere($1, $2, $3) AS all', [ctx.scope.userId, target, pinPermissions(m.role)]);
+      if (!theirs.all)
+        throw forbidden('WORKS_ELSEWHERE', 'This person also works at a location you don’t manage, and their PIN opens the screens there too. Ask the owner to set it.');
     }
     checkPin(p.pin);
     await ctx.tx.query('UPDATE memberships SET pin_hash = $2, version = version + 1 WHERE id = $1', [target, await hashSecret(p.pin)]);

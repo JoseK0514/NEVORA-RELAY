@@ -124,7 +124,8 @@ export function ensureCluster() {
     ['relay_sim', s.RELAY_PG_SIM_PASSWORD, 'NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS'],
   ]) {
     const exists = psqlAdmin(`SELECT 1 FROM pg_roles WHERE rolname = ${lit(role)}`);
-    if (!exists) psqlAdmin(`CREATE ROLE ${role} LOGIN ${extra} PASSWORD ${lit(pw)}`);
+    // Two programs may do this at once on a new cluster: whoever comes second finds it there.
+    if (!exists) psqlAdmin(`DO $do$ BEGIN CREATE ROLE ${role} LOGIN ${extra} PASSWORD ${lit(pw)}; EXCEPTION WHEN duplicate_object OR unique_violation THEN NULL; END $do$`);
   }
   return s;
 }

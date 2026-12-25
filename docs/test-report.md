@@ -29,9 +29,9 @@ PostgreSQL database created for the run and dropped afterwards.
 | --- | --- |
 | Type check | Passed |
 | Lint and format | Passed |
-| Backend tests | 149 passed, 0 failed |
+| Backend tests | 181 passed, 0 failed |
 
-The 149 tests:
+The 181 tests:
 
 | File | Tests | What it proves |
 | --- | --- | --- |
@@ -43,6 +43,8 @@ The 149 tests:
 | `backend/test/domain/setup.test.ts` | 8 | The two-part setup, categories to stations, the opening count, the test ticket, names refused in words |
 | `backend/test/domain/today.test.ts` | 10 | The Today figures and the lists behind them |
 | `backend/test/domain/service-pace.test.ts` | 11 | Start, Ready, Done in that order only; Undo Start: who, for how long, and the stock it returns; the target time and late orders |
+| `backend/test/domain/improvements.test.ts` | 25 | The 13 approved improvements: closing an old ticket either way, problems that clear themselves, moved work, managers and kitchen staff, and what two reviews found |
+| `backend/test/http/access.http.test.ts` | 7 | Passwords and codes, a second location with its own team, whose PIN a manager may set, a screen left alone, one person at a time on a shared screen |
 | `backend/test/domain/units.test.ts` | 4 | Pounds and ounces to kilograms and back, how amounts are written, and that a weight never becomes a count or a volume |
 | `backend/test/domain/pin-rules.test.ts` | 2 | Easy PINs are refused, ordinary ones accepted |
 | `backend/test/http/demo-restaurant.http.test.ts` | 10 | The demo restaurant opens ready and stays apart from real ones |
@@ -92,10 +94,10 @@ backup used where `pg_dump` is not installed (`RELAY_BACKUP_MODE=copy`).
 | Debug build for the simulator | Passed |
 | Release build | Passed |
 | Release build is compiled without `DEBUG`, which the Simulated POS screens and the local server address depend on; two texts from them are looked for in both apps | Passed |
-| Unit and contract tests on an iPhone simulator (71 tests) | Passed |
+| Unit and contract tests on an iPhone simulator (116 tests) | Passed |
 
 The contract tests decode the 46 recorded server responses in `contracts/fixtures`, so the app
-and the server cannot drift apart unnoticed. 66 of the 71 tests also run on Linux
+and the server cannot drift apart unnoticed. 111 of the 116 tests also run on Linux
 (`swift test --package-path ios/CoreCheck`).
 
 ### UI tests on two simulators

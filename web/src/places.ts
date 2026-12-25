@@ -5,7 +5,7 @@
 /** How long a place that has just changed takes no tap. Longer than a double tap with a slow answer in between. */
 export const SETTLE_AFTER_MS = 700;
 
-/** What each place shows, and since when. 0: since the ticket came to the screen, so there is nothing to wait for. */
+/** What each place shows, and since when, by a clock that is never set back. 0: since the ticket came to the screen, so there is nothing to wait for. */
 export type Places = ReadonlyMap<string, { readonly step: string; readonly since: number }>;
 
 /** The places as they are now. The same object when nothing has changed. */

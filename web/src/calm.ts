@@ -14,37 +14,38 @@ interface Terms {
 /** A finger that never came up again (a lost event) stops counting after this. */
 const FORGET_MS = 10_000;
 
+/** Measured without the device's clock, which can be set back while somebody waits. */
 export class Hands {
   private readonly down = new Map<number, number>();
   private last = Number.NEGATIVE_INFINITY;
 
   press(pointer: number): void {
-    this.last = Date.now();
+    this.last = performance.now();
     this.down.set(pointer, this.last);
   }
 
   release(pointer: number): void {
-    this.last = Date.now();
+    this.last = performance.now();
     this.down.delete(pointer);
   }
 
   /** Scrolling, typing, or a mouse on its way to something. */
   stir(): void {
-    this.last = Date.now();
+    this.last = performance.now();
   }
 
   get pressed(): boolean {
-    const now = Date.now();
+    const now = performance.now();
     for (const [pointer, since] of this.down) if (now - since > FORGET_MS) this.down.delete(pointer);
     return this.down.size > 0;
   }
 
   /** Runs `work` at the first calm moment: at once when it is calm now. Returns a way to call it off. */
   whenCalm(work: () => void, { quiet = 700, atLeast = 0, atMost = Number.POSITIVE_INFINITY }: Terms = {}): () => void {
-    const began = Date.now();
+    const began = performance.now();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const look = () => {
-      const now = Date.now();
+      const now = performance.now();
       const waited = now - began;
       const still = now - this.last;
       if (waited >= atLeast && !this.pressed && (still >= quiet || waited >= atMost)) {

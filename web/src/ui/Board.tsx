@@ -47,8 +47,8 @@ function useArrivals(state: LiveState, tickets: BoardOrder[], others: BoardOrder
 
 /** When each place on a ticket last changed what it offers. Worked out while rendering, like the above. */
 function usePlaces(now: [place: string, step: string][]): Places {
-  const [last, setLast] = useState<Places>(() => changed(null, now, Date.now()));
-  const next = changed(last, now, Date.now());
+  const [last, setLast] = useState<Places>(() => changed(null, now, performance.now()));
+  const next = changed(last, now, performance.now());
   if (next !== last) setLast(next);
   return next;
 }

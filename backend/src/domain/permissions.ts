@@ -122,3 +122,6 @@ export function canSeeStation(scope: Scope, stationId: string): boolean {
 export function seesWholeKitchen(scope: Scope): boolean {
   return scope.stationIds === null && (scope.permissions.has('expedite.view') || scope.permissions.has('kitchen.view'));
 }
+
+/** What lets somebody set the PIN of a person with this role. */
+export const pinPermissions = (role: string): Permission[] => (role === 'kitchen' || role === 'expediter' ? ['team.manage', 'team.kitchen'] : ['team.manage']);

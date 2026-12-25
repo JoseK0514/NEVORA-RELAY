@@ -213,10 +213,10 @@ interface ActionButtonProps {
  */
 export function useGuard(since = 0) {
   /** The change that has been waited out. */
-  const [settled, setSettled] = useState(() => (Date.now() - since < SETTLE_AFTER_MS ? null : since));
+  const [settled, setSettled] = useState(() => (since > 0 && performance.now() - since < SETTLE_AFTER_MS ? null : since));
   const settling = settled !== since;
   useEffect(() => {
-    if (settling) return hands.whenCalm(() => setSettled(since), { quiet: 0, atLeast: SETTLE_AFTER_MS - (Date.now() - since) });
+    if (settling) return hands.whenCalm(() => setSettled(since), { quiet: 0, atLeast: SETTLE_AFTER_MS - (performance.now() - since) });
   }, [settling, since]);
   return {
     guard: {

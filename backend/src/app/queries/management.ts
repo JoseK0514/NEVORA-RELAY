@@ -1,7 +1,7 @@
 // Owner and manager read models. Everything is read from committed state inside one snapshot.
 import type { PosAdapter } from '../../contracts/provider.ts';
 import type { Tx } from '../../db/pool.ts';
-import { ROLE_CEILING, ROLE_DEFAULTS, type Role, type Scope } from '../../domain/permissions.ts';
+import { pinPermissions, ROLE_CEILING, ROLE_DEFAULTS, type Role, type Scope } from '../../domain/permissions.ts';
 import { plainAmount } from '../../domain/units.ts';
 import { notFound, unprocessable } from '../../errors.ts';
 
@@ -790,11 +790,12 @@ export async function team(tx: Tx, scope: Scope): Promise<Record<string, unknown
   const isKitchen = (role: string) => role === 'kitchen' || role === 'expediter';
   const members = (
     await tx.query(
-      `SELECT m.id, u.display_name, u.email, m.role, m.status, (m.pin_hash IS NOT NULL) AS has_pin, g.permissions, g.station_ids, g.reason, g.expires_at, g.created_at AS granted_at
+      `SELECT m.id, u.display_name, u.email, m.role, m.status, (m.pin_hash IS NOT NULL) AS has_pin,
+              auth_looks_after_everywhere($2, m.id, CASE WHEN m.role IN ('kitchen', 'expediter') THEN $3::text[] ELSE $4::text[] END) AS looked_after, g.permissions, g.station_ids, g.reason, g.expires_at, g.created_at AS granted_at
        FROM memberships m JOIN users u ON u.id = m.user_id
        LEFT JOIN location_grants g ON g.membership_id = m.id AND g.location_id = $1 AND g.revoked_at IS NULL
        WHERE m.status = 'active' AND (m.role = 'owner' OR g.id IS NOT NULL) ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'manager' THEN 1 ELSE 2 END, lower(u.display_name)`,
-      [scope.locationId],
+      [scope.locationId, scope.userId, pinPermissions('kitchen'), pinPermissions('manager')],
     )
   ).rows;
   const invitations = (
@@ -821,7 +822,7 @@ export async function team(tx: Tx, scope: Scope): Promise<Record<string, unknown
         expiresAt: m.expires_at,
         expired: m.expires_at !== null && new Date(m.expires_at).getTime() < Date.now(),
         isYou: m.id === scope.membershipId,
-        canSetPin: m.id === scope.membershipId || m.role !== 'owner',
+        canSetPin: m.id === scope.membershipId || (m.role !== 'owner' && m.looked_after),
         canRemove: m.id !== scope.membershipId && m.role !== 'owner',
         // Only the owner, and only for people who sign in with a password.
         canResetPassword: scope.permissions.has('business.manage') && m.id !== scope.membershipId && m.role !== 'owner' && !isKitchen(m.role),

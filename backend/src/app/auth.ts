@@ -380,9 +380,10 @@ export async function createLocation(
 
 // ---- Passwords ----
 
-/** A new password ends every other password sign-in of that account. Unlocked kitchen screens are left alone. */
+/** A new password ends every other password sign-in of that account, and every code that could replace it. Unlocked kitchen screens are left alone. */
 async function storePassword(tx: Tx, userId: string, passwordHash: string, keepSession: string | null): Promise<void> {
   await tx.query('UPDATE users SET password_hash = $2 WHERE id = $1', [userId, passwordHash]);
+  await tx.query('SELECT auth_end_password_resets($1)', [userId]);
   await tx.query(
     `UPDATE sessions SET revoked_at = now(), revoked_reason = 'password_changed' WHERE user_id = $1 AND kind = 'password' AND revoked_at IS NULL AND id IS DISTINCT FROM $2::uuid`,
     [userId, keepSession],
@@ -760,11 +761,14 @@ export async function unlockDevice(deps: AuthDeps, deviceToken: string | null, i
   await throttleClear(direct(deps.pool), key);
   // The device list only offers eligible staff; the unlock itself enforces the same rule.
   if (!usableOnDevice(m as never, device)) throw forbidden('NOT_ON_THIS_DEVICE', 'You are not assigned to this device. Ask a manager to update your stations.');
-  const db = direct(deps.pool);
-  // One unlocked person per shared device: switching staff ends the previous session.
-  await db.query(`UPDATE sessions SET revoked_at = now(), revoked_reason = 'locked' WHERE device_id = $1 AND revoked_at IS NULL`, [device.id]);
-  const s = await createSession(db, deps.config, m.user_id, 'pin', device.id);
-  await withTx(deps.pool, { businessId: device.businessId, locationId: device.locationId }, (tx) => tx.query('UPDATE devices SET last_seen_at = now() WHERE id = $1', [device.id]));
+  // One unlocked person per shared device: switching staff ends the previous session. The device's row
+  // is taken first, so that two PINs at the same moment come one after the other.
+  const s = await withTx(deps.pool, { businessId: device.businessId, locationId: device.locationId }, async (tx) => {
+    const paired = await tx.query(`UPDATE devices SET last_seen_at = now() WHERE id = $1 AND status = 'active'`, [device.id]);
+    if (paired.rowCount === 0) throw unauthorized('DEVICE_REVOKED', 'This device is no longer paired with the restaurant.');
+    await tx.query(`UPDATE sessions SET revoked_at = now(), revoked_reason = 'locked' WHERE device_id = $1 AND revoked_at IS NULL`, [device.id]);
+    return createSession(tx, deps.config, m.user_id, 'pin', device.id);
+  });
   return { token: s.token, expiresAt: s.expiresAt };
 }
 

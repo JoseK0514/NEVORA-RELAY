@@ -322,7 +322,7 @@ struct RecipeEditorSheet: View {
                 } header: {
                     Text("Modifiers")
                 } footer: {
-                    Text("A modifier left as “Not decided” blocks tickets that use it until someone decides, so stock is never guessed.")
+                    Text("A modifier left as “Not decided” doesn’t stop a ticket. Its stock isn’t counted, and it stays under Exceptions until someone decides.")
                 }
             }
         }

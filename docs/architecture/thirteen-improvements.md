@@ -77,10 +77,14 @@ New permission `team.kitchen`, in every manager's access. `access.setPin` and
 `access.revokeMember` for kitchen and pass staff of their location, nobody else. `GET …/team` with
 only that permission lists only those people, without emails (`canManageAll` false); each member has
 `canSetPin`, `canRemove` and `canResetPassword`.
+- A PIN opens the shared screens of every location its person works at. So whoever sets one must look
+  after that person at all of those locations; otherwise the answer is 403 `WORKS_ELSEWHERE` and
+  `canSetPin` is false. The owner can always.
 
 ## 7. Passwords
 
 - `POST /auth/password {currentPassword, newPassword}`: other password sign-ins end, this one stays.
+  Codes made earlier to replace the password stop working.
 - `access.createPasswordReset {membershipId}` (owner only) returns a code shown once, valid for one
   hour, to hand over in person. `POST /auth/password/reset {code, password}` uses it and signs in.
   Refused when the account also belongs to another restaurant.

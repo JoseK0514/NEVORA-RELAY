@@ -606,6 +606,46 @@ await run({ name: 'kitchen', database: 'relay_test_webkitchen' }, async (browser
   await empezar.waitFor();
   check((await id(spanish, 'toast').innerText()).includes('Inicio deshecho'), 'the undo is confirmed in Spanish');
 
+  say('== A double tap on Report a mistake, where a choice comes up under the finger');
+  await sleep(1000);
+  await empezar.click();
+  await id(spanish, `each-${later}-1`).click();
+  const report = id(spanish, `mistake-${later}-1`);
+  const dropped = id(spanish, 'mistake-choice-dropped');
+  await sleep(1000);
+  await report.click();
+  await dropped.waitFor();
+  await sleep(500);
+  const choice = await dropped.boundingBox();
+  await spanish.keyboard.press('Escape');
+  await dropped.waitFor({ state: 'detached' });
+  // The button is brought to the height at which the sheet shows its first choice.
+  await report.evaluate((el, y) => {
+    document.body.style.paddingBlock = '1000px';
+    const box = el.getBoundingClientRect();
+    window.scrollBy(0, box.top + box.height / 2 - y);
+  }, choice.y + choice.height / 2);
+  await sleep(1000);
+  const button = await report.boundingBox();
+  const finger = [Math.max(button.x, choice.x) + 24, choice.y + choice.height / 2];
+  check(finger[0] < button.x + button.width && Math.abs(button.y + button.height / 2 - finger[1]) < 4, 'the button is where the choice will be');
+  const reported = sentBy(spanish);
+  await spanish.touchscreen.tap(...finger);
+  await sleep(150);
+  await spanish.touchscreen.tap(...finger);
+  await dropped.waitFor();
+  await sleep(1000);
+  check(reported.length === 0 && (await dropped.isVisible()), `the second tap chooses nothing: the sheet waits for an answer (${reported.join()})`);
+  await spanish.keyboard.press('Escape');
+  await dropped.waitFor({ state: 'detached' });
+  await spanish.evaluate(() => {
+    document.body.style.paddingBlock = '';
+    window.scrollTo(0, 0);
+  });
+  await sleep(1000);
+  await id(spanish, `undo-${later}-1`).click();
+  await empezar.waitFor();
+
   say('== The same screens in dark mode');
   await line.emulateMedia({ colorScheme: 'dark' });
   await pass.emulateMedia({ colorScheme: 'dark' });

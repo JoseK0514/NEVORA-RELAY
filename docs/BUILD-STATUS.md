@@ -370,11 +370,20 @@ step.
       - After a PIN and a failed answer, a step could be recorded for somebody the screen did not name.
       - A remake or an order changed at the POS could go to the menu's station of today instead of the
         one the food was sent to, and a weighed portion could be cut again.
-- [ ] The same review's fixes on the web kitchen screens.
+- [x] The same review's fixes on the web kitchen screens.
 - [x] Simulator run 51827069950 (`315b261`, first join): everything passed on iPhone and iPad except the
       owner tour, whose test stayed on the export screen. Corrected in the test.
 - [ ] Simulator run on the join with every fix, then on `development`.
-- [ ] Certificate for the 13 items.
+- [x] Certificate for the 13 items at `1c00ef0`, by a separate reviewer: certified with exceptions.
+      Changed since, each with a test unless noted:
+      - A manager of one location could set the PIN of a cook who also works at another.
+      - A double tap on Report a mistake could choose the first answer in the sheet that opened.
+      - A button that waits out a double tap stayed dead if the device's clock was set back (no test).
+      - A password code still worked after its person had chosen a new password themselves.
+      - Two PINs at the same moment left two people signed in on one shared screen.
+      - iOS said that an undecided modifier stops a ticket. It does not; the text says so now. The web's
+        text was corrected the same way. This is one sentence of item 14, which is otherwise not built.
+- [ ] A look at those changes by the same reviewer.
 - [ ] Set the app up in the simulators on José's Mac once phase 1 passes (he agreed). The
       Mac has Xcode 27.2, Node 24 and both simulators; its `Relay-cb2b8bd` folder is not a
       Git checkout, so this means a fresh clone in a new folder, after showing him the

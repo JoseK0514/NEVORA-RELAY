@@ -61,6 +61,15 @@ describe('Passwords, locations and screens left alone', () => {
     await s.sql(`UPDATE password_resets SET expires_at = now() - interval '1 second' WHERE membership_id = $1 AND redeemed_at IS NULL`, [membershipId]);
     assert.equal(code(await use(late, 'managers-third-password')), 'CODE_EXPIRED');
     assert.equal((await use('WRONG-CODE-0000', 'managers-third-password')).status, 404);
+    // A password somebody chose themselves is not replaced by a code made before it.
+    const unused = await make();
+    const signedIn = { token: (await signIn(email, 'managers-second-password')).body.token as string };
+    assert.equal(
+      (await s.http('POST', '/api/v1/auth/password', { ...signedIn, body: { currentPassword: 'managers-second-password', newPassword: 'managers-own-choice' } })).status,
+      200,
+    );
+    assert.equal(code(await use(unused, 'managers-third-password')), 'CODE_EXPIRED');
+    assert.equal((await signIn(email, 'managers-own-choice')).status, 200);
     // The code itself is never stored or listed.
     assert.ok(!JSON.stringify(await s.sql('SELECT * FROM password_resets')).includes(late));
     assert.ok(!JSON.stringify(await s.get(r.owner, `${L(r.locationId)}/audit?limit=50`)).includes(late));
@@ -179,8 +188,35 @@ describe('Passwords, locations and screens left alone', () => {
     const both = await redeem({ code: c, password: 'cooks-second-password', pin: '482715', newPassword: true });
     assert.equal(both.status, 200, JSON.stringify(both.body));
 
+    // Their PIN opens the screens of both kitchens. A manager of one cannot choose it.
+    const main = await redeem({ code: await invite(r, 'main.manager@example.test', 'manager'), password: 'main-managers-password' });
+    const manager = { token: main.body.token as string };
+    const seen = (await s.get(manager, `${L(r.locationId)}/team`)).members as any[];
+    const inBoth = (await members(r.locationId)).find((m) => m.email === cook).membershipId;
+    const onlyHere = (await members(r.locationId)).find((m) => m.email === 'cook.main@example.test').membershipId;
+    assert.deepEqual([seen.find((m) => m.membershipId === inBoth).canSetPin, seen.find((m) => m.membershipId === onlyHere).canSetPin], [false, true]);
+    assert.equal(code(await s.tryCmd(manager, r.locationId, 'access.setPin', { membershipId: inBoth, pin: '739264' })), 'WORKS_ELSEWHERE');
+    assert.equal(code(await s.tryCmd(boss, r.locationId, 'access.setPin', { membershipId: inBoth, pin: '739264' })), 'WORKS_ELSEWHERE');
+    assert.equal((await s.tryCmd(manager, r.locationId, 'access.setPin', { membershipId: onlyHere, pin: '739264' })).status, 200);
+    assert.equal((await s.tryCmd(r.owner, r.locationId, 'access.setPin', { membershipId: inBoth, pin: '739264' })).status, 200, 'the owner looks after both');
+    // Somebody who manages both kitchens can.
+    assert.equal((await redeem({ code: await invite(r, 'main.manager@example.test', 'manager', harbor), password: 'main-managers-password' })).status, 200);
+    assert.equal((await s.tryCmd(manager, r.locationId, 'access.setPin', { membershipId: inBoth, pin: '482715' })).status, 200);
+
     const stranger = await burgerRestaurant(s, 'Nosy Bistro');
     assert.equal((await add(stranger.owner, { ...good, locationName: 'Not mine' })).status, 404);
+  });
+
+  it('one person at a time on a shared screen, also when PINs arrive at the same moment', async () => {
+    const eva = await staffOnDevice(s, r, { name: 'Eva Early', role: 'expediter', pin: '593716' }, { label: 'Pass at once', mode: 'expediter' });
+    const context = await s.http('GET', '/api/v1/auth/device', { device: eva.deviceToken });
+    const membershipId = context.body.staff.find((m: any) => m.displayName === 'Eva Early').membershipId;
+    const tries = await Promise.all(
+      Array.from({ length: 6 }, () => s.http('POST', '/api/v1/auth/device/unlock', { device: eva.deviceToken, body: { membershipId, pin: '593716' } })),
+    );
+    assert.deepEqual(new Set(tries.map((x) => x.status)), new Set([200]));
+    const open = await s.sql(`SELECT id FROM sessions WHERE device_id = $1 AND revoked_at IS NULL`, [eva.deviceId]);
+    assert.equal(open.length, 1);
   });
 
   it('a kitchen screen left alone keeps receiving tickets, and says that acting takes a PIN', async () => {
