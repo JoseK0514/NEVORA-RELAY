@@ -655,7 +655,18 @@ struct IngredientDetailScreen: View {
     }
 
     private func load() async {
+        let before = loader.value?.movements ?? []
         await loader.load { try await model.get("/inventory/\(ingredientId)", query: ["limit": "100"]) }
+        guard !older.isEmpty, let fresh = loader.value?.movements else { return }
+        // New entries push the oldest of the first page out of it. They move to the older list, so
+        // no entry goes missing between the two. If the pages no longer meet, start again.
+        let freshIds = Set(fresh.map(\.id))
+        if before.contains(where: { freshIds.contains($0.id) }) {
+            older = before.filter { !freshIds.contains($0.id) } + older
+        } else {
+            older = []
+            olderCursor = nil
+        }
     }
 
     /// A sheet finished its work: say so on this screen and show the new figures.

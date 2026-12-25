@@ -203,6 +203,9 @@ struct RecipeEditorSheet: View {
     @State private var newIngredientUnit = "kg"
     /// The recipe this sheet has already published, kept so a retry does not publish it twice.
     @State private var publishedRecipeId: String?
+    /// What was in it. If only the link failed and nothing changed since, a retry does not
+    /// publish the same recipe again as another version.
+    @State private var publishedPayload: JSONValue?
 
     private static let units = ["kg", "g", "l", "ml", "each"]
 
@@ -218,6 +221,17 @@ struct RecipeEditorSheet: View {
             !["add", "remove"].contains(rule.effect) || (knows(rule.ingredientId) && Quantity.parseInput(rule.quantity) != nil)
         }
         return componentsValid && rulesValid
+    }
+
+    /// The POS modifiers, plus any this recipe already has a rule for that has since left the POS
+    /// menu. Such a rule is still part of the recipe and can still hold up Publish.
+    private var shownModifiers: [MenuCatalog.Modifier] {
+        guard lookupsReady else { return modifiers }
+        let known = Set(modifiers.map(\.externalModifierId))
+        let gone = (existing?.modifierRules ?? []).filter { !known.contains($0.externalModifierId) }
+        return modifiers + gone.map { rule in
+            MenuCatalog.Modifier(id: rule.externalModifierId, externalModifierId: rule.externalModifierId, name: rule.modifierName ?? rule.externalModifierId, groupName: nil)
+        }
     }
 
     private func knows(_ ingredientId: String) -> Bool { ingredients.contains { $0.id == ingredientId } }
@@ -295,9 +309,9 @@ struct RecipeEditorSheet: View {
                 .frame(minHeight: 44)
                 .accessibilityIdentifier("add-component")
             }
-            if !modifiers.isEmpty {
+            if !shownModifiers.isEmpty {
                 Section {
-                    ForEach(modifiers) { modifier in
+                    ForEach(shownModifiers) { modifier in
                         ruleEditor(modifier)
                     }
                 } header: {
@@ -449,11 +463,15 @@ struct RecipeEditorSheet: View {
             }
         }
         payload["modifierRules"] = .array(ruleValues)
-        let ok = await runner.run("publish") {
-            let receipt = try await model.command("config.publishRecipe", .object(payload))
-            publishedRecipeId = receipt.result["recipeId"]?.stringValue
+        let content = JSONValue.object(payload.filter { $0.key != "recipeId" })
+        if publishedRecipeId == nil || publishedPayload != content {
+            let ok = await runner.run("publish") {
+                let receipt = try await model.command("config.publishRecipe", .object(payload))
+                publishedRecipeId = receipt.result["recipeId"]?.stringValue
+                publishedPayload = content
+            }
+            guard ok else { return false }
         }
-        guard ok else { return false }
         // Written for a menu item: link the two. If only the link fails, the recipe is kept and
         // a second tap on Publish retries the link instead of publishing a second recipe.
         if let menuItem {
