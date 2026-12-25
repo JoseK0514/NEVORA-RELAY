@@ -17,7 +17,7 @@ stand only there are not covered.
 | R00 | Source, acceptance scope and integration target | Partial | Scope and assumptions in `architecture/decisions.md`. Target today is the Simulated POS. **No real POS has been chosen.** |
 | R01 | Workspace and executable contracts | Verified | `contracts/` (OpenAPI, command catalog, recorded answers) checked against the running server and by the iOS decoding tests |
 | R02 | Schema, migrations, tenant isolation | Verified | 12 migrations from zero in every test run; "the database itself denies by default"; "another business cannot read, change or listen to this one" |
-| R03 | Sessions, roles, device enrollment | Partial | `access.http.test.ts`, `acceptance-b.http.test.ts` (sessions, pairing, PIN, throttling, revocation). Accounts are local: **no hosted identity provider, and an owner who forgets the password has no way back yet** |
+| R03 | Sessions, roles, device enrollment | Partial | `access.http.test.ts`, `acceptance-b.http.test.ts` (sessions, pairing, PIN, throttling, revocation). Accounts are local: **no hosted identity provider and no email.** An owner who forgets the password uses a recovery code; without that code there is no way back |
 | R04 | Command transaction and authority | Verified | Same command twice, lost answer, reused ID, failure at any point rolls back, epochs: `acceptance-b.test.ts` |
 | R05 | Configuration, recipes, inventory basics | Verified | `setup.test.ts`, `units.test.ts`, "released demand keeps the recipe version it was frozen with" |
 | R06 | Synthetic POS to order | Verified | Signed delivery, stored before the answer, processed later, applied once: `acceptance-b.http.test.ts` |
@@ -44,7 +44,7 @@ a hub is chosen. None was.
 | Item | Smallest decision or access |
 | --- | --- |
 | R00, R16, R17 | Which POS comes first, and access to its test account |
-| R03 | How an owner proves who they are when the password is lost (in work next) |
+| R03 | An email service, for an owner who loses both the password and the recovery code |
 | R15 | How long records are kept |
 | R18, R19 | Where RELAY is hosted, and the monthly cost |
 | R20 | The items above, a real iPad and iPhone, and an Apple developer account |

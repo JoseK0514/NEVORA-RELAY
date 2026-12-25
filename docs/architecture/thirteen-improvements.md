@@ -92,7 +92,14 @@ only that permission lists only those people, without emails (`canManageAll` fal
   no longer has access anywhere, and from kitchen and pass staff invited to a second location, who
   only ever type a PIN, when whoever invited them manages the team everywhere they work. Otherwise
   a manager of one location could take over a cook's PIN at another.
-- Limit: an owner who forgets their own password has no way back without email, which is not approved.
+- An owner has nobody to ask, so the account has a recovery code (added later, at José's request).
+  It comes with `POST /auth/signup`, is shown once and only its hash is kept. `POST
+  /auth/recovery-code/use {email, code, password}` signs in with a new password, ends the other
+  password sign-ins and answers with the next code. `POST /auth/recovery-code {password}` makes a new
+  one in place of the last. Tries are counted per email and per address, apart from those at sign-in.
+  Changing the password while signed in leaves the code on paper working.
+- Limit: an owner who loses both the password and the code has no way back without email, which is not
+  approved.
 
 ## 9. Moving a station's work
 

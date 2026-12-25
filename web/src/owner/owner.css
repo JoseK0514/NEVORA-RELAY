@@ -77,6 +77,7 @@
 /* Before a restaurant is open. */
 .o-access .o-back { margin: -8px 0; }
 .o-forgot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 8px; color: var(--quiet); }
+.o-forgot > span { flex-basis: 100%; text-align: center; }
 .o-more { display: grid; margin-top: 4px; padding-top: 14px; border-top: 1px solid var(--line); }
 .o-more > h2 { padding: 0 0 4px; font-size: 0.95rem; color: var(--quiet); }
 .o-more .o-row { padding-inline: 0; border-radius: var(--r-control); }

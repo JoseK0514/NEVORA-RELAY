@@ -44,7 +44,7 @@ The 181 tests:
 | `backend/test/domain/today.test.ts` | 10 | The Today figures and the lists behind them |
 | `backend/test/domain/service-pace.test.ts` | 11 | Start, Ready, Done in that order only; Undo Start: who, for how long, and the stock it returns; the target time and late orders |
 | `backend/test/domain/improvements.test.ts` | 25 | The 13 approved improvements: closing an old ticket either way, problems that clear themselves, moved work, managers and kitchen staff, and what two reviews found |
-| `backend/test/http/access.http.test.ts` | 7 | Passwords and codes, a second location with its own team, whose PIN a manager may set, a screen left alone, one person at a time on a shared screen |
+| `backend/test/http/access.http.test.ts` | 9 | Passwords, codes and the owner's recovery code, a second location with its own team, whose PIN a manager may set, a screen left alone, one person at a time on a shared screen |
 | `backend/test/domain/units.test.ts` | 4 | Pounds and ounces to kilograms and back, how amounts are written, and that a weight never becomes a count or a volume |
 | `backend/test/domain/pin-rules.test.ts` | 2 | Easy PINs are refused, ordinary ones accepted |
 | `backend/test/http/demo-restaurant.http.test.ts` | 10 | The demo restaurant opens ready and stays apart from real ones |

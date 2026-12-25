@@ -102,6 +102,12 @@ export interface OneTimeCode {
   code: string;
 }
 
+/** A code of four groups in two parts; a shorter one stays whole. */
+function halves(code: string): string[] {
+  const groups = code.split('-');
+  return groups.length < 4 ? [code] : [`${groups.slice(0, 2).join('-')}-`, groups.slice(2).join('-')];
+}
+
 /** A code the server will not show again, and copying it. `also` goes beside the button that copies. */
 export function CodeToKeep({ code, note, also }: { code: string; note?: string; also?: ReactNode }) {
   const [copied, setCopied] = useState<'copied' | 'refused' | null>(null);
@@ -122,7 +128,12 @@ export function CodeToKeep({ code, note, also }: { code: string; note?: string; 
     <>
       <p className="d-code">
         <span aria-hidden="true" data-secret="" data-testid="one-time-code">
-          {code}
+          {/* A long code breaks in the middle, not after whatever fits. */}
+          {halves(code).map((half) => (
+            <span key={half} className="d-half">
+              {half}
+            </span>
+          ))}
         </span>
         <span className="sr-only" data-secret="">
           Code {[...code].join(' ')}
@@ -130,7 +141,7 @@ export function CodeToKeep({ code, note, also }: { code: string; note?: string; 
       </p>
       {note ? <p className="quiet small">{note}</p> : null}
       <div className="sheet-actions">
-        <ActionButton title={copied === 'copied' ? 'Copied' : 'Copy code'} icon={copied === 'copied' ? 'check' : 'copy'} kind="plain" onClick={() => void copy()} testId="code-copy" />
+        <ActionButton title={copied === 'copied' ? 'Copied' : 'Copy'} icon={copied === 'copied' ? 'check' : 'copy'} kind="plain" onClick={() => void copy()} testId="code-copy" />
         {also}
       </div>
       <p className="sr-only" role="status">

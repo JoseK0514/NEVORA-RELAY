@@ -961,17 +961,28 @@ struct OneTimeCodeView: View {
 struct CodeCard: View {
     let code: String
 
+    /// A code of four groups that does not fit on one line breaks in the middle.
+    private var folded: String {
+        let groups = code.split(separator: "-")
+        guard groups.count == 4 else { return code }
+        return "\(groups[0])-\(groups[1])-\n\(groups[2])-\(groups[3])"
+    }
+
     var body: some View {
-        Text(code)
-            .font(.system(.largeTitle, design: .monospaced).weight(.semibold))
-            .textSelection(.enabled)
-            .minimumScaleFactor(0.5)
-            .lineLimit(2)
-            .padding()
-            .frame(maxWidth: .infinity)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-            .accessibilityLabel(Text("Code \(code.map(String.init).joined(separator: " "))"))
-            .accessibilityIdentifier("one-time-code")
+        ViewThatFits(in: .horizontal) {
+            Text(verbatim: code).lineLimit(1)
+            Text(verbatim: folded).minimumScaleFactor(0.5).lineLimit(2)
+        }
+        .font(.system(.largeTitle, design: .monospaced).weight(.semibold))
+        .multilineTextAlignment(.center)
+        .textSelection(.enabled)
+        .padding()
+        .frame(maxWidth: .infinity)
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isStaticText)
+        .accessibilityLabel(Text("Code \(code.map(String.init).joined(separator: " "))"))
+        .accessibilityIdentifier("one-time-code")
     }
 }
 

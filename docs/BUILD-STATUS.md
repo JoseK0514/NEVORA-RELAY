@@ -133,7 +133,7 @@ step.
       - Priority 3: environment badge on detail screens; low-stock warning moved out of "Pack
         sizes"; the reconnect banner says when the data was last current; no empty sections in
         More; one spelling of "Canceled"; service-day hours in readable form.
-      - Not built: password recovery. It needs real email, which this build must not send.
+      - Not built then: password recovery by email. Owners later got a recovery code.
 - [x] Direction review asked for by José (Codex's competitive investigation against the
       code): delivered as a document, verdict "go on the simplified direction, not into a
       restaurant until one real POS has been observed and the kitchen screen is simpler".
@@ -395,7 +395,8 @@ step.
 - [x] R00 to R20 marked item by item: `requirements-r00-r20.md`.
 - [ ] `./scripts/demo` builds and opens the app on two simulators, `doctor` checks simulators and space,
       `verify` runs the UI tests and fails when a part cannot run. Written; being tested on a GitHub Mac.
-- [ ] A way back for an owner who forgot the password. José asked for it, after the checks.
+- [ ] A way back for an owner who forgot the password: a recovery code (José chose it over email). Built on the
+      branch `owner-recovery-code` for the server, web and iOS; checks and a separate review are running.
 - [x] `docs/test-report.md`: brought up to date with run 51807181744.
 - Do not push while an iOS run is in progress: a push cancels it.
 
@@ -405,7 +406,8 @@ step.
   All need separate approval.
 - Rams design review: the account has no reviews left, so it could not run. One attempt was
   made and refused. None of the review fixes above were checked by Rams.
-- Password recovery ("forgot password"): needs a real email provider.
+- Password recovery by email: needs a real email provider. Owners have a recovery code instead; losing both
+  the password and the code has no way back.
 
 ## Exact next command
 
