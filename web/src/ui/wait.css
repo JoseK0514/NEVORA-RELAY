@@ -140,8 +140,12 @@
 .bar-old {
   background-color: var(--warning-fill);
 }
+/* That a PIN is asked for next is nothing to worry about. */
+.bar-noted:not(.bar-old) .bar-notice {
+  color: var(--quiet);
+}
 @media (min-width: 30.01em) {
-  .bar-old .bar-title h1 {
+  .bar-noted .bar-title h1 {
     translate: 0 -0.59rem;
   }
   /* The notice may be longer than the name above it. */
@@ -153,13 +157,13 @@
 }
 @media (min-width: 30.01em) and (min-height: 32.01em) {
   /* A message said meanwhile takes the place of the name, never that of the notice. */
-  .bar-old > .toast-region {
+  .bar-noted > .toast-region {
     inset-block: 1px 1.12rem;
   }
-  .bar-old .toast {
+  .bar-noted .toast {
     padding-block: 3px;
   }
-  .bar-old:has(.toast) .bar-notice {
+  .bar-noted:has(.toast) .bar-notice {
     translate: -50% 0.47rem;
   }
 }
@@ -186,7 +190,7 @@
     display: inline;
     vertical-align: -0.16em;
   }
-  .bar-old .environment {
+  .bar-noted .environment {
     visibility: hidden;
   }
 }

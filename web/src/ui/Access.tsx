@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useEffect, useState } from 'react';
 import { ApiError } from '../api.ts';
 import { role } from '../format.ts';
 import { t } from '../i18n.ts';
@@ -6,7 +6,7 @@ import type { AppModel, AppState } from '../model.ts';
 import type { DeviceContext } from '../types.ts';
 import { RelayMark } from './mark.tsx';
 import { ActionButton, Banner, EnvironmentBadge, Icon, Sheet } from './parts.tsx';
-import { PageWait, Retry, SlowNote } from './wait.tsx';
+import { Loading, PageWait, Retry, SlowNote } from './wait.tsx';
 
 function Frame({ state, children }: { state: AppState; children: React.ReactNode }) {
   return (
@@ -233,22 +233,20 @@ function RemovePairing({ context, model, onClose }: { context: DeviceContext; mo
   );
 }
 
-export function Unlock({ state, model }: { state: AppState; model: AppModel }) {
-  const context = state.deviceContext;
+/** Who it is, then their PIN. On the lock screen, and over the board of a screen that was left alone. */
+function WhoAndPin({ people, unlock, title }: { people: Person[]; unlock: (membershipId: string, pin: string) => Promise<void>; title: React.ReactNode }) {
   const [person, setPerson] = useState<Person | null>(null);
   const [pin, setPin] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [removing, setRemoving] = useState(false);
-  if (!context) return <Launching />;
 
-  async function unlock(event?: FormEvent) {
-    event?.preventDefault();
+  async function submit(event: FormEvent) {
+    event.preventDefault();
     if (!person || pin.length < 4 || busy) return;
     setBusy(true);
     setError(null);
     try {
-      await model.unlock(person.membershipId, pin);
+      await unlock(person.membershipId, pin);
     } catch (failure) {
       // A wrong PIN is a refusal of what was typed: say so, and clear the field for another try.
       setError(failure instanceof ApiError || failure instanceof Error ? failure.message : String(failure));
@@ -256,6 +254,93 @@ export function Unlock({ state, model }: { state: AppState; model: AppModel }) {
       setBusy(false);
     }
   }
+
+  if (people.length === 0) return <p data-testid="no-staff">{t('No one can unlock this device yet. A manager needs to invite staff and give them access to this station.')}</p>;
+  if (!person) {
+    return (
+      <>
+        {title}
+        <PersonList people={people} onPick={setPerson} prefix="staff" />
+      </>
+    );
+  }
+  return (
+    <form className="who" onSubmit={(event) => void submit(event)} noValidate>
+      <PinEntry value={pin} onChange={setPin} label={t('Enter PIN for %@', person.displayName)} error={error} testId="pin" />
+      <Refusal text={error} testId="unlock-error" />
+      <button type="submit" className="button button-action" disabled={pin.length < 4 || busy} aria-busy={busy || undefined} data-testid="unlock">
+        <Icon name="unlock" />
+        {busy ? <span className="spinner" aria-hidden="true" /> : null}
+        <span>{t('Unlock')}</span>
+      </button>
+      <SlowNote on={busy} />
+      <ActionButton
+        title={t('Choose someone else')}
+        kind="plain"
+        disabled={busy}
+        onClick={() => {
+          setPerson(null);
+          setPin('');
+          setError(null);
+        }}
+      />
+    </form>
+  );
+}
+
+/**
+ * Over the board of a screen that was left alone, once somebody taps an action. After the PIN that
+ * action is sent; closing this changes nothing.
+ */
+export function PinSheet({ state, model }: { state: AppState; model: AppModel }) {
+  const [failed, setFailed] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const people = state.deviceContext?.staff;
+  const read = () => model.readDevice().then(
+    () => setFailed(null),
+    (error) => setFailed(message(error)),
+  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, when it opens
+  useEffect(() => {
+    void read();
+  }, []);
+  const close = () => {
+    if (!sending) model.cancelPin();
+  };
+  const unlock = async (membershipId: string, pin: string) => {
+    setSending(true);
+    try {
+      await model.returnWithPin(membershipId, pin);
+    } finally {
+      setSending(false);
+    }
+  };
+  return (
+    <Sheet title={t('Enter your PIN')} onClose={close} testId="pin-sheet">
+      <p className="quiet">{t('This screen was left alone. What you tapped is sent after your PIN.')}</p>
+      {people ? (
+        <WhoAndPin people={people} unlock={unlock} title={<h3>{t('Who’s working?')}</h3>} />
+      ) : failed ? (
+        <div className="stack" role="alert">
+          <p className="error">{failed}</p>
+          <Retry again={read} />
+        </div>
+      ) : (
+        <Loading className="pin-loading">
+          <span className="sk sk-button sk-wide" aria-hidden="true" />
+        </Loading>
+      )}
+      <div className="sheet-actions">
+        <ActionButton title={t('Cancel')} kind="plain" disabled={sending} testId="pin-cancel" onClick={close} />
+      </div>
+    </Sheet>
+  );
+}
+
+export function Unlock({ state, model }: { state: AppState; model: AppModel }) {
+  const context = state.deviceContext;
+  const [removing, setRemoving] = useState(false);
+  if (!context) return <Launching />;
 
   const stations = context.stations.map((station) => station.label).join(' + ');
   return (
@@ -278,35 +363,7 @@ export function Unlock({ state, model }: { state: AppState; model: AppModel }) {
         </div>
       </dl>
       {state.notice ? <Banner text={state.notice} tone="warning" testId="access-notice" /> : null}
-      {context.staff.length === 0 ? (
-        <p data-testid="no-staff">{t('No one can unlock this device yet. A manager needs to invite staff and give them access to this station.')}</p>
-      ) : person ? (
-        <form onSubmit={(event) => void unlock(event)} noValidate>
-          <PinEntry value={pin} onChange={setPin} label={t('Enter PIN for %@', person.displayName)} error={error} testId="pin" />
-          <Refusal text={error} testId="unlock-error" />
-          <button type="submit" className="button button-action" disabled={pin.length < 4 || busy} aria-busy={busy || undefined} data-testid="unlock">
-            <Icon name="unlock" />
-            {busy ? <span className="spinner" aria-hidden="true" /> : null}
-            <span>{t('Unlock')}</span>
-          </button>
-          <SlowNote on={busy} />
-          <ActionButton
-            title={t('Choose someone else')}
-            kind="plain"
-            disabled={busy}
-            onClick={() => {
-              setPerson(null);
-              setPin('');
-              setError(null);
-            }}
-          />
-        </form>
-      ) : (
-        <>
-          <h2>{t('Who’s working?')}</h2>
-          <PersonList people={context.staff} onPick={setPerson} prefix="staff" />
-        </>
-      )}
+      <WhoAndPin people={context.staff} unlock={(membershipId, pin) => model.unlock(membershipId, pin)} title={<h2>{t('Who’s working?')}</h2>} />
       <button type="button" className="link" onClick={() => setRemoving(true)} data-testid="remove-pairing-open">
         {t('Remove pairing from this device…')}
       </button>

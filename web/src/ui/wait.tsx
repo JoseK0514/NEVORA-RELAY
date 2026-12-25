@@ -1,7 +1,7 @@
 // What a screen shows while it waits, and how things on it move. The kitchen's and the owner's
 // screens wait in the same way: nothing for a moment, then the shape of what is coming, then words
 // when it takes long.
-import { type CSSProperties, type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type CSSProperties, createContext, type ReactNode, type RefObject, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { hands } from '../calm.ts';
 import { t } from '../i18n.ts';
 import type { LiveStore } from '../live.ts';
@@ -54,9 +54,13 @@ export function Loading({ children, className = '', label = t('Loading…') }: {
   );
 }
 
+/** While a PIN is asked for over the board, what was tapped waits for a person and not for the server. */
+export const PinAsked = createContext(false);
+
 /** Says that something being sent takes long. It lies over the screen, or over the sheet it is in. */
 export function SlowNote({ on }: { on: boolean }) {
-  const long = useLasting(on);
+  const asking = useContext(PinAsked);
+  const long = useLasting(on && !asking);
   const ref = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => {
     if (long) ref.current?.showPopover?.();
@@ -206,7 +210,7 @@ export function useSlots<T extends { id: string }>(items: T[]): Slot<T>[] {
 /** Keeps the greatest height a line has had, so that what follows it never moves up. */
 export function useSteadyHeight(ref: RefObject<HTMLElement | null>): void {
   const most = useRef({ width: 0, height: 0 });
-  useLayoutEffect(() => {
+  const [keep] = useState(() => () => {
     const line = ref.current;
     if (!line) return;
     line.style.minHeight = '';
@@ -215,4 +219,10 @@ export function useSteadyHeight(ref: RefObject<HTMLElement | null>): void {
     most.current.height = Math.max(most.current.height, height);
     line.style.minHeight = `${most.current.height}px`;
   });
+  useLayoutEffect(keep);
+  // A tablet that is turned has another width, and the height for the old one means nothing there.
+  useEffect(() => {
+    window.addEventListener('resize', keep);
+    return () => window.removeEventListener('resize', keep);
+  }, [keep]);
 }

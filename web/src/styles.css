@@ -692,9 +692,19 @@ button {
   gap: 10px;
   padding: 8px max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
 }
-.bar > .button {
+.bar > .button,
+.bar-start {
   justify-self: start;
   min-width: max-content;
+}
+.bar-start {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.button-icon {
+  width: 44px;
+  padding: 0;
 }
 .bar h1 {
   font-size: 1.03rem;
@@ -855,6 +865,17 @@ button {
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
 }
+.ticket-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+}
+/* As high as the number beside it, so that nothing moves when it goes. */
+.new-mark {
+  padding: 3px 9px;
+  line-height: 1.2;
+}
 .ticket-header p {
   margin-top: 3px;
   font-size: 0.88rem;
@@ -894,12 +915,12 @@ button {
 }
 /* While Undo is offered the name gives up room, so the two buttons stay on its line and the row
    keeps its height when Undo leaves. It gives up no more than its longest word needs. */
-.row-main:has(.undo, .badge + .button) > .prep,
-.row-main:has(.undo, .badge + .button) > .disclosure {
+.row-main:not(:has(.prep-long)):has(.undo, .button + .badge) > .prep,
+.row-main:not(:has(.prep-long)):has(.undo, .button + .badge) > .disclosure {
   flex-basis: min-content;
   max-width: 100%;
 }
-.row-main:has(.undo, .badge + .button) :is(.prep-name, .prep-station) {
+.row-main:not(:has(.prep-long)):has(.undo, .button + .badge) :is(.prep-name, .prep-station) {
   overflow-wrap: break-word;
 }
 /* A long name takes the whole line and its step goes below, where nothing squeezes either. */
@@ -916,7 +937,7 @@ button {
   }
   /* For that short time the name gets the room of the arrow, so that its words stay whole. The row
      still opens, and nothing beside the arrow moves. */
-  .row-main:has(.undo) > .disclosure > span:last-child {
+  .row-main:has(.row-end > .undo) > .disclosure > span:last-child {
     display: none;
   }
   .undo > span {
@@ -927,6 +948,26 @@ button {
     clip-path: inset(50%);
     white-space: nowrap;
   }
+}
+/* Undo in the room of what takes its place later, so that nothing moves then. */
+.either {
+  display: grid;
+}
+.either > * {
+  grid-area: 1 / 1;
+  width: auto;
+}
+.either > [aria-hidden] {
+  visibility: hidden;
+}
+.either > .undo {
+  padding-inline: 8px;
+}
+.either > .undo > span {
+  position: static;
+  width: auto;
+  height: auto;
+  clip-path: none;
 }
 .prep {
   display: flex;
@@ -949,6 +990,41 @@ button {
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--quiet);
+}
+/* The whole width, so that its height is remembered when what it says gets shorter. */
+.pass-summary {
+  width: 100%;
+}
+/* Which station still owes this item at the pass. */
+.prep-owed {
+  font-size: 0.94rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.prep-owed.tone-neutral {
+  color: var(--quiet);
+}
+.prep-owed.tone-warning {
+  color: var(--warning);
+}
+.prep-owed.tone-good {
+  color: var(--good);
+}
+/* Undo stands where Hand off was, in the same height. */
+.handoff {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  min-height: 56px;
+}
+.handoff > .button-action {
+  flex: 1;
+}
+.handoff > p {
+  flex: 1 1 8.5em;
+  min-width: 0;
+  overflow-wrap: break-word;
 }
 .prep-name {
   font-size: 1.1rem;
@@ -1003,20 +1079,11 @@ button {
 .portion-pass {
   justify-content: flex-start;
 }
-.missing,
 .handoffs {
   display: flex;
   flex-direction: column;
   gap: 5px;
   font-size: 0.94rem;
-}
-.missing {
-  font-weight: 600;
-}
-.missing .icon {
-  color: var(--warning);
-}
-.handoffs {
   color: var(--quiet);
   padding-top: 12px;
   border-top: 1px solid var(--line);
@@ -1142,6 +1209,11 @@ button {
 .sheet h3 {
   font-size: 1.06rem;
   font-weight: 650;
+}
+.sheet .who {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 .sheet-actions {
   display: flex;
@@ -1341,6 +1413,19 @@ button {
   }
   .bar h1 {
     text-align: right;
+  }
+  /* Lock is its symbol alone beside the sound's, so that the name and a message keep their room. */
+  .bar-start > .button {
+    width: 44px;
+    padding: 0;
+  }
+  .bar-start > .button > span:not(.spinner) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .bar-long {
     position: relative;

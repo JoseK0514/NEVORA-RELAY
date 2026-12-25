@@ -58,6 +58,15 @@ export function undoable(entries: Entry[], serverNow: number): Entry[] {
   return entries.filter((entry) => entry.task.state === 'preparing' && !!entry.task.undoStartUntil && Date.parse(entry.task.undoStartUntil) > serverNow);
 }
 
+/** The same for Ready: the portions the reader tapped ready a moment ago, on a ticket that is still here. */
+export function undoableReady(entries: Entry[], serverNow: number): Entry[] {
+  return entries.filter((entry) => entry.task.state === 'ready' && !!entry.task.undoReadyUntil && Date.parse(entry.task.undoReadyUntil) > serverNow);
+}
+
+/** Whether the reader may still take their Hand off of this order back. Until then the ticket stays where it was. */
+export const handoffUndoable = (order: BoardOrder, serverNow: number): boolean =>
+  order.readiness === 'handed_off' && !!order.run?.undoHandoffUntil && Date.parse(order.run.undoHandoffUntil) > serverNow;
+
 /** The reader's rows for a ticket, in ticket order. */
 export function stationGroups(order: BoardOrder): StationGroup[] {
   const byKey = new Map<string, Entry[]>();
@@ -168,10 +177,31 @@ export function passGroups(order: BoardOrder): PassGroup[] {
   return groups;
 }
 
-/** Live work only; handed-off tickets are listed separately at the pass. */
-export function visibleOrders(orders: BoardOrder[], mode: 'station' | 'expediter'): BoardOrder[] {
+/** Which stations still have to finish their part of these portions, and of how many. */
+export function owed(portions: Portion[]): { stationId: string; label: string; count: number }[] {
+  const stations = new Map<string, { label: string; count: number }>();
+  for (const portion of portions) {
+    for (const task of portion.tasks) {
+      if (!pendingStates.has(task.state)) continue;
+      const station = stations.get(task.stationId);
+      if (station) station.count += 1;
+      else stations.set(task.stationId, { label: task.stationLabel, count: 1 });
+    }
+  }
+  return [...stations].map(([stationId, station]) => ({ stationId, ...station })).sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: 'base' }));
+}
+
+/**
+ * Live work only; handed-off tickets are listed separately at the pass, once Hand off can no longer
+ * be undone. `serverNow` is the time by the server's clock.
+ */
+export function visibleOrders(orders: BoardOrder[], mode: 'station' | 'expediter', serverNow: number): BoardOrder[] {
   const open = orders.filter((o) => o.readiness !== 'handed_off');
-  if (mode === 'expediter') return [...open.filter((o) => o.readiness === 'ready'), ...open.filter((o) => o.readiness !== 'ready')];
+  if (mode === 'expediter') {
+    const here = orders.filter((o) => o.readiness !== 'handed_off' || handoffUndoable(o, serverNow));
+    const first = (o: BoardOrder) => o.readiness === 'ready' || o.readiness === 'handed_off';
+    return [...here.filter(first), ...here.filter((o) => !first(o))];
+  }
   return open.filter((o) => o.portions.some((p) => p.tasks.some((t) => t.mine)));
 }
 

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { displayName } from '../src/format.ts';
-import { contributes, decisionCheck, missing, passGroups, replacementCheck, shownNote, spansStations, stationGroups, totals, tripName, undoable, visibleOrders, wait } from '../src/kitchen.ts';
+import { contributes, decisionCheck, handoffUndoable, missing, owed, passGroups, replacementCheck, shownNote, spansStations, stationGroups, totals, tripName, undoable, undoableReady, visibleOrders, wait } from '../src/kitchen.ts';
 import type { Board, BoardOrder, Change } from '../src/types.ts';
 
 interface Spec {
@@ -146,8 +146,8 @@ test('names carry size and measured quantity', () => {
 
 test('a station sees only tickets with its own work; the pass sees ready tickets first', () => {
   const tickets = [order('0042', [{ tasks: [['Assembly', 'queued']] }]), order('0043', [{}]), order('0044', [{ tasks: [['Grill', 'ready']] }], ['Grill'], 'ready'), order('0045', [{}], ['Grill'], 'handed_off')];
-  assert.deepEqual(visibleOrders(tickets, 'station').map((o) => o.displayReference), ['0043', '0044']);
-  assert.deepEqual(visibleOrders(tickets, 'expediter').map((o) => o.displayReference), ['0044', '0042', '0043']);
+  assert.deepEqual(visibleOrders(tickets, 'station', 0).map((o) => o.displayReference), ['0043', '0044']);
+  assert.deepEqual(visibleOrders(tickets, 'expediter', 0).map((o) => o.displayReference), ['0044', '0042', '0043']);
 });
 
 // The boards the server's contract tests record. If the server's shape changes, these change with it.
@@ -164,6 +164,36 @@ test('a Start can be taken back only until the server\'s deadline', () => {
   assert.equal(undoable(entries, now + 60_000 - 60_000).length, 1);
   const ready = [{ ...entries[0]!, task: { ...entries[0]!.task, state: 'ready' } }];
   assert.equal(undoable(ready, now).length, 0, 'a task no longer being prepared is never offered');
+});
+
+test('a Ready can be taken back only until the server\'s deadline', () => {
+  const now = Date.parse('2026-01-15T17:30:00.000Z');
+  const row = stationGroups(order('0042', [{ tasks: [['Grill', 'ready']] }, { tasks: [['Grill', 'ready']] }]))[0]!;
+  const entries = row.entries.map((entry, i) => ({ ...entry, task: { ...entry.task, undoReadyUntil: i === 0 ? new Date(now + 5_000).toISOString() : null } }));
+  assert.deepEqual(undoableReady(entries, now).map((e) => e.task.id), [entries[0]!.task.id]);
+  assert.equal(undoableReady(entries, now + 5_000).length, 0);
+  assert.equal(undoableReady(row.entries, now).length, 0, 'an older server offers none');
+});
+
+test('a ticket handed off a moment ago stays in its place at the pass until that can no longer be undone', () => {
+  const now = Date.parse('2026-01-15T17:30:00.000Z');
+  const until = (o: BoardOrder, ms: number) => ({ ...o, run: { ...o.run!, state: 'handed_off', undoHandoffUntil: new Date(now + ms).toISOString() } }) as BoardOrder;
+  const left = until(order('0044', [{ tasks: [['Grill', 'ready']] }], ['Grill'], 'handed_off'), 30_000);
+  const tickets = [order('0042', [{}]), order('0043', [{ tasks: [['Grill', 'ready']] }], ['Grill'], 'ready'), left, order('0045', [{ tasks: [['Grill', 'ready']] }], ['Grill'], 'ready')];
+  assert.equal(handoffUndoable(left, now), true);
+  assert.deepEqual(visibleOrders(tickets, 'expediter', now).map((o) => o.displayReference), ['0043', '0044', '0045', '0042']);
+  assert.deepEqual(visibleOrders(tickets, 'expediter', now + 30_000).map((o) => o.displayReference), ['0043', '0045', '0042']);
+  assert.deepEqual(visibleOrders(tickets, 'station', now).map((o) => o.displayReference), ['0042', '0043', '0045'], 'it leaves the stations at once');
+});
+
+test('a row at the pass names the stations that still owe it, and how much', () => {
+  const ticket = order('0042', [
+    { tasks: [['Grill', 'preparing'], ['Assembly', 'queued']] },
+    { tasks: [['Grill', 'queued'], ['Assembly', 'ready']] },
+    { item: 'Fries', tasks: [['Fryer', 'ready']] },
+  ]);
+  const rows = passGroups(ticket).map((group) => owed(group.portions).map(({ label, count }) => [label, count]));
+  assert.deepEqual(rows, [[['Assembly', 1], ['Grill', 2]], []]);
 });
 
 test('a ticket is late at the target time and very late at twice it', () => {
