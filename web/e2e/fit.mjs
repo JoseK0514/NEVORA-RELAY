@@ -146,7 +146,7 @@ function look(end) {
     // be all button: then that is what is seen.
     const fills = (el) => ['left', 'right', 'top', 'bottom'].every((side) => Math.abs(el.getBoundingClientRect()[side] - b[side]) < 1);
     const surface = bar.matches('.board-top') ? bar.firstElementChild : style(bar).backgroundColor === 'rgba(0, 0, 0, 0)' ? ([...bar.children].find(fills) ?? bar) : bar;
-    const alpha = Number(/^rgba\(.*, ([\d.]+)\)$/.exec(style(surface).backgroundColor)?.[1] ?? 1);
+    const alpha = style(surface).backgroundImage.includes('gradient') ? 1 : Number(/^rgba\(.*, ([\d.]+)\)$/.exec(style(surface).backgroundColor)?.[1] ?? 1);
     if (!bar.closest('dialog') && alpha < (style(bar).position === 'fixed' ? 1 : 0.9)) out.add(`text shows through a bar: ${bar.className}`);
   }
 
@@ -193,13 +193,24 @@ const scrollTo = async (page, end) => {
   }
 };
 
+/** What does not fit at one end of the scroll. A list that arrives meanwhile moves the end: then it is measured again. */
+async function lookAt(page, end) {
+  for (let tries = 0; ; tries++) {
+    await scrollTo(page, end);
+    const found = await page.evaluate(look, end);
+    const there = await page.evaluate((end) => {
+      const el = [...document.querySelectorAll('dialog[open]')].pop() ?? document.scrollingElement;
+      return end ? el.scrollTop + el.clientHeight >= el.scrollHeight - 1 : el.scrollTop <= 0;
+    }, end);
+    if (there) return found;
+    if (tries === 20) throw new Error('The page did not come to rest at the end of its scroll.');
+  }
+}
+
 /** What does not fit on the screen as it is now, at the top and at the end of the scroll. Leaves it where it was. */
 export async function misfits(page) {
   const was = await page.evaluate(() => ([...document.querySelectorAll('dialog[open]')].pop() ?? document.scrollingElement).scrollTop);
-  await scrollTo(page, true);
-  const found = await page.evaluate(look, true);
-  await scrollTo(page, false);
-  found.push(...(await page.evaluate(look, false)));
+  const found = [...(await lookAt(page, true)), ...(await lookAt(page, false))];
   await page.evaluate((top) => ([...document.querySelectorAll('dialog[open]')].pop() ?? document.scrollingElement).scrollTo({ top, behavior: 'instant' }), was);
   return [...new Set(found)];
 }

@@ -477,6 +477,8 @@ async function newRestaurant(browser, watch) {
   // The POS is asked for its locations once the connection is there.
   await settled(page);
   const choices = rows(page, 'pos-location-');
+  // The POS is asked for its locations; with one alone there is nothing to choose.
+  await choices.first().or(id(page, 'integration-status').filter({ hasText: 'Mapped' })).first().waitFor();
   if ((await choices.count()) > 0) {
     await choices.first().click();
     await choices.first().waitFor({ state: 'detached' });

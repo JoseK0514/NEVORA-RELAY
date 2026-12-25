@@ -311,9 +311,10 @@ if (process.argv[1] === import.meta.filename) {
           say(`  misfit  ${where}: ${what}`);
         },
       });
-      const queue = [];
+      // One after the other: it is the same person's demo.
+      const queue = [() => go.demo('text 100%').then(() => go.demo('text 200%'))];
       for (const size of ['text 100%', 'text 200%']) {
-        queue.push(() => go.owner(size, true), () => go.owner(size, false), () => go.beginnings(size), () => go.demo(size));
+        queue.push(() => go.owner(size, true), () => go.owner(size, false), () => go.beginnings(size));
         for (const mode of ['station', 'expediter']) for (const locale of ['en-US', 'es-US']) queue.push(() => go.kitchen(size, mode, locale, locale === 'es-US'));
       }
       await Promise.all([0, 1, 2].map(async () => {
