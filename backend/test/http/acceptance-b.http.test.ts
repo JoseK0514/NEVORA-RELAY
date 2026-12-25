@@ -220,6 +220,34 @@ describe('Access, devices and sessions', () => {
     assert.notEqual(direct.status, 200);
   });
 
+  it('a PIN cannot be changed on a shared kitchen screen, only on a manager’s own', async () => {
+    const unlock = (m: { deviceToken: string; membershipId: string }, pin: string) =>
+      s.http('POST', '/api/v1/auth/device/unlock', { device: m.deviceToken, body: { membershipId: m.membershipId, pin } });
+    const station = await staffOnDevice(
+      s,
+      r,
+      { name: 'Mia Manager', role: 'manager', stationIds: null },
+      { label: 'Shared grill', mode: 'station', stationIds: [r.stations.grill!] },
+    );
+    const pass = await staffOnDevice(s, r, { name: 'Max Manager', role: 'manager', stationIds: null }, { label: 'Shared pass', mode: 'expediter' });
+    for (const m of [station, pass]) {
+      const refused = await s.tryCmd(m, r.locationId, 'access.setPin', { pin: '9173' });
+      assert.equal(refused.status, 403);
+      assert.equal(code(refused), 'PERMISSION_DENIED');
+      assert.equal((await s.tryCmd(m, r.locationId, 'access.setPin', { membershipId: station.membershipId, pin: '9173' })).status, 403, 'nor someone else’s');
+      const unpair = await s.http('POST', '/api/v1/auth/device/unpair', { device: m.deviceToken, body: { membershipId: m.membershipId, pin: '9173' } });
+      assert.notEqual(unpair.status, 200, 'the PIN that was tried opens nothing');
+      assert.equal((await unlock(m, m.pin)).status, 200, 'the old PIN still works');
+    }
+
+    // A manager’s device and a person’s own sign-in change PINs as before, their own and a colleague’s.
+    const office = await staffOnDevice(s, r, { name: 'Mo Manager', role: 'manager', stationIds: null }, { label: 'Office iPad', mode: 'manager' });
+    await s.cmd(office, r.locationId, 'access.setPin', { pin: '9173' });
+    assert.equal((await unlock(office, '9173')).status, 200);
+    await s.cmd(r.owner, r.locationId, 'access.setPin', { membershipId: pass.membershipId, pin: '8264' });
+    assert.equal((await unlock(pass, '8264')).status, 200);
+  });
+
   it('a pairing is removed from the lock screen only with the PIN of someone who manages devices, and the server forgets the device too', async () => {
     const fay = await staffOnDevice(
       s,

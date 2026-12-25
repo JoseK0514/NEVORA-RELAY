@@ -1,7 +1,7 @@
 // Team, grants and device enrollment. Permissions are granted explicitly per person and location;
 // nobody receives access by default, and a grant can never exceed the role's ceiling or the grantor's own access.
 import { Type } from '@sinclair/typebox';
-import { PERMISSIONS, type Permission, ROLE_CEILING, ROLE_DEFAULTS, type Role } from '../../domain/permissions.ts';
+import { type DeviceMode, PERMISSIONS, type Permission, ROLE_CEILING, ROLE_DEFAULTS, type Role } from '../../domain/permissions.ts';
 import { conflict, forbidden, notFound, unprocessable } from '../../errors.ts';
 import { checkPin } from '../auth.ts';
 import { hashSecret, hashToken, newCode, normalizeCode } from '../crypto.ts';
@@ -166,6 +166,12 @@ export const setPin = defineHandler({
   schema: obj({ membershipId: Type.Optional(Id), pin: Type.String({ minLength: 4, maxLength: 8 }) }),
   permissions: null,
   async handle(ctx, p) {
+    // A PIN opens every shared device as its owner. Whoever picks up an unlocked kitchen screen must
+    // not be able to choose it.
+    if (ctx.scope.deviceId) {
+      const d = await ctx.tx.maybeOne<{ mode: DeviceMode }>('SELECT mode FROM devices WHERE id = $1', [ctx.scope.deviceId]);
+      if (d?.mode !== 'manager') throw forbidden('PERMISSION_DENIED', 'A PIN can’t be changed on a shared kitchen screen. Ask a manager to set a new one.');
+    }
     const target = p.membershipId ?? ctx.scope.membershipId;
     if (target !== ctx.scope.membershipId) {
       if (!ctx.scope.permissions.has('team.manage')) throw forbidden('PERMISSION_DENIED', 'Only a manager can reset someone else’s PIN.');
