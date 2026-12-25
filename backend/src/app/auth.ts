@@ -58,24 +58,31 @@ function checkPin(pin: string): void {
 
 // ---- Rate limiting (persisted so a restart does not reset it) ----
 
-async function throttleCheck(pool: Pool, key: string): Promise<void> {
-  const r = await direct(pool).maybeOne('SELECT extract(epoch FROM (blocked_until - now()))::int AS wait FROM auth_throttle WHERE key = $1 AND blocked_until > now()', [key]);
+/** How long failures are remembered: after this long without one, the next failure counts as the first. */
+const THROTTLE_MEMORY = `interval '15 minutes'`;
+
+async function throttleCheck(db: Tx, key: string): Promise<void> {
+  const r = await db.maybeOne('SELECT extract(epoch FROM (blocked_until - now()))::int AS wait FROM auth_throttle WHERE key = $1 AND blocked_until > now()', [key]);
   if (r) throw tooMany(Math.max(1, r.wait));
 }
 
-async function throttleFail(pool: Pool, key: string): Promise<void> {
-  await direct(pool).query(
-    `INSERT INTO auth_throttle (key, failures) VALUES ($1, 1)
-     ON CONFLICT (key) DO UPDATE SET failures = CASE WHEN auth_throttle.updated_at < now() - interval '15 minutes' THEN 1 ELSE auth_throttle.failures + 1 END,
-       blocked_until = CASE WHEN auth_throttle.failures + 1 >= 5 THEN now() + make_interval(secs => least(900, 30 * power(2, auth_throttle.failures + 1 - 5))::int) ELSE NULL END,
-       updated_at = now()`,
+async function throttleFail(db: Tx, key: string): Promise<void> {
+  // The wait is worked out from the same count that is stored, so forgotten failures cannot block anyone.
+  await db.query(
+    `INSERT INTO auth_throttle AS t (key, failures) VALUES ($1, 1)
+     ON CONFLICT (key) DO UPDATE SET (failures, blocked_until, updated_at) = (
+       SELECT n, CASE WHEN n >= 5 THEN now() + make_interval(secs => least(900, 30 * power(2, least(n, 20) - 5))::int) END, now()
+       FROM (SELECT CASE WHEN t.updated_at < now() - ${THROTTLE_MEMORY} THEN 1 ELSE t.failures + 1 END AS n) f)`,
     [key],
   );
 }
 
-async function throttleClear(pool: Pool, key: string): Promise<void> {
-  await direct(pool).query('DELETE FROM auth_throttle WHERE key = $1', [key]);
+async function throttleClear(db: Tx, key: string): Promise<void> {
+  await db.query('DELETE FROM auth_throttle WHERE key = $1', [key]);
 }
+
+/** Every way of proving an account's password counts against the same limit. */
+const passwordKey = (email: string) => `signin:${email}`;
 
 // ---- Sessions ----
 
@@ -100,10 +107,10 @@ export async function signUp(deps: AuthDeps, input: { email: string; password: s
   const name = input.displayName.trim();
   if (!name) throw unprocessable('INVALID_NAME', 'Enter your name.');
   const db = direct(deps.pool);
-  await throttleCheck(deps.pool, `signup:${email}`);
+  await throttleCheck(direct(deps.pool), `signup:${email}`);
   const exists = await db.maybeOne('SELECT 1 FROM users WHERE email = $1', [email]);
   if (exists) {
-    await throttleFail(deps.pool, `signup:${email}`);
+    await throttleFail(direct(deps.pool), `signup:${email}`);
     throw conflict('EMAIL_IN_USE', 'An account with this email already exists. Sign in instead.');
   }
   const hash = await hashSecret(input.password);
@@ -114,17 +121,17 @@ export async function signUp(deps: AuthDeps, input: { email: string; password: s
 
 export async function signIn(deps: AuthDeps, input: { email: string; password: string }): Promise<{ token: string; expiresAt: string }> {
   const email = input.email.trim().toLowerCase();
-  const key = `signin:${email}`;
-  await throttleCheck(deps.pool, key);
+  const key = passwordKey(email);
+  await throttleCheck(direct(deps.pool), key);
   const db = direct(deps.pool);
   const u = await db.maybeOne(`SELECT id, password_hash, status FROM users WHERE email = $1 AND identity_issuer = 'local'`, [email]);
   const ok = await verifySecret(input.password, u?.password_hash ?? null);
   if (!u || !ok || u.status !== 'active') {
-    await throttleFail(deps.pool, key);
+    await throttleFail(direct(deps.pool), key);
     // One message for unknown account and wrong password.
     throw unauthorized('INVALID_CREDENTIALS', 'That email and password do not match an account.');
   }
-  await throttleClear(deps.pool, key);
+  await throttleClear(direct(deps.pool), key);
   const s = await createSession(db, deps.config, u.id, 'password', null);
   return { token: s.token, expiresAt: s.expiresAt };
 }
@@ -315,11 +322,11 @@ export async function redeemInvitation(
   clientKey: string,
 ): Promise<{ token: string | null; expiresAt: string | null; requiresDevice: boolean; role: Role; displayName: string }> {
   const throttle = `redeem:${clientKey}`;
-  await throttleCheck(deps.pool, throttle);
+  await throttleCheck(direct(deps.pool), throttle);
   const codeHash = hashToken(normalizeCode(input.code));
   const ref = await direct(deps.pool).maybeOne('SELECT id, business_id, location_id FROM auth_invitation($1)', [codeHash]);
   if (!ref) {
-    await throttleFail(deps.pool, throttle);
+    await throttleFail(direct(deps.pool), throttle);
     throw notFound('Invitation');
   }
   checkPassword(input.password);
@@ -335,9 +342,17 @@ export async function redeemInvitation(
     if ((role === 'kitchen' || role === 'expediter') && !pinHash) throw unprocessable('PIN_REQUIRED', 'Choose a PIN to unlock kitchen devices.');
     let user = await tx.maybeOne('SELECT id, password_hash FROM users WHERE email = $1', [inv.email]);
     if (user) {
-      // An existing account joins with its own password; an invitation never resets it.
-      if (!(await verifySecret(input.password, user.password_hash)))
-        throw unauthorized('INVALID_CREDENTIALS', 'This email already has an account. Enter its current password to accept.');
+      // An existing account joins with its own password; an invitation never resets it. A guess here
+      // is a guess at that account, so it counts together with the guesses at sign-in.
+      const key = passwordKey(inv.email);
+      await throttleCheck(tx, key);
+      if (!(await verifySecret(input.password, user.password_hash))) {
+        // Returned, not thrown: the failure must be saved. The invitation stays locked until it is,
+        // so guesses sent at the same moment are counted one by one.
+        await throttleFail(tx, key);
+        return null;
+      }
+      await throttleClear(tx, key);
     } else {
       user = await tx.one('INSERT INTO users (identity_subject, email, display_name, password_hash) VALUES ($1, $1, $2, $3) RETURNING id', [
         inv.email,
@@ -376,8 +391,9 @@ export async function redeemInvitation(
     );
     return { userId: user.id as string, role, displayName: inv.display_name as string, businessId: inv.business_id as string, locationId: inv.location_id as string };
   });
+  if (!out) throw unauthorized('INVALID_CREDENTIALS', 'This email already has an account. Enter its current password to accept.');
   await announceAccess(deps, out.businessId, out.locationId, { area: 'grants', userId: out.userId });
-  await throttleClear(deps.pool, throttle);
+  await throttleClear(direct(deps.pool), throttle);
   if (out.role === 'kitchen' || out.role === 'expediter') return { token: null, expiresAt: null, requiresDevice: true, role: out.role, displayName: out.displayName };
   const s = await createSession(direct(deps.pool), deps.config, out.userId, 'password', null);
   return { token: s.token, expiresAt: s.expiresAt, requiresDevice: false, role: out.role, displayName: out.displayName };
@@ -391,10 +407,10 @@ export async function enrollDevice(
   clientKey: string,
 ): Promise<{ deviceToken: string; device: DeviceInfo; locationName: string; businessName: string }> {
   const throttle = `enroll:${clientKey}`;
-  await throttleCheck(deps.pool, throttle);
+  await throttleCheck(direct(deps.pool), throttle);
   const ref = await direct(deps.pool).maybeOne('SELECT id, business_id, location_id FROM auth_enrollment($1)', [hashToken(normalizeCode(input.code))]);
   if (!ref) {
-    await throttleFail(deps.pool, throttle);
+    await throttleFail(direct(deps.pool), throttle);
     throw notFound('Pairing code');
   }
   const deviceToken = newToken('rld');
@@ -419,7 +435,7 @@ export async function enrollDevice(
     return { device, locationName: names.location_name as string, businessName: names.business_name as string };
   });
   await announceAccess(deps, out.device.businessId, out.device.locationId, { area: 'devices', deviceId: out.device.id });
-  await throttleClear(deps.pool, throttle);
+  await throttleClear(direct(deps.pool), throttle);
   return { deviceToken, ...out };
 }
 
@@ -510,7 +526,7 @@ function managesDevices(m: { role: Role; permissions: string[] | null }): boolea
 export async function unpairDevice(deps: AuthDeps, deviceToken: string | null, input: { membershipId: string; pin: string }): Promise<{ deviceId: string; sessionsEnded: number }> {
   const device = await deviceFromToken(deps, deviceToken);
   const key = `unpair:${device.id}:${input.membershipId}`;
-  await throttleCheck(deps.pool, key);
+  await throttleCheck(direct(deps.pool), key);
   const scope = { businessId: device.businessId, locationId: device.locationId };
   const m = await withTx(
     deps.pool,
@@ -526,10 +542,10 @@ export async function unpairDevice(deps: AuthDeps, deviceToken: string | null, i
   );
   const ok = await verifySecret(input.pin, m?.pin_hash ?? null);
   if (!m || !ok) {
-    await throttleFail(deps.pool, key);
+    await throttleFail(direct(deps.pool), key);
     throw unauthorized('INVALID_PIN', 'That PIN is not right.');
   }
-  await throttleClear(deps.pool, key);
+  await throttleClear(direct(deps.pool), key);
   if (!managesDevices(m as never)) throw forbidden('PERMISSION_DENIED', 'Only someone who manages devices can remove this pairing. Ask an owner or manager.');
   return withTx(deps.pool, scope, async (tx) => {
     await tx.query(`UPDATE devices SET status = 'revoked', revoked_at = coalesce(revoked_at, now()) WHERE id = $1`, [device.id]);
@@ -553,7 +569,7 @@ export async function unpairDevice(deps: AuthDeps, deviceToken: string | null, i
 export async function unlockDevice(deps: AuthDeps, deviceToken: string | null, input: { membershipId: string; pin: string }): Promise<{ token: string; expiresAt: string }> {
   const device = await deviceFromToken(deps, deviceToken);
   const key = `unlock:${device.id}:${input.membershipId}`;
-  await throttleCheck(deps.pool, key);
+  await throttleCheck(direct(deps.pool), key);
   const m = await withTx(
     deps.pool,
     { businessId: device.businessId, locationId: device.locationId },
@@ -568,10 +584,10 @@ export async function unlockDevice(deps: AuthDeps, deviceToken: string | null, i
   );
   const ok = await verifySecret(input.pin, m?.pin_hash ?? null);
   if (!m || !ok) {
-    await throttleFail(deps.pool, key);
+    await throttleFail(direct(deps.pool), key);
     throw unauthorized('INVALID_PIN', 'That PIN is not right.');
   }
-  await throttleClear(deps.pool, key);
+  await throttleClear(direct(deps.pool), key);
   // The device list only offers eligible staff; the unlock itself enforces the same rule.
   if (!usableOnDevice(m as never, device)) throw forbidden('NOT_ON_THIS_DEVICE', 'You are not assigned to this device. Ask a manager to update your stations.');
   const db = direct(deps.pool);

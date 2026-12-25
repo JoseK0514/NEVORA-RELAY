@@ -60,6 +60,61 @@ describe('Access, devices and sessions', () => {
     assert.equal((await s.http('GET', '/api/v1/session', other.owner)).status, 200);
   });
 
+  it('one typo long after a block does not block again, but guessing on right after one does', async () => {
+    const other = await burgerRestaurant(s, 'Typo Bistro');
+    const signIn = (password: string) => s.http('POST', '/api/v1/auth/signin', { body: { email: other.email, password } });
+    for (let i = 0; i < 6; i++) await signIn('x'.repeat(12));
+    assert.equal((await signIn(other.password)).status, 429);
+
+    // The block is over, but the guesses are recent: the next wrong one blocks again.
+    const key = `signin:${other.email}`;
+    await s.sql(`UPDATE auth_throttle SET blocked_until = now() - interval '1 second' WHERE key = $1`, [key]);
+    assert.equal((await signIn('x'.repeat(12))).status, 401);
+    assert.equal((await signIn(other.password)).status, 429);
+
+    await s.sql(`UPDATE auth_throttle SET updated_at = now() - interval '1 day', blocked_until = now() - interval '23 hours' WHERE key = $1`, [key]);
+    assert.equal((await signIn('x'.repeat(12))).status, 401);
+    const right = await signIn(other.password);
+    assert.equal(right.status, 200, code(right));
+  });
+
+  it('guessing an account’s password through an invitation counts together with guessing at sign-in', async () => {
+    const victim = await burgerRestaurant(s, 'Victim Bistro');
+    const invite = async (email: string) => (await s.cmd(r.owner, r.locationId, 'access.invite', { displayName: 'Vic', email, role: 'manager' })).result.shownOnce.code as string;
+    const redeem = (c: string, password: string) => s.http('POST', '/api/v1/auth/invitations/redeem', { body: { code: c, password, pin: '4827' } });
+    const signIn = (password: string) => s.http('POST', '/api/v1/auth/signin', { body: { email: victim.email, password } });
+    const c = await invite(victim.email);
+
+    // Two guesses at sign-in and three through the invitation are five guesses at one password.
+    for (let i = 0; i < 2; i++) assert.equal((await signIn(`wrong-password-${i}`)).status, 401);
+    for (let i = 0; i < 3; i++) {
+      const wrong = await redeem(c, `wrong-password-${i}`);
+      assert.equal(wrong.status, 401);
+      assert.equal(code(wrong), 'INVALID_CREDENTIALS');
+    }
+    const blocked = await redeem(c, victim.password);
+    assert.equal(blocked.status, 429, 'the right password does not skip the wait');
+    assert.equal(code(blocked), 'RATE_LIMITED');
+    assert.equal((await signIn(victim.password)).status, 429, 'sign-in waits too');
+    for (let i = 0; i < 20; i++) assert.equal((await redeem(c, `more-guesses-${i}`)).status, 429);
+
+    // Guesses sent at the same moment are counted one by one.
+    await s.sql('DELETE FROM auth_throttle');
+    const burst = await Promise.all(Array.from({ length: 12 }, (_, i) => redeem(c, `burst-guess-${i}`)));
+    assert.equal(burst.filter((x) => x.status === 401).length, 5);
+    assert.equal(burst.filter((x) => x.status === 429).length, 7);
+
+    // After the wait the invitation still works, and the right password clears the count.
+    await s.sql(`UPDATE auth_throttle SET blocked_until = now() - interval '1 second'`);
+    assert.equal((await redeem(c, victim.password)).status, 200);
+    assert.equal((await s.sql('SELECT 1 FROM auth_throttle WHERE key = $1', [`signin:${victim.email}`])).length, 0);
+
+    // Someone without an account yet has no password to guess, so nobody can block them from joining.
+    const newcomer = `new.${randomBytes(4).toString('hex')}@example.test`;
+    for (let i = 0; i < 6; i++) await s.http('POST', '/api/v1/auth/signin', { body: { email: newcomer, password: 'wrong-password-123' } });
+    assert.equal((await redeem(await invite(newcomer), 'a-brand-new-password')).status, 200);
+  });
+
   it('an invitation works once, can be withdrawn, and expires', async () => {
     const invite = async (name: string) =>
       (
