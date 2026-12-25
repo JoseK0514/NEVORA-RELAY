@@ -109,7 +109,7 @@ export function TeamScreen() {
               confirm="Cancel invitation"
               cancel="Keep it"
               act={() => owner.command('access.revokeInvitation', { invitationId: sheet.invitation.id })}
-              done={() => runner.confirm('Invitation canceled')}
+              done={() => runner.confirm(`Invitation for ${sheet.invitation.displayName} canceled. The code no longer works.`)}
               onClose={close}
             />
           ) : null}
@@ -281,11 +281,13 @@ function MemberSheet({ member, team, done, onClose }: { member: Member; team: Te
           {(fieldId, describedBy) => <input id={fieldId} type="password" inputMode="numeric" autoComplete="off" maxLength={8} aria-describedby={describedBy} value={pin} onChange={(e) => setPin(e.target.value)} data-testid="member-pin" />}
         </Field>
         <ActionButton title="Set PIN" kind="plain" small disabled={!pinWellFormed(pin)} pending={runner.isPending('pin')} onClick={() => void setNewPin()} testId="member-pin-save" />
-        {runner.feedback?.kind === 'success' ? (
-          <p className="o-good" role="status">
-            <Icon name="done" /> {runner.feedback.message}
-          </p>
-        ) : null}
+        <p role="status">
+          {runner.feedback?.kind === 'success' ? (
+            <span className="o-good">
+              <Icon name="done" /> {runner.feedback.message}
+            </span>
+          ) : null}
+        </p>
       </div>
       <div className="d-block">
         <span className="d-danger">
@@ -373,11 +375,11 @@ export function DevicesScreen() {
             ) : null}
             {sheet?.kind === 'remove' ? (
               <ConfirmSheet
-                title="Remove this device?"
-                message="Anyone using it is signed out right away."
-                confirm={`Remove ${sheet.device.label}`}
+                title={`Remove ${sheet.device.label}?`}
+                message={`Anyone using ${sheet.device.label} is signed out right away, and it stops showing tickets. To use it again, pair it with a new code.`}
+                confirm="Remove device"
                 act={() => owner.command('access.revokeDevice', { deviceId: sheet.device.id })}
-                done={() => runner.confirm('Device removed')}
+                done={() => runner.confirm(`${sheet.device.label} removed and signed out`)}
                 onClose={close}
               />
             ) : null}

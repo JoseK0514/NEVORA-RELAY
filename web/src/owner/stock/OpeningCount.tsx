@@ -36,8 +36,9 @@ export function OpeningCountScreen() {
         }
         const { counts, invalid } = countLines(ingredients, typed);
         const save = async () => {
-          const ok = await runner.run('opening', () => owner.command('inventory.countMany', { opening: true, counts }), counts.length === 1 ? '1 ingredient counted' : `${counts.length} ingredients counted`);
-          if (ok) setTyped({});
+          if (!(await runner.run('opening', () => owner.command('inventory.countMany', { opening: true, counts })))) return;
+          setTyped({});
+          runner.confirm(`${counts.length === 1 ? '1 ingredient counted' : `${counts.length} ingredients counted`}. On hand is now what you typed.`, true);
         };
         return (
           <>

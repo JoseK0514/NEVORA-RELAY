@@ -44,8 +44,16 @@ export function PosScreen() {
     else if (done) runner.confirm('POS location chosen and menu imported');
   };
 
+  const updateMenu = async (connection: Connection) => {
+    let added: unknown;
+    const ok = await runner.run('import-menu', async () => {
+      added = (await owner.command('pos.importMenu', { connectionId: connection.id })).result?.added;
+    });
+    if (ok) runner.confirm(added === 0 ? 'Menu updated. No new items.' : added === 1 ? 'Menu updated. 1 new item.' : typeof added === 'number' ? `Menu updated. ${added} new items.` : 'Menu updated');
+  };
+
   const connected = (outcome: Outcome) => {
-    if (outcome === 'ready') runner.confirm('POS connected');
+    if (outcome === 'ready') runner.confirm('POS connected and menu imported');
     else if (outcome === 'menuNotImported') runner.fail(retryMenu, menuTitle);
     else runner.confirm('POS connected. Choose its location.');
   };
@@ -84,7 +92,7 @@ export function PosScreen() {
                       icon="download"
                       note="Adds new POS items and keeps the recipes and stations you already set."
                       pending={runner.isPending('import-menu')}
-                      act={() => void runner.run('import-menu', () => owner.command('pos.importMenu', { connectionId: connection.id }), 'Menu updated')}
+                      act={() => void updateMenu(connection)}
                       testId="import-menu"
                     />
                   ) : null}
@@ -111,7 +119,7 @@ export function PosScreen() {
                           </span>
                         </span>
                         {owner.can('exceptions.manage') ? (
-                          <ActionButton title="Try again" kind="plain" small pending={runner.isPending(`retry-${job.id}`)} onClick={() => void runner.run(`retry-${job.id}`, () => owner.command('pos.retryJob', { jobId: job.id }))} />
+                          <ActionButton title="Try again" kind="plain" small pending={runner.isPending(`retry-${job.id}`)} onClick={() => void runner.run(`retry-${job.id}`, () => owner.command('pos.retryJob', { jobId: job.id }), 'Trying again. If it fails, it comes back to this list.')} />
                         ) : null}
                       </div>
                     ))}
@@ -171,7 +179,7 @@ export function PosScreen() {
                 danger
                 suggestions={['Changing POS', 'Connected the wrong account', 'Closing this location']}
                 submit={(reason) => owner.command('pos.disconnect', { connectionId: connection.id, reason })}
-                done={() => runner.confirm('POS disconnected')}
+                done={() => runner.confirm('POS disconnected. New tickets no longer arrive.')}
                 onClose={close}
                 testId="disconnect-sheet"
               />

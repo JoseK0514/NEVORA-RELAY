@@ -244,7 +244,7 @@ export function OrderDetailScreen({ id }: { id: string }) {
                 icon="again"
                 kind="plain"
                 pending={runner.isPending('reprocess')}
-                onClick={() => void runner.run('reprocess', () => owner.command('orders.reprocess', { orderId: id }), 'Order reprocessed')}
+                onClick={() => void runner.run('reprocess', () => owner.command('orders.reprocess', { orderId: id }), 'Order checked again with the recipes and stations as they are now')}
                 testId="reprocess"
               />
               <p className="o-foot">Use this after fixing the recipe or routing that blocked an item.</p>

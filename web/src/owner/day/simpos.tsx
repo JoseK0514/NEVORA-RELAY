@@ -27,11 +27,16 @@ export function SimulatedPosScreen() {
       </Screen>
     );
   }
-  const post = (key: string, path: string, body: Record<string, unknown> = {}) =>
-    void runner.run(key, async () => {
-      await owner.post(`/dev/simpos${path}`, body);
-      await load.reload();
-    });
+  /** `said` is left out where the control itself shows the change. */
+  const post = (key: string, path: string, body: Record<string, unknown> = {}, said?: string) =>
+    void runner.run(
+      key,
+      async () => {
+        await owner.post(`/dev/simpos${path}`, body);
+        await load.reload();
+      },
+      said,
+    );
   const close = () => setSheet(null);
   return (
     <Screen
@@ -67,9 +72,9 @@ export function SimulatedPosScreen() {
                 <span>Credentials valid</span>
               </label>
             </div>
-            <Row title="Deliver held events in order" onClick={() => post('flush', '/flush', { order: 'fifo' })} testId="simpos-flush" />
-            <Row title="Deliver held events newest first" onClick={() => post('flush-reverse', '/flush', { order: 'reverse' })} />
-            <Row title="Release scheduled items that are due" onClick={() => post('tick', '/tick')} />
+            <Row title="Deliver held events in order" onClick={() => post('flush', '/flush', { order: 'fifo' }, 'Held events delivered in order')} testId="simpos-flush" />
+            <Row title="Deliver held events newest first" onClick={() => post('flush-reverse', '/flush', { order: 'reverse' }, 'Held events delivered newest first')} />
+            <Row title="Release scheduled items that are due" onClick={() => post('tick', '/tick', {}, 'Scheduled items that were due are released')} />
           </Section>
           <Section title="Tickets">
             {sim.orders.length === 0 ? <Note>No tickets yet.</Note> : null}
@@ -101,14 +106,29 @@ export function SimulatedPosScreen() {
                 <p className="o-row-detail">{join([event.id, event.status, `attempts ${event.attempts}`, event.lastResponse])}</p>
                 <div className="d-buttons">
                   {(['deliver', 'resend', 'skip'] as const).map((step) => (
-                    <ActionButton key={step} title={`${step[0]?.toUpperCase()}${step.slice(1)}`} kind="plain" small pending={runner.isPending(`${step} ${event.id}`)} onClick={() => post(`${step} ${event.id}`, `/events/${event.id}/${step}`)} />
+                    <ActionButton key={step} title={`${step[0]?.toUpperCase()}${step.slice(1)}`} kind="plain" small pending={runner.isPending(`${step} ${event.id}`)} onClick={() => post(`${step} ${event.id}`, `/events/${event.id}/${step}`, {}, { deliver: 'Event delivered', resend: 'Event sent again', skip: 'Event skipped' }[step])} />
                   ))}
                 </div>
               </div>
             ))}
           </Section>
-          {sheet?.kind === 'new' ? <TicketSheet catalog={sim.catalog} done={() => void load.reload()} onClose={close} /> : null}
-          {sheet?.kind === 'order' ? <OrderSheet order={sheet.order} catalog={sim.catalog} done={() => void load.reload()} onClose={close} /> : null}
+          {sheet?.kind === 'new' ? <TicketSheet
+              catalog={sim.catalog}
+              done={() => {
+                runner.confirm('Ticket sent from the Simulated POS');
+                void load.reload();
+              }}
+              onClose={close}
+            /> : null}
+          {sheet?.kind === 'order' ? <OrderSheet
+              order={sheet.order}
+              catalog={sim.catalog}
+              done={(said) => {
+                runner.confirm(said);
+                void load.reload();
+              }}
+              onClose={close}
+            /> : null}
         </>
       )}
     </Screen>
@@ -169,17 +189,17 @@ function TicketSheet({ catalog, done, onClose }: { catalog: SimState['catalog'];
   );
 }
 
-function OrderSheet({ order, catalog, done, onClose }: { order: SimOrder; catalog: SimState['catalog']; done: () => void; onClose: () => void }) {
+function OrderSheet({ order, catalog, done, onClose }: { order: SimOrder; catalog: SimState['catalog']; done: (said: string) => void; onClose: () => void }) {
   const owner = useOwner();
   const runner = useActions();
-  const act = async (key: string, body: Record<string, unknown>) => {
+  const act = async (key: string, title: string, body: Record<string, unknown>) => {
     if (await runner.run(key, () => owner.post(`/dev/simpos/orders/${order.id}/actions`, body))) {
-      done();
+      done(`Sent for ticket #${order.ticket}: ${title}`);
       onClose();
     }
   };
   const button = (title: string, key: string, body: Record<string, unknown>) => (
-    <ActionButton key={key} title={title} kind="plain" small disabled={runner.pending.size > 0} pending={runner.isPending(key)} onClick={() => void act(key, body)} testId={key} />
+    <ActionButton key={key} title={title} kind="plain" small disabled={runner.pending.size > 0} pending={runner.isPending(key)} onClick={() => void act(key, title, body)} testId={key} />
   );
   const toggled = (line: SimLine, id: string) => {
     const now = line.mods.flatMap((m) => (m.id ? [m.id] : []));
