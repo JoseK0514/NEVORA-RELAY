@@ -232,9 +232,11 @@ test('someone who may not fix it reads who can', () => {
     const fix = fixFor(problem(type), () => false);
     assert.ok(fix?.kind === 'ask' && /owner|manager/.test(fix.text), type);
   }
-  const manager = (wanted: string[]) => wanted.some((p) => p === 'config.manage');
-  const fix = fixFor(problem('UNROUTED_ITEM', { menuItemId: null }), manager);
-  assert.ok(fix?.kind === 'ask' && fix.text.includes('Ask the owner'), 'a manager cannot refresh the menu');
+  const manager = (wanted: string[]) => wanted.some((p) => p === 'config.manage' || p === 'diagnostics.view');
+  assert.equal(fixFor(problem('UNROUTED_ITEM', { menuItemId: null }), manager)?.kind, 'menu', 'a manager refreshes the menu too');
+  const shift = (wanted: string[]) => wanted.some((p) => p === 'exceptions.manage' || p === 'diagnostics.view');
+  const fix = fixFor(problem('UNROUTED_ITEM', { menuItemId: null }), shift);
+  assert.ok(fix?.kind === 'ask' && fix.text.includes('Ask an owner or manager'), 'someone who manages neither the POS nor the setup cannot');
 });
 
 test('a problem is described without the long way round', () => {
@@ -245,6 +247,16 @@ test('a problem is described without the long way round', () => {
   assert.equal(ordersSentText('Soup', 0), 'Stations saved for Soup. No order was waiting.');
   assert.equal(ordersSentText('Soup', 1), 'Soup: 1 waiting order sent to the kitchen');
   assert.equal(ordersSentText('Soup', 3), 'Soup: 3 waiting orders sent to the kitchen');
+});
+
+// MARK: Export
+
+test('only a whole day that has begun is exported', () => {
+  const today = '2027-02-10';
+  for (const day of [today, '2027-02-09', '2026-12-28']) assert.equal(words.whyNotDay(day, today), null, day);
+  assert.equal(words.whyNotDay('', today), 'Enter the whole date: day, month and year.');
+  for (const day of ['0002-12-28', '0202-12-28', '0007-01-01', '12026-12-28']) assert.equal(words.whyNotDay(day, today), 'Check the year.', day);
+  assert.equal(words.whyNotDay('2027-02-11', today), 'That day hasn’t started yet. The latest is Wednesday, February 10, 2027.');
 });
 
 // MARK: Passwords

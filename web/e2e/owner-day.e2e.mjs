@@ -512,16 +512,55 @@ async function problemsFixed(page, browser, api, watch) {
   await signIn(manager, 'manager@harbor.example.test');
   await go(manager, '/setup/problems');
   const theirs = id(manager, 'exception').filter({ hasText: 'Soup of the day' }).first();
-  check((await theirs.getByTestId('fix-ask').innerText()).includes('Ask the owner to update the menu') && (await theirs.getByTestId('fix-problem').count()) === 0, 'a manager, who may not refresh the menu, reads who can');
+  same((await theirs.getByTestId('fix-problem').innerText()).trim(), 'Update the menu', 'what a manager may do about it');
+  same(await theirs.getByTestId('fix-ask').count(), 0, 'words sending a manager to someone else');
   await measure(manager, 'exceptions, manager, phone');
   await shot(manager, '10-problems-manager-phone');
+  await theirs.getByTestId('fix-problem').click();
+  await id(manager, 'route-sheet').waitFor();
+  check((await api.get('/menu')).items.some((i) => i.name === 'Soup of the day'), 'the manager refreshed the menu, and its stations are asked for right away');
+  await id(manager, 'route-station-Grill').check();
+  await id(manager, 'sheet-confirm').click();
+  await id(manager, 'toast').filter({ hasText: 'Soup of the day: 2 waiting orders sent to the kitchen' }).waitFor();
+  await go(manager, '/setup/pos');
+  await id(manager, 'import-menu').click();
+  await id(manager, 'toast').filter({ hasText: 'Menu updated. No new items.' }).waitFor();
+  check(true, 'and may update it from the POS connection too');
   await manager.context().close();
-  await row('Soup of the day').first().getByTestId('fix-problem').click();
+
+  say('== A dish the POS stopped selling while an order waits for it');
+  db.newInPos('itm_pie', 'Pie of the day');
+  await api.ticket('8134', '3', [{ catalogId: 'itm_pie', qty: '1', hold: 'NONE' }]);
+  await row('Pie of the day').first().getByTestId('fix-problem').click();
   await id(page, 'route-sheet').waitFor();
-  check((await api.get('/menu')).items.some((i) => i.name === 'Soup of the day'), 'the menu was refreshed, and its stations are asked for right away');
+  await page.keyboard.press('Escape');
+  await id(page, 'route-sheet').waitFor({ state: 'detached' });
+  db.goneFromPos('itm_pie');
+  await api.command('pos.importMenu', { connectionId: (await api.get('/integration')).connection.id });
+  check(!(await api.get('/menu')).items.some((i) => i.name === 'Pie of the day'), 'the menu no longer lists the dish');
+  await go(page, '/setup/problems');
+  await row('Pie of the day').first().getByTestId('fix-problem').click();
+  await id(page, 'route-sheet').waitFor();
+  check((await text(page, 'route-sheet')).includes('The POS no longer sells this item.'), 'its stations are asked for all the same, and the sheet says what is true');
+  await measure(page, 'choose stations, no longer sold');
+  await shot(page, '10-no-longer-sold');
   await id(page, 'route-station-Grill').check();
   await id(page, 'sheet-confirm').click();
-  await id(page, 'toast').filter({ hasText: 'Soup of the day: 2 waiting orders sent to the kitchen' }).waitFor();
+  await id(page, 'toast').filter({ hasText: 'Pie of the day: 1 waiting order sent to the kitchen' }).waitFor();
+  check(Boolean((await api.onBoard('8134'))?.portions.some((p) => p.itemName === 'Pie of the day')), 'and the order is on the kitchen’s board');
+  const potatoes = async () => Number((await api.get('/inventory')).ingredients.find((i) => i.name === 'Potatoes').reserved);
+  const held = await potatoes();
+  await eventually(async () => (await open()).filter((e) => e.type === 'MISSING_RECIPE' && e.itemName === 'Pie of the day').length, 1, 'open problems about its recipe');
+  await eventually(() => row('Pie of the day').getByTestId('fix-problem').innerText(), 'Add the recipe', 'what can be done next');
+  await row('Pie of the day').getByTestId('fix-problem').click();
+  await id(page, 'recipe-editor').waitFor();
+  check((await text(page, 'recipe-editor')).includes('The POS no longer sells Pie of the day.'), 'the recipe says what it is still good for');
+  await id(page, 'component-ingredient').first().selectOption({ label: 'Potatoes' });
+  await id(page, 'component-amount').first().fill('0.2');
+  await id(page, 'sheet-confirm').click();
+  await id(page, 'recipe-editor').waitFor({ state: 'detached' });
+  await eventually(async () => (await open()).filter((e) => e.itemName === 'Pie of the day').length, 0, 'open problems about the dish');
+  same(((await potatoes()) - held).toFixed(3), '0.200', 'potatoes now held for the waiting pie');
   same((await open()).filter((e) => e.type === 'UNROUTED_ITEM').length, 0, 'items left without a station');
 }
 
@@ -548,6 +587,18 @@ async function closedTickets(page, api) {
   same(changed(start, await stock()), change(-0.15, 0.15, -1, 1), 'stock with one burger started and one waiting');
   await go(page, `/orders/${cooked.id}`);
   same(await id(page, 'close-ticket').count(), 0, 'Close ticket, on a ticket that is on time');
+  const { targetTicketMinutes } = await api.get('/today');
+  const lateBefore = (await api.get('/today')).attention.lateNow;
+  db.openedAgo(cooked.id, targetTicketMinutes - 0.25);
+  await go(page, '/today');
+  // The order becomes late in a few seconds, and just then the numbers cannot be read.
+  let reads = 0;
+  const lost = (route) => (++reads === 1 ? route.abort() : route.continue());
+  await page.route('**/api/v1/locations/*/today', lost);
+  const late = lateBefore + 1;
+  await eventually(async () => (await text(page, 'today-headline')).startsWith(late === 1 ? '1 order is late' : `${late} orders are late`), true, 'a failed read is tried again, so Today says that the order is late', 60_000);
+  check(reads >= 2, `the first read was lost, and nothing else asked for one (${reads} reads)`);
+  await page.unroute('**/api/v1/locations/*/today', lost);
   db.openedAgo(cooked.id, 47);
   await go(page, '/today');
   const { attention } = await api.get('/today');
@@ -643,8 +694,15 @@ async function twoLocations(browser, api, watch) {
   await shot(desk, '16-add-location');
   const taken = (await place(desk)).trim();
   await id(desk, 'new-location-name').fill('Riverside');
+  // The server adds it, and its answer is lost on the way back.
+  await desk.route('**/api/v1/businesses/*/locations', async (route) => (await route.fetch(), route.abort()), { times: 1 });
+  await id(desk, 'sheet-confirm').click();
+  await id(desk, 'form-refusal').waitFor();
+  const listed = async () => (await http('GET', `${API}/session`, { token: api.token })).businesses[0].locations.filter((l) => l.name === 'Riverside').length;
+  same(await listed(), 1, `locations named Riverside after an answer that never came (“${await text(desk, 'form-refusal')}”)`);
   await id(desk, 'sheet-confirm').click();
   await desk.waitForURL(`${OWNER}/today`);
+  same(await listed(), 1, 'trying again opens that one: locations named Riverside');
   await eventually(async () => (await place(desk)).includes('Riverside'), true, `the new location is open (it was “${taken}”)`);
   await settled(desk);
   same(await text(desk, 'today-completed-value'), '0', 'orders of the new location');
@@ -747,7 +805,61 @@ async function twoLocations(browser, api, watch) {
   await desk.context().close();
 }
 
-async function restaurantAndRecords(page, api) {
+/** Types a date with real keys, from the first part of the field on, in the order of the language. */
+async function typeDay(page, day, locale) {
+  const [year, month, date] = day.split('-');
+  await page.locator('h1').click();
+  await id(page, 'export-day').focus();
+  await page.keyboard.type(locale === 'en-GB' ? `${date}${month}${year}` : `${month}${date}${year}`, { delay: 60 });
+}
+
+const EXPORTS = ['export-orders', 'export-stock-movements', 'export-audit'];
+
+/** The day stays as it was typed, is refused in words on the field, and nothing can be exported. */
+async function refusedDay(page, value, words, what) {
+  await eventually(async () => (await id(page, 'export-day').getAttribute('aria-invalid')) === 'true', true, `${what} is refused`);
+  const said = await id(page, 'export-day').evaluate((el) => document.getElementById(el.getAttribute('aria-describedby')).textContent);
+  check(said.startsWith(words), `in words, on the field: “${said}”`);
+  same(await id(page, 'export-day').inputValue(), value, 'and what was typed is still there');
+  same((await Promise.all(EXPORTS.map((row) => id(page, row).isDisabled()))).filter(Boolean).length, 3, 'exports that cannot be made');
+}
+
+/** The same dates typed in two languages, on a day in February: on the way there, each passes through days still to come. */
+async function typedDates(browser, locale, watch) {
+  say(`== A date typed with the keyboard, ${locale}`);
+  // Which part of a date field comes first is up to the language of the browser itself, not of the page.
+  const own = await browser.browserType().launch({ env: { ...process.env, LANGUAGE: locale.replace('-', '_') } });
+  const desk = await (await own.newContext({ viewport: { width: 1280, height: 800 }, locale })).newPage();
+  watch(desk, `export, ${locale}`);
+  await desk.route('**/daily-review*', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), serviceDay: '2026-02-10' } });
+  });
+  await desk.goto(OWNER);
+  await signIn(desk);
+  await go(desk, '/setup/export');
+  await eventually(() => id(desk, 'export-day').inputValue(), '2026-02-10', 'today');
+  await typeDay(desk, '2025-12-28', locale);
+  same(await id(desk, 'export-day').inputValue(), '2025-12-28', 'the day typed, December 28 of the year before');
+  const [request] = await Promise.all([desk.waitForRequest((r) => r.url().includes('/exports/orders')), id(desk, 'export-orders').click()]);
+  same(new URL(request.url()).searchParams.get('serviceDay'), '2025-12-28', 'the day exported');
+  await id(desk, 'export-filename').filter({ hasText: '2025-12-28' }).waitFor();
+  await typeDay(desk, '2026-12-28', locale);
+  same(await id(desk, 'export-orders').isDisabled(), true, 'exports closed at once for a day still to come');
+  await refusedDay(desk, '2026-12-28', 'That day hasn’t started yet', 'a day still to come, with the field still in use');
+  await typeDay(desk, '0007-12-28', locale);
+  await desk.keyboard.press('Tab');
+  await refusedDay(desk, '0007-12-28', 'Check the year', 'the year 0007');
+  await id(desk, 'export-day').focus();
+  await desk.keyboard.press('Backspace');
+  await refusedDay(desk, '', 'Enter the whole date', 'a date with a part missing');
+  await typeDay(desk, '2026-02-09', locale);
+  same(await id(desk, 'export-day').inputValue(), '2026-02-09', 'and a good day typed over it');
+  await eventually(() => id(desk, 'export-orders').isDisabled(), false, 'the exports are closed');
+  await own.close();
+}
+
+async function restaurantAndRecords(page, browser, api, watch) {
   say('== Restaurant settings');
   await go(page, '/setup/restaurant');
   check(await id(page, 'save-settings').isDisabled(), 'nothing to save until something changes');
@@ -801,14 +913,18 @@ async function restaurantAndRecords(page, api) {
   }
   const asked = [];
   page.on('request', (request) => request.url().includes('/exports/') && asked.push(new URL(request.url()).searchParams.get('serviceDay')));
-  await id(page, 'export-day').fill(dayBefore);
+  await typeDay(page, dayBefore, 'en-US');
   const [earlier] = await Promise.all([page.waitForEvent('download'), id(page, 'export-orders').click()]);
   same(asked.at(-1), dayBefore, 'the day asked for');
   check(!readFileSync(await earlier.path(), 'utf8').includes('8102') && earlier.suggestedFilename().includes(dayBefore), `the day before has none of today’s orders (${earlier.suggestedFilename()})`);
   await shot(page, '10-export');
   await measure(page, 'export, another day');
-  await id(page, 'export-day').fill(new Date(Date.parse(`${serviceDay}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10));
-  await eventually(() => id(page, 'export-day').inputValue(), serviceDay, 'a day that has not begun goes back to today');
+  const tomorrow = new Date(Date.parse(`${serviceDay}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  await typeDay(page, tomorrow, 'en-US');
+  await refusedDay(page, tomorrow, 'That day hasn’t started yet', 'a day that has not begun');
+  await measure(page, 'export, a day refused');
+  await shot(page, '10-export-refused');
+  for (const locale of ['en-US', 'en-GB']) await typedDates(browser, locale, watch);
 
   await go(page, '/setup/recovery');
   check((await text(page, 'recovery-none')).includes('No recovery in progress'), 'recovery says nothing is being recovered');
@@ -1027,7 +1143,7 @@ await run({ name: 'owner-day', database: 'relay_test_webday', folders: ['screens
   await people(page, browser, api, watch);
   await problemsFixed(page, browser, api, watch);
   await closedTickets(page, api);
-  await restaurantAndRecords(page, api);
+  await restaurantAndRecords(page, browser, api, watch);
   await simulatedPos(page, api);
   await newRestaurant(browser, watch);
   await twoLocations(browser, api, watch);

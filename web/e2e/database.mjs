@@ -19,12 +19,18 @@ export function inDatabase(name) {
     /** The ticket has been in the kitchen for this long. */
     openedAgo(orderId, minutes) {
       if (!/^[0-9a-f-]{36}$/.test(orderId)) throw new Error(`Not an order: ${orderId}`);
-      say(`UPDATE fulfillment_runs SET opened_at = now() - make_interval(mins => ${Number(minutes)}) WHERE order_id = '${orderId}'`);
+      say(`UPDATE fulfillment_runs SET opened_at = now() - make_interval(secs => ${Number(minutes) * 60}) WHERE order_id = '${orderId}'`);
     },
     /** A dish added in the POS, which RELAY has not read yet. */
     newInPos(id, title) {
       if (![id, title].every((t) => /^[\w ]+$/.test(t))) throw new Error('Plain words only');
       say(`INSERT INTO simpos.catalog_items (merchant_id, id, variation_id, title, sold_by) SELECT id, '${id}', '', '${title}', 'UNIT' FROM simpos.merchants`);
+    },
+    /** A dish taken off the POS's menu. RELAY hears of it when it reads the menu again. */
+    goneFromPos(id) {
+      if (!/^\w+$/.test(id)) throw new Error('Plain words only');
+      say(`DELETE FROM simpos.catalog_items WHERE id = '${id}'`);
+      say('UPDATE simpos.merchants SET catalog_revision = catalog_revision + 1');
     },
   };
 }

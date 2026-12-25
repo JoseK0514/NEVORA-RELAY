@@ -68,6 +68,53 @@ test('a location is added to the restaurant being looked at, once, and then open
   model.state.live?.stop();
 });
 
+test('a location whose answer was lost is opened by trying again, and not said to exist already', async () => {
+  const main = { id: 'loc-1', name: 'Main', timezone: 'UTC', serviceDayCutoff: '04:00:00', permissions: [], stationIds: [] };
+  const run = async (theirs: Partial<typeof main>, known = false) => {
+    const locations = known ? [main, { ...main, id: 'loc-2', name: 'Riverside' }] : [main];
+    let posts = 0;
+    const fetcher = (async (url: string, init?: RequestInit) => {
+      const path = String(url).replace('/api/v1', '').split('?')[0];
+      if (path === '/meta') return Response.json({ minimumPasswordLength: 10 });
+      if (path === '/session') return Response.json({ businesses: [{ id: 'b1', name: 'B', role: 'owner', locations: [...locations] }] });
+      if (path === '/businesses/b1/locations' && init?.method === 'POST') {
+        posts += 1;
+        if (posts === 1 && !known) {
+          locations.push({ ...main, id: 'loc-2', name: 'Riverside', ...theirs });
+          throw new TypeError('Failed to fetch');
+        }
+        return Response.json({ error: { code: 'LOCATION_EXISTS', message: 'Taken' } }, { status: 409 });
+      }
+      throw new TypeError('Failed to fetch');
+    }) as unknown as typeof fetch;
+    const model = new OwnerModel(new ApiClient('/api/v1', tokens, fetcher));
+    await model.start();
+    const asked = { locationName: 'Riverside ', timezone: 'UTC', serviceDayCutoff: '04:00' };
+    return { model, ask: () => model.createLocation(asked) };
+  };
+
+  const lost = await run({});
+  await assert.rejects(lost.ask());
+  assert.equal(lost.model.state.place?.location.id, 'loc-1');
+  // Meanwhile the list may have been read again on its own: it is still the one that was asked for.
+  await lost.model.loadSession();
+  await lost.ask();
+  assert.equal(lost.model.state.place?.location.id, 'loc-2');
+  lost.model.state.live?.stop();
+
+  const other = await run({ timezone: 'America/Denver' });
+  await assert.rejects(other.ask());
+  await assert.rejects(other.ask(), { message: 'Taken' });
+  assert.equal(other.model.state.place?.location.id, 'loc-1', 'one with other details is not opened as if it were this one');
+  assert.equal(other.model.state.session?.businesses[0]?.locations.length, 2, 'but it is listed');
+  other.model.state.live?.stop();
+
+  const taken = await run({}, true);
+  await assert.rejects(taken.ask(), { message: 'Taken' });
+  assert.equal(taken.model.state.place?.location.id, 'loc-1', 'one that was there before is only said to exist');
+  taken.model.state.live?.stop();
+});
+
 test('a wrong current password is said plainly and does not sign anyone out', async () => {
   const server = fakeServer();
   const model = new OwnerModel(new ApiClient('/api/v1', tokens, server.fetcher));

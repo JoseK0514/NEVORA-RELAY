@@ -5,7 +5,7 @@ import { entryUnits } from '../quantity.ts';
 import { UnitField } from './Inventory.tsx';
 import { AmountField, Remark, Select, TextField } from './parts.tsx';
 import { type ComponentDraft, draftOf, emptyComponent, NO_RULE, publishable, type RecipeDraft, RecipePublisher, type RuleDraft, type RuleEffect } from './recipe.ts';
-import type { InventoryIngredient, InventoryList, MenuCatalog, MenuItem, Recipe } from './types.ts';
+import type { InventoryIngredient, InventoryList, MenuCatalog, Recipe } from './types.ts';
 
 const EFFECTS: { value: RuleEffect; label: string }[] = [
   { value: 'unset', label: 'Not decided' },
@@ -19,11 +19,18 @@ interface Lookups {
   modifiers: { externalModifierId: string; name: string }[];
 }
 
+/** The dish a recipe is for. `sold: false`: the POS dropped it, though its orders are still here. */
+export interface Dish {
+  id: string;
+  name: string;
+  sold?: boolean;
+}
+
 /**
  * Publishes a new recipe or a new version of one. With `menuItem`, publishing also links the two,
  * so the item tracks stock from the next ticket on. The server checks units and quantities.
  */
-export function RecipeEditor({ existing, menuItem = null, atModifiers = false, onClose, done }: { existing: Recipe | null; menuItem?: MenuItem | null; /** Opened to decide a modifier: go to that part. */ atModifiers?: boolean; onClose: () => void; done: () => void }) {
+export function RecipeEditor({ existing, menuItem = null, atModifiers = false, onClose, done }: { existing: Recipe | null; menuItem?: Dish | null; /** Opened to decide a modifier: go to that part. */ atModifiers?: boolean; onClose: () => void; done: () => void }) {
   const owner = useOwner();
   const runner = useActions();
   const [draft, setDraft] = useState<RecipeDraft>(() => draftOf(existing, menuItem));
@@ -91,7 +98,9 @@ export function RecipeEditor({ existing, menuItem = null, atModifiers = false, o
   const nameHint = existing
     ? 'Publishing creates a new version. Tickets already released keep the version they started with.'
     : menuItem
-      ? `Publishing links this recipe to ${menuItem.name}, so selling it reserves and uses the stock below.`
+      ? menuItem.sold === false
+        ? `The POS no longer sells ${menuItem.name}. This recipe counts the stock of its orders that nobody has started.`
+        : `Publishing links this recipe to ${menuItem.name}, so selling it reserves and uses the stock below.`
       : undefined;
 
   return (
