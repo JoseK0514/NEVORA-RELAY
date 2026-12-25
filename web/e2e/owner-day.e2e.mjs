@@ -61,7 +61,7 @@ async function serverAs(email) {
 
 const text = async (page, testId) => (await id(page, testId).innerText()).trim();
 const rows = (page, prefix) => page.locator(`[data-testid^="${prefix}"]`);
-const settled = (page) => page.waitForFunction(() => document.querySelector('h1') && !document.querySelector('.o-loading, .spinner'));
+const settled = (page) => page.waitForFunction(() => document.querySelector('h1') && !document.querySelector('.loading, .brand-wait, .spinner, [data-earlier]'));
 const go = async (page, path) => {
   await page.goto(`${OWNER}${path}`);
   await settled(page);
@@ -474,6 +474,8 @@ async function newRestaurant(browser, watch) {
   await id(page, 'sheet-confirm').click();
   await id(page, 'connect-sheet').waitFor({ state: 'detached' });
   await id(page, 'integration-status').waitFor();
+  // The POS is asked for its locations once the connection is there.
+  await settled(page);
   const choices = rows(page, 'pos-location-');
   if ((await choices.count()) > 0) {
     await choices.first().click();

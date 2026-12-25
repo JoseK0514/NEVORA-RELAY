@@ -6,6 +6,7 @@ import { ActionRunner, type Commander } from '../model.ts';
 import type { LiveStore } from '../live.ts';
 import type { BoardOrder, Change, Portion } from '../types.ts';
 import { ActionButton, type IconName, Sheet, useStore } from './parts.tsx';
+import { SlowNote } from './wait.tsx';
 
 export interface SheetContext {
   model: Commander;
@@ -74,6 +75,7 @@ function FormActions({ confirm, disabled, pending, onConfirm, onCancel }: { conf
     <div className="sheet-actions">
       <ActionButton title={t('Cancel')} kind="plain" disabled={pending} onClick={onCancel} />
       <ActionButton title={confirm} pending={pending} disabled={disabled} testId="sheet-confirm" onClick={onConfirm} />
+      <SlowNote on={pending} />
     </div>
   );
 }

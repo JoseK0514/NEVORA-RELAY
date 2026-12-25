@@ -209,7 +209,9 @@ export function ActionButton({ title, icon, kind = 'action', pending = false, di
       data-testid={testId}
       onClick={onClick}
     >
-      {pending ? <span className="spinner" aria-hidden="true" /> : icon ? <Icon name={icon} /> : null}
+      {/* The spinner lies over the icon, so the button keeps its width. */}
+      {icon ? <Icon name={icon} /> : null}
+      {pending ? <span className="spinner" aria-hidden="true" /> : null}
       <span>{title}</span>
     </button>
   );

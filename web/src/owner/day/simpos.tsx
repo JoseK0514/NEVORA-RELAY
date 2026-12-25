@@ -40,7 +40,7 @@ export function SimulatedPosScreen() {
       runner={runner}
       load={load}
       testId="simpos"
-      actions={load.data ? <ActionButton title="New ticket" icon="plus" small onClick={() => setSheet({ kind: 'new' })} testId="simpos-new-ticket" /> : null}
+      actions={<ActionButton title="New ticket" icon="plus" small onClick={() => setSheet({ kind: 'new' })} testId="simpos-new-ticket" disabled={!load.data} />}
     >
       {(sim) => (
         <>

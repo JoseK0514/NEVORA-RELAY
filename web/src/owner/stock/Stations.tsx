@@ -2,9 +2,12 @@ import { useState } from 'react';
 import { ActionButton } from '../../ui/parts.tsx';
 import { ConfirmSheet, Empty, FormSheet, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
 import { useBackToSetup } from '../setup.ts';
+import type { Part } from '../skeleton.tsx';
 import { TextField } from './parts.tsx';
 import type { MenuCatalog, Station } from './types.ts';
 import { missingPresets } from './words.ts';
+
+const STATIONS_SHAPE: Part[] = [{ title: true, rows: 3, end: true, foot: true }];
 
 type Open = { kind: 'add' } | { kind: 'rename' | 'remove'; station: Station };
 
@@ -23,6 +26,7 @@ export function StationsScreen() {
       title="Stations"
       back={back}
       load={load}
+      waiting={STATIONS_SHAPE}
       runner={runner}
       testId="stations"
       actions={manage ? <ActionButton title="Add station" icon="plus" small onClick={() => setOpen({ kind: 'add' })} testId="add-station" /> : undefined}

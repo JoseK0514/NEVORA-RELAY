@@ -1141,6 +1141,16 @@
         }
       }
     },
+    "Nothing left to make" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No queda nada por preparar"
+          }
+        }
+      }
+    },
     "Nothing to prepare" : {
       "localizations" : {
         "es" : {
@@ -1867,6 +1877,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Seguir conectado"
+          }
+        }
+      }
+    },
+    "Still loading. The connection may be slow." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sigue cargando. La conexión puede ser lenta."
           }
         }
       }

@@ -80,7 +80,7 @@ export function SetupScreen() {
           title="Sign out of Relay on this device?"
           confirm="Sign out"
           act={() => {
-            navigate('/', true);
+            navigate('/', { replace: true });
             void owner.signOut();
           }}
           onClose={() => setLeaving(false)}

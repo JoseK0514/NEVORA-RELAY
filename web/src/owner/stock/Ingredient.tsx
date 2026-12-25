@@ -4,6 +4,7 @@ import type { ActionRunner } from '../../model.ts';
 import { ConfirmSheet, ReasonSheet, Row, Screen, Section, StockBadge, useActions, useLoad, useOwner } from '../kit.tsx';
 import { display, signed } from '../quantity.ts';
 import { Link, useOpenedFrom } from '../router.tsx';
+import type { Part } from '../skeleton.tsx';
 import { Amount, Remark } from './parts.tsx';
 import { ConversionSheet, StockEntrySheet, ThresholdSheet, type StockEntry } from './StockSheets.tsx';
 import type { IngredientDetail, Movement, StockCount } from './types.ts';
@@ -35,13 +36,16 @@ function useIngredient(ingredientId: string) {
   return { owner, load, runner, sheet, setSheet, startLongCount };
 }
 
+const INGREDIENT_SHAPE: Part[] = [{ as: 'figures' }, { rows: 1, detail: 1 }];
+const RECORDS_SHAPE: Part[] = [{ title: true, rows: 1, detail: 1 }, { title: true, rows: 2, end: true }, { title: true, rows: 4, detail: 2, end: true }];
+
 /** The everyday screen: the figures, and the three things people record. */
 export function IngredientScreen({ ingredientId }: { ingredientId: string }) {
   const { owner, load, runner, sheet, setSheet, startLongCount } = useIngredient(ingredientId);
   // Opened from the list, from a portion's stock movements or from a recipe: back goes there.
   const back = useOpenedFrom((path) => !path.startsWith(`/inventory/${ingredientId}`), { to: '/inventory', label: 'Inventory' });
   return (
-    <Screen title={load.data?.ingredient.name ?? 'Ingredient'} back={back} load={load} runner={runner} testId="ingredient">
+    <Screen title={load.data?.ingredient.name ?? null} kind="Ingredient" back={back} load={load} waiting={INGREDIENT_SHAPE} runner={runner} testId="ingredient">
       {(detail) => {
         const { ingredient, counts } = detail;
         const unit = ingredient.baseUnit;
@@ -95,9 +99,11 @@ export function IngredientScreen({ ingredientId }: { ingredientId: string }) {
 /** The records behind the figures. */
 export function IngredientDetailsScreen({ ingredientId }: { ingredientId: string }) {
   const { owner, load, runner, sheet, setSheet, startLongCount } = useIngredient(ingredientId);
+  // The way back is called what this screen was opened from, until the ingredient says its name.
+  const from = useOpenedFrom((path) => path === `/inventory/${ingredientId}`, { to: `/inventory/${ingredientId}`, label: 'Ingredient' });
   const manage = owner.can('inventory.manage');
   return (
-    <Screen title="Details" back={{ to: `/inventory/${ingredientId}`, label: load.data?.ingredient.name ?? 'Ingredient' }} load={load} runner={runner} testId="ingredient-records">
+    <Screen title="Details" back={{ to: `/inventory/${ingredientId}`, label: load.data?.ingredient.name ?? from.label }} load={load} waiting={RECORDS_SHAPE} runner={runner} testId="ingredient-records">
       {(detail) => {
         const { ingredient, counts, conversions, reservations, usedByRecipes } = detail;
         const unit = ingredient.baseUnit;
@@ -149,6 +155,7 @@ export function IngredientDetailsScreen({ ingredientId }: { ingredientId: string
                     title={`#${r.orderReference} · ${r.itemName ?? ''} · portion ${r.portionNo}`}
                     value={display(r.quantity, unit)}
                     to={owner.can('orders.view') ? `/orders/${r.orderId}` : undefined}
+                    named={`#${r.orderReference}`}
                   />
                 ))}
               </Section>
@@ -157,7 +164,7 @@ export function IngredientDetailsScreen({ ingredientId }: { ingredientId: string
             {usedByRecipes.length > 0 ? (
               <Section title="Used in" testId="used-in">
                 {usedByRecipes.map((r) => (
-                  <Row key={r.id} title={r.name} to={`/recipes/${r.id}`} />
+                  <Row key={r.id} title={r.name} named={r.name} to={`/recipes/${r.id}`} />
                 ))}
               </Section>
             ) : null}

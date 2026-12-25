@@ -1,11 +1,13 @@
 import { type KeyboardEvent, useState } from 'react';
 import { ActionButton } from '../../ui/parts.tsx';
 import { Empty, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
+import type { Part } from '../skeleton.tsx';
 import { display, unitLabel } from '../quantity.ts';
 import { toChecklist, useBackToSetup } from '../setup.ts';
 import type { InventoryList } from './types.ts';
 import { countLines } from './words.ts';
 
+const OPENING_COUNT_SHAPE: Part[] = [{ title: true, rows: 6, detail: 1, end: true }];
 /** One list of every ingredient: type what is on the shelf, save once. */
 export function OpeningCountScreen() {
   const owner = useOwner();
@@ -22,7 +24,7 @@ export function OpeningCountScreen() {
     lines[lines.indexOf(event.currentTarget) + 1]?.focus();
   };
   return (
-    <Screen title="Opening count" back={back} load={load} runner={runner} testId="opening-count">
+    <Screen title="Opening count" back={back} load={load} waiting={OPENING_COUNT_SHAPE} runner={runner} testId="opening-count">
       {({ ingredients }) => {
         if (ingredients.length === 0 || !owner.can('inventory.correct')) {
           const none = ingredients.length === 0;

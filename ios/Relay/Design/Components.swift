@@ -130,16 +130,78 @@ struct Banner: View {
     }
 }
 
+/// How a wait goes on: nothing is shown for a moment, so a quick answer never flashes a spinner,
+/// and after a while there are words that help.
+private struct WaitStages: ViewModifier {
+    @Binding var visible: Bool
+    @Binding var long: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(visible ? 1 : 0)
+            .animation(.easeOut(duration: 0.16), value: visible)
+            .task {
+                try? await Task.sleep(for: .milliseconds(180))
+                guard !Task.isCancelled else { return }
+                visible = true
+                try? await Task.sleep(for: .seconds(7))
+                guard !Task.isCancelled else { return }
+                long = true
+            }
+    }
+}
+
 struct LoadingState: View {
     var label: String = String(localized: "Loading…")
+    @State private var visible = false
+    @State private var long = false
 
     var body: some View {
         VStack(spacing: 12) {
             ProgressView()
             Text(label).font(.subheadline).foregroundStyle(.secondary)
+            // Its line is there from the start, so the spinner stays where it is when words come.
+            Text("Still loading. The connection may be slow.")
+                .font(.subheadline)
+                .multilineTextAlignment(.center)
+                .opacity(long ? 1 : 0)
+                .accessibilityHidden(!long)
         }
+        .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .combine)
+        .modifier(WaitStages(visible: $visible, long: $long))
+    }
+}
+
+/// The shape of a screen before its content is there: rows of the size that will arrive.
+struct LoadingRows: View {
+    @State private var visible = false
+    @State private var long = false
+    private let widths: [CGFloat] = [190, 140, 220, 160, 120, 200]
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(widths, id: \.self) { width in
+                    VStack(alignment: .leading, spacing: 8) {
+                        RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color.primary.opacity(0.1)).frame(width: width, height: 13)
+                        RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color.primary.opacity(0.06)).frame(width: width * 0.7, height: 10)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                }
+            } footer: {
+                Text("Still loading. The connection may be slow.")
+                    .opacity(long ? 1 : 0)
+                    .accessibilityHidden(!long)
+            }
+        }
+        .scrollDisabled(true)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(long ? Text("Still loading. The connection may be slow.") : Text("Loading…"))
+        .modifier(WaitStages(visible: $visible, long: $long))
+        // There from the start, so the page keeps its colour while the rows are still held back.
+        .background(Color(.systemGroupedBackground))
     }
 }
 
@@ -200,6 +262,12 @@ struct LoadedContent<Value, Content: View>: View {
     @ViewBuilder let content: (Value) -> Content
 
     var body: some View {
+        // The content fades in over the placeholder once. Later answers replace it without motion.
+        Group { state }
+            .animation(.easeOut(duration: 0.16), value: loader.value == nil)
+    }
+
+    @ViewBuilder private var state: some View {
         if let value = loader.value {
             content(value)
                 .safeAreaInset(edge: .top, spacing: 0) {
@@ -220,7 +288,7 @@ struct LoadedContent<Value, Content: View>: View {
         } else if let error = loader.error {
             ErrorState(message: error) { Task { await retry() } }
         } else {
-            LoadingState()
+            LoadingRows()
         }
     }
 }

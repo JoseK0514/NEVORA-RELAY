@@ -3,15 +3,17 @@
 import { useEffect, useRef, useState } from 'react';
 // First, so what a group of screens adds in its own file comes after it.
 import './owner.css';
-import type { Connection, LiveStore } from '../live.ts';
+import './wait.css';
+import type { LiveStore } from '../live.ts';
 import { ActionButton, Banner, EnvironmentBadge, Icon, type IconName, useStore } from '../ui/parts.tsx';
+import { useInterrupted, WaitingRoom } from '../ui/wait.tsx';
 import { dayRoutes } from './day/routes.tsx';
 import { time } from './day/words.ts';
 import { DemoLabel } from './demo.tsx';
-import { Empty, OwnerContext, Screen } from './kit.tsx';
+import { Empty, NoticePlace, OwnerContext, Screen } from './kit.tsx';
 import { tabOf } from './match.ts';
 import { OwnerModel } from './model.ts';
-import { Link, match, navigate, usePath } from './router.tsx';
+import { lastStep, Link, match, navigate, usePath } from './router.tsx';
 import { toSetup } from './setup.ts';
 import { SignedOut } from './SignIn.tsx';
 import { stockRoutes } from './stock/routes.tsx';
@@ -35,6 +37,24 @@ const BEFORE = new Set(['/', '/sign-up', '/invitation']);
 export default function OwnerApp() {
   const [model] = useState(() => new OwnerModel());
   const state = useStore(model, model.getState);
+  return (
+    <>
+      <Rooms model={model} />
+      {state.openingDemo ? (
+        <WaitingRoom
+          title={state.openingDemo === 'over' ? 'Starting the demo over' : 'Getting the demo restaurant ready'}
+          text="A menu, stock on the shelves and two sample orders. This takes a few seconds."
+          slow="This takes longer than usual. It is still being made, so there is nothing to press again."
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** What is open: signing in, or a restaurant with its tabs. */
+function Rooms({ model }: { model: OwnerModel }) {
+  const state = useStore(model, model.getState);
+  const [notices, setNotices] = useState<HTMLElement | null>(null);
   const path = usePath();
   useEffect(() => {
     void model.start();
@@ -49,7 +69,7 @@ export default function OwnerApp() {
   const tabs = TABS.filter((tab) => tab.needs === null || model.canAny(tab.needs));
   const home = tabs[0]?.path ?? '/setup';
   useEffect(() => {
-    if (ready && BEFORE.has(path)) navigate(home, true);
+    if (ready && BEFORE.has(path)) navigate(home, { replace: true });
   }, [ready, path, home]);
   // A new screen is announced and read from its title, as a new page would be.
   const main = useRef<HTMLElement>(null);
@@ -101,20 +121,23 @@ export default function OwnerApp() {
               </li>
             ))}
           </ul>
+          <div className="o-notices" ref={setNotices}>
+            {state.live ? <Reconnecting live={state.live} timeZone={state.place.location.timezone} path={path} /> : null}
+          </div>
           {state.meta ? <EnvironmentBadge label={state.meta.environment.label} /> : null}
         </nav>
         {/* A new place starts every screen afresh: nothing of one restaurant shows under another. */}
-        <main className="o-main" ref={main} key={`${state.place.location.id} ${path}`}>
+        <main className="o-main" ref={main} key={`${state.place.location.id} ${path}`} data-step={lastStep()}>
           {demo ? <DemoLabel place="top" /> : null}
-          {/* The kitchen board says this in its own bar. */}
-          {state.live && path !== '/kitchen' ? <Reconnecting live={state.live} timeZone={state.place.location.timezone} numbers={path === '/today' || path === '/overview'} /> : null}
-          {screen ?? (
-            <Screen title="Not found">
-              <Empty title="There is nothing at this address" icon="question">
-                <ActionButton title={`Go to ${tabs[0]?.label ?? 'Setup'}`} onClick={() => navigate(home)} />
-              </Empty>
-            </Screen>
-          )}
+          <NoticePlace.Provider value={notices}>
+            {screen ?? (
+              <Screen title="Not found">
+                <Empty title="There is nothing at this address" icon="question">
+                  <ActionButton title={`Go to ${tabs[0]?.label ?? 'Setup'}`} onClick={() => navigate(home)} />
+                </Empty>
+              </Screen>
+            )}
+          </NoticePlace.Provider>
         </main>
       </div>
     </OwnerContext.Provider>
@@ -122,23 +145,14 @@ export default function OwnerApp() {
 }
 
 /** Says, while the connection is down, how old what is on screen may be. A blink is not mentioned. */
-function Reconnecting({ live, timeZone, numbers }: { live: LiveStore; timeZone: string; numbers: boolean }) {
-  const { connection, lastSyncedAt } = useStore(live, live.getState);
-  const [shown, setShown] = useState<Connection>('live');
-  useEffect(() => {
-    if (connection === 'live') {
-      setShown('live');
-      return;
-    }
-    const timer = setTimeout(() => setShown(connection), 1500);
-    return () => clearTimeout(timer);
-  }, [connection]);
-  if (shown === 'live') return null;
-  const what = numbers ? 'These numbers' : 'This screen';
-  const age = lastSyncedAt ? `${numbers ? 'were' : 'was'} last updated at ${time(new Date(lastSyncedAt).toISOString(), timeZone)}.` : 'may be out of date.';
+function Reconnecting({ live, timeZone, path }: { live: LiveStore; timeZone: string; path: string }) {
+  const { lastSyncedAt } = useStore(live, live.getState);
+  if (!useInterrupted(live)) return null;
+  const many = path === '/kitchen' ? 'These tickets' : path === '/today' || path === '/overview' ? 'These numbers' : null;
+  const age = lastSyncedAt ? `${many ? 'were' : 'was'} last updated at ${time(new Date(lastSyncedAt).toISOString(), timeZone)}.` : 'may be out of date.';
   return (
-    <div className="o-notice">
-      <Banner tone="warning" text={`Reconnecting. ${what} ${age}`} testId="connection-banner" />
+    <div className="connection">
+      <Banner tone="warning" text={`Reconnecting. ${many ?? 'This screen'} ${age}`} testId="connection-banner" />
     </div>
   );
 }

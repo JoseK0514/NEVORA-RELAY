@@ -3,8 +3,10 @@
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { ApiError } from '../api.ts';
 import { role } from '../format.ts';
-import { RelayMark } from '../ui/Access.tsx';
-import { ActionButton, Banner, EnvironmentBadge, Icon } from '../ui/parts.tsx';
+import { Launching } from '../ui/Access.tsx';
+import { RelayMark } from '../ui/mark.tsx';
+import { Banner, EnvironmentBadge, Icon } from '../ui/parts.tsx';
+import { Retry, SlowNote } from '../ui/wait.tsx';
 import { pinWellFormed } from './day/words.ts';
 import { OpenDemoRow } from './demo.tsx';
 import { ConfirmSheet, Field } from './kit.tsx';
@@ -70,10 +72,13 @@ function useSend() {
 
 function Submit({ title, busy, disabled, testId }: { title: string; busy: boolean; disabled: boolean; testId: string }) {
   return (
-    <button type="submit" className="button button-action" disabled={busy || disabled} aria-busy={busy || undefined} data-testid={testId}>
-      {busy ? <span className="spinner" aria-hidden="true" /> : null}
-      <span>{title}</span>
-    </button>
+    <>
+      <button type="submit" className="button button-action" disabled={busy || disabled} aria-busy={busy || undefined} data-testid={testId}>
+        {busy ? <span className="spinner" aria-hidden="true" /> : null}
+        <span>{title}</span>
+      </button>
+      <SlowNote on={busy} />
+    </>
   );
 }
 
@@ -88,20 +93,14 @@ export function SignedOut({ model, state }: Props) {
   const path = usePath();
   switch (state.phase) {
     case 'launching':
-      return (
-        <Frame state={state}>
-          <p className="quiet" role="status">
-            <span className="spinner" aria-hidden="true" /> Connecting…
-          </p>
-        </Frame>
-      );
+      return <Launching />;
     case 'unreachable':
       return (
         <Frame state={state} title="Can’t reach the server">
           <p className="quiet" data-testid="unreachable">
             Check that this device is connected. Relay keeps trying on its own.
           </p>
-          <ActionButton title="Try again" kind="plain" onClick={() => void model.start()} />
+          <Retry again={() => model.start(true)} />
         </Frame>
       );
     case 'noRestaurant':
