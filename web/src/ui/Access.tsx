@@ -7,7 +7,7 @@ import type { DeviceContext } from '../types.ts';
 import { ActionButton, Banner, EnvironmentBadge, Icon, Sheet } from './parts.tsx';
 
 /** The Relay logo: two tickets and a short amber one, on teal. Same drawing as the app icon. */
-function RelayMark() {
+export function RelayMark() {
   return (
     <svg className="brand-mark" viewBox="0 0 1024 1024" aria-hidden="true" focusable="false">
       <rect width="1024" height="1024" fill="#184a54" />
@@ -109,7 +109,9 @@ export function Pair({ state, model }: { state: AppState; model: AppModel }) {
           <span>{t('Pair this screen')}</span>
         </button>
       </form>
-      <p className="quiet small">{t('This is the kitchen and pass screen for the browser. Owner and manager screens are in the Relay app for iPhone and iPad.')}</p>
+      <a className="link" href="/owner" data-testid="go-owner">
+        {t('Owner or manager? Sign in here')}
+      </a>
     </Frame>
   );
 }

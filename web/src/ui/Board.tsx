@@ -3,7 +3,7 @@ import { clock, counted, change as changeText, displayName, humanize, modifier, 
 import { t } from '../i18n.ts';
 import { contributes, defaultTargetMinutes, missing, passGroups, type PassGroup, shownNote, spansStations, type StationGroup, stationGroups, type Total, totals, undoable, visibleOrders, type Entry } from '../kitchen.ts';
 import type { LiveState, LiveStore } from '../live.ts';
-import { ActionRunner, type AppModel, SKIPPED, type Workspace } from '../model.ts';
+import { ActionRunner, type Commander, SKIPPED, type Workspace } from '../model.ts';
 import type { BoardOrder, Change, Portion, Task } from '../types.ts';
 import { ActionButton, Badge, Banner, Elapsed, EnvironmentBadge, Icon, type IconName, Sheet, TicketTarget, type Tone, useNow, useStore } from './parts.tsx';
 import { DecisionSheet, decisionTitle, MistakeSheet, RemakeSheet, ReplacementSheet, type SheetContext } from './Sheets.tsx';
@@ -15,14 +15,16 @@ type BoardSheet =
   | { kind: 'replacement'; order: BoardOrder };
 
 interface BoardProps {
-  model: AppModel;
+  model: Commander;
   live: LiveStore;
   workspace: Workspace;
   mode: 'station' | 'expediter';
   environment: string | null;
+  /** On a shared screen: hands it to the next person. Left out where the board is one part of a page. */
+  lock?: () => void;
 }
 
-export function Board({ model, live, workspace, mode, environment }: BoardProps) {
+export function Board({ model, live, workspace, mode, environment, lock }: BoardProps) {
   const state = useStore(live, live.getState);
   const [runner] = useState(() => new ActionRunner());
   useStore(runner, runner.getVersion);
@@ -111,6 +113,8 @@ export function Board({ model, live, workspace, mode, environment }: BoardProps)
 
   const stations = board?.stations.map((s) => s.label).join(' + ') ?? '';
   const title = mode === 'expediter' ? t('Pass · %@', workspace.userName) : stations ? `${stations} · ${workspace.userName}` : workspace.userName;
+  // The page around an embedded board has its own <main>.
+  const Tickets = lock ? 'main' : 'div';
   const ctx: SheetContext = { model, live, board: runner, close: () => setSheet(null) };
   const grid = (list: BoardOrder[]) => (
     <div className="grid">
@@ -136,16 +140,18 @@ export function Board({ model, live, workspace, mode, environment }: BoardProps)
   return (
     <TicketTarget value={board?.targetTicketMinutes ?? defaultTargetMinutes}>
       <div className="board">
-        <header className="bar">
-          <button type="button" className="button button-plain button-small" onClick={() => void model.lock()} data-testid="lock-device">
-            <Icon name="lock" />
-            <span>{t('Lock')}</span>
-          </button>
-          <h1 data-testid="board-title">{title}</h1>
-          {environment ? <EnvironmentBadge label={environment} /> : <span />}
-        </header>
+        {lock ? (
+          <header className="bar">
+            <button type="button" className="button button-plain button-small" onClick={lock} data-testid="lock-device">
+              <Icon name="lock" />
+              <span>{t('Lock')}</span>
+            </button>
+            <h1 data-testid="board-title">{title}</h1>
+            {environment ? <EnvironmentBadge label={environment} /> : <span />}
+          </header>
+        ) : null}
         <StatusBar state={state} live={live} timeZone={workspace.location.timezone} totals={stationTotals} highlighted={highlighted} setHighlighted={setHighlighted} />
-        <main className="tickets">
+        <Tickets className="tickets">
           {!board ? (
             !state.boardAvailable ? (
               <Empty title={t('No kitchen access')} text={t('Your role doesn’t include the kitchen board.')} icon="lock" />
@@ -194,7 +200,7 @@ export function Board({ model, live, workspace, mode, environment }: BoardProps)
               ) : null}
             </>
           )}
-        </main>
+        </Tickets>
         <div className="sr-only" role="status" aria-live="polite" data-testid="announcement">
           {announcement}
         </div>

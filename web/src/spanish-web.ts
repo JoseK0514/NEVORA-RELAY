@@ -2,8 +2,7 @@
 // same table the iPad app uses (scripts/lib/spanish.mjs), so both read the same.
 export const WEB_SPANISH: Record<string, string> = {
   'Pair this screen with a kitchen': 'Vincular esta pantalla con una cocina',
-  'This is the kitchen and pass screen for the browser. Owner and manager screens are in the Relay app for iPhone and iPad.':
-    'Esta es la pantalla de cocina y pase para el navegador. Las pantallas de dueño y gerente están en la app Relay para iPhone y iPad.',
+  'Owner or manager? Sign in here': '¿Eres dueño o gerente? Inicia sesión aquí',
   'Pair this screen': 'Vincular esta pantalla',
   'Clear': 'Borrar',
   'Delete the last digit': 'Borrar el último dígito',

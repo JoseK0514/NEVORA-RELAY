@@ -1,0 +1,325 @@
+// The rules behind the owner's stock and setup screens: reading and writing quantities (the same
+// cases as ios/RelayTests/CoreTests.swift), what the server's recorded answers must carry, and
+// what a recipe or an opening count sends.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { amount, display, inputText, parseInput, sign, signed } from '../src/owner/quantity.ts';
+import { draftOf, publishable, RecipePublisher, recipePayload } from '../src/owner/stock/recipe.ts';
+import type { IngredientDetail, InventoryList, MenuCatalog, Movement, RecipeList, RecipeVersions, SetupProgress, SimState } from '../src/owner/stock/types.ts';
+import {
+  canReverse,
+  categoryStations,
+  componentText,
+  countLines,
+  countSaved,
+  dateTime,
+  type History,
+  inOrder,
+  itemStations,
+  missingPresets,
+  movementTitle,
+  movementTrace,
+  partTitle,
+  ruleText,
+  setupSummary,
+  shownIngredients,
+  stepAddress,
+  withNewest,
+  withOlder,
+} from '../src/owner/stock/words.ts';
+
+const US = 'en-US';
+const GERMANY = 'de-DE';
+const fixture = <T>(name: string): T => JSON.parse(readFileSync(new URL(`../../contracts/fixtures/${name}.json`, import.meta.url), 'utf8'));
+const has = (object: object, keys: string[], what: string) => {
+  for (const key of keys) assert.ok(key in object, `${what} has no "${key}"`);
+};
+const DECIMAL = /^-?\d+\.\d{3,6}$/;
+
+test('weights keep three places and counts drop zeros', () => {
+  assert.equal(display('4.850000', 'kg', US), '4.850 kg');
+  assert.equal(display('5.000000', 'kg', US), '5.000 kg');
+  assert.equal(display('9.000000', 'each', US), '9 each');
+  assert.equal(display('0.150000', 'kg', US), '0.150 kg');
+  assert.equal(display('0.500000', 'each', US), '0.5 each');
+  assert.equal(display('2.000000', 'l', US), '2.000 L');
+  assert.equal(display('0.150000', null, US), '0.15');
+  assert.equal(display('1234567.5', 'g', US), '1,234,567.500 g');
+  assert.equal(display('-0.150000', 'kg', US), '-0.150 kg');
+  assert.equal(amount('4.850000', 'kg', US), '4.850');
+});
+
+test('numbers follow the way the browser writes them', () => {
+  assert.equal(display('4.850000', 'kg', GERMANY), '4,850 kg');
+  assert.equal(display('1234.500000', 'kg', GERMANY), '1.234,500 kg');
+});
+
+test('what is not a number is shown as it came, and nothing as a dash', () => {
+  assert.equal(display(null, 'kg', US), '—');
+  assert.equal(display('n/a', 'kg', US), 'n/a');
+});
+
+test('signed changes', () => {
+  assert.equal(signed('-0.150000', 'kg', US), '−0.150 kg');
+  assert.equal(signed('1.000000', 'each', US), '+1 each');
+  assert.equal(signed('0.000000', 'kg', US), '0.000 kg');
+  assert.deepEqual(['-0.1', '0.000', '-0.000', '3', 'x'].map(sign), [-1, 0, 0, 1, null]);
+});
+
+test('digits are never pushed through floating point', () => {
+  // 900719925474.099350 has no exact floating-point form, and 1.0005 is stored just under itself.
+  assert.equal(display('900719925474.099350', 'kg', US), '900,719,925,474.099 kg');
+  assert.equal(display('999999999999.999600', 'kg', US), '1,000,000,000,000.000 kg');
+  // Halves go to the even digit, as on the iPad.
+  assert.equal(display('1.000500', 'kg', US), '1.000 kg');
+  assert.equal(display('1.001500', 'kg', US), '1.002 kg');
+  assert.equal(display('1.000501', 'kg', US), '1.001 kg');
+});
+
+test('input parsing', () => {
+  assert.equal(parseInput('4.8', US), '4.8');
+  assert.equal(parseInput('4,8', GERMANY), '4.8');
+  assert.equal(parseInput(' 12 ', US), '12');
+  assert.equal(parseInput('1,000.5', US), '1000.5');
+  for (const wrong of ['abc', '-1', '', '1.2345678', '1.', '.5', '1.2.3', '1e3', '1 kg']) assert.equal(parseInput(wrong, US), null, wrong);
+});
+
+test('a misplaced grouping mark is refused, never read as a larger number', () => {
+  assert.equal(parseInput('4,8', US), null);
+  assert.equal(parseInput('4.8', GERMANY), null);
+  assert.equal(parseInput('1,00', US), null);
+  assert.equal(parseInput('12,345,678', US), '12345678');
+});
+
+test('a stored amount becomes text to edit and comes back unchanged', () => {
+  assert.equal(inputText('0.150000', US), '0.15');
+  assert.equal(inputText('1234.500000', GERMANY), '1234,5');
+  for (const locale of [US, GERMANY]) for (const stored of ['0.150000', '1234.500000', '10', '0.000001']) assert.equal(Number(parseInput(inputText(stored, locale), locale)), Number(stored));
+});
+
+test('the inventory answer carries what the list reads', () => {
+  const { ingredients, missingCoverage } = fixture<InventoryList>('inventory');
+  assert.ok(ingredients.length > 0);
+  for (const i of ingredients) {
+    has(i, ['id', 'name', 'baseUnit', 'lowStockThreshold', 'status', 'quarantined', 'openCountId', 'estimated'], 'ingredient');
+    for (const figure of [i.onHand, i.reserved, i.available]) assert.match(figure, DECIMAL);
+  }
+  for (const item of missingCoverage) has(item, ['menuItemId', 'name', 'missingRecipe', 'unrouted'], 'missing coverage');
+  // Beef is being counted, so it is a stock alert even though its level is fine.
+  assert.deepEqual(shownIngredients(ingredients, true, '').map((i) => i.name), ['Ground beef']);
+  assert.deepEqual(shownIngredients(ingredients, false, ' BUN ').map((i) => i.name), ['Burger buns']);
+  assert.equal(shownIngredients(ingredients, false, '').length, ingredients.length);
+});
+
+test('the ingredient answer carries what its screens read', () => {
+  const beef = fixture<IngredientDetail>('ingredient-beef');
+  has(beef.ingredient, ['id', 'name', 'baseUnit', 'lowStockThreshold', 'onHand', 'reserved', 'available', 'status', 'quarantined', 'estimated', 'usedToday', 'wastedToday'], 'ingredient');
+  has(beef, ['conversions', 'reservations', 'movements', 'nextBeforeSequence', 'counts', 'usedByRecipes'], 'ingredient answer');
+  assert.equal(display(beef.ingredient.usedToday, 'kg', US), '0.300 kg');
+  for (const r of beef.reservations) has(r, ['id', 'quantity', 'orderId', 'orderReference', 'itemName', 'portionNo'], 'reservation');
+  for (const c of beef.counts) has(c, ['id', 'status', 'expectedAtCutoff', 'observedQuantity', 'timing', 'adjustment', 'statusReason', 'finalizedBy', 'finalizedAt'], 'count');
+  const [correction, spoilage, , forTicket, opening] = beef.movements as [Movement, Movement, Movement, Movement, Movement];
+  assert.deepEqual(beef.movements.map(movementTitle), ['Correction', 'Waste', 'Used for a ticket', 'Used for a ticket', 'Opening amount']);
+  assert.match(movementTrace(forTicket, 'America/New_York'), /^Ticket #0042 · Burger · portion 1 · Gary Grill · Grill tablet · Jan 15, 2026, 12:30\sPM$/);
+  assert.ok(movementTrace(spoilage).startsWith('Entered as 0.25 kg · Olivia Owner'));
+  assert.ok(movementTrace({ ...forTicket, attemptNumber: 2 }).includes('portion 1 · remake · '));
+  assert.ok(movementTrace({ ...forTicket, attemptNumber: 3 }).includes('portion 1 · remake 2 · '));
+  assert.ok(movementTrace({ ...opening, actor: null }).includes('System'));
+  assert.deepEqual([correction, spoilage, forTicket, opening].map(canReverse), [false, false, false, true], 'only an entry not yet reversed, and not used by a ticket, can be reversed');
+});
+
+const entry = (sequence: number, extra: Partial<Movement> = {}): Movement => ({
+  id: `m${sequence}`,
+  kind: 'receipt',
+  quantity: '1.000000',
+  onHandAfter: '1.000000',
+  sequence,
+  occurredAt: '2026-01-15T17:30:00.000Z',
+  reason: null,
+  enteredQuantity: null,
+  enteredUnit: null,
+  actor: null,
+  device: null,
+  orderId: null,
+  orderReference: null,
+  attemptNumber: null,
+  portionNo: null,
+  itemName: null,
+  correctsMovementId: null,
+  correctedByMovementId: null,
+  ...extra,
+});
+
+test('history keeps its older pages while the newest page is read again', () => {
+  const sequences = (h: History) => h.movements.map((m) => m.sequence);
+  const first: History = { movements: [entry(6), entry(5), entry(4)], next: 4 };
+  const all = withOlder(first, { movements: [entry(3), entry(2)], nextBeforeSequence: null });
+  assert.deepEqual(sequences(all), [6, 5, 4, 3, 2]);
+  assert.equal(all.next, null);
+  // A new entry pushes 4 off the newest page: it must not fall into a gap.
+  const after = withNewest(all, { movements: [entry(7, { kind: 'correction', correctsMovementId: 'm2' }), entry(6), entry(5)], nextBeforeSequence: 5 });
+  assert.deepEqual(sequences(after), [7, 6, 5, 4, 3, 2]);
+  assert.equal(after.next, null);
+  assert.equal(canReverse(after.movements.at(-1) as Movement), false, 'an entry on an older page is known to be reversed');
+  // More happened than one page holds: start again rather than hide the gap.
+  const far = withNewest(all, { movements: [entry(30), entry(29)], nextBeforeSequence: 29 });
+  assert.deepEqual(sequences(far), [30, 29]);
+  assert.equal(far.next, 29);
+});
+
+test('a one-step count says what it did', () => {
+  assert.equal(countSaved({ adjustment: '-0.350000' }, 'kg'), 'Count saved. On hand changed by −0.350 kg.');
+  assert.equal(countSaved({ adjustment: '0.000000' }, 'kg'), 'Count saved. It matched the books.');
+  assert.equal(countSaved(undefined, 'kg'), 'Count saved');
+});
+
+test('the recipe answers carry what the recipe screens read', () => {
+  const [burger] = fixture<RecipeList>('recipes').recipes;
+  assert.ok(burger);
+  has(burger, ['id', 'name', 'currentVersionId', 'versionNumber', 'components', 'modifierRules', 'menuItems'], 'recipe');
+  assert.equal(componentText(burger), '1 each Burger buns · 0.15 kg Ground beef');
+  assert.deepEqual(burger.modifierRules.map(ruleText), ['No stock change']);
+  assert.equal(ruleText({ externalModifierId: 'x', effect: 'adjust', ingredientId: 'i', ingredient: 'Burger buns', baseUnit: 'each', deltaBaseQuantity: '-1.000000', modifierName: 'No bun' }), '−1 each Burger buns');
+  for (const v of fixture<RecipeVersions>('recipe-versions').versions) has(v, ['id', 'versionNumber', 'current', 'publishedAt', 'publishedBy', 'components', 'openTickets'], 'version');
+});
+
+test('a new recipe is published with what was typed, as plain decimals', () => {
+  const { ingredients } = fixture<InventoryList>('inventory');
+  const [buns, beef] = ingredients as [InventoryList['ingredients'][number], InventoryList['ingredients'][number]];
+  const draft = draftOf(null, { name: 'Burger' }, GERMANY);
+  assert.equal(draft.name, 'Burger', 'a recipe written for a menu item starts with its name');
+  assert.equal(draft.components.length, 1, 'and one empty line');
+  assert.equal(publishable(draft, ingredients, GERMANY), false);
+  assert.equal(recipePayload(draft, ingredients, null, GERMANY), null);
+  draft.components = [{ key: 1, ingredientId: beef.id, quantity: '0,15', unit: 'kg' }];
+  draft.rules = {
+    mod_well_done: { effect: 'none', ingredientId: '', quantity: '' },
+    mod_no_bun: { effect: 'remove', ingredientId: buns.id, quantity: '1' },
+    mod_extra_patty: { effect: 'add', ingredientId: beef.id, quantity: '0,150' },
+    mod_gluten_free: { effect: 'unset', ingredientId: '', quantity: '' },
+  };
+  assert.deepEqual(recipePayload(draft, ingredients, null, GERMANY), {
+    name: 'Burger',
+    components: [{ ingredientId: beef.id, quantity: '0.15', unit: 'kg' }],
+    modifierRules: [
+      { externalModifierId: 'mod_extra_patty', effect: 'adjust', ingredientId: beef.id, quantity: '0.150', unit: 'kg', direction: 'add' },
+      { externalModifierId: 'mod_no_bun', effect: 'adjust', ingredientId: buns.id, quantity: '1', unit: 'each', direction: 'remove' },
+      { externalModifierId: 'mod_well_done', effect: 'none' },
+    ],
+  });
+  // A rule that cannot be written out blocks publishing; it is never left out in silence.
+  draft.rules.mod_no_bun = { effect: 'remove', ingredientId: 'gone', quantity: '1' };
+  assert.equal(publishable(draft, ingredients, GERMANY), false);
+  draft.rules.mod_no_bun = { effect: 'remove', ingredientId: buns.id, quantity: '' };
+  assert.equal(publishable(draft, ingredients, GERMANY), false);
+});
+
+test('a new version starts from the current one and changes only what was changed', () => {
+  const [burger] = fixture<RecipeList>('recipes').recipes;
+  assert.ok(burger);
+  const { ingredients } = fixture<InventoryList>('inventory');
+  const beef = ingredients.find((i) => i.name === 'Ground beef');
+  assert.ok(beef);
+  const draft = draftOf({ ...burger, modifierRules: [...burger.modifierRules, { externalModifierId: 'mod_half', effect: 'adjust', ingredientId: beef.id, ingredient: beef.name, baseUnit: 'kg', deltaBaseQuantity: '-0.075000', modifierName: 'Half patty' }] }, null, US);
+  assert.deepEqual(draft.rules.mod_half, { effect: 'remove', ingredientId: beef.id, quantity: '0.075' });
+  assert.deepEqual(recipePayload(draft, ingredients, burger.id, US), {
+    name: 'Burger',
+    recipeId: burger.id,
+    components: burger.components.map((c) => ({ ingredientId: c.ingredientId, quantity: c.ingredient === 'Ground beef' ? '0.15' : '1', unit: c.enteredUnit })),
+    modifierRules: [
+      { externalModifierId: 'mod_half', effect: 'adjust', ingredientId: beef.id, quantity: '0.075', unit: 'kg', direction: 'remove' },
+      { externalModifierId: 'mod_well_done', effect: 'none' },
+    ],
+  });
+});
+
+test('a retry after a failed link never publishes a second recipe', async () => {
+  const { ingredients } = fixture<InventoryList>('inventory');
+  const sent: { type: string; payload: Record<string, unknown> }[] = [];
+  let linkWorks = false;
+  const publisher = new RecipePublisher(
+    async (type, payload) => {
+      sent.push({ type, payload });
+      if (type === 'config.mapMenuItem' && !linkWorks) throw new Error('The connection dropped.');
+      return { result: { recipeId: 'recipe-1' } };
+    },
+    null,
+    'item-1',
+  );
+  const draft = draftOf(null, { name: 'Fries' }, US);
+  draft.components = [{ key: 1, ingredientId: ingredients[0]?.id ?? '', quantity: '1', unit: 'each' }];
+  await assert.rejects(publisher.publish(draft, ingredients, US), /connection dropped/);
+  await assert.rejects(publisher.publish(draft, ingredients, US), /connection dropped/);
+  assert.deepEqual(sent.map((s) => s.type), ['config.publishRecipe', 'config.mapMenuItem', 'config.mapMenuItem']);
+  // Edited between the two tries: a new version of the recipe already there, not another recipe.
+  linkWorks = true;
+  await publisher.publish({ ...draft, name: 'Fries, large' }, ingredients, US);
+  assert.deepEqual(sent.slice(3).map((s) => [s.type, s.payload.recipeId]), [['config.publishRecipe', 'recipe-1'], ['config.mapMenuItem', 'recipe-1']]);
+  assert.equal('recipeId' in (sent[0]?.payload ?? {}), false, 'the first publish is a new recipe');
+});
+
+test('the menu answer carries what routing reads, category by category', () => {
+  const menu = fixture<MenuCatalog>('menu');
+  for (const item of menu.items) has(item, ['id', 'name', 'variationName', 'quantityKind', 'recipeId', 'recipeName', 'stationIds', 'ready', 'category'], 'menu item');
+  for (const m of menu.modifiers) has(m, ['externalModifierId', 'name'], 'modifier');
+  assert.deepEqual(menu.categories.map((c) => [c.name, categoryStations(c, menu.stations)]), [
+    ['Drinks', 'Goes to Grill'],
+    ['Mains', 'Its items go to different stations'],
+    ['Sides', 'Goes to Grill'],
+    [null, 'Goes to Grill'],
+  ]);
+  const mains = { name: 'Mains', items: 3, stationIds: null };
+  assert.equal(categoryStations({ ...mains, routed: 0 }, menu.stations), 'No station yet · tickets will be blocked');
+  assert.equal(categoryStations({ ...mains, routed: 1 }, menu.stations), '1 of 3 items have a station');
+  const burger = menu.items.find((i) => i.name === 'Burger');
+  assert.ok(burger);
+  assert.equal(itemStations(burger, menu.stations), 'Stations: Grill + Assembly');
+  assert.equal(itemStations({ stationIds: [] }, menu.stations), 'No station · tickets will be blocked');
+  const ids = menu.stations.map((s) => s.id);
+  assert.deepEqual(inOrder(new Set([...ids].reverse()), menu.stations), ids, 'stations are sent in the restaurant’s own order');
+});
+
+test('ready-made stations are offered until the restaurant has them, whatever the capitals', () => {
+  assert.deepEqual(missingPresets([]), ['Grill', 'Fryer', 'Prep', 'Pickup']);
+  assert.deepEqual(missingPresets([{ id: '1', label: 'GRILL' }, { id: '2', label: 'Assembly' }]), ['Fryer', 'Prep', 'Pickup']);
+});
+
+test('setup comes in two parts, and every step has a screen', () => {
+  const underway = fixture<SetupProgress>('setup-in-progress');
+  assert.deepEqual(underway.parts.map(partTitle), ['Part 1 · The kitchen is live', 'Part 2 · Every ingredient accounted for']);
+  assert.equal(setupSummary(underway), '7 of 11 steps done');
+  assert.equal(setupSummary({ ...underway, kitchenLive: true, completedCount: 9 }), 'The kitchen is live. Stock is next: 9 of 11 steps done.');
+  assert.equal(setupSummary(fixture<SetupProgress>('setup-complete')), 'Setup is complete. The kitchen is live and stock is being tracked.');
+  assert.deepEqual(underway.steps.map((s) => stepAddress(s.key)), [
+    '/setup/restaurant',
+    '/setup/pos',
+    '/setup/pos',
+    '/setup/pos',
+    '/setup/stations',
+    '/setup/categories',
+    '/setup/devices',
+    '/setup/team',
+    '/setup/test-ticket',
+    '/setup/recipes',
+    '/setup/opening-count',
+  ]);
+  for (const item of fixture<SimState>('simpos-state').catalog.items) has(item, ['id', 'soldBy'], 'Simulated POS item');
+});
+
+test('the opening count sends only the lines that were filled in', () => {
+  const list = [
+    { id: 'beef', baseUnit: 'kg' },
+    { id: 'buns', baseUnit: 'each' },
+    { id: 'soda', baseUnit: 'each' },
+  ];
+  assert.deepEqual(countLines(list, { beef: ' 5.250 ', buns: '  ' }, US), { counts: [{ ingredientId: 'beef', observedQuantity: '5.250', unit: 'kg' }], invalid: [] });
+  assert.deepEqual(countLines(list, { beef: '0', soda: 'two' }, US), { counts: [{ ingredientId: 'beef', observedQuantity: '0', unit: 'kg' }], invalid: ['soda'] });
+  assert.deepEqual(countLines(list, {}, US), { counts: [], invalid: [] });
+});
+
+test('times are the restaurant’s own', () => {
+  assert.match(dateTime('2026-01-15T17:30:00.000Z', 'America/New_York'), /^Jan 15, 2026, 12:30\sPM$/);
+  assert.match(dateTime('2026-01-15T17:30:00.000Z', 'America/Chicago'), /^Jan 15, 2026, 11:30\sAM$/);
+  assert.equal(dateTime('not a time'), 'not a time');
+});

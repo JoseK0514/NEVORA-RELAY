@@ -1,0 +1,443 @@
+// Orders: every ticket, found by number, table or item, and one ticket from the POS to handoff.
+import { useEffect, useState } from 'react';
+import type { BoardOrder, Change } from '../../types.ts';
+import { remakeReason } from '../../format.ts';
+import { ActionButton, Badge, Icon, useStore } from '../../ui/parts.tsx';
+import { DecisionSheet, decisionTitle } from '../../ui/Sheets.tsx';
+import { type Loaded, memoryOf, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
+import { useOpenedFrom, useQuery } from '../router.tsx';
+import { EmptyCard, Fact, KitchenStateBadge, Note, useZone } from './parts.tsx';
+import type { Attempt, OrderDetail, OrderList, OrderRun } from './shapes.ts';
+import { amount, blockedReason, dash, dateTime, dayAwareTime, dispositionName, humanize, join, joinPages, kitchenTime, kitchenWords, placeOf, remakeName, replacementName, serviceDay, signed, time } from './words.ts';
+
+const STATES = [
+  ['', 'All'],
+  ['held', 'Held'],
+  ['active', 'In the kitchen'],
+  ['ready', 'Ready'],
+  ['handed_off', 'Handed off'],
+  ['canceled', 'Canceled'],
+] as const;
+
+type Rows = OrderList['orders'];
+/** Pages reached with "Show older orders". The first page keeps refreshing on its own. */
+interface Older {
+  rows: Rows;
+  next: string | null;
+}
+
+export function OrdersScreen() {
+  const owner = useOwner();
+  const runner = useActions();
+  const [query, setQuery] = useQuery();
+  const q = query.get('q') ?? '';
+  const state = query.get('state') ?? '';
+  const day = query.get('day') ?? '';
+  const [typed, setTyped] = useState(q);
+  useEffect(() => {
+    if (typed.trim() === q) return;
+    // Wait briefly so typing does not send a request per letter.
+    const timer = setTimeout(() => setQuery({ q: typed.trim() }), 250);
+    return () => clearTimeout(timer);
+  });
+  const filter = { q: q || null, state: state || null, serviceDay: day || null, limit: '100' };
+  const load = useLoad<OrderList>('/orders', filter, { keep: true });
+  const key = `older ${JSON.stringify(filter)}`;
+  const [pages, setPages] = useState<{ key: string; older: Older } | null>(null);
+  const older = pages?.key === key ? pages.older : ((memoryOf(owner).get(key) as Older | undefined) ?? null);
+  const showOlder = (before: string) =>
+    runner.run('older', async () => {
+      const page = await owner.get<OrderList>('/orders', { ...filter, before });
+      // The rows on screen are kept too: as new orders push them off the first page, none goes missing.
+      const next = { rows: joinPages(older?.rows ?? load.data?.orders ?? [], page.orders), next: page.nextBefore };
+      memoryOf(owner).set(key, next);
+      setPages({ key, older: next });
+    });
+  const back = day ? { to: '/overview', label: 'Right now' } : { to: '/today', label: 'Today' };
+  const from = useOpenedFrom((path) => ['/today', '/overview', '/days'].includes(path), back);
+
+  return (
+    <Screen title="Orders" back={from} runner={runner} testId="orders">
+      <div className="d-filters">
+        <label className="o-search">
+          <Icon name="search" size={18} />
+          <span className="sr-only">Search orders</span>
+          <input type="search" placeholder="Ticket, table or item" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} data-testid="orders-search" />
+        </label>
+        {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would draw a second frame around the chips */}
+        <div className="chips" role="group" aria-label="Kitchen state" data-testid="orders-filter">
+          {STATES.map(([value, label]) => (
+            <button type="button" key={value} className="chip" aria-pressed={state === value} onClick={() => setQuery({ state: value })} data-testid={`orders-state-${value || 'all'}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+        {day ? (
+          <p className="d-day">
+            <span>
+              <span className="quiet">Service day</span> <strong>{serviceDay(day)}</strong>
+            </span>
+            <ActionButton title="Show every day" kind="plain" small onClick={() => setQuery({ day: '' })} testId="orders-every-day" />
+          </p>
+        ) : null}
+      </div>
+      <OrderResults load={load} older={older} searching={q !== '' || state !== ''} pending={runner.isPending('older')} showOlder={(before) => void showOlder(before)} />
+    </Screen>
+  );
+}
+
+function OrderResults({ load, older, searching, pending, showOlder }: { load: Loaded<OrderList>; older: Older | null; searching: boolean; pending: boolean; showOlder: (before: string) => void }) {
+  const list = load.data;
+  if (!list) {
+    return load.error ? (
+      <EmptyCard title={load.refused ? 'No access' : 'Couldn’t load'} icon={load.refused ? 'lock' : 'alert'} testId={load.refused ? 'refused' : 'load-error'}>
+        <p>{load.error}</p>
+        {load.refused ? null : <ActionButton title="Try again" kind="plain" onClick={() => void load.reload()} />}
+      </EmptyCard>
+    ) : (
+      <p className="quiet o-loading" role="status">
+        <span className="spinner" aria-hidden="true" /> Loading…
+      </p>
+    );
+  }
+  if (list.orders.length === 0) {
+    return (
+      <EmptyCard title={searching ? 'No matching orders' : 'No orders'} icon="receipt" testId="orders-empty">
+        {searching ? 'Check the ticket number, table or item name.' : 'Orders appear here when the POS sends them.'}
+      </EmptyCard>
+    );
+  }
+  const next = older ? older.next : list.nextBefore;
+  return (
+    <>
+      <Section testId="orders-list">
+        {joinPages(list.orders, older?.rows ?? []).map((order) => (
+          <OrderRow key={order.id} order={order} />
+        ))}
+      </Section>
+      {next ? <ActionButton title="Show older orders" kind="plain" pending={pending} onClick={() => showOlder(next)} testId="orders-older" /> : null}
+    </>
+  );
+}
+
+function OrderRow({ order }: { order: Rows[number] }) {
+  const zone = useZone();
+  return (
+    <Row
+      to={`/orders/${order.id}`}
+      title={
+        <>
+          <span className="d-ref">#{order.displayReference}</span> <span className="d-aside">{placeOf(order)}</span>
+        </>
+      }
+      detail={
+        <>
+          <span className="d-summary">{order.summary}</span>
+          <span className="badges d-badges">
+            <KitchenStateBadge state={order.kitchenState} />
+            {order.runs > 1 ? <Badge text={order.runs === 2 ? 'Replacement sent' : `${order.runs - 1} replacements sent`} tone="info" icon="again" /> : null}
+            {order.openChanges > 0 ? <Badge text="Needs decision" tone="warning" icon="pencil" /> : null}
+            {order.commercialState !== 'open' ? <Badge text={humanize(order.commercialState)} tone="neutral" /> : null}
+          </span>
+        </>
+      }
+      trailing={<span className="d-time">{dayAwareTime(order.placedAt, zone)}</span>}
+      testId={`order-${order.displayReference}`}
+    />
+  );
+}
+
+// MARK: One order
+
+interface Deciding {
+  order: BoardOrder;
+  change: Change;
+  decision: string;
+}
+
+/** One order from POS ticket to handoff: every run, every portion, and who did what. */
+export function OrderDetailScreen({ id }: { id: string }) {
+  const owner = useOwner();
+  const runner = useActions();
+  const zone = useZone();
+  const load = useLoad<OrderDetail>(`/orders/${id}`, undefined, { keep: true });
+  const [deciding, setDeciding] = useState<Deciding | null>(null);
+  const back = useOpenedFrom((path) => !path.startsWith('/orders/') && path !== '/', { to: '/orders', label: 'Orders' });
+  const live = owner.state.live;
+  const order = load.data?.order;
+  return (
+    <Screen title={order ? `#${order.displayReference}` : 'Order'} back={back} load={load} runner={runner} testId="order">
+      {(detail) => (
+        <>
+          <Section>
+            <div className="d-inset badges">
+              <KitchenStateBadge state={detail.order.kitchenState} />
+              {detail.order.recoveryRequired ? <Badge text="Needs recovery review" tone="critical" /> : null}
+            </div>
+            <Fact label="Service" value={placeOf(detail.order)} />
+            <Fact label="Placed" value={dateTime(detail.order.placedAt, zone)} />
+            <Fact label="Sale" value={`${humanize(detail.order.commercialState)} · ${humanize(detail.order.paymentState)}`} />
+          </Section>
+          <Section title="Items" testId="order-items">
+            {detail.lines.map((line) => (
+              <Line key={line.id} line={line} />
+            ))}
+          </Section>
+          {detail.changes.length > 0 ? (
+            <Section title="Changes after cooking started" testId="order-changes">
+              {detail.changes.map((change) => (
+                <div className="o-row d-stack" key={change.id}>
+                  <p className="o-row-title">{change.summary}</p>
+                  {change.decisions.length === 0 ? (
+                    <>
+                      <Badge text="Waiting for a decision" tone="warning" icon="pencil" />
+                      <OpenDecision orderId={id} changeId={change.id} decide={setDeciding} />
+                    </>
+                  ) : null}
+                  {change.decisions.map((decision) => (
+                    <p className="o-row-detail" key={`${decision.decision} ${decision.reason}`}>
+                      {decisionTitle(decision.decision)} · {decision.actor ?? dash} · {decision.reason}
+                    </p>
+                  ))}
+                </div>
+              ))}
+            </Section>
+          ) : null}
+          {detail.runs.map((run) => (
+            <Run key={run.id} orderId={id} run={run} />
+          ))}
+          {detail.handoffs.length > 0 ? (
+            <Section title="Handoffs" testId="order-handoffs">
+              {detail.handoffs.map((handoff) => (
+                <Row
+                  key={handoff.id}
+                  icon="seal"
+                  title={handoff.generation > 1 ? `${replacementName(handoff.generation)} handed off` : 'Handed off'}
+                  detail={`${time(handoff.committedAt, zone)} · ${handoff.actor ?? dash}`}
+                />
+              ))}
+            </Section>
+          ) : null}
+          <Section title="Timeline" testId="order-timeline">
+            <ol className="d-timeline">
+              {detail.timeline.map((entry, index) => (
+                // biome-ignore lint/suspicious/noArrayIndexKey: two entries can share a time and a text
+                <li key={index}>
+                  <span className="d-timeline-at">{time(entry.at, zone)}</span>
+                  <span className="o-words">
+                    <span>{entry.text}</span>
+                    {entry.actor ? <span className="o-row-detail">{entry.actor}</span> : null}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </Section>
+          {/* Kept for tracing an order back to the POS; not needed to read the order. */}
+          <Section title="POS record">
+            <Fact label="POS reference" value={detail.order.externalOrderId} />
+            <Fact label="POS revision" value={`${detail.order.revisionNo}`} />
+          </Section>
+          {owner.can('exceptions.manage') && detail.lines.some((line) => line.blockedReason !== null) ? (
+            <div className="d-block-action">
+              <ActionButton
+                title="Try this order again"
+                icon="again"
+                kind="plain"
+                pending={runner.isPending('reprocess')}
+                onClick={() => void runner.run('reprocess', () => owner.command('orders.reprocess', { orderId: id }), 'Order reprocessed')}
+                testId="reprocess"
+              />
+              <p className="o-foot">Use this after fixing the recipe or routing that blocked an item.</p>
+            </div>
+          ) : null}
+          {deciding && live ? <DecisionSheet {...deciding} ctx={{ model: owner, live, board: runner, close: () => setDeciding(null) }} /> : null}
+        </>
+      )}
+    </Screen>
+  );
+}
+
+function Line({ line }: { line: OrderDetail['lines'][number] }) {
+  const names = (line.modifiers ?? []).flatMap((m) => (m.name ? [m.name] : []));
+  return (
+    <div className="o-row d-line">
+      <span className="d-count">{amount(line.orderedQuantity)}</span>
+      <span className="o-words">
+        <span className={line.canceled ? 'o-row-title d-struck' : 'o-row-title'}>
+          <span className="sr-only">times </span>
+          {line.name}
+        </span>
+        {names.length > 0 ? <span className="o-row-detail">{names.join(', ')}</span> : null}
+        {line.note ? (
+          <span className="o-row-detail">
+            <Icon name="note" size={16} /> {line.note}
+          </span>
+        ) : null}
+        {line.canceled ? (
+          <span className="d-badges">
+            <Badge text="Canceled" tone="critical" icon="wrong" />
+          </span>
+        ) : line.releasedQuantity !== line.orderedQuantity ? (
+          <span className="d-badges">
+            <Badge text={`${amount(line.releasedQuantity)} released to the kitchen`} tone="neutral" icon="pause" />
+          </span>
+        ) : null}
+        {line.blockedReason ? (
+          <span className="tone-warning small">
+            <Icon name="alert" size={16} /> {blockedReason(line.blockedReason)}
+          </span>
+        ) : null}
+      </span>
+    </div>
+  );
+}
+
+/** The decision buttons, when this person may decide and the live board has the ticket; otherwise where it is decided. */
+function OpenDecision({ orderId, changeId, decide }: { orderId: string; changeId: string; decide: (deciding: Deciding) => void }) {
+  const owner = useOwner();
+  const live = owner.state.live;
+  if (!owner.can('kitchen.resolve')) return <p className="o-row-detail">Someone at the pass or a manager decides what happens to this item.</p>;
+  if (!live) return null;
+  return <LiveDecision {...{ live, orderId, changeId, decide }} />;
+}
+
+function LiveDecision({ live, orderId, changeId, decide }: { live: NonNullable<ReturnType<typeof useOwner>['state']['live']>; orderId: string; changeId: string; decide: (deciding: Deciding) => void }) {
+  const { board } = useStore(live, live.getState);
+  const order = board?.orders.find((o) => o.id === orderId);
+  const change = order?.changes.find((c) => c.id === changeId);
+  if (!order || !change) return <p className="o-row-detail">Decide this on the Kitchen tab.</p>;
+  return (
+    <div className="d-buttons">
+      {change.allowedDecisions.map((decision) => (
+        <ActionButton key={decision} title={decisionTitle(decision)} kind="plain" small onClick={() => decide({ order, change, decision })} testId={`order-decision-${decision}`} />
+      ))}
+    </div>
+  );
+}
+
+function Run({ orderId, run }: { orderId: string; run: OrderRun }) {
+  const kind = run.kind === 'original' ? 'Original order' : replacementName(run.generation);
+  const took = kitchenTime(run);
+  return (
+    <Section
+      title={`${kind} · ${kitchenWords(run.state)}`}
+      footer={
+        took || run.reason ? (
+          <>
+            {took ? <span data-testid={`run-time-${run.generation}`}>{took}</span> : null}
+            {took && run.reason ? <br /> : null}
+            {run.reason ? `Reason: ${run.reason}` : null}
+          </>
+        ) : null
+      }
+      testId={`run-${run.generation}`}
+    >
+      {run.attempts.map((attempt) => (
+        <Row
+          key={attempt.id}
+          to={`/orders/${orderId}/portions/${attempt.id}`}
+          title={join([attempt.itemName, `portion ${attempt.portionNo}`, attempt.attemptNumber > 1 && remakeName(attempt.attemptNumber)])}
+          detail={
+            <>
+              <span className="badges d-badges">
+                <AttemptState state={attempt.state} />
+                {attempt.consumed ? <Badge text="Stock used" tone="info" icon="package" /> : null}
+                {attempt.current ? null : <Badge text="Replaced" tone="neutral" icon="undo" />}
+              </span>
+              {attempt.dispositionRecord ? <span className="d-reason">{join([`Prepared food: ${dispositionName(attempt.dispositionRecord.classification)}`, attempt.dispositionRecord.reason])}</span> : null}
+            </>
+          }
+          testId={`attempt-${run.generation}-${attempt.portionNo}-${attempt.attemptNumber}`}
+        />
+      ))}
+    </Section>
+  );
+}
+
+function AttemptState({ state }: { state: string }) {
+  const text = kitchenWords(state);
+  if (state === 'canceled') return <Badge text={text} tone="critical" />;
+  if (state === 'ready' || state === 'handed_off') return <Badge text={text} tone="good" />;
+  if (state === 'preparing') return <Badge text={text} tone="warning" icon="flame" />;
+  return <Badge text={text} tone="neutral" icon="circle" />;
+}
+
+// MARK: One portion
+
+/** One preparation: the recipe it was promised, who worked it and the stock it moved. */
+export function PortionScreen({ orderId, attemptId }: { orderId: string; attemptId: string }) {
+  const load = useLoad<OrderDetail>(`/orders/${orderId}`, undefined, { keep: true });
+  const attempt = load.data?.runs.flatMap((run) => run.attempts).find((a) => a.id === attemptId);
+  const reference = load.data ? `#${load.data.order.displayReference}` : 'Order';
+  return (
+    <Screen title={attempt ? `${reference} · ${attempt.itemName}` : reference} back={{ to: `/orders/${orderId}`, label: reference }} load={load} testId="portion">
+      {() => (attempt ? <Portion attempt={attempt} /> : <EmptyCard title="This portion is not part of the order" icon="question" />)}
+    </Screen>
+  );
+}
+
+function Portion({ attempt }: { attempt: Attempt }) {
+  const owner = useOwner();
+  const zone = useZone();
+  const recipe = attempt.recipe;
+  return (
+    <>
+      <Section>
+        <Fact label="State" value={kitchenWords(attempt.state)} />
+        {recipe?.name ? (
+          <Fact label="Recipe" value={recipe.versionNumber ? `${recipe.name} · version ${recipe.versionNumber}` : recipe.name} />
+        ) : (
+          <Fact label="Recipe" value="None · stock not tracked" tone="warning" />
+        )}
+        {attempt.remakeReason ? <Fact label="Remake reason" value={remakeReason(attempt.remakeReason)} /> : null}
+        {attempt.canceledReason ? <Fact label="Stopped because" value={attempt.canceledReason} /> : null}
+        {attempt.dispositionRecord ? <Fact label="Prepared food" value={dispositionName(attempt.dispositionRecord.classification)} /> : null}
+      </Section>
+      <Section title="Stations">
+        {attempt.tasks.map((task) => (
+          <Row
+            key={task.id}
+            title={`${task.stationLabel} · ${kitchenWords(task.state)}`}
+            detail={
+              task.startedAt || task.readyAt ? (
+                <>
+                  {task.startedAt ? (
+                    <>
+                      Started {time(task.startedAt, zone)} by {task.startedBy ?? dash}
+                    </>
+                  ) : null}
+                  {task.startedAt && task.readyAt ? <br /> : null}
+                  {task.readyAt ? (
+                    <>
+                      Ready {time(task.readyAt, zone)} by {task.readyBy ?? dash}
+                    </>
+                  ) : null}
+                </>
+              ) : undefined
+            }
+          />
+        ))}
+      </Section>
+      {attempt.reservations.length > 0 ? (
+        <Section title="Reserved stock">
+          {attempt.reservations.map((reservation) => (
+            <Fact key={reservation.ingredient} label={reservation.ingredient} value={`${amount(reservation.initialQuantity, reservation.baseUnit)} · ${humanize(reservation.state)}`} />
+          ))}
+        </Section>
+      ) : null}
+      <Section title="Stock movements" footer="Stock is used once, when the first station starts this portion.">
+        {attempt.movements.length === 0 ? <Note>No stock has moved for this portion.</Note> : null}
+        {attempt.movements.map((movement) => (
+          <Row
+              key={movement.id}
+              to={owner.can('inventory.view') ? `/inventory/${movement.ingredientId}` : undefined}
+              title={movement.ingredient}
+              detail={`${join([humanize(movement.kind), movement.actor ?? dash, time(movement.occurredAt, zone)])} · on hand after ${amount(movement.onHandAfter, movement.baseUnit)}`}
+              value={signed(movement.quantity, movement.baseUnit)}
+              testId={`attempt-movement-${movement.ingredient}`}
+            />
+        ))}
+      </Section>
+    </>
+  );
+}

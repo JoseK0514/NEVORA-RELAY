@@ -1,0 +1,122 @@
+// Exact quantities, as in ios/Relay/Core/Support.swift. The server sends decimal strings; they
+// are read, rounded and written as text here and never pass through a floating-point number.
+
+interface Decimal {
+  negative: boolean;
+  whole: string;
+  fraction: string;
+}
+
+export interface Separators {
+  decimal: string;
+  group: string;
+}
+
+/** The way this browser writes numbers. Someone whose keyboard offers a comma can type "4,8". */
+export function numberLocale(): string {
+  return (typeof navigator === 'undefined' ? undefined : navigator.language) || 'en-US';
+}
+
+export function separators(locale: string = numberLocale()): Separators {
+  let parts: Intl.NumberFormatPart[];
+  try {
+    parts = new Intl.NumberFormat(locale, { numberingSystem: 'latn', useGrouping: true }).formatToParts(1234567.5);
+  } catch {
+    parts = new Intl.NumberFormat('en-US').formatToParts(1234567.5);
+  }
+  return { decimal: parts.find((p) => p.type === 'decimal')?.value ?? '.', group: parts.find((p) => p.type === 'group')?.value ?? '' };
+}
+
+function decimal(text: string | null | undefined): Decimal | null {
+  const found = /^([+-]?)(\d+)(?:\.(\d+))?$/.exec((text ?? '').trim());
+  if (!found) return null;
+  const whole = (found[2] ?? '').replace(/^0+(?=\d)/, '');
+  const fraction = found[3] ?? '';
+  const zero = !/[1-9]/.test(whole + fraction);
+  return { negative: found[1] === '-' && !zero, whole, fraction };
+}
+
+/** Rounds to `places`, halves to the even digit, by carrying through the digits themselves. */
+function rounded(value: Decimal, places: number): Decimal {
+  if (value.fraction.length <= places) return value;
+  const rest = value.fraction.slice(places);
+  let digits = BigInt(value.whole + value.fraction.slice(0, places));
+  const half = `5${'0'.repeat(rest.length - 1)}`;
+  if (rest > half || (rest === half && digits % 2n === 1n)) digits += 1n;
+  const text = digits.toString().padStart(places + 1, '0');
+  const whole = places ? text.slice(0, -places) : text;
+  return { negative: value.negative && digits !== 0n, whole, fraction: places ? text.slice(-places) : '' };
+}
+
+function written(value: Decimal, marks: Separators, min: number, max: number, grouped: boolean): string {
+  const v = rounded(value, max);
+  const fraction = v.fraction.replace(/0+$/, '').padEnd(min, '0');
+  const whole = grouped && marks.group ? v.whole.replace(/\B(?=(\d{3})+(?!\d))/g, marks.group) : v.whole;
+  return `${v.negative ? '-' : ''}${whole}${fraction ? marks.decimal + fraction : ''}`;
+}
+
+export function isMeasured(unit: string): boolean {
+  return ['kg', 'g', 'lb', 'oz', 'l', 'ml', 'L'].includes(unit);
+}
+
+export function unitLabel(unit: string): string {
+  return unit === 'l' ? 'L' : unit;
+}
+
+/** The number alone. Weights and volumes keep three places ("4.850"); counts drop trailing zeros. */
+export function amount(text: string | null | undefined, unit?: string | null, locale?: string): string {
+  const value = decimal(text);
+  if (!value) return text ?? '—';
+  return written(value, separators(locale), unit && isMeasured(unit) ? 3 : 0, 3, true);
+}
+
+/** "4.850 kg", "9 each". */
+export function display(text: string | null | undefined, unit?: string | null, locale?: string): string {
+  const number = amount(text, unit, locale);
+  return unit && decimal(text) ? `${number} ${unitLabel(unit)}` : number;
+}
+
+/** -1, 0 or 1; null when the text is not a number. */
+export function sign(text: string | null | undefined): -1 | 0 | 1 | null {
+  const value = decimal(text);
+  if (!value) return null;
+  if (value.negative) return -1;
+  return /[1-9]/.test(value.whole + value.fraction) ? 1 : 0;
+}
+
+/** The same number without its sign, as the server writes it. */
+export function magnitude(text: string): string {
+  return text.trim().replace(/^[+-]/, '');
+}
+
+/** A change: "−0.150 kg", "+1 each". */
+export function signed(text: string | null | undefined, unit?: string | null, locale?: string): string {
+  const direction = sign(text);
+  if (direction === null) return text ?? '—';
+  const size = display(magnitude(text ?? ''), unit, locale);
+  return direction === 0 ? size : `${direction < 0 ? '−' : '+'}${size}`;
+}
+
+/** A stored quantity as text to edit, without grouping. */
+export function inputText(text: string, locale?: string): string {
+  const value = decimal(text);
+  return value ? written(value, separators(locale), 0, 6, false) : text;
+}
+
+/**
+ * What a person typed, as the plain decimal string the server accepts; null when it is not one.
+ * A grouping mark counts only where one belongs: "1,000.5" is a thousand and a half, while "4,8"
+ * is refused rather than read as forty-eight.
+ */
+export function parseInput(text: string, locale?: string): string | null {
+  const marks = separators(locale);
+  let plain = text.trim();
+  if (marks.group && plain.includes(marks.group)) {
+    const [whole = '', ...rest] = plain.split(marks.decimal);
+    const groups = whole.split(marks.group);
+    if (!/^\d{1,3}$/.test(groups[0] ?? '') || groups.slice(1).some((g) => !/^\d{3}$/.test(g))) return null;
+    plain = [groups.join(''), ...rest].join(marks.decimal);
+  }
+  plain = plain.replace(marks.decimal, '.');
+  return /^\d{1,12}(\.\d{1,6})?$/.test(plain) ? plain : null;
+}

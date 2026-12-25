@@ -28,7 +28,7 @@ export interface SessionOverview {
   user: { id: string; displayName: string };
   sessionKind: string;
   device: { id: string; label: string; mode: string; locationId: string; stationIds: string[] } | null;
-  businesses: { id: string; name: string; role: string; locations: SessionLocation[] }[];
+  businesses: { id: string; name: string; role: string; demo?: boolean; locations: SessionLocation[] }[];
   environment: { name: string; label: string; synthetic: boolean };
   idleLockSeconds: number;
 }

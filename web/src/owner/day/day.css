@@ -1,0 +1,117 @@
+/* The owner's day, people, POS and records. Colours, radii and type come from ../../styles.css;
+   cards, rows and forms from ../owner.css. */
+
+/* Today's numbers: large enough to read across a counter, aligned at the end of the row. */
+.d-number { font-size: 1.45rem; font-weight: 720; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.d-number-quiet { color: var(--quiet); font-weight: 450; }
+.d-ref { font-variant-numeric: tabular-nums; font-weight: 700; }
+.d-aside { color: var(--quiet); font-weight: 450; font-size: 0.94rem; }
+.d-summary { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--text); }
+.d-badges { display: inline-flex; margin-top: 5px; }
+.badges.d-badges { gap: 6px; }
+.d-time { flex: none; align-self: flex-start; padding-top: 2px; color: var(--quiet); font-size: 0.9rem; font-variant-numeric: tabular-nums; text-align: end; }
+.d-pair { flex: none; display: grid; gap: 2px; justify-items: end; text-align: end; }
+.d-pair-top { font-weight: 700; font-variant-numeric: tabular-nums; }
+.d-pair-bottom { color: var(--quiet); font-size: 0.88rem; }
+.d-reason { display: block; margin-top: 3px; }
+
+/* A fact and its value on one line; the value goes under the name when they do not fit. */
+.d-fact { min-height: 52px; padding: 13px 18px; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 20px; }
+.d-fact dt { color: var(--quiet); }
+.d-fact dd { font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.o-card > * + .d-fact, .d-fact + .o-row, .d-fact + .d-limits { border-top: 1px solid var(--line); }
+.d-facts { border-radius: var(--r-control); background: var(--inset); }
+.d-facts .d-fact { padding-inline: 14px; min-height: 46px; }
+.d-facts .d-fact + .d-fact { border-top: 1px solid var(--line); }
+
+.d-inset { padding: 18px; }
+.d-stack { flex-direction: column; align-items: stretch; gap: 8px; }
+.d-stack > .badge { align-self: flex-start; }
+.d-wrap { flex-wrap: wrap; }
+.d-wrap > .o-words { flex: 1 1 240px; }
+.d-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
+.d-head strong { font-size: 1.1rem; letter-spacing: -0.015em; }
+.d-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.d-who strong { font-size: 1.12rem; letter-spacing: -0.015em; }
+
+/* Orders: search, filters, and the day they are limited to. */
+.d-filters { display: grid; gap: 14px; }
+.d-day { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+
+.d-line { align-items: flex-start; }
+.d-count { flex: none; min-width: 38px; height: 38px; padding: 0 8px; display: grid; place-items: center; border-radius: 11px; background: var(--neutral-fill); font-weight: 700; font-variant-numeric: tabular-nums; }
+.d-line > .o-words { padding-top: 8px; }
+.d-struck { text-decoration: line-through; }
+
+.d-timeline { margin: 0; padding: 8px 0; list-style: none; }
+.d-timeline li { display: flex; gap: 16px; padding: 9px 18px; }
+.d-timeline-at { flex: none; width: 5.2em; color: var(--quiet); font-size: 0.92rem; line-height: 1.5; font-variant-numeric: tabular-nums; }
+
+/* Daily review: a day at a time. */
+.d-days { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
+.d-days p { display: grid; gap: 2px; text-align: center; }
+.d-step { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border: 0; border-radius: var(--r-control); background: var(--tint); color: var(--accent); cursor: pointer; }
+.d-step:disabled { background: var(--neutral-fill); color: var(--faint); cursor: default; }
+@media (hover: hover) { .d-step:not(:disabled):hover { background: var(--tint-strong); } }
+.d-days .d-step { border-radius: 18px; }
+.d-flip { display: grid; transform: scaleX(-1); }
+.d-usage { display: grid; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); gap: 8px 14px; }
+.d-usage dt { color: var(--quiet); font-size: 0.86rem; }
+.d-usage dd { font-variant-numeric: tabular-nums; }
+
+/* The live board inside the owner's page: its own bar sticks to the top of the window. */
+.o-main:has(.d-kitchen) { padding: 28px 0 0; }
+.d-kitchen > .o-title { padding: 0 clamp(16px, 4vw, 32px) 12px; }
+.d-kitchen .board { min-height: 0; }
+.d-kitchen .status { top: 0; padding-inline: clamp(16px, 4vw, 32px); }
+.d-kitchen .tickets { padding-inline: clamp(16px, 4vw, 32px); }
+@media (max-width: 760px) {
+  .o-main:has(.d-kitchen) { padding: 28px 0 96px; }
+  .o-main:has(.d-kitchen) > .o-demo { margin-inline: 16px; }
+}
+
+/* Forms that are a screen of their own. */
+.d-form { display: grid; gap: 20px; padding: 22px 20px; overflow: visible; }
+.d-form-plain { display: grid; gap: 20px; }
+.d-save { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+.d-save .button { min-width: 160px; }
+.d-target { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.d-stepper { display: inline-flex; align-items: center; gap: 8px; }
+.d-stepper label { display: inline-flex; align-items: center; gap: 6px; }
+.d-stepper input { width: 62px; min-height: 48px; padding: 0 6px; border: 1px solid var(--field-line); border-radius: var(--r-control); background: var(--surface); text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.d-picker { width: 100%; min-height: 48px; padding: 0 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 1px solid var(--field-line); border-radius: var(--r-control); background: var(--surface); text-align: start; cursor: pointer; }
+.d-picker .icon { color: var(--quiet); }
+.d-zones { height: min(46dvh, 420px); overflow-y: auto; border-radius: var(--r-control); background: var(--inset); }
+.d-zones .o-row { min-height: 48px; padding: 8px 14px; border-radius: 0; }
+.d-zones li + li { border-top: 1px solid var(--line); }
+.d-block { display: grid; gap: 12px; justify-items: start; padding-top: 18px; border-top: 1px solid var(--line); }
+.d-block > .o-field, .d-block > .d-target { width: 100%; }
+.d-block-action { display: grid; gap: 10px; justify-items: start; }
+
+.d-tools { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; }
+.d-tools:empty { display: none; }
+.d-tool { display: grid; align-content: space-between; gap: 16px; padding: 18px; }
+.d-tool .button { width: 100%; text-align: start; }
+.d-limits { display: grid; gap: 12px; padding: 16px 18px; }
+.d-limits li { display: flex; gap: 10px; color: var(--quiet); font-size: 0.94rem; }
+
+.d-initials { flex: none; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%; background: var(--tint); color: var(--accent); font-size: 0.9rem; font-weight: 700; }
+.d-role { flex: none; padding: 5px 12px; border-radius: 999px; background: var(--neutral-fill); font-size: 0.88rem; font-weight: 600; }
+.d-danger { display: contents; }
+.d-danger .button { background-color: var(--critical-fill); color: var(--critical); }
+.d-current { display: inline-flex; }
+.d-mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; letter-spacing: 0.04em; }
+.d-code { padding: 24px 12px; border-radius: var(--r-control); background: var(--inset); text-align: center; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: clamp(1.35rem, 6.4vw, 1.9rem); font-weight: 650; letter-spacing: 0.04em; user-select: all; overflow-wrap: anywhere; }
+.d-file { padding-inline: 18px; }
+
+@media (max-width: 480px) {
+  .d-days strong { font-size: 0.96rem; }
+  .d-timeline li { gap: 12px; }
+}
+@media (max-width: 560px) {
+  /* The role goes under the name, so an email address keeps its line. */
+  .d-member { display: grid; grid-template-columns: auto 1fr auto; column-gap: 14px; row-gap: 8px; }
+  .d-member .d-role { grid-column: 2; grid-row: 2; justify-self: start; }
+  .d-member > .d-initials, .d-member > .icon { grid-row: 1 / span 2; }
+  .d-member > .icon { grid-column: 3; }
+}

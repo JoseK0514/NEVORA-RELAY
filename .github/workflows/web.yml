@@ -6,8 +6,9 @@ on:
     branches: [development]
     paths:
       - "web/**"
-      - "scripts/lib/spanish.mjs"
-      - "scripts/lib/spanish.d.mts"
+      - "backend/src/**"
+      - "backend/migrations/**"
+      - "scripts/lib/**"
       - "contracts/fixtures/**"
       - ".github/workflows/web.yml"
 
@@ -36,3 +37,34 @@ jobs:
         run: cd web && npm test
       - name: Build
         run: cd web && npm run build
+
+  browser:
+    name: Browser runs against the real server
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.x"
+      - name: Install
+        run: |
+          (cd backend && npm ci)
+          (cd web && npm ci)
+          npm install --global playwright@1.63.0
+          playwright install --with-deps chromium
+          echo "NODE_PATH=$(npm root --global)" >> "$GITHUB_ENV"
+      # Starts its own PostgreSQL from the runner's binaries; the runs go side by side.
+      - name: Every web check
+        run: cd web && npm run check
+      - name: Keep logs and screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-check
+          path: |
+            .local/web-check
+            .local/logs-check-*
+            web/e2e/out
+          retention-days: 14

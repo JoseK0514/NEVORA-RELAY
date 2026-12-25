@@ -1,0 +1,28 @@
+// Which screen an address belongs to. Kept apart from the router so it can be tested on its own.
+export type Params = Record<string, string>;
+
+export function match(pattern: string, path: string): Params | null {
+  const want = pattern.split('/');
+  const have = path.split('/');
+  if (want.length !== have.length) return null;
+  const params: Params = {};
+  for (const [i, part] of want.entries()) {
+    const value = have[i] ?? '';
+    if (part.startsWith(':')) {
+      if (!value) return null;
+      try {
+        params[part.slice(1)] = decodeURIComponent(value);
+      } catch {
+        return null;
+      }
+    } else if (part !== value) return null;
+  }
+  return params;
+}
+
+/** The tab a screen belongs to, by the first part of its address. */
+const TAB_OF: Record<string, string> = { today: '/today', orders: '/today', overview: '/today', days: '/today', kitchen: '/kitchen', inventory: '/inventory', recipes: '/inventory', setup: '/setup' };
+
+export function tabOf(path: string): string | null {
+  return TAB_OF[path.split('/')[1] ?? ''] ?? null;
+}

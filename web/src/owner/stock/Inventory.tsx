@@ -1,0 +1,163 @@
+import { useState } from 'react';
+import { ActionButton, Badge, Icon } from '../../ui/parts.tsx';
+import { Empty, Field, FormSheet, LinkButton, Row, Screen, Section, StockBadge, useActions, useLoad, useOwner } from '../kit.tsx';
+import { parseInput, unitLabel } from '../quantity.ts';
+import { Link } from '../router.tsx';
+import { Amount, AmountField, Remark, Segments, Select, TextField, wrongAmount } from './parts.tsx';
+import type { InventoryIngredient, InventoryList } from './types.ts';
+import { BASE_UNITS, shownIngredients } from './words.ts';
+
+/** Stock by ingredient. On hand, reserved and available are always three separate numbers. */
+export function InventoryScreen() {
+  const owner = useOwner();
+  const load = useLoad<InventoryList>('/inventory');
+  const runner = useActions();
+  const [adding, setAdding] = useState(false);
+  const [filter, setFilter] = useState('all');
+  const [search, setSearch] = useState('');
+  return (
+    <Screen
+      title="Inventory"
+      load={load}
+      runner={runner}
+      testId="inventory"
+      actions={
+        <>
+          {owner.canAny(['recipes.manage', 'config.manage', 'inventory.view']) ? <LinkButton title="Recipes" icon="book" small to="/recipes" testId="inventory-recipes" /> : null}
+          {owner.can('inventory.manage') ? <ActionButton title="Add ingredient" icon="plus" small onClick={() => setAdding(true)} testId="add-ingredient" /> : null}
+        </>
+      }
+    >
+      {(inventory) => {
+        const shown = shownIngredients(inventory.ingredients, filter === 'attention', search);
+        return (
+          <>
+            {inventory.ingredients.length === 0 ? (
+              <Section>
+                <Empty title="No ingredients yet" icon="package">
+                  Add the ingredients your recipes use, with what you have on hand today.
+                </Empty>
+              </Section>
+            ) : (
+              <>
+                <div className="s-tools">
+                  <label className="o-search">
+                    <span className="sr-only">Search ingredients</span>
+                    <Icon name="search" size={18} />
+                    <input type="search" placeholder="Ingredient" autoComplete="off" value={search} onChange={(event) => setSearch(event.target.value)} data-testid="inventory-search" />
+                  </label>
+                  <Segments label="Show" value={filter} onChange={setFilter} options={[{ value: 'all', label: 'All' }, { value: 'attention', label: 'Stock alerts' }]} testId="inventory-filter" />
+                </div>
+                <Section footer="Balances are estimates worked out from recipes and recorded stock changes. Count to confirm.">
+                  {shown.length > 0 ? (
+                    <>
+                      <div className="s-stock s-stock-head" aria-hidden="true">
+                        <span>Ingredient</span>
+                        <span>On hand</span>
+                        <span>Reserved</span>
+                        <span>Available</span>
+                      </div>
+                      <ul>
+                        {shown.map((ingredient) => (
+                          <li key={ingredient.id}>
+                            <IngredientRow ingredient={ingredient} />
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  ) : search.trim() ? (
+                    <Empty title={`No results for “${search.trim()}”`}>Check the spelling or try a new search.</Empty>
+                  ) : (
+                    <Remark icon="done" tone="good" testId="no-alerts">No stock alerts</Remark>
+                  )}
+                </Section>
+              </>
+            )}
+            {inventory.missingCoverage.length > 0 ? (
+              <Section title="Menu items not fully set up" testId="missing-coverage">
+                {inventory.missingCoverage.map((item) => (
+                  <Row
+                    key={item.menuItemId}
+                    title={item.name}
+                    detail={
+                      <>
+                        {item.missingRecipe ? <span className="s-lack"><Icon name="question" size={16} /> No recipe: selling this doesn’t change stock</span> : null}
+                        {item.unrouted ? <span className="s-lack"><Icon name="routing" size={16} /> No station: tickets for this are blocked</span> : null}
+                      </>
+                    }
+                  />
+                ))}
+                {owner.canAny(['recipes.manage', 'config.manage']) ? <Row title="Fix in Menu and routing" to="/setup/menu" testId="fix-coverage" /> : null}
+              </Section>
+            ) : null}
+            {adding ? <AddIngredientSheet onClose={() => setAdding(false)} done={() => runner.confirm('Ingredient added')} /> : null}
+          </>
+        );
+      }}
+    </Screen>
+  );
+}
+
+function IngredientRow({ ingredient }: { ingredient: InventoryIngredient }) {
+  const { baseUnit: unit, status } = ingredient;
+  const tone = status === 'negative' ? ' tone-critical' : status === 'low' ? ' tone-warning' : '';
+  return (
+    <Link to={`/inventory/${ingredient.id}`} className="s-stock o-row-link" data-testid={`ingredient-${ingredient.name}`}>
+      <span className="s-stock-name">
+        <strong>{ingredient.name}</strong>
+        {status === 'negative' || status === 'low' ? <StockBadge status={status} /> : null}
+        {ingredient.openCountId ? <Badge text="Count in progress" tone="info" /> : null}
+        {ingredient.quarantined ? <Badge text="Needs recovery review" tone="critical" /> : null}
+      </span>
+      <span className="s-cell">
+        <span className="s-cell-label">On hand</span> <span><Amount text={ingredient.onHand} unit={unit} /></span>
+      </span>
+      <span className="s-cell">
+        <span className="s-cell-label">Reserved</span> <span><Amount text={ingredient.reserved} unit={unit} /></span>
+      </span>
+      <span className={`s-cell s-cell-main${tone}`}>
+        <span className="s-cell-label">Available</span> <span><Amount text={ingredient.available} unit={unit} /></span>
+      </span>
+    </Link>
+  );
+}
+
+function AddIngredientSheet({ onClose, done }: { onClose: () => void; done: () => void }) {
+  const owner = useOwner();
+  const runner = useActions();
+  const [name, setName] = useState('');
+  const [unit, setUnit] = useState('kg');
+  const [opening, setOpening] = useState('');
+  const [threshold, setThreshold] = useState('');
+  const submit = async () => {
+    const onHand = parseInput(opening);
+    const warnBelow = parseInput(threshold);
+    const ok = await runner.run('add', () =>
+      owner.command('inventory.createIngredient', {
+        name: name.trim(),
+        baseUnit: unit,
+        ...(onHand ? { openingQuantity: onHand, openingUnit: unit } : {}),
+        ...(warnBelow ? { lowStockThreshold: warnBelow } : {}),
+      }),
+    );
+    if (ok) done();
+    return ok;
+  };
+  return (
+    <FormSheet title="Add ingredient" confirm="Add" disabled={!name.trim() || wrongAmount(opening) || wrongAmount(threshold)} runner={runner} submit={submit} onClose={onClose} testId="add-ingredient-sheet">
+      <TextField label="Name" value={name} onChange={setName} testId="ingredient-name" />
+      <UnitField value={unit} onChange={setUnit} hint="Stock for this ingredient is always kept in this unit. Pack sizes like “case” can be added afterwards." testId="ingredient-unit" />
+      <AmountField label="On hand now" value={opening} onChange={setOpening} unit={unit} testId="ingredient-opening" />
+      <AmountField label="Warn when below" value={threshold} onChange={setThreshold} unit={unit} testId="ingredient-threshold" />
+    </FormSheet>
+  );
+}
+
+/** The unit an ingredient is tracked in, for good. */
+export function UnitField({ value, onChange, hint, testId }: { value: string; onChange: (unit: string) => void; hint?: string; testId: string }) {
+  return (
+    <Field label="Tracked in" hint={hint}>
+      {(id, describedBy) => <Select id={id} describedBy={describedBy} value={value} onChange={onChange} options={BASE_UNITS.map((u) => ({ value: u, label: unitLabel(u) }))} testId={testId} />}
+    </Field>
+  );
+}
