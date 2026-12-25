@@ -28,6 +28,24 @@ final class ContractTests: XCTestCase {
         XCTAssertFalse(device.staff.isEmpty)
     }
 
+    func testScreensAreToldWhetherActingTakesAPinAndWhatCanBeTakenBack() throws {
+        XCTAssertEqual(try Fixture.decode(SessionOverview.self, "session-station").pinRequired, false)
+        XCTAssertEqual(try Fixture.decode(SessionOverview.self, "session-owner").pinRequired, false, "never for a password sign-in")
+        let board = try Fixture.decode(Board.self, "board-station")
+        XCTAssertEqual(board.pinRequired, false)
+        // Nil must mean "not offered", never "sent under another name".
+        for name in ["board-station", "board-expediter", "board-owner"] {
+            let json = try JSONSerialization.jsonObject(with: Fixture.data(name)) as? [String: Any]
+            let orders = json?["orders"] as? [[String: Any]] ?? []
+            let runs = orders.compactMap { $0["run"] as? [String: Any] }
+            XCTAssertFalse(runs.isEmpty, name)
+            XCTAssertTrue(runs.allSatisfy { $0.keys.contains("undoHandoffUntil") }, name)
+            let tasks = orders.flatMap { $0["portions"] as? [[String: Any]] ?? [] }.flatMap { $0["tasks"] as? [[String: Any]] ?? [] }
+            XCTAssertFalse(tasks.isEmpty, name)
+            XCTAssertTrue(tasks.allSatisfy { $0.keys.contains("undoReadyUntil") }, name)
+        }
+    }
+
     func testBoardSnapshots() throws {
         let held = try Fixture.decode(Board.self, "board-held")
         let heldOrder = try XCTUnwrap(held.orders.first { $0.displayReference == "0042" })
@@ -74,6 +92,7 @@ final class ContractTests: XCTestCase {
         let detail = try Fixture.decode(OrderDetail.self, "order-0042")
         XCTAssertEqual(detail.order.displayReference, "0042")
         XCTAssertFalse(detail.timeline.isEmpty)
+        XCTAssertTrue(detail.runs.allSatisfy { $0.canClose == false && $0.closedOutcome == nil }, "handed off in time: nothing to close")
         let attempts = detail.runs.flatMap(\.attempts)
         XCTAssertFalse(attempts.isEmpty)
         // A started portion links to the stock it used and to who started it.
@@ -106,7 +125,9 @@ final class ContractTests: XCTestCase {
         _ = try Fixture.decode(RecipeVersions.self, "recipe-versions")
         let menu = try Fixture.decode(MenuCatalog.self, "menu")
         XCTAssertFalse(menu.items.isEmpty)
-        _ = try Fixture.decode(Team.self, "team")
+        let team = try Fixture.decode(Team.self, "team")
+        XCTAssertEqual(team.canManageAll, true)
+        XCTAssertTrue(team.members.allSatisfy { $0.canSetPin != nil && $0.canRemove != nil && $0.canResetPassword != nil })
         _ = try Fixture.decode(DeviceList.self, "devices")
         let setup = try Fixture.decode(SetupProgress.self, "setup-in-progress")
         XCTAssertFalse(setup.complete)
@@ -140,7 +161,9 @@ final class ContractTests: XCTestCase {
         let choices = try Fixture.decode(ProviderLocations.self, "provider-locations")
         XCTAssertEqual(choices.locations.count, 2)
         XCTAssertEqual(choices.mappedLocationId, choices.locations.first?.externalLocationId)
-        XCTAssertFalse(try Fixture.decode(ExceptionList.self, "exceptions-open").exceptions.isEmpty)
+        let open = try Fixture.decode(ExceptionList.self, "exceptions-open").exceptions
+        XCTAssertFalse(open.isEmpty)
+        XCTAssertTrue(open.allSatisfy { $0.itemName != nil && ProblemFix($0) != nil }, "every recorded problem names its dish and has its step")
         let resolved = try Fixture.decode(ExceptionList.self, "exceptions-resolved")
         XCTAssertNotNil(resolved.exceptions.first?.resolvedBy)
         XCTAssertFalse(try Fixture.decode(AuditLog.self, "audit").events.isEmpty)
@@ -157,6 +180,8 @@ final class ContractTests: XCTestCase {
         XCTAssertEqual(today.waste.count, today.numbers.wasted)
         XCTAssertFalse(today.attention.inRecovery)
         XCTAssertNotNil(today.attention.pos)
+        XCTAssertNotNil(today.attention.lateNow)
+        XCTAssertEqual(today.attention.oldTickets, today.oldTickets?.count)
         // An order that was handed off says how long it was in the kitchen.
         let handedOff = try Fixture.decode(OrderDetail.self, "order-0044")
         XCTAssertNotNil(handedOff.runs.first?.seconds)

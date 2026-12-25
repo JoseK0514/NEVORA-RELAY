@@ -1,13 +1,13 @@
 {
   "connectionId": "00000000-0000-4000-8000-000000000059",
-  "mappedLocationId": "m_382c1b9eb2_main",
+  "mappedLocationId": "m_24be7bf412_main",
   "locations": [
     {
-      "externalLocationId": "m_382c1b9eb2_main",
+      "externalLocationId": "m_24be7bf412_main",
       "name": "Main dining room"
     },
     {
-      "externalLocationId": "m_382c1b9eb2_patio",
+      "externalLocationId": "m_24be7bf412_patio",
       "name": "Patio bar"
     }
   ]

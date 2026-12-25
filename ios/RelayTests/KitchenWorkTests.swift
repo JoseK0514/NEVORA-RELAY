@@ -20,13 +20,16 @@ final class KitchenWorkTests: XCTestCase {
     }
 
     private var nextId = 0
+    /// The last ticket as the server would send it, to send it again with one thing changed.
+    private var lastJSON: [String: Any] = [:]
 
     private func uid() -> String {
         nextId += 1
         return String(format: "00000000-0000-4000-8000-%012d", nextId)
     }
 
-    private func order(_ reference: String, _ specs: [Spec], mine: Set<String> = ["Grill"], readiness: String = "waiting") throws -> BoardOrder {
+    private func order(_ reference: String, _ specs: [Spec], mine: Set<String> = ["Grill"], readiness: String = "waiting",
+                       runState: String = "active", undoHandoffUntil: Date? = nil) throws -> BoardOrder {
         let line = uid()
         let portions: [[String: Any]] = specs.enumerated().map { index, spec in
             let states = spec.tasks.map(\.1)
@@ -45,13 +48,15 @@ final class KitchenWorkTests: XCTestCase {
                 },
             ]
         }
+        let until: Any = undoHandoffUntil.map { ISO8601DateFormatter().string(from: $0) } ?? NSNull()
         let json: [String: Any] = [
             "id": uid(), "displayReference": reference, "serviceType": "takeout", "tableRef": NSNull(), "pickupRef": "A7", "version": 1,
             "kitchenState": "active", "commercialState": "open", "placedAt": "2026-01-15T17:30:00.000Z",
             "firstReleasedAt": "2026-01-15T17:30:00.000Z", "revisionNo": 1,
-            "run": ["id": uid(), "generation": 1, "kind": "original", "state": "active", "version": 1, "reason": NSNull()],
+            "run": ["id": uid(), "generation": 1, "kind": "original", "state": runState, "version": 1, "reason": NSNull(), "undoHandoffUntil": until],
             "readiness": readiness, "blockedReasons": [], "changes": [], "portions": portions, "heldLines": [], "blockedLines": [], "handoffs": [],
         ]
+        lastJSON = json
         return try RelayJSON.decoder.decode(BoardOrder.self, from: JSONSerialization.data(withJSONObject: json))
     }
 
@@ -176,11 +181,12 @@ final class KitchenWorkTests: XCTestCase {
 
     // MARK: Undo for Start and the target time
 
-    private func entry(_ source: KitchenWork.Entry, state: String? = nil, undoUntil: Date?) -> KitchenWork.Entry {
+    private func entry(_ source: KitchenWork.Entry, state: String? = nil, undoUntil: Date?, undoReadyUntil: Date? = nil) -> KitchenWork.Entry {
         let task = source.task
         return KitchenWork.Entry(portion: source.portion, task: Portion.Task(
             id: task.id, stationId: task.stationId, stationLabel: task.stationLabel, state: state ?? task.state,
-            startedAt: task.startedAt, readyAt: task.readyAt, startedBy: task.startedBy, mine: task.mine, undoStartUntil: undoUntil))
+            startedAt: task.startedAt, readyAt: task.readyAt, startedBy: task.startedBy, mine: task.mine, undoStartUntil: undoUntil,
+            undoReadyUntil: undoReadyUntil))
     }
 
     func testAStartCanBeTakenBackOnlyUntilTheServersDeadline() throws {
@@ -202,6 +208,97 @@ final class KitchenWorkTests: XCTestCase {
         // A task no longer being prepared is never offered, whatever deadline it carries.
         let ready = entry(rows[0].entries[0], state: "ready", undoUntil: now.addingTimeInterval(12))
         XCTAssertEqual(KitchenWork.undoable([ready], serverNow: now).count, 0)
+    }
+
+    func testAWholeReadyRowCanBeTakenBackPortionByPortionWhileTheServerOffersIt() throws {
+        let made = try order("0042", [Spec(tasks: [("Grill", "ready")]), Spec(tasks: [("Grill", "ready")]), Spec(tasks: [("Grill", "ready")])])
+        let row = try XCTUnwrap(KitchenWork.stationGroups(made).first)
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let entries = [
+            entry(row.entries[0], undoUntil: nil, undoReadyUntil: now.addingTimeInterval(20)),
+            entry(row.entries[1], undoUntil: nil, undoReadyUntil: now.addingTimeInterval(20)),
+            entry(row.entries[2], undoUntil: nil),
+        ]
+        XCTAssertEqual(KitchenWork.recallable(entries, serverNow: now).map(\.id), [entries[0].id, entries[1].id], "one made earlier, or by somebody else, stays ready")
+        XCTAssertTrue(KitchenWork.recallable(entries, serverNow: now.addingTimeInterval(20)).isEmpty)
+        let cooking = entry(row.entries[0], state: "preparing", undoUntil: nil, undoReadyUntil: now.addingTimeInterval(20))
+        XCTAssertTrue(KitchenWork.recallable([cooking], serverNow: now).isEmpty)
+    }
+
+    func testATicketJustHandedOffStaysInItsPlaceWhileThatCanBeUndone() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        func handedOff(_ reference: String, until: Date?) throws -> BoardOrder {
+            try order(reference, [Spec(tasks: [("Grill", "ready")])], readiness: "handed_off", runState: "handed_off", undoHandoffUntil: until)
+        }
+        let board = [
+            try order("0041", [Spec()]),
+            try handedOff("0042", until: nil),
+            try order("0043", [Spec(tasks: [("Grill", "ready")])], readiness: "ready"),
+            try handedOff("0044", until: now.addingTimeInterval(12)),
+            try order("0045", [Spec(tasks: [("Grill", "ready")])], readiness: "ready"),
+        ]
+        let during = KitchenWork.passTickets(board, serverNow: now)
+        XCTAssertEqual(during.open.map(\.displayReference), ["0043", "0044", "0045", "0041"], "among the ones that are ready, as before it was handed off")
+        XCTAssertEqual(during.done.map(\.displayReference), ["0042"])
+        let after = KitchenWork.passTickets(board, serverNow: now.addingTimeInterval(12))
+        XCTAssertEqual(after.open.map(\.displayReference), ["0043", "0045", "0041"])
+        XCTAssertEqual(after.done.map(\.displayReference), ["0042", "0044"])
+        XCTAssertFalse(KitchenWork.canUndoHandoff(board[2], serverNow: now), "nothing to undo on a ticket that is still here")
+    }
+
+    func testATicketAManagerClosedWasHandedOffByNobody() throws {
+        func closed(_ generation: Int, byManager: Any?) throws -> BoardOrder {
+            _ = try order("0046", [Spec(tasks: [("Grill", "ready")])], readiness: "handed_off", runState: "handed_off")
+            var json = lastJSON
+            var entry: [String: Any] = ["generation": generation, "kind": "original", "committedAt": "2026-01-15T18:30:00.000Z", "by": "Dana Owner"]
+            if let byManager { entry["closedByManager"] = byManager }
+            json["handoffs"] = [entry]
+            return try RelayJSON.decoder.decode(BoardOrder.self, from: JSONSerialization.data(withJSONObject: json))
+        }
+        XCTAssertTrue(KitchenWork.isClosedByManager(try closed(1, byManager: true)))
+        XCTAssertFalse(KitchenWork.isClosedByManager(try closed(1, byManager: false)))
+        XCTAssertFalse(KitchenWork.isClosedByManager(try closed(1, byManager: nil)), "a server that does not say so yet")
+        XCTAssertFalse(KitchenWork.isClosedByManager(try closed(2, byManager: true)), "another part of the order was closed, not this one")
+    }
+
+    // MARK: After the PIN
+
+    func testATapIsCarriedOutAfterThePinOnlyOnATicketThatIsStillAsItWas() throws {
+        let saw = try order("0042", [Spec(), Spec()])
+        XCTAssertTrue(KitchenWork.isAsItWas(now: saw, saw: saw))
+        XCTAssertFalse(KitchenWork.isAsItWas(now: nil, saw: saw), "it left the board")
+        let sent = lastJSON
+        XCTAssertFalse(KitchenWork.isAsItWas(now: try order("0042", [Spec(), Spec()]), saw: saw), "another order with the same number")
+        func changed(_ change: (inout [String: Any]) -> Void) throws -> BoardOrder {
+            var json = sent
+            change(&json)
+            return try RelayJSON.decoder.decode(BoardOrder.self, from: JSONSerialization.data(withJSONObject: json))
+        }
+        XCTAssertTrue(KitchenWork.isAsItWas(now: try changed { _ in }, saw: saw), "read again, and the same")
+        XCTAssertFalse(KitchenWork.isAsItWas(now: try changed { $0["version"] = 2 }, saw: saw))
+        XCTAssertFalse(KitchenWork.isAsItWas(now: try changed { $0["readiness"] = "ready" }, saw: saw))
+        XCTAssertFalse(KitchenWork.isAsItWas(now: try changed { json in
+            var portions = json["portions"] as? [[String: Any]] ?? []
+            var tasks = portions[0]["tasks"] as? [[String: Any]] ?? []
+            tasks[0]["mine"] = false
+            portions[0]["tasks"] = tasks
+            json["portions"] = portions
+        }, saw: saw), "somebody with other stations entered their PIN")
+    }
+
+    // MARK: Which station a row at the pass waits for
+
+    func testARowAtThePassSaysWhichStationsItWaitsFor() throws {
+        let ticket = try order("0042", [
+            Spec(tasks: [("Grill", "ready"), ("Assembly", "preparing")]), Spec(tasks: [("Grill", "queued"), ("Assembly", "queued")]),
+            Spec(item: "Fries", tasks: [("Fryer", "ready")]),
+        ])
+        let rows = KitchenWork.passGroups(ticket)
+        XCTAssertEqual(KitchenWork.owing(rows[0]), [KitchenWork.Owing(stationLabel: "Assembly", count: 2), KitchenWork.Owing(stationLabel: "Grill", count: 1)])
+        XCTAssertFalse(KitchenWork.isMade(rows[0]))
+        XCTAssertTrue(KitchenWork.owing(rows[1]).isEmpty)
+        XCTAssertTrue(KitchenWork.isMade(rows[1]))
+        XCTAssertFalse(KitchenWork.isMade(try XCTUnwrap(KitchenWork.passGroups(try order("0043", [Spec(tasks: [])])).first)), "an item no station makes is not made")
     }
 
     func testATicketIsLateAtTheTargetTimeAndVeryLateAtTwiceIt() {
@@ -286,7 +383,7 @@ final class KitchenWorkTests: XCTestCase {
             id: order.id, displayReference: order.displayReference, serviceType: order.serviceType, tableRef: order.tableRef, pickupRef: order.pickupRef,
             version: version, kitchenState: order.kitchenState, commercialState: order.commercialState, placedAt: order.placedAt,
             firstReleasedAt: order.firstReleasedAt, revisionNo: order.revisionNo,
-            run: order.run.map { BoardOrder.Run(id: run ?? $0.id, generation: $0.generation, kind: $0.kind, state: $0.state, version: $0.version, reason: $0.reason) },
+            run: order.run.map { BoardOrder.Run(id: run ?? $0.id, generation: $0.generation, kind: $0.kind, state: $0.state, version: $0.version, reason: $0.reason, undoHandoffUntil: nil) },
             readiness: order.readiness, recoveryRequired: order.recoveryRequired, blockedReasons: order.blockedReasons, changes: changes,
             portions: Array(order.portions.dropFirst(dropping)), heldLines: order.heldLines, blockedLines: order.blockedLines, handoffs: order.handoffs
         )

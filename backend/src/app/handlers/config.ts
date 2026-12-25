@@ -100,6 +100,14 @@ export const moveStationWork = defineHandler({
       if (t.other_id && t.other_state !== 'canceled') {
         // The other station already has a part in this portion, so it now does both. It is done only
         // when all of it is: a part that was ready is open again.
+        if (t.other_state === 'queued' && t.state === 'preparing') {
+          // The record of who started it and when goes along.
+          await ctx.tx.query(
+            `UPDATE station_tasks o SET state = 'preparing', started_by = t.started_by, started_at = t.started_at, version = o.version + 1 FROM station_tasks t WHERE o.id = $1 AND t.id = $2`,
+            [t.other_id, t.id],
+          );
+          await ctx.tx.query('UPDATE station_tasks SET started_by = NULL, started_at = NULL WHERE id = $1', [t.id]);
+        }
         await ctx.tx.query(`UPDATE station_tasks SET state = 'canceled', version = version + 1 WHERE id = $1`, [t.id]);
         if (t.other_state === 'ready')
           await ctx.tx.query(`UPDATE station_tasks o SET state = 'preparing', ready_by = NULL, ready_at = NULL, version = o.version + 1 WHERE o.id = $1`, [t.other_id]);
@@ -111,7 +119,7 @@ export const moveStationWork = defineHandler({
              FROM station_tasks t WHERE o.id = $1 AND t.id = $2`,
             [t.other_id, t.id],
           );
-          await ctx.tx.query(`UPDATE station_tasks SET state = 'canceled', version = version + 1 WHERE id = $1`, [t.id]);
+          await ctx.tx.query(`UPDATE station_tasks SET state = 'canceled', started_by = NULL, started_at = NULL, version = version + 1 WHERE id = $1`, [t.id]);
         } else await ctx.tx.query('UPDATE station_tasks SET station_id = $2, version = version + 1 WHERE id = $1', [t.id, p.toStationId]);
       }
       await ctx.tx.query('UPDATE preparation_attempts SET version = version + 1 WHERE id = $1', [t.attempt_id]);

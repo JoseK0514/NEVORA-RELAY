@@ -451,6 +451,7 @@ struct OrderDetailScreen: View {
     let workspace: Workspace
     let orderId: String
     @State private var deciding: Deciding?
+    @State private var closing: IdentifiedText?
 
     /// A decision on a changed item, taken from this screen with the same sheet the pass uses.
     struct Deciding: Identifiable {
@@ -472,6 +473,7 @@ struct OrderDetailScreen: View {
                     ValueRow(label: String(localized: "Placed"), value: Format.dateTime(detail.order.placedAt, timeZone: workspace.timeZone))
                     ValueRow(label: String(localized: "Sale"), value: "\(Format.humanize(detail.order.commercialState)) · \(Format.humanize(detail.order.paymentState))")
                 }
+                closeSection(detail)
                 Section("Items") {
                     ForEach(detail.lines) { line in
                         VStack(alignment: .leading, spacing: 4) {
@@ -511,6 +513,7 @@ struct OrderDetailScreen: View {
                     } footer: {
                         VStack(alignment: .leading, spacing: 2) {
                             if let time = Self.kitchenTime(run) { Text(time).accessibilityIdentifier("run-time-\(run.generation)") }
+                            if let record = TicketClosing.record(run) { Text(record).accessibilityIdentifier("run-closed-\(run.generation)") }
                             if let reason = run.reason { Text("Reason: \(reason)") }
                         }
                     }
@@ -533,14 +536,7 @@ struct OrderDetailScreen: View {
                         }
                     }
                 }
-                if !detail.handoffs.isEmpty {
-                    Section("Handoffs") {
-                        ForEach(detail.handoffs) { handoff in
-                            Label(handoffLine(handoff), systemImage: "checkmark.seal.fill")
-                        }
-                    }
-                    .accessibilityIdentifier("order-handoffs")
-                }
+                handoffSection(detail)
                 Section("Timeline") {
                     ForEach(detail.timeline) { entry in
                         VStack(alignment: .leading, spacing: 2) {
@@ -582,8 +578,47 @@ struct OrderDetailScreen: View {
         .sheet(item: $deciding) { item in
             DecisionSheet(order: item.order, change: item.change, decision: item.decision, done: { runner.confirm($0) })
         }
+        .sheet(item: $closing) { item in
+            // Read from the order as it is now, so a change made meanwhile is closed with its own versions.
+            if let detail = loader.value, let run = detail.runs.first(where: { $0.id == item.text }) {
+                CloseTicketSheet(detail: detail, run: run, refresh: load) {
+                    runner.confirm(String(localized: "Ticket closed"))
+                    Task { await load() }
+                }
+            }
+        }
         .task(id: live.changeCount) { await load() }
         .actionFeedback(runner)
+    }
+
+    /// Offered by the server: only for a late ticket that is still open, to someone who may close it.
+    private func closeSection(_ detail: OrderDetail) -> some View {
+        ForEach(detail.runs.filter { $0.canClose == true }) { run in
+            Section {
+                ActionButton(title: String(localized: "Close ticket"), symbol: "checkmark.seal", prominent: false) {
+                    closing = IdentifiedText(text: run.id)
+                }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .accessibilityIdentifier("close-ticket")
+            } footer: {
+                Text("For a late ticket nobody finished on the kitchen screens. You say whether it was cooked, and it leaves every screen.")
+            }
+        }
+    }
+
+    /// A ticket a manager closed was not handed off by anybody: its own section says who closed it.
+    @ViewBuilder private func handoffSection(_ detail: OrderDetail) -> some View {
+        let closed = Set(detail.runs.filter { $0.closedOutcome != nil }.map(\.generation))
+        let handoffs = detail.handoffs.filter { !closed.contains($0.generation) }
+        if !handoffs.isEmpty {
+            Section("Handoffs") {
+                ForEach(handoffs) { handoff in
+                    Label(handoffLine(handoff), systemImage: "checkmark.seal.fill")
+                }
+            }
+            .accessibilityIdentifier("order-handoffs")
+        }
     }
 
     /// The decision buttons for a changed item, when this person may decide and the live board
@@ -641,7 +676,7 @@ struct OrderDetailScreen: View {
     private func runTitle(_ run: OrderDetail.Run) -> String {
         let trips = loader.value?.runs.map { KitchenWork.Trip(generation: $0.generation, kind: $0.kind) } ?? []
         let kind = KitchenWork.tripName(KitchenWork.Trip(generation: run.generation, kind: run.kind), among: trips) ?? String(localized: "Original order")
-        return "\(kind) · \(Self.kitchenWords(run.state))"
+        return "\(kind) · \(run.closedOutcome == nil ? Self.kitchenWords(run.state) : String(localized: "Closed"))"
     }
 
     /// The same words the kitchen screens use, so an order reads the same everywhere.
@@ -684,6 +719,85 @@ struct OrderDetailScreen: View {
 
     private func load() async {
         await loader.load { try await model.get("/orders/\(orderId)") }
+    }
+}
+
+/// Closes a late ticket nobody finished. The one question is whether it was cooked, and each answer
+/// says what it does to the stock before it is chosen.
+struct CloseTicketSheet: View {
+    @EnvironmentObject private var model: AppModel
+    @StateObject private var runner = ActionRunner()
+    let detail: OrderDetail
+    let run: OrderDetail.Run
+    let refresh: () async -> Void
+    let done: () -> Void
+    @State private var cooked: Bool?
+    @State private var disposition = "waste"
+
+    private var effect: TicketClosing { TicketClosing(run) }
+
+    var body: some View {
+        FormSheet(title: String(localized: "Close ticket #\(detail.order.displayReference)"), confirmTitle: String(localized: "Close ticket"),
+                  confirmDisabled: cooked == nil, runner: runner, confirm: submit) {
+            Section {
+                choice(true, title: String(localized: "It was cooked"), text: effect.effect(cooked: true))
+                choice(false, title: String(localized: "It was not cooked"), text: effect.effect(cooked: false))
+            } header: {
+                Text("What happened to it?")
+            } footer: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("What was already deducted from stock stays deducted.")
+                    if detail.lines.contains(where: { $0.blockedReason != nil }) {
+                        Text("An item without a station never reached the kitchen, so nothing is deducted for it either way.")
+                    }
+                }
+            }
+            if let cooked, effect.needsDisposition(cooked: cooked) {
+                Section {
+                    DispositionPicker(selection: $disposition)
+                } footer: {
+                    Text(effect.started == 1 ? "1 portion was started, so its ingredients are already deducted." : "\(effect.started) portions were started, so their ingredients are already deducted.")
+                }
+            }
+        }
+    }
+
+    private func choice(_ value: Bool, title: String, text: String) -> some View {
+        let chosen = cooked == value
+        return Button {
+            cooked = value
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: chosen ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(chosen ? Color.accentColor : Color.secondary)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.headline).foregroundStyle(Color.primary)
+                    Text(text).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
+        .accessibilityIdentifier(value ? "close-cooked" : "close-not-cooked")
+    }
+
+    private func submit() async -> Bool {
+        guard let cooked else { return false }
+        var payload: [String: JSONValue] = [
+            "runId": .string(run.id), "outcome": .string(cooked ? "cooked" : "not_cooked"),
+            "expectedOrderVersion": .int(detail.order.version), "expectedRunVersion": .int(run.version),
+        ]
+        if effect.needsDisposition(cooked: cooked) { payload["disposition"] = .string(disposition) }
+        let ok = await runner.run("close-ticket") {
+            try await model.command("kitchen.closeTicket", .object(payload))
+        }
+        // After a refusal because the ticket moved on, the next try is about the ticket as it is now.
+        if ok { done() } else { await refresh() }
+        return ok
     }
 }
 

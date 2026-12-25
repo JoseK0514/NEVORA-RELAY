@@ -4,6 +4,10 @@
 /* Today's numbers: large enough to read across a counter, aligned at the end of the row. */
 .d-number { font-size: 1.45rem; font-weight: 720; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .d-number-quiet { color: var(--quiet); font-weight: 450; }
+/* The one sentence at the top of Today. */
+.d-headline .o-row { min-height: 72px; }
+.d-headline .o-row-title { font-size: 1.16rem; font-weight: 680; letter-spacing: -0.015em; text-wrap: balance; }
+.d-headline + .o-row { border-top: 1px solid var(--line); }
 .d-ref { font-variant-numeric: tabular-nums; font-weight: 700; }
 .d-aside { color: var(--quiet); font-weight: 450; font-size: 0.94rem; }
 .d-summary { display: block; color: var(--text); }
@@ -68,8 +72,14 @@
 .d-kitchen .tickets { padding-inline: clamp(16px, 4vw, 32px); }
 @media (max-width: 47.5em) {
   .o-main:has(.d-kitchen) { padding: 28px 0 96px; }
-  .o-main:has(.d-kitchen) > .o-demo { margin-inline: 16px; }
+  .o-main:has(.d-kitchen) > :is(.o-demo, .o-here) { margin-inline: 16px; }
 }
+
+/* A choice that needs a line of explanation: a card of its own, marked as a whole. */
+.d-choice { align-items: flex-start; padding: 14px; border: 1px solid var(--field-line); border-radius: var(--r-control); }
+.d-choice + .d-choice { margin-top: 6px; }
+.d-choice:has(input:checked) { border-color: var(--accent); background: var(--tint); }
+.d-choice input { flex: none; margin: 1px 0 0; }
 
 /* Forms that are a screen of their own. */
 .d-form { display: grid; gap: 20px; padding: 22px 20px; overflow: visible; }

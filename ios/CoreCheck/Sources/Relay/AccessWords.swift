@@ -1,0 +1,1 @@
+../../../Relay/Core/AccessWords.swift

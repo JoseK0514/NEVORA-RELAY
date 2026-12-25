@@ -8,6 +8,7 @@ enum Fixtures {
     static let owner = (name: "Olivia Owner", pin: "9051")
     static let grill = (name: "Gary Grill", pin: "4827")
     static let assembly = (name: "Ana Assembly", pin: "5913")
+    static let fryer = (name: "Fay Fryer", pin: "3608")
     static let expediter = (name: "Eli Expediter", pin: "7306")
     static let ticket = "0101"
 }
@@ -17,10 +18,12 @@ enum TestEnvironment {
     static var conductor: String? { ProcessInfo.processInfo.environment["RELAY_CONDUCTOR_URL"] }
 }
 
-struct HTTPFailure: Error, CustomStringConvertible {
+struct HTTPFailure: LocalizedError, CustomStringConvertible {
     let status: Int
     let body: String
     var description: String { "HTTP \(status): \(body)" }
+    /// What a failed test prints. Without it that is only "error 1".
+    var errorDescription: String? { description }
 }
 
 /// Blocking JSON-over-HTTP for tests.
@@ -80,6 +83,13 @@ final class OwnerAPI {
     /// Starts the first portion of an order at a station, as that station's cook on their own
     /// paired device. Returns the Simulated POS id of the order's first line.
     func startFirstPortion(orderReference: String, station: String, staff: (name: String, pin: String)) throws -> String {
+        try cookFirstPortion(orderReference: orderReference, station: station, staff: staff, steps: ["kitchen.startTask"])
+        return "li_1"
+    }
+
+    /// Takes the first portion of an order through steps such as Start and Ready, as that station's
+    /// cook on their own paired device.
+    func cookFirstPortion(orderReference: String, station: String, staff: (name: String, pin: String), steps: [String]) throws {
         let stationId = try XCTUnwrap(try stations()[station], "No station named \(station)")
         let code = try pairingCode(label: "Test \(station) device \(orderReference)", mode: "station", stationIds: [stationId])
         let enrolled = try HTTP.send("POST", "\(base)/auth/devices/enroll", body: ["code": code]) as? [String: Any]
@@ -89,13 +99,19 @@ final class OwnerAPI {
         let membershipId = try XCTUnwrap(people.first { $0["displayName"] as? String == staff.name }?["membershipId"] as? String, "\(staff.name) is not on that device")
         let unlocked = try HTTP.send("POST", "\(base)/auth/device/unlock", body: ["membershipId": membershipId, "pin": staff.pin], headers: ["X-Relay-Device": deviceToken]) as? [String: Any]
         let staffToken = try XCTUnwrap(unlocked?["token"] as? String, "Unlock did not return a session")
+        for step in steps {
+            try sendForFirstPortion(step, orderReference: orderReference, station: station, staffToken: staffToken, deviceToken: deviceToken)
+        }
+    }
+
+    private func sendForFirstPortion(_ step: String, orderReference: String, station: String, staffToken: String, deviceToken: String) throws {
         let board = try HTTP.send("GET", "\(base)/locations/\(locationId)/board", token: staffToken, headers: ["X-Relay-Device": deviceToken]) as? [String: Any]
         let order = try XCTUnwrap(((board?["orders"] as? [[String: Any]]) ?? []).first { $0["displayReference"] as? String == orderReference }, "Order \(orderReference) is not on the \(station) board")
         let portion = try XCTUnwrap((order["portions"] as? [[String: Any]])?.first)
         let task = try XCTUnwrap((portion["tasks"] as? [[String: Any]])?.first { $0["mine"] as? Bool == true })
         _ = try HTTP.send("POST", "\(base)/locations/\(locationId)/commands", token: staffToken, body: [
             "commandId": UUID().uuidString.lowercased(),
-            "type": "kitchen.startTask",
+            "type": step,
             "payload": [
                 "taskId": task["id"] as? String ?? "",
                 "expectedOrderVersion": order["version"] as? Int ?? 0,
@@ -103,7 +119,6 @@ final class OwnerAPI {
                 "expectedAttemptVersion": portion["version"] as? Int ?? 0,
             ],
         ], headers: ["X-Relay-Device": deviceToken])
-        return "li_1"
     }
 
     func get(_ path: String) throws -> [String: Any] {
@@ -149,11 +164,55 @@ final class OwnerAPI {
         return try get("/orders/\(id)")
     }
 
+    /// The first portion's task at a station, as the server has it now.
+    func task(orderReference: String, station: String) throws -> [String: Any] {
+        let runs = (try order(reference: orderReference)?["runs"] as? [[String: Any]]) ?? []
+        let attempts = runs.flatMap { ($0["attempts"] as? [[String: Any]]) ?? [] }
+        let tasks = attempts.flatMap { ($0["tasks"] as? [[String: Any]]) ?? [] }
+        return try XCTUnwrap(tasks.first { $0["stationLabel"] as? String == station }, "Order \(orderReference) has no task at \(station)")
+    }
+
+    /// A time as the server writes it.
+    static func time(_ value: Any?) -> Date? {
+        guard let text = value as? String else { return nil }
+        let format = ISO8601DateFormatter()
+        format.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return format.date(from: text)
+    }
+
     // The Simulated POS: an external system as far as the app is concerned.
 
+    /// Sends a ticket, once. On a very busy machine the Simulated POS can take longer to answer than
+    /// the server waits (a 503), although it has the ticket. It is then looked up, never sent again.
     func posSendTicket(ticket: String, table: String, items: [[String: Any]]) throws -> String {
-        let response = try post("/dev/simpos/orders", ["ticket": ticket, "table": table, "items": items])
-        return try XCTUnwrap((response["order"] as? [String: Any])?["id"] as? String, "The Simulated POS did not return an order")
+        let began = Date()
+        do {
+            let response = try post("/dev/simpos/orders", ["ticket": ticket, "table": table, "items": items])
+            return try XCTUnwrap((response["order"] as? [String: Any])?["id"] as? String, "The Simulated POS did not return an order")
+        } catch let failure where Self.isWithoutAnswer(failure) {
+            print("Checkpoint Ticket \(ticket) was sent without an answer (\(failure.localizedDescription)); looking it up")
+            let deadline = Date().addingTimeInterval(60)
+            repeat {
+                if let id = try? posOrderId(ticket: ticket, openedSince: began.addingTimeInterval(-1)) { return id }
+                Thread.sleep(forTimeInterval: 1)
+            } while Date() < deadline
+            throw failure
+        }
+    }
+
+    private static func isWithoutAnswer(_ error: Error) -> Bool {
+        if let failure = error as? HTTPFailure { return failure.status == 503 || failure.status == 0 }
+        return error is URLError
+    }
+
+    /// The Simulated POS's own id of a ticket opened since a moment. An earlier test may have used the
+    /// same number. The simulator and the server share the Mac's clock.
+    private func posOrderId(ticket: String, openedSince: Date) throws -> String? {
+        let orders = (try get("/dev/simpos/state")["orders"] as? [[String: Any]]) ?? []
+        return orders.first { order in
+            guard order["ticket"] as? String == ticket, let opened = Self.time(order["opened_at"]) else { return false }
+            return opened >= openedSince
+        }?["id"] as? String
     }
 
     @discardableResult
@@ -211,6 +270,22 @@ enum Conductor {
 
     static func stopAPI() throws { _ = try HTTP.send("POST", "\(TestEnvironment.conductor ?? "")/api/stop", timeout: 30) }
     static func startAPI() throws { _ = try HTTP.send("POST", "\(TestEnvironment.conductor ?? "")/api/start", timeout: 60) }
+
+    /// Makes a paired device's PIN session look unused for longer than the 15 minutes after which the
+    /// server asks for a PIN again.
+    static func leaveAlone(device label: String) throws {
+        let name = label.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
+        _ = try HTTP.send("POST", "\(TestEnvironment.conductor ?? "")/sessions/quiet?device=\(name)", timeout: 60)
+    }
+}
+
+/// What came of tapping an Undo, which the server takes for 30 seconds.
+enum UndoResult {
+    case undone
+    /// The tap came after the 30 seconds.
+    case tooLate
+    /// The 30 seconds ran out during the tap, and nobody can say which was first.
+    case unclear
 }
 
 class RelayUITestCase: XCTestCase {
@@ -282,6 +357,38 @@ class RelayUITestCase: XCTestCase {
     func tap(_ identifier: String, timeout: TimeInterval = 30, file: StaticString = #filePath, line: UInt = #line) {
         let target = waitFor(element(identifier), identifier, timeout: timeout, file: file, line: line)
         press(target)
+    }
+
+    /// Taps an Undo and asks the server what came of it. A tap that was over while the server's 30
+    /// seconds still ran must have worked; anything else fails the test here. `done` is the server's
+    /// time of the step being undone. The simulator and the server share the Mac's clock.
+    func pressUndo(_ undo: XCUIElement, _ what: String, done: () throws -> Date?, undone: () throws -> Bool, file: StaticString = #filePath, line: UInt = #line) throws -> UndoResult {
+        let began = Date()
+        if undo.exists { press(undo) }
+        let ended = Date()
+        var refusedAsLate = false
+        while Date().timeIntervalSince(ended) < 30 {
+            if (try? undone()) == true { return .undone }
+            let alert = app.alerts.firstMatch
+            if alert.exists {
+                refusedAsLate = alert.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "30 seconds")).firstMatch.exists
+                capture("undo-refused-\(what)")
+                alert.buttons.firstMatch.tap()
+                break
+            }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        if try undone() { return .undone }
+        let doneAt = try XCTUnwrap(try done(), "The server has no time for: \(what)", file: file, line: line)
+        let from = began.timeIntervalSince(doneAt), to = ended.timeIntervalSince(doneAt)
+        let times = String(format: "tapped between %.1f and %.1f s after it", from, to)
+        if to < 30 {
+            capture("failure-undo-\(what)")
+            XCTFail("Undo did not work in time: \(what), \(times)", file: file, line: line)
+        }
+        let result: UndoResult = from >= 30 || refusedAsLate ? .tooLate : .unclear
+        checkpoints.append("Undo not done, \(result == .tooLate ? "too late" : "unclear"): \(what), \(times)")
+        return result
     }
 
     /// After a sign-in, iOS itself may ask to save the password, on top of whatever screen comes
@@ -465,11 +572,34 @@ class RelayUITestCase: XCTestCase {
         tap("pair-submit")
     }
 
-    /// Unlocks a paired device as one of its staff. The Unlock button stays above the keyboard, so
-    /// it can always be pressed, and the PIN screen must then go away.
+    /// Types a PIN on the screen's own keys. `into` is the row of dots, which says how many digits are
+    /// in and never which. At a large text size the lower keys may have to be scrolled to.
+    func enterPin(_ pin: String, into dots: String = "unlock-pin", file: StaticString = #filePath, line: UInt = #line) {
+        let shown = waitFor(element(dots), "the dots of the PIN", file: file, line: line)
+        for attempt in 1 ... 3 {
+            for digit in pin { press(waitFor(app.buttons["pin-key-\(digit)"].firstMatch, "the key \(digit)", timeout: 10, file: file, line: line)) }
+            let arrived = Date().addingTimeInterval(2.5)
+            while Date() < arrived {
+                if pinCount(shown) == pin.count { return }
+                Thread.sleep(forTimeInterval: 0.2)
+            }
+            // A busy simulator can drop a tap. Start over, so that no digit is entered twice.
+            if attempt < 3 { press(waitFor(app.buttons["pin-clear"].firstMatch, "Clear", timeout: 10, file: file, line: line)) }
+        }
+        capture("failure-pin")
+        XCTFail("The PIN did not arrive: \(shown.value as? String ?? "no value")", file: file, line: line)
+    }
+
+    /// How many digits the dots say there are: the number in "4 digits entered", in any language.
+    func pinCount(_ dots: XCUIElement) -> Int {
+        Int((dots.value as? String ?? "").prefix { $0.isNumber }) ?? 0
+    }
+
+    /// Unlocks a paired device as one of its staff. The Unlock button is always in reach, and the PIN
+    /// screen must then go away.
     func unlock(_ person: (name: String, pin: String), file: StaticString = #filePath, line: UInt = #line) {
         tap("staff-\(person.name)", timeout: 40, file: file, line: line)
-        type(person.pin, into: "unlock-pin", file: file, line: line)
+        enterPin(person.pin, file: file, line: line)
         let pinField = element("unlock-pin")
         pressUnlock(file: file, line: line)
         let pressed = Date()
@@ -492,16 +622,17 @@ class RelayUITestCase: XCTestCase {
         XCTFail("The PIN screen did not go away after Unlock", file: file, line: line)
     }
 
-    /// Presses the screen's one Unlock button, which must be in reach with the keyboard showing.
+    /// Presses the screen's one Unlock button, which must be in reach without scrolling.
     func pressUnlock(file: StaticString = #filePath, line: UInt = #line) {
         let button = waitFor(element("unlock-submit"), "the Unlock button", timeout: 10, file: file, line: line)
-        XCTAssertTrue(button.isHittable, "Unlock must not be covered by the keyboard", file: file, line: line)
+        XCTAssertTrue(button.isHittable, "Unlock must be in reach", file: file, line: line)
         button.tap()
     }
 
-    /// Opens the pass's list of handed-off tickets if it is closed. It stays open afterwards.
+    /// Opens the pass's list of handed-off tickets if it is closed. It stays open afterwards. A ticket
+    /// goes there once its Hand off can no longer be undone, 30 seconds after it.
     func showHandedOff(file: StaticString = #filePath, line: UInt = #line) {
-        let toggle = waitFor(element("handed-off-toggle"), "the handed-off tickets control", timeout: 40, file: file, line: line)
+        let toggle = waitFor(element("handed-off-toggle"), "the handed-off tickets control", timeout: 60, file: file, line: line)
         if toggle.label.hasPrefix("Show") {
             scroll(to: toggle, "the handed-off tickets control", file: file, line: line)
             toggle.tap()

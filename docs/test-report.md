@@ -132,7 +132,7 @@ again if one device had a start problem even when the other had failed a check, 
 connection to the application", which an app crash also reports, counted as a simulator problem.
 Neither was used in run 51807181744. Both now fail the run, and the logs of every try are kept.
 
-Runs between the two complete ones:
+Other runs since the first complete one:
 
 | Run | Commit | Result |
 | --- | --- | --- |
@@ -140,6 +140,7 @@ Runs between the two complete ones:
 | 51777771937 | a661071 | Acceptance failed at the PIN screen, before any order was sent; the rest passed |
 | 51786588324 | 7e1c382 | The same |
 | 51795984029 | 287fe80 | Acceptance passed; macOS ended the iPhone accessibility test program before a test began |
+| 51822302095 | ead97c5 | Failed: the owner tour on iPhone stopped before it opened a screen. The test asks the Simulated POS for a ticket, and the server answered 503 after 13 seconds, on a machine with a load of about 250. Everything else passed, the owner tour on iPad included |
 
 #### The slow PIN unlock
 

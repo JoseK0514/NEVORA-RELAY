@@ -3,6 +3,7 @@
 import { ApiClient, ApiError, type CommandReceipt, type TokenStore } from '../api.ts';
 import { LiveStore } from '../live.ts';
 import type { Meta, SessionLocation, SessionOverview } from '../types.ts';
+import { plainly } from './passwords.ts';
 
 export type OwnerPhase = 'launching' | 'unreachable' | 'signedOut' | 'noRestaurant' | 'ready';
 
@@ -103,7 +104,7 @@ export class OwnerModel {
   private retry: ReturnType<typeof setTimeout> | null = null;
   private soon: ReturnType<typeof setTimeout> | null = null;
   /**
-   * A restaurant that was created while the session that lists it could not be loaded. Trying again
+   * A restaurant or location that was created while the session that lists it could not be loaded. Trying again
    * with the same details opens it, and does not create a second one.
    */
   private madeButNotOpened: { details: string; locationId: string } | null = null;
@@ -250,9 +251,12 @@ export class OwnerModel {
     await this.loadSession();
   }
 
-  /** Accepts an invitation. Kitchen staff get no sign-in here: they unlock a paired screen with their PIN. */
-  async redeem(code: string, password: string, pin: string | null): Promise<Redeemed> {
-    const answer = await this.api.post<Redeemed>('/auth/invitations/redeem', { code, password, ...(pin ? { pin } : {}) }, 'none');
+  /**
+   * Accepts an invitation. Kitchen staff get no sign-in here: they unlock a paired screen with their PIN.
+   * `newPassword` is for someone who worked here before and forgot theirs.
+   */
+  async redeem(code: string, password: string, pin: string | null, newPassword = false): Promise<Redeemed> {
+    const answer = await plainly('invitation', () => this.api.post<Redeemed>('/auth/invitations/redeem', { code, password, ...(pin ? { pin } : {}), ...(newPassword ? { newPassword } : {}) }, 'none'));
     if (answer.token) {
       this.api.sessionToken = answer.token;
       await this.loadSession();
@@ -260,10 +264,33 @@ export class OwnerModel {
     return answer;
   }
 
+  /** Uses the code an owner handed over to choose a new password, and signs in with it. */
+  async resetPassword(code: string, password: string): Promise<void> {
+    const { token } = await plainly('code', () => this.api.post<{ token: string }>('/auth/password/reset', { code, password }, 'none'));
+    this.api.sessionToken = token;
+    await this.loadSession();
+  }
+
+  /** This sign-in stays; every other one with the old password ends. */
+  async changePassword(currentPassword: string, newPassword: string): Promise<void> {
+    await this.guarded(() => plainly('change', () => this.api.post('/auth/password', { currentPassword, newPassword })));
+  }
+
   async createRestaurant(names: { businessName: string; locationName: string; timezone: string; serviceDayCutoff: string }): Promise<void> {
-    const details = JSON.stringify(names);
+    await this.makeAndOpen('/businesses', names);
+  }
+
+  /** Another location of the restaurant being looked at, which is then opened. Only its owner may add one. */
+  async createLocation(names: { locationName: string; timezone: string; serviceDayCutoff: string }): Promise<void> {
+    const businessId = this.state.place?.businessId;
+    if (!businessId) throw new ApiError('server', 'Choose a restaurant first.');
+    await this.makeAndOpen(`/businesses/${businessId}/locations`, names);
+  }
+
+  private async makeAndOpen(path: string, names: Record<string, string>): Promise<void> {
+    const details = JSON.stringify([path, names]);
     if (this.madeButNotOpened?.details !== details) {
-      const { locationId } = await this.guarded(() => this.api.post<{ locationId: string }>('/businesses', names));
+      const { locationId } = await this.guarded(() => this.api.post<{ locationId: string }>(path, names));
       this.madeButNotOpened = { details, locationId };
     }
     await this.loadSession(this.madeButNotOpened.locationId);
@@ -348,9 +375,9 @@ export class OwnerModel {
   }
 
   /** Reads a file of this restaurant, such as an export, with the name the server gave it. */
-  download(path: string): Promise<{ name: string; blob: Blob }> {
+  download(path: string, query?: Record<string, string | null | undefined>): Promise<{ name: string; blob: Blob }> {
     return this.guarded(async () => {
-      const response = await this.api.open('GET', this.at(path), { accept: '*/*', signal: AbortSignal.timeout(60_000) });
+      const response = await this.api.open('GET', this.at(path), { accept: '*/*', query, signal: AbortSignal.timeout(60_000) });
       const name = /filename="([^"]+)"/.exec(response.headers.get('content-disposition') ?? '')?.[1] ?? 'relay-export.csv';
       return { name, blob: await response.blob() };
     });

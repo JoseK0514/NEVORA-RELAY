@@ -165,7 +165,7 @@ final class AcceptanceLineDeviceTests: RelayUITestCase {
         // Removing a pairing takes the PIN of someone who manages devices.
         tap("forget-device")
         tap("unpair-person-\(Fixtures.owner.name)")
-        type(Fixtures.owner.pin, into: "unpair-pin")
+        enterPin(Fixtures.owner.pin, into: "unpair-pin")
         tap("sheet-confirm")
         waitFor(element("signin-submit"), "the sign-in screen after removing the pairing", timeout: 40)
         signIn()
@@ -220,12 +220,13 @@ final class AcceptancePassDeviceTests: RelayUITestCase {
         capture("02-pass-held")
         Conductor.signal("pass-saw-held")
 
-        // Grill is done, Assembly is not: the pass says exactly what it is waiting for and cannot hand off.
+        // Grill is done, Assembly is not: the row says exactly what it is waiting for and the pass cannot hand off.
         Conductor.wait(for: "grill-ready")
-        let reasons = element("reasons-\(ticket)")
-        waitUntil("the pass names Assembly as the only thing it is waiting for", timeout: 60) {
-            reasons.exists && reasons.label.contains("2 Burger at Assembly") && !reasons.label.contains("Grill")
+        let burgers = element("each-\(ticket)-1")
+        waitUntil("the row names Assembly as the only station it is waiting for", timeout: 60) {
+            burgers.exists && burgers.label.contains("2 Burger") && burgers.label.contains("waiting for Assembly") && !burgers.label.contains("Grill")
         }
+        XCTAssertTrue(readiness.label.contains("Being made"), "Food on its way is not a problem, saw “\(readiness.label)”")
         let handoff = element("handoff-\(ticket)")
         waitFor(handoff, "the Hand off button", timeout: 20)
         XCTAssertFalse(handoff.isEnabled, "Handoff must be unavailable while Assembly is unfinished")
@@ -237,14 +238,15 @@ final class AcceptancePassDeviceTests: RelayUITestCase {
         waitUntil("handoff becomes available without refreshing", timeout: 90) { handoff.exists && handoff.isEnabled }
         capture("04-pass-ready")
         handoff.tap()
-        // A handed-off ticket leaves the live board; it stays one tap away for replacements.
-        showHandedOff()
+        // It stays in its place while Hand off can be undone, and can be replaced from there. Later it
+        // leaves the live board and stays one tap away.
         waitUntil("the ticket shows as handed off", timeout: 40) { readiness.exists && readiness.label.contains("Handed off") }
         capture("05-pass-handed-off")
         Conductor.signal("first-handoff")
+        showHandedOff()
 
         // One authorized replacement run after handoff.
-        tap("replacement-\(ticket)", timeout: 40)
+        tap("replacement-\(ticket)", opening: "replacement-qty-\(burger)", timeout: 40)
         let stepper = waitFor(element("replacement-qty-\(burger)"), "the replacement quantity", timeout: 20)
         XCTAssertTrue(stepper.exists)
         type("Guest dropped the plate", into: "reason-field")
@@ -256,7 +258,7 @@ final class AcceptancePassDeviceTests: RelayUITestCase {
         if !confirm.isEnabled { stepper.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap() }
         waitUntil("one replacement burger is selected", timeout: 10) { confirm.isEnabled }
         tap("sheet-confirm")
-        waitUntil("the replacement is waiting on the stations", timeout: 60) { readiness.exists && readiness.label.contains("Missing") }
+        waitUntil("the replacement is waiting on the stations", timeout: 60) { readiness.exists && readiness.label.contains("Being made") }
         capture("06-pass-replacement-open")
         Conductor.signal("replacement-open")
 
@@ -267,7 +269,8 @@ final class AcceptancePassDeviceTests: RelayUITestCase {
         showHandedOff()
         waitUntil("the replacement shows as handed off", timeout: 40) { readiness.exists && readiness.label.contains("Handed off") }
         let history = waitFor(element("handoffs-\(ticket)"), "the handoff history", timeout: 20)
-        XCTAssertTrue(history.label.contains("Replacement handed off"), "The second handoff should be listed, saw “\(history.label)”")
+        // Its own line comes once this Hand off can no longer be undone.
+        waitUntil("the second handoff is listed", timeout: 60) { history.exists && history.label.contains("Replacement handed off") }
         XCTAssertTrue(history.label.contains("Handed off at"), "The original handoff should still be listed")
         capture("07-pass-handoff-history")
         Conductor.signal("second-handoff")

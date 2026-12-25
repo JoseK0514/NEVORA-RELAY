@@ -210,7 +210,8 @@ export function Choices({ legend, titled = false, options, value, onChange, test
   legend: string;
   /** The heading above already says it: the legend is only read aloud. */
   titled?: boolean;
-  options: readonly (readonly [string, string])[];
+  /** The value, its name and, where the name does not say it all, what it means. */
+  options: readonly (readonly [string, string, string?])[];
   value: string;
   onChange: (next: string) => void;
   testId?: string;
@@ -219,10 +220,17 @@ export function Choices({ legend, titled = false, options, value, onChange, test
   return (
     <fieldset className="choices" data-testid={testId}>
       <legend className={titled ? 'sr-only' : undefined}>{legend}</legend>
-      {options.map(([key, label]) => (
-        <label key={key} className="choice">
+      {options.map(([key, label, meaning]) => (
+        <label key={key} className={meaning ? 'choice d-choice' : 'choice'}>
           <input type="radio" name={name} value={key} checked={value === key} onChange={() => onChange(key)} />
-          <span>{label}</span>
+          {meaning ? (
+            <span className="o-words">
+              <span className="o-row-title">{label}</span>
+              <span className="o-row-detail">{meaning}</span>
+            </span>
+          ) : (
+            <span>{label}</span>
+          )}
         </label>
       ))}
     </fieldset>

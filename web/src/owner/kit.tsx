@@ -401,9 +401,9 @@ export function FormSheet({ title, confirm, disabled = false, danger = false, su
 }
 
 /** A link that looks like a button, for a button that opens a screen. */
-export function LinkButton({ to, named, title, icon, small = false, testId }: { to: string; named?: string; title: string; icon?: IconName; small?: boolean; testId?: string }) {
+export function LinkButton({ to, named, title, icon, kind = 'plain', small = false, testId }: { to: string; named?: string; title: string; icon?: IconName; kind?: 'plain' | 'action'; small?: boolean; testId?: string }) {
   return (
-    <Link to={to} named={named} className={`button button-plain${small ? ' button-small' : ''} o-button-link`} data-testid={testId}>
+    <Link to={to} named={named} className={`button button-${kind}${small ? ' button-small' : ''} o-button-link`} data-testid={testId}>
       {icon ? <Icon name={icon} /> : null}
       <span>{title}</span>
     </Link>
@@ -471,12 +471,14 @@ export function ReasonSheet({ title, message, confirm, suggestions, danger = fal
 }
 
 /** A question before something that is not easily taken back. A refusal is said in the sheet, where it was asked. */
-export function ConfirmSheet({ title, message, confirm, cancel = 'Cancel', danger = true, act, done, onClose }: {
+export function ConfirmSheet({ title, message, confirm, cancel = 'Cancel', danger = true, instead = null, act, done, onClose }: {
   title: string;
   message?: string;
   confirm: string;
   cancel?: string;
   danger?: boolean;
+  /** Once refused, the way on: it takes the place of the button that would only be refused again. */
+  instead?: { title: string; go: () => void; testId: string } | null;
   act: () => unknown;
   done?: () => void;
   onClose: () => void;
@@ -499,7 +501,11 @@ export function ConfirmSheet({ title, message, confirm, cancel = 'Cancel', dange
       {message ? <p id={words}>{message}</p> : null}
       <div className="sheet-actions">
         <ActionButton title={cancel} kind="plain" disabled={busy} onClick={close} />
-        <ActionButton title={confirm} kind={danger ? 'danger' : 'action'} pending={busy} onClick={() => void go()} testId="confirm-yes" />
+        {instead && !busy ? (
+          <ActionButton title={instead.title} onClick={instead.go} testId={instead.testId} />
+        ) : (
+          <ActionButton title={confirm} kind={danger ? 'danger' : 'action'} pending={busy} onClick={() => void go()} testId="confirm-yes" />
+        )}
       </div>
       <SlowNote on={runner.isPending('confirm')} />
     </Sheet>

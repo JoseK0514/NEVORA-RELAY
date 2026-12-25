@@ -149,7 +149,7 @@ struct CategoryStationsSheet: View {
             } footer: {
                 Text(category.items == 1
                     ? String(localized: "The 1 item in this category goes to the stations switched on.")
-                    : String(localized: "All \(category.items) items in this category go to the stations switched on. Tickets already in the kitchen stay where they are."))
+                    : String(localized: "All \(category.items) items in this category go to the stations switched on. Orders waiting for a station go to the kitchen; tickets already there stay where they are."))
             }
         }
         .onAppear { stationIds = Set(category.stationIds ?? []) }

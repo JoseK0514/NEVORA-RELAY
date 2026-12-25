@@ -9,7 +9,7 @@ struct WelcomeView: View {
     @State private var path: [Route] = []
 
     enum Route: Hashable {
-        case signUp, invitation, pair
+        case signUp, invitation, pair, passwordCode
     }
 
     var body: some View {
@@ -56,6 +56,12 @@ struct WelcomeView: View {
                     .listRowBackground(Color.clear)
                     .accessibilityIdentifier("signin-submit")
                 }
+                Section {
+                    NavigationLink(value: Route.passwordCode) {
+                        Label("Forgot your password? I have a code", systemImage: "key")
+                    }
+                    .accessibilityIdentifier("go-password-code")
+                }
                 Section("New here?") {
                     NavigationLink(value: Route.signUp) {
                         Label("Set up a restaurant", systemImage: "building.2")
@@ -82,6 +88,7 @@ struct WelcomeView: View {
                 case .signUp: SignUpView()
                 case .invitation: RedeemInvitationView()
                 case .pair: PairDeviceView()
+                case .passwordCode: ResetPasswordView()
                 }
             }
             .actionFeedback(runner)
@@ -146,6 +153,7 @@ struct RedeemInvitationView: View {
     @State private var code = ""
     @State private var password = ""
     @State private var pin = ""
+    @State private var forgotOld = false
     @State private var accepted: RedeemResponse?
     @FocusState private var pinFocused: Bool
 
@@ -184,10 +192,18 @@ struct RedeemInvitationView: View {
                     Text("At least \(minimumLength) characters for the password. The PIN unlocks shared kitchen devices as you: kitchen and pass staff must choose one.")
                 }
                 Section {
+                    Toggle("I worked here before and forgot my password", isOn: $forgotOld)
+                        .accessibilityIdentifier("invite-new-password")
+                } footer: {
+                    Text(forgotOld
+                        ? "The password you choose above replaces the old one. This works only if you no longer have access at any restaurant."
+                        : "If this email already has a Relay account, enter the password you already use.")
+                }
+                Section {
                     ActionButton(title: String(localized: "Accept invitation"), pending: runner.isPending("redeem"), disabled: !valid) {
                         Task {
                             await runner.run("redeem") {
-                                let response = try await model.redeemInvitation(code: code.trimmingCharacters(in: .whitespaces), password: password, pin: pin.isEmpty ? nil : pin)
+                                let response = try await model.redeemInvitation(code: code.trimmingCharacters(in: .whitespaces), password: password, pin: pin.isEmpty ? nil : pin, newPassword: forgotOld)
                                 if response.token == nil { accepted = response }
                             }
                             // The role is only known to the server; when it says this role needs a PIN, go straight to it.
@@ -201,6 +217,53 @@ struct RedeemInvitationView: View {
             }
         }
         .navigationTitle("Invitation")
+        .navigationBarTitleDisplayMode(.inline)
+        .actionFeedback(runner)
+    }
+}
+
+/// The way back in for someone who forgot their password. The owner makes the code in Team and gives
+/// it to them in person; nothing is sent.
+struct ResetPasswordView: View {
+    @EnvironmentObject private var model: AppModel
+    @StateObject private var runner = ActionRunner()
+    @State private var code = ""
+    @State private var password = ""
+
+    private var minimumLength: Int { model.meta?.minimumPasswordLength ?? 10 }
+    private var cleanCode: String { code.trimmingCharacters(in: .whitespaces) }
+
+    var body: some View {
+        Form {
+            Section {
+                TextField("Password code", text: $code)
+                    .textInputAutocapitalization(.characters)
+                    .autocorrectionDisabled()
+                    .font(.body.monospaced())
+                    .accessibilityIdentifier("reset-code")
+            } footer: {
+                Text("The owner of the restaurant makes the code under Setup, then Team, and gives it to you in person. It works once, for one hour.")
+            }
+            Section {
+                SecureField("New password", text: $password)
+                    .credentialType(.newPassword)
+                    .accessibilityIdentifier("reset-password")
+            } footer: {
+                Text("At least \(minimumLength) characters. You are signed out everywhere else you signed in with your password.")
+            }
+            Section {
+                ActionButton(title: String(localized: "Save and sign in"), pending: runner.isPending("reset"),
+                             disabled: cleanCode.count < 6 || password.count < minimumLength) {
+                    Task {
+                        await runner.run("reset") { try await model.resetPassword(code: cleanCode, password: password) }
+                    }
+                }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+                .accessibilityIdentifier("reset-submit")
+            }
+        }
+        .navigationTitle("New password")
         .navigationBarTitleDisplayMode(.inline)
         .actionFeedback(runner)
     }
@@ -244,102 +307,22 @@ struct PairDeviceView: View {
 /// A paired device at rest: staff choose their name and enter their own PIN.
 struct DeviceUnlockView: View {
     @EnvironmentObject private var model: AppModel
-    @StateObject private var runner = ActionRunner()
     @State private var selected: DeviceContext.Staff?
-    @State private var pin = ""
+    @State private var busy = false
     @State private var removingPairing = false
-    @FocusState private var pinFocused: Bool
 
     var body: some View {
         NavigationStack {
-            List {
-                if let notice = model.notice {
-                    Section {
-                        Banner(text: notice, tone: .warning)
-                            .listRowInsets(EdgeInsets())
-                            .accessibilityIdentifier("access-notice")
-                    }
-                }
-                if let context = model.deviceContext {
-                    Section {
-                        ValueRow(label: String(localized: "Restaurant"), value: context.businessName)
-                        ValueRow(label: String(localized: "Location"), value: context.locationName)
-                        ValueRow(label: String(localized: "This device"), value: deviceSummary(context))
-                    }
-                    if let selected {
-                        Section {
-                            SecureField("PIN", text: $pin)
-                                .keyboardType(.numberPad)
-                                .focused($pinFocused)
-                                .font(.title2.monospaced())
-                                .submitLabel(.go)
-                                .onSubmit { if pin.count >= 4 { Task { await unlock(selected) } } }
-                                .accessibilityIdentifier("unlock-pin")
-                            Button("Choose someone else") {
-                                self.selected = nil
-                                pin = ""
-                            }
-                            .frame(minHeight: 44)
-                        } header: {
-                            Text("Enter PIN for \(selected.displayName)")
-                        }
-                    } else if context.staff.isEmpty {
-                        Section {
-                            Text("No one can unlock this device yet. A manager needs to invite staff and give them access to this station.")
-                                .foregroundStyle(.secondary)
-                        }
-                    } else {
-                        Section("Who’s working?") {
-                            ForEach(context.staff) { person in
-                                Button {
-                                    selected = person
-                                    pin = ""
-                                    pinFocused = true
-                                } label: {
-                                    HStack {
-                                        VStack(alignment: .leading, spacing: 2) {
-                                            Text(person.displayName).font(.headline).foregroundStyle(.primary)
-                                            Text(Format.role(person.role)).font(.subheadline).foregroundStyle(.secondary)
-                                        }
-                                        Spacer()
-                                        Image(systemName: "chevron.right").foregroundStyle(.tertiary).accessibilityHidden(true)
-                                    }
-                                    .frame(minHeight: 44)
-                                    .contentShape(Rectangle())
-                                }
-                                .accessibilityIdentifier("staff-\(person.displayName)")
-                            }
-                        }
-                    }
-                } else {
-                    LoadingState()
-                }
-                Section {
-                    Button("Remove pairing from this device…", role: .destructive) { removingPairing = true }
-                        .frame(minHeight: 44)
-                        .disabled(model.deviceContext == nil)
-                        .accessibilityIdentifier("forget-device")
-                } footer: {
-                    Text("Needs the PIN of an owner or manager. Removing the pairing signs this device out of the restaurant until it is paired again.")
-                }
-            }
-            .safeAreaInset(edge: .bottom) {
-                // The number pad has no return key. The one Unlock button stays above the keyboard,
-                // or at the bottom of the screen without one, so it is never covered. It is part of
-                // the screen on purpose: a button placed on the keyboard itself did not respond.
+            Group {
                 if let selected {
-                    ActionButton(title: String(localized: "Unlock"), symbol: "lock.open.fill", pending: runner.isPending("unlock"), disabled: pin.count < 4) {
-                        Task { await unlock(selected) }
-                    }
-                    .accessibilityIdentifier("unlock-submit")
-                    .frame(maxWidth: 520)
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 10)
-                    .frame(maxWidth: .infinity)
-                    .background(.bar)
+                    PinEntry(person: selected, busy: $busy, chooseOther: { self.selected = nil })
+                } else {
+                    people
                 }
             }
             .navigationTitle("Locked")
+            // The keys need the room of the large title.
+            .navigationBarTitleDisplayMode(selected == nil ? .automatic : .inline)
             .toolbar {
                 if let label = model.environmentLabel {
                     ToolbarItem(placement: .topBarTrailing) { EnvironmentBadge(label: label) }
@@ -348,7 +331,47 @@ struct DeviceUnlockView: View {
             .sheet(isPresented: $removingPairing) {
                 RemovePairingSheet(people: model.deviceContext?.canUnpair ?? [])
             }
-            .actionFeedback(runner)
+        }
+    }
+
+    private var people: some View {
+        List {
+            if let notice = model.notice {
+                Section {
+                    Banner(text: notice, tone: .warning)
+                        .listRowInsets(EdgeInsets())
+                        .accessibilityIdentifier("access-notice")
+                }
+            }
+            if let context = model.deviceContext {
+                Section {
+                    ValueRow(label: String(localized: "Restaurant"), value: context.businessName)
+                    ValueRow(label: String(localized: "Location"), value: context.locationName)
+                    ValueRow(label: String(localized: "This device"), value: deviceSummary(context))
+                }
+                if context.staff.isEmpty {
+                    Section {
+                        Text("No one can unlock this device yet. A manager needs to invite staff and give them access to this station.")
+                            .foregroundStyle(.secondary)
+                    }
+                } else {
+                    Section("Who’s working?") {
+                        ForEach(context.staff) { person in
+                            PersonButton(person: person) { selected = person }
+                        }
+                    }
+                }
+            } else {
+                LoadingState()
+            }
+            Section {
+                Button("Remove pairing from this device…", role: .destructive) { removingPairing = true }
+                    .frame(minHeight: 44)
+                    .disabled(model.deviceContext == nil)
+                    .accessibilityIdentifier("forget-device")
+            } footer: {
+                Text("Needs the PIN of an owner or manager. Removing the pairing signs this device out of the restaurant until it is paired again.")
+            }
         }
     }
 
@@ -363,13 +386,6 @@ struct DeviceUnlockView: View {
             return context.device.label
         }
     }
-
-    private func unlock(_ person: DeviceContext.Staff) async {
-        let ok = await runner.run("unlock") {
-            try await model.unlock(membershipId: person.membershipId, pin: pin)
-        }
-        if !ok { pin = "" }
-    }
 }
 
 /// Removing a pairing stops a kitchen screen working until a manager pairs it again, and the
@@ -380,11 +396,11 @@ struct RemovePairingSheet: View {
     @StateObject private var runner = ActionRunner()
     let people: [DeviceContext.Staff]
     @State private var membershipId = ""
-    @State private var pin = ""
+    @State private var pin = PinDraft()
 
     var body: some View {
         FormSheet(title: String(localized: "Remove pairing"), confirmTitle: String(localized: "Remove"),
-                  confirmDisabled: membershipId.isEmpty || pin.count < 4, runner: runner, confirm: submit) {
+                  confirmDisabled: membershipId.isEmpty || !pin.canSend, runner: runner, confirm: submit) {
             if people.isEmpty {
                 Section {
                     Text("No owner or manager has a PIN yet, so the pairing can’t be removed here. An owner or manager can remove this device from their own phone, under Setup, then Devices.")
@@ -415,10 +431,17 @@ struct RemovePairingSheet: View {
                     }
                 }
                 Section {
-                    SecureField("PIN", text: $pin)
-                        .keyboardType(.numberPad)
-                        .font(.title2.monospaced())
-                        .accessibilityIdentifier("unpair-pin")
+                    VStack(spacing: 18) {
+                        PinDots(pin: pin, identifier: "unpair-pin")
+                        PinPad(pin: $pin, paused: runner.busy)
+                    }
+                    .frame(maxWidth: 360)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                } header: {
+                    Text("PIN")
                 } footer: {
                     Text("This device stops showing tickets straight away. Anyone using it is signed out, and it must be paired again with a new code.")
                 }
@@ -428,8 +451,8 @@ struct RemovePairingSheet: View {
     }
 
     private func submit() async -> Bool {
-        let ok = await runner.run("unpair") { try await model.removePairing(membershipId: membershipId, pin: pin) }
-        if !ok { pin = "" }
+        let ok = await runner.run("unpair") { try await model.removePairing(membershipId: membershipId, pin: pin.digits) }
+        if !ok { pin.clear() }
         return ok
     }
 }

@@ -92,8 +92,9 @@ await run({ name: 'demo', database: 'relay_test_webdemo', seed: false, folders: 
   await settled(page);
   same(await id(page, 'overview-setup').count(), 0, 'setup rows on Today');
   same(await id(page, 'today-pos').count(), 0, 'POS rows on Today');
+  check((await id(page, 'today-headline').innerText()).includes('Nothing needs you right now'), 'with nothing late, open or broken, Today says so in one calm sentence');
   await go(page, '/setup');
-  for (const row of ['more-setup', 'more-integration', 'more-simpos', 'open-demo']) same(await id(page, row).count(), 0, `“${row}” rows in Setup`);
+  for (const row of ['add-location', 'more-setup', 'more-integration', 'more-simpos', 'open-demo']) same(await id(page, row).count(), 0, `“${row}” rows in Setup`);
   await go(page, '/overview');
   same(await page.getByRole('heading', { name: 'POS', exact: true }).count(), 0, 'POS sections on Right now');
   same(await id(page, 'overview-setup').count(), 0, 'setup rows on Right now');

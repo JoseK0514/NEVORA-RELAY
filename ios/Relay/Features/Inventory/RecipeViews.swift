@@ -667,6 +667,15 @@ struct StationsScreen: View {
     @State private var newLabel = ""
     @State private var renaming: StationRef?
     @State private var removing: StationRef?
+    @State private var moving: Moving?
+
+    /// Moving a station's work on its own, or because the station could not be removed with it.
+    private struct Moving: Identifiable {
+        let station: StationRef
+        /// Why removing was refused, in the server's words. Nil when moving was asked for by itself.
+        var refusal: String?
+        var id: String { station.id }
+    }
 
     var body: some View {
         LoadedContent(loader: loader, retry: load) { menu in
@@ -690,6 +699,10 @@ struct StationsScreen: View {
                                 if workspace.can("config.manage") {
                                     Menu {
                                         Button { rename(station) } label: { Label("Rename", systemImage: "pencil") }
+                                        if menu.stations.count > 1 {
+                                            Button { moving = Moving(station: station) } label: { Label("Move work to another station", systemImage: "arrow.right.arrow.left") }
+                                                .accessibilityIdentifier("move-work")
+                                        }
                                         Button(role: .destructive) { removing = station } label: { Label("Remove", systemImage: "trash") }
                                     } label: {
                                         Image(systemName: "ellipsis.circle").font(.title3).frame(width: 44, height: 44).contentShape(Rectangle())
@@ -709,7 +722,7 @@ struct StationsScreen: View {
                             .accessibilityIdentifier("station-\(station.label)")
                         }
                     } footer: {
-                        Text("A station with open tickets or routed items can’t be removed.")
+                        Text("To close a station, or when it can’t keep up, move its work to another station.")
                     }
                 }
                 let presets = StationPresets.missing(from: menu.stations)
@@ -770,7 +783,7 @@ struct StationsScreen: View {
             Button("Remove \(station.label)", role: .destructive) { Task { await archive(station) } }
             Button("Keep it", role: .cancel) {}
         } message: { _ in
-            Text("Its screen stops receiving tickets. A station with open tickets or routed items can’t be removed.")
+            Text("Its screen stops receiving tickets. If it still has work, you choose where that goes first.")
         }
         .alert("Rename station", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } }), presenting: renaming) { station in
             TextField("Name", text: $newLabel)
@@ -788,6 +801,12 @@ struct StationsScreen: View {
                 }
             }
             Button("Cancel", role: .cancel) {}
+        }
+        .sheet(item: $moving) { item in
+            MoveStationSheet(from: item.station, refusal: item.refusal, stations: (loader.value?.stations ?? []).filter { $0.id != item.station.id }) {
+                runner.confirm($0)
+                Task { await load() }
+            }
         }
         .task(id: live.changeCount) { await load() }
         .actionFeedback(runner)
@@ -811,14 +830,94 @@ struct StationsScreen: View {
     }
 
     private func archive(_ station: StationRef) async {
-        await runner.run("archive-station", success: String(localized: "\(station.label) removed")) {
+        let ok = await runner.run("archive-station", success: String(localized: "\(station.label) removed")) {
             try await model.command("config.updateStation", ["stationId": .string(station.id), "active": false])
+        }
+        // Refused because it still has work: offer the way out instead of only saying no.
+        if !ok, let refusal = runner.failure, ["STATION_HAS_OPEN_WORK", "STATION_IN_ROUTING"].contains(refusal.code), (loader.value?.stations.count ?? 0) > 1 {
+            runner.failure = nil
+            moving = Moving(station: station, refusal: refusal.message)
         }
         await load()
     }
 
     private func load() async {
         await loader.load { try await model.get("/menu") }
+    }
+}
+
+/// Moves everything a station still has to do to another one, for a station that breaks down, falls
+/// behind or closes. When removing the station was refused, it is removed in the same go.
+private struct MoveStationSheet: View {
+    @EnvironmentObject private var model: AppModel
+    @StateObject private var runner = ActionRunner()
+    let from: StationRef
+    let refusal: String?
+    let stations: [StationRef]
+    let done: (String) -> Void
+    @State private var target: String?
+    @State private var newOrders = true
+    /// What a move that went through said, when removing the station after it did not.
+    @State private var moved: String?
+
+    /// A station that new orders still go to cannot be removed.
+    private var removes: Bool { refusal != nil && newOrders }
+
+    var body: some View {
+        FormSheet(title: String(localized: "Move \(from.label)’s work"), confirmTitle: removes ? String(localized: "Move and remove") : String(localized: "Move"),
+                  confirmDisabled: target == nil, runner: runner, confirm: submit) {
+            if let refusal {
+                Section { Label(refusal, systemImage: "info.circle").foregroundStyle(.secondary) }
+            }
+            Section {
+                ForEach(stations) { station in
+                    let chosen = target == station.id
+                    Button {
+                        target = station.id
+                    } label: {
+                        HStack {
+                            Text(station.label).foregroundStyle(Color.primary)
+                            Spacer()
+                            if chosen { Image(systemName: "checkmark").fontWeight(.semibold).accessibilityHidden(true) }
+                        }
+                        .frame(minHeight: 32)
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityAddTraits(chosen ? .isSelected : [])
+                    .accessibilityIdentifier("move-to-\(station.label)")
+                }
+            } header: {
+                Text("Move to")
+            } footer: {
+                Text("Open portions move as they are: what was started stays started, and stock doesn’t change.")
+            }
+            Section {
+                Toggle("Send new orders there too", isOn: $newOrders)
+                    .accessibilityIdentifier("move-new-orders")
+            } footer: {
+                Text(newOrders
+                    ? "The items made at \(from.label) go to the other station from now on, until you change them in Menu and routing."
+                    : refusal == nil ? "Only the open work moves. New orders keep coming to \(from.label)." : "Only the open work moves. New orders keep coming to \(from.label), so it stays.")
+            }
+        }
+    }
+
+    private func submit() async -> Bool {
+        guard let target, let station = stations.first(where: { $0.id == target }) else { return false }
+        var words = ""
+        let ok = await runner.run("move-work") {
+            // Sent again after only the removing failed, this moves whatever arrived since: nothing twice.
+            let receipt = try await model.command("config.moveStationWork", ["fromStationId": .string(from.id), "toStationId": .string(target), "futureOrders": .bool(newOrders)])
+            words = moved ?? OwnerWords.workMoved(to: station.label, portions: receipt.result["portions"]?.intValue ?? 0,
+                                                  dishes: receipt.result["dishes"]?.intValue ?? 0, future: newOrders)
+            moved = words
+            if removes {
+                try await model.command("config.updateStation", ["stationId": .string(from.id), "active": false])
+                words += " " + String(localized: "\(from.label) removed.")
+            }
+        }
+        if ok { done(words) }
+        return ok
     }
 }
 

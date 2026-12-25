@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import type { CommandReceipt } from '../../api.ts';
 import { role as roleName } from '../../format.ts';
 import type { ActionRunner } from '../../model.ts';
-import { ActionButton, Banner, Icon } from '../../ui/parts.tsx';
+import { ActionButton, Banner, Icon, Sheet } from '../../ui/parts.tsx';
 import { ConfirmSheet, Field, FormSheet, ReasonField, ReasonSheet, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
 import { useBackToSetup } from '../setup.ts';
 import type { Part } from '../skeleton.tsx';
@@ -73,33 +73,37 @@ export function TeamScreen() {
       load={load}
       waiting={PEOPLE_SHAPE}
       testId="team"
-      actions={<ActionButton title="Invite" icon="addPerson" small onClick={() => setSheet({ kind: 'invite' })} testId="invite-person" disabled={!team} />}
+      // Someone who looks after the kitchen staff only invites nobody, and is not shown a way to.
+      actions={owner.can('team.manage') ? <ActionButton title="Invite" icon="addPerson" small onClick={() => setSheet({ kind: 'invite' })} testId="invite-person" disabled={!team} /> : undefined}
     >
       {(team) => (
         <>
-          <Section title="People">
+          <Section title={team.canManageAll ? 'People' : 'Kitchen and pass staff'} footer={team.canManageAll ? undefined : 'You can set a new PIN for them, or remove someone who left. The owner invites people and changes what they can do.'}>
+            {team.members.length === 0 ? <Note>Nobody yet. The owner invites kitchen and pass staff.</Note> : null}
             {team.members.map((member) => (
               <MemberRow key={member.membershipId} member={member} team={team} open={() => setSheet({ kind: 'member', member })} />
             ))}
           </Section>
-          <Section title="Invitations" footer="Relay doesn’t send the invitation. Give the code to the person yourself; it works once." testId="invitations">
-            {team.invitations.length === 0 ? <Note>No open invitations.</Note> : null}
-            {team.invitations.map((invitation) => (
-              <div className="o-row d-wrap" key={invitation.id} data-testid={`invitation-${invitation.displayName}`}>
-                <span className="o-words">
-                  <span className="o-row-title">{invitation.displayName}</span>
-                  <span className="o-row-detail">
-                    {roleName(invitation.role)} · {invitation.email}
+          {team.canManageAll ? (
+            <Section title="Invitations" footer="Relay doesn’t send the invitation. Give the code to the person yourself; it works once." testId="invitations">
+              {team.invitations.length === 0 ? <Note>No open invitations.</Note> : null}
+              {team.invitations.map((invitation) => (
+                <div className="o-row d-wrap" key={invitation.id} data-testid={`invitation-${invitation.displayName}`}>
+                  <span className="o-words">
+                    <span className="o-row-title">{invitation.displayName}</span>
+                    <span className="o-row-detail">
+                      {roleName(invitation.role)} · {invitation.email}
+                    </span>
+                    <span className="o-row-detail">
+                      Code expires {dateTime(invitation.expiresAt, zone)} · invited by {invitation.createdBy}
+                    </span>
+                    {invitation.reason ? <span className="o-row-detail">Reason: {invitation.reason}</span> : null}
                   </span>
-                  <span className="o-row-detail">
-                    Code expires {dateTime(invitation.expiresAt, zone)} · invited by {invitation.createdBy}
-                  </span>
-                  {invitation.reason ? <span className="o-row-detail">Reason: {invitation.reason}</span> : null}
-                </span>
-                <ActionButton title="Cancel invitation" kind="plain" small label={`Cancel the invitation for ${invitation.displayName}`} onClick={() => setSheet({ kind: 'cancel', invitation })} />
-              </div>
-            ))}
-          </Section>
+                  <ActionButton title="Cancel invitation" kind="plain" small label={`Cancel the invitation for ${invitation.displayName}`} onClick={() => setSheet({ kind: 'cancel', invitation })} />
+                </div>
+              ))}
+            </Section>
+          ) : null}
           {sheet?.kind === 'invite' ? (
             <InviteSheet
               team={team}
@@ -109,7 +113,20 @@ export function TeamScreen() {
               }
             />
           ) : null}
-          {sheet?.kind === 'member' ? <MemberSheet member={sheet.member} team={team} onClose={close} done={(message) => runner.confirm(message)} /> : null}
+          {sheet?.kind === 'member' ? (
+            <MemberSheet
+              member={sheet.member}
+              team={team}
+              onClose={close}
+              done={(message) => runner.confirm(message)}
+              onCode={(code) =>
+                setSheet({
+                  kind: 'code',
+                  code: { title: 'Password code', explanation: `Give this code to ${sheet.member.displayName} in person. It works once, for one hour. They open Relay, choose “I have a password code” and pick a new password.`, code },
+                })
+              }
+            />
+          ) : null}
           {sheet?.kind === 'cancel' ? (
             <ConfirmSheet
               title="Cancel this invitation?"
@@ -130,7 +147,7 @@ export function TeamScreen() {
 
 function MemberRow({ member, team, open }: { member: Member; team: Team; open: () => void }) {
   const zone = useZone();
-  const fixed = member.role === 'owner' || member.isYou;
+  const opens = team.canManageAll ? member.role !== 'owner' && !member.isYou : member.canSetPin || member.canRemove;
   const stations = listStations(member.stationIds, team.stations);
   const inside = (
     <>
@@ -142,7 +159,7 @@ function MemberRow({ member, team, open }: { member: Member; team: Team; open: (
           {member.displayName}
           {member.isYou ? <span className="d-aside"> You</span> : null}
         </span>
-        <span className="o-row-detail">{member.email}</span>
+        {member.email ? <span className="o-row-detail">{member.email}</span> : null}
         {stations ? <span className="o-row-detail">Stations: {stations}</span> : null}
         {!member.hasPin && member.role !== 'support' ? (
           <span className="tone-warning small">
@@ -160,7 +177,7 @@ function MemberRow({ member, team, open }: { member: Member; team: Team; open: (
     </>
   );
   // An owner's access, and one's own, is not changed here.
-  if (fixed) return <div className="o-row d-member" data-testid={`member-${member.displayName}`}>{inside}</div>;
+  if (!opens) return <div className="o-row d-member" data-testid={`member-${member.displayName}`}>{inside}</div>;
   return (
     <button type="button" className="o-row o-row-link d-member" onClick={open} data-testid={`member-${member.displayName}`}>
       {inside}
@@ -241,7 +258,7 @@ function StationChecks({ stations, value, onChange, legend = 'Stations', hint = 
   );
 }
 
-function MemberSheet({ member, team, done, onClose }: { member: Member; team: Team; done: (message: string) => void; onClose: () => void }) {
+function MemberSheet({ member, team, done, onCode, onClose }: { member: Member; team: Team; done: (message: string) => void; onCode: (code: string) => void; onClose: () => void }) {
   const owner = useOwner();
   const runner = useActions();
   const [permissions, setPermissions] = useState<string[]>(member.permissions ?? []);
@@ -262,49 +279,87 @@ function MemberSheet({ member, team, done, onClose }: { member: Member; team: Te
   };
   // One sheet at a time: asking for the reason takes this one's place.
   if (removing) {
+    const here = owner.state.place?.location.name ?? 'this location';
+    let elsewhere = false;
     return (
       <ReasonSheet
         title={`Remove ${member.displayName}’s access?`}
-        message="They are signed out everywhere, immediately. The reason is kept in the audit log."
+        message={`They lose access to ${here} immediately, on every device. The reason is kept in the audit log.`}
         confirm="Remove access"
         danger
         suggestions={['No longer works here', 'Changed role', 'Added by mistake']}
-        submit={(reason) => owner.command('access.revokeMember', { membershipId: id, reason })}
-        done={() => done(`Access removed for ${member.displayName}`)}
+        submit={async (reason) => {
+          elsewhere = (await owner.command('access.revokeMember', { membershipId: id, reason })).result?.stillAtAnotherLocation === true;
+        }}
+        done={() => done(elsewhere ? `${member.displayName} removed from ${here}. They keep their access at another location.` : `Access removed for ${member.displayName}`)}
         onClose={onClose}
         testId="remove-sheet"
       />
     );
   }
+  const facts = (
+    <div className="d-facts">
+      <Fact label="Role" value={roleName(member.role)} />
+      {member.email ? <Fact label="Email" value={member.email} /> : null}
+    </div>
+  );
+  const pinPart = member.canSetPin ? (
+    <div className="d-block">
+      <Field label="New PIN (4 to 8 digits)" hint="Setting a new PIN signs this person out of any device they’re using.">
+        {(fieldId, describedBy) => <input id={fieldId} type="password" inputMode="numeric" autoComplete="off" maxLength={8} aria-describedby={describedBy} value={pin} onChange={(e) => setPin(e.target.value)} data-testid="member-pin" />}
+      </Field>
+      <ActionButton title="Set PIN" kind="plain" small disabled={!pinWellFormed(pin)} pending={runner.isPending('pin')} onClick={() => void setNewPin()} testId="member-pin-save" />
+      <p role="status">
+        {runner.feedback?.kind === 'success' ? (
+          <span className="o-good">
+            <Icon name="done" /> {runner.feedback.message}
+          </span>
+        ) : null}
+      </p>
+    </div>
+  ) : null;
+  const removePart = member.canRemove ? (
+    <div className="d-block">
+      <span className="d-danger">
+        <ActionButton title="Remove access" kind="plain" small onClick={() => setRemoving(true)} testId="remove-access" />
+      </span>
+      <p className="o-note">Takes effect immediately on every device.</p>
+    </div>
+  ) : null;
+  // Only a PIN and a way out: there is nothing here to save, so nothing asks to be saved.
+  if (!team.canManageAll) {
+    return (
+      <Sheet title={member.displayName} onClose={onClose} testId="member-sheet">
+        <Refusal runner={runner} />
+        {facts}
+        {pinPart}
+        {removePart}
+        <div className="sheet-actions">
+          <ActionButton title="Done" kind="plain" onClick={onClose} testId="member-done" />
+        </div>
+      </Sheet>
+    );
+  }
   return (
     <FormSheet title={member.displayName} confirm="Save" disabled={permissions.length === 0} runner={runner} submit={save} onClose={onClose} testId="member-sheet">
-      <div className="d-facts">
-        <Fact label="Role" value={roleName(member.role)} />
-        <Fact label="Email" value={member.email} />
-      </div>
+      {facts}
       <PermissionChecks allowed={allowed} value={permissions} onChange={setPermissions} />
       {kitchen && team.stations.length > 0 ? <StationChecks stations={team.stations} value={stations} onChange={setStations} /> : null}
-      <div className="d-block">
-        <Field label="New PIN (4 to 8 digits)" hint="Setting a new PIN signs this person out of any device they’re using.">
-          {(fieldId, describedBy) => <input id={fieldId} type="password" inputMode="numeric" autoComplete="off" maxLength={8} aria-describedby={describedBy} value={pin} onChange={(e) => setPin(e.target.value)} data-testid="member-pin" />}
-        </Field>
-        <ActionButton title="Set PIN" kind="plain" small disabled={!pinWellFormed(pin)} pending={runner.isPending('pin')} onClick={() => void setNewPin()} testId="member-pin-save" />
-        <p role="status">
-          {runner.feedback?.kind === 'success' ? (
-            <span className="o-good">
-              <Icon name="done" /> {runner.feedback.message}
-            </span>
-          ) : null}
-        </p>
-      </div>
-      <div className="d-block">
-        <span className="d-danger">
-          <ActionButton title="Remove access" kind="plain" small onClick={() => setRemoving(true)} testId="remove-access" />
-        </span>
-        <p className="o-note">Takes effect immediately on every device.</p>
-      </div>
+      {pinPart}
+      {member.canResetPassword ? (
+        <div className="d-block">
+          <ActionButton title="Create password code" kind="plain" small pending={runner.isPending('code')} onClick={() => void codeFrom(runner, onCode, () => owner.command('access.createPasswordReset', { membershipId: id }))} testId="password-code" />
+          <p className="o-note">If {member.displayName} forgot their password. The code works once, for one hour, and you give it to them in person.</p>
+        </div>
+      ) : null}
+      {removePart}
     </FormSheet>
   );
+}
+
+/** What the server refused, inside the sheet where it was asked. */
+function Refusal({ runner }: { runner: ActionRunner }) {
+  return runner.feedback?.kind === 'error' ? <Banner tone="critical" text={runner.feedback.message} testId="form-refusal" /> : null;
 }
 
 // MARK: Devices

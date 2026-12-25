@@ -214,6 +214,20 @@ final class ClosedLocationTests: XCTestCase {
         XCTAssertFalse(missing.endsAccess, "something else that is missing does not close the location")
     }
 
+    func testAScreenLeftAloneAsksForAPinAndIsNotLocked() {
+        let alone = APIError.server(status: 423, code: "PIN_REQUIRED", message: "", reasons: [], retryAfterSeconds: nil)
+        XCTAssertTrue(alone.needsPin)
+        XCTAssertFalse(alone.isLocked || alone.isSessionEnded || alone.endsAccess, "the board stays and nobody is sent to the lock screen")
+        let locked = APIError.server(status: 423, code: "SESSION_LOCKED", message: "", reasons: [], retryAfterSeconds: nil)
+        XCTAssertTrue(locked.isLocked && locked.endsAccess)
+        XCTAssertFalse(locked.needsPin)
+        // An invitation without a PIN is refused with the same code and has nothing to do with it.
+        let invitation = APIError.server(status: 422, code: "PIN_REQUIRED", message: "Choose a PIN.", reasons: [], retryAfterSeconds: nil)
+        XCTAssertFalse(invitation.needsPin)
+        XCTAssertEqual(invitation.message, "Choose a PIN.")
+        XCTAssertNil(APIError.streamEnded(by: "session.idle"), "the stream stays open")
+    }
+
     func testWhereToGoFromALocationThatIsGone() throws {
         let session = try session([("demo", true), ("real", false), ("other", false)])
         XCTAssertEqual(session.location(opening: nil, current: "other", inDemo: false), "other", "what is still open stays")

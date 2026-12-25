@@ -106,6 +106,17 @@ struct SessionOverview: Decodable {
     let businesses: [Business]
     let environment: Environment
     let idleLockSeconds: Int
+    /// The kitchen screen was left alone: its tickets can be read, and acting takes a PIN. Absent
+    /// from an older server, which locked the device instead.
+    let pinRequired: Bool?
+
+    /// A location of this name that the server lists and `known` does not: the one just added, when
+    /// the answer to adding it was lost on the way.
+    func added(named name: String, to businessId: String, since known: SessionOverview?) -> String? {
+        let before = Set((known?.businesses ?? []).flatMap(\.locations).map(\.id))
+        let wanted = name.trimmingCharacters(in: .whitespaces).lowercased()
+        return businesses.first { $0.id == businessId }?.locations.first { !before.contains($0.id) && $0.name.lowercased() == wanted }?.id
+    }
 
     /// The location to show: the one a shared device belongs to, the one asked for (`opening`), or
     /// the one that was open. If that is gone, another one, or nil when there is none. `inDemo` says
@@ -175,6 +186,8 @@ struct Board: Decodable {
     /// Minutes a ticket may take before it counts as late. Absent from an older server.
     let targetTicketMinutes: Int?
     let wholeKitchen: Bool
+    /// The screen was left alone: tickets keep coming, and acting takes a PIN.
+    let pinRequired: Bool?
     let stations: [StationRef]
     let orders: [BoardOrder]
 }
@@ -187,6 +200,9 @@ struct BoardOrder: Decodable, Identifiable, Equatable {
         let state: String
         let version: Int
         let reason: String?
+        /// Until when, by the server's clock, the person reading may take their Hand off back.
+        /// Nil when they may not: someone else tapped it, time is up, or the order changed since.
+        let undoHandoffUntil: Date?
     }
     struct Change: Decodable, Identifiable, Equatable {
         let id: String
@@ -222,6 +238,8 @@ struct BoardOrder: Decodable, Identifiable, Equatable {
         let kind: String
         let committedAt: Date
         let by: String?
+        /// A manager closed a ticket nobody had tapped. Nobody handed it off.
+        let closedByManager: Bool?
     }
 
     let id: String
@@ -264,6 +282,8 @@ struct Portion: Decodable, Identifiable, Equatable {
         /// Until when, by the server's clock, the person reading may take this Start back.
         /// Nil when they may not: someone else started it, time is up, or another station began.
         let undoStartUntil: Date?
+        /// The same for Ready, which goes back with kitchen.recallTask.
+        let undoReadyUntil: Date?
     }
 
     let attemptId: String
@@ -338,6 +358,10 @@ struct Today: Decodable {
             let status: String
             let displayName: String
         }
+        /// Open and past the target at this moment. Absent from an older server.
+        let lateNow: Int?
+        /// Still open from an earlier day. Absent from an older server.
+        let oldTickets: Int?
         let needsDecision: Int
         let openExceptions: Int
         let unclassifiedPortions: Int
@@ -355,8 +379,22 @@ struct Today: Decodable {
         let replacement: Bool
         let openedAt: Date
         let handedOffAt: Date?
-        let seconds: Int
+        /// Nil for a ticket a manager closed: nobody knows when it left the kitchen.
+        let seconds: Int?
         let late: Bool
+        /// Absent from an older server.
+        let closedByManager: Bool?
+        var id: String { runId }
+    }
+    /// A ticket nobody finished, still open from an earlier day. It is not part of today's numbers.
+    struct OldTicket: Decodable, Identifiable {
+        let runId: String
+        let orderId: String
+        let displayReference: String
+        let serviceType: String
+        let tableRef: String?
+        let pickupRef: String?
+        let openedAt: Date
         var id: String { runId }
     }
     struct Remake: Decodable, Identifiable {
@@ -398,6 +436,8 @@ struct Today: Decodable {
     let numbers: Numbers
     let attention: Attention
     let tickets: [Ticket]
+    /// Absent from an older server.
+    let oldTickets: [OldTicket]?
     let remakes: [Remake]
     let low: [LowItem]
     let waste: [WasteItem]
@@ -597,6 +637,12 @@ struct OrderDetail: Decodable {
         let handedOffAt: Date?
         let seconds: Int?
         let late: Bool?
+        /// Whether this person may close it now: late, still open, and theirs to decide.
+        /// This and the two below are absent from an older server.
+        let canClose: Bool?
+        /// "cooked" or "not_cooked" once a manager closed it, and who did.
+        let closedOutcome: String?
+        let closedBy: String?
         let attempts: [Attempt]
     }
     struct Decision: Decodable {
@@ -846,7 +892,8 @@ struct Team: Decodable {
     struct Member: Decodable, Identifiable {
         let membershipId: String
         let displayName: String
-        let email: String
+        /// Nil for a manager who only looks after the kitchen and pass staff.
+        let email: String?
         let role: String
         let hasPin: Bool
         let permissions: [String]?
@@ -855,6 +902,10 @@ struct Team: Decodable {
         let expiresAt: Date?
         let expired: Bool
         let isYou: Bool
+        /// What the signed-in person may do for this one. Absent from an older server.
+        let canSetPin: Bool?
+        let canRemove: Bool?
+        let canResetPassword: Bool?
         var id: String { membershipId }
     }
     struct Invitation: Decodable, Identifiable {
@@ -873,6 +924,9 @@ struct Team: Decodable {
         let defaults: [String]
         let allowed: [String]
     }
+    /// False for a manager who may only set PINs for, and remove, the people listed. Absent from an
+    /// older server, where only someone who manages everyone could open Team.
+    let canManageAll: Bool?
     let members: [Member]
     let invitations: [Invitation]
     let roles: [RoleOption]
@@ -977,6 +1031,11 @@ struct ExceptionList: Decodable {
         let orderReference: String?
         let sourceType: String?
         let sourceId: String?
+        /// The dish it is about. An item the menu does not have yet has a name and no `menuItemId`.
+        /// Absent from an older server.
+        let itemName: String?
+        let menuItemId: String?
+        let recipeId: String?
         let status: String
         let resolution: String?
         let resolutionNote: String?

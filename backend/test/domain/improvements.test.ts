@@ -434,3 +434,143 @@ test('a manager sets a new PIN for kitchen staff and removes one who left, and n
   const cook2 = await biz.staff('Asa Assembly', 'kitchen', ['kitchen.work']);
   assert.equal((await biz.fail('access.revokeMember', { membershipId: other.membershipId, reason: 'No' + ' way' }, { as: cook2 })).code, 'PERMISSION_DENIED');
 });
+
+// ---- What the independent review found ----
+
+const special = async (biz: Biz, stationIds: string[]): Promise<string> => {
+  const id = await biz.menuItem('item_special', 'Special');
+  await biz.cmd('config.mapMenuItem', { menuItemId: id, stationIds });
+  return id;
+};
+const specials = async (biz: Biz, ref: string, quantity = '1') => (await biz.deliver(biz.order(ref, [{ externalItemId: 'item_special', name: 'Special', quantity }]))).orderId;
+const recipe = async (biz: Biz, k: Kitchen) =>
+  (await biz.cmd('config.publishRecipe', { name: 'Special', components: [{ ingredientId: k.beef, quantity: '0.150', unit: 'kg' }] })).result.recipeId as string;
+const at = async (biz: Biz, orderId: string) => (await biz.tasks(orderId)).map((t) => [t.item, t.station]).sort();
+
+test('taking every station off a dish leaves the tickets already waiting where they are', async () => {
+  const { biz, k } = await start('No stations');
+  const id = await special(biz, [k.grill]);
+  const orderId = await specials(biz, 'R-1');
+  const recipeId = await recipe(biz, k);
+  await biz.cmd('config.mapMenuItem', { menuItemId: id, recipeId, stationIds: [] });
+  assert.deepEqual(await at(biz, orderId), [['Special', 'Grill']]);
+  assert.deepEqual(await biz.stock(k.beef), ['5.000', '0.150', '4.850'], 'and it takes the recipe');
+  await biz.cmd('orders.reprocess', { orderId });
+  assert.deepEqual(await at(biz, orderId), [['Special', 'Grill']], 'also when a person tries the order again');
+  await cookAll(biz, orderId);
+  await biz.cmd('kitchen.handoff', await onRun(biz, orderId));
+  assert.equal((await biz.run(orderId)).state, 'handed_off');
+});
+
+test('choosing other stations for a dish moves new orders, not the tickets in the kitchen', async () => {
+  const { biz, k } = await start('Other stations');
+  const id = await special(biz, [k.grill]);
+  const orderId = await specials(biz, 'R-2');
+  await biz.cmd('config.routeCategory', { category: null, stationIds: [k.assembly] });
+  await biz.cmd('config.mapMenuItem', { menuItemId: id, recipeId: await recipe(biz, k) });
+  assert.deepEqual(await at(biz, orderId), [['Special', 'Grill']]);
+  assert.deepEqual(await at(biz, await specials(biz, 'R-3')), [['Special', 'Assembly']]);
+});
+
+test('setting up one dish leaves the other dishes of the order as a person settled them', async () => {
+  const { biz, k } = await start('Settled dish');
+  const soda = await biz.menuItem('item_soda', 'Soda');
+  const id = await special(biz, [k.grill]);
+  const { orderId } = await biz.deliver(
+    biz.order('R-4', [
+      { externalItemId: 'item_soda', name: 'Soda', quantity: '1' },
+      { externalItemId: 'item_special', name: 'Special', quantity: '1' },
+    ]),
+  );
+  const e = (await problems(biz)).find((x) => x.type === 'UNROUTED_ITEM');
+  await biz.cmd('exceptions.resolve', { exceptionId: e.id, resolution: 'accepted', note: 'Served from the bar' });
+  const recipeId = await recipe(biz, k);
+  await biz.cmd('config.mapMenuItem', { menuItemId: soda, stationIds: [k.assembly], recipeId });
+  assert.deepEqual(await at(biz, orderId), [['Special', 'Grill']]);
+  await biz.cmd('config.mapMenuItem', { menuItemId: id, recipeId });
+  assert.deepEqual(await at(biz, orderId), [['Special', 'Grill']], 'the soda was served already');
+  assert.deepEqual(await biz.stock(k.beef), ['5.000', '0.150', '4.850']);
+});
+
+test('switching a dish to “by weight” does not multiply the portions already ordered', async () => {
+  const { biz, k } = await start('By weight');
+  const id = await special(biz, [k.grill]);
+  const draft = biz.order('R-5', [{ externalItemId: 'item_special', name: 'Special', quantity: '2' }]);
+  const { orderId } = await biz.deliver(draft);
+  await biz.cmd('config.mapMenuItem', { menuItemId: id, recipeId: await recipe(biz, k), quantityKind: 'weighed' });
+  assert.deepEqual(await biz.stock(k.beef), ['5.000', '0.300', '4.700']);
+  // Nor when the POS sends the order again, or a portion of it is cooked again.
+  draft.paymentState = 'paid';
+  await biz.deliver(draft);
+  await biz.cmd('orders.reprocess', { orderId });
+  assert.deepEqual(await biz.stock(k.beef), ['5.000', '0.300', '4.700']);
+  const [first] = await biz.tasks(orderId);
+  await biz.act('kitchen.startTask', first!.taskId);
+  assert.deepEqual(await biz.stock(k.beef), ['4.850', '0.150', '4.700']);
+  const now = (await biz.tasks(orderId)).find((t) => t.taskId === first!.taskId)!;
+  await biz.cmd('kitchen.reportMistake', {
+    attemptId: now.attemptId,
+    kind: 'dropped',
+    expectedOrderVersion: now.orderVersion,
+    expectedRunVersion: now.runVersion,
+    expectedAttemptVersion: now.attemptVersion,
+  });
+  for (const t of await biz.tasks(orderId)) await biz.act('kitchen.startTask', t.taskId);
+  assert.deepEqual(await biz.stock(k.beef), ['4.550', '0.000', '4.550'], 'two portions and one dropped: three, never four');
+  draft.lines[0]!.quantity = '3';
+  draft.lines[0]!.releasedQuantity = '3';
+  await biz.deliver(draft);
+  assert.deepEqual(await biz.stock(k.beef), ['4.550', '0.150', '4.400'], 'one more is one more');
+  // A new order is by weight: one portion of 1.5.
+  await specials(biz, 'R-6', '1.5');
+  assert.deepEqual(await biz.stock(k.beef), ['4.550', '0.375', '4.175']);
+});
+
+test('moved work keeps who started it, can be undone, and is not sent back', async () => {
+  const { biz, k } = await start('Moved and started');
+  const one = await burgers(biz, 'R-7', '1');
+  const grill = (await biz.tasks(one)).find((t) => t.station === 'Grill')!;
+  await biz.act('kitchen.startTask', grill.taskId);
+  await biz.cmd('config.moveStationWork', { fromStationId: k.grill, toStationId: k.assembly, futureOrders: false });
+  const task = async (orderId: string) => (await boardOf(biz)).orders.find((x: any) => x.id === orderId).portions[0].tasks;
+  const [t] = await task(one);
+  assert.deepEqual([(await task(one)).length, t.state, typeof t.startedBy], [1, 'preparing', 'string']);
+  assert.ok(t.undoStartUntil);
+  await biz.act('kitchen.undoStart', t.id);
+  assert.deepEqual(await biz.stock(k.beef), ['5.000', '0.150', '4.850']);
+
+  // Not started before the move: Start at the other station can be undone too.
+  await biz.act('kitchen.startTask', t.id);
+  await biz.act('kitchen.undoStart', t.id);
+
+  // Two people had started: nobody can take back the other's work.
+  const two = await burgers(biz, 'R-8', '1');
+  for (const x of await biz.tasks(two)) await biz.act('kitchen.startTask', x.taskId);
+  await biz.cmd('config.moveStationWork', { fromStationId: k.grill, toStationId: k.assembly, futureOrders: false });
+  const [both] = await task(two);
+  assert.equal(both.undoStartUntil, null);
+
+  // New orders still go to the grill; what was moved stays moved when the order changes or is remade.
+  const fryer = (await biz.cmd('config.createStation', { label: 'Fryer' })).result.stationId as string;
+  const draft = biz.order('R-9', [{ externalItemId: 'item_burger', name: 'Burger', quantity: '1' }]);
+  const { orderId } = await biz.deliver(draft);
+  await biz.cmd('config.moveStationWork', { fromStationId: k.grill, toStationId: fryer, futureOrders: false });
+  draft.lines[0]!.note = 'No onions';
+  await biz.deliver(draft);
+  const moved = [
+    ['Burger', 'Assembly'],
+    ['Burger', 'Fryer'],
+  ];
+  assert.deepEqual(await at(biz, orderId), moved);
+  const f = (await biz.tasks(orderId)).find((x) => x.station === 'Fryer')!;
+  await biz.act('kitchen.startTask', f.taskId);
+  const now = (await biz.tasks(orderId)).find((x) => x.taskId === f.taskId)!;
+  await biz.cmd('kitchen.reportMistake', {
+    attemptId: now.attemptId,
+    kind: 'dropped',
+    expectedOrderVersion: now.orderVersion,
+    expectedRunVersion: now.runVersion,
+    expectedAttemptVersion: now.attemptVersion,
+  });
+  assert.deepEqual(await at(biz, orderId), moved);
+});

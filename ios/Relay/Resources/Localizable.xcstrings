@@ -41,6 +41,16 @@
         }
       }
     },
+    "%@ closed by a manager at %@: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ cerrada por un gerente a las %2$@: %3$@"
+          }
+        }
+      }
+    },
     "%@ handed off at %@ by %@" : {
       "localizations" : {
         "es" : {
@@ -121,6 +131,26 @@
         }
       }
     },
+    "%lld at %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld en %2$@"
+          }
+        }
+      }
+    },
+    "%lld digits entered" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dígitos escritos"
+          }
+        }
+      }
+    },
     "%lld hr %lld min" : {
       "localizations" : {
         "es" : {
@@ -167,6 +197,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld × %2$@"
+          }
+        }
+      }
+    },
+    "1 digit entered" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 dígito escrito"
           }
         }
       }
@@ -271,6 +311,16 @@
         }
       }
     },
+    "At least %lld characters. You are signed out everywhere else you signed in with your password." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al menos %lld caracteres. Se cierra tu sesión en los demás lugares donde entraste con tu contraseña."
+          }
+        }
+      }
+    },
     "At least three characters. The reason is kept in the history." : {
       "localizations" : {
         "es" : {
@@ -287,6 +337,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Disponible"
+          }
+        }
+      }
+    },
+    "Being made" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En preparación"
           }
         }
       }
@@ -421,6 +481,36 @@
         }
       }
     },
+    "Clear" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borrar todo"
+          }
+        }
+      }
+    },
+    "Closed by a manager" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrada por un gerente"
+          }
+        }
+      }
+    },
+    "Closed by a manager at %@: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrada por un gerente a las %1$@: %2$@"
+          }
+        }
+      }
+    },
     "Code %@" : {
       "localizations" : {
         "es" : {
@@ -501,6 +591,16 @@
         }
       }
     },
+    "Delete the last digit" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borrar el último dígito"
+          }
+        }
+      }
+    },
     "Delivery" : {
       "localizations" : {
         "es" : {
@@ -517,6 +617,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dev"
+          }
+        }
+      }
+    },
+    "Digit %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dígito %@"
           }
         }
       }
@@ -571,12 +681,42 @@
         }
       }
     },
+    "Empty" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vacío"
+          }
+        }
+      }
+    },
     "Enter PIN for %@" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Escribe el PIN de %@"
+          }
+        }
+      }
+    },
+    "Enter your PIN" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe tu PIN"
+          }
+        }
+      }
+    },
+    "Enter your PIN to continue." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe tu PIN para seguir."
           }
         }
       }
@@ -641,6 +781,16 @@
         }
       }
     },
+    "Forgot your password? I have a code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Olvidaste tu contraseña? Tengo un código"
+          }
+        }
+      }
+    },
     "Guest cancelled it" : {
       "localizations" : {
         "es" : {
@@ -687,6 +837,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Entregar"
+          }
+        }
+      }
+    },
+    "Hand off can only be undone for 30 seconds. If something is missing, open a replacement." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La entrega solo se puede deshacer durante 30 segundos. Si falta algo, usa Reponer."
+          }
+        }
+      }
+    },
+    "Hand off undone on ticket %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrega deshecha en la orden %@"
           }
         }
       }
@@ -777,6 +947,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tengo un código de invitación"
+          }
+        }
+      }
+    },
+    "I worked here before and forgot my password" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya trabajé aquí y olvidé mi contraseña"
+          }
+        }
+      }
+    },
+    "If this email already has a Relay account, enter the password you already use." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si este correo ya tiene una cuenta de Relay, escribe la contraseña que ya usas."
           }
         }
       }
@@ -941,16 +1131,6 @@
         }
       }
     },
-    "Missing" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Falta"
-          }
-        }
-      }
-    },
     "Missing from the order" : {
       "localizations" : {
         "es" : {
@@ -1001,12 +1181,32 @@
         }
       }
     },
+    "New" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nueva"
+          }
+        }
+      }
+    },
     "New here?" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "¿Primera vez aquí?"
+          }
+        }
+      }
+    },
+    "New password" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contraseña nueva"
           }
         }
       }
@@ -1077,6 +1277,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No hay órdenes para esta estación"
+          }
+        }
+      }
+    },
+    "Not all of it was sent" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se envió todo"
           }
         }
       }
@@ -1191,6 +1401,16 @@
         }
       }
     },
+    "Off" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivado"
+          }
+        }
+      }
+    },
     "Oldest ticket · %@" : {
       "localizations" : {
         "es" : {
@@ -1211,6 +1431,16 @@
         }
       }
     },
+    "On" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activado"
+          }
+        }
+      }
+    },
     "On hand" : {
       "localizations" : {
         "es" : {
@@ -1227,6 +1457,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Detenida: un gerente debe revisar esta orden"
+          }
+        }
+      }
+    },
+    "Only the person who tapped Hand off can undo it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo la persona que tocó Entregar puede deshacerlo."
           }
         }
       }
@@ -1391,6 +1631,16 @@
         }
       }
     },
+    "Password code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Código de contraseña"
+          }
+        }
+      }
+    },
     "Pickup %@" : {
       "localizations" : {
         "es" : {
@@ -1437,6 +1687,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Listas para entregar: %lld"
+          }
+        }
+      }
+    },
+    "Ready undone on ticket %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listo deshecho en la orden %@"
           }
         }
       }
@@ -1641,6 +1901,16 @@
         }
       }
     },
+    "Save and sign in" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar e iniciar sesión"
+          }
+        }
+      }
+    },
     "Scheduled for %@ · %@ %@" : {
       "localizations" : {
         "es" : {
@@ -1831,6 +2101,16 @@
         }
       }
     },
+    "Sound for new tickets" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonido de órdenes nuevas"
+          }
+        }
+      }
+    },
     "Staff meal" : {
       "localizations" : {
         "es" : {
@@ -1971,6 +2251,16 @@
         }
       }
     },
+    "That code isn’t right. Check it and try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese código no es correcto. Revísalo e inténtalo de nuevo."
+          }
+        }
+      }
+    },
     "That didn’t match" : {
       "localizations" : {
         "es" : {
@@ -1997,6 +2287,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La cocina los hace otra vez para la misma venta, y descuentan inventario de nuevo al empezar. La primera entrega queda en el historial de la orden."
+          }
+        }
+      }
+    },
+    "The next step asks for a PIN" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El próximo paso pide un PIN"
+          }
+        }
+      }
+    },
+    "The order changed after it was handed off, so this can’t be undone. Check the change on the ticket." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La orden cambió después de entregarla, así que ya no se puede deshacer. Revisa el cambio en la orden."
+          }
+        }
+      }
+    },
+    "The owner of the restaurant makes the code under Setup, then Team, and gives it to you in person. It works once, for one hour." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El dueño del restaurante crea el código en Setup (configuración) y luego Team (equipo), y te lo da en persona. Sirve una sola vez, durante una hora."
+          }
+        }
+      }
+    },
+    "The password you choose above replaces the old one. This works only if you no longer have access at any restaurant." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La contraseña que elijas arriba reemplaza la anterior. Solo funciona si ya no tienes acceso en ningún restaurante."
           }
         }
       }
@@ -2037,6 +2367,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aquí no hay ningún inicio que deshacer."
+          }
+        }
+      }
+    },
+    "This account is also used at another restaurant, so this code can’t change its password." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta cuenta también se usa en otro restaurante, así que este código no puede cambiar su contraseña."
           }
         }
       }
@@ -2087,6 +2427,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este código se muestra una sola vez. No se puede recuperar después de cerrar esta pantalla."
+          }
+        }
+      }
+    },
+    "This code was already used. If you have just chosen a new password, sign in with it. If not, ask the owner for a new code." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este código ya se usó. Si acabas de elegir una contraseña nueva, inicia sesión con ella. Si no, pide al dueño un código nuevo."
           }
         }
       }
@@ -2151,6 +2501,26 @@
         }
       }
     },
+    "This email already has a Relay account with a different password. Enter the one you already use." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este correo ya tiene una cuenta de Relay con otra contraseña. Escribe la que ya usas."
+          }
+        }
+      }
+    },
+    "This invitation was already used. If it was you, you already have access. If not, ask for a new one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta invitación ya se usó. Si fuiste tú, ya tienes acceso. Si no, pide una nueva."
+          }
+        }
+      }
+    },
     "This item changed again while this was open. Read the change, then send your decision." : {
       "localizations" : {
         "es" : {
@@ -2201,6 +2571,16 @@
         }
       }
     },
+    "This order is not handed off, so there is nothing to undo." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta orden no está entregada, así que no hay nada que deshacer."
+          }
+        }
+      }
+    },
     "This order is not ready to hand off yet." : {
       "localizations" : {
         "es" : {
@@ -2241,6 +2621,26 @@
         }
       }
     },
+    "This screen was left alone. What you tapped is sent after your PIN." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nadie usó esta pantalla por un rato. Lo que tocaste se envía después de tu PIN."
+          }
+        }
+      }
+    },
+    "This ticket has changed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta orden cambió"
+          }
+        }
+      }
+    },
     "This ticket went back to the kitchen while this was open. Check it before you send more." : {
       "localizations" : {
         "es" : {
@@ -2257,6 +2657,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Orden %@"
+          }
+        }
+      }
+    },
+    "Ticket %@ is no longer as it was when you tapped it, so that was not sent. Check the ticket and tap again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La orden %@ ya no está como cuando la tocaste, así que eso no se envió. Revisa la orden y toca otra vez."
+          }
+        }
+      }
+    },
+    "Ticket %@: %lld of %lld went through." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orden %1$@: se hicieron %2$lld de %3$lld."
           }
         }
       }
@@ -2311,6 +2731,26 @@
         }
       }
     },
+    "Too many attempts. Try again in %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demasiados intentos. Vuelve a intentarlo en %@."
+          }
+        }
+      }
+    },
+    "Too many wrong tries. Try again in %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demasiados intentos fallidos. Intenta otra vez en %@."
+          }
+        }
+      }
+    },
     "Try again" : {
       "localizations" : {
         "es" : {
@@ -2347,6 +2787,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deshacer"
+          }
+        }
+      }
+    },
+    "Undo Hand off for ticket %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deshacer la entrega de la orden %@"
+          }
+        }
+      }
+    },
+    "Undo Ready for %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deshacer listo de %@"
           }
         }
       }
@@ -2481,6 +2941,26 @@
         }
       }
     },
+    "You can try again now." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya puedes intentar otra vez."
+          }
+        }
+      }
+    },
+    "You have a different role at another location of this restaurant. Ask for an invitation with the same role." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tienes otro puesto en otra ubicación de este restaurante. Pide una invitación con el mismo puesto."
+          }
+        }
+      }
+    },
     "Your access ended. Sign in again to continue." : {
       "localizations" : {
         "es" : {
@@ -2577,6 +3057,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "alguien"
+          }
+        }
+      }
+    },
+    "waiting for %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "falta %@"
           }
         }
       }
