@@ -239,7 +239,7 @@ step.
 - [ ] Phase 3, "setup in two parts". Written; server parts tested here; **the iOS screens
       have not been compiled or run on a simulator yet**. The demo restaurant is **not
       started**: decision 8 goes to José first.
-      - Server (95 tests pass): the setup checklist is two parts, "The kitchen is live"
+      - Server (97 tests pass): the setup checklist is two parts, "The kitchen is live"
         (restaurant, POS, POS location, menu, stations, routing, a kitchen screen, staff, a
         first ticket) and "Every ingredient accounted for" (recipes for the best sellers, the
         opening count), with `kitchenLive` and `coverage` ("N of M items track stock"). Menu
