@@ -143,6 +143,7 @@ Other runs since the first complete one:
 | 51786588324 | 7e1c382 | The same |
 | 51795984029 | 287fe80 | Acceptance passed; macOS ended the iPhone accessibility test program before a test began |
 | 51822302095 | ead97c5 | Failed: the owner tour on iPhone stopped before it opened a screen. The test asks the Simulated POS for a ticket, and the server answered 503 after 13 seconds, on a machine with a load of about 250. Everything else passed, the owner tour on iPad included |
+| 51827069950 | 315b261 | First join of the 13 improvements. Failed: the owner tour on both devices, because the test closed the export sheet but stayed on the export screen, so it did not find Add location. Everything else passed. Corrected in the test |
 
 #### The slow PIN unlock
 
@@ -211,21 +212,21 @@ against the real local server.
 
 | Part | Checks |
 | --- | --- |
-| Unit tests | 109 |
-| Owner: stock, recipes, menu | 123 |
-| Owner: today, orders, records, settings | 113 |
-| Layout: nothing cut off or overlapping, phone to desktop, up to 200% text | 21 |
-| Loading, waiting and confirmation states | 132 |
-| Kitchen and pass | 47 |
-| Other states | 49 |
-| Demo restaurant | 52 |
-| Two screens at once | 46 |
-| Kitchen and pass, on the release build | 47 |
+| Unit tests | 155 |
+| Owner: stock, recipes, menu | 135 |
+| Owner: today, orders, records, settings | 241 |
+| Layout: nothing cut off or overlapping, phone to desktop, up to 200% text | 29 |
+| Loading, waiting and confirmation states | 136 |
+| Kitchen and pass | 154 |
+| Other states | 57 |
+| Demo restaurant | 54 |
+| Two screens at once | 47 |
+| Kitchen and pass, on the release build | 154 |
 | Release build carries no testing tools, fixture password, local address or source maps | 12 |
 
 All passed. Not tried in Safari or Firefox, on a real tablet or phone, or with a screen reader.
 
-The first try of this version failed: on an ingredient's screen the Details row was in view but took
+An earlier version failed on its first try: on an ingredient's screen the Details row was in view but took
 no taps for 20 seconds.
 
 - Established: a row that slides to a new place takes no taps until the browser has finished the
@@ -256,6 +257,12 @@ It is not a release approval. The exceptions were in the tests and the documents
 no browser run opened the web release build; the two retry cases above; no report of a slow unlock;
 a race in the unlock helper that could fail wrongly; two outdated statements in the documents. All
 five are changed since; the simulator run on that change is recorded in `BUILD-STATUS.md`.
+
+The 13 approved improvements were certified the same day by another separate reviewer: `1c00ef0` with
+exceptions, and `6bb0aeb`, where all eight findings were closed, without; the iOS part on the condition
+that its simulator run passes. What changed after that, and what was left as it is, stands in
+`BUILD-STATUS.md`.
+
 The requirement list R00 to R20 has not been marked: it is only in the master prompt on José's Mac.
 
 ## Evidence
