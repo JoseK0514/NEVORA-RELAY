@@ -21,6 +21,8 @@ export const SPANISH = {
   'No kitchen access': 'Sin acceso a la cocina',
   'Your role doesn’t include the kitchen board.': 'Tu puesto no incluye la pantalla de cocina.',
   'Loading tickets…': 'Cargando órdenes…',
+  'Still loading. The connection may be slow.': 'Sigue cargando. La conexión puede ser lenta.',
+  'Nothing left to make': 'No queda nada por preparar',
   'Connecting to the kitchen…': 'Conectando con la cocina…',
   'Reconnecting. These tickets were last updated at %@.': 'Reconectando. Estas órdenes se actualizaron por última vez a las %@.',
   'Reconnecting. Showing the last known tickets; they may be out of date.': 'Reconectando. Se muestran las últimas órdenes conocidas; pueden estar desactualizadas.',

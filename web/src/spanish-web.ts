@@ -11,4 +11,8 @@ export const WEB_SPANISH: Record<string, string> = {
   'Close': 'Cerrar',
   'Fewer': 'Menos',
   'More': 'Más',
+  'Reconnecting. Last updated at %@.': 'Reconectando. Última actualización: %@.',
+  'Reconnecting…': 'Reconectando…',
+  'Still waiting for the server. The connection may be slow.': 'Aún se espera al servidor. La conexión puede ser lenta.',
+  'This takes longer than usual. Relay keeps trying.': 'Esto tarda más de lo normal. Relay sigue intentándolo.',
 };
