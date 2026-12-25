@@ -2,6 +2,8 @@
 // keyboard and the screen reader are back on the screen below straight away; what fades is a still
 // picture of it, which cannot be pressed, focused or read out.
 
+import { endInTime } from './motion.ts';
+
 const LEAVE_MS = 160;
 const LEAVE_REDUCED_MS = 120;
 const EASE_IN = 'cubic-bezier(0.4, 0, 1, 1)';
@@ -74,7 +76,7 @@ function fade({ element, scrolled, opacity, dim }: Picture): void {
   const away = reduced ? { opacity: 0 } : { opacity: 0, translate: '0 8px', scale: '0.99' };
   const from = reduced ? { opacity } : { opacity, translate: '0 0', scale: '1' };
   element.animate([{ opacity: dim }, { opacity: 0 }], { ...timing, pseudoElement: '::backdrop' });
-  const leaving = element.animate([from, away], timing);
+  const leaving = endInTime(element.animate([from, away], timing), reduced ? LEAVE_REDUCED_MS : LEAVE_MS);
   const remove = () => element.remove();
   leaving.finished.then(remove, remove);
 }

@@ -111,7 +111,7 @@ It starts the local stack on its own disposable database, boots an iPhone and an
 and drives the real app against the real server. On GitHub these are the four jobs
 "UI tests (acceptance, phone, owner, accessibility)".
 
-Latest complete run: 51753219612 (commit 1e1cdd5). Every job passed.
+Latest complete run: 51807181744 (commit 487568c). Every job passed, and every test on its first try.
 
 | Test | Device | Result |
 | --- | --- | --- |
@@ -122,13 +122,38 @@ Latest complete run: 51753219612 (commit 1e1cdd5). Every job passed.
 | Undo Start | iPhone | Passed |
 | Kitchen in Spanish, a cook reports a dropped burger | iPhone | Passed |
 | Owner tour: every management area, a delivery in kg and in lb, a stock count | iPhone, iPad | Passed |
-| Reconnect, catch-up after an outage, background and return, changed order, revoked device | iPad | Passed on the second try (see below) |
+| Reconnect, catch-up after an outage, background and return, changed order, revoked device | iPad | Passed |
 | Larger text, dark appearance, accessibility audit | iPhone, iPad | Passed |
 
-The runner repeats a test only when the simulator or the test program stops responding, never
-for a failed check (the warm-up launch is the exception: it may be repeated for any reason). That happened once: the reconnect test's first try hung when the keyboard
-opened (the app's event loop did not go idle for 60 s and the query timed out) before the app
-had been paired. Both logs are in the evidence.
+The runner repeats a test only when the simulator or the test program does not start or stops
+responding (the warm-up launch is the exception: it may be repeated for any reason). A failed
+check is not repeated. Up to commit 487568c two cases escaped that rule: the acceptance pair ran
+again if one device had a start problem even when the other had failed a check, and "Lost
+connection to the application", which an app crash also reports, counted as a simulator problem.
+Neither was used in run 51807181744. Both now fail the run, and the logs of every try are kept.
+
+Runs between the two complete ones:
+
+| Run | Commit | Result |
+| --- | --- | --- |
+| 51770238531 | 0fbb83b | Passed; the acceptance pair needed three starts (the first two found no simulator) |
+| 51777771937 | a661071 | Acceptance failed at the PIN screen, before any order was sent; the rest passed |
+| 51786588324 | 7e1c382 | The same |
+| 51795984029 | 287fe80 | Acceptance passed; macOS ended the iPhone accessibility test program before a test began |
+
+#### The slow PIN unlock
+
+In the two failed runs the app took 18 to 36 seconds (iPhone) and 8 to 30 seconds (iPad) to go on
+after the server had accepted the PIN. Unlock is timed step by step since 287fe80. Of 22 timed
+unlocks in the last two runs, that step took 1.2 seconds or less in 21, and 7.2 seconds in one: the
+server had answered in 0.46 s and saving the session took 0.02 s, while the machine had a load of
+about 520 with two simulators open. In the failed runs both simulators stalled and resumed together.
+
+- Established: the wait is in the app after the server's answer, not in the server or the keychain.
+- Likely, not proven: the overloaded test machine causes it. No code that blocks was found.
+- Open: it has not been timed on a real iPad. Do that before a pilot.
+
+The tests wait up to 60 seconds for an unlock and report one that takes more than 5.
 
 Acceptance A totals observed on the simulators in that run (beef kg, buns each; on hand /
 reserved / available), each equal to the required value:
@@ -184,7 +209,7 @@ against the real local server.
 | Part | Checks |
 | --- | --- |
 | Unit tests | 109 |
-| Owner: stock, recipes, menu | 120 |
+| Owner: stock, recipes, menu | 123 |
 | Owner: today, orders, records, settings | 113 |
 | Layout: nothing cut off or overlapping, phone to desktop, up to 200% text | 21 |
 | Loading, waiting and confirmation states | 132 |
@@ -192,9 +217,25 @@ against the real local server.
 | Other states | 49 |
 | Demo restaurant | 52 |
 | Two screens at once | 46 |
+| Kitchen and pass, on the release build | 47 |
 | Release build carries no testing tools, fixture password, local address or source maps | 12 |
 
 All passed. Not tried in Safari or Firefox, on a real tablet or phone, or with a screen reader.
+
+The first try of this version failed: on an ingredient's screen the Details row was in view but took
+no taps for 20 seconds.
+
+- Established: a row that slides to a new place takes no taps until the browser has finished the
+  movement, and at that step the browser had not started it yet in three recorded runs. A movement
+  that is kept from starting leaves the row dead in the same way.
+- Likely, not proven: the browser left the movement waiting in the failed try. It did not happen
+  again in 139 slides and three full runs of that part.
+- Changed: such a movement is ended after its time plus 0.4 seconds. The same goes for the fading
+  picture of a closed sheet. The owner stock run now keeps every movement from starting at that step
+  and gives the row 5 seconds to answer. Without the limit it never does.
+- The first version of that test looked once, after a second, and failed once in the full check with
+  the limit in place. It is likely that it looked too early on a busy machine: 73 forced stalls under
+  load all recovered.
 
 ## Not run
 
@@ -203,6 +244,16 @@ All passed. Not tried in Safari or Firefox, on a real tablet or phone, or with a
   code.
 - **Physical devices, a real POS, hosted environments, TestFlight.** Outside this build; each
   needs separate approval.
+
+## Certificate
+
+A separate reviewing agent certified commit 487568c on December 25, 2026:
+**certified with exceptions**, for local development use with synthetic data and the Simulated POS.
+It is not a release approval. The exceptions were in the tests and the documents, not in the app:
+no browser run opened the web release build; the two retry cases above; no report of a slow unlock;
+a race in the unlock helper that could fail wrongly; two outdated statements in the documents. All
+five are changed since; the simulator run on that change is recorded in `BUILD-STATUS.md`.
+The requirement list R00 to R20 has not been marked: it is only in the master prompt on José's Mac.
 
 ## Evidence
 

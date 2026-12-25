@@ -35,7 +35,7 @@ step.
 ## In progress
 
 - [x] UI tests on GitHub macOS simulators: two-simulator Acceptance A, onboarding, owner tour,
-      reconnect and revocation, accessibility audit. All passed in run 51753219612. History:
+      reconnect and revocation, accessibility audit. All passed in runs 51753219612, 51770238531 and 51807181744. History:
       - Run 51635149454: simulators and test runners failed to start (no test verdicts).
       - Run 51642470237: every test ran and failed at a specific step. Causes found and fixed:
         app start under load showed "Can't reach the server" with no automatic retry (now
@@ -347,13 +347,22 @@ step.
       - The iOS check for developer text in the release app could not be shown to work. It must now
         find the text in the Debug app first.
       - No test said that Ready before Start is refused. One does now.
-- [ ] Simulator run on the commit with those fixes, and the certificate completed for it. Then a gap
-      review and a user experience review (both report only).
+- [x] Simulator run 51807181744 (`487568c`): every job passed, every test on its first try. The runs
+      before it, and the slow PIN unlock, are in `docs/test-report.md`.
+- [x] Certificate completed for `487568c`: certified with exceptions, none in the app. All five are
+      changed since: the kitchen browser run also uses the release build, a crash or a failed check
+      is never run again, slow unlocks are reported, the unlock helper looks once, documents fixed.
+- [x] Gap review and user experience review (both report only). One list: `docs/review-list.md`.
+- [ ] José chooses from that list. Nothing on it is started.
+- [x] Web: a row that slides to a new place takes no taps while it moves, and that ended only when
+      the browser finished the movement. In one web check the row stayed dead. It now ends on time
+      by itself, and so does the picture of a closed sheet. A browser check covers both.
+- [ ] Simulator run on the commit with these changes.
 - [ ] Set the app up in the simulators on José's Mac once phase 1 passes (he agreed). The
       Mac has Xcode 27.2, Node 24 and both simulators; its `Relay-cb2b8bd` folder is not a
       Git checkout, so this means a fresh clone in a new folder, after showing him the
       commit. Nothing on the Mac has been changed yet.
-- [x] `docs/test-report.md`: brought up to date with run 51753219612.
+- [x] `docs/test-report.md`: brought up to date with run 51807181744.
 - Do not push while an iOS run is in progress: a push cancels it.
 
 ## Not started / outside this build

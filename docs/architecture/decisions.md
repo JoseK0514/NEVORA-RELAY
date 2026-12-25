@@ -55,8 +55,9 @@ execution and platform scope.
 7. **Support access** is a separate role limited to diagnostics, requires a reason and an end
    time, and is audited.
 8. **Fixture sign-ins** (`relay-demo-2026`, the seeded PINs) exist only in the disposable local
-   database created by `./scripts/dev-up`. The debug bundle shows them on the developer screen;
-   the Release configuration contains neither that screen nor the fixture text (checked in CI).
+   database created by `./scripts/dev-up`. They are not in the iOS app or the web
+   release build. The iOS Release configuration leaves out the developer screens; CI looks for two
+   texts from those screens in both apps, and for the fixture password in the web release build.
 
 ## 4. Kitchen rules
 

@@ -480,9 +480,9 @@ class RelayUITestCase: XCTestCase {
                 return
             }
             // Pressed again only if the tap did not register: while the button says "Sending…" it is
-            // disabled, and it leaves with the screen as soon as the server's answer is in.
-            let button = element("unlock-submit")
-            if Date().timeIntervalSince(lastPress) > 20, button.exists, button.isEnabled {
+            // disabled, and it leaves with the screen as soon as the server's answer is in. One look
+            // answers both, so a button that leaves between two looks is not a failure.
+            if Date().timeIntervalSince(lastPress) > 20, (try? element("unlock-submit").snapshot())?.isEnabled == true {
                 pressUnlock(file: file, line: line)
                 lastPress = Date()
             }

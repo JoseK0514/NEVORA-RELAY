@@ -172,8 +172,11 @@ export async function measure(page, screen, { inView = false } = {}) {
   say(`  measured ${screen}: ${found.length === 0 ? 'fine' : found.join(' | ')}`);
 }
 
+/** The testing tools' build, or, with RELAY_WEB_BUILD=release, the one that a restaurant would get. */
+const RELEASE = process.env.RELAY_WEB_BUILD === 'release';
+
 function startWeb() {
-  return spawn(process.execPath, [join(HERE, '..', 'node_modules', 'vite', 'bin', 'vite.js'), 'preview', '--mode', 'development', '--bypass-lock'], {
+  return spawn(process.execPath, [join(HERE, '..', 'node_modules', 'vite', 'bin', 'vite.js'), 'preview', '--mode', RELEASE ? 'production' : 'development', '--bypass-lock'], {
     cwd: join(HERE, '..'),
     env: { ...process.env, RELAY_API_BASE_URL: `http://127.0.0.1:${API_PORT}`, RELAY_WEB_PORT: String(WEB_PORT) },
     stdio: 'ignore',
@@ -197,7 +200,9 @@ async function waitForWeb(child) {
  * One run from an empty database to its verdict. `work` gets the browser and the folder for
  * pictures. A development stack on the same ports is stopped first and is not started again.
  */
-export async function run({ name, database, seed = true, folders = [] }, work) {
+export async function run({ name: given, database: base, seed = true, folders = [] }, work) {
+  const name = RELEASE ? `${given}-release` : given;
+  const database = RELEASE ? `${base}_release` : base;
   const out = join(HERE, 'out', name);
   rmSync(out, { recursive: true, force: true });
   for (const folder of ['', ...folders]) mkdirSync(join(out, folder), { recursive: true });
@@ -219,6 +224,7 @@ export async function run({ name, database, seed = true, folders = [] }, work) {
     await up({ seed, database, controlDatabase: `${database}_ctl` });
     web = startWeb();
     await waitForWeb(web);
+    say(`== Browser build: ${RELEASE ? 'release' : 'development, with the testing tools'}`);
     browser = await chromium.launch();
     await work(browser, out);
     check(findings.length === 0, `on ${measured.length} screens and states every control is at least 44 by 44 and named, all text meets WCAG AA contrast, and nothing overflows${findings.length ? `: ${findings.join(' | ')}` : ''}`);

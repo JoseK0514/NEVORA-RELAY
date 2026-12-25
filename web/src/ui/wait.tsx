@@ -7,6 +7,7 @@ import { t } from '../i18n.ts';
 import type { LiveStore } from '../live.ts';
 import { isSettled, arrange, type Slot } from '../slots.ts';
 import { RelayMark } from './mark.tsx';
+import { endInTime } from './motion.ts';
 import { ActionButton, useStore } from './parts.tsx';
 
 /** A wait this long needs more words than "Loading". */
@@ -179,8 +180,8 @@ export function useGlide(ref: RefObject<HTMLElement | null>, moment: unknown, al
       if (x === 0 && y === 0) continue;
       const gentle = { duration: GLIDE_MS, easing: 'cubic-bezier(0.2, 0, 0, 1)' };
       const hold = { pointerEvents: 'none' };
-      if (still()) part.animate([{ opacity: 0.2, ...hold }, { ...hold }], gentle);
-      else part.animate([{ translate: `${x}px ${y}px`, ...hold }, { translate: '0 0', ...hold }], gentle);
+      const frames = still() ? [{ opacity: 0.2, ...hold }, { ...hold }] : [{ translate: `${x}px ${y}px`, ...hold }, { translate: '0 0', ...hold }];
+      endInTime(part.animate(frames, gentle), GLIDE_MS);
     }
   }, [ref, moment, also]);
 }

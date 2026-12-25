@@ -21,7 +21,9 @@ import { ensureDependencies, ensurePostgresBinaries } from '../../scripts/lib/st
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
 const LOGS = join(LOCAL, 'web-check');
 // The longest first, so the short ones fill the gaps.
-const RUNS = ['layout', 'owner-day', 'owner-stock', 'states', 'feedback', 'kitchen', 'demo', 'joined'];
+const RUNS = ['layout', 'owner-day', 'owner-stock', 'states', 'feedback', 'kitchen', 'demo', 'joined', 'kitchen-release'];
+/** The same run on the release build, which is what a restaurant would get. The others need the testing tools. */
+const ON_RELEASE = '-release';
 const FIRST_PORT = Number(process.env.RELAY_CHECK_PORT ?? 4400);
 const JOBS = Number(process.env.RELAY_CHECK_JOBS) || Math.max(2, availableParallelism() - 1);
 
@@ -92,7 +94,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
   });
 }
 
-/** Two builds: the release, which must carry no testing tools, and the one the browser runs use. */
+/** Two builds: the release, which must carry no testing tools, and the one most browser runs use. */
 const build = (name, ...args) => step(name, process.execPath, [join('node_modules', 'vite', 'bin', 'vite.js'), 'build', ...args]);
 let passed = (await Promise.all([npm('types', 'typecheck'), npm('unit', 'test'), build('build'), build('build-dev', '--mode', 'development')])).every(Boolean);
 if (passed && !stopping) passed = await step('release', process.execPath, [join('e2e', 'release.mjs')]);
@@ -104,7 +106,7 @@ if (passed && !stopping) {
     startedCluster = await ownCluster();
     const queue = RUNS.filter((name) => wanted.length === 0 || wanted.includes(name)).map((name) => {
       const port = FIRST_PORT + RUNS.indexOf(name) * 20;
-      return () => step(name, process.execPath, [join('e2e', `${name}.e2e.mjs`)], { RELAY_STACK: `check-${name}`, RELAY_API_PORT: `${port}`, RELAY_SIM_PORT: `${port + 1}`, RELAY_WEB_PORT: `${port + 2}` });
+      return () => step(name, process.execPath, [join('e2e', `${name.replace(ON_RELEASE, '')}.e2e.mjs`)], { ...(name.endsWith(ON_RELEASE) ? { RELAY_WEB_BUILD: 'release' } : {}), RELAY_STACK: `check-${name}`, RELAY_API_PORT: `${port}`, RELAY_SIM_PORT: `${port + 1}`, RELAY_WEB_PORT: `${port + 2}` });
     });
     const worker = async () => {
       for (let next = queue.shift(); next && !stopping; next = queue.shift()) passed = (await next()) && passed;

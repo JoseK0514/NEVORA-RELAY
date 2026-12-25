@@ -77,6 +77,8 @@ function boot(sim) {
 // so a sign-in or pairing would not survive the app being reopened.
 const SIGNING = ['CODE_SIGN_IDENTITY=-', 'CODE_SIGNING_REQUIRED=NO', 'CODE_SIGNING_ALLOWED=YES'];
 const UI_DATABASE = 'relay_test_uitests';
+// Reported, not failed: a busy CI machine alone can take longer. A real device is where it counts.
+const SLOW_UNLOCK_SECONDS = 5;
 const TEST_TIMEOUT_MINUTES = Number(process.env.RELAY_UI_TEST_TIMEOUT_MINUTES ?? 30);
 
 function xctestrun() {
@@ -98,11 +100,14 @@ function build() {
 
 // "Signal kill before establishing connection" is macOS ending the test program before any test began,
 // as it does when memory runs out. A test program that keeps being killed still fails after the retries.
-const INFRASTRUCTURE_FAILURE = /Unable to find a device matching|Timed out while enabling automation mode|hung before establishing connection|failed to initialize for UI testing|crashed with signal kill before establishing connection|Failed to background test runner|Lost connection to the application/;
+const INFRASTRUCTURE_FAILURE = /Unable to find a device matching|Timed out while enabling automation mode|hung before establishing connection|failed to initialize for UI testing|crashed with signal kill before establishing connection|Failed to background test runner/;
 // XCTest reports these as test errors, but they say the test runner lost the app or the
 // simulator, not that the app did something wrong. Checks that fail after one of them are
-// consequences of it; checks that failed before it still count as failed checks.
-const AUTOMATION_LOST = /Failed to get list of active applications|Timed out while fetching attributes|Timed out while evaluating UI query|Lost connection to the application/;
+// consequences of it; checks that failed before it still count as failed checks. "Lost connection
+// to the application" is left out on purpose: the app crashing says the same, so it is a failure.
+const AUTOMATION_LOST = /Failed to get list of active applications|Timed out while fetching attributes|Timed out while evaluating UI query/;
+// One device of a pair giving up on the other, which says nothing about the one that waited.
+const WAITED_FOR_OTHER = /Timed out waiting for the other device/;
 
 /** Runs selected tests on one simulator once. Resolves with the exit code; never rejects. */
 function runOnce(label, sim, only, out, env = {}) {
@@ -117,14 +122,17 @@ function runOnce(label, sim, only, out, env = {}) {
     let assertionFailed = false;
     let infrastructure = false;
     let automationLost = false;
+    let slowestUnlock = null;
     // The log is written as it arrives, so an interrupted or cancelled run still leaves evidence.
     const keep = (chunk) => {
       appendFileSync(log, chunk);
       for (const line of String(chunk).split('\n')) {
         if (/: error: -\[/.test(line)) {
           if (AUTOMATION_LOST.test(line)) automationLost = true;
-          else if (!automationLost) assertionFailed = true;
+          else if (!automationLost && !WAITED_FOR_OTHER.test(line)) assertionFailed = true;
         }
+        const unlock = /Checkpoint Unlock as .*: ([\d.]+) s/.exec(line);
+        if (unlock) slowestUnlock = Math.max(slowestUnlock ?? 0, Number(unlock[1]));
         if (INFRASTRUCTURE_FAILURE.test(line) || AUTOMATION_LOST.test(line)) infrastructure = true;
         if (/Test Case .* (started|passed|failed)|Testing started|error:|\*\* TEST|XCTAssert|Checkpoint|Accessibility audit|^\S+: .* \(.*“/.test(line)) say(`[${label}] ${line.trim().slice(0, 500)}`);
       }
@@ -138,7 +146,7 @@ function runOnce(label, sim, only, out, env = {}) {
     child.on('close', (code) => {
       clearTimeout(limit);
       // Only a run with no failed check of its own counts as a simulator or runner problem.
-      resolve({ label, code, bundle, infrastructure: code !== 0 && infrastructure && !assertionFailed });
+      resolve({ label, code, bundle, slowestUnlock, checkFailed: assertionFailed, infrastructure: code !== 0 && infrastructure && !assertionFailed });
     });
   });
 }
@@ -363,6 +371,7 @@ async function main() {
         for (let attempt = 0; attempt < 3; attempt++) {
           if (attempt > 0) {
             say(`== Acceptance A: a simulator or test runner did not start or stopped responding; starting both again from fresh data (${attempt} of 2)`);
+            for (const { label } of pair) if (existsSync(join(out, `${label}.log`))) renameSync(join(out, `${label}.log`), join(out, `${label}.attempt-${attempt}.log`));
             conductor.close();
             await freshStack();
             conductor = await startConductor();
@@ -372,7 +381,8 @@ async function main() {
             runTests('acceptance-pass-ipad', pad, ['RelayUITests/AcceptancePassDeviceTests'], out, env, { retries: 0 }),
           ]);
           pairRuns += 1;
-          if (!pair.some((r) => r.infrastructure)) break;
+          // A failed check on either device is a verdict, whatever happened to the other one.
+          if (pair.some((r) => r.checkFailed) || !pair.some((r) => r.infrastructure)) break;
         }
         results.push(...pair.map((r) => ({ ...r, runs: pairRuns })));
       }
@@ -418,10 +428,10 @@ async function main() {
   for (const r of results) exportAttachments(r.bundle, join(out, 'attachments', r.label));
   writeFileSync(
     join(out, 'summary.json'),
-    `${JSON.stringify({ ranAt: new Date().toISOString(), phone: phone.name, pad: pad?.name ?? null, results: results.map((r) => ({ test: r.label, exitCode: r.code, runs: r.runs ?? 1 })) }, null, 2)}\n`,
+    `${JSON.stringify({ ranAt: new Date().toISOString(), phone: phone.name, pad: pad?.name ?? null, results: results.map((r) => ({ test: r.label, exitCode: r.code, runs: r.runs ?? 1, slowestUnlockSeconds: r.slowestUnlock ?? undefined })) }, null, 2)}\n`,
   );
   say(`\nEvidence: ${out}`);
-  for (const r of results) say(`  ${r.code === 0 ? 'passed' : 'FAILED'}  ${r.label}${(r.runs ?? 1) > 1 ? `  (${r.runs} runs: see the attempt logs)` : ''}`);
+  for (const r of results) say(`  ${r.code === 0 ? 'passed' : 'FAILED'}  ${r.label}${(r.runs ?? 1) > 1 ? `  (${r.runs} runs: see the attempt logs)` : ''}${r.slowestUnlock > SLOW_UNLOCK_SECONDS ? `  (slow: an unlock took ${r.slowestUnlock} s)` : ''}`);
   process.exit(results.every((r) => r.code === 0) ? 0 : 1);
 }
 

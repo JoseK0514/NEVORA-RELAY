@@ -43,8 +43,9 @@ http://127.0.0.1:4320/owner with their email and password.
 npm run check             # everything below; six to seven minutes on four processors
 ```
 
-It runs the type check, the unit tests and the build, then the eight browser runs side by side, and
-prints one line for each. It uses the project's own PostgreSQL (`RELAY_PG_PORT`, 54329 unless set),
+It runs the type check, the unit tests and the build, then the nine browser runs side by side, and
+prints one line for each. The kitchen runs twice, the second time on the release build
+(`kitchen-release`), which has no testing tools. It uses the project's own PostgreSQL (`RELAY_PG_PORT`, 54329 unless set),
 starts it if needed and stops it only if it started it. A port that belongs to another PostgreSQL is
 refused. Each run has its own servers, ports (twenty each from `RELAY_CHECK_PORT`, 4400) and
 disposable databases, so a development stack can stay up. `npm run check -- joined demo` does only

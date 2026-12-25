@@ -284,8 +284,50 @@ async function stockPart(browser) {
   await id(page, 'action-count').click();
   await id(page, 'unit-picker').selectOption('kg');
   await id(page, 'quantity-field').fill('8.95');
+  // The count takes the note about estimates away, so what stands below it slides up. A browser can
+  // leave a movement waiting to start: here every one of them does.
+  await page.evaluate(() => {
+    const animate = Element.prototype.animate;
+    window.stalled = [];
+    window.moveAgain = () => {
+      Element.prototype.animate = animate;
+    };
+    Element.prototype.animate = function (...args) {
+      const movement = animate.apply(this, args);
+      movement.pause();
+      window.stalled.push({ name: this.className, at: performance.now(), movement });
+      return movement;
+    };
+  });
   await save(page, 'stock-sheet');
   await figures(page, server, 'Ground beef', { onHand: 8.95, reserved: 0 });
+
+  say('== Movements that never start hold nothing up');
+  const pressable = () =>
+    page.evaluate(() => {
+      const row = document.querySelector('[data-testid="ingredient-details"]');
+      const { x, y, width, height } = row.getBoundingClientRect();
+      const hit = document.elementFromPoint(x + width / 2, y + height / 2);
+      const now = performance.now();
+      return {
+        stalled: window.stalled.map(({ name }) => name),
+        reached: row.contains(hit),
+        sheets: document.querySelectorAll('.sheet-leaving').length,
+        // What to read when it is not reached.
+        seen: { hit: hit?.className, movements: window.stalled.map(({ name, at, movement }) => `${name}, ${Math.round(now - at)} ms ago: ${movement.playState}`) },
+      };
+    });
+  // Each is ended 0.6 seconds after it began. A busy machine is given more, a dead row never recovers.
+  let held = await pressable();
+  for (let i = 0; i < 50 && !(held.stalled.includes('o-section') && held.reached && held.sheets === 0); i++) {
+    await sleep(100);
+    held = await pressable();
+  }
+  say(`  ${JSON.stringify(held.seen)}`);
+  await page.evaluate(() => window.moveAgain());
+  check(held.stalled.includes('o-section') && held.stalled.some((name) => name.includes('sheet-leaving')), 'a row and a closed sheet were both left waiting to move');
+  check(held.reached, 'the row can be pressed all the same');
+  check(held.sheets === 0, 'and nothing of the closed sheet is left on the screen');
 
   say('== Counting while stock is moving, in three steps');
   await id(page, 'ingredient-details').click();
