@@ -107,6 +107,11 @@ enum APIError: Error, Equatable {
 
     static var locationClosed: APIError { ended(404, locationClosedCode) }
 
+    /// The same request as the server's, made by the app itself while it does not know who is there.
+    static var pinRequired: APIError {
+        .server(status: 423, code: "PIN_REQUIRED", message: String(localized: "Enter your PIN to continue."), reasons: [], retryAfterSeconds: nil)
+    }
+
     /// Why a location's event stream did not open.
     static func streamRefused(status: Int) -> APIError {
         switch status {

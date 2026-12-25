@@ -170,7 +170,10 @@ struct BoardScreen: View {
         case let .remake(order, portion):
             RemakeSheet(order: order, portion: portion, done: { runner.confirm($0) })
         case let .replacement(order):
-            ReplacementSheet(order: order, done: { runner.confirm($0) })
+            ReplacementSheet(order: order,
+                             opening: { arrivals.opening(replacementFor: $0, at: Date()) },
+                             refused: { arrivals.refused(replacementFor: $0) },
+                             done: { runner.confirm($0) })
         }
     }
 
@@ -818,8 +821,13 @@ struct StationTicket: View {
     let act: ([Portion.Task], KitchenStep) -> Void
     let report: (Portion) -> Void
     @State private var open: Set<String> = []
+    @State private var fresh = FreshButtons()
 
     private var runIsOpen: Bool { order.run?.state == "active" || order.run?.state == "ready" }
+
+    private var layout: FreshButtons.Layout { KitchenWork.stationLayout(order) }
+
+    private func isHeld(_ entries: [KitchenWork.Entry]) -> Bool { fresh.holds(entries.map(\.task.id), in: layout) }
 
     var body: some View {
         let groups = KitchenWork.stationGroups(order)
@@ -837,6 +845,7 @@ struct StationTicket: View {
                 RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.actionFill, lineWidth: 3)
             }
         }
+        .follows(layout, with: $fresh)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ticket-\(order.displayReference)")
     }
@@ -966,6 +975,7 @@ struct StationTicket: View {
             }
             .accessibilityLabel(Text("Start \(KitchenWords.counted(group.count, name))"))
             .accessibilityIdentifier("start-\(scope)\(order.displayReference)-\(number)")
+            .held(isHeld(group.entries))
         case "preparing":
             let undoIdentifier = "undo-\(scope)\(order.displayReference)-\(number)"
             HStack(spacing: 8) {
@@ -975,6 +985,7 @@ struct StationTicket: View {
                 }
                 .accessibilityLabel(Text("Mark \(KitchenWords.counted(group.count, name)) ready"))
                 .accessibilityIdentifier("ready-\(scope)\(order.displayReference)-\(number)")
+                .held(isHeld(group.entries))
                 if undo == .afterReady { undoButton(.undoStart, group.entries, identifier: undoIdentifier, symbolOnly: false) }
             }
         case "ready":
@@ -1003,6 +1014,7 @@ struct StationTicket: View {
             }
             .accessibilityLabel(Text("Start \(name), portion \(number)"))
             .accessibilityIdentifier("start-\(order.displayReference)-\(number)")
+            .held(isHeld([entry]))
         case "preparing":
             HStack(spacing: 8) {
                 undoButton(.undoStart, [entry], identifier: "undo-\(order.displayReference)-\(number)", symbolOnly: true)
@@ -1011,6 +1023,7 @@ struct StationTicket: View {
                 }
                 .accessibilityLabel(Text("Mark \(name), portion \(number) ready"))
                 .accessibilityIdentifier("ready-\(order.displayReference)-\(number)")
+                .held(isHeld([entry]))
             }
         case "ready":
             HStack(spacing: 8) {
@@ -1079,6 +1092,7 @@ struct StationTicket: View {
         .disabled(open.contains { runner.isPending($0.task.id) })
         .accessibilityLabel(step == .undoStart ? Text("Undo Start for \(name)") : Text("Undo Ready for \(name)"))
         .accessibilityIdentifier(identifier)
+        .held(isHeld(open))
     }
 
     private func notReady(_ entry: KitchenWork.Entry) -> some View {
@@ -1088,6 +1102,7 @@ struct StationTicket: View {
             .disabled(runner.isPending(entry.task.id))
             .accessibilityLabel(Text("Mark \(entry.portion.displayName), portion \(entry.portion.portionNo) not ready"))
             .accessibilityIdentifier("recall-\(order.displayReference)-\(entry.portion.portionNo)")
+            .held(isHeld([entry]))
     }
 }
 
@@ -1134,7 +1149,9 @@ struct ExpediterTicket: View {
     let undoHandoff: () -> Void
     let present: (BoardScreen.BoardSheet) -> Void
     @State private var open: Set<String> = []
+    @State private var fresh = FreshButtons()
     @Environment(\.ticketTargetMinutes) private var target
+    @Environment(\.serverClockOffset) private var serverClockOffset
 
     private var runIsOpen: Bool { order.run?.state == "active" || order.run?.state == "ready" }
     private var missing: [KitchenWork.Missing] { runIsOpen ? KitchenWork.missing(order) : [] }
@@ -1178,9 +1195,17 @@ struct ExpediterTicket: View {
             actions
         }
         .card()
+        .follows(layout, with: $fresh)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ticket-\(order.displayReference)")
     }
+
+    /// The last line of the ticket is one place: Hand off, or Undo and Open replacement.
+    private var layout: FreshButtons.Layout {
+        KitchenWork.passLayout(handoff: showsHandoff, undo: canUndoHandoff, replace: canReplace)
+    }
+
+    private var isHeld: Bool { fresh.holds([KitchenWork.passPlace], in: layout) }
 
     /// The Hand off that can still be undone is said by the badge above. Its line is added when that is
     /// over, so Undo comes exactly where the finger was.
@@ -1205,7 +1230,7 @@ struct ExpediterTicket: View {
 
     private func isLate(at time: Date) -> Bool {
         guard let start = order.firstReleasedAt else { return false }
-        return KitchenWork.wait(minutes: max(0, Int(time.timeIntervalSince(start))) / 60, target: target) != .onTime
+        return KitchenWork.wait(minutes: KitchenWork.minutesWaited(since: start, deviceNow: time, offset: serverClockOffset), target: target) != .onTime
     }
 
     /// The one word that says where the order stands.
@@ -1402,11 +1427,12 @@ struct ExpediterTicket: View {
     }
 
     @ViewBuilder private var actions: some View {
-        if workspace.can("kitchen.handoff"), runIsOpen {
+        if showsHandoff {
             ActionButton(title: String(localized: "Hand off"), symbol: "tray.and.arrow.up.fill", pending: runner.isPending("handoff-\(order.id)"),
                          disabled: order.readiness != "ready", action: handoff)
                 .accessibilityHint(order.readiness == "ready" ? Text("Hands the whole order to the guest or server") : Text(notReadyHint))
                 .accessibilityIdentifier("handoff-\(order.displayReference)")
+                .held(isHeld)
         }
         if canUndoHandoff || canReplace {
             ViewThatFits(in: .horizontal) {
@@ -1422,6 +1448,7 @@ struct ExpediterTicket: View {
         }
     }
 
+    private var showsHandoff: Bool { workspace.can("kitchen.handoff") && runIsOpen }
     private var canReplace: Bool { workspace.can("kitchen.remake") && order.readiness == "handed_off" && !order.portions.isEmpty }
 
     private var undoButton: some View {
@@ -1429,6 +1456,7 @@ struct ExpediterTicket: View {
                      pending: runner.isPending("handoff-\(order.id)"), action: undoHandoff)
             .accessibilityLabel(Text("Undo Hand off for ticket \(order.displayReference)"))
             .accessibilityIdentifier("undo-handoff-\(order.displayReference)")
+            .held(isHeld)
     }
 
     private var replacementButton: some View {
@@ -1436,6 +1464,7 @@ struct ExpediterTicket: View {
             present(.replacement(order))
         }
         .accessibilityIdentifier("replacement-\(order.displayReference)")
+        .held(isHeld)
     }
 }
 
@@ -1765,6 +1794,9 @@ struct ReplacementSheet: View {
     /// The kitchen may be left alone while this is open. What was filled in stays while a PIN is entered.
     @StateObject private var gate = PinGate()
     let order: BoardOrder
+    /// Told of the ticket before its replacement is sent, and again if the server refuses it.
+    let opening: (BoardOrder) -> Void
+    let refused: (BoardOrder) -> Void
     /// Called with the words that confirm the replacement, once the server has accepted it.
     let done: (String) -> Void
     /// The ticket as the person last saw it.
@@ -1772,8 +1804,10 @@ struct ReplacementSheet: View {
     @State private var reason = ""
     @State private var quantities: [String: Int] = [:]
 
-    init(order: BoardOrder, done: @escaping (String) -> Void) {
+    init(order: BoardOrder, opening: @escaping (BoardOrder) -> Void, refused: @escaping (BoardOrder) -> Void, done: @escaping (String) -> Void) {
         self.order = order
+        self.opening = opening
+        self.refused = refused
         self.done = done
         _saw = State(initialValue: order)
     }
@@ -1841,10 +1875,18 @@ struct ReplacementSheet: View {
                     let news = changes.map { KitchenWords.change($0) }.joined(separator: " ")
                     try runner.refuse(news + " " + String(localized: "Send again if the replacement is still right."))
                 case let .send(version):
-                    try await model.command("kitchen.openReplacementRun", [
-                        "orderId": .string(order.id), "items": .array(items),
-                        "reason": .string(ReasonField.clean(reason)), "expectedOrderVersion": .int(version),
-                    ])
+                    let ticket = saw
+                    opening(ticket)
+                    do {
+                        try await model.command("kitchen.openReplacementRun", [
+                            "orderId": .string(order.id), "items": .array(items),
+                            "reason": .string(ReasonField.clean(reason)), "expectedOrderVersion": .int(version),
+                        ])
+                    } catch let error as APIError where error.status != nil {
+                        // Without an answer it may have been opened all the same.
+                        refused(ticket)
+                        throw error
+                    }
                 }
             }
         }

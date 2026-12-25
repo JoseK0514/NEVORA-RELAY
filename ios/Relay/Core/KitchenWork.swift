@@ -63,6 +63,12 @@ enum KitchenWork {
         return minutes >= target * 2 ? .veryLate : minutes >= target ? .late : .onTime
     }
 
+    /// How long a ticket has waited, by the server's clock: every screen then says the same, whatever
+    /// the time on the device. `offset` is how far the server's clock is ahead of the device's.
+    static func minutesWaited(since start: Date, deviceNow: Date, offset: TimeInterval) -> Int {
+        max(0, Int(deviceNow.addingTimeInterval(offset).timeIntervalSince(start))) / 60
+    }
+
     /// The portions whose Start the reader may still take back, by the server's clock. The server
     /// offers it to the person who tapped Start, for a short time, while no other station has
     /// started the portion, and decides again when the undo arrives.
@@ -142,6 +148,20 @@ enum KitchenWork {
             guard let entries = byKey[key], let first = entries.first else { return nil }
             return StationGroup(id: key, state: first.task.state, stationId: first.task.stationId, stationLabel: first.task.stationLabel, entries: entries)
         }
+    }
+
+    /// What stands on a station ticket: the step of each of the reader's tasks, in so many rows.
+    static func stationLayout(_ order: BoardOrder) -> FreshButtons.Layout {
+        let groups = stationGroups(order)
+        let steps = groups.flatMap(\.entries).map { ($0.task.id, $0.task.state) }
+        return FreshButtons.Layout(steps: Dictionary(steps, uniquingKeysWith: { first, _ in first }), rows: groups.count)
+    }
+
+    /// The one place for buttons on a pass ticket, and what stands in it.
+    static let passPlace = "actions"
+    static func passLayout(handoff: Bool, undo: Bool, replace: Bool) -> FreshButtons.Layout {
+        let shown = [handoff ? "handoff" : nil, undo ? "undo" : nil, replace ? "replace" : nil].compactMap { $0 }
+        return FreshButtons.Layout(steps: [passPlace: shown.joined(separator: "+")])
     }
 
     /// True when the reader works more than one station on this ticket, so rows name their station.

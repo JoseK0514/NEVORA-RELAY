@@ -34,6 +34,9 @@ final class LiveStore: ObservableObject {
     /// Nobody has used this kitchen screen for a while. Its tickets stay and keep coming, and acting
     /// takes a PIN. The server decides; this is what it last said.
     @Published private(set) var leftAlone = false
+    /// A PIN was accepted and the board goes on with that session, but whose it is is not known yet.
+    /// Until then nobody is here, whatever the server says about the session.
+    private var nobody = false
 
     let locationId: String
     private let api: APIClient
@@ -122,16 +125,25 @@ final class LiveStore: ObservableObject {
         if !leftAlone { leftAlone = true }
     }
 
+    /// The app knows whose session the board goes on with. They can act.
+    func noteSomebody() {
+        guard nobody else { return }
+        nobody = false
+        if leftAlone { leftAlone = false }
+    }
+
     /// Somebody entered their PIN: the same board goes on with their session. What is on screen stays
     /// until the first answer to that session replaces it, and answers still on their way to the one
-    /// before it are not shown. Returns once the board was read, or could not be.
+    /// before it are not shown. It asks for a PIN until `noteSomebody`. Returns once the board was
+    /// read, or could not be.
     func carryOn() async {
         runner?.cancel()
         runner = nil
         streamOpen = false
         reads.stop()
         reads.discard()
-        leftAlone = false
+        nobody = true
+        noteLeftAlone()
         start()
         // Their stations may be others, which no event reports. Asked for again until it is there.
         reads.need()
@@ -198,7 +210,8 @@ final class LiveStore: ObservableObject {
                 boardAvailable = true
                 lastSyncedAt = received
                 serverClockOffset = fresh.serverTime.timeIntervalSince(received)
-                if leftAlone != (fresh.pinRequired == true) { leftAlone = fresh.pinRequired == true }
+                let asks = nobody || fresh.pinRequired == true
+                if leftAlone != asks { leftAlone = asks }
                 showConnection()
             }
             if adoptCursor {
