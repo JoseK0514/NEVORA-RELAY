@@ -70,6 +70,7 @@ struct BoardScreen: View {
     @State private var newTicketCue = 0
     /// The preparation whose total was tapped; its tickets are outlined until it is tapped again.
     @State private var highlighted: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     enum BoardSheet: Identifiable {
         case decision(BoardOrder, BoardOrder.Change, String)
@@ -104,6 +105,7 @@ struct BoardScreen: View {
         }
         .background(Color(.systemGroupedBackground))
         .safeAreaInset(edge: .top, spacing: 0) { statusBar }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: live.interrupted)
         .onChange(of: openTickets, initial: true) { _, now in noteTickets(now) }
         .onChange(of: live.board == nil) { _, _ in noteTickets(openTickets) }
         .sensoryFeedback(.impact(weight: .heavy), trigger: newTicketCue)
@@ -140,11 +142,17 @@ struct BoardScreen: View {
         return KitchenWork.totals(visibleOrders(board))
     }
 
+    /// Every ticket on this station is finished and waits for the pass.
+    private var nothingLeft: Bool {
+        guard mode == .station, let board = live.board else { return false }
+        return totals.isEmpty && !visibleOrders(board).isEmpty
+    }
+
     /// Shown only while there is something to say; an empty bar would still draw its background.
     @ViewBuilder private var statusBar: some View {
         let totals = self.totals
         let hasNotice = live.interrupted || live.authorityNotice != nil
-        if hasNotice || !totals.isEmpty {
+        if hasNotice || !totals.isEmpty || nothingLeft {
             VStack(spacing: 6) {
                 if hasNotice {
                     VStack(spacing: 6) {
@@ -160,6 +168,14 @@ struct BoardScreen: View {
                 }
                 if !totals.isEmpty {
                     TotalsStrip(totals: totals, highlighted: $highlighted)
+                } else if nothingLeft {
+                    // In the place of the totals, so the tickets do not move up when the last one is done.
+                    Label("Nothing left to make", systemImage: "checkmark.circle")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .padding(.horizontal)
+                        .accessibilityIdentifier("totals-clear")
                 }
             }
             .frame(maxWidth: .infinity)
@@ -232,7 +248,10 @@ struct BoardScreen: View {
                                     present: { sheet = $0 })
                 }
             }
+            .transition(.opacity)
         }
+        // Tickets glide to their new places when one before them leaves. Without motion they change at once.
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: orders.map(\.id))
     }
 
     /// References of the tickets with open work on this board.
