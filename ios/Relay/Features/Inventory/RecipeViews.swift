@@ -25,7 +25,7 @@ struct RecipesScreen: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(recipe.name).font(.headline)
-                                Text(recipe.components.map { "\(Quantity.display($0.enteredQuantity)) \(Quantity.unitLabel($0.enteredUnit)) \($0.ingredient)" }.joined(separator: " · "))
+                                Text(recipe.components.map { "\(Quantity.display($0.enteredQuantity, unit: $0.enteredUnit)) \($0.ingredient)" }.joined(separator: " · "))
                                     .font(.subheadline)
                                     .foregroundStyle(.secondary)
                                 if let version = recipe.versionNumber {
@@ -83,7 +83,7 @@ struct RecipeDetailScreen: View {
                 List {
                     Section("One portion uses") {
                         ForEach(recipe.components, id: \.ingredientId) { component in
-                            ValueRow(label: component.ingredient, value: "\(Quantity.display(component.enteredQuantity)) \(Quantity.unitLabel(component.enteredUnit))")
+                            ValueRow(label: component.ingredient, value: Quantity.display(component.enteredQuantity, unit: component.enteredUnit))
                         }
                     }
                     if !recipe.modifierRules.isEmpty {
