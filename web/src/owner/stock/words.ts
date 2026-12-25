@@ -1,23 +1,15 @@
 // What the stock and setup screens say, in the iPad app's words, and the rules behind them.
 import { humanize } from '../../format.ts';
-import { display, parseInput, sign, signed, unitLabel } from './quantity.ts';
+import { dateTime } from '../day/words.ts';
+import { display, parseInput, sign, signed, unitLabel } from '../quantity.ts';
 import type { IngredientDetail, InventoryIngredient, MenuCategory, MenuItem, ModifierRule, Movement, Recipe, SetupProgress, Station } from './types.ts';
+
+export { dateTime };
 
 export const NOT_A_NUMBER = 'Enter a number, for example 5 or 2.5.';
 
 /** The units an ingredient can be tracked in. */
 export const BASE_UNITS = ['kg', 'g', 'l', 'ml', 'each'];
-
-export function dateTime(iso: string, timeZone?: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  const style = { dateStyle: 'medium', timeStyle: 'short' } as const;
-  try {
-    return new Intl.DateTimeFormat('en-US', { ...style, timeZone }).format(date);
-  } catch {
-    return new Intl.DateTimeFormat('en-US', style).format(date);
-  }
-}
 
 // ---- Inventory
 

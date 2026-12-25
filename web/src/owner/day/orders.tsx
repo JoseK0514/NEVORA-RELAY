@@ -59,7 +59,7 @@ export function OrdersScreen() {
   return (
     <Screen title="Orders" back={from} runner={runner} testId="orders">
       <div className="d-filters">
-        <label className="d-search">
+        <label className="o-search">
           <Icon name="search" size={18} />
           <span className="sr-only">Search orders</span>
           <input type="search" placeholder="Ticket, table or item" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} data-testid="orders-search" />

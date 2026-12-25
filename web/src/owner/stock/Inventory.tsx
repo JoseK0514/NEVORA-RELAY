@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Badge } from '../../ui/parts.tsx';
-import { Empty, Field, FormSheet, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
+import { ActionButton, Badge, Icon } from '../../ui/parts.tsx';
+import { Empty, Field, FormSheet, LinkButton, Row, Screen, Section, StockBadge, useActions, useLoad, useOwner } from '../kit.tsx';
+import { parseInput, unitLabel } from '../quantity.ts';
 import { Link } from '../router.tsx';
-import { Act, Amount, AmountField, Glyph, Remark, Segments, Select, StockBadge, TextField, wrongAmount, useReturnFocus } from './parts.tsx';
-import { parseInput, unitLabel } from './quantity.ts';
+import { Amount, AmountField, Remark, Segments, Select, TextField, wrongAmount } from './parts.tsx';
 import type { InventoryIngredient, InventoryList } from './types.ts';
 import { BASE_UNITS, shownIngredients } from './words.ts';
 
@@ -23,8 +23,8 @@ export function InventoryScreen() {
       testId="inventory"
       actions={
         <>
-          {owner.canAny(['recipes.manage', 'config.manage', 'inventory.view']) ? <Act title="Recipes" glyph="recipe" kind="plain" small to="/recipes" testId="inventory-recipes" /> : null}
-          {owner.can('inventory.manage') ? <Act title="Add ingredient" glyph="add" small onClick={() => setAdding(true)} testId="add-ingredient" /> : null}
+          {owner.canAny(['recipes.manage', 'config.manage', 'inventory.view']) ? <LinkButton title="Recipes" icon="book" small to="/recipes" testId="inventory-recipes" /> : null}
+          {owner.can('inventory.manage') ? <ActionButton title="Add ingredient" icon="plus" small onClick={() => setAdding(true)} testId="add-ingredient" /> : null}
         </>
       }
     >
@@ -34,18 +34,16 @@ export function InventoryScreen() {
           <>
             {inventory.ingredients.length === 0 ? (
               <Section>
-                <div className="o-empty">
-                  <Glyph name="ingredient" size={30} />
-                  <h2>No ingredients yet</h2>
-                  <p>Add the ingredients your recipes use, with what you have on hand today.</p>
-                </div>
+                <Empty title="No ingredients yet" icon="package">
+                  Add the ingredients your recipes use, with what you have on hand today.
+                </Empty>
               </Section>
             ) : (
               <>
                 <div className="s-tools">
-                  <label className="s-search">
+                  <label className="o-search">
                     <span className="sr-only">Search ingredients</span>
-                    <Glyph name="search" size={18} />
+                    <Icon name="search" size={18} />
                     <input type="search" placeholder="Ingredient" autoComplete="off" value={search} onChange={(event) => setSearch(event.target.value)} data-testid="inventory-search" />
                   </label>
                   <Segments label="Show" value={filter} onChange={setFilter} options={[{ value: 'all', label: 'All' }, { value: 'attention', label: 'Stock alerts' }]} testId="inventory-filter" />
@@ -70,7 +68,7 @@ export function InventoryScreen() {
                   ) : search.trim() ? (
                     <Empty title={`No results for “${search.trim()}”`}>Check the spelling or try a new search.</Empty>
                   ) : (
-                    <Remark glyph="done" tone="good" testId="no-alerts">No stock alerts</Remark>
+                    <Remark icon="done" tone="good" testId="no-alerts">No stock alerts</Remark>
                   )}
                 </Section>
               </>
@@ -83,8 +81,8 @@ export function InventoryScreen() {
                     title={item.name}
                     detail={
                       <>
-                        {item.missingRecipe ? <span className="s-lack"><Glyph name="question" size={16} /> No recipe: selling this doesn’t change stock</span> : null}
-                        {item.unrouted ? <span className="s-lack"><Glyph name="route" size={16} /> No station: tickets for this are blocked</span> : null}
+                        {item.missingRecipe ? <span className="s-lack"><Icon name="question" size={16} /> No recipe: selling this doesn’t change stock</span> : null}
+                        {item.unrouted ? <span className="s-lack"><Icon name="routing" size={16} /> No station: tickets for this are blocked</span> : null}
                       </>
                     }
                   />
@@ -125,7 +123,6 @@ function IngredientRow({ ingredient }: { ingredient: InventoryIngredient }) {
 }
 
 function AddIngredientSheet({ onClose, done }: { onClose: () => void; done: () => void }) {
-  useReturnFocus();
   const owner = useOwner();
   const runner = useActions();
   const [name, setName] = useState('');

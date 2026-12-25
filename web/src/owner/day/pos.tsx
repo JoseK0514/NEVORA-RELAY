@@ -4,10 +4,10 @@
 import { useState } from 'react';
 import { ApiError } from '../../api.ts';
 import { ActionButton, Badge, Icon } from '../../ui/parts.tsx';
-import { Field, FormSheet, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
+import { Field, FormSheet, ReasonSheet, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
 import type { OwnerModel } from '../model.ts';
-import { EmptyCard, Fact, IntegrationBadge, ReasonSheet, useZone } from './parts.tsx';
-import { toSetup } from './setup.tsx';
+import { useBackToSetup } from '../setup.ts';
+import { EmptyCard, Fact, IntegrationBadge, useZone } from './parts.tsx';
 import type { Connection, IntegrationStatus, ProviderLocations } from './shapes.ts';
 import { connectionExplanation, dateTime, dayAwareTime, jobName, join, posEvent, posOutcome, supportLevel } from './words.ts';
 
@@ -27,6 +27,7 @@ export function PosScreen() {
   const load = useLoad<IntegrationStatus>('/integration');
   const [sheet, setSheet] = useState<'connect' | 'disconnect' | null>(null);
   const manages = owner.can('pos.manage');
+  const back = useBackToSetup();
   const close = () => setSheet(null);
 
   /** The location, then its menu. */
@@ -50,7 +51,7 @@ export function PosScreen() {
   };
 
   return (
-    <Screen title="POS connection" back={toSetup} runner={runner} load={load} testId="pos">
+    <Screen title="POS connection" back={back} runner={runner} load={load} testId="pos">
       {(status) => {
         const connection = status.connection;
         return (
@@ -169,10 +170,8 @@ export function PosScreen() {
                 confirm="Disconnect"
                 danger
                 suggestions={['Changing POS', 'Connected the wrong account', 'Closing this location']}
-                submit={async (reason) => {
-                  await owner.command('pos.disconnect', { connectionId: connection.id, reason });
-                  runner.confirm('POS disconnected');
-                }}
+                submit={(reason) => owner.command('pos.disconnect', { connectionId: connection.id, reason })}
+                done={() => runner.confirm('POS disconnected')}
                 onClose={close}
                 testId="disconnect-sheet"
               />

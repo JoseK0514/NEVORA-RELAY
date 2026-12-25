@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { FormSheet, useActions, useOwner } from '../kit.tsx';
-import { AmountField, ReasonField, reasonGiven, Switch, TextField, wrongAmount, useReturnFocus } from './parts.tsx';
-import { inputText, parseInput, unitLabel } from './quantity.ts';
+import { reasonValid } from '../day/words.ts';
+import { FormSheet, ReasonField, useActions, useOwner } from '../kit.tsx';
+import { inputText, parseInput, unitLabel } from '../quantity.ts';
+import { AmountField, Switch, TextField, wrongAmount } from './parts.tsx';
 import type { Conversion, IngredientInfo } from './types.ts';
 
 export type StockEntry =
@@ -23,7 +24,6 @@ export function StockEntrySheet({ entry, ingredient, conversions, onClose, done 
   /** Called with what the server answered once the entry is saved. */
   done: (result: Record<string, unknown> | undefined) => void;
 }) {
-  useReturnFocus();
   const owner = useOwner();
   const runner = useActions();
   const [quantity, setQuantity] = useState('');
@@ -57,7 +57,7 @@ export function StockEntrySheet({ entry, ingredient, conversions, onClose, done 
   };
 
   return (
-    <FormSheet title={TITLES[entry.kind]} confirm="Save" disabled={amount === null || (entry.kind === 'spoilage' && !reasonGiven(note))} runner={runner} submit={submit} onClose={onClose} testId="stock-sheet">
+    <FormSheet title={TITLES[entry.kind]} confirm="Save" disabled={amount === null || (entry.kind === 'spoilage' && !reasonValid(note))} runner={runner} submit={submit} onClose={onClose} testId="stock-sheet">
       <p className="s-about">{ingredient.name}</p>
       <AmountField
         label="Quantity"
@@ -89,7 +89,6 @@ export function StockEntrySheet({ entry, ingredient, conversions, onClose, done 
 }
 
 export function ConversionSheet({ ingredient, onClose, done }: { ingredient: IngredientInfo; onClose: () => void; done: () => void }) {
-  useReturnFocus();
   const owner = useOwner();
   const runner = useActions();
   const [name, setName] = useState('');
@@ -116,7 +115,6 @@ export function ConversionSheet({ ingredient, onClose, done }: { ingredient: Ing
 }
 
 export function ThresholdSheet({ ingredient, onClose, done }: { ingredient: IngredientInfo; onClose: () => void; done: () => void }) {
-  useReturnFocus();
   const owner = useOwner();
   const runner = useActions();
   const [level, setLevel] = useState(() => (ingredient.lowStockThreshold === null ? '' : inputText(ingredient.lowStockThreshold)));

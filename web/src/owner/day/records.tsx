@@ -1,10 +1,10 @@
 // The records kept of everything: problems, the audit log, exports, and recovery after a restore.
 import { type ReactNode, useState } from 'react';
 import { ActionButton, Icon, type IconName } from '../../ui/parts.tsx';
-import { Field, FormSheet, type Loaded, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
-import { Link, useOpenedFrom, useQuery } from '../router.tsx';
-import { Choices, EmptyCard, Fact, Note, ReasonField, useZone } from './parts.tsx';
-import { toSetup } from './setup.tsx';
+import { Field, FormSheet, LinkButton, type Loaded, ReasonField, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
+import { useOpenedFrom, useQuery } from '../router.tsx';
+import { toSetup } from '../setup.ts';
+import { Choices, EmptyCard, Fact, Note, useZone } from './parts.tsx';
 import type { AuditLog, ExceptionItem, RecoveryStatus } from './shapes.ts';
 import { amount, auditAction, dash, dateTime, decisionWords, humanize, join, joinPages, kitchenWords, parseAmount, reasonValid, resolutionName, unitLabel } from './words.ts';
 
@@ -45,9 +45,7 @@ export function ProblemsScreen() {
                       <div className="d-buttons">
                         {item.status === 'open' && owner.can('exceptions.manage') ? <ActionButton title="Resolve…" icon="check" small onClick={() => setResolving(item)} testId="resolve-exception" /> : null}
                         {item.orderId && item.orderReference && owner.can('orders.view') ? (
-                          <Link to={`/orders/${item.orderId}`} className="button button-plain button-small">
-                            <span>Open order #{item.orderReference}</span>
-                          </Link>
+                          <LinkButton to={`/orders/${item.orderId}`} title={`Open order #${item.orderReference}`} small />
                         ) : null}
                       </div>
                     ) : null}

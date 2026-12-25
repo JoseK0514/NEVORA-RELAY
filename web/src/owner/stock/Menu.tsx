@@ -1,18 +1,17 @@
 import { type ReactNode, useState } from 'react';
-import { Badge, Banner, Icon } from '../../ui/parts.tsx';
-import { Field, FormSheet, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
-import { Glyph, type GlyphName, Remark, Segments, Select, StationSwitches, useReturnFocus } from './parts.tsx';
+import { Badge, Banner, Icon, type IconName } from '../../ui/parts.tsx';
+import { Empty, Field, FormSheet, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
+import { useBackToSetup } from '../setup.ts';
+import { Remark, Segments, Select, StationSwitches } from './parts.tsx';
 import type { MenuCatalog, MenuCategory, MenuItem, RecipeList, Station } from './types.ts';
 import { categoryStations, inOrder, itemStations, itemTitle } from './words.ts';
 
-function Nothing({ glyph, title, children }: { glyph: GlyphName; title: string; children: string }) {
+function Nothing({ icon, title, children }: { icon: IconName; title: string; children: string }) {
   return (
     <Section>
-      <div className="o-empty">
-        <Glyph name={glyph} size={30} />
-        <h2>{title}</h2>
-        <p>{children}</p>
-      </div>
+      <Empty title={title} icon={icon}>
+        {children}
+      </Empty>
     </Section>
   );
 }
@@ -27,7 +26,7 @@ function Opens({ on, children }: { on: boolean; children: ReactNode }) {
   );
 }
 
-export const NoMenuItems = () => <Nothing glyph="list" title="No menu items">Connect the POS and import its menu first.</Nothing>;
+export const NoMenuItems = () => <Nothing icon="list" title="No menu items">Connect the POS and import its menu first.</Nothing>;
 
 /** Links each POS menu item to a recipe and to the stations that must each mark it ready. */
 export function MenuScreen() {
@@ -35,9 +34,10 @@ export function MenuScreen() {
   const load = useLoad<MenuCatalog>('/menu');
   const runner = useActions();
   const [editing, setEditing] = useState<MenuItem | null>(null);
+  const back = useBackToSetup();
   const canEdit = owner.canAny(['config.manage', 'recipes.manage']);
   return (
-    <Screen title="Menu and routing" back={{ to: '/setup', label: 'Setup' }} load={load} runner={runner} testId="menu">
+    <Screen title="Menu and routing" back={back} load={load} runner={runner} testId="menu">
       {(menu) => (
         <>
           {menu.items.length === 0 ? (
@@ -71,7 +71,6 @@ export function MenuScreen() {
 }
 
 function MenuItemSheet({ item, stations, onClose, done }: { item: MenuItem; stations: Station[]; onClose: () => void; done: () => void }) {
-  useReturnFocus();
   const owner = useOwner();
   const runner = useActions();
   const recipes = useLoad<RecipeList>('/recipes');
@@ -109,12 +108,13 @@ export function CategoriesScreen() {
   const load = useLoad<MenuCatalog>('/menu');
   const runner = useActions();
   const [editing, setEditing] = useState<MenuCategory | null>(null);
+  const back = useBackToSetup();
   const canEdit = owner.canAny(['config.manage', 'recipes.manage']);
   return (
-    <Screen title="Send the menu to stations" back={{ to: '/setup/checklist', label: 'Setup checklist' }} load={load} runner={runner} testId="categories">
+    <Screen title="Send the menu to stations" back={back} load={load} runner={runner} testId="categories">
       {(menu) => {
         if (menu.items.length === 0) return <NoMenuItems />;
-        if (menu.stations.length === 0) return <Nothing glyph="station" title="No stations yet">Choose your stations first, then come back to send the menu to them.</Nothing>;
+        if (menu.stations.length === 0) return <Nothing icon="grid" title="No stations yet">Choose your stations first, then come back to send the menu to them.</Nothing>;
         return (
           <>
             <Section title="Categories from your POS" footer="Every item in a category goes to the stations you choose. An item with more than one station is ready only when each has marked it ready.">
@@ -130,7 +130,7 @@ export function CategoriesScreen() {
                         <span className={all ? 's-line' : 's-line tone-warning'}>{categoryStations(category, menu.stations)}</span>
                       </>
                     }
-                    trailing={<Opens on={canEdit}>{all ? <span className="tone-good"><Glyph name="done" size={22} /></span> : <span className="tone-warning"><Glyph name="route" size={20} /></span>}</Opens>}
+                    trailing={<Opens on={canEdit}>{all ? <span className="tone-good"><Icon name="done" size={22} /></span> : <span className="tone-warning"><Icon name="routing" size={20} /></span>}</Opens>}
                     onClick={canEdit ? () => setEditing(category) : undefined}
                     testId={`category-${category.name ?? 'none'}`}
                   />
@@ -151,7 +151,6 @@ export function CategoriesScreen() {
 }
 
 function CategorySheet({ category, stations, onClose, done }: { category: MenuCategory; stations: Station[]; onClose: () => void; done: () => void }) {
-  useReturnFocus();
   const owner = useOwner();
   const runner = useActions();
   const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set(category.stationIds ?? []));
@@ -162,7 +161,7 @@ function CategorySheet({ category, stations, onClose, done }: { category: MenuCa
   };
   return (
     <FormSheet title={category.name ?? 'No category'} confirm="Save" disabled={inOrder(chosen, stations).length === 0} runner={runner} submit={submit} onClose={onClose} testId="category-sheet">
-      {category.stationIds === null && category.routed > 0 ? <Remark glyph="question" tone="warning">{categoryStations(category, stations)}</Remark> : null}
+      {category.stationIds === null && category.routed > 0 ? <Remark icon="question" tone="warning">{categoryStations(category, stations)}</Remark> : null}
       <StationSwitches
         stations={stations}
         chosen={chosen}

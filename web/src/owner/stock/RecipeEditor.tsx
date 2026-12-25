@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Banner } from '../../ui/parts.tsx';
+import { ActionButton, Banner, Icon } from '../../ui/parts.tsx';
 import { Field, FormSheet, useActions, useOwner } from '../kit.tsx';
 import { UnitField } from './Inventory.tsx';
-import { Act, AmountField, Glyph, Remark, Select, TextField, useReturnFocus } from './parts.tsx';
+import { AmountField, Remark, Select, TextField } from './parts.tsx';
 import { type ComponentDraft, draftOf, emptyComponent, NO_RULE, publishable, type RecipeDraft, RecipePublisher, type RuleDraft, type RuleEffect } from './recipe.ts';
 import type { InventoryIngredient, InventoryList, MenuCatalog, MenuItem, Recipe } from './types.ts';
 
@@ -23,7 +23,6 @@ interface Lookups {
  * so the item tracks stock from the next ticket on. The server checks units and quantities.
  */
 export function RecipeEditor({ existing, menuItem = null, onClose, done }: { existing: Recipe | null; menuItem?: MenuItem | null; onClose: () => void; done: () => void }) {
-  useReturnFocus();
   const owner = useOwner();
   const runner = useActions();
   const [draft, setDraft] = useState<RecipeDraft>(() => draftOf(existing, menuItem));
@@ -134,7 +133,7 @@ export function RecipeEditor({ existing, menuItem = null, onClose, done }: { exi
                   <AmountField label="Amount" value={component.quantity} onChange={(quantity) => change(component.key, { quantity })} unit={component.unit} testId="component-amount" />
                   {draft.components.length > 1 ? (
                     <button type="button" className="s-remove" aria-label={`Remove ${chosen?.name ?? `ingredient ${i + 1}`}`} title="Remove" data-testid="component-remove" onClick={() => setDraft((d) => ({ ...d, components: d.components.filter((c) => c.key !== component.key) }))}>
-                      <Glyph name="remove" size={18} />
+                      <Icon name="close" size={18} />
                     </button>
                   ) : null}
                 </div>
@@ -148,14 +147,14 @@ export function RecipeEditor({ existing, menuItem = null, onClose, done }: { exi
                 ) : !component.ingredientId && lookups && owner.can('inventory.manage') ? (
                   // An ingredient that is not in Inventory yet is created here, with its unit.
                   <div>
-                    <Act title="Not in the list? Create it" glyph="add" kind="plain" small onClick={() => setCreatingFor(component.key)} testId="component-new" />
+                    <ActionButton title="Not in the list? Create it" icon="plus" kind="plain" small onClick={() => setCreatingFor(component.key)} testId="component-new" />
                   </div>
                 ) : null}
               </div>
             );
           })}
           <div>
-            <Act title="Add ingredient" glyph="add" kind="plain" small onClick={() => setDraft((d) => ({ ...d, components: [...d.components, emptyComponent()] }))} testId="add-component" />
+            <ActionButton title="Add ingredient" icon="plus" kind="plain" small onClick={() => setDraft((d) => ({ ...d, components: [...d.components, emptyComponent()] }))} testId="add-component" />
           </div>
         </section>
 
@@ -196,7 +195,7 @@ function RuleEditor({ modifier, rule, ingredients, options, onChange }: {
           <AmountField label="Amount" value={rule.quantity} onChange={(quantity) => onChange({ quantity })} unit={ingredient?.baseUnit ?? ''} testId={`rule-amount-${modifier.externalModifierId}`} />
         </div>
       ) : null}
-      {missing ? <Remark glyph="question" tone="warning">The ingredient this rule used is no longer in Inventory. Choose another one, or change what this modifier does.</Remark> : null}
+      {missing ? <Remark icon="question" tone="warning">The ingredient this rule used is no longer in Inventory. Choose another one, or change what this modifier does.</Remark> : null}
     </div>
   );
 }
@@ -229,8 +228,8 @@ function NewIngredient({ taken, pending, onCreate, onCancel }: { taken: string[]
         <UnitField value={unit} onChange={setUnit} testId="new-ingredient-unit" />
       </div>
       <div className="s-inset-row">
-        <Act title="Create ingredient" small pending={pending} disabled={!ready} onClick={() => onCreate(wanted, unit)} testId="new-ingredient-create" />
-        <Act title="Cancel" kind="plain" small onClick={onCancel} />
+        <ActionButton title="Create ingredient" small pending={pending} disabled={!ready} onClick={() => onCreate(wanted, unit)} testId="new-ingredient-create" />
+        <ActionButton title="Cancel" kind="plain" small onClick={onCancel} />
       </div>
     </div>
   );

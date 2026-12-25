@@ -32,7 +32,7 @@ test('an address matches one screen, and what is in it is decoded', () => {
 test('each screen keeps its tab marked', () => {
   for (const path of ['/today', '/today/late', '/orders', '/orders/8f/portions/2', '/overview', '/days']) assert.equal(tabOf(path), '/today', path);
   assert.equal(tabOf('/kitchen'), '/kitchen');
-  assert.equal(tabOf('/inventory/items/3'), '/inventory');
+  for (const path of ['/inventory', '/inventory/items/3', '/recipes', '/recipes/8f']) assert.equal(tabOf(path), '/inventory', path);
   assert.equal(tabOf('/setup/pos'), '/setup');
   assert.equal(tabOf('/nowhere'), null);
 });

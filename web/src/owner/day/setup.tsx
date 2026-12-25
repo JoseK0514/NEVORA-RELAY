@@ -3,14 +3,13 @@ import { useState } from 'react';
 import { role } from '../../format.ts';
 import { defaultTargetMinutes } from '../../kitchen.ts';
 import { ActionButton, Icon } from '../../ui/parts.tsx';
-import { Field, Row, Screen, Section, useActions, useOwner } from '../kit.tsx';
+import { ConfirmSheet, Field, Row, Screen, Section, useActions, useOwner } from '../kit.tsx';
 import { placesOf } from '../model.ts';
 import { navigate } from '../router.tsx';
-import { ConfirmSheet, Fact, ZoneField } from './parts.tsx';
+import { toSetup, useBackToSetup } from '../setup.ts';
+import { Fact, ZoneField } from './parts.tsx';
 import { mayLeadSetup, mayReview, maySeePos } from './today.tsx';
 import { dash, join, pinWellFormed } from './words.ts';
-
-export const toSetup = { to: '/setup', label: 'Setup' };
 
 export function SetupScreen() {
   const owner = useOwner();
@@ -228,9 +227,10 @@ export function RestaurantScreen() {
       }
     }
   };
+  const back = useBackToSetup();
   if (!owner.canAny(mayLeadSetup)) return <NoAccess title="Restaurant settings" />;
   return (
-    <Screen title="Restaurant settings" back={toSetup} runner={runner} testId="restaurant">
+    <Screen title="Restaurant settings" back={back} runner={runner} testId="restaurant">
       <form
         className="d-form-plain"
         onSubmit={(event) => {

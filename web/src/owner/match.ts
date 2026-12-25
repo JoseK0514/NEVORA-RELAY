@@ -21,7 +21,7 @@ export function match(pattern: string, path: string): Params | null {
 }
 
 /** The tab a screen belongs to, by the first part of its address. */
-const TAB_OF: Record<string, string> = { today: '/today', orders: '/today', overview: '/today', days: '/today', kitchen: '/kitchen', inventory: '/inventory', setup: '/setup' };
+const TAB_OF: Record<string, string> = { today: '/today', orders: '/today', overview: '/today', days: '/today', kitchen: '/kitchen', inventory: '/inventory', recipes: '/inventory', setup: '/setup' };
 
 export function tabOf(path: string): string | null {
   return TAB_OF[path.split('/')[1] ?? ''] ?? null;

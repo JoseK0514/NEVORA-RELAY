@@ -2,7 +2,8 @@
 import { createContext, type FormEvent, type ReactNode, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import { ApiError } from '../api.ts';
 import { ActionRunner } from '../model.ts';
-import { ActionButton, Banner, Icon, type IconName, Sheet, type Tone, useStore } from '../ui/parts.tsx';
+import { ActionButton, Badge, Banner, Icon, type IconName, Sheet, type Tone, useStore } from '../ui/parts.tsx';
+import { reasonValid } from './day/words.ts';
 import type { OwnerModel } from './model.ts';
 import { Link } from './router.tsx';
 
@@ -92,12 +93,6 @@ export function Screen<T>({ title, back, actions, runner, load, children, testId
   useEffect(() => {
     document.title = `${title} · Relay`;
   }, [title]);
-  const feedback = runner?.feedback;
-  useEffect(() => {
-    if (feedback?.kind !== 'success') return;
-    const timer = setTimeout(() => runner?.dismiss(), 4000);
-    return () => clearTimeout(timer);
-  }, [feedback, runner]);
   const body = typeof children === 'function' ? (load?.data != null ? children(load.data) : null) : children;
   return (
     <div className="o-screen" data-testid={testId}>
@@ -128,20 +123,34 @@ export function Screen<T>({ title, back, actions, runner, load, children, testId
         </p>
       ) : null}
       {body}
-      {feedback?.kind === 'success' ? (
-        <div className="toast" role="status" data-testid="toast">
-          <Icon name="done" /> <span>{feedback.message}</span>
-        </div>
-      ) : null}
-      {feedback?.kind === 'error' ? (
-        <Sheet title={feedback.title ?? 'Couldn’t do that'} alert onClose={() => runner?.dismiss()} testId="refusal">
-          <p>{feedback.message}</p>
-          <div className="sheet-actions">
-            <ActionButton title="OK" onClick={() => runner?.dismiss()} />
-          </div>
-        </Sheet>
-      ) : null}
+      {runner ? <Feedback runner={runner} /> : null}
     </div>
+  );
+}
+
+/** What came of the last action: a short word when it worked, a sheet with the reason when it was refused. */
+export function Feedback({ runner }: { runner: ActionRunner }) {
+  const { feedback } = runner;
+  useEffect(() => {
+    if (feedback?.kind !== 'success') return;
+    const timer = setTimeout(() => runner.dismiss(), 4000);
+    return () => clearTimeout(timer);
+  }, [feedback, runner]);
+  if (!feedback) return null;
+  if (feedback.kind === 'success') {
+    return (
+      <div className="toast" role="status" data-testid="toast">
+        <Icon name="done" /> <span>{feedback.message}</span>
+      </div>
+    );
+  }
+  return (
+    <Sheet title={feedback.title ?? 'Couldn’t do that'} alert onClose={() => runner.dismiss()} testId="refusal">
+      <p>{feedback.message}</p>
+      <div className="sheet-actions">
+        <ActionButton title="OK" onClick={() => runner.dismiss()} />
+      </div>
+    </Sheet>
   );
 }
 
@@ -257,6 +266,106 @@ export function FormSheet({ title, confirm, disabled = false, danger = false, su
           </button>
         </div>
       </form>
+    </Sheet>
+  );
+}
+
+/** A link that looks like a button, for a button that opens a screen. */
+export function LinkButton({ to, title, icon, small = false, testId }: { to: string; title: string; icon?: IconName; small?: boolean; testId?: string }) {
+  return (
+    <Link to={to} className={`button button-plain${small ? ' button-small' : ''} o-button-link`} data-testid={testId}>
+      {icon ? <Icon name={icon} /> : null}
+      <span>{title}</span>
+    </Link>
+  );
+}
+
+export function StockBadge({ status }: { status: string }) {
+  if (status === 'negative') return <Badge text="Below zero" tone="critical" icon="belowZero" testId="stock-status" />;
+  if (status === 'low') return <Badge text="Low" tone="warning" testId="stock-status" />;
+  return <Badge text="In stock" tone="good" testId="stock-status" />;
+}
+
+/** Why something is done: ready-made reasons to tap, or the person's own words. The server wants three characters. */
+export function ReasonField({ value, onChange, label = 'Reason', hint = 'At least three characters. The reason is kept in the history.', suggestions = [] }: {
+  value: string;
+  onChange: (next: string) => void;
+  label?: string;
+  hint?: string;
+  suggestions?: string[];
+}) {
+  return (
+    <div className="o-reason">
+      {suggestions.length > 0 ? (
+        <div className="chips" role="group" aria-label="Suggested reasons">
+          {suggestions.map((suggestion) => (
+            <button type="button" key={suggestion} className="chip" aria-pressed={value === suggestion} onClick={() => onChange(suggestion)} data-testid={`reason-choice-${suggestion}`}>
+              {suggestion}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      <Field label={label} hint={hint}>
+        {(id, describedBy) => <textarea id={id} aria-describedby={describedBy} rows={2} maxLength={300} value={value} onChange={(e) => onChange(e.target.value)} data-testid="reason-field" />}
+      </Field>
+    </div>
+  );
+}
+
+/** Asks for the reason of a change that needs one, and confirms only once the server would accept it. */
+export function ReasonSheet({ title, message, confirm, suggestions, danger = false, submit, done, onClose, testId = 'reason-sheet' }: {
+  title: string;
+  message: string;
+  confirm: string;
+  suggestions?: string[];
+  danger?: boolean;
+  submit: (reason: string) => Promise<unknown>;
+  /** Says on the screen below what was done. */
+  done?: () => void;
+  onClose: () => void;
+  testId?: string;
+}) {
+  const runner = useActions();
+  const [reason, setReason] = useState('');
+  const send = async () => {
+    const ok = await runner.run('reasoned', () => submit(reason.trim()));
+    if (ok) done?.();
+    return ok;
+  };
+  return (
+    <FormSheet title={title} confirm={confirm} danger={danger} disabled={!reasonValid(reason)} runner={runner} onClose={onClose} submit={send} testId={testId}>
+      <p>{message}</p>
+      <ReasonField value={reason} onChange={setReason} suggestions={suggestions} />
+    </FormSheet>
+  );
+}
+
+/** A question before something that is not easily taken back. A refusal is said in the sheet, where it was asked. */
+export function ConfirmSheet({ title, message, confirm, cancel = 'Cancel', danger = true, act, done, onClose }: {
+  title: string;
+  message?: string;
+  confirm: string;
+  cancel?: string;
+  danger?: boolean;
+  act: () => unknown;
+  done?: () => void;
+  onClose: () => void;
+}) {
+  const runner = useActions();
+  const refusal = runner.feedback?.kind === 'error' ? runner.feedback.message : null;
+  const go = async () => {
+    if (!(await runner.run('confirm', async () => await act()))) return;
+    done?.();
+    onClose();
+  };
+  return (
+    <Sheet title={title} alert onClose={onClose} testId="confirm">
+      {refusal ? <Banner tone="critical" text={refusal} testId="form-refusal" /> : null}
+      {message ? <p>{message}</p> : null}
+      <div className="sheet-actions">
+        <ActionButton title={cancel} kind="plain" onClick={onClose} />
+        <ActionButton title={confirm} kind={danger ? 'danger' : 'action'} pending={runner.isPending('confirm')} onClick={() => void go()} testId="confirm-yes" />
+      </div>
     </Sheet>
   );
 }

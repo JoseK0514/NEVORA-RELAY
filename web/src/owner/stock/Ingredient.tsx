@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Badge } from '../../ui/parts.tsx';
+import { ActionButton, Badge } from '../../ui/parts.tsx';
 import type { ActionRunner } from '../../model.ts';
-import { Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
-import { Link } from '../router.tsx';
-import { Act, Amount, ConfirmSheet, ReasonSheet, Remark, StockBadge } from './parts.tsx';
-import { display, signed } from './quantity.ts';
+import { ConfirmSheet, ReasonSheet, Row, Screen, Section, StockBadge, useActions, useLoad, useOwner } from '../kit.tsx';
+import { display, signed } from '../quantity.ts';
+import { Link, useOpenedFrom } from '../router.tsx';
+import { Amount, Remark } from './parts.tsx';
 import { ConversionSheet, StockEntrySheet, ThresholdSheet, type StockEntry } from './StockSheets.tsx';
 import type { IngredientDetail, Movement, StockCount } from './types.ts';
 import { canReverse, countSaved, dateTime, type History, movementTitle, movementTrace, withNewest, withOlder } from './words.ts';
@@ -38,8 +38,10 @@ function useIngredient(ingredientId: string) {
 /** The everyday screen: the figures, and the three things people record. */
 export function IngredientScreen({ ingredientId }: { ingredientId: string }) {
   const { owner, load, runner, sheet, setSheet, startLongCount } = useIngredient(ingredientId);
+  // Opened from the list, from a portion's stock movements or from a recipe: back goes there.
+  const back = useOpenedFrom((path) => !path.startsWith(`/inventory/${ingredientId}`), { to: '/inventory', label: 'Inventory' });
   return (
-    <Screen title={load.data?.ingredient.name ?? 'Ingredient'} back={{ to: '/inventory', label: 'Inventory' }} load={load} runner={runner} testId="ingredient">
+    <Screen title={load.data?.ingredient.name ?? 'Ingredient'} back={back} load={load} runner={runner} testId="ingredient">
       {(detail) => {
         const { ingredient, counts } = detail;
         const unit = ingredient.baseUnit;
@@ -63,12 +65,12 @@ export function IngredientScreen({ ingredientId }: { ingredientId: string }) {
                   <StockBadge status={ingredient.status} />
                   {ingredient.quarantined ? <Badge text="Needs recovery review" tone="critical" /> : null}
                 </div>
-                {ingredient.status === 'negative' ? <Remark glyph="under" tone="critical">More was used than recorded as received. Count this ingredient to correct it.</Remark> : null}
+                {ingredient.status === 'negative' ? <Remark icon="belowZero" tone="critical">More was used than recorded as received. Count this ingredient to correct it.</Remark> : null}
                 {owner.can('inventory.manage') ? (
                   <div className="s-record">
-                    <Act title="Add stock" glyph="add" onClick={() => setSheet({ kind: 'entry', entry: { kind: 'receive' } })} testId="action-receive" />
-                    <Act title="Count" glyph="count" kind="plain" pending={runner.isPending('open-count')} onClick={count} testId="action-count" />
-                    <Act title="Waste" glyph="waste" kind="plain" onClick={() => setSheet({ kind: 'entry', entry: { kind: 'spoilage' } })} testId="action-spoilage" />
+                    <ActionButton title="Add stock" icon="plus" onClick={() => setSheet({ kind: 'entry', entry: { kind: 'receive' } })} testId="action-receive" />
+                    <ActionButton title="Count" icon="numbers" kind="plain" pending={runner.isPending('open-count')} onClick={count} testId="action-count" />
+                    <ActionButton title="Waste" icon="trash" kind="plain" onClick={() => setSheet({ kind: 'entry', entry: { kind: 'spoilage' } })} testId="action-spoilage" />
                   </div>
                 ) : null}
                 {ingredient.usedToday !== undefined && ingredient.wastedToday !== undefined ? (
@@ -111,7 +113,7 @@ export function IngredientDetailsScreen({ ingredientId }: { ingredientId: string
                 testId="warning-level"
                 trailing={
                   manage ? (
-                    <Act title={threshold === null ? 'Set' : 'Change'} label={threshold === null ? 'Set a low-stock warning' : 'Change low-stock warning'} kind="plain" small onClick={() => setSheet({ kind: 'threshold' })} testId="action-threshold" />
+                    <ActionButton title={threshold === null ? 'Set' : 'Change'} label={threshold === null ? 'Set a low-stock warning' : 'Change low-stock warning'} kind="plain" small onClick={() => setSheet({ kind: 'threshold' })} testId="action-threshold" />
                   ) : undefined
                 }
               />
@@ -121,7 +123,7 @@ export function IngredientDetailsScreen({ ingredientId }: { ingredientId: string
             {manage && !open ? (
               <Section footer="For a count that takes a while. Deliveries and tickets recorded after you start are kept when the count is finalized.">
                 <div className="s-inset">
-                  <Act title="Count while stock is moving" glyph="number" kind="plain" pending={runner.isPending('open-count')} onClick={() => void startLongCount()} testId="action-count-long" />
+                  <ActionButton title="Count while stock is moving" icon="hash" kind="plain" pending={runner.isPending('open-count')} onClick={() => void startLongCount()} testId="action-count-long" />
                 </div>
               </Section>
             ) : null}
@@ -133,7 +135,7 @@ export function IngredientDetailsScreen({ ingredientId }: { ingredientId: string
                 ))}
                 {manage ? (
                   <div className="s-inset">
-                    <Act title="Add a pack size" glyph="add" kind="plain" small onClick={() => setSheet({ kind: 'conversion' })} testId="action-conversion" />
+                    <ActionButton title="Add a pack size" icon="plus" kind="plain" small onClick={() => setSheet({ kind: 'conversion' })} testId="action-conversion" />
                   </div>
                 ) : null}
               </Section>
@@ -219,7 +221,7 @@ function Sheets({ sheet, detail, runner, onClose }: { sheet: OpenSheet | null; d
           message={`A new entry is added that undoes “${movementTitle(sheet.movement)}”. Both stay in the history.`}
           confirm="Reverse"
           suggestions={['Entered twice', 'Wrong amount', 'Wrong ingredient']}
-          send={(reason) => owner.command('inventory.correctMovement', { movementId: sheet.movement.id, reason })}
+          submit={(reason) => owner.command('inventory.correctMovement', { movementId: sheet.movement.id, reason })}
           done={() => runner.confirm('Entry reversed')}
           onClose={onClose}
         />
@@ -229,8 +231,8 @@ function Sheets({ sheet, detail, runner, onClose }: { sheet: OpenSheet | null; d
         <ConfirmSheet
           title="Discard this count?"
           confirm="Discard count"
-          keep="Keep counting"
-          send={() => owner.command('inventory.voidCount', { countId: sheet.count.id, reason: 'Discarded before finalizing' })}
+          cancel="Keep counting"
+          act={() => owner.command('inventory.voidCount', { countId: sheet.count.id, reason: 'Discarded before finalizing' })}
           onClose={onClose}
         />
       );
@@ -253,20 +255,20 @@ function OpenCount({ count, unit, runner, onSheet }: { count: StockCount; unit: 
     <Section title="Count in progress" testId="count-open" footer="Stock received or used after the count started is kept: finalizing adjusts only the difference found at the moment the count began.">
       <Row title="Expected when the count started" value={display(count.expectedAtCutoff, unit)} testId="count-expected" />
       {counted !== null ? <Row title="Counted" value={display(counted, unit)} testId="count-observed" /> : null}
-      {counted !== null && count.timing === 'ambiguous' ? <Remark glyph="question" tone="warning">Stock moved during the count and it’s unclear whether it was included.</Remark> : null}
+      {counted !== null && count.timing === 'ambiguous' ? <Remark icon="question" tone="warning">Stock moved during the count and it’s unclear whether it was included.</Remark> : null}
       {owner.can('inventory.manage') ? (
         <div className="s-inset s-inset-row">
           {counted !== null && owner.can('inventory.correct') ? (
-            <Act
+            <ActionButton
               title="Finalize count"
-              glyph="finalize"
+              icon="seal"
               pending={runner.isPending('finalize')}
               onClick={() => void finalize()}
               testId="count-finalize"
             />
           ) : null}
-          <Act title={counted === null ? 'Enter counted amount' : 'Change counted amount'} glyph="pencil" kind={counted === null ? 'action' : 'plain'} onClick={() => onSheet(enterCount(count.id))} testId="count-record" />
-          <Act title="Discard this count" kind="plain" onClick={() => onSheet({ kind: 'discard', count })} testId="count-discard" />
+          <ActionButton title={counted === null ? 'Enter counted amount' : 'Change counted amount'} icon="pencil" kind={counted === null ? 'action' : 'plain'} onClick={() => onSheet(enterCount(count.id))} testId="count-record" />
+          <ActionButton title="Discard this count" kind="plain" onClick={() => onSheet({ kind: 'discard', count })} testId="count-discard" />
         </div>
       ) : null}
     </Section>
@@ -341,14 +343,14 @@ function HistorySection({ ingredientId, detail, runner, onReverse }: { ingredien
                   {words}
                 </div>
               )}
-              {correct && canReverse(movement) ? <Act title="Reverse" glyph="reverse" kind="plain" small label={`Reverse this entry: ${movementTitle(movement)}, ${signed(movement.quantity, unit)}`} onClick={() => onReverse(movement)} testId={`reverse-${movement.sequence}`} /> : null}
+              {correct && canReverse(movement) ? <ActionButton title="Reverse" icon="reverse" kind="plain" small label={`Reverse this entry: ${movementTitle(movement)}, ${signed(movement.quantity, unit)}`} onClick={() => onReverse(movement)} testId={`reverse-${movement.sequence}`} /> : null}
             </li>
           );
         })}
       </ul>
       {history.next !== null ? (
         <div className="s-inset">
-          <Act title="Show older entries" kind="plain" pending={runner.isPending('older')} onClick={() => void older()} testId="history-older" />
+          <ActionButton title="Show older entries" kind="plain" pending={runner.isPending('older')} onClick={() => void older()} testId="history-older" />
         </div>
       ) : null}
     </Section>

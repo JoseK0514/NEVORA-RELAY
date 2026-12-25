@@ -32,15 +32,10 @@
 .d-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
 .d-head strong { font-size: 1.1rem; letter-spacing: -0.015em; }
 .d-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
-.d-buttons .button { text-decoration: none; }
 .d-who strong { font-size: 1.12rem; letter-spacing: -0.015em; }
 
 /* Orders: search, filters, and the day they are limited to. */
 .d-filters { display: grid; gap: 14px; }
-.d-search { position: relative; display: block; }
-.d-search > .icon { position: absolute; left: 16px; top: 50%; translate: 0 -50%; color: var(--quiet); pointer-events: none; }
-.d-search input { width: 100%; min-height: 52px; padding: 0 16px 0 44px; border: 1px solid var(--field-line); border-radius: var(--r-control); background: var(--surface); }
-.d-search input::placeholder, .o-field input::placeholder { color: var(--quiet); opacity: 1; }
 .d-day { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 
 .d-line { align-items: flex-start; }
@@ -72,6 +67,7 @@
 .d-kitchen .tickets { padding-inline: clamp(16px, 4vw, 32px); }
 @media (max-width: 760px) {
   .o-main:has(.d-kitchen) { padding: 20px 0 96px; }
+  .o-main:has(.d-kitchen) > .o-demo { margin-inline: 16px; }
 }
 
 /* Forms that are a screen of their own. */

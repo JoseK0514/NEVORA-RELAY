@@ -2,7 +2,6 @@
 .s-tabular, .s-number { font-variant-numeric: tabular-nums; }
 .s-line { display: block; }
 .s-soft { color: var(--quiet); font-weight: 500; }
-.s-button-link { text-decoration: none; }
 .s-inset { padding: 14px 18px; }
 .s-inset-row { display: flex; flex-wrap: wrap; gap: 10px; }
 .o-row + .s-inset, .s-remark + .s-inset { border-top: 1px solid var(--line); }
@@ -13,14 +12,12 @@
 
 /* The list of ingredients: a name, then three numbers in columns that line up. */
 .s-tools { display: flex; flex-wrap: wrap; gap: 12px; }
-.s-search { position: relative; flex: 1 1 240px; }
-.s-search > .icon { position: absolute; left: 15px; top: 15px; color: var(--quiet); pointer-events: none; }
-.s-search input { width: 100%; height: 48px; padding: 0 14px 0 42px; border: 1px solid var(--field-line); border-radius: var(--r-control); background: var(--surface); }
-.s-search input::placeholder, .s-count-line input::placeholder { color: var(--quiet); opacity: 1; }
+.s-tools .o-search { flex: 1 1 240px; }
+.s-count-line input::placeholder { color: var(--quiet); opacity: 1; }
 .s-stock { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 116px); align-items: center; gap: 12px; min-height: 64px; padding: 12px 18px; color: inherit; text-decoration: none; }
 .s-stock-head { min-height: 44px; padding-block: 8px; border-bottom: 1px solid var(--line); color: var(--quiet); font-size: 0.82rem; font-weight: 600; }
 .s-stock-head span:not(:first-child) { text-align: end; }
-.o-card li + li { border-top: 1px solid var(--line); }
+.o-card > ul:not([class]) > li + li { border-top: 1px solid var(--line); }
 .s-stock-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; overflow-wrap: anywhere; }
 .s-stock-name strong { font-weight: 600; }
 .s-cell { text-align: end; color: var(--quiet); }
@@ -68,8 +65,6 @@
 .s-suffix { min-width: 2.4em; color: var(--quiet); font-weight: 500; }
 .o-field input[aria-invalid="true"], .s-count-line input[aria-invalid="true"] { border-color: var(--critical); box-shadow: 0 0 0 1px var(--critical); }
 .s-about { margin-top: -8px; color: var(--quiet); font-weight: 500; }
-.s-reason { display: grid; gap: 14px; }
-.s-reason .o-field textarea { min-height: 84px; padding: 11px 14px; line-height: 1.4; resize: vertical; }
 .s-group { min-width: 0; border: 0; display: grid; gap: 8px; }
 .s-group legend, .s-label { padding: 0 0 8px; font-weight: 600; }
 .s-label { padding: 0; }
@@ -89,13 +84,10 @@
 .s-segments label { position: relative; min-height: 44px; padding: 0 16px; display: grid; place-items: center; border-radius: 12px; font-weight: 600; font-size: 0.94rem; white-space: nowrap; }
 .s-segments label:has(input:checked) { background: var(--raised); box-shadow: var(--shadow-control); }
 
-/* A sheet's title starts where its fields start. */
-.sheet:has(.o-form [class^="s-"]) > h2 { padding-inline: 0; }
 .sheet .s-remark { padding: 0; }
 
-/* The recipe editor needs more room than an ordinary sheet, and keeps Publish within reach. */
+/* The recipe editor needs more room than an ordinary sheet. */
 .sheet:has(.s-editor) { width: min(100% - 24px, 640px); }
-.sheet:has(.s-editor) .sheet-actions { position: sticky; bottom: -16px; margin: 0 -16px -16px; padding: 12px 16px 16px; background: var(--surface); border-top: 1px solid var(--line); }
 .s-editor, .s-part { display: grid; gap: 14px; }
 .s-editor { gap: 24px; }
 .s-blocked { display: grid; gap: 8px; }

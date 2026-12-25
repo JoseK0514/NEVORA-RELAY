@@ -1,7 +1,8 @@
 import { type KeyboardEvent, useState } from 'react';
-import { Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
-import { Act, Glyph } from './parts.tsx';
-import { display, unitLabel } from './quantity.ts';
+import { ActionButton } from '../../ui/parts.tsx';
+import { Empty, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
+import { display, unitLabel } from '../quantity.ts';
+import { toChecklist, useBackToSetup } from '../setup.ts';
 import type { InventoryList } from './types.ts';
 import { countLines } from './words.ts';
 
@@ -12,7 +13,7 @@ export function OpeningCountScreen() {
   const runner = useActions();
   // What has been typed, by ingredient. A line left empty is not counted.
   const [typed, setTyped] = useState<Record<string, string>>({});
-  const back = { to: '/setup/checklist', label: 'Setup checklist' };
+  const back = useBackToSetup(toChecklist);
   /** Return goes to the next line, as in a list on paper; it never saves. */
   const next = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== 'Enter') return;
@@ -27,11 +28,9 @@ export function OpeningCountScreen() {
           const none = ingredients.length === 0;
           return (
             <Section>
-              <div className="o-empty">
-                <Glyph name={none ? 'ingredient' : 'question'} size={30} />
-                <h2>{none ? 'No ingredients yet' : 'No access'}</h2>
-                <p>{none ? 'Ingredients are created while you write recipes. Come back here to count them.' : 'Counting sets what is on hand, so it needs someone who may correct stock. Ask an owner or manager.'}</p>
-              </div>
+              <Empty title={none ? 'No ingredients yet' : 'No access'} icon={none ? 'package' : 'lock'}>
+                {none ? 'Ingredients are created while you write recipes. Come back here to count them.' : 'Counting sets what is on hand, so it needs someone who may correct stock. Ask an owner or manager.'}
+              </Empty>
             </Section>
           );
         }
@@ -78,7 +77,7 @@ export function OpeningCountScreen() {
               </ul>
             </Section>
             <div className="s-save">
-              <Act title={counts.length === 1 ? 'Save 1 count' : `Save ${counts.length} counts`} glyph="finalize" pending={runner.isPending('opening')} disabled={counts.length === 0 || invalid.length > 0} onClick={() => void save()} testId="opening-save" />
+              <ActionButton title={counts.length === 1 ? 'Save 1 count' : `Save ${counts.length} counts`} icon="seal" pending={runner.isPending('opening')} disabled={counts.length === 0 || invalid.length > 0} onClick={() => void save()} testId="opening-save" />
             </div>
           </>
         );

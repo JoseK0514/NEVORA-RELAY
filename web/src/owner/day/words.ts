@@ -3,6 +3,9 @@
 import { clock, disposition, elapsed, humanize as plain, serviceType } from '../../format.ts';
 import type { OrderRun, Today } from './shapes.ts';
 
+// Stock is written and typed the same way on every screen.
+export { display as amount, parseInput as parseAmount, signed, unitLabel } from '../quantity.ts';
+
 const EN = 'en-US';
 
 export const dash = '—';
@@ -10,7 +13,7 @@ export const dash = '—';
 /** "kitchen.view" → "Kitchen · view": a code this build has no words for, made readable. */
 export const humanize = (value: string): string => plain(value.replaceAll('.', ' · '));
 
-const format = (iso: string, timeZone: string, options: Intl.DateTimeFormatOptions): string => {
+const format = (iso: string, timeZone: string | undefined, options: Intl.DateTimeFormatOptions): string => {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   try {
@@ -22,7 +25,7 @@ const format = (iso: string, timeZone: string, options: Intl.DateTimeFormatOptio
 
 export const time = clock;
 
-export const dateTime = (iso: string, timeZone: string): string => format(iso, timeZone, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+export const dateTime = (iso: string, timeZone?: string): string => format(iso, timeZone, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 /** The time alone for today, the date and time for any other day: two days never read as the same "5:42 PM". */
 export function dayAwareTime(iso: string, timeZone: string, now = new Date()): string {
@@ -53,32 +56,6 @@ export function shiftDay(day: string, by: number): string {
 
 /** How long something took: "45 sec", "8 min", "1 hr 5 min". */
 export const duration = (seconds: number): string => elapsed(new Date(0).toISOString(), Math.max(0, seconds) * 1000).text;
-
-const MEASURED = new Set(['kg', 'g', 'lb', 'oz', 'l', 'ml', 'L']);
-export const unitLabel = (unit: string): string => (unit === 'l' ? 'L' : unit);
-
-/** Weights and volumes keep three places ("4.850 kg"); counts drop trailing zeros ("9 each"). */
-export function amount(text: string | null | undefined, unit?: string | null): string {
-  if (text === null || text === undefined) return dash;
-  if (!/^-?\d+(\.\d+)?$/.test(text)) return text;
-  const places = { minimumFractionDigits: unit && MEASURED.has(unit) ? 3 : 0, maximumFractionDigits: 3 };
-  // The decimal text goes in as it is, so a long quantity is never rounded through a float.
-  const number = new Intl.NumberFormat(EN, places).format(text as unknown as number);
-  return unit ? `${number} ${unitLabel(unit)}` : number;
-}
-
-/** A signed change such as "−0.150 kg" or "+1 each". */
-export function signed(text: string, unit?: string | null): string {
-  const size = amount(text.replace(/^-/, ''), unit);
-  if (/^-?0+(\.0+)?$/.test(text)) return size;
-  return `${text.startsWith('-') ? '−' : '+'}${size}`;
-}
-
-/** What a person typed, as the plain decimal the server takes, or null when it is not an amount. */
-export function parseAmount(text: string): string | null {
-  const plainText = text.trim().replaceAll(',', '');
-  return /^\d{1,12}(\.\d{1,6})?$/.test(plainText) ? plainText : null;
-}
 
 export const join = (parts: (string | null | undefined | false)[]): string => parts.filter(Boolean).join(' · ');
 

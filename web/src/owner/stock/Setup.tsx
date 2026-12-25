@@ -1,20 +1,19 @@
-import { useEffect, useState } from 'react';
-import { Badge } from '../../ui/parts.tsx';
+import { useState } from 'react';
+import { ActionButton, Badge, Icon } from '../../ui/parts.tsx';
 import { Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
 import { Link } from '../router.tsx';
 import { NoMenuItems } from './Menu.tsx';
-import { Act, Glyph } from './parts.tsx';
+import { toChecklist, useBackToSetup } from '../setup.ts';
 import { RecipeEditor } from './RecipeEditor.tsx';
 import type { MenuCatalog, MenuItem, SetupProgress, SetupStep, SimState } from './types.ts';
 import { itemTitle, partTitle, setupSummary, stepAddress } from './words.ts';
 
-const CHECKLIST = { to: '/setup/checklist', label: 'Setup checklist' };
-
 /** Setup progress lives on the server, so it survives closing the page and continues on any device. */
 export function ChecklistScreen() {
   const load = useLoad<SetupProgress>('/setup');
+  const back = useBackToSetup();
   return (
-    <Screen title="Setup checklist" back={{ to: '/setup', label: 'Setup' }} load={load} testId="checklist">
+    <Screen title="Setup checklist" back={back} load={load} testId="checklist">
       {(setup) => (
         <>
           <div className="s-progress">
@@ -52,7 +51,7 @@ function StepRow({ step, next }: { step: SetupStep; next: boolean }) {
   return (
     <Link to={stepAddress(step.key)} className="o-row o-row-link" data-testid={`setup-${step.key}`}>
       <span className={`s-step ${step.done ? 'tone-good' : next ? 'tone-info' : ''}`}>
-        <Glyph name={step.done ? 'done' : next ? 'next' : 'todo'} size={26} />
+        <Icon name={step.done ? 'done' : next ? 'next' : 'circle'} size={26} />
       </span>
       <span className="o-words">
         <span className="o-row-title">{step.title}</span>
@@ -66,19 +65,11 @@ function StepRow({ step, next }: { step: SetupStep; next: boolean }) {
 /** The last step before the kitchen is live: seeing one ticket arrive on the kitchen screen. */
 export function TestTicketScreen() {
   const owner = useOwner();
+  // A ticket rung up on the POS arrives on its own time; the event stream reads this again when it does.
   const load = useLoad<SetupProgress>('/setup');
   const runner = useActions();
-  const { reload } = load;
+  const back = useBackToSetup(toChecklist);
   const arrived = load.data?.steps.find((s) => s.key === 'test_ticket')?.done ?? false;
-  // A ticket rung up on the POS arrives on its own time: keep looking while this screen is open.
-  useEffect(() => {
-    if (arrived) return;
-    const timer = setInterval(() => {
-      if (document.visibilityState === 'visible') void reload();
-    }, 3000);
-    return () => clearInterval(timer);
-  }, [arrived, reload]);
-  const meta = owner.state.meta as (typeof owner.state.meta & { developmentControls?: boolean }) | null;
   /** One portion of the first item in the Simulated POS's catalog. */
   const send = async () => {
     const { catalog } = await owner.get<SimState>('/dev/simpos/state');
@@ -86,17 +77,16 @@ export function TestTicketScreen() {
     const item = catalog.items.find((i) => i.soldBy !== 'WEIGHT') ?? catalog.items[0];
     if (!item) throw new Error('The Simulated POS has no items to order.');
     await owner.post('/dev/simpos/orders', { table: '1', items: [{ catalogId: item.id, qty: '1', hold: 'NONE', mods: [] }] });
-    await reload();
   };
   return (
-    <Screen title="Send a test ticket" back={CHECKLIST} load={load} runner={runner} testId="test-ticket">
+    <Screen title="Send a test ticket" back={back} load={load} runner={runner} testId="test-ticket">
       {() => (
         <>
           <Section>
             <div className="s-waiting" role="status">
               {arrived ? (
                 <>
-                  <span className="s-waiting-mark tone-good"><Glyph name="done" size={44} /></span>
+                  <span className="s-waiting-mark tone-good"><Icon name="done" size={44} /></span>
                   <h2 data-testid="test-ticket-arrived">A ticket has reached the kitchen</h2>
                   <p className="quiet">Open the Kitchen tab to see it the way your staff will. It also appears on every paired kitchen screen whose station prepares it.</p>
                 </>
@@ -109,10 +99,10 @@ export function TestTicketScreen() {
               )}
             </div>
           </Section>
-          {owner.can('pos.manage') && meta?.developmentControls === true ? (
+          {owner.can('pos.manage') && owner.state.meta?.developmentControls === true ? (
             <Section title="Testing tools" footer="Sends one synthetic ticket from the Simulated POS through the same intake path a real POS uses.">
               <div className="s-inset">
-                <Act title="Send a test ticket" glyph="send" kind={arrived ? 'plain' : 'action'} pending={runner.isPending('test-ticket')} onClick={() => void runner.run('test-ticket', send, 'Test ticket sent')} testId="send-test-ticket" />
+                <ActionButton title="Send a test ticket" icon="send" kind={arrived ? 'plain' : 'action'} pending={runner.isPending('test-ticket')} onClick={() => void runner.run('test-ticket', send, 'Test ticket sent')} testId="send-test-ticket" />
               </div>
             </Section>
           ) : null}
@@ -131,8 +121,9 @@ export function BestSellersScreen() {
   const load = useLoad<MenuCatalog>('/menu');
   const runner = useActions();
   const [writing, setWriting] = useState<MenuItem | null>(null);
+  const back = useBackToSetup(toChecklist);
   return (
-    <Screen title="Recipes for your best sellers" back={CHECKLIST} load={load} runner={runner} testId="best-sellers">
+    <Screen title="Recipes for your best sellers" back={back} load={load} runner={runner} testId="best-sellers">
       {(menu) => {
         if (menu.items.length === 0) return <NoMenuItems />;
         const without = menu.items.filter((i) => i.recipeId === null);
@@ -151,7 +142,7 @@ export function BestSellersScreen() {
                     title={itemTitle(item)}
                     disabled={!owner.can('recipes.manage')}
                     onClick={() => setWriting(item)}
-                    trailing={owner.can('recipes.manage') ? <span className="s-invite"><Glyph name="add" size={18} /> Write recipe</span> : undefined}
+                    trailing={owner.can('recipes.manage') ? <span className="s-invite"><Icon name="plus" size={18} /> Write recipe</span> : undefined}
                     testId={`bestseller-${item.name}`}
                   />
                 ))}
@@ -160,7 +151,7 @@ export function BestSellersScreen() {
             {tracked.length > 0 ? (
               <Section title="Tracks stock">
                 {tracked.map((item) => (
-                  <Row key={item.id} title={itemTitle(item)} detail={item.recipeName ? `Recipe: ${item.recipeName}` : undefined} trailing={<span className="tone-good"><Glyph name="done" size={22} /></span>} testId={`tracked-${item.name}`} />
+                  <Row key={item.id} title={itemTitle(item)} detail={item.recipeName ? `Recipe: ${item.recipeName}` : undefined} trailing={<span className="tone-good"><Icon name="done" size={22} /></span>} testId={`tracked-${item.name}`} />
                 ))}
               </Section>
             ) : null}

@@ -43,12 +43,7 @@ export interface Today {
   coverage: { tracked: number; total: number };
 }
 
-export interface SetupProgress {
-  steps: { key: string; title: string; done: boolean; detail: string }[];
-  kitchenLive: boolean;
-  complete: boolean;
-  completedCount: number;
-}
+export type { SetupProgress } from '../stock/types.ts';
 
 export interface Overview {
   serviceDay: string;

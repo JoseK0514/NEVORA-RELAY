@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { Badge, Banner } from '../../ui/parts.tsx';
-import { Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
-import { Act, Glyph } from './parts.tsx';
-import { display, unitLabel } from './quantity.ts';
+import { ActionButton, Badge, Banner, Icon } from '../../ui/parts.tsx';
+import { Empty, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
+import { display, unitLabel } from '../quantity.ts';
+import { useOpenedFrom } from '../router.tsx';
 import { RecipeEditor } from './RecipeEditor.tsx';
 import type { RecipeList, RecipeVersions } from './types.ts';
 import { componentText, dateTime, ruleText } from './words.ts';
@@ -13,24 +13,23 @@ export function RecipesScreen() {
   const load = useLoad<RecipeList>('/recipes');
   const runner = useActions();
   const [creating, setCreating] = useState(false);
+  const back = useOpenedFrom((path) => path === '/setup/recipes' || path === '/setup', owner.can('inventory.view') ? { to: '/inventory', label: 'Inventory' } : { to: '/setup', label: 'Setup' });
   return (
     <Screen
       title="Recipes"
-      back={{ to: '/inventory', label: 'Inventory' }}
+      back={back}
       load={load}
       runner={runner}
       testId="recipes"
-      actions={owner.can('recipes.manage') ? <Act title="New recipe" glyph="add" small onClick={() => setCreating(true)} testId="add-recipe" /> : undefined}
+      actions={owner.can('recipes.manage') ? <ActionButton title="New recipe" icon="plus" small onClick={() => setCreating(true)} testId="add-recipe" /> : undefined}
     >
       {({ recipes }) => (
         <>
           <Section>
             {recipes.length === 0 ? (
-              <div className="o-empty">
-                <Glyph name="recipe" size={30} />
-                <h2>No recipes yet</h2>
-                <p>A recipe lists the ingredients one portion uses, so selling it reserves and uses the right stock.</p>
-              </div>
+              <Empty title="No recipes yet" icon="book">
+                A recipe lists the ingredients one portion uses, so selling it reserves and uses the right stock.
+              </Empty>
             ) : (
               recipes.map((recipe) => (
                 <Row
@@ -61,16 +60,17 @@ export function RecipeScreen({ recipeId }: { recipeId: string }) {
   const versions = useLoad<RecipeVersions>(`/recipes/${encodeURIComponent(recipeId)}/versions`);
   const runner = useActions();
   const [editing, setEditing] = useState(false);
+  const back = useOpenedFrom((path) => path.startsWith('/inventory/'), { to: '/recipes', label: 'Recipes' });
   const zone = owner.state.place?.location.timezone;
   const recipe = load.data?.recipes.find((r) => r.id === recipeId);
   return (
     <Screen
       title={recipe?.name ?? 'Recipe'}
-      back={{ to: '/recipes', label: 'Recipes' }}
+      back={back}
       load={load}
       runner={runner}
       testId="recipe"
-      actions={recipe && owner.can('recipes.manage') ? <Act title="Edit" glyph="pencil" small onClick={() => setEditing(true)} testId="edit-recipe" /> : undefined}
+      actions={recipe && owner.can('recipes.manage') ? <ActionButton title="Edit" icon="pencil" small onClick={() => setEditing(true)} testId="edit-recipe" /> : undefined}
     >
       {() =>
         recipe ? (
@@ -101,7 +101,7 @@ export function RecipeScreen({ recipeId }: { recipeId: string }) {
                     </div>
                     <p>{version.components.map((c) => `${display(c.baseQuantity, c.baseUnit)} ${c.ingredient}`).join(' · ')}</p>
                     <p className="quiet small">{`Published ${dateTime(version.publishedAt, zone)}${version.publishedBy ? ` · ${version.publishedBy}` : ''}`}</p>
-                    {version.openTickets > 0 ? <p className="s-pinned small"><Glyph name="pin" size={16} /> {version.openTickets === 1 ? '1 open portion still uses this version' : `${version.openTickets} open portions still use this version`}</p> : null}
+                    {version.openTickets > 0 ? <p className="s-pinned small"><Icon name="pushPin" size={16} /> {version.openTickets === 1 ? '1 open portion still uses this version' : `${version.openTickets} open portions still use this version`}</p> : null}
                   </div>
                 ))}
               </Section>
@@ -112,10 +112,7 @@ export function RecipeScreen({ recipeId }: { recipeId: string }) {
           </>
         ) : (
           <Section>
-            <div className="o-empty">
-              <Glyph name="recipe" size={30} />
-              <h2>Recipe not found</h2>
-            </div>
+            <Empty title="Recipe not found" icon="book" />
           </Section>
         )
       }

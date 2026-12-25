@@ -1,13 +1,16 @@
-import { createContext, type ReactNode, useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { createContext, type ReactNode, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   ArrowBendDownRight,
+  ArrowCircleRight,
   ArrowCounterClockwise,
   ArrowLineDown,
   ArrowsClockwise,
   ArrowsLeftRight,
+  ArrowUUpLeft,
   Backspace,
   BookOpen,
   CalendarDots,
+  CaretDown,
   CaretRight,
   ChatText,
   Check,
@@ -26,20 +29,25 @@ import {
   GearSix,
   Globe,
   Hammer,
+  Hash,
   Hourglass,
   type Icon as PhosphorIcon,
   type IconWeight,
   Info,
   LightningSlash,
   LinkSimple,
+  ListBullets,
   ListChecks,
+  ListNumbers,
   Lock,
   LockOpen,
   MagnifyingGlass,
   MapPin,
+  MaskHappy,
   Minus,
   MinusCircle,
   Package,
+  PaperPlaneTilt,
   Password,
   PauseCircle,
   PencilSimple,
@@ -47,6 +55,7 @@ import {
   PlugsConnected,
   Plus,
   Prohibit,
+  PushPin,
   Question,
   Receipt,
   SealCheck,
@@ -143,6 +152,15 @@ const ICONS = {
   tray: [Tray, 'fill'],
   globe: [Globe, 'fill'],
   link: [LinkSimple, 'bold'],
+  caret: [CaretDown, 'bold'],
+  numbers: [ListNumbers, 'bold'],
+  hash: [Hash, 'bold'],
+  list: [ListBullets, 'bold'],
+  next: [ArrowCircleRight, 'fill'],
+  pushPin: [PushPin, 'fill'],
+  reverse: [ArrowUUpLeft, 'bold'],
+  send: [PaperPlaneTilt, 'fill'],
+  mask: [MaskHappy, 'fill'],
 } as const satisfies Record<string, readonly [PhosphorIcon, IconWeight]>;
 
 export type IconName = keyof typeof ICONS;
@@ -252,10 +270,18 @@ export function Banner({ text, tone, action, onAction, testId }: { text: string;
 export function Sheet({ title, onClose, children, testId, alert = false }: { title: string; onClose: () => void; children: ReactNode; testId?: string; alert?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  useEffect(() => {
+  // A layout effect: the sheet is closed while it is still in the page. Only then does the browser
+  // give the keyboard and the screen reader back to the control that opened it.
+  useLayoutEffect(() => {
     const dialog = ref.current;
     if (dialog && !dialog.open) dialog.showModal();
-    return () => dialog?.close();
+    return () => {
+      dialog?.close();
+      // That control may be gone with what the sheet did (a removed row): go on from the screen's title.
+      requestAnimationFrame(() => {
+        if (document.activeElement === document.body) document.querySelector<HTMLElement>('main h1[tabindex]')?.focus({ preventScroll: true });
+      });
+    };
   }, []);
   return (
     <dialog

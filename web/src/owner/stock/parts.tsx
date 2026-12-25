@@ -1,109 +1,10 @@
 // Small pieces the stock and setup screens share, on top of the owner kit.
-import {
-  ArrowCircleRight,
-  ArrowUUpLeft,
-  Bell,
-  BookOpen,
-  CaretDown,
-  CheckCircle,
-  CircleDashed,
-  GitBranch,
-  Hash,
-  type IconWeight,
-  ListBullets,
-  ListNumbers,
-  MagnifyingGlass,
-  MinusCircle,
-  Package,
-  PaperPlaneTilt,
-  PencilSimple,
-  type Icon as PhosphorIcon,
-  Plus,
-  PushPin,
-  Question,
-  SealCheck,
-  SquaresFour,
-  Trash,
-  X,
-} from '@phosphor-icons/react';
-import { type ReactNode, useEffect, useId, useState } from 'react';
-import { Badge, Banner, Sheet, type Tone } from '../../ui/parts.tsx';
-import { Field, FormSheet, useActions } from '../kit.tsx';
-import { Link } from '../router.tsx';
-import { amount, parseInput, unitLabel } from './quantity.ts';
-import type { Station, StockStatus } from './types.ts';
+import { type ReactNode, useId } from 'react';
+import { Icon, type IconName, type Tone } from '../../ui/parts.tsx';
+import { Field } from '../kit.tsx';
+import { amount, parseInput, unitLabel } from '../quantity.ts';
+import type { Station } from './types.ts';
 import { NOT_A_NUMBER } from './words.ts';
-
-// The same family and weights as ui/parts.tsx: solid shapes, heavy strokes for small marks.
-const GLYPHS = {
-  add: [Plus, 'bold'],
-  alerts: [Bell, 'fill'],
-  recipe: [BookOpen, 'fill'],
-  caret: [CaretDown, 'bold'],
-  count: [ListNumbers, 'bold'],
-  number: [Hash, 'bold'],
-  done: [CheckCircle, 'fill'],
-  finalize: [SealCheck, 'fill'],
-  ingredient: [Package, 'fill'],
-  list: [ListBullets, 'bold'],
-  next: [ArrowCircleRight, 'fill'],
-  pencil: [PencilSimple, 'fill'],
-  pin: [PushPin, 'fill'],
-  question: [Question, 'fill'],
-  remove: [X, 'bold'],
-  reverse: [ArrowUUpLeft, 'bold'],
-  route: [GitBranch, 'bold'],
-  search: [MagnifyingGlass, 'bold'],
-  send: [PaperPlaneTilt, 'fill'],
-  station: [SquaresFour, 'fill'],
-  todo: [CircleDashed, 'bold'],
-  under: [MinusCircle, 'fill'],
-  waste: [Trash, 'fill'],
-} as const satisfies Record<string, readonly [PhosphorIcon, IconWeight]>;
-
-export type GlyphName = keyof typeof GLYPHS;
-
-/** Decorative, as `Icon` is: the words next to it say the same thing. */
-export function Glyph({ name, size = 20 }: { name: GlyphName; size?: number }) {
-  const [Shape, weight] = GLYPHS[name];
-  return <Shape className="icon" size={size} weight={weight} aria-hidden="true" focusable="false" />;
-}
-
-interface ActProps {
-  title: string;
-  glyph?: GlyphName;
-  kind?: 'action' | 'plain' | 'danger';
-  small?: boolean;
-  pending?: boolean;
-  disabled?: boolean;
-  /** Said instead of the title when the title alone is not enough ("Remove Grill"). */
-  label?: string;
-  testId?: string;
-}
-
-/** A button with one of the glyphs above, or a link that looks like one. */
-export function Act({ title, glyph, kind = 'action', small = false, pending = false, disabled = false, label, testId, ...how }: ActProps & ({ onClick: () => void } | { to: string })) {
-  const className = `button button-${kind}${small ? ' button-small' : ''}`;
-  const inside = (
-    <>
-      {pending ? <span className="spinner" aria-hidden="true" /> : glyph ? <Glyph name={glyph} /> : null}
-      <span>{title}</span>
-    </>
-  );
-  if ('to' in how) return <Link to={how.to} className={`${className} s-button-link`} aria-label={label} data-testid={testId}>{inside}</Link>;
-  return (
-    <button type="button" className={className} disabled={disabled || pending} aria-busy={pending || undefined} aria-label={label} data-testid={testId} onClick={how.onClick}>
-      {inside}
-    </button>
-  );
-}
-
-/** Only a level that needs attention gets a badge in a list; the ingredient's own screen always says. */
-export function StockBadge({ status }: { status: StockStatus }) {
-  if (status === 'negative') return <Badge text="Below zero" tone="critical" icon="alertCircle" testId="stock-status" />;
-  if (status === 'low') return <Badge text="Low" tone="warning" testId="stock-status" />;
-  return <Badge text="In stock" tone="good" testId="stock-status" />;
-}
 
 /** A quantity whose unit steps back, so columns of numbers can be compared. */
 export function Amount({ text, unit }: { text: string; unit: string }) {
@@ -115,10 +16,10 @@ export function Amount({ text, unit }: { text: string; unit: string }) {
 }
 
 /** A line of words with a symbol, for a remark inside a card. */
-export function Remark({ glyph, tone = 'neutral', children, testId }: { glyph: GlyphName; tone?: Tone; children: ReactNode; testId?: string }) {
+export function Remark({ icon, tone = 'neutral', children, testId }: { icon: IconName; tone?: Tone; children: ReactNode; testId?: string }) {
   return (
     <p className={`s-remark tone-${tone}`} data-testid={testId}>
-      <Glyph name={glyph} size={18} />
+      <Icon name={icon} size={18} />
       <span>{children}</span>
     </p>
   );
@@ -144,7 +45,7 @@ export function Select({ id, value, onChange, options, label, describedBy, testI
           </option>
         ))}
       </select>
-      <Glyph name="caret" size={16} />
+      <Icon name="caret" size={16} />
     </span>
   );
 }
@@ -247,97 +148,5 @@ export function Segments({ label, value, onChange, options, testId }: { label: s
         </label>
       ))}
     </div>
-  );
-}
-
-/**
- * When a sheet goes away, the keyboard and the screen reader continue from the control that
- * opened it instead of the top of the page.
- */
-export function useReturnFocus(): void {
-  const [opener] = useState(() => document.activeElement);
-  useEffect(
-    () => () => {
-      requestAnimationFrame(() => {
-        if (document.activeElement === document.body && opener instanceof HTMLElement && opener.isConnected) opener.focus();
-      });
-    },
-    [opener],
-  );
-}
-
-/** The server needs at least three characters for a reason. */
-export const reasonGiven = (text: string) => text.trim().length >= 3;
-
-/** A reason: ready-made ones to tap, or the person's own words. */
-export function ReasonField({ value, onChange, suggestions, hint }: { value: string; onChange: (text: string) => void; suggestions: string[]; hint: string }) {
-  return (
-    <div className="s-reason">
-      <div className="chips" role="group" aria-label="Suggested reasons">
-        {suggestions.map((suggestion) => (
-          <button key={suggestion} type="button" className="chip" aria-pressed={value === suggestion} data-testid={`reason-choice-${suggestion}`} onClick={() => onChange(suggestion)}>
-            {suggestion}
-          </button>
-        ))}
-      </div>
-      <Field label="Reason" hint={hint}>
-        {(id, describedBy) => <textarea id={id} rows={2} maxLength={300} value={value} aria-describedby={describedBy} data-testid="reason-field" onChange={(event) => onChange(event.target.value)} />}
-      </Field>
-    </div>
-  );
-}
-
-/** Asks for a reason before a change that is kept in the history. */
-export function ReasonSheet({ title, message, confirm, suggestions, send, done, onClose }: {
-  title: string;
-  message: string;
-  confirm: string;
-  suggestions: string[];
-  send: (reason: string) => Promise<unknown>;
-  done: () => void;
-  onClose: () => void;
-}) {
-  useReturnFocus();
-  const runner = useActions();
-  const [reason, setReason] = useState('');
-  return (
-    <FormSheet
-      title={title}
-      confirm={confirm}
-      disabled={!reasonGiven(reason)}
-      runner={runner}
-      onClose={onClose}
-      testId="reason-sheet"
-      submit={async () => {
-        const ok = await runner.run('reasoned', () => send(reason.trim()));
-        if (ok) done();
-        return ok;
-      }}
-    >
-      <p>{message}</p>
-      <ReasonField value={reason} onChange={setReason} suggestions={suggestions} hint="At least three characters. The reason is kept in the history." />
-    </FormSheet>
-  );
-}
-
-/** Asks before something is thrown away. A refusal stays in the sheet. */
-export function ConfirmSheet({ title, message, confirm, keep, send, done, onClose }: { title: string; message?: string; confirm: string; keep: string; send: () => Promise<unknown>; done?: () => void; onClose: () => void }) {
-  useReturnFocus();
-  const runner = useActions();
-  const refusal = runner.feedback?.kind === 'error' ? runner.feedback.message : null;
-  const go = async () => {
-    if (!(await runner.run('confirm', send))) return;
-    done?.();
-    onClose();
-  };
-  return (
-    <Sheet title={title} alert onClose={onClose} testId="confirm-sheet">
-      {refusal ? <Banner tone="critical" text={refusal} testId="form-refusal" /> : null}
-      {message ? <p>{message}</p> : null}
-      <div className="sheet-actions">
-        <Act title={keep} kind="plain" onClick={onClose} />
-        <Act title={confirm} kind="danger" pending={runner.isPending('confirm')} onClick={() => void go()} testId="confirm-danger" />
-      </div>
-    </Sheet>
   );
 }

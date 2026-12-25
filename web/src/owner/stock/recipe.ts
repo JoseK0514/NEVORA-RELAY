@@ -1,5 +1,5 @@
 // A recipe while it is being written: the draft, whether it can be published, and what is sent.
-import { inputText, magnitude, parseInput, sign } from './quantity.ts';
+import { inputText, magnitude, parseInput, sign } from '../quantity.ts';
 import type { InventoryIngredient, MenuItem, Recipe } from './types.ts';
 
 export interface ComponentDraft {

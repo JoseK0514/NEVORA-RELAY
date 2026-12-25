@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { amount, display, inputText, parseInput, sign, signed } from '../src/owner/stock/quantity.ts';
+import { amount, display, inputText, parseInput, sign, signed } from '../src/owner/quantity.ts';
 import { draftOf, publishable, RecipePublisher, recipePayload } from '../src/owner/stock/recipe.ts';
 import type { IngredientDetail, InventoryList, MenuCatalog, Movement, RecipeList, RecipeVersions, SetupProgress, SimState } from '../src/owner/stock/types.ts';
 import {

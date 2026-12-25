@@ -5,9 +5,10 @@ import type { CommandReceipt } from '../../api.ts';
 import { role as roleName } from '../../format.ts';
 import type { ActionRunner } from '../../model.ts';
 import { ActionButton, Banner, Icon } from '../../ui/parts.tsx';
-import { Field, FormSheet, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
-import { Checks, Choices, ConfirmSheet, Fact, Note, type OneTimeCode, OneTimeCodeSheet, ReasonField, ReasonSheet, useZone } from './parts.tsx';
-import { Stepper, toSetup } from './setup.tsx';
+import { ConfirmSheet, Field, FormSheet, ReasonField, ReasonSheet, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
+import { useBackToSetup } from '../setup.ts';
+import { Checks, Choices, Fact, Note, type OneTimeCode, OneTimeCodeSheet, useZone } from './parts.tsx';
+import { Stepper } from './setup.tsx';
 import type { Device, DeviceList, Invitation, Member, StationRef, Team } from './shapes.ts';
 import { dateTime, deviceMode, initials, join, permissionLabel, pinWellFormed, reasonValid, time } from './words.ts';
 
@@ -53,13 +54,14 @@ export function TeamScreen() {
   const runner = useActions();
   const load = useLoad<Team>('/team');
   const [sheet, setSheet] = useState<TeamSheet | null>(null);
+  const back = useBackToSetup();
   const close = () => setSheet(null);
   const team = load.data;
   useWatchWhile((team?.invitations.length ?? 0) > 0, load.reload);
   return (
     <Screen
       title="Team"
-      back={toSetup}
+      back={back}
       runner={runner}
       load={load}
       testId="team"
@@ -106,7 +108,8 @@ export function TeamScreen() {
               message={`The code for ${sheet.invitation.displayName} stops working. You can invite them again later.`}
               confirm="Cancel invitation"
               cancel="Keep it"
-              act={() => void runner.run('revoke-invite', () => owner.command('access.revokeInvitation', { invitationId: sheet.invitation.id }), 'Invitation canceled')}
+              act={() => owner.command('access.revokeInvitation', { invitationId: sheet.invitation.id })}
+              done={() => runner.confirm('Invitation canceled')}
               onClose={close}
             />
           ) : null}
@@ -258,10 +261,8 @@ function MemberSheet({ member, team, done, onClose }: { member: Member; team: Te
         confirm="Remove access"
         danger
         suggestions={['No longer works here', 'Changed role', 'Added by mistake']}
-        submit={async (reason) => {
-          await owner.command('access.revokeMember', { membershipId: id, reason });
-          done(`Access removed for ${member.displayName}`);
-        }}
+        submit={(reason) => owner.command('access.revokeMember', { membershipId: id, reason })}
+        done={() => done(`Access removed for ${member.displayName}`)}
         onClose={onClose}
         testId="remove-sheet"
       />
@@ -306,12 +307,13 @@ export function DevicesScreen() {
   const runner = useActions();
   const load = useLoad<DeviceList>('/devices');
   const [sheet, setSheet] = useState<DeviceSheet | null>(null);
+  const back = useBackToSetup();
   useWatchWhile((load.data?.pendingEnrollments.length ?? 0) > 0, load.reload);
   const close = () => setSheet(null);
   return (
     <Screen
       title="Devices"
-      back={toSetup}
+      back={back}
       runner={runner}
       load={load}
       testId="devices"
@@ -374,7 +376,8 @@ export function DevicesScreen() {
                 title="Remove this device?"
                 message="Anyone using it is signed out right away."
                 confirm={`Remove ${sheet.device.label}`}
-                act={() => void runner.run('revoke', () => owner.command('access.revokeDevice', { deviceId: sheet.device.id }), 'Device removed')}
+                act={() => owner.command('access.revokeDevice', { deviceId: sheet.device.id })}
+                done={() => runner.confirm('Device removed')}
                 onClose={close}
               />
             ) : null}

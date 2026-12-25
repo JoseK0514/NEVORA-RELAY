@@ -5,9 +5,9 @@ import { ApiError } from '../api.ts';
 import { role } from '../format.ts';
 import { RelayMark } from '../ui/Access.tsx';
 import { ActionButton, Banner, EnvironmentBadge, Icon } from '../ui/parts.tsx';
-import { ConfirmSheet, ZoneField } from './day/parts.tsx';
+import { ZoneField } from './day/parts.tsx';
 import { pinWellFormed } from './day/words.ts';
-import { Field } from './kit.tsx';
+import { ConfirmSheet, Field } from './kit.tsx';
 import type { OwnerModel, OwnerState, Redeemed } from './model.ts';
 import { Link, usePath } from './router.tsx';
 
@@ -262,7 +262,7 @@ function CreateRestaurant({ model, state }: Props) {
         Sign out
       </button>
       {leaving ? (
-        <ConfirmSheet title="Sign out without creating the restaurant?" message="What you typed here isn’t saved." confirm="Sign out" cancel="Keep editing" act={() => void model.signOut()} onClose={() => setLeaving(false)} />
+        <ConfirmSheet title="Sign out without creating the restaurant?" message="What you typed here isn’t saved." confirm="Sign out" cancel="Keep editing" act={() => model.signOut()} onClose={() => setLeaving(false)} />
       ) : null}
     </Frame>
   );

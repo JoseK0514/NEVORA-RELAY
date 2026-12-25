@@ -4,8 +4,9 @@
 import { useState } from 'react';
 import { ActionButton, Badge, Banner, Icon, Sheet } from '../../ui/parts.tsx';
 import { Field, FormSheet, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
+import { toSetup } from '../setup.ts';
 import { Checks, Choices, EmptyCard, Note } from './parts.tsx';
-import { Stepper, toSetup } from './setup.tsx';
+import { Stepper } from './setup.tsx';
 import type { SimLine, SimOrder, SimState } from './shapes.ts';
 import { join } from './words.ts';
 

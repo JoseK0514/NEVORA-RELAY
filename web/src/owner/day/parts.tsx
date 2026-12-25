@@ -1,8 +1,8 @@
 // Pieces shared by the owner's day, people and records screens.
 import { type ReactNode, useEffect, useState } from 'react';
 import { ActionButton, Badge, Icon, type IconName, Sheet, type Tone } from '../../ui/parts.tsx';
-import { Empty, Field, FormSheet, type Loaded, useActions, useOwner } from '../kit.tsx';
-import { humanize, reasonValid, zoneName, zonesMatching } from './words.ts';
+import { Empty, Field, type Loaded, useOwner } from '../kit.tsx';
+import { humanize, zoneName, zonesMatching } from './words.ts';
 
 /** The time zone of the restaurant being looked at. Every time on screen is the kitchen's own. */
 export function useZone(): string {
@@ -98,88 +98,6 @@ export function IntegrationBadge({ status }: { status: string }) {
   }
 }
 
-export function StockBadge({ status }: { status: string }) {
-  if (status === 'negative') return <Badge text="Below zero" tone="critical" icon="belowZero" />;
-  if (status === 'low') return <Badge text="Low" tone="warning" />;
-  return <Badge text="In stock" tone="good" />;
-}
-
-/** Why something is done. The server wants three characters and keeps them with the history. */
-export function ReasonField({ value, onChange, label = 'Reason', hint = 'At least three characters. The reason is kept in the history.', suggestions = [] }: {
-  value: string;
-  onChange: (next: string) => void;
-  label?: string;
-  hint?: string;
-  suggestions?: string[];
-}) {
-  return (
-    <>
-      {suggestions.length > 0 ? (
-        <div className="chips">
-          {suggestions.map((suggestion) => (
-            <button type="button" key={suggestion} className="chip" aria-pressed={value === suggestion} onClick={() => onChange(suggestion)}>
-              {suggestion}
-            </button>
-          ))}
-        </div>
-      ) : null}
-      <Field label={label} hint={hint}>
-        {(id, describedBy) => <textarea id={id} aria-describedby={describedBy} rows={2} maxLength={500} value={value} onChange={(e) => onChange(e.target.value)} data-testid="reason-field" />}
-      </Field>
-    </>
-  );
-}
-
-/** Asks for the reason of a change that needs one, and confirms only once the server would accept it. */
-export function ReasonSheet({ title, message, confirm, suggestions, danger = false, submit, onClose, testId }: {
-  title: string;
-  message: string;
-  confirm: string;
-  suggestions?: string[];
-  danger?: boolean;
-  submit: (reason: string) => Promise<unknown>;
-  onClose: () => void;
-  testId?: string;
-}) {
-  const runner = useActions();
-  const [reason, setReason] = useState('');
-  return (
-    <FormSheet title={title} confirm={confirm} danger={danger} disabled={!reasonValid(reason)} runner={runner} onClose={onClose} submit={() => runner.run('reasoned', () => submit(reason.trim()))} testId={testId}>
-      <p>{message}</p>
-      <ReasonField value={reason} onChange={setReason} suggestions={suggestions} />
-    </FormSheet>
-  );
-}
-
-/** A question before something that is not easily taken back. */
-export function ConfirmSheet({ title, message, confirm, danger = true, cancel = 'Cancel', act, onClose }: {
-  title: string;
-  message?: string;
-  confirm: string;
-  danger?: boolean;
-  cancel?: string;
-  act: () => void;
-  onClose: () => void;
-}) {
-  return (
-    <Sheet title={title} alert onClose={onClose} testId="confirm">
-      {message ? <p>{message}</p> : null}
-      <div className="sheet-actions">
-        <ActionButton title={cancel} kind="plain" onClick={onClose} />
-        <ActionButton
-          title={confirm}
-          kind={danger ? 'danger' : 'action'}
-          testId="confirm-yes"
-          onClick={() => {
-            onClose();
-            act();
-          }}
-        />
-      </div>
-    </Sheet>
-  );
-}
-
 export interface OneTimeCode {
   title: string;
   explanation: string;
@@ -251,8 +169,9 @@ export function ZoneField({ value, onChange }: { value: string; onChange: (zone:
       </Field>
       {open ? (
         <Sheet title="Time zone" onClose={close} testId="zone-sheet">
+          {/* Return only searches here: it must not send the form this field belongs to. */}
           <Field label="Search">
-            {(id) => <input id={id} type="search" autoComplete="off" placeholder="City or region" value={search} onChange={(e) => setSearch(e.target.value)} data-testid="zone-search" />}
+            {(id) => <input id={id} type="search" autoComplete="off" placeholder="City or region" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()} data-testid="zone-search" />}
           </Field>
           {found.length === 0 ? <p className="quiet">No time zone matches.</p> : null}
           <ul className="d-zones">

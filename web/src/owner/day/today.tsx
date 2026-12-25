@@ -3,8 +3,8 @@
 import type { ReactNode } from 'react';
 import { remakeReason } from '../../format.ts';
 import { Badge, type IconName, type Tone } from '../../ui/parts.tsx';
-import { Row, Screen, Section, useLoad, useOwner } from '../kit.tsx';
-import { EmptyCard, StockBadge, useZone } from './parts.tsx';
+import { Row, Screen, Section, StockBadge, useLoad, useOwner } from '../kit.tsx';
+import { EmptyCard, useZone } from './parts.tsx';
 import type { SetupProgress, Today } from './shapes.ts';
 import { amount, completedOrders, coverageText, dash, duration, join, lateOrders, placeOf, serviceDay, time } from './words.ts';
 
