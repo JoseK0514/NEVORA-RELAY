@@ -1,11 +1,16 @@
 // Whether everything on a screen fits: measured from what the browser laid out, line of text by
 // line of text, so it holds for any language, size and length of name.
 
-/** Runs in the page. `end` says whether the page (or the sheet) is scrolled to its end. */
+/** Runs in the page. `end` says whether the page (or the sheet) is scrolled to its end. Null while it is still moving. */
 function look(end) {
   const out = new Set();
   const dialog = [...document.querySelectorAll('dialog[open]')].pop();
   const scope = dialog ?? document.body;
+  // Something on its way to its place is measured once it is there, and an end only while it is the end.
+  const travels = (move) => move.playState === 'running' && Number.isFinite(move.effect?.getComputedTiming().endTime) && move.effect.getKeyframes().some((at) => 'translate' in at || 'transform' in at || 'scale' in at);
+  const scroller = dialog ?? document.scrollingElement;
+  if (document.getAnimations().some(travels)) return null;
+  if (end ? scroller.scrollTop + scroller.clientHeight < scroller.scrollHeight - 1 : scroller.scrollTop > 0) return null;
   const W = document.documentElement.clientWidth;
   const H = window.innerHeight;
   const short = (words) => `“${words.replace(/\s+/g, ' ').trim().slice(0, 36)}”`;
@@ -193,18 +198,14 @@ const scrollTo = async (page, end) => {
   }
 };
 
-/** What does not fit at one end of the scroll. A list that arrives meanwhile moves the end: then it is measured again. */
+/** What does not fit at one end of the scroll. A list that arrives meanwhile moves the end, and a ticket may be gliding: then it is measured again. */
 async function lookAt(page, end) {
-  for (let tries = 0; ; tries++) {
+  for (const until = Date.now() + 10_000; Date.now() < until; ) {
     await scrollTo(page, end);
     const found = await page.evaluate(look, end);
-    const there = await page.evaluate((end) => {
-      const el = [...document.querySelectorAll('dialog[open]')].pop() ?? document.scrollingElement;
-      return end ? el.scrollTop + el.clientHeight >= el.scrollHeight - 1 : el.scrollTop <= 0;
-    }, end);
-    if (there) return found;
-    if (tries === 20) throw new Error('The page did not come to rest at the end of its scroll.');
+    if (found) return found;
   }
+  throw new Error('The page did not come to rest.');
 }
 
 /** What does not fit on the screen as it is now, at the top and at the end of the scroll. Leaves it where it was. */
