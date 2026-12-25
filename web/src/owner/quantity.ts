@@ -121,7 +121,8 @@ export function inputText(text: string, locale?: string): string {
 /**
  * What a person typed, as the plain decimal string the server accepts; null when it is not one.
  * A grouping mark counts only where one belongs: "1,000.5" is a thousand and a half, while "4,8"
- * is refused rather than read as forty-eight.
+ * is refused rather than read as forty-eight. What could mean two amounts is refused too: "0,150"
+ * is a decimal comma, and "4,850" is four thousand to one person and under five to another.
  */
 export function parseInput(text: string, locale?: string): string | null {
   const marks = separators(locale);
@@ -129,7 +130,9 @@ export function parseInput(text: string, locale?: string): string | null {
   if (marks.group && plain.includes(marks.group)) {
     const [whole = '', ...rest] = plain.split(marks.decimal);
     const groups = whole.split(marks.group);
-    if (!/^\d{1,3}$/.test(groups[0] ?? '') || groups.slice(1).some((g) => !/^\d{3}$/.test(g))) return null;
+    if (!/^[1-9]\d{0,2}$/.test(groups[0] ?? '') || groups.slice(1).some((g) => !/^\d{3}$/.test(g))) return null;
+    // One comma or point, and nothing else to say which it is.
+    if (groups.length === 2 && rest.length === 0 && /[.,]/.test(marks.group)) return null;
     plain = [groups.join(''), ...rest].join(marks.decimal);
   }
   plain = plain.replace(marks.decimal, '.');

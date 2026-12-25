@@ -53,6 +53,12 @@ final class QuantityTests: XCTestCase {
         XCTAssertNil(Quantity.parseInput(",500", locale: us))
         XCTAssertEqual(Quantity.parseInput("1,234,567", locale: us), "1234567")
         XCTAssertEqual(Quantity.parseInput("1.000,5", locale: germany), "1000.5")
+        XCTAssertEqual(Quantity.parseInput("4,850.0", locale: us), "4850.0")
+        // What could mean two amounts is refused: a decimal comma, or a thousands mark?
+        for text in ["0,150", "00,150", "0,150.5", "0,150,000", "4,850", "1,000"] { XCTAssertNil(Quantity.parseInput(text, locale: us), text) }
+        for text in ["0.150", "4.850", "1.000"] { XCTAssertNil(Quantity.parseInput(text, locale: germany), text) }
+        XCTAssertEqual(Quantity.parseInput("0.150", locale: us), "0.150")
+        XCTAssertEqual(Quantity.parseInput("0,150", locale: germany), "0.150")
         XCTAssertNil(Quantity.parseInput("abc", locale: us))
         XCTAssertNil(Quantity.parseInput("-1", locale: us))
         XCTAssertNil(Quantity.parseInput("", locale: us))

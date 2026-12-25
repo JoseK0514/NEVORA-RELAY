@@ -72,11 +72,14 @@ enum Quantity {
         let separator = locale.decimalSeparator ?? "."
         var normalized = trimmed
         if let grouping = locale.groupingSeparator, !grouping.isEmpty, grouping != separator, normalized.contains(grouping) {
-            // "1,000" is a thousand; "4,8" where the comma groups thousands is a slip. Reading it
-            // as 48 would record ten times the stock, so it is refused, never guessed.
+            // "1,000.5" is a thousand and a half; "4,8" where the comma groups thousands is a slip.
+            // Reading it as 48 would record ten times the stock, so it is refused, never guessed.
             var parts = normalized.components(separatedBy: separator)
             let groups = parts[0].components(separatedBy: grouping)
-            guard (1 ... 3).contains(groups[0].count), groups.dropFirst().allSatisfy({ $0.count == 3 }) else { return nil }
+            guard (1 ... 3).contains(groups[0].count), !groups[0].hasPrefix("0"), groups.dropFirst().allSatisfy({ $0.count == 3 }) else { return nil }
+            // What could mean two amounts is refused too: "0,150" is a decimal comma, and "4,850" is
+            // four thousand to one person and under five to another, with nothing to say which.
+            if groups.count == 2, parts.count == 1, [",", "."].contains(grouping) { return nil }
             parts[0] = groups.joined()
             normalized = parts.joined(separator: separator)
         }

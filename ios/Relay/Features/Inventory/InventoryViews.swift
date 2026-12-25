@@ -194,7 +194,7 @@ struct AddIngredientSheet: View {
                     .keyboardType(.decimalPad)
                     .accessibilityIdentifier("ingredient-threshold")
             } footer: {
-                if !opening.isEmpty, Quantity.parseInput(opening) == nil {
+                if [opening, threshold].contains(where: { !$0.isEmpty && Quantity.parseInput($0) == nil }) {
                     Text("Enter a number, for example 5 or 2.5.").foregroundStyle(Color.statusCritical)
                 }
             }
@@ -836,7 +836,11 @@ struct ConversionSheet: View {
                     .keyboardType(.decimalPad)
                     .accessibilityIdentifier("pack-amount")
             } footer: {
-                Text("Lets you receive and count \(ingredient.name) by the pack. Stock is still kept in \(Quantity.unitLabel(ingredient.baseUnit)).")
+                if !amount.isEmpty, Quantity.parseInput(amount) == nil {
+                    Text("Enter a number, for example 5 or 2.5.").foregroundStyle(Color.statusCritical)
+                } else {
+                    Text("Lets you receive and count \(ingredient.name) by the pack. Stock is still kept in \(Quantity.unitLabel(ingredient.baseUnit)).")
+                }
             }
         }
     }
@@ -867,7 +871,11 @@ struct ThresholdSheet: View {
                 TextField("Warn when available is below (\(Quantity.unitLabel(ingredient.baseUnit)))", text: $amount)
                     .keyboardType(.decimalPad)
             } footer: {
-                Text("Leave empty to turn the warning off.")
+                if !amount.isEmpty, Quantity.parseInput(amount) == nil {
+                    Text("Enter a number, for example 5 or 2.5.").foregroundStyle(Color.statusCritical)
+                } else {
+                    Text("Leave empty to turn the warning off.")
+                }
             }
         }
         .onAppear {

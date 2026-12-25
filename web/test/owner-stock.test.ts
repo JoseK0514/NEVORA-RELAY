@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { amount, BASE_UNITS, display, entryUnits, inputText, parseInput, sign, signed } from '../src/owner/quantity.ts';
+import { amount, BASE_UNITS, display, entryUnits, inputText, parseInput, separators, sign, signed } from '../src/owner/quantity.ts';
 import { draftOf, publishable, RecipePublisher, recipePayload } from '../src/owner/stock/recipe.ts';
 import type { IngredientDetail, InventoryList, MenuCatalog, Movement, RecipeList, RecipeVersions, SetupProgress, SimState } from '../src/owner/stock/types.ts';
 import {
@@ -92,6 +92,16 @@ test('a misplaced grouping mark is refused, never read as a larger number', () =
   assert.equal(parseInput('4.8', GERMANY), null);
   assert.equal(parseInput('1,00', US), null);
   assert.equal(parseInput('12,345,678', US), '12345678');
+});
+
+test('what could mean two amounts is refused: a decimal comma, or a thousands mark?', () => {
+  for (const text of ['0,150', '00,150', '0,150.5', '0,150,000', '4,850', '1,000']) assert.equal(parseInput(text, US), null, text);
+  for (const text of ['0.150', '4.850', '1.000']) assert.equal(parseInput(text, GERMANY), null, text);
+  assert.equal(parseInput('0.150', US), '0.150');
+  assert.equal(parseInput('0,150', GERMANY), '0.150');
+  assert.equal(parseInput('4,850.0', US), '4850.0');
+  // A space or an apostrophe is nobody's decimal mark.
+  assert.equal(parseInput(`4${separators('fr-FR').group}850`, 'fr-FR'), '4850');
 });
 
 test('a stored amount becomes text to edit and comes back unchanged', () => {

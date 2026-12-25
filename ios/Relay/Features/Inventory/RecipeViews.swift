@@ -302,6 +302,7 @@ struct RecipeEditorSheet: View {
                         } unit: {
                             UnitChoice(unit: $component.unit, baseUnit: baseUnit(component.ingredientId))
                         }
+                        wrongAmount(component.quantity)
                     }
                 }
                 .onDelete { components.remove(atOffsets: $0) }
@@ -390,12 +391,20 @@ struct RecipeEditorSheet: View {
                 } unit: {
                     UnitChoice(unit: binding.unit, baseUnit: baseUnit(binding.wrappedValue.ingredientId))
                 }
+                wrongAmount(binding.wrappedValue.quantity)
                 if lookupsReady, !binding.wrappedValue.ingredientId.isEmpty, !knows(binding.wrappedValue.ingredientId) {
                     Label("The ingredient this rule used is no longer in Inventory. Choose another one, or change what this modifier does.", systemImage: "exclamationmark.triangle.fill")
                         .font(.footnote)
                         .foregroundStyle(Color.statusWarning)
                 }
             }
+        }
+    }
+
+    /// Why Publish is off, under the amount that holds it up.
+    @ViewBuilder private func wrongAmount(_ text: String) -> some View {
+        if !text.isEmpty, Quantity.parseInput(text) == nil {
+            Text("Enter a number, for example 5 or 2.5.").font(.footnote).foregroundStyle(Color.statusCritical)
         }
     }
 
