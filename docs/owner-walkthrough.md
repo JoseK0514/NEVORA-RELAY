@@ -60,7 +60,7 @@ Ticket 0042, two burgers, held at the POS. The command prints the order id (`ord
   consumption, it does not take more.
 - Tap **Start** on the other burger. Beef 4.700, reserved 0, available 4.700. Buns 8, 0, 8.
 - Tap **Ready**. Both burgers are one row again, and one tap marks both.
-- iPad, **Kitchen**: ticket 0042 says **Missing** and **2 Burger at Assembly**, and **Hand
+- iPad, **Kitchen**: ticket 0042 says **Being made**, its burgers say **Assembly**, and **Hand
   off** is disabled. One station being done is not the order being done.
 - iPhone: tap **Lock**, then unlock as **Ana Assembly**, PIN `5913`. Start and Ready both
   portions. Stock does not move: each burger was already consumed once.
@@ -69,7 +69,8 @@ Ticket 0042, two burgers, held at the POS. The command prints the order id (`ord
 
 - iPad, **Kitchen**: ticket 0042 now says **Ready to hand off** and has moved to the top. Tap
   **Hand off**.
-- The ticket leaves the line device and the live list. Tap **Show handed off (1)** under the
+- The ticket leaves the line device. On the iPad it stays in its place for 30 seconds, marked
+  **Handed off**, with **Undo**. Then it leaves the live list. Tap **Show handed off (1)** under the
   list to see it again, marked **Handed off** with the time and your name.
 
 ## 7. Trace the stock

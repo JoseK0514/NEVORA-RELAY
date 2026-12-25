@@ -8,6 +8,7 @@ enum Fixtures {
     static let owner = (name: "Olivia Owner", pin: "9051")
     static let grill = (name: "Gary Grill", pin: "4827")
     static let assembly = (name: "Ana Assembly", pin: "5913")
+    static let fryer = (name: "Fay Fryer", pin: "3608")
     static let expediter = (name: "Eli Expediter", pin: "7306")
     static let ticket = "0101"
 }
@@ -80,6 +81,13 @@ final class OwnerAPI {
     /// Starts the first portion of an order at a station, as that station's cook on their own
     /// paired device. Returns the Simulated POS id of the order's first line.
     func startFirstPortion(orderReference: String, station: String, staff: (name: String, pin: String)) throws -> String {
+        try cookFirstPortion(orderReference: orderReference, station: station, staff: staff, steps: ["kitchen.startTask"])
+        return "li_1"
+    }
+
+    /// Takes the first portion of an order through steps such as Start and Ready, as that station's
+    /// cook on their own paired device.
+    func cookFirstPortion(orderReference: String, station: String, staff: (name: String, pin: String), steps: [String]) throws {
         let stationId = try XCTUnwrap(try stations()[station], "No station named \(station)")
         let code = try pairingCode(label: "Test \(station) device \(orderReference)", mode: "station", stationIds: [stationId])
         let enrolled = try HTTP.send("POST", "\(base)/auth/devices/enroll", body: ["code": code]) as? [String: Any]
@@ -89,13 +97,19 @@ final class OwnerAPI {
         let membershipId = try XCTUnwrap(people.first { $0["displayName"] as? String == staff.name }?["membershipId"] as? String, "\(staff.name) is not on that device")
         let unlocked = try HTTP.send("POST", "\(base)/auth/device/unlock", body: ["membershipId": membershipId, "pin": staff.pin], headers: ["X-Relay-Device": deviceToken]) as? [String: Any]
         let staffToken = try XCTUnwrap(unlocked?["token"] as? String, "Unlock did not return a session")
+        for step in steps {
+            try sendForFirstPortion(step, orderReference: orderReference, station: station, staffToken: staffToken, deviceToken: deviceToken)
+        }
+    }
+
+    private func sendForFirstPortion(_ step: String, orderReference: String, station: String, staffToken: String, deviceToken: String) throws {
         let board = try HTTP.send("GET", "\(base)/locations/\(locationId)/board", token: staffToken, headers: ["X-Relay-Device": deviceToken]) as? [String: Any]
         let order = try XCTUnwrap(((board?["orders"] as? [[String: Any]]) ?? []).first { $0["displayReference"] as? String == orderReference }, "Order \(orderReference) is not on the \(station) board")
         let portion = try XCTUnwrap((order["portions"] as? [[String: Any]])?.first)
         let task = try XCTUnwrap((portion["tasks"] as? [[String: Any]])?.first { $0["mine"] as? Bool == true })
         _ = try HTTP.send("POST", "\(base)/locations/\(locationId)/commands", token: staffToken, body: [
             "commandId": UUID().uuidString.lowercased(),
-            "type": "kitchen.startTask",
+            "type": step,
             "payload": [
                 "taskId": task["id"] as? String ?? "",
                 "expectedOrderVersion": order["version"] as? Int ?? 0,
@@ -103,7 +117,6 @@ final class OwnerAPI {
                 "expectedAttemptVersion": portion["version"] as? Int ?? 0,
             ],
         ], headers: ["X-Relay-Device": deviceToken])
-        return "li_1"
     }
 
     func get(_ path: String) throws -> [String: Any] {
@@ -465,11 +478,34 @@ class RelayUITestCase: XCTestCase {
         tap("pair-submit")
     }
 
-    /// Unlocks a paired device as one of its staff. The Unlock button stays above the keyboard, so
-    /// it can always be pressed, and the PIN screen must then go away.
+    /// Types a PIN on the screen's own keys. `into` is the row of dots, which says how many digits are
+    /// in and never which. At a large text size the lower keys may have to be scrolled to.
+    func enterPin(_ pin: String, into dots: String = "unlock-pin", file: StaticString = #filePath, line: UInt = #line) {
+        let shown = waitFor(element(dots), "the dots of the PIN", file: file, line: line)
+        for attempt in 1 ... 3 {
+            for digit in pin { press(waitFor(app.buttons["pin-key-\(digit)"].firstMatch, "the key \(digit)", timeout: 10, file: file, line: line)) }
+            let arrived = Date().addingTimeInterval(2.5)
+            while Date() < arrived {
+                if pinCount(shown) == pin.count { return }
+                Thread.sleep(forTimeInterval: 0.2)
+            }
+            // A busy simulator can drop a tap. Start over, so that no digit is entered twice.
+            if attempt < 3 { press(waitFor(app.buttons["pin-clear"].firstMatch, "Clear", timeout: 10, file: file, line: line)) }
+        }
+        capture("failure-pin")
+        XCTFail("The PIN did not arrive: \(shown.value as? String ?? "no value")", file: file, line: line)
+    }
+
+    /// How many digits the dots say there are: the number in "4 digits entered", in any language.
+    func pinCount(_ dots: XCUIElement) -> Int {
+        Int((dots.value as? String ?? "").prefix { $0.isNumber }) ?? 0
+    }
+
+    /// Unlocks a paired device as one of its staff. The Unlock button is always in reach, and the PIN
+    /// screen must then go away.
     func unlock(_ person: (name: String, pin: String), file: StaticString = #filePath, line: UInt = #line) {
         tap("staff-\(person.name)", timeout: 40, file: file, line: line)
-        type(person.pin, into: "unlock-pin", file: file, line: line)
+        enterPin(person.pin, file: file, line: line)
         let pinField = element("unlock-pin")
         pressUnlock(file: file, line: line)
         let pressed = Date()
@@ -492,16 +528,17 @@ class RelayUITestCase: XCTestCase {
         XCTFail("The PIN screen did not go away after Unlock", file: file, line: line)
     }
 
-    /// Presses the screen's one Unlock button, which must be in reach with the keyboard showing.
+    /// Presses the screen's one Unlock button, which must be in reach without scrolling.
     func pressUnlock(file: StaticString = #filePath, line: UInt = #line) {
         let button = waitFor(element("unlock-submit"), "the Unlock button", timeout: 10, file: file, line: line)
-        XCTAssertTrue(button.isHittable, "Unlock must not be covered by the keyboard", file: file, line: line)
+        XCTAssertTrue(button.isHittable, "Unlock must be in reach", file: file, line: line)
         button.tap()
     }
 
-    /// Opens the pass's list of handed-off tickets if it is closed. It stays open afterwards.
+    /// Opens the pass's list of handed-off tickets if it is closed. It stays open afterwards. A ticket
+    /// goes there once its Hand off can no longer be undone, 30 seconds after it.
     func showHandedOff(file: StaticString = #filePath, line: UInt = #line) {
-        let toggle = waitFor(element("handed-off-toggle"), "the handed-off tickets control", timeout: 40, file: file, line: line)
+        let toggle = waitFor(element("handed-off-toggle"), "the handed-off tickets control", timeout: 60, file: file, line: line)
         if toggle.label.hasPrefix("Show") {
             scroll(to: toggle, "the handed-off tickets control", file: file, line: line)
             toggle.tap()

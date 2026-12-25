@@ -202,11 +202,19 @@ final class OnboardingTests: RelayUITestCase {
         // A wrong PIN is refused with a plain message and no access.
         lockDevice()
         tap("staff-\(cookName)")
-        type("0000", into: "unlock-pin")
+        // The keys count what was typed, take it back, and never say which digits they are.
+        enterPin("123")
+        let dots = element("unlock-pin")
+        XCTAssertFalse(element("unlock-submit").isEnabled, "Three digits are not a PIN")
+        tap("pin-delete")
+        waitUntil("the last digit is gone", timeout: 5) { self.pinCount(dots) == 2 }
+        tap("pin-clear")
+        waitUntil("all digits are gone", timeout: 5) { self.pinCount(dots) == 0 }
+        enterPin("0000")
         pressUnlock()
-        waitFor(app.alerts.firstMatch, "the wrong-PIN message", timeout: 20)
+        waitFor(element("unlock-error"), "the wrong-PIN message", timeout: 20)
+        XCTAssertEqual(pinCount(dots), 0, "A wrong PIN is cleared for the next try")
         capture("16-wrong-pin")
-        app.alerts.buttons.firstMatch.tap()
         XCTAssertFalse(element("lock-device").exists, "A wrong PIN must not unlock the device")
     }
 

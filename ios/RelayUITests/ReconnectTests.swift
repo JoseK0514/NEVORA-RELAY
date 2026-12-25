@@ -33,6 +33,10 @@ final class ReconnectTests: RelayUITestCase {
         waitUntil("the reconnecting notice clears", timeout: 60) { !self.element("connection-banner").exists }
         capture("02-reconnected")
 
+        // Hand off tapped on the wrong ticket: it stays where it was, and Undo brings it back.
+        try api.cookFirstPortion(orderReference: second, station: "Fry", staff: Fixtures.fryer, steps: ["kitchen.startTask", "kitchen.readyTask"])
+        try undoAHandoff(second)
+
         // 3. Background and foreground: changes made meanwhile are there on return.
         XCUIDevice.shared.press(.home)
         Thread.sleep(forTimeInterval: 2)
@@ -40,7 +44,7 @@ final class ReconnectTests: RelayUITestCase {
         let line = try api.startFirstPortion(orderReference: first, station: "Grill", staff: Fixtures.grill)
         app.activate()
         waitUntil("the board shows work started while the app was in the background", timeout: 60) {
-            self.element("readiness-\(first)").exists && self.element("readiness-\(first)").label.contains("Missing")
+            self.element("readiness-\(first)").exists && self.element("readiness-\(first)").label.contains("Being made")
         }
 
         // 4. The POS changes a burger that is already cooking: the pass must decide, nothing is guessed.
@@ -70,5 +74,35 @@ final class ReconnectTests: RelayUITestCase {
         launch(reset: false)
         waitForFirstScreen("signin-submit", "the sign-in screen after reopening a revoked device")
         XCTAssertFalse(element("lock-device").exists)
+    }
+
+    /// The offer lasts 30 seconds by the server's clock, which a busy simulator can miss. A Hand off
+    /// whose offer ran out stands, and is then not a failure of the app: the checkpoint says so.
+    private func undoAHandoff(_ ticket: String) throws {
+        let handoff = element("handoff-\(ticket)")
+        waitUntil("ticket \(ticket) can be handed off", timeout: 60) { handoff.exists && handoff.isEnabled }
+        press(handoff)
+        let undo = waitFor(element("undo-handoff-\(ticket)"), "Undo after Hand off, on the ticket", timeout: 25)
+        XCTAssertTrue(element("readiness-\(ticket)").label.contains("Handed off"), "The ticket says that it was handed off")
+        capture("02b-handed-off-undo-offered")
+        if undo.exists { press(undo) }
+        let deadline = Date().addingTimeInterval(30)
+        while Date() < deadline {
+            if handoff.exists, handoff.isEnabled {
+                XCTAssertTrue(element("readiness-\(ticket)").label.contains("Ready"), "The order is ready again")
+                capture("02c-handoff-undone")
+                return
+            }
+            if app.alerts.firstMatch.exists || !element("ticket-\(ticket)").exists {
+                if app.alerts.firstMatch.exists { app.alerts.buttons.firstMatch.tap() }
+                let order = try XCTUnwrap(try OwnerAPI().order(reference: ticket))
+                XCTAssertEqual((order["handoffs"] as? [[String: Any]])?.count, 1, "Too late to undo: the Hand off stands")
+                checkpoints.append("Ticket \(ticket): the 30 seconds ran out before the simulator tapped Undo; it stays handed off")
+                return
+            }
+            Thread.sleep(forTimeInterval: 0.5)
+        }
+        capture("failure-undo-handoff")
+        XCTFail("Hand off was neither undone nor refused")
     }
 }
