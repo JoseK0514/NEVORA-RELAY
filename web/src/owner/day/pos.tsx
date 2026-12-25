@@ -6,7 +6,9 @@ import { ApiError } from '../../api.ts';
 import { ActionButton, Badge, Icon } from '../../ui/parts.tsx';
 import { Field, FormSheet, ReasonSheet, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
 import type { OwnerModel } from '../model.ts';
+import { Retry } from '../../ui/wait.tsx';
 import { useBackToSetup } from '../setup.ts';
+import { type Part, SkeletonRows } from '../skeleton.tsx';
 import { EmptyCard, Fact, IntegrationBadge, useZone } from './parts.tsx';
 import type { Connection, IntegrationStatus, ProviderLocations } from './shapes.ts';
 import { connectionExplanation, dateTime, dayAwareTime, jobName, join, posEvent, posOutcome, supportLevel } from './words.ts';
@@ -19,6 +21,8 @@ const refusedBy = (error: unknown): ApiError => {
   if (error instanceof ApiError && !error.sessionEnded && !error.locked) return error;
   throw error;
 };
+
+const POS_SHAPE: Part[] = [{ as: 'facts', rows: 5 }, { rows: 1, detail: 2 }];
 
 export function PosScreen() {
   const owner = useOwner();
@@ -44,14 +48,22 @@ export function PosScreen() {
     else if (done) runner.confirm('POS location chosen and menu imported');
   };
 
+  const updateMenu = async (connection: Connection) => {
+    let added: unknown;
+    const ok = await runner.run('import-menu', async () => {
+      added = (await owner.command('pos.importMenu', { connectionId: connection.id })).result?.added;
+    });
+    if (ok) runner.confirm(added === 0 ? 'Menu updated. No new items.' : added === 1 ? 'Menu updated. 1 new item.' : typeof added === 'number' ? `Menu updated. ${added} new items.` : 'Menu updated');
+  };
+
   const connected = (outcome: Outcome) => {
-    if (outcome === 'ready') runner.confirm('POS connected');
+    if (outcome === 'ready') runner.confirm('POS connected and menu imported');
     else if (outcome === 'menuNotImported') runner.fail(retryMenu, menuTitle);
     else runner.confirm('POS connected. Choose its location.');
   };
 
   return (
-    <Screen title="POS connection" back={back} runner={runner} load={load} testId="pos">
+    <Screen title="POS connection" back={back} runner={runner} load={load} waiting={POS_SHAPE} testId="pos">
       {(status) => {
         const connection = status.connection;
         return (
@@ -84,7 +96,7 @@ export function PosScreen() {
                       icon="download"
                       note="Adds new POS items and keeps the recipes and stations you already set."
                       pending={runner.isPending('import-menu')}
-                      act={() => void runner.run('import-menu', () => owner.command('pos.importMenu', { connectionId: connection.id }), 'Menu updated')}
+                      act={() => void updateMenu(connection)}
                       testId="import-menu"
                     />
                   ) : null}
@@ -111,7 +123,7 @@ export function PosScreen() {
                           </span>
                         </span>
                         {owner.can('exceptions.manage') ? (
-                          <ActionButton title="Try again" kind="plain" small pending={runner.isPending(`retry-${job.id}`)} onClick={() => void runner.run(`retry-${job.id}`, () => owner.command('pos.retryJob', { jobId: job.id }))} />
+                          <ActionButton title="Try again" kind="plain" small pending={runner.isPending(`retry-${job.id}`)} onClick={() => void runner.run(`retry-${job.id}`, () => owner.command('pos.retryJob', { jobId: job.id }), 'Trying again. If it fails, it comes back to this list.')} />
                         ) : null}
                       </div>
                     ))}
@@ -171,7 +183,7 @@ export function PosScreen() {
                 danger
                 suggestions={['Changing POS', 'Connected the wrong account', 'Closing this location']}
                 submit={(reason) => owner.command('pos.disconnect', { connectionId: connection.id, reason })}
-                done={() => runner.confirm('POS disconnected')}
+                done={() => runner.confirm('POS disconnected. New tickets no longer arrive.')}
                 onClose={close}
                 testId="disconnect-sheet"
               />
@@ -217,12 +229,10 @@ function LocationChoice({ busy, pendingKey, choose }: { busy: boolean; pendingKe
           <p className="tone-warning">
             <Icon name="alert" size={18} /> The POS didn’t send its locations. {load.error}
           </p>
-          <ActionButton title="Try again" kind="plain" small onClick={() => void load.reload()} />
+          <Retry again={load.reload} small />
         </div>
       ) : (
-        <p className="quiet d-inset" role="status">
-          <span className="spinner" aria-hidden="true" /> Asking the POS for its locations…
-        </p>
+        <SkeletonRows rows={2} icon />
       )}
     </Section>
   );

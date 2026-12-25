@@ -135,9 +135,9 @@ struct IngredientRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline) {
+            NameAndMore {
                 Text(ingredient.name).font(.headline)
-                Spacer()
+            } more: {
                 // Only a level that needs attention gets a badge; a list of "In stock" says nothing.
                 if ingredient.status == "negative" || ingredient.status == "low" {
                     StockStatusBadge(status: ingredient.status)
@@ -259,7 +259,7 @@ struct IngredientDetailScreen: View {
                 if mode == .summary {
                     Section {
                         StockFigures(onHand: ingredient.onHand, reserved: ingredient.reserved, available: ingredient.available, unit: ingredient.baseUnit)
-                        HStack {
+                        SideBySide(spacing: 8) {
                             StockStatusBadge(status: ingredient.status)
                             if ingredient.quarantined { StatusBadge(text: String(localized: "Needs recovery review"), tone: .critical) }
                         }
@@ -273,11 +273,16 @@ struct IngredientDetailScreen: View {
                                 .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                         }
                         if let used = ingredient.usedToday, let wasted = ingredient.wastedToday {
-                            Text("Used today \(Quantity.display(used, unit: ingredient.baseUnit)) · Wasted today \(Quantity.display(wasted, unit: ingredient.baseUnit))")
-                                .font(.subheadline)
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
-                                .accessibilityIdentifier("stock-today")
+                            // Two facts, not one sentence: no dot is left hanging when they take two lines.
+                            SideBySide(spacing: 16) {
+                                Text("Used today \(Quantity.display(used, unit: ingredient.baseUnit))")
+                                Text("Wasted today \(Quantity.display(wasted, unit: ingredient.baseUnit))")
+                            }
+                            .font(.subheadline)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("stock-today")
                         }
                     } footer: {
                         if ingredient.estimated {
@@ -338,9 +343,11 @@ struct IngredientDetailScreen: View {
                         if workspace.can("inventory.correct"), count.observedQuantity != nil {
                             ActionButton(title: String(localized: "Finalize count"), symbol: "checkmark.seal", pending: runner.isPending("finalize")) {
                                 Task {
-                                    await runner.run("finalize", success: String(localized: "Count finalized")) {
-                                        try await model.command("inventory.finalizeCount", ["countId": .string(count.id)])
+                                    var receipt: CommandReceipt?
+                                    let ok = await runner.run("finalize") {
+                                        receipt = try await model.command("inventory.finalizeCount", ["countId": .string(count.id)])
                                     }
+                                    if ok { runner.confirm(Self.countFinalized(receipt, unit: ingredient.baseUnit)) }
                                     await load()
                                 }
                             }
@@ -425,9 +432,9 @@ struct IngredientDetailScreen: View {
                     Section("Past counts") {
                         ForEach(closed) { count in
                             VStack(alignment: .leading, spacing: 4) {
-                                HStack {
+                                NameAndMore {
                                     countBadge(count)
-                                    Spacer()
+                                } more: {
                                     if let at = count.finalizedAt {
                                         Text(Format.dateTime(at, timeZone: workspace.timeZone)).font(.caption).foregroundStyle(.secondary)
                                     }
@@ -467,12 +474,12 @@ struct IngredientDetailScreen: View {
             .sheet(item: $sheet) { sheet in
                 switch sheet {
                 case .receive:
-                    StockEntrySheet(kind: .receive, ingredient: ingredient, conversions: detail.conversions) { _ in saved(String(localized: "Stock added")) }
+                    StockEntrySheet(kind: .receive, ingredient: ingredient, conversions: detail.conversions) { receipt in saved(Self.withOnHand(String(localized: "Stock added."), receipt, unit: ingredient.baseUnit)) }
                 case .spoilage:
-                    StockEntrySheet(kind: .spoilage, ingredient: ingredient, conversions: detail.conversions) { _ in saved(String(localized: "Waste recorded")) }
+                    StockEntrySheet(kind: .spoilage, ingredient: ingredient, conversions: detail.conversions) { receipt in saved(Self.withOnHand(String(localized: "Waste recorded."), receipt, unit: ingredient.baseUnit)) }
                 case .countNow:
                     StockEntrySheet(kind: .countNow, ingredient: ingredient, conversions: detail.conversions) { receipt in
-                        saved(Self.countSaved(receipt, unit: ingredient.baseUnit))
+                        saved(Self.withOnHand(Self.countSaved(receipt, unit: ingredient.baseUnit), receipt, unit: ingredient.baseUnit))
                     }
                 case let .record(count):
                     StockEntrySheet(kind: .count(count.id), ingredient: ingredient, conversions: detail.conversions) { _ in
@@ -485,7 +492,7 @@ struct IngredientDetailScreen: View {
                 }
             }
         }
-        .navigationTitle(mode == .records ? String(localized: "Details") : loader.value?.ingredient.name ?? String(localized: "Ingredient"))
+        .navigationTitle(mode == .records ? String(localized: "Details") : loader.value?.ingredient.name ?? (loader.error == nil ? "" : String(localized: "Ingredient")))
         .navigationBarTitleDisplayMode(.inline)
         .managerToolbar()
         .task(id: live.changeCount) { await load() }
@@ -502,13 +509,15 @@ struct IngredientDetailScreen: View {
         .confirmationDialog("Discard this count?", isPresented: Binding(get: { voiding != nil }, set: { if !$0 { voiding = nil } }), titleVisibility: .visible, presenting: voiding) { count in
             Button("Discard count", role: .destructive) {
                 Task {
-                    await runner.run("void") {
+                    await runner.run("void", success: String(localized: "Count discarded. On hand stays as it was.")) {
                         try await model.command("inventory.voidCount", ["countId": .string(count.id), "reason": "Discarded before finalizing"])
                     }
                     await load()
                 }
             }
             Button("Keep counting", role: .cancel) {}
+        } message: { _ in
+            Text("On hand stays as it is. The discarded count is kept in the history.")
         }
     }
 
@@ -538,7 +547,7 @@ struct IngredientDetailScreen: View {
         Button(action: action) {
             VStack(spacing: 4) {
                 Image(systemName: symbol).font(.title3).accessibilityHidden(true)
-                Text(title).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                Text(title).font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity, minHeight: 52)
         }
@@ -560,13 +569,26 @@ struct IngredientDetailScreen: View {
         }
     }
 
+    /// What was done, with what is on hand now when the server said so.
+    static func withOnHand(_ said: String, _ receipt: CommandReceipt?, unit: String) -> String {
+        guard let onHand = receipt?.result["onHand"]?.stringValue, Quantity.decimal(onHand) != nil else { return said }
+        return said + " " + String(localized: "\(Quantity.display(onHand, unit: unit)) on hand now.")
+    }
+
     /// What a one-step count did, in the words of the person who counted.
     static func countSaved(_ receipt: CommandReceipt?, unit: String) -> String {
         guard let adjustment = receipt?.result["adjustment"]?.stringValue, let value = Quantity.decimal(adjustment) else {
-            return String(localized: "Count saved")
+            return String(localized: "Count saved.")
         }
         if value == 0 { return String(localized: "Count saved. It matched the books.") }
         return String(localized: "Count saved. On hand changed by \(Quantity.signed(adjustment, unit: unit)).")
+    }
+
+    static func countFinalized(_ receipt: CommandReceipt?, unit: String) -> String {
+        if receipt?.result["status"]?.stringValue == "needs_recount" {
+            return String(localized: "Stock count marked for recount. On hand stays as it was.")
+        }
+        return withOnHand(String(localized: "Count finalized."), receipt, unit: unit)
     }
 
     @ViewBuilder private func countBadge(_ count: IngredientDetail.Count) -> some View {
@@ -580,9 +602,9 @@ struct IngredientDetailScreen: View {
 
     @ViewBuilder private func movementRow(_ movement: IngredientDetail.Movement, unit: String) -> some View {
         let content = VStack(alignment: .leading, spacing: 3) {
-            HStack(alignment: .firstTextBaseline) {
+            NameAndMore {
                 Text(movementTitle(movement)).font(.headline)
-                Spacer()
+            } more: {
                 Text(Quantity.signed(movement.quantity, unit: unit)).monospacedDigit().font(.headline)
             }
             Text(trace(movement)).font(.subheadline).foregroundStyle(.secondary)

@@ -1,11 +1,20 @@
 import { useState } from 'react';
 import { ActionButton, Badge, Banner, Icon } from '../../ui/parts.tsx';
 import { Empty, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
-import { display, unitLabel } from '../quantity.ts';
+import { display } from '../quantity.ts';
 import { useOpenedFrom } from '../router.tsx';
+import type { Part } from '../skeleton.tsx';
+import { SkeletonRows } from '../skeleton.tsx';
 import { RecipeEditor } from './RecipeEditor.tsx';
 import type { RecipeList, RecipeVersions } from './types.ts';
 import { componentText, dateTime, ruleText } from './words.ts';
+
+const LIST_SHAPE: Part[] = [{ rows: 6, detail: 2 }];
+const RECIPE_SHAPE: Part[] = [
+  { title: true, rows: 3, end: true },
+  { title: true, rows: 1 },
+  { title: true, rows: 1, detail: 2 },
+];
 
 /** Recipes say what one portion uses. Publishing never changes tickets already released. */
 export function RecipesScreen() {
@@ -19,6 +28,7 @@ export function RecipesScreen() {
       title="Recipes"
       back={back}
       load={load}
+      waiting={LIST_SHAPE}
       runner={runner}
       testId="recipes"
       actions={owner.can('recipes.manage') ? <ActionButton title="New recipe" icon="plus" small onClick={() => setCreating(true)} testId="add-recipe" /> : undefined}
@@ -35,6 +45,7 @@ export function RecipesScreen() {
                 <Row
                   key={recipe.id}
                   to={`/recipes/${recipe.id}`}
+                  named={recipe.name}
                   testId={`recipe-${recipe.name}`}
                   title={recipe.name}
                   detail={
@@ -65,19 +76,22 @@ export function RecipeScreen({ recipeId }: { recipeId: string }) {
   const recipe = load.data?.recipes.find((r) => r.id === recipeId);
   return (
     <Screen
-      title={recipe?.name ?? 'Recipe'}
+      title={recipe?.name ?? (load.data ? 'Recipe' : null)}
+      kind="Recipe"
       back={back}
       load={load}
+      waiting={RECIPE_SHAPE}
+      also={versions.data}
       runner={runner}
       testId="recipe"
-      actions={recipe && owner.can('recipes.manage') ? <ActionButton title="Edit" icon="pencil" small onClick={() => setEditing(true)} testId="edit-recipe" /> : undefined}
+      actions={(recipe || !load.data) && owner.can('recipes.manage') ? <ActionButton title="Edit" disabled={!recipe} icon="pencil" small onClick={() => setEditing(true)} testId="edit-recipe" /> : undefined}
     >
       {() =>
         recipe ? (
           <>
             <Section title="One portion uses" testId="recipe-components">
               {recipe.components.map((c) => (
-                <Row key={c.ingredientId} title={c.ingredient} value={`${display(c.enteredQuantity)} ${unitLabel(c.enteredUnit)}`} />
+                <Row key={c.ingredientId} title={c.ingredient} value={display(c.enteredQuantity, c.enteredUnit)} />
               ))}
             </Section>
             {recipe.modifierRules.length > 0 ? (
@@ -105,7 +119,11 @@ export function RecipeScreen({ recipeId }: { recipeId: string }) {
                   </div>
                 ))}
               </Section>
-            ) : null}
+            ) : versions.error ? null : (
+              <Section title="Versions">
+                <SkeletonRows rows={1} detail={2} />
+              </Section>
+            )}
             {editing ? (
               <RecipeEditor existing={recipe} onClose={() => setEditing(false)} done={() => runner.confirm('New version published. Open tickets keep the version they were released with.')} />
             ) : null}

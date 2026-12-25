@@ -6,6 +6,7 @@ import { Launching, Pair, Unlock, Unreachable } from './ui/Access.tsx';
 import { Board } from './ui/Board.tsx';
 import { ActionButton, useStore } from './ui/parts.tsx';
 import './styles.css';
+import './ui/wait.css';
 
 // Addresses under /owner are the owner's screens; everything else is the paired kitchen screen.
 const owner = location.pathname === '/owner' || location.pathname.startsWith('/owner/');
@@ -32,7 +33,7 @@ function App() {
 
   switch (state.phase) {
     case 'launching':
-      return <Launching state={state} />;
+      return <Launching />;
     case 'unreachable':
       return <Unreachable state={state} model={model} />;
     case 'unpaired':
@@ -42,7 +43,7 @@ function App() {
     case 'ready': {
       const { workspace, live, session } = state;
       if (workspace && live && workspace.mode !== 'none') {
-        return <Board key={workspace.location.id} model={model} live={live} workspace={workspace} mode={workspace.mode} environment={session?.environment.label ?? state.meta?.environment.label ?? null} lock={() => void model.lock()} />;
+        return <Board key={workspace.location.id} model={model} live={live} workspace={workspace} mode={workspace.mode} environment={session?.environment.label ?? state.meta?.environment.label ?? null} lock={() => model.lock()} />;
       }
       return (
         <main className="access">
@@ -62,7 +63,7 @@ if (root) {
   createRoot(root).render(
     <StrictMode>
       {owner ? (
-        <Suspense fallback={null}>
+        <Suspense fallback={<Launching />}>
           <OwnerApp />
         </Suspense>
       ) : (

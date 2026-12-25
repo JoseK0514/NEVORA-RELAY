@@ -4,10 +4,11 @@ import type { ActionRunner } from '../../model.ts';
 import { ConfirmSheet, ReasonSheet, Row, Screen, Section, StockBadge, useActions, useLoad, useOwner } from '../kit.tsx';
 import { display, signed } from '../quantity.ts';
 import { Link, useOpenedFrom } from '../router.tsx';
+import type { Part } from '../skeleton.tsx';
 import { Amount, Remark } from './parts.tsx';
 import { ConversionSheet, StockEntrySheet, ThresholdSheet, type StockEntry } from './StockSheets.tsx';
 import type { IngredientDetail, Movement, StockCount } from './types.ts';
-import { canReverse, countSaved, dateTime, type History, movementTitle, movementTrace, withNewest, withOlder } from './words.ts';
+import { canReverse, countFinalized, countSaved, dateTime, type History, movementTitle, movementTrace, withNewest, withOlder, withOnHand } from './words.ts';
 
 const PAGE = { limit: '100' };
 
@@ -35,13 +36,16 @@ function useIngredient(ingredientId: string) {
   return { owner, load, runner, sheet, setSheet, startLongCount };
 }
 
+const INGREDIENT_SHAPE: Part[] = [{ as: 'figures' }, { rows: 1, detail: 1 }];
+const RECORDS_SHAPE: Part[] = [{ title: true, rows: 1, detail: 1 }, { title: true, rows: 2, end: true }, { title: true, rows: 4, detail: 2, end: true }];
+
 /** The everyday screen: the figures, and the three things people record. */
 export function IngredientScreen({ ingredientId }: { ingredientId: string }) {
   const { owner, load, runner, sheet, setSheet, startLongCount } = useIngredient(ingredientId);
   // Opened from the list, from a portion's stock movements or from a recipe: back goes there.
   const back = useOpenedFrom((path) => !path.startsWith(`/inventory/${ingredientId}`), { to: '/inventory', label: 'Inventory' });
   return (
-    <Screen title={load.data?.ingredient.name ?? 'Ingredient'} back={back} load={load} runner={runner} testId="ingredient">
+    <Screen title={load.data?.ingredient.name ?? null} kind="Ingredient" back={back} load={load} waiting={INGREDIENT_SHAPE} runner={runner} testId="ingredient">
       {(detail) => {
         const { ingredient, counts } = detail;
         const unit = ingredient.baseUnit;
@@ -75,7 +79,8 @@ export function IngredientScreen({ ingredientId }: { ingredientId: string }) {
                 ) : null}
                 {ingredient.usedToday !== undefined && ingredient.wastedToday !== undefined ? (
                   <p className="s-today" data-testid="stock-today">
-                    <span>Used today {display(ingredient.usedToday, unit)}</span> · <span>Wasted today {display(ingredient.wastedToday, unit)}</span>
+                    <span>Used today {display(ingredient.usedToday, unit)}</span>{' '}
+                    <span>Wasted today {display(ingredient.wastedToday, unit)}</span>
                   </p>
                 ) : null}
               </div>
@@ -95,9 +100,11 @@ export function IngredientScreen({ ingredientId }: { ingredientId: string }) {
 /** The records behind the figures. */
 export function IngredientDetailsScreen({ ingredientId }: { ingredientId: string }) {
   const { owner, load, runner, sheet, setSheet, startLongCount } = useIngredient(ingredientId);
+  // The way back is called what this screen was opened from, until the ingredient says its name.
+  const from = useOpenedFrom((path) => path === `/inventory/${ingredientId}`, { to: `/inventory/${ingredientId}`, label: 'Ingredient' });
   const manage = owner.can('inventory.manage');
   return (
-    <Screen title="Details" back={{ to: `/inventory/${ingredientId}`, label: load.data?.ingredient.name ?? 'Ingredient' }} load={load} runner={runner} testId="ingredient-records">
+    <Screen title="Details" called={`${load.data?.ingredient.name ?? from.label} details`} back={{ to: `/inventory/${ingredientId}`, label: load.data?.ingredient.name ?? from.label }} load={load} waiting={RECORDS_SHAPE} runner={runner} testId="ingredient-records">
       {(detail) => {
         const { ingredient, counts, conversions, reservations, usedByRecipes } = detail;
         const unit = ingredient.baseUnit;
@@ -149,6 +156,7 @@ export function IngredientDetailsScreen({ ingredientId }: { ingredientId: string
                     title={`#${r.orderReference} · ${r.itemName ?? ''} · portion ${r.portionNo}`}
                     value={display(r.quantity, unit)}
                     to={owner.can('orders.view') ? `/orders/${r.orderId}` : undefined}
+                    named={`#${r.orderReference}`}
                   />
                 ))}
               </Section>
@@ -157,7 +165,7 @@ export function IngredientDetailsScreen({ ingredientId }: { ingredientId: string
             {usedByRecipes.length > 0 ? (
               <Section title="Used in" testId="used-in">
                 {usedByRecipes.map((r) => (
-                  <Row key={r.id} title={r.name} to={`/recipes/${r.id}`} />
+                  <Row key={r.id} title={r.name} named={r.name} to={`/recipes/${r.id}`} />
                 ))}
               </Section>
             ) : null}
@@ -202,37 +210,44 @@ function Sheets({ sheet, detail, runner, onClose }: { sheet: OpenSheet | null; d
           conversions={conversions}
           onClose={onClose}
           done={(result) => {
-            if (entry.kind === 'receive') runner.confirm('Stock added');
-            else if (entry.kind === 'spoilage') runner.confirm('Waste recorded');
+            const unit = ingredient.baseUnit;
+            if (entry.kind === 'receive') runner.confirm(withOnHand('Stock added', result, unit));
+            else if (entry.kind === 'spoilage') runner.confirm(withOnHand('Waste recorded', result, unit));
             else if (entry.kind === 'count') runner.confirm('Counted amount saved. Finalize the count to apply it.');
-            else runner.confirm(countSaved(result, ingredient.baseUnit));
+            else runner.confirm(withOnHand(countSaved(result, unit), result, unit));
           }}
         />
       );
     }
     case 'conversion':
-      return <ConversionSheet ingredient={ingredient} onClose={onClose} done={() => runner.confirm('Pack size saved')} />;
+      return <ConversionSheet ingredient={ingredient} onClose={onClose} done={(pack) => runner.confirm(`Pack size saved: 1 ${pack.name} is ${display(pack.amount, ingredient.baseUnit)}`)} />;
     case 'threshold':
-      return <ThresholdSheet ingredient={ingredient} onClose={onClose} done={() => runner.confirm('Low-stock warning saved')} />;
-    case 'reverse':
+      return <ThresholdSheet ingredient={ingredient} onClose={onClose} done={(level) => runner.confirm(level === null ? 'Low-stock warning turned off' : `Low-stock warning set at ${display(level, ingredient.baseUnit)}`)} />;
+    case 'reverse': {
+      let reversed: Record<string, unknown> | undefined;
       return (
         <ReasonSheet
           title="Reverse this entry?"
           message={`A new entry is added that undoes “${movementTitle(sheet.movement)}”. Both stay in the history.`}
           confirm="Reverse"
           suggestions={['Entered twice', 'Wrong amount', 'Wrong ingredient']}
-          submit={(reason) => owner.command('inventory.correctMovement', { movementId: sheet.movement.id, reason })}
-          done={() => runner.confirm('Entry reversed')}
+          submit={async (reason) => {
+            reversed = (await owner.command('inventory.correctMovement', { movementId: sheet.movement.id, reason })).result;
+          }}
+          done={() => runner.confirm(withOnHand('Entry reversed', reversed, ingredient.baseUnit))}
           onClose={onClose}
         />
       );
+    }
     case 'discard':
       return (
         <ConfirmSheet
           title="Discard this count?"
+          message={`${ingredient.name} stays at ${display(ingredient.onHand, ingredient.baseUnit)} on hand. What was counted is not used, and the count is kept under past counts as discarded.`}
           confirm="Discard count"
           cancel="Keep counting"
           act={() => owner.command('inventory.voidCount', { countId: sheet.count.id, reason: 'Discarded before finalizing' })}
+          done={() => runner.confirm('Count discarded. On hand stays as it was.')}
           onClose={onClose}
         />
       );
@@ -245,11 +260,11 @@ function OpenCount({ count, unit, runner, onSheet }: { count: StockCount; unit: 
   const owner = useOwner();
   const counted = count.observedQuantity;
   const finalize = async () => {
-    let status: unknown;
+    let result: Record<string, unknown> | undefined;
     const ok = await runner.run('finalize', async () => {
-      status = (await owner.command('inventory.finalizeCount', { countId: count.id })).result?.status;
+      result = (await owner.command('inventory.finalizeCount', { countId: count.id })).result;
     });
-    if (ok) runner.confirm(status === 'needs_recount' ? 'Stock count marked for recount' : 'Count finalized');
+    if (ok) runner.confirm(countFinalized(result, unit));
   };
   return (
     <Section title="Count in progress" testId="count-open" footer="Stock received or used after the count started is kept: finalizing adjusts only the difference found at the moment the count began.">

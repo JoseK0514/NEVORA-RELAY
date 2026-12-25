@@ -123,9 +123,9 @@ struct SetupScreen: View {
                             stepRow(step, isNext: step.key == setup.nextStep)
                         }
                     } header: {
-                        HStack {
+                        NameAndMore {
                             Text(Self.partTitle(part))
-                            Spacer()
+                        } more: {
                             if part.done {
                                 Label("Done", systemImage: "checkmark.circle.fill").labelStyle(.titleAndIcon).foregroundStyle(Color.statusGood)
                             }

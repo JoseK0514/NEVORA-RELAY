@@ -10,6 +10,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dropDatabase } from '../../scripts/lib/pg.mjs';
 import { API_PORT, down, up } from '../../scripts/lib/stack.mjs';
+import { misfits } from './fit.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -165,6 +166,8 @@ export async function measure(page, screen, { inView = false } = {}) {
     if (document.querySelectorAll('h1').length !== 1) out.push(`${document.querySelectorAll('h1').length} main headings`);
     return out;
   }, inView);
+  // What is measured in passing, in the middle of a scroll, is not moved.
+  if (!inView) found.push(...(await misfits(page)));
   for (const f of found) findings.push(`${screen}: ${f}`);
   say(`  measured ${screen}: ${found.length === 0 ? 'fine' : found.join(' | ')}`);
 }

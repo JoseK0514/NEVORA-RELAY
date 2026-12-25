@@ -2,6 +2,8 @@
 import { type ReactNode, useEffect, useState } from 'react';
 import { ActionButton, Badge, Icon, type IconName, Sheet, type Tone } from '../../ui/parts.tsx';
 import { Empty, Field, type Loaded, useOwner } from '../kit.tsx';
+import { Retry } from '../../ui/wait.tsx';
+import { SkeletonRows } from '../skeleton.tsx';
 import { humanize, zoneName, zonesMatching } from './words.ts';
 
 /** The time zone of the restaurant being looked at. Every time on screen is the kitchen's own. */
@@ -53,15 +55,11 @@ export function LoadNote({ load }: { load: Loaded<unknown> }) {
     return (
       <div className="d-inset">
         <p className="error">{load.error}</p>
-        <ActionButton title="Try again" kind="plain" small onClick={() => void load.reload()} />
+        <Retry again={load.reload} small />
       </div>
     );
   }
-  return (
-    <p className="quiet d-inset" role="status">
-      <span className="spinner" aria-hidden="true" /> Loading…
-    </p>
-  );
+  return <SkeletonRows rows={2} />;
 }
 
 export function KitchenStateBadge({ state }: { state: string }) {
@@ -124,10 +122,12 @@ export function OneTimeCodeSheet({ title, explanation, code, onDone }: OneTimeCo
     <Sheet title={title} onClose={() => {}} testId="code-sheet">
       <p className="quiet">{explanation}</p>
       <p className="d-code">
-        <span aria-hidden="true" data-testid="one-time-code">
+        <span aria-hidden="true" data-secret="" data-testid="one-time-code">
           {code}
         </span>
-        <span className="sr-only">Code {[...code].join(' ')}</span>
+        <span className="sr-only" data-secret="">
+          Code {[...code].join(' ')}
+        </span>
       </p>
       <p className="quiet small">This code is shown once. It can’t be recovered after you close this screen.</p>
       <div className="sheet-actions">

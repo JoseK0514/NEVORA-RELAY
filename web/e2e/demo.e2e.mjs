@@ -14,7 +14,7 @@ let OUT;
 
 const same = (shown, wanted, what) => check(shown === wanted, `${what}: ${shown}${shown === wanted ? '' : `, ${wanted} expected`}`);
 const at = (page, address) => page.waitForURL(`${OWNER}${address}`);
-const settled = (page) => page.waitForFunction(() => document.querySelector('h1') && !document.querySelector('.o-loading, .spinner'));
+const settled = (page) => page.waitForFunction(() => document.querySelector('h1') && !document.querySelector('.loading, .brand-wait, .spinner, [data-earlier]'));
 const go = async (page, address) => {
   await page.goto(`${OWNER}${address}`);
   await settled(page);

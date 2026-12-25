@@ -4,20 +4,26 @@ import type { BoardOrder, Change } from '../../types.ts';
 import { remakeReason } from '../../format.ts';
 import { ActionButton, Badge, Icon, useStore } from '../../ui/parts.tsx';
 import { DecisionSheet, decisionTitle } from '../../ui/Sheets.tsx';
-import { type Loaded, memoryOf, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
+import { type Loaded, LoadFailed, memoryOf, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
 import { useOpenedFrom, useQuery } from '../router.tsx';
+import { type Part, Skeleton } from '../skeleton.tsx';
+import { Segments } from '../stock/parts.tsx';
 import { EmptyCard, Fact, KitchenStateBadge, Note, useZone } from './parts.tsx';
 import type { Attempt, OrderDetail, OrderList, OrderRun } from './shapes.ts';
 import { amount, blockedReason, dash, dateTime, dayAwareTime, dispositionName, humanize, join, joinPages, kitchenTime, kitchenWords, placeOf, remakeName, replacementName, serviceDay, signed, time } from './words.ts';
 
 const STATES = [
-  ['', 'All'],
+  ['all', 'All'],
   ['held', 'Held'],
   ['active', 'In the kitchen'],
   ['ready', 'Ready'],
   ['handed_off', 'Handed off'],
   ['canceled', 'Canceled'],
 ] as const;
+
+const LIST_SHAPE: Part[] = [{ rows: 6, detail: 1, end: true }];
+const ORDER_SHAPE: Part[] = [{ as: 'facts', rows: 4 }, { title: true, rows: 3, detail: 1 }, { title: true, rows: 4 }];
+const PORTION_SHAPE: Part[] = [{ as: 'facts', rows: 5 }, { title: true, rows: 3 }];
 
 type Rows = OrderList['orders'];
 /** Pages reached with "Show older orders". The first page keeps refreshing on its own. */
@@ -41,7 +47,7 @@ export function OrdersScreen() {
     return () => clearTimeout(timer);
   });
   const filter = { q: q || null, state: state || null, serviceDay: day || null, limit: '100' };
-  const load = useLoad<OrderList>('/orders', filter, { keep: true });
+  const load = useLoad<OrderList>('/orders', filter);
   const key = `older ${JSON.stringify(filter)}`;
   const [pages, setPages] = useState<{ key: string; older: Older } | null>(null);
   const older = pages?.key === key ? pages.older : ((memoryOf(owner).get(key) as Older | undefined) ?? null);
@@ -64,14 +70,7 @@ export function OrdersScreen() {
           <span className="sr-only">Search orders</span>
           <input type="search" placeholder="Ticket, table or item" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} data-testid="orders-search" />
         </label>
-        {/* biome-ignore lint/a11y/useSemanticElements: a fieldset would draw a second frame around the chips */}
-        <div className="chips" role="group" aria-label="Kitchen state" data-testid="orders-filter">
-          {STATES.map(([value, label]) => (
-            <button type="button" key={value} className="chip" aria-pressed={state === value} onClick={() => setQuery({ state: value })} data-testid={`orders-state-${value || 'all'}`}>
-              {label}
-            </button>
-          ))}
-        </div>
+        <Segments label="Kitchen state" value={state || 'all'} onChange={(value) => setQuery({ state: value === 'all' ? '' : value })} options={STATES.map(([value, label]) => ({ value, label }))} testId="orders-state" />
         {day ? (
           <p className="d-day">
             <span>
@@ -89,16 +88,7 @@ export function OrdersScreen() {
 function OrderResults({ load, older, searching, pending, showOlder }: { load: Loaded<OrderList>; older: Older | null; searching: boolean; pending: boolean; showOlder: (before: string) => void }) {
   const list = load.data;
   if (!list) {
-    return load.error ? (
-      <EmptyCard title={load.refused ? 'No access' : 'Couldn’t load'} icon={load.refused ? 'lock' : 'alert'} testId={load.refused ? 'refused' : 'load-error'}>
-        <p>{load.error}</p>
-        {load.refused ? null : <ActionButton title="Try again" kind="plain" onClick={() => void load.reload()} />}
-      </EmptyCard>
-    ) : (
-      <p className="quiet o-loading" role="status">
-        <span className="spinner" aria-hidden="true" /> Loading…
-      </p>
-    );
+    return load.error ? <LoadFailed load={load} /> : <Skeleton parts={LIST_SHAPE} />;
   }
   if (list.orders.length === 0) {
     return (
@@ -125,6 +115,7 @@ function OrderRow({ order }: { order: Rows[number] }) {
   return (
     <Row
       to={`/orders/${order.id}`}
+      named={`#${order.displayReference}`}
       title={
         <>
           <span className="d-ref">#{order.displayReference}</span> <span className="d-aside">{placeOf(order)}</span>
@@ -132,7 +123,8 @@ function OrderRow({ order }: { order: Rows[number] }) {
       }
       detail={
         <>
-          <span className="d-summary">{order.summary}</span>
+          {/* "2 × Burger" is not taken apart at the end of a line. */}
+          <span className="d-summary">{order.summary.replace(/ × /g, '\u00a0×\u00a0')}</span>
           <span className="badges d-badges">
             <KitchenStateBadge state={order.kitchenState} />
             {order.runs > 1 ? <Badge text={order.runs === 2 ? 'Replacement sent' : `${order.runs - 1} replacements sent`} tone="info" icon="again" /> : null}
@@ -160,13 +152,13 @@ export function OrderDetailScreen({ id }: { id: string }) {
   const owner = useOwner();
   const runner = useActions();
   const zone = useZone();
-  const load = useLoad<OrderDetail>(`/orders/${id}`, undefined, { keep: true });
+  const load = useLoad<OrderDetail>(`/orders/${id}`);
   const [deciding, setDeciding] = useState<Deciding | null>(null);
   const back = useOpenedFrom((path) => !path.startsWith('/orders/') && path !== '/', { to: '/orders', label: 'Orders' });
   const live = owner.state.live;
   const order = load.data?.order;
   return (
-    <Screen title={order ? `#${order.displayReference}` : 'Order'} back={back} load={load} runner={runner} testId="order">
+    <Screen title={order ? `#${order.displayReference}` : null} kind="Order" back={back} load={load} waiting={ORDER_SHAPE} runner={runner} testId="order">
       {(detail) => (
         <>
           <Section>
@@ -204,7 +196,7 @@ export function OrderDetailScreen({ id }: { id: string }) {
             </Section>
           ) : null}
           {detail.runs.map((run) => (
-            <Run key={run.id} orderId={id} run={run} />
+            <Run key={run.id} orderId={id} reference={detail.order.displayReference} run={run} />
           ))}
           {detail.handoffs.length > 0 ? (
             <Section title="Handoffs" testId="order-handoffs">
@@ -244,7 +236,7 @@ export function OrderDetailScreen({ id }: { id: string }) {
                 icon="again"
                 kind="plain"
                 pending={runner.isPending('reprocess')}
-                onClick={() => void runner.run('reprocess', () => owner.command('orders.reprocess', { orderId: id }), 'Order reprocessed')}
+                onClick={() => void runner.run('reprocess', () => owner.command('orders.reprocess', { orderId: id }), 'Order checked again with the recipes and stations as they are now')}
                 testId="reprocess"
               />
               <p className="o-foot">Use this after fixing the recipe or routing that blocked an item.</p>
@@ -315,7 +307,7 @@ function LiveDecision({ live, orderId, changeId, decide }: { live: NonNullable<R
   );
 }
 
-function Run({ orderId, run }: { orderId: string; run: OrderRun }) {
+function Run({ orderId, reference, run }: { orderId: string; reference: string; run: OrderRun }) {
   const kind = run.kind === 'original' ? 'Original order' : replacementName(run.generation);
   const took = kitchenTime(run);
   return (
@@ -336,6 +328,7 @@ function Run({ orderId, run }: { orderId: string; run: OrderRun }) {
         <Row
           key={attempt.id}
           to={`/orders/${orderId}/portions/${attempt.id}`}
+          named={`#${reference} · ${attempt.itemName}`}
           title={join([attempt.itemName, `portion ${attempt.portionNo}`, attempt.attemptNumber > 1 && remakeName(attempt.attemptNumber)])}
           detail={
             <>
@@ -366,11 +359,13 @@ function AttemptState({ state }: { state: string }) {
 
 /** One preparation: the recipe it was promised, who worked it and the stock it moved. */
 export function PortionScreen({ orderId, attemptId }: { orderId: string; attemptId: string }) {
-  const load = useLoad<OrderDetail>(`/orders/${orderId}`, undefined, { keep: true });
+  const load = useLoad<OrderDetail>(`/orders/${orderId}`);
   const attempt = load.data?.runs.flatMap((run) => run.attempts).find((a) => a.id === attemptId);
-  const reference = load.data ? `#${load.data.order.displayReference}` : 'Order';
+  // The way back is called what this screen was opened from, until the order says its number.
+  const from = useOpenedFrom((path) => path === `/orders/${orderId}`, { to: `/orders/${orderId}`, label: 'Order' });
+  const reference = load.data ? `#${load.data.order.displayReference}` : null;
   return (
-    <Screen title={attempt ? `${reference} · ${attempt.itemName}` : reference} back={{ to: `/orders/${orderId}`, label: reference }} load={load} testId="portion">
+    <Screen title={attempt ? `${reference} · ${attempt.itemName}` : reference} kind="Portion" back={{ to: `/orders/${orderId}`, label: reference ?? from.label }} load={load} waiting={PORTION_SHAPE} testId="portion">
       {() => (attempt ? <Portion attempt={attempt} /> : <EmptyCard title="This portion is not part of the order" icon="question" />)}
     </Screen>
   );

@@ -40,10 +40,10 @@ http://127.0.0.1:4320/owner with their email and password.
 ## Check it
 
 ```bash
-npm run check             # everything below; about two and a half minutes on four processors
+npm run check             # everything below; six to seven minutes on four processors
 ```
 
-It runs the type check, the unit tests and the build, then the five browser runs side by side, and
+It runs the type check, the unit tests and the build, then the eight browser runs side by side, and
 prints one line for each. It uses the project's own PostgreSQL (`RELAY_PG_PORT`, 54329 unless set),
 starts it if needed and stops it only if it started it. A port that belongs to another PostgreSQL is
 refused. Each run has its own servers, ports (twenty each from `RELAY_CHECK_PORT`, 4400) and
@@ -63,11 +63,14 @@ running and leaves it stopped:
 | `npm run e2e:owner-day` | `relay_test_webday` | The day, orders, people, devices, POS and records, compared with the server's answers; a new restaurant; an outage; every screen on tablet and phone, light and dark. |
 | `npm run e2e:owner-stock` | `relay_test_webstock` | Inventory, counts, waste, recipes, menu and stations; setting a restaurant up on a phone. |
 | `npm run e2e:joined` | `relay_test_webjoined` | One owner from signing up to the first ticket, stock numbers, and from stock history to the order; typing left alone by live updates; focus; the page's language. |
+| `npm run e2e:layout` | `relay_test_weblayout` | Whether everything fits: every screen and sheet on tablet and phone, both ways round, with text at 100% and 200%, with ordinary and very long names, the kitchen in English and Spanish. Also what is there only for a moment: placeholders, long waits, failures, messages, the reconnect notice. No text cut off, nothing on top of something else, nothing left behind a bar, nothing wider than the screen. |
 | `npm run e2e:demo` | `relay_test_webdemo` | The demo restaurant: opening it, sample orders, training, starting over, on to a real restaurant and back. |
+| `npm run e2e:states` | `relay_test_webstates` | Waiting and moving, with answers held back: nothing on any screen jumps while it loads, while tickets come and go or while the connection is down; titles are right from the start; one tap sends once; back finds the list where it was. |
+| `npm run e2e:feedback` | `relay_test_webfeedback` | Every kind of confirmation appears once, in a live region, says what changed, covers no control and leaves with a fade; every kind of sheet leaves with a fade and gives the keyboard back; tablet and phone, light and dark, reduced motion. |
 
 `e2e`, `e2e:owner-stock`, `e2e:joined` and `e2e:demo` each cook two burgers and one replacement, and
 check with the server that three portions are used, never four. All of them measure screens: every
-control at least 44 by 44 CSS pixels, text in WCAG AA contrast, nothing wider than the screen.
+control at least 44 by 44 CSS pixels, text in WCAG AA contrast, nothing cut off, covered or wider than the screen (`e2e/fit.mjs`).
 Screenshots and the list of checks go to `web/e2e/out/` (not committed).
 
 ## How it is put together
@@ -79,8 +82,12 @@ Screenshots and the list of checks go to `web/e2e/out/` (not committed).
 - `src/live.ts`: the board and its event stream, with reconnects.
 - `src/model.ts`: pairing, unlocking, locking.
 - `src/ui/`: the kitchen's screens and the shared parts (buttons, badges, sheets, icons).
+  `wait.tsx` holds what is shown while something loads or is sent, and how things move.
+- `src/calm.ts` and `src/slots.ts`: when the page may move. A ticket that leaves keeps its place, and
+  a change from another device waits, until no finger is on the screen.
 - `src/owner/`: the owner's side. `model.ts` is the session and the open restaurant, `router.tsx`
-  the addresses, `kit.tsx` what every screen is built from, `demo.tsx` the demo restaurant. `day/` holds the day, people, POS and
+  the addresses, `kit.tsx` what every screen is built from, `skeleton.tsx` its shape while it loads,
+  `demo.tsx` the demo restaurant. `day/` holds the day, people, POS and
   records, with its wording in `day/words.ts`; `stock/` holds inventory, recipes and the menu.
 
 The development server forwards `/api` to the RELAY server, so the browser and the API share an

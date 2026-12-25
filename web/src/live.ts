@@ -4,6 +4,7 @@
 // reloads the server's snapshot. If continuity cannot be proven (a gap, an expired cursor, a new
 // authority after recovery) it reloads. The same rules as ios/Relay/Core/LiveStore.swift.
 import { ApiError, type ApiClient } from './api.ts';
+import { hands } from './calm.ts';
 import { t } from './i18n.ts';
 import { continuity, ServerEventParser, type ServerEvent } from './sse.ts';
 import type { Board } from './types.ts';
@@ -42,6 +43,9 @@ export class LiveStore {
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
   private streamCursor: string | null = null;
   private needsSnapshot = true;
+  /** Snapshots are numbered as they are asked for: an older one never replaces a newer one. */
+  private asked = 0;
+  private shown = 0;
 
   constructor(api: ApiClient, locationId: string, onAccessLost: (error: ApiError) => void, onChange: () => void = () => {}) {
     this.api = api;
@@ -114,11 +118,17 @@ export class LiveStore {
     }
   }
 
-  private async loadSnapshot(adoptCursor: boolean): Promise<void> {
+  /** `gently`: not while a finger is on the screen, so nothing changes under a tap on its way. */
+  private async loadSnapshot(adoptCursor: boolean, gently = false): Promise<void> {
+    const turn = ++this.asked;
     try {
       const fresh = await this.api.get<Board>(`/locations/${this.locationId}/board`);
       const offset = Date.parse(fresh.serverTime) - Date.now();
-      this.set({ board: fresh, boardError: null, boardAvailable: true, lastSyncedAt: Date.now(), serverClockOffset: Number.isFinite(offset) ? offset : 0 });
+      if (gently) await hands.lifted();
+      if (turn > this.shown) {
+        this.shown = turn;
+        this.set({ board: fresh, boardError: null, boardAvailable: true, lastSyncedAt: Date.now(), serverClockOffset: Number.isFinite(offset) ? offset : 0 });
+      }
       if (adoptCursor) {
         this.streamCursor = fresh.cursor;
         this.needsSnapshot = false;
@@ -232,7 +242,7 @@ export class LiveStore {
     this.refreshTimer = setTimeout(() => {
       this.refreshTimer = null;
       if (!this.state.boardAvailable) return;
-      this.loadSnapshot(false).catch((error: unknown) => {
+      this.loadSnapshot(false, true).catch((error: unknown) => {
         if (error instanceof ApiError && (error.sessionEnded || error.locked)) this.onAccessLost(error);
         // Otherwise the stream loop notices a dead connection and reconnects; the banner covers it.
       });

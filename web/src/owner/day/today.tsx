@@ -4,7 +4,8 @@ import type { ReactNode } from 'react';
 import { remakeReason } from '../../format.ts';
 import { Badge, type IconName, type Tone } from '../../ui/parts.tsx';
 import { DemoSection } from '../demo.tsx';
-import { Row, Screen, Section, StockBadge, useActions, useLoad, useOwner } from '../kit.tsx';
+import { type Loaded, Row, Screen, Section, StockBadge, together, useActions, useLoad, useOwner } from '../kit.tsx';
+import type { Part } from '../skeleton.tsx';
 import { EmptyCard, useZone } from './parts.tsx';
 import type { SetupProgress, Today } from './shapes.ts';
 import { amount, completedOrders, coverageText, dash, duration, join, lateOrders, placeOf, serviceDay, time } from './words.ts';
@@ -14,24 +15,31 @@ export const mayReview = ['exceptions.manage', 'expedite.view', 'diagnostics.vie
 export const maySeePos = ['pos.manage', 'diagnostics.view'];
 
 /** What is left to set up, for those who can. Someone else is not told about it, and the demo arrives ready. */
-export function useSetupProgress(): SetupProgress | null {
+export function useSetupProgress(): Loaded<SetupProgress> | null {
   const owner = useOwner();
-  return useLoad<SetupProgress>(owner.canAny(mayLeadSetup) && !owner.state.place?.demo ? '/setup' : null).data;
+  const told = owner.canAny(mayLeadSetup) && !owner.state.place?.demo;
+  const load = useLoad<SetupProgress>(told ? '/setup' : null);
+  return told ? load : null;
 }
+
+const TODAY_SHAPE: Part[] = [{ rows: 1, icon: true, detail: 1 }, { title: true, rows: 6, icon: true, end: true }, { rows: 1, icon: true, detail: 1 }, { rows: 3, icon: true }];
+/** The demo starts with its sample orders, and there is nothing to set up. */
+const DEMO_SHAPE: Part[] = [{ title: true, rows: 1, icon: true, foot: true }, { title: true, rows: 6, icon: true, end: true }, { rows: 1, icon: true, detail: 1 }, { rows: 3, icon: true }];
+const LIST_SHAPE: Part[] = [{ rows: 4, detail: 1, end: true, foot: true }];
 
 export function TodayScreen() {
   const owner = useOwner();
-  const load = useLoad<Today>('/today', undefined, { keep: true });
+  const load = useLoad<Today>('/today');
   const setup = useSetupProgress();
   const runner = useActions();
   return (
-    <Screen title="Today" load={load} runner={runner} testId="today">
+    <Screen title="Today" load={together(load, setup)} also={setup?.data} runner={runner} waiting={owner.state.place?.demo ? DEMO_SHAPE : TODAY_SHAPE} testId="today">
       {(today) => {
         const n = today.numbers;
         return (
           <>
             <DemoSection runner={runner} />
-            <Attention today={today} setup={setup} />
+            <Attention today={today} setup={setup?.data ?? null} />
             <Section title={serviceDay(today.serviceDay)} testId="today-numbers">
               <NumberRow to="/today/completed" testId="today-completed" title="Orders completed" value={`${n.ordersCompleted}`} icon="seal" quiet={n.ordersCompleted === 0} />
               <NumberRow
@@ -177,10 +185,10 @@ const LISTS: Record<TodayList, { title: string; body: (props: { today: Today }) 
 
 /** The same answer as Today, so a list and the number it was opened from cannot disagree. */
 export function TodayListScreen({ kind }: { kind: TodayList }) {
-  const load = useLoad<Today>('/today', undefined, { keep: true });
+  const load = useLoad<Today>('/today');
   const { title, body: Body } = LISTS[kind];
   return (
-    <Screen title={title} back={{ to: '/today', label: 'Today' }} load={load} testId={`today-${kind}`}>
+    <Screen title={title} back={{ to: '/today', label: 'Today' }} load={load} waiting={LIST_SHAPE} testId={`today-${kind}`}>
       {(today) => <Body today={today} />}
     </Screen>
   );
@@ -236,6 +244,7 @@ function TicketRow({ ticket, testId }: { ticket: Today['tickets'][number]; testI
   return (
     <Row
       to={owner.can('orders.view') ? `/orders/${ticket.orderId}` : undefined}
+      named={`#${ticket.displayReference}`}
       title={<span className="d-ref">#{ticket.displayReference}</span>}
       detail={
         <>
@@ -280,6 +289,7 @@ function Remakes({ today }: { today: Today }) {
         <Row
           key={remake.attemptId}
           to={owner.can('orders.view') ? `/orders/${remake.orderId}` : undefined}
+          named={`#${remake.displayReference}`}
           title={remake.itemName ?? 'Item'}
           detail={join([remake.reason && remakeReason(remake.reason), `#${remake.displayReference}`, time(remake.at, zone)])}
         />
@@ -308,6 +318,7 @@ function Low({ today }: { today: Today }) {
         <Row
           key={item.ingredientId}
           to={owner.can('inventory.view') ? `/inventory/${item.ingredientId}` : undefined}
+          named={item.name}
           title={item.name}
           detail={<StockBadge status={item.status} />}
           trailing={<Pair top={amount(item.onHand, item.baseUnit)} bottom={item.lowStockThreshold ? `Warning at ${amount(item.lowStockThreshold, item.baseUnit)}` : null} />}
@@ -339,6 +350,7 @@ function Waste({ today }: { today: Today }) {
         <Row
           key={item.id}
           to={target(item)}
+          named={(item.orderId && owner.can('orders.view') ? item.displayReference && `#${item.displayReference}` : item.name) || undefined}
           title={item.name ?? 'Item'}
           detail={join([item.reason && (item.kind === 'prepared' ? remakeReason(item.reason) : item.reason), item.displayReference && `#${item.displayReference}`, item.by, time(item.at, zone)])}
           value={amount(item.quantity, item.unit)}

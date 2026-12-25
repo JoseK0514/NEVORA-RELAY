@@ -1,0 +1,140 @@
+/* Waiting and arriving on the owner's screens. What both sides share is in ../ui/wait.css. */
+
+/* From one screen to the next. A step forward comes a little from the right, a step back from the left. */
+.o-screen,
+.o-body {
+  animation: 160ms ease-out backwards arrive;
+}
+.o-body {
+  display: grid;
+  gap: 24px;
+  min-width: 0;
+}
+.o-body.loading {
+  animation-delay: 180ms;
+}
+.o-body:empty {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .o-main[data-step="on"] .o-screen {
+    animation-name: arrive, step-on;
+  }
+  .o-main[data-step="back"] .o-screen {
+    animation-name: arrive, step-back;
+  }
+}
+@keyframes step-on {
+  from {
+    transform: translateX(10px);
+  }
+}
+@keyframes step-back {
+  from {
+    transform: translateX(-10px);
+  }
+}
+
+/* What the connection is doing: beside the tabs, or right above them on a phone. It has a place of
+   its own there, so the screen being read does not move. */
+.o-notices {
+  display: grid;
+  gap: 8px;
+  margin-top: auto;
+}
+.o-notices:empty,
+.o-notices:has(.connection) > .stale {
+  display: none;
+}
+.o-notices:not(:empty) + .environment {
+  margin-top: 0;
+}
+.o-notices .banner {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  font-size: 0.88rem;
+  animation: 160ms ease-out backwards arrive;
+}
+.o-notices .banner > span {
+  flex: 1 1 60%;
+}
+.o-notices .banner > .button {
+  flex: 1 1 100%;
+}
+@media (max-width: 47.5em) {
+  /* Over the end of the page, which has room for it, so neither the tabs nor the page move. */
+  .o-notices {
+    position: absolute;
+    inset: auto 8px calc(100% + 8px);
+    margin: 0;
+  }
+  .o-notices .banner {
+    flex-wrap: nowrap;
+    align-items: center;
+    box-shadow: var(--shadow-sheet);
+  }
+  .o-notices .banner > .button {
+    flex: none;
+  }
+  .o-shell .o-main {
+    padding-bottom: 176px;
+  }
+}
+
+/* What a skeleton has beside its lines of text. */
+.o-words > .sk {
+  justify-self: start;
+}
+.sk-icon {
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+.sk-field {
+  height: 52px;
+  border-radius: var(--r-control);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+.sk-title {
+  height: 0.66em;
+  border-radius: 0.24em;
+}
+/* An action whose screen is not there yet: it has its place, and comes with the content. */
+.o-actions > .not-yet {
+  visibility: hidden;
+}
+.o-actions > .button {
+  transition-property: visibility, opacity, scale, background-color, box-shadow, filter;
+}
+
+/* In the recipe editor, beside its heading. */
+.s-part:has(> .s-lookups) {
+  position: relative;
+}
+.s-lookups {
+  position: absolute;
+  top: 3px;
+  right: 0;
+  animation: 160ms ease-out 180ms backwards arrive;
+}
+
+.s-tools > .o-search-room {
+  flex: 1 1 240px;
+}
+.s-tools > .sk-field.s-segments {
+  width: 220px;
+  height: 48px;
+}
+.sk-actions {
+  height: 56px;
+}
+@media (max-width: 40em) {
+  .sk-actions {
+    height: 70px;
+  }
+}
+/* A long date takes two lines on a phone, a short one takes one: the days below stay in place. */
+@media (max-width: 30em) {
+  .d-days p {
+    min-height: 65px;
+    align-content: center;
+  }
+}

@@ -36,6 +36,10 @@ export interface OwnerState {
   live: LiveStore | null;
   /** Goes up whenever something on the server may have changed; every screen reloads on it. */
   changes: number;
+  /** The last change was reported by the server, not made here: it may wait for a calm moment. */
+  elsewhere: boolean;
+  /** The demo restaurant is being made or opened, which takes seconds. */
+  openingDemo: 'open' | 'over' | null;
 }
 
 /**
@@ -87,7 +91,7 @@ export function placesOf(session: SessionOverview): Place[] {
 }
 
 export class OwnerModel {
-  state: OwnerState = { phase: 'launching', meta: null, session: null, place: null, notice: null, live: null, changes: 0 };
+  state: OwnerState = { phase: 'launching', meta: null, session: null, place: null, notice: null, live: null, changes: 0, elsewhere: false, openingDemo: null };
   readonly api: ApiClient;
   private readonly listeners = new Set<() => void>();
   private retry: ReturnType<typeof setTimeout> | null = null;
@@ -205,8 +209,13 @@ export class OwnerModel {
   /** Opens this person's demo restaurant, made the first time. `startOver` replaces it with a fresh one. */
   async openDemo(startOver = false): Promise<void> {
     const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
-    const { locationId } = await this.guarded(() => this.api.post<{ locationId: string }>('/demo-restaurant', { timezone, ...(startOver ? { startOver } : {}) }));
-    await this.loadSession(locationId);
+    this.set({ openingDemo: startOver ? 'over' : 'open' });
+    try {
+      const { locationId } = await this.guarded(() => this.api.post<{ locationId: string }>('/demo-restaurant', { timezone, ...(startOver ? { startOver } : {}) }));
+      await this.loadSession(locationId);
+    } finally {
+      this.set({ openingDemo: null });
+    }
   }
 
   async signOut(): Promise<void> {
@@ -219,19 +228,19 @@ export class OwnerModel {
   }
 
   choose(place: Place): void {
-    this.open(place, { changes: this.state.changes + 1 });
+    this.open(place, { changes: this.state.changes + 1, elsewhere: false });
   }
 
   /** Something on the server may have changed: every open screen reloads. */
-  bump(): void {
-    this.set({ changes: this.state.changes + 1 });
+  bump(elsewhere = false): void {
+    this.set({ changes: this.state.changes + 1, elsewhere });
   }
 
   private bumpSoon(): void {
     if (this.soon) return;
     this.soon = setTimeout(() => {
       this.soon = null;
-      this.bump();
+      this.bump(true);
     }, COALESCE_MS);
   }
 

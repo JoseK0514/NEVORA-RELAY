@@ -6,6 +6,7 @@ import { ActionRunner, type Commander } from '../model.ts';
 import type { LiveStore } from '../live.ts';
 import type { BoardOrder, Change, Portion } from '../types.ts';
 import { ActionButton, type IconName, Sheet, useStore } from './parts.tsx';
+import { SlowNote } from './wait.tsx';
 
 export interface SheetContext {
   model: Commander;
@@ -74,6 +75,7 @@ function FormActions({ confirm, disabled, pending, onConfirm, onCancel }: { conf
     <div className="sheet-actions">
       <ActionButton title={t('Cancel')} kind="plain" disabled={pending} onClick={onCancel} />
       <ActionButton title={confirm} pending={pending} disabled={disabled} testId="sheet-confirm" onClick={onConfirm} />
+      <SlowNote on={pending} />
     </div>
   );
 }
@@ -90,6 +92,20 @@ export function decisionTitle(decision: string): string {
       return t('Acknowledge');
     default:
       return decision;
+  }
+}
+
+/** What the decision did, for the pass to read once the sheet has closed. */
+function decisionDone(decision: string, ticket: string): string {
+  switch (decision) {
+    case 'retain':
+      return t('Ticket %@: kept as made', ticket);
+    case 'cancel':
+      return t('Ticket %@: item stopped', ticket);
+    case 'replace':
+      return t('Remake sent for ticket %@', ticket);
+    default:
+      return t('Ticket %@: change acknowledged', ticket);
   }
 }
 
@@ -118,18 +134,21 @@ export function DecisionSheet({ order, change, decision, ctx }: { order: BoardOr
     if (needsDisposition) payload.disposition = disposition;
     const ok = await runner.run('decision', () => ctx.model.command('kitchen.resolveChange', payload));
     await ctx.live.refresh();
-    if (ok) ctx.close();
+    if (ok) {
+      ctx.board.confirm(decisionDone(decision, order.displayReference));
+      ctx.close();
+    }
   }
 
   return (
-    <Sheet title={decisionTitle(decision)} onClose={ctx.close} testId="decision-sheet">
+    <Sheet title={decisionTitle(decision)} onClose={() => runner.pending.size === 0 && ctx.close()} testId="decision-sheet">
       <h3>{t('Change on ticket %@', order.displayReference)}</h3>
       <p>{changeText(change)}</p>
       {needsDisposition ? <DispositionPicker value={disposition} onChange={setDisposition} /> : null}
       <ReasonField value={reason} onChange={setReason} suggestions={decisionReasons(decision)} />
       <p className="quiet small">{t('The reason is kept with the order history.')}</p>
       <Refusal runner={runner} />
-      <FormActions confirm={t('Confirm')} disabled={!reasonValid(reason)} pending={runner.isPending('decision')} onConfirm={() => void submit()} onCancel={ctx.close} />
+      <FormActions confirm={decisionTitle(decision)} disabled={!reasonValid(reason)} pending={runner.isPending('decision')} onConfirm={() => void submit()} onCancel={ctx.close} />
     </Sheet>
   );
 }
@@ -163,6 +182,7 @@ export function MistakeSheet({ order, portion, atPass, other, ctx }: { order: Bo
       // The portion left the board while this was open: there is nothing to remake any more.
       await ctx.live.refresh();
       ctx.close();
+      ctx.board.fail(new Error(t('This item is no longer on the board, so there was nothing to remake.')), t('Nothing was sent'));
       return;
     }
     const payload: Record<string, unknown> = { attemptId: current.attemptId, expectedOrderVersion: now.version, expectedRunVersion: now.run.version, expectedAttemptVersion: current.version };
@@ -181,7 +201,7 @@ export function MistakeSheet({ order, portion, atPass, other, ctx }: { order: Bo
   }
 
   return (
-    <Sheet title={t('Ticket %@', order.displayReference)} onClose={ctx.close} testId="mistake-sheet">
+    <Sheet title={t('Ticket %@', order.displayReference)} onClose={() => !busy && ctx.close()} testId="mistake-sheet">
       <h3>{t('What happened to 1 %@?', displayName(portion))}</h3>
       {portion.modifiers.length > 0 || shownNote(portion) ? <p className="quiet">{oneLine(portion)}</p> : null}
       <div className="stack">
@@ -211,6 +231,7 @@ export function RemakeSheet({ order, portion, ctx }: { order: BoardOrder; portio
     if (!now?.run || !current) {
       await ctx.live.refresh();
       ctx.close();
+      ctx.board.fail(new Error(t('This item is no longer on the board, so there was nothing to remake.')), t('Nothing was sent'));
       return;
     }
     const ok = await runner.run('remake', () =>
@@ -231,7 +252,7 @@ export function RemakeSheet({ order, portion, ctx }: { order: BoardOrder; portio
   }
 
   return (
-    <Sheet title={t('Remake')} onClose={ctx.close} testId="remake-sheet">
+    <Sheet title={t('Remake')} onClose={() => runner.pending.size === 0 && ctx.close()} testId="remake-sheet">
       <h3>{t('Ticket %@', order.displayReference)}</h3>
       <p>{oneLine(portion)}</p>
       <DispositionPicker value={disposition} onChange={setDisposition} />
@@ -264,11 +285,14 @@ export function ReplacementSheet({ order, ctx }: { order: BoardOrder; ctx: Sheet
       .map(([orderLineId, n]) => ({ orderLineId, quantity: String(n) }));
     const ok = await runner.run('replacement', () => ctx.model.command('kitchen.openReplacementRun', { orderId: order.id, items, reason: reason.trim(), expectedOrderVersion: order.version }));
     await ctx.live.refresh();
-    if (ok) ctx.close();
+    if (ok) {
+      ctx.board.confirm(t('Replacement for ticket %@ sent to the kitchen', order.displayReference));
+      ctx.close();
+    }
   }
 
   return (
-    <Sheet title={t('Open replacement')} onClose={ctx.close} testId="replacement-sheet">
+    <Sheet title={t('Open replacement')} onClose={() => runner.pending.size === 0 && ctx.close()} testId="replacement-sheet">
       <h3>{t('What needs to be made again for ticket %@?', order.displayReference)}</h3>
       <ul className="steppers">
         {lines.map((line) => {

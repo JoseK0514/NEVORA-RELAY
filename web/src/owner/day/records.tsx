@@ -1,14 +1,22 @@
 // The records kept of everything: problems, the audit log, exports, and recovery after a restore.
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { ActionButton, Icon, type IconName } from '../../ui/parts.tsx';
-import { Field, FormSheet, LinkButton, type Loaded, ReasonField, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
+import { Field, FormSheet, LinkButton, LoadGate, ReasonField, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
 import { useOpenedFrom, useQuery } from '../router.tsx';
 import { toSetup } from '../setup.ts';
+import type { Part } from '../skeleton.tsx';
+import { Segments } from '../stock/parts.tsx';
 import { Choices, EmptyCard, Fact, Note, useZone } from './parts.tsx';
 import type { AuditLog, ExceptionItem, RecoveryStatus } from './shapes.ts';
 import { amount, auditAction, dash, dateTime, decisionWords, humanize, join, joinPages, kitchenWords, parseAmount, reasonValid, resolutionName, unitLabel } from './words.ts';
 
 // MARK: Exceptions
+
+const PROBLEMS_SHAPE: Part[] = [
+  { title: true, rows: 1, detail: 2 },
+  { title: true, rows: 1, detail: 2 },
+];
+const AUDIT_SHAPE: Part[] = [{ rows: 8, detail: 1 }];
 
 export function ProblemsScreen() {
   const zone = useZone();
@@ -16,21 +24,13 @@ export function ProblemsScreen() {
   const runner = useActions();
   const [query, setQuery] = useQuery();
   const status = query.get('show') === 'resolved' ? 'resolved' : 'open';
-  const load = useLoad<{ exceptions: ExceptionItem[] }>('/exceptions', { status }, { keep: true });
+  const load = useLoad<{ exceptions: ExceptionItem[] }>('/exceptions', { status });
   const back = useOpenedFrom((path) => path === '/today' || path === '/overview', toSetup);
   const [resolving, setResolving] = useState<ExceptionItem | null>(null);
   return (
     <Screen title="Exceptions" back={back} runner={runner} testId="problems">
-      {/* biome-ignore lint/a11y/useSemanticElements: two buttons that filter the list below */}
-      <div className="chips" role="group" aria-label="Show" data-testid="exceptions-filter">
-        <button type="button" className="chip" aria-pressed={status === 'open'} onClick={() => setQuery({ show: '' })}>
-          Open
-        </button>
-        <button type="button" className="chip" aria-pressed={status === 'resolved'} onClick={() => setQuery({ show: 'resolved' })} data-testid="exceptions-resolved">
-          Resolved
-        </button>
-      </div>
-      <Loading load={load}>
+      <Segments label="Show" value={status} onChange={(value) => setQuery({ show: value === 'resolved' ? value : '' })} options={[{ value: 'open', label: 'Open' }, { value: 'resolved', label: 'Resolved' }]} testId="exceptions" />
+      <LoadGate load={load} waiting={PROBLEMS_SHAPE}>
         {({ exceptions }) =>
           exceptions.length === 0 ? (
             <EmptyCard title={status === 'open' ? 'No open exceptions' : 'Nothing has been resolved yet'} icon="done" testId="exceptions-empty" />
@@ -45,7 +45,7 @@ export function ProblemsScreen() {
                       <div className="d-buttons">
                         {item.status === 'open' && owner.can('exceptions.manage') ? <ActionButton title="Resolve…" icon="check" small onClick={() => setResolving(item)} testId="resolve-exception" /> : null}
                         {item.orderId && item.orderReference && owner.can('orders.view') ? (
-                          <LinkButton to={`/orders/${item.orderId}`} title={`Open order #${item.orderReference}`} small />
+                          <LinkButton to={`/orders/${item.orderId}`} named={`#${item.orderReference}`} title={`Open order #${item.orderReference}`} small />
                         ) : null}
                       </div>
                     ) : null}
@@ -62,27 +62,9 @@ export function ProblemsScreen() {
             </>
           )
         }
-      </Loading>
+      </LoadGate>
       {resolving ? <ResolveSheet item={resolving} done={() => runner.confirm('Exception resolved')} onClose={() => setResolving(null)} /> : null}
     </Screen>
-  );
-}
-
-/** For a screen whose own controls stay up while its content loads, or cannot. */
-function Loading<T>({ load, children }: { load: Loaded<T>; children: (data: T) => ReactNode }) {
-  if (load.data !== null) return children(load.data);
-  if (load.error) {
-    return (
-      <EmptyCard title={load.refused ? 'No access' : 'Couldn’t load'} icon={load.refused ? 'lock' : 'alert'} testId={load.refused ? 'refused' : 'load-error'}>
-        <p>{load.error}</p>
-        {load.refused ? null : <ActionButton title="Try again" kind="plain" onClick={() => void load.reload()} />}
-      </EmptyCard>
-    );
-  }
-  return (
-    <p className="quiet o-loading" role="status">
-      <span className="spinner" aria-hidden="true" /> Loading…
-    </p>
   );
 }
 
@@ -131,7 +113,7 @@ export function AuditScreen() {
       setOlder({ events: joinPages(older?.events ?? load.data?.events ?? [], page.events), next: page.nextBefore });
     });
   return (
-    <Screen title="Audit log" back={toSetup} runner={runner} load={load} testId="audit">
+    <Screen title="Audit log" back={toSetup} runner={runner} load={load} waiting={AUDIT_SHAPE} testId="audit">
       {(log) => {
         if (log.events.length === 0) return <EmptyCard title="No activity recorded" icon="records" />;
         const next = older ? older.next : log.nextBefore;
@@ -190,15 +172,11 @@ export function ExportScreen() {
     );
   }
   const create = (kind: string) =>
-    runner.run(
-      kind,
-      async () => {
-        const { name, blob } = await owner.download(`/exports/${kind}`);
-        save(name, blob);
-        setFile(name);
-      },
-      'Export ready',
-    );
+    runner.run(kind, async () => {
+      const { name, blob } = await owner.download(`/exports/${kind}`);
+      save(name, blob);
+      setFile(name);
+    });
   return (
     <Screen title="Export" back={toSetup} runner={runner} testId="export">
       <Section footer="Creates a CSV file for this location and saves it with your downloads. It covers the current service day. Who exported what, and when, is kept in the audit log.">
@@ -214,11 +192,13 @@ export function ExportScreen() {
           />
         ))}
       </Section>
-      {file ? (
-        <p className="o-good d-file" data-testid="export-filename">
-          <Icon name="done" /> {file}
-        </p>
-      ) : null}
+      <p role="status" className="d-file">
+        {file ? (
+          <span className="o-good" key={file} data-testid="export-filename">
+            <Icon name="done" /> {file} is in your downloads
+          </span>
+        ) : null}
+      </p>
     </Screen>
   );
 }
@@ -237,10 +217,10 @@ export function RecoveryScreen() {
   const back = useOpenedFrom((path) => path === '/today' || path === '/overview', toSetup);
   const [counting, setCounting] = useState<Balance | null>(null);
   const busy = runner.pending.size > 0;
-  const decide = (caseId: string, subjectType: 'order' | 'stock', subjectId: string, decision: string) =>
-    void runner.run(`decide-${subjectId}`, () => owner.command('recovery.decide', { caseId, subjectType, subjectId, decision, note: reviewed }));
+  const decide = (caseId: string, subjectType: 'order' | 'stock', subjectId: string, decision: string, said: string) =>
+    void runner.run(`decide-${subjectId}`, () => owner.command('recovery.decide', { caseId, subjectType, subjectId, decision, note: reviewed }), said);
   const resume = async (caseId: string) => {
-    if (await runner.run('resume', () => owner.command('recovery.resume', { caseId, note: reviewed }), 'Service resumed')) await owner.resume();
+    if (await runner.run('resume', () => owner.command('recovery.resume', { caseId, note: reviewed }), 'Service resumed. The kitchen and stock are open again.')) await owner.resume();
   };
   return (
     <Screen title="Recovery" back={back} runner={runner} load={load} testId="recovery">
@@ -263,7 +243,7 @@ export function RecoveryScreen() {
                       <span className="o-words o-row-title">
                         #{order.displayReference} · {kitchenWords(order.kitchenState)}
                       </span>
-                      <ActionButton title="Confirm this is the real state" kind="plain" small disabled={busy} pending={runner.isPending(`decide-${order.id}`)} onClick={() => decide(open.id, 'order', order.id, 'confirm_state')} />
+                      <ActionButton title="Confirm this is the real state" kind="plain" small disabled={busy} pending={runner.isPending(`decide-${order.id}`)} onClick={() => decide(open.id, 'order', order.id, 'confirm_state', `Order #${order.displayReference} confirmed`)} />
                     </div>
                   ))}
                 </Section>
@@ -276,7 +256,7 @@ export function RecoveryScreen() {
                         <span className="o-row-detail">Restored balance: {amount(balance.onHand, balance.baseUnit)} on hand</span>
                       </span>
                       <span className="d-buttons">
-                        <ActionButton title="Accept" kind="plain" small disabled={busy} pending={runner.isPending(`decide-${balance.ingredientId}`)} label={`Accept ${balance.name}`} onClick={() => decide(open.id, 'stock', balance.ingredientId, 'accept_balance')} />
+                        <ActionButton title="Accept" kind="plain" small disabled={busy} pending={runner.isPending(`decide-${balance.ingredientId}`)} label={`Accept ${balance.name}`} onClick={() => decide(open.id, 'stock', balance.ingredientId, 'accept_balance', `${balance.name} confirmed at ${amount(balance.onHand, balance.baseUnit)} on hand`)} />
                         <ActionButton title="Enter a count" kind="plain" small disabled={busy} label={`Enter a count for ${balance.name}`} onClick={() => setCounting(balance)} />
                       </span>
                     </div>
@@ -288,7 +268,7 @@ export function RecoveryScreen() {
                     <p className="o-foot">Kitchen and stock actions stay paused until everything above is confirmed.</p>
                   </div>
                 ) : null}
-                {counting ? <CountSheet caseId={open.id} balance={counting} onClose={() => setCounting(null)} /> : null}
+                {counting ? <CountSheet caseId={open.id} balance={counting} done={(counted) => runner.confirm(`${counting.name} set to ${amount(counted, counting.baseUnit)} on hand`)} onClose={() => setCounting(null)} /> : null}
               </>
             ) : (
               <EmptyCard title="No recovery in progress" icon="shield" testId="recovery-none">
@@ -309,12 +289,16 @@ export function RecoveryScreen() {
   );
 }
 
-function CountSheet({ caseId, balance, onClose }: { caseId: string; balance: Balance; onClose: () => void }) {
+function CountSheet({ caseId, balance, done, onClose }: { caseId: string; balance: Balance; done: (counted: string) => void; onClose: () => void }) {
   const owner = useOwner();
   const runner = useActions();
   const [text, setText] = useState('');
   const counted = parseAmount(text);
-  const submit = () => runner.run('count', () => owner.command('recovery.decide', { caseId, subjectType: 'stock', subjectId: balance.ingredientId, decision: 'set_counted', countedQuantity: counted, note: reviewed }));
+  const submit = async () => {
+    const ok = await runner.run('count', () => owner.command('recovery.decide', { caseId, subjectType: 'stock', subjectId: balance.ingredientId, decision: 'set_counted', countedQuantity: counted, note: reviewed }));
+    if (ok && counted !== null) done(counted);
+    return ok;
+  };
   return (
     <FormSheet title="Counted amount" confirm="Save" disabled={counted === null} runner={runner} submit={submit} onClose={onClose}>
       <p>What is actually on the shelf for {balance.name}.</p>

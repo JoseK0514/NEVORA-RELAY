@@ -80,7 +80,7 @@ export function SetupScreen() {
           title="Sign out of Relay on this device?"
           confirm="Sign out"
           act={() => {
-            navigate('/', true);
+            navigate('/', { replace: true });
             void owner.signOut();
           }}
           onClose={() => setLeaving(false)}
@@ -144,7 +144,7 @@ export function PinScreen() {
   const differs = formed && again !== '' && pin !== again;
   const save = async () => {
     if (!formed || pin !== again) return;
-    if (await runner.run('pin', () => owner.command('access.setPin', { pin }), 'PIN saved')) {
+    if (await runner.run('pin', () => owner.command('access.setPin', { pin }))) {
       setPin('');
       setAgain('');
       setSaved(true);
@@ -185,11 +185,13 @@ export function PinScreen() {
           <button type="submit" className="button button-action" disabled={!formed || pin !== again || runner.isPending('pin')} aria-busy={runner.isPending('pin') || undefined} data-testid="pin-save">
             <span>Save PIN</span>
           </button>
-          {saved ? (
-            <p className="o-good" role="status" data-testid="pin-saved">
-              <Icon name="done" /> PIN saved
-            </p>
-          ) : null}
+          <p role="status">
+            {saved ? (
+              <span className="o-good" data-testid="pin-saved">
+                <Icon name="done" /> PIN saved. Use it from now on.
+              </span>
+            ) : null}
+          </p>
         </div>
       </form>
     </Screen>
@@ -223,7 +225,7 @@ export function RestaurantScreen() {
   const minutes = form.targetTicketMinutes;
   const save = async () => {
     if (!valid || !changed) return;
-    if (await runner.run('save', () => owner.command('config.updateLocation', { ...sending }), 'Settings saved')) {
+    if (await runner.run('save', () => owner.command('config.updateLocation', { ...sending }))) {
       setStored(sending);
       setSavedOnce(true);
       try {

@@ -1,11 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActionButton, Badge, Icon } from '../../ui/parts.tsx';
 import { Empty, Field, FormSheet, LinkButton, Row, Screen, Section, StockBadge, useActions, useLoad, useOwner } from '../kit.tsx';
-import { BASE_UNITS, parseInput, unitLabel } from '../quantity.ts';
-import { Link } from '../router.tsx';
+import { amount, BASE_UNITS, display, parseInput, unitLabel } from '../quantity.ts';
+import { Link, useQuery } from '../router.tsx';
+import type { Part } from '../skeleton.tsx';
 import { Amount, AmountField, Remark, Segments, Select, TextField, wrongAmount } from './parts.tsx';
 import type { InventoryIngredient, InventoryList } from './types.ts';
 import { shownIngredients } from './words.ts';
+
+const INVENTORY_SHAPE: Part[] = [{ as: 'search' }, { as: 'stock', rows: 6 }];
 
 /** Stock by ingredient. On hand, reserved and available are always three separate numbers. */
 export function InventoryScreen() {
@@ -13,12 +16,22 @@ export function InventoryScreen() {
   const load = useLoad<InventoryList>('/inventory');
   const runner = useActions();
   const [adding, setAdding] = useState(false);
-  const [filter, setFilter] = useState('all');
-  const [search, setSearch] = useState('');
+  // In the address, so that coming back from an ingredient finds the same list.
+  const [query, setQuery] = useQuery();
+  const filter = query.get('show') === 'attention' ? 'attention' : 'all';
+  const setFilter = (next: string) => setQuery({ show: next === 'all' ? '' : next });
+  const [search, setSearch] = useState(() => query.get('q') ?? '');
+  const kept = query.get('q') ?? '';
+  useEffect(() => {
+    if (search.trim() === kept) return;
+    const timer = setTimeout(() => setQuery({ q: search.trim() }), 250);
+    return () => clearTimeout(timer);
+  });
   return (
     <Screen
       title="Inventory"
       load={load}
+      waiting={INVENTORY_SHAPE}
       runner={runner}
       testId="inventory"
       actions={
@@ -30,6 +43,7 @@ export function InventoryScreen() {
     >
       {(inventory) => {
         const shown = shownIngredients(inventory.ingredients, filter === 'attention', search);
+        const long = shown.some((i) => [i.onHand, i.reserved, i.available].some((text) => amount(text, i.baseUnit).length > 9));
         return (
           <>
             {inventory.ingredients.length === 0 ? (
@@ -50,7 +64,7 @@ export function InventoryScreen() {
                 </div>
                 <Section footer="Balances are estimates worked out from recipes and recorded stock changes. Count to confirm.">
                   {shown.length > 0 ? (
-                    <>
+                    <div className={long ? 's-stock-list s-stock-long' : 's-stock-list'}>
                       <div className="s-stock s-stock-head" aria-hidden="true">
                         <span>Ingredient</span>
                         <span>On hand</span>
@@ -64,7 +78,7 @@ export function InventoryScreen() {
                           </li>
                         ))}
                       </ul>
-                    </>
+                    </div>
                   ) : search.trim() ? (
                     <Empty title={`No results for “${search.trim()}”`}>Check the spelling or try a new search.</Empty>
                   ) : (
@@ -90,7 +104,7 @@ export function InventoryScreen() {
                 {owner.canAny(['recipes.manage', 'config.manage']) ? <Row title="Fix in Menu and routing" to="/setup/menu" testId="fix-coverage" /> : null}
               </Section>
             ) : null}
-            {adding ? <AddIngredientSheet onClose={() => setAdding(false)} done={() => runner.confirm('Ingredient added')} /> : null}
+            {adding ? <AddIngredientSheet onClose={() => setAdding(false)} done={(name, onHand) => runner.confirm(`Ingredient added: ${name}, ${onHand} on hand`)} /> : null}
           </>
         );
       }}
@@ -102,7 +116,7 @@ function IngredientRow({ ingredient }: { ingredient: InventoryIngredient }) {
   const { baseUnit: unit, status } = ingredient;
   const tone = status === 'negative' ? ' tone-critical' : status === 'low' ? ' tone-warning' : '';
   return (
-    <Link to={`/inventory/${ingredient.id}`} className="s-stock o-row-link" data-testid={`ingredient-${ingredient.name}`}>
+    <Link to={`/inventory/${ingredient.id}`} named={ingredient.name} className="s-stock o-row-link" data-testid={`ingredient-${ingredient.name}`}>
       <span className="s-stock-name">
         <strong>{ingredient.name}</strong>
         {status === 'negative' || status === 'low' ? <StockBadge status={status} /> : null}
@@ -122,7 +136,7 @@ function IngredientRow({ ingredient }: { ingredient: InventoryIngredient }) {
   );
 }
 
-function AddIngredientSheet({ onClose, done }: { onClose: () => void; done: () => void }) {
+function AddIngredientSheet({ onClose, done }: { onClose: () => void; done: (name: string, onHand: string) => void }) {
   const owner = useOwner();
   const runner = useActions();
   const [name, setName] = useState('');
@@ -140,7 +154,7 @@ function AddIngredientSheet({ onClose, done }: { onClose: () => void; done: () =
         ...(warnBelow ? { lowStockThreshold: warnBelow } : {}),
       }),
     );
-    if (ok) done();
+    if (ok) done(name.trim(), display(onHand ?? '0', unit));
     return ok;
   };
   return (

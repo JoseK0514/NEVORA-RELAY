@@ -12,6 +12,7 @@ import {
   categoryStations,
   componentText,
   countLines,
+  countFinalized,
   countSaved,
   dateTime,
   type History,
@@ -27,6 +28,7 @@ import {
   stepAddress,
   withNewest,
   withOlder,
+  withOnHand,
 } from '../src/owner/stock/words.ts';
 
 const US = 'en-US';
@@ -174,11 +176,20 @@ test('a one-step count says what it did', () => {
   assert.equal(countSaved(undefined, 'kg'), 'Count saved');
 });
 
+test('what changed stock is said with what is on hand now', () => {
+  assert.equal(withOnHand('Stock added', { onHand: '6.500000' }, 'kg'), 'Stock added. 6.500 kg on hand now.');
+  assert.equal(withOnHand(countSaved({ adjustment: '-0.350000' }, 'kg'), { onHand: '2.000000' }, 'kg'), 'Count saved. On hand changed by −0.350 kg. 2.000 kg on hand now.');
+  assert.equal(withOnHand('Waste recorded', { onHand: '-2.000000' }, 'each'), 'Waste recorded. -2 each on hand now.');
+  assert.equal(withOnHand('Stock added', {}, 'kg'), 'Stock added', 'no figure is made up when the server gave none');
+  assert.equal(countFinalized({ status: 'finalized', onHand: '3.000000' }, 'kg'), 'Count finalized. 3.000 kg on hand now.');
+  assert.equal(countFinalized({ status: 'needs_recount' }, 'kg'), 'Stock count marked for recount. On hand stays as it was.');
+});
+
 test('the recipe answers carry what the recipe screens read', () => {
   const [burger] = fixture<RecipeList>('recipes').recipes;
   assert.ok(burger);
   has(burger, ['id', 'name', 'currentVersionId', 'versionNumber', 'components', 'modifierRules', 'menuItems'], 'recipe');
-  assert.equal(componentText(burger), '1 each Burger buns · 0.15 kg Ground beef');
+  assert.equal(componentText(burger), '1 each Burger buns · 0.150 kg Ground beef');
   assert.deepEqual(burger.modifierRules.map(ruleText), ['No stock change']);
   assert.equal(ruleText({ externalModifierId: 'x', effect: 'adjust', ingredientId: 'i', ingredient: 'Burger buns', baseUnit: 'each', deltaBaseQuantity: '-1.000000', modifierName: 'No bun' }), '−1 each Burger buns');
   for (const v of fixture<RecipeVersions>('recipe-versions').versions) has(v, ['id', 'versionNumber', 'current', 'publishedAt', 'publishedBy', 'components', 'openTickets'], 'version');

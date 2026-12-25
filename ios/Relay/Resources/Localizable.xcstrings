@@ -451,16 +451,6 @@
         }
       }
     },
-    "Confirm" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Confirmar"
-          }
-        }
-      }
-    },
     "Connecting to the kitchen…" : {
       "localizations" : {
         "es" : {
@@ -1141,6 +1131,16 @@
         }
       }
     },
+    "Nothing left to make" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No queda nada por preparar"
+          }
+        }
+      }
+    },
     "Nothing to prepare" : {
       "localizations" : {
         "es" : {
@@ -1571,6 +1571,16 @@
         }
       }
     },
+    "Replacement for ticket %@ sent to the kitchen" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reposición de la orden %@ enviada a la cocina"
+          }
+        }
+      }
+    },
     "Report a mistake" : {
       "localizations" : {
         "es" : {
@@ -1871,6 +1881,16 @@
         }
       }
     },
+    "Still loading. The connection may be slow." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sigue cargando. La conexión puede ser lenta."
+          }
+        }
+      }
+    },
     "Stop this item" : {
       "localizations" : {
         "es" : {
@@ -2157,6 +2177,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Orden %@"
+          }
+        }
+      }
+    },
+    "Ticket %@: change acknowledged" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orden %@: cambio visto"
+          }
+        }
+      }
+    },
+    "Ticket %@: item stopped" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orden %@: plato parado"
+          }
+        }
+      }
+    },
+    "Ticket %@: kept as made" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orden %@: se queda como está"
           }
         }
       }

@@ -130,16 +130,78 @@ struct Banner: View {
     }
 }
 
+/// How a wait goes on: nothing is shown for a moment, so a quick answer never flashes a spinner,
+/// and after a while there are words that help.
+private struct WaitStages: ViewModifier {
+    @Binding var visible: Bool
+    @Binding var long: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(visible ? 1 : 0)
+            .animation(.easeOut(duration: 0.16), value: visible)
+            .task {
+                try? await Task.sleep(for: .milliseconds(180))
+                guard !Task.isCancelled else { return }
+                visible = true
+                try? await Task.sleep(for: .seconds(7))
+                guard !Task.isCancelled else { return }
+                long = true
+            }
+    }
+}
+
 struct LoadingState: View {
     var label: String = String(localized: "Loading…")
+    @State private var visible = false
+    @State private var long = false
 
     var body: some View {
         VStack(spacing: 12) {
             ProgressView()
             Text(label).font(.subheadline).foregroundStyle(.secondary)
+            // Its line is there from the start, so the spinner stays where it is when words come.
+            Text("Still loading. The connection may be slow.")
+                .font(.subheadline)
+                .multilineTextAlignment(.center)
+                .opacity(long ? 1 : 0)
+                .accessibilityHidden(!long)
         }
+        .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityElement(children: .combine)
+        .modifier(WaitStages(visible: $visible, long: $long))
+    }
+}
+
+/// The shape of a screen before its content is there: rows of the size that will arrive.
+struct LoadingRows: View {
+    @State private var visible = false
+    @State private var long = false
+    private let widths: [CGFloat] = [190, 140, 220, 160, 120, 200]
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(widths, id: \.self) { width in
+                    VStack(alignment: .leading, spacing: 8) {
+                        RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color.primary.opacity(0.1)).frame(width: width, height: 13)
+                        RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color.primary.opacity(0.06)).frame(width: width * 0.7, height: 10)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                }
+            } footer: {
+                Text("Still loading. The connection may be slow.")
+                    .opacity(long ? 1 : 0)
+                    .accessibilityHidden(!long)
+            }
+        }
+        .scrollDisabled(true)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(long ? Text("Still loading. The connection may be slow.") : Text("Loading…"))
+        .modifier(WaitStages(visible: $visible, long: $long))
+        // There from the start, so the page keeps its colour while the rows are still held back.
+        .background(Color(.systemGroupedBackground))
     }
 }
 
@@ -200,6 +262,12 @@ struct LoadedContent<Value, Content: View>: View {
     @ViewBuilder let content: (Value) -> Content
 
     var body: some View {
+        // The content fades in over the placeholder once. Later answers replace it without motion.
+        Group { state }
+            .animation(.easeOut(duration: 0.16), value: loader.value == nil)
+    }
+
+    @ViewBuilder private var state: some View {
         if let value = loader.value {
             content(value)
                 .safeAreaInset(edge: .top, spacing: 0) {
@@ -220,7 +288,7 @@ struct LoadedContent<Value, Content: View>: View {
         } else if let error = loader.error {
             ErrorState(message: error) { Task { await retry() } }
         } else {
-            LoadingState()
+            LoadingRows()
         }
     }
 }
@@ -251,6 +319,8 @@ final class ActionRunner: ObservableObject {
     struct Success: Identifiable, Equatable {
         let id = UUID()
         let text: String
+        /// As long as it takes to read, from 2.5 to 7 seconds.
+        var seconds: Double { min(7, max(2.5, 1.5 + Double(text.count) * 0.06)) }
     }
 
     func isPending(_ key: String) -> Bool { pending.contains(key) }
@@ -313,8 +383,9 @@ final class ActionRunner: ObservableObject {
 }
 
 extension View {
-    /// Presents an action's failure, and confirms success on screen and to VoiceOver.
-    func actionFeedback(_ runner: ActionRunner) -> some View {
+    /// Presents an action's failure, and confirms success on screen, to VoiceOver and to the hand.
+    /// `felt` is off on the board, where the same action is done all day long.
+    func actionFeedback(_ runner: ActionRunner, felt: Bool = true) -> some View {
         alert(runner.failure?.title ?? "", isPresented: Binding(get: { runner.failure != nil }, set: { if !$0 { runner.failure = nil } }), presenting: runner.failure) { _ in
             Button("OK", role: .cancel) {}
         } message: { failure in
@@ -328,6 +399,7 @@ extension View {
             guard let success else { return }
             AccessibilityNotification.Announcement(success.text).post()
         }
+        .sensoryFeedback(.success, trigger: runner.success?.id) { _, now in felt && now != nil }
         .overlay(alignment: .bottom) { SuccessToast(runner: runner) }
     }
 
@@ -378,7 +450,7 @@ private struct SuccessToast: View {
                 .accessibilityHidden(true)
                 .accessibilityIdentifier("success-toast")
                 .task(id: success.id) {
-                    try? await Task.sleep(nanoseconds: 2_500_000_000)
+                    try? await Task.sleep(nanoseconds: UInt64(success.seconds * 1_000_000_000))
                     runner.clearSuccess(success.id)
                 }
             }
@@ -428,6 +500,41 @@ struct ActionButton: View {
     }
 }
 
+/// Short pieces such as badges: side by side when they fit, one under another when they do not.
+struct SideBySide<Content: View>: View {
+    var spacing: CGFloat = 6
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: spacing) { content() }
+            VStack(alignment: .leading, spacing: spacing) { content() }
+        }
+    }
+}
+
+/// A name, and at the other end of its line what belongs to it. When both do not fit on one line,
+/// after a long name or at a large text size, it goes under the name and neither is squeezed.
+struct NameAndMore<Name: View, More: View>: View {
+    @ViewBuilder let name: () -> Name
+    @ViewBuilder let more: () -> More
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                name()
+                Spacer(minLength: 12)
+                more()
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                name()
+                more()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
 /// A label and value on one row that stacks vertically at large text sizes.
 struct ValueRow: View {
     let label: String
@@ -466,15 +573,19 @@ struct StockFigures: View {
     let reserved: String
     let available: String
     let unit: String
-    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
-        layout {
-            figure(String(localized: "On hand"), onHand, id: "stock-on-hand")
-            figure(String(localized: "Reserved"), reserved, id: "stock-reserved")
-            figure(String(localized: "Available"), available, id: "stock-available")
+        // Side by side while the numbers fit on their line: a number is never broken in the middle.
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .top, spacing: 12) { figures }
+            VStack(alignment: .leading, spacing: 8) { figures }
         }
+    }
+
+    @ViewBuilder private var figures: some View {
+        figure(String(localized: "On hand"), onHand, id: "stock-on-hand")
+        figure(String(localized: "Reserved"), reserved, id: "stock-reserved")
+        figure(String(localized: "Available"), available, id: "stock-available")
     }
 
     private func figure(_ label: String, _ value: String, id: String) -> some View {
@@ -571,7 +682,9 @@ struct FormSheet<Content: View>: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
+                        // Not while the answer is on its way: it could no longer be shown.
                         Button("Cancel") { dismiss() }
+                            .disabled(runner.busy)
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         if runner.busy {

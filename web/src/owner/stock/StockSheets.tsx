@@ -91,7 +91,7 @@ export function StockEntrySheet({ entry, ingredient, conversions, onClose, done 
   );
 }
 
-export function ConversionSheet({ ingredient, onClose, done }: { ingredient: IngredientInfo; onClose: () => void; done: () => void }) {
+export function ConversionSheet({ ingredient, onClose, done }: { ingredient: IngredientInfo; onClose: () => void; done: (pack: { name: string; amount: string | null }) => void }) {
   const owner = useOwner();
   const runner = useActions();
   const [name, setName] = useState('');
@@ -99,7 +99,7 @@ export function ConversionSheet({ ingredient, onClose, done }: { ingredient: Ing
   const basePerUnit = parseInput(size);
   const submit = async () => {
     const ok = await runner.run('conversion', () => owner.command('inventory.setConversion', { ingredientId: ingredient.id, fromUnit: name.trim(), basePerUnit }));
-    if (ok) done();
+    if (ok) done({ name: name.trim(), amount: basePerUnit });
     return ok;
   };
   return (
@@ -117,13 +117,13 @@ export function ConversionSheet({ ingredient, onClose, done }: { ingredient: Ing
   );
 }
 
-export function ThresholdSheet({ ingredient, onClose, done }: { ingredient: IngredientInfo; onClose: () => void; done: () => void }) {
+export function ThresholdSheet({ ingredient, onClose, done }: { ingredient: IngredientInfo; onClose: () => void; done: (level: string | null) => void }) {
   const owner = useOwner();
   const runner = useActions();
   const [level, setLevel] = useState(() => (ingredient.lowStockThreshold === null ? '' : inputText(ingredient.lowStockThreshold)));
   const submit = async () => {
     const ok = await runner.run('threshold', () => owner.command('inventory.updateIngredient', { ingredientId: ingredient.id, lowStockThreshold: parseInput(level) }));
-    if (ok) done();
+    if (ok) done(parseInput(level));
     return ok;
   };
   return (

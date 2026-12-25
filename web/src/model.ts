@@ -183,7 +183,8 @@ export class AppModel {
     // Drop everything scoped to the person before showing anything else.
     this.state.live?.stop();
     this.api.sessionToken = null;
-    this.set({ live: null, session: null, workspace: null, notice: message });
+    // The lock screen this device showed last stands in until the server confirms it.
+    this.set({ live: null, session: null, workspace: null, notice: message, phase: this.state.deviceContext ? 'locked' : 'launching' });
     await this.showPairingOrLock();
   }
 
@@ -215,6 +216,8 @@ export interface Feedback {
   title?: string;
   message: string;
   id: number;
+  /** A rare success worth a drawn check mark. */
+  mark?: boolean;
 }
 
 /**
@@ -226,6 +229,8 @@ export interface Feedback {
 export class ActionRunner {
   pending = new Set<string>();
   feedback: Feedback | null = null;
+  /** Being sent right now, so the same thing is never sent twice at once. */
+  private readonly running = new Set<string>();
   private readonly lanes = new Map<string, Promise<void>>();
   private readonly listeners = new Set<() => void>();
   private version = 0;
@@ -247,8 +252,8 @@ export class ActionRunner {
     return this.pending.has(key);
   }
 
-  confirm(message: string): void {
-    this.feedback = { kind: 'success', message, id: ++this.counter };
+  confirm(message: string, mark = false): void {
+    this.feedback = { kind: 'success', message, id: ++this.counter, mark };
     this.changed();
   }
 
@@ -265,6 +270,9 @@ export class ActionRunner {
 
   /** Runs one action now. Resolves true when the server accepted it. */
   async run(key: string, op: () => Promise<unknown>, success?: string): Promise<boolean> {
+    // Two taps in one moment: the button could not show yet that the first one went out.
+    if (this.running.has(key)) return false;
+    this.running.add(key);
     this.pending.add(key);
     this.changed();
     try {
@@ -275,6 +283,7 @@ export class ActionRunner {
       if (error !== SKIPPED) this.fail(error);
       return false;
     } finally {
+      this.running.delete(key);
       this.pending.delete(key);
       this.changed();
     }
@@ -282,6 +291,7 @@ export class ActionRunner {
 
   /** Queues an action behind the others on the same ticket. */
   enqueue(lane: string, key: string, op: () => Promise<unknown>, success?: string): Promise<void> {
+    if (this.pending.has(key)) return this.lanes.get(lane) ?? Promise.resolve();
     this.pending.add(key);
     this.changed();
     const previous = this.lanes.get(lane) ?? Promise.resolve();

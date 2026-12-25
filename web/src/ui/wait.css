@@ -1,0 +1,331 @@
+/* Waiting, arriving and moving. Everything here is short, and nothing here takes room of its own:
+   a wait is drawn in the shape of what it waits for. Colours come from styles.css. */
+
+/* One bar of a skeleton. It lies inside a real line of text, so the line has its real height. */
+.sk {
+  display: inline-block;
+  max-width: 100%;
+  height: 0.72em;
+  border-radius: 0.36em;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  vertical-align: baseline;
+}
+
+/* A fast answer never shows a skeleton: it stays invisible for its first moment. */
+.loading {
+  position: relative;
+}
+.loading,
+.slow,
+.ticket {
+  animation: 160ms ease-out backwards arrive;
+}
+.loading {
+  animation-delay: 180ms;
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
+/* What is waited for says so by breathing, not by sweeping. */
+@media (prefers-reduced-motion: no-preference) {
+  .loading .sk {
+    animation: 1.5s ease-in-out 600ms infinite alternate breathe;
+  }
+}
+@keyframes breathe {
+  to {
+    opacity: 0.45;
+  }
+}
+
+/* The words for a long wait lie over the skeleton, so that nothing moves when they come. */
+.loading-words {
+  position: absolute;
+  inset: 0 0 auto;
+}
+.slow {
+  position: absolute;
+  z-index: 1;
+  top: 18px;
+  left: 50%;
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 9px 16px;
+  border-radius: var(--r-control);
+  background: var(--raised);
+  box-shadow: var(--shadow-sheet);
+  color: var(--text);
+  font-size: 0.94rem;
+  font-weight: 600;
+  text-align: center;
+  text-wrap: balance;
+}
+/* The same words for something being sent: above everything, a sheet included. */
+.slow[popover] {
+  position: fixed;
+  inset: auto auto calc(24px + env(safe-area-inset-bottom)) 50%;
+  margin: 0;
+  border: 0;
+  pointer-events: none;
+}
+
+/* A button that waits keeps its width: the spinner takes the place of its icon, or of its words
+   when it has none. An answer that comes at once changes nothing on it. */
+.button {
+  position: relative;
+}
+.button > .spinner {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  animation: 0.8s linear infinite spin, 120ms ease-out 180ms backwards arrive;
+}
+.button > .icon + .spinner {
+  margin-left: -28px;
+}
+.button > .spinner:first-child {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
+.button[aria-busy="true"]:has(> .spinner) > .icon:first-child,
+.button > .spinner:first-child ~ span {
+  animation: 120ms ease-out 180ms both leave;
+}
+@keyframes leave {
+  to {
+    opacity: 0;
+  }
+}
+/* Without words or an icon in front, the button keeps the room at its sides as it was. */
+.button:has(> .spinner:first-child) {
+  padding-inline: 22px;
+}
+.button-small:has(> .spinner:first-child) {
+  padding-inline: 15px;
+}
+
+/* The kitchen's bar: who is working here, and under it, in room that is always there, how old the
+   tickets are while the connection is down. */
+.bar {
+  transition: background-color 200ms ease-out;
+}
+.bar-title {
+  position: relative;
+  display: grid;
+  align-content: center;
+  min-width: 0;
+  min-height: 2.6rem;
+}
+.bar-title h1 {
+  transition: opacity 150ms ease-out, translate 200ms ease-out;
+}
+.bar-notice {
+  position: absolute;
+  inset: auto 0 1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  color: var(--warning);
+  font-size: 0.82rem;
+  font-weight: 650;
+  line-height: 1.3;
+  white-space: nowrap;
+  animation: 200ms ease-out backwards arrive;
+}
+.bar-old {
+  background-color: var(--warning-fill);
+}
+@media (min-width: 30.01em) {
+  .bar-old .bar-title h1 {
+    translate: 0 -0.59rem;
+  }
+  /* The notice may be longer than the name above it. */
+  .bar-notice {
+    inset-inline: 50% auto;
+    translate: -50% 0;
+    transition: translate 200ms ease-out;
+  }
+}
+@media (min-width: 30.01em) and (min-height: 32.01em) {
+  /* A message said meanwhile takes the place of the name, never that of the notice. */
+  .bar-old > .toast-region {
+    inset-block: 1px 1.12rem;
+  }
+  .bar-old .toast {
+    padding-block: 3px;
+  }
+  .bar-old:has(.toast) .bar-notice {
+    translate: -50% 0.47rem;
+  }
+}
+@media (max-width: 30em) {
+  .bar {
+    grid-template-rows: auto minmax(1.47rem, auto);
+  }
+  .bar-title {
+    position: static;
+  }
+  /* On a phone it takes the line under the name, where the environment is written otherwise. */
+  .bar-notice {
+    inset: auto 12px 3px;
+    min-height: calc(1.47rem + 10px);
+    font-size: min(0.82rem, 5.2vw);
+    display: block;
+    align-content: center;
+    line-height: 1.2;
+    text-align: center;
+    text-wrap: balance;
+    white-space: normal;
+  }
+  .bar-notice > .icon {
+    display: inline;
+    vertical-align: -0.16em;
+  }
+  .bar-old .environment {
+    visibility: hidden;
+  }
+}
+/* With text about twice as large the name has a line of its own. */
+@media (max-width: 18em) {
+  .bar {
+    grid-template-rows: auto auto minmax(1.47rem, auto);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bar-title h1 {
+    transition: opacity 150ms ease-out;
+  }
+  .bar-notice {
+    transition: none;
+  }
+}
+
+/* Tickets */
+.ticket-gone {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ticket {
+    transition-property: opacity, visibility;
+    transition-duration: 180ms;
+    transition-timing-function: ease-out;
+  }
+}
+.totals-clear {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 62px;
+  color: var(--quiet);
+  font-weight: 600;
+}
+.totals-clear > .icon {
+  color: var(--good);
+}
+/* A row is as high with its state in words as with a button in it. */
+.row-main {
+  min-height: 56px;
+}
+/* What is left to make has one height, whether or not its items have a second line. */
+.totals {
+  min-height: 62px;
+}
+.total {
+  min-height: 54px;
+}
+/* The shape of a board */
+.board-loading {
+  width: 100%;
+  display: grid;
+  gap: 14px;
+}
+.board-loading .ticket {
+  animation: none;
+}
+.sk-reference {
+  font-size: 1.6rem;
+  line-height: 1.1;
+}
+.sk-button {
+  width: 112px;
+  height: 56px;
+  border-radius: var(--r-control);
+}
+.sk-wide {
+  width: auto;
+}
+
+/* Before anything is open: the mark, and then what is being waited for. */
+.brand-wait {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  max-width: 34ch;
+  text-align: center;
+  text-wrap: balance;
+}
+.brand-wait .brand-mark {
+  width: 84px;
+  height: 84px;
+  border-radius: 20px;
+}
+.brand-wait h1,
+.brand-wait h2 {
+  font-size: 1.4rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+/* Its two lines of words have their room from the start. */
+.brand-wait p {
+  min-height: 2.7em;
+  color: var(--quiet);
+}
+.brand-wait p > span {
+  display: block;
+  animation: 200ms ease-out backwards arrive;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .brand-wait .brand-mark rect:not(:first-child) {
+    animation: 1.5s ease-in-out infinite alternate breathe;
+  }
+  .brand-wait .brand-mark rect:nth-child(3) {
+    animation-delay: 220ms;
+  }
+  .brand-wait .brand-mark rect:nth-child(4) {
+    animation-delay: 440ms;
+  }
+}
+.access-wait {
+  animation: 200ms ease-out 200ms backwards arrive;
+}
+/* The whole window, over whatever asked for it. */
+.waiting-room {
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 24px;
+  border: 0;
+  color: var(--text);
+  background: radial-gradient(900px 520px at 50% -8%, var(--tint), transparent 70%), var(--bg);
+}
+.waiting-room[open] {
+  display: grid;
+  place-items: center;
+  animation: 200ms ease-out backwards arrive;
+}
+.waiting-room:focus {
+  outline: none;
+}
+/* A refusal has its line before it is needed, so the keys stay under the fingers. */
+.access-room {
+  min-height: 1.35em;
+}

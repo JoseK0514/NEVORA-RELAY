@@ -18,7 +18,10 @@
     "e2e:owner-day": "node e2e/owner-day.e2e.mjs",
     "e2e:owner-stock": "node e2e/owner-stock.e2e.mjs",
     "e2e:joined": "node e2e/joined.e2e.mjs",
-    "e2e:demo": "node e2e/demo.e2e.mjs"
+    "e2e:demo": "node e2e/demo.e2e.mjs",
+    "e2e:states": "node e2e/states.e2e.mjs",
+    "e2e:feedback": "node e2e/feedback.e2e.mjs",
+    "e2e:layout": "node e2e/layout.e2e.mjs"
   },
   "dependencies": {
     "@phosphor-icons/react": "2.1.10",

@@ -6,11 +6,11 @@
 .d-number-quiet { color: var(--quiet); font-weight: 450; }
 .d-ref { font-variant-numeric: tabular-nums; font-weight: 700; }
 .d-aside { color: var(--quiet); font-weight: 450; font-size: 0.94rem; }
-.d-summary { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--text); }
+.d-summary { display: block; color: var(--text); }
 .d-badges { display: inline-flex; margin-top: 5px; }
 .badges.d-badges { gap: 6px; }
-.d-time { flex: none; align-self: flex-start; padding-top: 2px; color: var(--quiet); font-size: 0.9rem; font-variant-numeric: tabular-nums; text-align: end; }
-.d-pair { flex: none; display: grid; gap: 2px; justify-items: end; text-align: end; }
+.d-time { max-width: 42%; overflow-wrap: break-word; align-self: flex-start; padding-top: 2px; color: var(--quiet); font-size: 0.9rem; font-variant-numeric: tabular-nums; text-align: end; }
+.d-pair { max-width: 46%; overflow-wrap: break-word; display: grid; gap: 2px; justify-items: end; text-align: end; }
 .d-pair-top { font-weight: 700; font-variant-numeric: tabular-nums; }
 .d-pair-bottom { color: var(--quiet); font-size: 0.88rem; }
 .d-reason { display: block; margin-top: 3px; }
@@ -55,7 +55,7 @@
 @media (hover: hover) { .d-step:not(:disabled):hover { background: var(--tint-strong); } }
 .d-days .d-step { border-radius: 18px; }
 .d-flip { display: grid; transform: scaleX(-1); }
-.d-usage { display: grid; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); gap: 8px 14px; }
+.d-usage { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.4rem, 1fr)); gap: 8px 14px; }
 .d-usage dt { color: var(--quiet); font-size: 0.86rem; }
 .d-usage dd { font-variant-numeric: tabular-nums; }
 
@@ -63,9 +63,10 @@
 .o-main:has(.d-kitchen) { padding: 28px 0 0; }
 .d-kitchen > .o-title { padding: 0 clamp(16px, 4vw, 32px) 12px; }
 .d-kitchen .board { min-height: 0; }
-.d-kitchen .status { top: 0; padding-inline: clamp(16px, 4vw, 32px); }
+.d-kitchen .board-top:empty { display: none; }
+.d-kitchen .status { padding-inline: clamp(16px, 4vw, 32px); }
 .d-kitchen .tickets { padding-inline: clamp(16px, 4vw, 32px); }
-@media (max-width: 760px) {
+@media (max-width: 47.5em) {
   .o-main:has(.d-kitchen) { padding: 28px 0 96px; }
   .o-main:has(.d-kitchen) > .o-demo { margin-inline: 16px; }
 }
@@ -78,7 +79,7 @@
 .d-target { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .d-stepper { display: inline-flex; align-items: center; gap: 8px; }
 .d-stepper label { display: inline-flex; align-items: center; gap: 6px; }
-.d-stepper input { width: 62px; min-height: 48px; padding: 0 6px; border: 1px solid var(--field-line); border-radius: var(--r-control); background: var(--surface); text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.d-stepper input { width: 3.7rem; min-height: 48px; padding: 0 6px; border: 1px solid var(--field-line); border-radius: var(--r-control); background: var(--surface); text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
 .d-picker { width: 100%; min-height: 48px; padding: 0 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; border: 1px solid var(--field-line); border-radius: var(--r-control); background: var(--surface); text-align: start; cursor: pointer; }
 .d-picker .icon { color: var(--quiet); }
 .d-zones { height: min(46dvh, 420px); overflow-y: auto; border-radius: var(--r-control); background: var(--inset); }
@@ -95,8 +96,8 @@
 .d-limits { display: grid; gap: 12px; padding: 16px 18px; }
 .d-limits li { display: flex; gap: 10px; color: var(--quiet); font-size: 0.94rem; }
 
-.d-initials { flex: none; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 50%; background: var(--tint); color: var(--accent); font-size: 0.9rem; font-weight: 700; }
-.d-role { flex: none; padding: 5px 12px; border-radius: 999px; background: var(--neutral-fill); font-size: 0.88rem; font-weight: 600; }
+.d-initials { flex: none; width: 2.5rem; height: 2.5rem; display: grid; place-items: center; border-radius: 50%; background: var(--tint); color: var(--accent); font-size: 0.9rem; font-weight: 700; }
+.d-role { flex: 0 1 auto; max-width: 100%; overflow-wrap: break-word; padding: 5px 12px; border-radius: 999px; background: var(--neutral-fill); font-size: 0.88rem; font-weight: 600; }
 .d-danger { display: contents; }
 .d-danger .button { background-color: var(--critical-fill); color: var(--critical); }
 .d-current { display: inline-flex; }
@@ -104,14 +105,20 @@
 .d-code { padding: 24px 12px; border-radius: var(--r-control); background: var(--inset); text-align: center; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: clamp(1.35rem, 6.4vw, 1.9rem); font-weight: 650; letter-spacing: 0.04em; user-select: all; overflow-wrap: anywhere; }
 .d-file { padding-inline: 18px; }
 
-@media (max-width: 480px) {
+@media (max-width: 30em) {
   .d-days strong { font-size: 0.96rem; }
   .d-timeline li { gap: 12px; }
 }
-@media (max-width: 560px) {
+@media (max-width: 35em) {
   /* The role goes under the name, so an email address keeps its line. */
-  .d-member { display: grid; grid-template-columns: auto 1fr auto; column-gap: 14px; row-gap: 8px; }
+  .d-member { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 14px; row-gap: 8px; }
   .d-member .d-role { grid-column: 2; grid-row: 2; justify-self: start; }
   .d-member > .d-initials, .d-member > .icon { grid-row: 1 / span 2; }
   .d-member > .icon { grid-column: 3; }
+}
+/* Text about twice as large: the initials repeat the name, and the time goes above what happened. */
+@media (max-width: 18em) {
+  .d-initials { display: none; }
+  .d-member { display: flex; }
+  .d-timeline li { flex-direction: column; gap: 0; }
 }

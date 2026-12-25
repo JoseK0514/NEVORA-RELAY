@@ -104,68 +104,74 @@ export function RecipeEditor({ existing, menuItem = null, onClose, done }: { exi
             <Banner tone="critical" text={loadError} action="Try again" onAction={() => void loadLookups()} testId="recipe-lookups-error" />
             <p className="o-note">Publishing is off until the ingredients and modifiers load, so nothing is left out of the new version.</p>
           </div>
-        ) : !lookups ? (
-          <p className="quiet" role="status">
-            <span className="spinner" aria-hidden="true" /> Loading ingredients and modifiers…
-          </p>
         ) : null}
 
         <TextField label="Recipe name" value={draft.name} onChange={(name) => setDraft((d) => ({ ...d, name }))} hint={nameHint} testId="recipe-name" />
 
         <section className="s-part" aria-labelledby="editor-uses">
           <h3 id="editor-uses">One portion uses</h3>
-          {draft.components.map((component, i) => {
-            const chosen = ingredients.find((x) => x.id === component.ingredientId);
-            return (
-              <div key={component.key} className="s-component" role="group" aria-label={chosen?.name ?? `Ingredient ${i + 1}`} data-testid="component">
-                <div className="s-pair">
-                  <Field label="Ingredient">
-                    {(id) => (
-                      <Select
-                        id={id}
-                        value={component.ingredientId}
-                        onChange={(ingredientId) => change(component.key, { ingredientId, unit: ingredients.find((x) => x.id === ingredientId)?.baseUnit ?? '' })}
-                        // Before the list is here, or if it has left the list, the line keeps the name it came with.
-                        options={component.ingredientId && !chosen ? [...options, { value: component.ingredientId, label: existing?.components.find((c) => c.ingredientId === component.ingredientId)?.ingredient ?? 'Ingredient' }] : options}
-                        testId="component-ingredient"
-                      />
-                    )}
-                  </Field>
-                  <AmountField label="Amount" value={component.quantity} onChange={(quantity) => change(component.key, { quantity })} unit={component.unit} units={unitsWith(component.unit, chosen?.baseUnit)} onUnit={(unit) => change(component.key, { unit })} unitTestId="component-unit" testId="component-amount" />
-                  {draft.components.length > 1 ? (
-                    <button type="button" className="s-remove" aria-label={`Remove ${chosen?.name ?? `ingredient ${i + 1}`}`} title="Remove" data-testid="component-remove" onClick={() => setDraft((d) => ({ ...d, components: d.components.filter((c) => c.key !== component.key) }))}>
-                      <Icon name="close" size={18} />
-                    </button>
+          {/* Beside the heading, so the fields stay where they are when it leaves. */}
+          {!lookups && !loadError ? (
+            <p className="quiet small s-lookups" role="status">
+              <span className="spinner" aria-hidden="true" /> Loading ingredients…
+            </p>
+          ) : null}
+          <div className="s-panel">
+            {draft.components.map((component, i) => {
+              const chosen = ingredients.find((x) => x.id === component.ingredientId);
+              return (
+                <div key={component.key} className="s-component" role="group" aria-label={chosen?.name ?? `Ingredient ${i + 1}`} data-testid="component">
+                  <div className="s-pair">
+                    <Field label="Ingredient">
+                      {(id) => (
+                        <Select
+                          id={id}
+                          value={component.ingredientId}
+                          onChange={(ingredientId) => change(component.key, { ingredientId, unit: ingredients.find((x) => x.id === ingredientId)?.baseUnit ?? '' })}
+                          // Before the list is here, or if it has left the list, the line keeps the name it came with.
+                          options={component.ingredientId && !chosen ? [...options, { value: component.ingredientId, label: existing?.components.find((c) => c.ingredientId === component.ingredientId)?.ingredient ?? 'Ingredient' }] : options}
+                          testId="component-ingredient"
+                        />
+                      )}
+                    </Field>
+                    <AmountField label="Amount" value={component.quantity} onChange={(quantity) => change(component.key, { quantity })} unit={component.unit} units={unitsWith(component.unit, chosen?.baseUnit)} onUnit={(unit) => change(component.key, { unit })} unitTestId="component-unit" testId="component-amount" />
+                    {draft.components.length > 1 ? (
+                      <button type="button" className="s-remove" aria-label={`Remove ${chosen?.name ?? `ingredient ${i + 1}`}`} title="Remove" data-testid="component-remove" onClick={() => setDraft((d) => ({ ...d, components: d.components.filter((c) => c.key !== component.key) }))}>
+                        <Icon name="close" size={18} />
+                      </button>
+                    ) : null}
+                  </div>
+                  {creatingFor === component.key ? (
+                    <NewIngredient
+                      taken={ingredients.map((x) => x.name)}
+                      pending={runner.isPending('create-ingredient')}
+                      onCreate={(name, unit) => void createIngredient(component.key, name, unit)}
+                      onCancel={() => setCreatingFor(null)}
+                    />
+                  ) : !component.ingredientId && lookups && owner.can('inventory.manage') ? (
+                    // An ingredient that is not in Inventory yet is created here, with its unit.
+                    <div>
+                      <ActionButton title="Not in the list? Create it" icon="plus" kind="plain" small onClick={() => setCreatingFor(component.key)} testId="component-new" />
+                    </div>
                   ) : null}
                 </div>
-                {creatingFor === component.key ? (
-                  <NewIngredient
-                    taken={ingredients.map((x) => x.name)}
-                    pending={runner.isPending('create-ingredient')}
-                    onCreate={(name, unit) => void createIngredient(component.key, name, unit)}
-                    onCancel={() => setCreatingFor(null)}
-                  />
-                ) : !component.ingredientId && lookups && owner.can('inventory.manage') ? (
-                  // An ingredient that is not in Inventory yet is created here, with its unit.
-                  <div>
-                    <ActionButton title="Not in the list? Create it" icon="plus" kind="plain" small onClick={() => setCreatingFor(component.key)} testId="component-new" />
-                  </div>
-                ) : null}
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
           <div>
             <ActionButton title="Add ingredient" icon="plus" kind="plain" small onClick={() => setDraft((d) => ({ ...d, components: [...d.components, emptyComponent()] }))} testId="add-component" />
           </div>
         </section>
 
         {modifiers.length > 0 ? (
-          <section className="s-part" aria-labelledby="editor-modifiers">
+          <section className="s-part s-rules" aria-labelledby="editor-modifiers">
             <h3 id="editor-modifiers">Modifiers</h3>
             <p className="o-note">A modifier left as “Not decided” blocks tickets that use it until someone decides, so stock is never guessed.</p>
-            {modifiers.map((modifier) => (
-              <RuleEditor key={modifier.externalModifierId} modifier={modifier} rule={draft.rules[modifier.externalModifierId] ?? NO_RULE} ingredients={ingredients} options={options} onChange={(patch) => setRule(modifier.externalModifierId, patch)} />
-            ))}
+            <div className="s-panel">
+              {modifiers.map((modifier) => (
+                <RuleEditor key={modifier.externalModifierId} modifier={modifier} rule={draft.rules[modifier.externalModifierId] ?? NO_RULE} ingredients={ingredients} options={options} onChange={(patch) => setRule(modifier.externalModifierId, patch)} />
+              ))}
+            </div>
           </section>
         ) : null}
       </div>

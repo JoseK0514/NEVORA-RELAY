@@ -141,7 +141,7 @@ struct SimulatedPOSScreen: View {
                             Text(verbatim: "\(event.status) · attempts \(event.attempts)" + (event.lastResponse.map { " · \($0)" } ?? ""))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
-                            HStack {
+                            SideBySide(spacing: 8) {
                                 Button("Deliver") { Task { await post("/events/\(event.id)/deliver", [:], key: event.id) } }
                                 Button("Resend") { Task { await post("/events/\(event.id)/resend", [:], key: event.id) } }
                                 Button("Skip") { Task { await post("/events/\(event.id)/skip", [:], key: event.id) } }
