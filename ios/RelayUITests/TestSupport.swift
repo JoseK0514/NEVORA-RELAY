@@ -471,7 +471,10 @@ class RelayUITestCase: XCTestCase {
         tap("staff-\(person.name)", timeout: 40, file: file, line: line)
         type(person.pin, into: "unlock-pin", file: file, line: line)
         let pinField = element("unlock-pin")
-        for _ in 0..<3 {
+        for attempt in 0..<3 {
+            // The PIN screen may have closed just after the last look. Then the unlock worked, and
+            // its button is rightly gone too.
+            if attempt > 0, !pinField.exists { return }
             pressUnlock(file: file, line: line)
             let gone = Date().addingTimeInterval(20)
             while Date() < gone {
