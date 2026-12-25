@@ -52,6 +52,9 @@ final class AppModel: ObservableObject {
     /// as soon as the PIN is right, and may say so before its answer is here.
     private var changingHands = false
     private var endedMeanwhile: APIError?
+    /// The open session belongs to whoever entered their PIN last, and the name on screen to the person
+    /// before: the server has not said yet who it is. Meanwhile nobody acts.
+    private var nameless = false
 
     private static let sessionKey = "session-token"
     private static let deviceKey = "device-token"
@@ -150,6 +153,8 @@ final class AppModel: ObservableObject {
         let inDemo = workspace?.isDemo
         session = overview
         select(locationId: overview.location(opening: opening, current: selectedLocationId, inDemo: inDemo))
+        nameless = false
+        live?.noteSomebody()
         if overview.pinRequired == true { live?.noteLeftAlone() }
         notice = nil
         phase = .ready
@@ -396,25 +401,20 @@ final class AppModel: ObservableObject {
         // the session before it in the same step.
         changingHands = false
         endedMeanwhile = nil
-        let who = Task { await learnWho() }
-        await board.carryOn()
-        await who.value
-    }
-
-    /// Reads who is at the screen now. The board goes on without it, so it is asked for again until it
-    /// is there: until then the title and the buttons are those of the person before.
-    private func learnWho() async {
-        guard let token = api?.sessionToken else { return }
+        nameless = true
+        let theirs = api.sessionToken
+        let reading = Task { await board.carryOn() }
+        // The name, what they may do and the right to act come together. When the server cannot say who
+        // it is, the PIN stays on screen with the reason, and the board goes on asking for one.
         do {
-            try await loadSession()
+            let overview: SessionOverview = try await WhoIsHere.read { try await api.get("/session") }
+            guard api.sessionToken == theirs, live === board else { throw CancellationError() }
+            enter(overview)
         } catch let error as APIError where error.isSessionEnded || error.isLocked {
-            sessionLost(error, token: token)
-        } catch {
-            Task {
-                try? await Task.sleep(for: .seconds(3))
-                if phase == .ready, api?.sessionToken == token { await learnWho() }
-            }
+            sessionLost(error, token: theirs)
+            throw error
         }
+        await reading.value
     }
 
     private static let access = Logger(subsystem: "com.nevora.relay", category: "access")
@@ -478,6 +478,7 @@ final class AppModel: ObservableObject {
         live = nil
         session = nil
         madeButNotOpened = nil
+        nameless = false
         selectedLocationId = nil
         UserDefaults.standard.removeObject(forKey: "selectedLocationId")
         setSessionToken(nil)
@@ -550,6 +551,7 @@ final class AppModel: ObservableObject {
     @discardableResult
     func command(_ type: String, _ payload: JSONValue) async throws -> CommandReceipt {
         guard let api, let locationId = selectedLocationId else { throw APIError.notConfigured }
+        guard !nameless else { throw APIError.pinRequired }
         let commandId = UUID().uuidString.lowercased()
         let body: JSONValue = ["commandId": .string(commandId), "type": .string(type), "payload": payload]
         var attempt = 0
