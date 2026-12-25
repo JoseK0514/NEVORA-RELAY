@@ -321,7 +321,7 @@ function Low({ today }: { today: Today }) {
           named={item.name}
           title={item.name}
           detail={<StockBadge status={item.status} />}
-          trailing={<Pair top={amount(item.onHand, item.baseUnit)} bottom={item.lowStockThreshold ? `Warning at ${amount(item.lowStockThreshold, item.baseUnit)}` : null} />}
+          trailing={<Pair top={`${amount(item.available, item.baseUnit)} available`} bottom={item.lowStockThreshold ? `Warning at ${amount(item.lowStockThreshold, item.baseUnit)}` : null} />}
           testId={`low-${item.name}`}
         />
       ))}

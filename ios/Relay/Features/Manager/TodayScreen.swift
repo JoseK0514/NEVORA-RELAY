@@ -473,7 +473,8 @@ struct TodayListScreen: View {
                             }
                         } more: {
                             VStack(alignment: .trailing, spacing: 4) {
-                                Text(Quantity.display(item.onHand, unit: item.baseUnit)).font(.body.weight(.semibold)).monospacedDigit()
+                                // Available is what the server compares with the warning level.
+                                Text("\(Quantity.display(item.available, unit: item.baseUnit)) available").font(.body.weight(.semibold)).monospacedDigit()
                                 if let level = item.lowStockThreshold {
                                     Text("Warning at \(Quantity.display(level, unit: item.baseUnit))").font(.footnote).foregroundStyle(.secondary)
                                 }
