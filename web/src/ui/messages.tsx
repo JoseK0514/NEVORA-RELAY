@@ -65,18 +65,22 @@ export function DrawnCheck({ size = 22 }: { size?: number }) {
 }
 
 /** Buttons and fields, but not those of a sheet: it is closing, or lies over the message anyway. A row of a list is left out: it runs the whole width, and a tap goes through to it. What the connection is doing stays readable too. */
-const CONTROLS = 'main :is(button:not(.o-row), input, select, textarea, .button), .o-notices > *';
+const CONTROLS = 'main :is(button:not(.o-row), input, select, textarea, .button)';
+const NOTICES = '.o-notices > *';
 
-/** How far to rise so that no button or field is covered; it stays at `now` while that is free. */
+/** How far to rise so that no button or field is covered; it stays at `now` while that is free. Where buttons leave no room, as with very large text, at least the notice below stays readable. */
 function clearance(pill: HTMLElement, now: number): number {
   // In a bar it has a place of its own.
   if (getComputedStyle(pill).position !== 'fixed') return 0;
   // Where it rests, whatever its entrance is doing and however far it has risen.
   const { offsetLeft: left, offsetTop: top, offsetWidth: width, offsetHeight: height } = pill;
-  const blocks = [...document.querySelectorAll(CONTROLS)].filter((el) => !el.closest('dialog')).map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0 && r.right > left && r.left < left + width);
-  const free = (lift: number) => !blocks.some((r) => r.bottom > top - lift - 6 && r.top < top + height - lift + 6);
-  if (now > 0 && free(now)) return now;
-  for (let lift = 0; lift < window.innerHeight / 2; lift += 4) if (free(lift)) return lift;
+  const beside = (which: string) => [...document.querySelectorAll(which)].filter((el) => !el.closest('dialog')).map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0 && r.right > left && r.left < left + width);
+  const notices = beside(NOTICES);
+  for (const blocks of [[...beside(CONTROLS), ...notices], notices]) {
+    const free = (lift: number) => !blocks.some((r) => r.bottom > top - lift - 6 && r.top < top + height - lift + 6);
+    if (now > 0 && free(now)) return now;
+    for (let lift = 0; lift < window.innerHeight / 2; lift += 4) if (free(lift)) return lift;
+  }
   return 0;
 }
 

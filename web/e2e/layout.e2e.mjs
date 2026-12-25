@@ -367,14 +367,14 @@ export function rounds(browsers, now, out, { only = () => true, misfit, shots = 
         await sleep(400);
         const inside = (of) => page.evaluate((of) => [...[...document.querySelectorAll(of)].pop().querySelectorAll('*')].map((el) => {
           const { x, y, width, height } = el.getBoundingClientRect();
-          return [x, y, width, height].map(Math.round).join();
+          return [x, y, width, height];
         }), of);
         const before = await inside('dialog[open]');
         await page.keyboard.press('Escape');
         await sheet(page).waitFor({ state: 'detached' });
         const after = await inside('.sheet-leaving');
-        const apart = before.filter((place, i) => place !== after[i]).length + Math.abs(before.length - after.length);
-        if (apart) misfit(`a sheet on its way out, ${size}, ${shape}`, `${apart} of its ${before.length} parts are not where they were`);
+        const most = before.length === after.length ? Math.max(...before.flatMap((place, i) => place.map((at, k) => Math.abs(at - after[i][k])))) : Number.POSITIVE_INFINITY;
+        if (most >= 1) misfit(`a sheet on its way out, ${size}, ${shape}`, `a part of it is ${most.toFixed(1)} from where it was`);
         looked += 1;
         await page.evaluate(() => document.querySelectorAll('.sheet-leaving').forEach((el) => el.remove()));
       }
