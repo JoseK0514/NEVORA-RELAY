@@ -1,11 +1,15 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { clock, counted, change as changeText, displayName, humanize, modifier, oneLine, quantity, remakeReason, serviceType } from '../format.ts';
+import { type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { ApiError } from '../api.ts';
+import { arrivals, type Seen } from '../arrivals.ts';
+import { clock, counted, change as changeText, displayName, elapsed, humanize, modifier, oneLine, quantity, remakeReason, serviceType } from '../format.ts';
 import { t } from '../i18n.ts';
-import { contributes, defaultTargetMinutes, isReplacement, missing, passGroups, type PassGroup, shownNote, spansStations, type StationGroup, stationGroups, type Total, totals, tripName, undoable, visibleOrders, type Entry } from '../kitchen.ts';
+import { closedByManager, contributes, defaultTargetMinutes, isReplacement, missing, owed, passGroups, type PassGroup, shownNote, spansStations, type StationGroup, stationGroups, type Total, totals, tripName, undoable, undoableReady, visibleOrders, wait, type Entry } from '../kitchen.ts';
 import type { LiveState, LiveStore } from '../live.ts';
-import { ActionRunner, type Commander, SKIPPED, type Workspace } from '../model.ts';
+import { ActionRunner, changedElsewhere, type Commander, refusalTitle, SKIPPED, type Workspace } from '../model.ts';
 import type { Slot } from '../slots.ts';
-import type { BoardOrder, Change, Portion, Task } from '../types.ts';
+import type { Board as BoardData, BoardOrder, Change, Portion, Task } from '../types.ts';
+import { useAwake } from './awake.ts';
+import { chime, setSound, soundIsOn } from './chime.ts';
 import { Messages, Toast, useConfirmations, useMessages } from './messages.tsx';
 import { ActionButton, Badge, Banner, Elapsed, EnvironmentBadge, Icon, type IconName, Sheet, TicketTarget, type Tone, useNow, useStore } from './parts.tsx';
 import { DecisionSheet, decisionTitle, MistakeSheet, RemakeSheet, ReplacementSheet, type SheetContext } from './Sheets.tsx';
@@ -27,6 +31,19 @@ interface BoardProps {
   lock?: () => Promise<void>;
 }
 
+/** What was tapped before a PIN was typed is sent as it was tapped, or not at all: this one is left, and the board shows the ticket as it is now. */
+const leftAsItIs = (error: unknown): boolean => error === SKIPPED || (error instanceof ApiError && error.afterPin && changedElsewhere(error));
+
+/** Which tickets have come since the last board. Worked out while rendering, so a new one never shows without its mark. */
+function useArrivals(state: LiveState, tickets: BoardOrder[], others: BoardOrder[]): Seen | null {
+  const [last, setLast] = useState<{ board: BoardData | null; seen: Seen | null }>({ board: null, seen: null });
+  const { board, reader } = state;
+  if (!board || board === last.board) return last.seen;
+  const seen = arrivals(last.seen, { tickets, others, reader, serverTime: board.serverTime }, Date.now());
+  setLast({ board, seen });
+  return seen;
+}
+
 export function Board({ model, live, workspace, mode, environment, lock }: BoardProps) {
   const state = useStore(live, live.getState);
   const [runner] = useState(() => new ActionRunner());
@@ -37,11 +54,24 @@ export function Board({ model, live, workspace, mode, environment, lock }: Board
   const [announcement, setAnnouncement] = useState({ text: '', id: 0 });
   const announce = (text: string) => setAnnouncement((last) => ({ text, id: last.id + 1 }));
   const [locking, setLocking] = useState(false);
-  const known = useRef<Set<string> | null>(null);
 
   const board = state.board;
-  const orders = useMemo(() => (board ? visibleOrders(board.orders, mode) : []), [board, mode]);
-  const done = useMemo(() => (board && mode === 'expediter' ? board.orders.filter((o) => o.readiness === 'handed_off') : []), [board, mode]);
+  const { serverClockOffset } = state;
+  /** Counts the times a Hand off could no longer be undone: its ticket leaves for the others then. */
+  const [handoffsOver, setHandoffsOver] = useState(0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: what is shown also depends on the time
+  const [orders, done] = useMemo(() => {
+    const here = board ? visibleOrders(board.orders, mode, Date.now() + serverClockOffset) : [];
+    return [here, board && mode === 'expediter' ? board.orders.filter((o) => o.readiness === 'handed_off' && !here.includes(o)) : []];
+  }, [board, mode, serverClockOffset, handoffsOver]);
+  useEffect(() => {
+    const ends = orders.flatMap((o) => (o.readiness === 'handed_off' && o.run?.undoHandoffUntil ? [Date.parse(o.run.undoHandoffUntil)] : []));
+    if (ends.length === 0) return;
+    const timer = setTimeout(() => setHandoffsOver((n) => n + 1), Math.max(0, Math.min(...ends) - Date.now() - serverClockOffset) + 50);
+    return () => clearTimeout(timer);
+  }, [orders, serverClockOffset]);
+  const seen = useArrivals(state, orders, done);
+  useAwake();
   const slots = useSlots(orders);
   const doneSlots = useMemo(() => done.map((item) => ({ item, gone: false })), [done]);
   const stationTotals = useMemo(() => (mode === 'station' ? totals(orders) : []), [orders, mode]);
@@ -51,19 +81,15 @@ export function Board({ model, live, workspace, mode, environment, lock }: Board
     if (highlighted && !stationTotals.some((total) => total.key === highlighted)) setHighlighted(null);
   }, [highlighted, stationTotals]);
 
-  // A ticket that was not on the board a moment ago is announced, so it is noticed without
-  // watching the screen. The tickets already there when the board first loads are not.
+  // A ticket that was not here before is heard once, so it is noticed without watching the screen.
+  // The tickets already there when the board first loads are not.
   useEffect(() => {
-    if (!board) return;
-    const now = orders.map((o) => o.displayReference);
-    const before = known.current;
-    known.current = new Set(now);
-    if (!before) return;
-    const added = now.filter((reference) => !before.has(reference));
+    const added = seen?.arrived ?? [];
     if (added.length === 0) return;
-    const text = added.length === 1 ? t('New ticket %@', added[0] ?? '') : t('%lld new tickets', added.length);
+    const text = added.length === 1 ? t('New ticket %@', added[0]?.displayReference ?? '') : t('%lld new tickets', added.length);
     setAnnouncement((last) => ({ text, id: last.id + 1 }));
-  }, [board, orders]);
+    if (soundIsOn()) chime();
+  }, [seen]);
 
   // On a kitchen screen its bar says what an action did; inside the owner's page, the page does.
   const page = useMessages();
@@ -72,10 +98,14 @@ export function Board({ model, live, workspace, mode, environment, lock }: Board
   const feedback = runner.feedback;
 
   /** One tap, for one portion or for a whole row: every portion is sent, and the result is said once. */
-  function send(type: string, order: BoardOrder, tasks: Task[], name: string) {
+  function send(type: string, order: BoardOrder, tasks: Task[], name: string, undo: boolean) {
     let sent = 0;
+    /** The PIN was not typed, or the ticket changed before it was: the rest of the row is not sent either. */
+    let over = false;
+    let refused: { error: unknown } | null = null;
     const answers = tasks.map((task) =>
       runner.enqueue(order.id, task.id, async () => {
+        if (over) throw SKIPPED;
         const now = live.getState().board?.orders.find((o) => o.id === order.id);
         const portion = now?.portions.find((p) => p.tasks.some((other) => other.id === task.id));
         if (!now?.run || !portion) {
@@ -86,6 +116,11 @@ export function Board({ model, live, workspace, mode, environment, lock }: Board
         try {
           await model.command(type, { taskId: task.id, expectedOrderVersion: now.version, expectedRunVersion: now.run.version, expectedAttemptVersion: portion.version });
           sent += 1;
+        } catch (error) {
+          if (leftAsItIs(error)) over = true;
+          else refused ??= { error };
+          // Said once for the whole row, below.
+          throw SKIPPED;
         } finally {
           // Whatever the outcome, show what the server now holds before the next action is sent.
           await live.refresh();
@@ -93,35 +128,38 @@ export function Board({ model, live, workspace, mode, environment, lock }: Board
       }),
     );
     void Promise.all(answers).then(() => {
+      if (refused) runner.fail(refused.error, undo && sent > 0 ? t('Only %lld of %lld undone', sent, tasks.length) : refusalTitle(refused.error));
       if (sent < tasks.length) return;
       keepFocus(tasks[0]?.id);
-      // Taking a Start back is the one step a cook should see confirmed in words. The others show
-      // on the row itself, at once; a screen reader is told.
+      // Taking a step back is what a cook should see confirmed in words. The others show on the row
+      // itself, at once; a screen reader is told.
       if (type === 'kitchen.undoStart') runner.confirm(t('Start undone on ticket %@', order.displayReference));
+      else if (undo) runner.confirm(t('Ready undone on ticket %@', order.displayReference));
       else if (type === 'kitchen.startTask') announce(t('Ticket %@: %@ started', order.displayReference, name));
       else if (type === 'kitchen.readyTask') announce(t('Ticket %@: %@ ready', order.displayReference, name));
       else if (type === 'kitchen.recallTask') announce(t('Ticket %@: %@ not ready', order.displayReference, name));
     });
   }
 
-  function handoff(order: BoardOrder) {
-    void runner.enqueue(
-      order.id,
-      `handoff-${order.id}`,
-      async () => {
-        const now = live.getState().board?.orders.find((o) => o.id === order.id);
-        if (!now?.run) {
-          await live.refresh();
-          throw SKIPPED;
-        }
-        try {
-          await model.command('kitchen.handoff', { runId: now.run.id, expectedOrderVersion: now.version, expectedRunVersion: now.run.version });
-        } finally {
-          await live.refresh();
-        }
-      },
-      t('Order %@ handed off', order.displayReference),
-    );
+  /** Hands the order off, or takes that back. */
+  function handoff(order: BoardOrder, undo = false) {
+    const key = `${undo ? 'undo-' : ''}handoff-${order.id}`;
+    const send = async () => {
+      const now = live.getState().board?.orders.find((o) => o.id === order.id);
+      if (!now?.run) {
+        await live.refresh();
+        throw SKIPPED;
+      }
+      try {
+        await model.command(undo ? 'kitchen.undoHandoff' : 'kitchen.handoff', { runId: now.run.id, expectedOrderVersion: now.version, expectedRunVersion: now.run.version });
+      } catch (error) {
+        throw leftAsItIs(error) ? SKIPPED : error;
+      } finally {
+        await live.refresh();
+      }
+    };
+    const said = undo ? t('Hand off undone on ticket %@', order.displayReference) : t('Order %@ handed off', order.displayReference);
+    void runner.enqueue(order.id, key, send, said).then(() => keepFocusAtPass(order.id));
   }
 
   const stations = board?.stations.map((s) => s.label).join(' + ') ?? '';
@@ -143,11 +181,22 @@ export function Board({ model, live, workspace, mode, environment, lock }: Board
             highlighted={highlighted !== null && contributes(order, highlighted)}
             canReport={workspace.can('kitchen.work')}
             clockOffset={state.serverClockOffset}
-            act={(tasks, type, name) => send(type, order, tasks, name)}
+            isNewUntil={seen?.marks.get(order.id)}
+            act={(tasks, type, name, undo = false) => send(type, order, tasks, name, undo)}
             report={(portion) => setSheet({ kind: 'mistake', order, portion })}
           />
         ) : (
-          <PassTicket key={order.id} order={order} gone={gone} workspace={workspace} runner={runner} handoff={() => handoff(order)} present={setSheet} />
+          <PassTicket
+            key={order.id}
+            order={order}
+            gone={gone}
+            workspace={workspace}
+            runner={runner}
+            isNewUntil={seen?.marks.get(order.id)}
+            leaving={order.readiness === 'handed_off' && list !== doneSlots}
+            handoff={(undo) => handoff(order, undo)}
+            present={setSheet}
+          />
         ),
       )}
     </TicketGrid>
@@ -165,7 +214,10 @@ export function Board({ model, live, workspace, mode, environment, lock }: Board
         <div className="board-top">
           {lock ? (
             <TopBar live={live} timeZone={workspace.location.timezone} title={title} known={mode === 'expediter' || !waiting} environment={environment} toast={page ? null : <Toast messages={own} rises />}>
-              <ActionButton title={t('Lock')} icon="lock" kind="plain" small pending={locking} testId="lock-device" onClick={leave} />
+              <span className="bar-start">
+                <ActionButton title={t('Lock')} icon="lock" kind="plain" small pending={locking} testId="lock-device" onClick={leave} />
+                <SoundSwitch />
+              </span>
             </TopBar>
           ) : null}
           <StatusBar state={state} live={live} strip={mode === 'station' && (waiting || slots.length > 0)} totals={stationTotals} highlighted={highlighted} setHighlighted={setHighlighted} />
@@ -187,15 +239,7 @@ export function Board({ model, live, workspace, mode, environment, lock }: Board
             <Empty title={mode === 'station' ? t('No tickets for this station') : t('Nothing at the pass')} text={t('New tickets appear here on their own when the POS releases them.')} icon="done" testId="board-empty" />
           ) : (
             <>
-              {mode === 'expediter' ? (
-                slots.length === 0 ? (
-                  <p className="quiet" data-testid="board-clear">
-                    <Icon name="done" /> {t('Nothing waiting at the pass')}
-                  </p>
-                ) : (
-                  <PassSummary orders={orders} />
-                )
-              ) : null}
+              {mode === 'expediter' ? <PassSummary orders={orders} /> : null}
               {grid(slots)}
               {done.length > 0 ? (
                 <>
@@ -250,6 +294,29 @@ function keepFocus(taskId: string | undefined): void {
   });
 }
 
+/** The same at the pass, where Undo takes the place of Hand off, and gives it back. */
+function keepFocusAtPass(orderId: string): void {
+  requestAnimationFrame(() => {
+    if (document.activeElement !== document.body) return;
+    document.querySelector<HTMLElement>(`[data-handoff="${CSS.escape(orderId)}"] .button:not(:disabled)`)?.focus({ preventScroll: true });
+  });
+}
+
+/** Turns the sound of new tickets off on this screen, and on again. */
+function SoundSwitch() {
+  const [on, setOn] = useState(soundIsOn);
+  const change = () => {
+    setSound(!on);
+    setOn(!on);
+    if (!on) chime();
+  };
+  return (
+    <button type="button" className="button button-plain button-small button-icon" aria-pressed={on} aria-label={t('Sound for new tickets')} title={on ? t('Sound for new tickets is on') : t('Sound for new tickets is off')} onClick={change} data-testid="sound">
+      <Icon name={on ? 'sound' : 'silent'} />
+    </button>
+  );
+}
+
 function Empty({ title, text, icon, testId }: { title: string; text: string; icon: IconName; testId?: string }) {
   return (
     <div className="empty" data-testid={testId}>
@@ -273,16 +340,16 @@ interface StatusBarProps {
 }
 
 /**
- * Who is working here. While the link is down the tickets are old, and this says how old in room
- * that is always there, so that no ticket moves when the connection comes and goes.
+ * Who is working here. Under it is room that is always there, so that no ticket moves: while the link
+ * is down it says how old the tickets are, and on a screen that was left alone, that acting takes a PIN.
  */
 function TopBar({ live, timeZone, title, known, environment, toast, children }: { live: LiveStore; timeZone: string; title: string; known: boolean; environment: string | null; toast: ReactNode; children: ReactNode }) {
-  const { board, lastSyncedAt } = useStore(live, live.getState);
+  const { board, lastSyncedAt, pinRequired } = useStore(live, live.getState);
   const old = useInterrupted(live);
   // “12:50 a. m.” brings its own full stop.
   const text = !board ? t('Connecting to the kitchen…') : lastSyncedAt ? t('Reconnecting. Last updated at %@.', clock(new Date(lastSyncedAt).toISOString(), timeZone)).replace(/\.\.$/, '.') : t('Reconnecting…');
   return (
-    <header className={`bar${old ? ' bar-old' : ''}${title.length > 48 ? ' bar-long' : ''}`}>
+    <header className={`bar${old ? ' bar-noted bar-old' : pinRequired ? ' bar-noted' : ''}${title.length > 48 ? ' bar-long' : ''}`}>
       {children}
       <div className="bar-title">
         <h1 data-testid="board-title">
@@ -300,6 +367,10 @@ function TopBar({ live, timeZone, title, known, environment, toast, children }: 
         {old ? (
           <p className="bar-notice" role="status" data-testid="connection-banner">
             <Icon name="alert" size={15} /> {text}
+          </p>
+        ) : pinRequired ? (
+          <p className="bar-notice" role="status" data-testid="pin-notice">
+            <Icon name="lock" size={15} /> {t('The next step asks for a PIN')}
           </p>
         ) : null}
       </div>
@@ -425,17 +496,25 @@ function BoardSkeleton({ pass }: { pass: boolean }) {
 const ticketProps = (order: BoardOrder, gone: boolean) =>
   gone ? { inert: true, 'aria-hidden': true } : { 'aria-label': t('Ticket %@', order.displayReference), 'data-testid': `ticket-${order.displayReference}` };
 
-function TicketHeader({ order }: { order: BoardOrder }) {
+/** On a ticket that has just come, until somebody starts something on it or its time is over. */
+function NewMark({ until }: { until: number }) {
+  return useNow(1000) < until ? <span className="badge tone-info new-mark">{t('New')}</span> : null;
+}
+
+function TicketHeader({ order, isNewUntil }: { order: BoardOrder; isNewUntil?: number }) {
   const parts = [serviceType(order.serviceType)];
   if (order.tableRef) parts.push(t('Table %@', order.tableRef));
   if (order.pickupRef) parts.push(t('Pickup %@', order.pickupRef));
   return (
     <div className="ticket-header">
       <div>
-        <h3>
-          <span aria-hidden="true">#{order.displayReference}</span>
-          <span className="sr-only">{t('Ticket %@', order.displayReference)}</span>
-        </h3>
+        <div className="ticket-name">
+          <h3>
+            <span aria-hidden="true">#{order.displayReference}</span>
+            <span className="sr-only">{t('Ticket %@', order.displayReference)}</span>
+          </h3>
+          {isNewUntil ? <NewMark until={isNewUntil} /> : null}
+        </div>
         <p className="quiet">{parts.join(' · ')}</p>
       </div>
       {order.firstReleasedAt && order.readiness !== 'handed_off' ? <Elapsed since={order.firstReleasedAt} /> : null}
@@ -444,7 +523,7 @@ function TicketHeader({ order }: { order: BoardOrder }) {
 }
 
 /** How many, of what, made how. The count leads because it is what a cook reads first. */
-function Preparation({ portion, count, station, atPass = false }: { portion: Portion; count: number; station?: string; atPass?: boolean }) {
+function Preparation({ portion, count, station, atPass = false, progress }: { portion: Portion; count: number; station?: string; atPass?: boolean; progress?: ReactNode }) {
   const note = shownNote(portion);
   return (
     <span className={displayName(portion).length > 26 ? 'prep prep-long' : 'prep'}>
@@ -465,6 +544,7 @@ function Preparation({ portion, count, station, atPass = false }: { portion: Por
         ) : null}
         {portion.isRemake ? <Badge text={portion.remakeReason ? t('Remake · %@', remakeReason(portion.remakeReason)) : t('Remake')} tone="warning" icon="undo" /> : null}
         {portion.hasOpenChange ? <Badge text={atPass ? t('Changed · needs a decision') : t('Changed · waiting for the pass')} tone="warning" icon="pencil" /> : null}
+        {progress}
       </span>
     </span>
   );
@@ -492,24 +572,48 @@ interface StationTicketProps {
   canReport: boolean;
   /** How far the server's clock is ahead of this device's; the time left to undo is the server's. */
   clockOffset: number;
-  act: (tasks: Task[], type: string, name: string) => void;
+  isNewUntil?: number;
+  /** `undo`: a step taken back a moment later, which is said in words. */
+  act: (tasks: Task[], type: string, name: string, undo?: boolean) => void;
   report: (portion: Portion) => void;
 }
 
 /**
- * Shown for the short time a Start can be taken back, then gone. It sits before Ready and is the
- * quieter of the two, so the step a cook means most of the time stays the obvious one. Ready keeps
- * its place while Undo comes and goes: on a narrow ticket Undo is its symbol alone.
+ * Shown for the short time a Start or a Ready can be taken back, then gone. It sits before the Ready
+ * of its row and is the quieter of the two, so the step a cook means most of the time stays the
+ * obvious one. Ready keeps its place while Undo comes and goes: on a narrow ticket Undo is its symbol
+ * alone. `after` is what takes its place when the time is up; its room is held from the start.
  */
-function UndoStart({ entries, clockOffset, pending, label, testId, undo }: { entries: Entry[]; clockOffset: number; pending: boolean; label: string; testId: string; undo: (entries: Entry[]) => void }) {
-  const open = undoable(entries, useNow(1000) + clockOffset);
-  if (open.length === 0) return null;
-  return (
-    <button type="button" className="button button-plain button-small undo" disabled={pending} aria-label={label} title={t('Undo')} onClick={() => undo(open)} data-testid={testId}>
+function Undo({ entries, still, clockOffset, pending, label, testId, undo, after }: UndoProps) {
+  const open = still(entries, useNow(1000) + clockOffset);
+  if (open.length === 0) return after ?? null;
+  const button = (
+    <button type="button" className="button button-plain button-small undo" disabled={pending} aria-label={label(open)} title={t('Undo')} onClick={() => undo(open)} data-testid={testId}>
       <Icon name="undo" size={18} />
       <span>{t('Undo')}</span>
     </button>
   );
+  if (!after) return button;
+  return (
+    <span className="either">
+      <span className="button button-small" aria-hidden="true">
+        {t('Not ready')}
+      </span>
+      {button}
+    </span>
+  );
+}
+
+interface UndoProps {
+  entries: Entry[];
+  /** Which of them can still be taken back. */
+  still: (entries: Entry[], serverNow: number) => Entry[];
+  clockOffset: number;
+  pending: boolean;
+  label: (entries: Entry[]) => string;
+  testId: string;
+  undo: (entries: Entry[]) => void;
+  after?: ReactNode;
 }
 
 /** The portions one tap was for, and the step they were at. */
@@ -527,7 +631,7 @@ const asBefore = (order: BoardOrder, batch: Batch): BoardOrder => ({
  * A ticket as a cook reads it: one row for each different thing to make, with how many. One tap
  * starts or finishes the whole row; opening it shows each portion, and where a mistake is reported.
  */
-function StationTicket({ order, gone, runner, highlighted, canReport, clockOffset, act, report }: StationTicketProps) {
+function StationTicket({ order, gone, runner, highlighted, canReport, clockOffset, isNewUntil, act, report }: StationTicketProps) {
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const [batch, setBatch] = useState<Batch | null>(null);
   const card = useRef<HTMLElement>(null);
@@ -535,9 +639,9 @@ function StationTicket({ order, gone, runner, highlighted, canReport, clockOffse
   // The portions of a row are sent one after another. The row stays one row until the last is
   // through, instead of splitting in two and closing again.
   const groups = stationGroups(batch?.taskIds.some((id) => runner.isPending(id)) ? asBefore(order, batch) : order);
-  const together = (entries: Entry[], type: string, name: string) => {
+  const together = (entries: Entry[], type: string, name: string, undo = false) => {
     if (entries.length > 1) setBatch({ taskIds: entries.map((entry) => entry.task.id), state: entries[0]?.task.state ?? '' });
-    act(entries.map((entry) => entry.task), type, name);
+    act(entries.map((entry) => entry.task), type, name, undo);
   };
   const namesStation = spansStations(groups);
   const ref = order.displayReference;
@@ -564,23 +668,45 @@ function StationTicket({ order, gone, runner, highlighted, canReport, clockOffse
   );
 
   /** Mounted only while the server offers the undo, so a board of old tickets keeps no clock running. */
-  const undoStart = (entries: Entry[], name: string, id: string) =>
+  const undoStart = (entries: Entry[], nameOf: (entries: Entry[]) => string, id: string) =>
     entries.some((entry) => entry.task.undoStartUntil) ? (
-      <UndoStart
+      <Undo
         entries={entries}
+        still={undoable}
         clockOffset={clockOffset}
         pending={entries.some((entry) => runner.isPending(entry.task.id))}
-        label={t('Undo Start for %@', name)}
+        label={(open) => t('Undo Start for %@', nameOf(open))}
         testId={`undo-${id}`}
-        undo={(entries) => together(entries, 'kitchen.undoStart', name)}
+        undo={(open) => together(open, 'kitchen.undoStart', nameOf(open), true)}
       />
     ) : null;
+
+  /** The same after Ready, for the whole row. One portion can be marked not ready afterwards too, in the same place. */
+  const undoReady = (entries: Entry[], nameOf: (entries: Entry[]) => string, id: string) => {
+    const only = entries.length === 1 && runIsOpen(order) ? entries[0] : undefined;
+    const later = only ? notReady(only) : null;
+    return entries.some((entry) => entry.task.undoReadyUntil) ? (
+      <Undo
+        entries={entries}
+        still={undoableReady}
+        clockOffset={clockOffset}
+        pending={entries.some((entry) => runner.isPending(entry.task.id))}
+        label={(open) => t('Undo Ready for %@', nameOf(open))}
+        testId={`undo-ready-${id}`}
+        undo={(open) => together(open, 'kitchen.recallTask', nameOf(open), true)}
+        after={later}
+      />
+    ) : (
+      later
+    );
+  };
 
   /** One button for the whole row. A row of one keeps the single portion's own identifier. */
   function groupControl(group: StationGroup) {
     const name = displayName(group.portion);
     const id = `${group.count > 1 ? 'group-' : ''}${ref}-${group.portion.portionNo}`;
     const pending = group.entries.some((entry) => runner.isPending(entry.task.id));
+    const some = (entries: Entry[]) => counted(entries.length, name);
     const all = (type: string) => () => together(group.entries, type, counted(group.count, name));
     switch (group.state) {
       case 'queued':
@@ -588,20 +714,18 @@ function StationTicket({ order, gone, runner, highlighted, canReport, clockOffse
       case 'preparing':
         return (
           <span className="row-end">
-            {undoStart(group.entries, counted(group.count, name), id)}
+            {undoStart(group.entries, some, id)}
             <ActionButton title={t('Ready')} icon="check" kind="ready" pending={pending} label={t('Mark %@ ready', counted(group.count, name))} testId={`ready-${id}`} onClick={all('kitchen.readyTask')} />
           </span>
         );
-      case 'ready': {
-        const only = group.count === 1 ? group.entries[0] : undefined;
+      case 'ready':
+        // Later, several portions are marked not ready one by one: a whole row is rarely what is meant then.
         return (
           <span className="row-end">
+            {undoReady(group.entries, some, id)}
             <Badge text={t('Ready')} tone="good" testId={`done-${id}`} />
-            {/* Undoing a whole row at once is rarely what is meant; several are undone one by one. */}
-            {only && runIsOpen(order) ? notReady(only) : null}
           </span>
         );
-      }
       default:
         return <Badge text={humanize(group.state)} tone="neutral" />;
     }
@@ -618,15 +742,15 @@ function StationTicket({ order, gone, runner, highlighted, canReport, clockOffse
       case 'preparing':
         return (
           <span className="row-end">
-            {undoStart([entry], name, `${ref}-${n}`)}
+            {undoStart([entry], () => name, `${ref}-${n}`)}
             <ActionButton title={t('Ready')} icon="check" kind="plain" small pending={pending} label={t('Mark %@, portion %lld ready', name, n)} testId={`ready-${ref}-${n}`} onClick={() => act([entry.task], 'kitchen.readyTask', name)} />
           </span>
         );
       case 'ready':
         return (
           <span className="row-end">
+            {undoReady([entry], () => name, `${ref}-${n}`)}
             <Badge text={t('Ready')} tone="good" testId={`done-${ref}-${n}`} />
-            {runIsOpen(order) ? notReady(entry) : null}
           </span>
         );
       default:
@@ -661,7 +785,7 @@ function StationTicket({ order, gone, runner, highlighted, canReport, clockOffse
 
   return (
     <article className={`ticket${highlighted ? ' ticket-highlighted' : ''}${gone ? ' ticket-gone' : ''}`} ref={card} {...ticketProps(order, gone)}>
-      <TicketHeader order={order} />
+      <TicketHeader order={order} isNewUntil={isNewUntil} />
       {groups.map((group) => {
         const isOpen = open.has(group.id) && canOpen(group);
         const summary = <Preparation portion={group.portion} count={group.count} station={namesStation ? group.stationLabel : undefined} />;
@@ -709,11 +833,16 @@ function PassSummary({ orders }: { orders: BoardOrder[] }) {
   const ready = orders.filter((o) => o.readiness === 'ready').length;
   const decisions = orders.filter((o) => o.changes.length > 0).length;
   const held = orders.filter((o) => o.readiness === 'held').length;
-  const making = orders.length - ready - held;
+  const making = orders.filter((o) => o.readiness !== 'handed_off').length - ready - held;
   const line = useRef<HTMLDivElement>(null);
   useSteadyHeight(line);
   return (
-    <div className="badges" ref={line} data-testid="pass-summary">
+    <div className="badges pass-summary" ref={line} data-testid="pass-summary">
+      {ready + decisions + making + held === 0 ? (
+        <p className="quiet" data-testid="board-clear">
+          <Icon name="done" /> {t('Nothing waiting at the pass')}
+        </p>
+      ) : null}
       {ready > 0 ? <Badge text={t('Ready to hand off: %lld', ready)} tone="good" /> : null}
       {decisions > 0 ? <Badge text={t('Needs a decision: %lld', decisions)} tone="warning" icon="pencil" /> : null}
       {making > 0 ? <Badge text={t('Being made: %lld', making)} tone="neutral" icon="hourglass" /> : null}
@@ -730,16 +859,19 @@ interface PassTicketProps {
   gone: boolean;
   workspace: Workspace;
   runner: ActionRunner;
-  handoff: () => void;
+  isNewUntil?: number;
+  /** Handed off a moment ago: it stays where it was while that can be undone. */
+  leaving: boolean;
+  handoff: (undo: boolean) => void;
   present: (sheet: BoardSheet) => void;
 }
 
 /**
- * A ticket as the pass reads it. The first line answers the pass's question: can this go, and if
- * not, which station still owes what. Opening a row shows every portion's progress and where a
+ * A ticket as the pass reads it. The first line answers the pass's question: can this go. If not, each
+ * item says which station still owes it. Opening a row shows every portion's progress and where a
  * remake is ordered.
  */
-function PassTicket({ order, gone, workspace, runner, handoff, present }: PassTicketProps) {
+function PassTicket({ order, gone, workspace, runner, isNewUntil, leaving, handoff, present }: PassTicketProps) {
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const card = useRef<HTMLElement>(null);
   useGlide(card, order);
@@ -755,6 +887,11 @@ function PassTicket({ order, gone, workspace, runner, handoff, present }: PassTi
       return next;
     });
 
+  // Food being made is nothing to worry about. It stands out once the order is late, as its time does.
+  const target = useContext(TicketTarget);
+  const now = useNow(15_000);
+  const making: Tone = order.firstReleasedAt && wait(elapsed(order.firstReleasedAt, now).minutes, target) !== 'onTime' ? 'warning' : 'neutral';
+
   /** The one word that says where the order stands. */
   let status: [string, Tone, IconName];
   switch (order.readiness) {
@@ -767,13 +904,13 @@ function PassTicket({ order, gone, workspace, runner, handoff, present }: PassTi
       else status = [t('Blocked'), 'critical', 'stop'];
       break;
     case 'waiting':
-      status = [t('Missing'), 'warning', 'hourglass'];
+      status = [t('Being made'), making, 'hourglass'];
       break;
     case 'ready':
       status = [t('Ready to hand off'), 'good', 'done'];
       break;
     case 'handed_off':
-      status = [t('Handed off'), 'info', 'done'];
+      status = closedByManager(order) ? [t('Closed by a manager'), 'neutral', 'done'] : [t('Handed off'), 'info', 'done'];
       break;
     default:
       status = [t('Nothing to prepare'), 'neutral', 'circle'];
@@ -781,36 +918,38 @@ function PassTicket({ order, gone, workspace, runner, handoff, present }: PassTi
   const notReadyHint = missingLines[0] ? t('Missing: %@', missingLines[0]) : order.changes.length > 0 ? t('Needs a decision') : order.blockedLines[0] ? blockedText(order.blockedLines[0]) : t('Not ready yet');
   const runName = order.run ? tripName(order.run, order.handoffs) : null;
 
+  // The one that can be undone is said beside its Undo, where Hand off was.
+  const last = leaving ? order.handoffs.find((entry) => entry.generation === order.run?.generation) : undefined;
+  const earlier = order.handoffs.filter((entry) => entry !== last);
+  const handoffWords = (entry: BoardOrder['handoffs'][number]) => {
+    const who = entry.by ?? t('someone');
+    const time = clock(entry.committedAt, timeZone);
+    const name = tripName(entry, order.handoffs);
+    if (entry.closedByManager) return name ? t('%@ closed by a manager at %@: %@', name, time, who) : t('Closed by a manager at %@: %@', time, who);
+    return name ? t('%@ handed off at %@ by %@', name, time, who) : t('Handed off at %@ by %@', time, who);
+  };
+
   function taskChips(portion: Portion) {
     if (portion.tasks.length > 0 && portion.tasks.every((task) => task.state === 'ready')) return <Badge text={t('Ready')} tone="good" />;
     return portion.tasks.map((task) =>
       task.state === 'ready' ? (
         <Badge key={task.id} text={t('%@ ready', task.stationLabel)} tone="good" />
       ) : task.state === 'preparing' ? (
-        <Badge key={task.id} text={t('%@ started', task.stationLabel)} tone="warning" icon="flame" />
+        <Badge key={task.id} text={t('%@ started', task.stationLabel)} tone={making} icon="flame" />
       ) : (
-        <Badge key={task.id} text={t('%@ not started', task.stationLabel)} tone="neutral" />
+        <Badge key={task.id} text={t('%@ not started', task.stationLabel)} tone={making} icon="circle" />
       ),
     );
   }
 
   return (
     <article className={gone ? 'ticket ticket-gone' : 'ticket'} ref={card} {...ticketProps(order, gone)}>
-      <TicketHeader order={order} />
+      <TicketHeader order={order} isNewUntil={isNewUntil} />
       <div className="badges">
         <Badge text={status[0]} tone={status[1]} icon={status[2]} testId={`readiness-${ref}`} />
         {order.run && runName ? <Badge text={runName} tone="info" icon={isReplacement(order.run) ? 'again' : 'list'} /> : null}
       </div>
       {order.run?.reason && isReplacement(order.run) ? <p className="quiet">{t('Reason: %@', order.run.reason)}</p> : null}
-      {order.readiness !== 'handed_off' && missingLines.length > 0 ? (
-        <ul className="missing" data-testid={`reasons-${ref}`}>
-          {missingLines.map((line) => (
-            <li key={line}>
-              <Icon name="hourglass" size={16} /> {line}
-            </li>
-          ))}
-        </ul>
-      ) : null}
       {order.changes.map((change) => (
         <div className="change" key={change.id} data-testid={`change-${ref}`}>
           <p>
@@ -836,7 +975,15 @@ function PassTicket({ order, gone, workspace, runner, handoff, present }: PassTi
       ))}
       {passGroups(order).map((group) => {
         const isOpen = open.has(group.id) && canOpen(group);
-        const summary = <Preparation portion={group.portion} count={group.count} atPass />;
+        const waiting = owed(group.portions);
+        // The line is there from the start and stays: nothing under it moves when a station is through.
+        const progress = !runIsOpen(order) && !leaving ? null : (
+          <span className={`prep-owed tone-${waiting.length > 0 ? making : 'good'}`} data-testid={`owed-${ref}-${group.portion.portionNo}`}>
+            <Icon name={waiting.length > 0 ? 'hourglass' : 'check'} size={15} />{' '}
+            {waiting.length > 0 ? waiting.map((station) => (station.count === group.count ? station.label : t('%@ at %@', String(station.count), station.label))).join(' · ') : t('Ready')}
+          </span>
+        );
+        const summary = <Preparation portion={group.portion} count={group.count} atPass progress={progress} />;
         return (
           <div className="row" key={group.id}>
             <div className="row-main">
@@ -879,32 +1026,35 @@ function PassTicket({ order, gone, workspace, runner, handoff, present }: PassTi
           {line.scheduledFor && line.hold === 'scheduled' ? t('Scheduled for %@ · %@ %@', clock(line.scheduledFor, timeZone), quantity(line.heldQuantity), line.name) : t('Held · %@ %@', quantity(line.heldQuantity), line.name)}
         </p>
       ))}
-      {order.handoffs.length > 0 ? (
+      {earlier.length > 0 ? (
         <ul className="handoffs" data-testid={`handoffs-${ref}`}>
-          {order.handoffs.map((entry) => {
-            const who = entry.by ?? t('someone');
-            const time = clock(entry.committedAt, timeZone);
-            const name = tripName(entry, order.handoffs);
-            return (
-              <li key={`${entry.generation}-${entry.committedAt}`}>
-                <Icon name="done" size={16} /> {name ? t('%@ handed off at %@ by %@', name, time, who) : t('Handed off at %@ by %@', time, who)}
-              </li>
-            );
-          })}
+          {earlier.map((entry) => (
+            <li key={`${entry.generation}-${entry.committedAt}`}>
+              <Icon name="done" size={16} /> {handoffWords(entry)}
+            </li>
+          ))}
         </ul>
       ) : null}
       {workspace.can('kitchen.handoff') && runIsOpen(order) ? (
-        <ActionButton
-          title={t('Hand off')}
-          icon="handoff"
-          pending={runner.isPending(`handoff-${order.id}`)}
-          disabled={order.readiness !== 'ready'}
-          hint={order.readiness === 'ready' ? t('Hands the whole order to the guest or server') : notReadyHint}
-          testId={`handoff-${ref}`}
-          onClick={handoff}
-        />
+        <div className="handoff" data-handoff={order.id}>
+          <ActionButton
+            title={t('Hand off')}
+            icon="handoff"
+            pending={runner.isPending(`handoff-${order.id}`)}
+            disabled={order.readiness !== 'ready'}
+            hint={order.readiness === 'ready' ? t('Hands the whole order to the guest or server') : notReadyHint}
+            testId={`handoff-${ref}`}
+            onClick={() => handoff(false)}
+          />
+        </div>
       ) : null}
-      {workspace.can('kitchen.remake') && order.readiness === 'handed_off' && order.portions.length > 0 ? (
+      {leaving ? (
+        <div className="handoff" data-handoff={order.id}>
+          <ActionButton title={t('Undo')} icon="undo" kind="plain" pending={runner.isPending(`undo-handoff-${order.id}`)} label={t('Undo Hand off for ticket %@', ref)} testId={`undo-handoff-${ref}`} onClick={() => handoff(true)} />
+          {last ? <p className="quiet small">{handoffWords(last)}</p> : null}
+        </div>
+      ) : null}
+      {workspace.can('kitchen.remake') && order.readiness === 'handed_off' && !leaving && order.portions.length > 0 ? (
         <ActionButton title={t('Open replacement')} icon="again" kind="plain" testId={`replacement-${ref}`} onClick={() => present({ kind: 'replacement', order })} />
       ) : null}
     </article>

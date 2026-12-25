@@ -81,7 +81,8 @@ Screenshots and the list of checks go to `web/e2e/out/` (not committed).
 - `src/api.ts`: requests. A command keeps one ID across retries and asks the server what happened
   before sending again, so a lost answer cannot apply an action twice.
 - `src/live.ts`: the board and its event stream, with reconnects.
-- `src/model.ts`: pairing, unlocking, locking.
+- `src/model.ts`: pairing, unlocking, locking, and the PIN asked for over the board of a screen left alone.
+- `src/arrivals.ts`: which tickets are new, for the sound (`src/ui/chime.ts`) and the "New" mark.
 - `src/ui/`: the kitchen's screens and the shared parts (buttons, badges, sheets, icons).
   `wait.tsx` holds what is shown while something loads or is sent, and how things move.
 - `src/calm.ts` and `src/slots.ts`: when the page may move. A ticket that leaves keeps its place, and

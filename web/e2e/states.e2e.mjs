@@ -6,7 +6,7 @@
 //   npm run build:development && npm run e2e:states
 import { join } from 'node:path';
 import { startService, stopService } from '../../scripts/lib/stack.mjs';
-import { API, check, eventually, http, id, measure, OWNER, PHONE, run, say, sleep, TABLET, text, WEB, watch } from './lib.mjs';
+import { API, check, eventually, http, id, leaveAlone, measure, OWNER, PHONE, run, say, sleep, TABLET, text, WEB, watch } from './lib.mjs';
 
 const PASSWORD = 'relay-demo-2026';
 const HARBOR = 'owner@harbor.example.test';
@@ -325,11 +325,48 @@ await run({ name: 'states', database: 'relay_test_webstates', folders: ['loading
     const now = await places(screen, '');
     same(moved(Object.fromEntries(Object.entries(before[index]).filter(([key]) => !/^(tab-|board-title|connection)/.test(key))), now), 'none', `what moved on ${what}`);
   }
+  // The server looks at each open screen at every heartbeat, which finds one left alone sooner below.
+  process.env.RELAY_HEARTBEAT_MS = '1000';
   await startService('api');
   for (const [screen, what] of screens) {
     await id(screen, 'connection-banner').waitFor({ state: 'detached', timeout: 45_000 });
     await still(screen, `on ${what} when the connection is back`);
   }
+
+  say('== A step that can be undone, and then no longer');
+  const box = async (screen, name) => JSON.stringify(await id(screen, name).boundingBox());
+  await line.evaluate(() => window.scrollTo(0, 0));
+  await id(line, 'ready-803-1').click();
+  await id(line, 'undo-ready-803-1').waitFor();
+  await sleep(500);
+  const word = await box(line, 'done-803-1');
+  const card = await box(line, 'ticket-803');
+  await shot(line, 'undo-ready-offered');
+  await id(line, 'recall-803-1').waitFor({ timeout: 40_000 });
+  await shot(line, 'undo-ready-over');
+  same(await box(line, 'done-803-1'), word, 'the word Ready when “Not ready” takes the place of Undo');
+  same(await box(line, 'ticket-803'), card, 'its ticket');
+  await still(line, 'when Undo goes');
+
+  say('== A screen that is left alone, and somebody back at it');
+  before = await places(line, '');
+  await leaveAlone(GRILL[0]);
+  await id(line, 'pin-notice').waitFor();
+  await shot(line, 'left-alone');
+  await still(line, 'when nobody has touched the screen for a while');
+  same(moved(Object.fromEntries(Object.entries(before).filter(([key]) => !/^(board-title|pin-notice)/.test(key))), await places(line, '')), 'none', 'what moved on the line screen');
+  answer = await slow(line, 800);
+  await id(line, 'recall-803-1').click();
+  await id(line, `staff-${GRILL[0]}`).click();
+  for (const digit of GRILL[1]) await line.getByRole('button', { name: `Digit ${digit}` }).click();
+  await id(line, 'unlock').click();
+  same(await id(line, 'unlock').getAttribute('aria-busy'), 'true', 'Unlock shows that it is being sent');
+  await shot(line, 'pin-being-checked');
+  await id(line, 'pin-sheet').waitFor({ state: 'detached' });
+  await id(line, 'ready-803-1').waitFor();
+  await answer();
+  same(moved(Object.fromEntries(Object.entries(before).filter(([key]) => /^(ready|start|each)-/.test(key))), await places(line, '')), 'none', 'what moved by the time the tapped step was done');
+  await still(line, 'from the PIN to the step that was tapped');
 
   say('== Locking with a slow server');
   answer = await slow(line, 800);

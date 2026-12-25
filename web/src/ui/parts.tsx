@@ -61,6 +61,8 @@ import {
   SealCheck,
   ShieldCheck,
   SignOut,
+  SpeakerHigh,
+  SpeakerSlash,
   SquaresFour,
   Stack,
   Storefront,
@@ -112,6 +114,8 @@ const ICONS = {
   close: [X, 'bold'],
   erase: [Backspace, 'fill'],
   dots: [DotsThreeCircle, 'fill'],
+  sound: [SpeakerHigh, 'fill'],
+  silent: [SpeakerSlash, 'fill'],
   // The owner's screens.
   sun: [Sun, 'fill'],
   package: [Package, 'fill'],

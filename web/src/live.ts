@@ -19,6 +19,10 @@ export interface LiveState {
   lastSyncedAt: number | null;
   /** How far the server's clock is ahead of this device's, in milliseconds, when the board last loaded. */
   serverClockOffset: number;
+  /** Nobody has used this kitchen screen for a while: the tickets keep coming, and acting takes a PIN. */
+  pinRequired: boolean;
+  /** Which session the board was read with. After a PIN it may be another person's, with other stations. */
+  reader: number;
   authorityNotice: string | null;
 }
 
@@ -39,7 +43,7 @@ const FIRST_PAUSE_MS = 500;
 const LONGEST_PAUSE_MS = 10_000;
 
 export class LiveStore {
-  state: LiveState = { board: null, boardError: null, boardAvailable: true, connection: 'connecting', lastSyncedAt: null, serverClockOffset: 0, authorityNotice: null };
+  state: LiveState = { board: null, boardError: null, boardAvailable: true, connection: 'connecting', lastSyncedAt: null, serverClockOffset: 0, pinRequired: false, reader: 0, authorityNotice: null };
 
   private readonly api: ApiClient;
   private readonly locationId: string;
@@ -64,6 +68,11 @@ export class LiveStore {
   private shown = 0;
   /** The first snapshot asked for after the last reported change. Until it is shown, the board is old. */
   private needed = 0;
+  /** Counts the sessions this place was followed with. */
+  private reader = 0;
+  /** A new session is being opened: nothing is read until that is over. */
+  private changing: Promise<void> | null = null;
+  private stopped = false;
 
   constructor(api: ApiClient, locationId: string, onAccessLost: (error: ApiError) => void, onChange: () => void = () => {}) {
     this.api = api;
@@ -86,17 +95,48 @@ export class LiveStore {
 
   start(): void {
     if (this.stopper) return;
+    this.stopped = false;
     this.stopper = new AbortController();
     void this.run(this.stopper.signal);
   }
 
   stop(): void {
+    this.stopped = true;
     this.stopper?.abort();
     this.stopper = null;
     if (this.refreshTimer) clearTimeout(this.refreshTimer);
     this.refreshTimer = null;
     this.streaming = false;
     if (this.state.connection === 'live') this.set({ connection: 'reconnecting' });
+  }
+
+  /** Learned from the answer to an action, or when the page opened, before the stream says it. */
+  leftAlone(): void {
+    if (!this.state.pinRequired) this.set({ pinRequired: true });
+  }
+
+  /**
+   * Goes on with another session, which `open` opens. The tickets stay on the screen. The server ends
+   * the old session as it opens the new one, and what it says about that end is not listened to.
+   */
+  async changeSession(open: () => Promise<void>): Promise<void> {
+    const following = this.stopper !== null;
+    this.stopper?.abort();
+    this.stopper = null;
+    this.reader += 1;
+    let over = () => {};
+    this.changing = new Promise((resolve) => {
+      over = resolve;
+    });
+    try {
+      await open();
+      this.needsSnapshot = true;
+      this.set({ pinRequired: false });
+    } finally {
+      this.changing = null;
+      over();
+      if (following && !this.stopped) this.start();
+    }
   }
 
   /** The session ended or was locked, or this place was closed to the person: there is nothing left to follow here. */
@@ -136,6 +176,7 @@ export class LiveStore {
     while (!signal.aborted) {
       try {
         if (this.needsSnapshot) await this.loadSnapshot(true);
+        if (signal.aborted) return;
         await this.consume(signal, () => {
           delay = 1000;
         });
@@ -156,17 +197,31 @@ export class LiveStore {
     }
   }
 
+  /** The board as the session that is on now reads it. What was asked for with an earlier one is asked again. */
+  private async readBoard(gently: boolean): Promise<{ board: Board; offset: number; reader: number }> {
+    for (;;) {
+      await this.changing;
+      const reader = this.reader;
+      try {
+        const board = await this.api.get<Board>(`/locations/${this.locationId}/board`);
+        const offset = Date.parse(board.serverTime) - Date.now();
+        if (gently) await hands.lifted();
+        if (reader === this.reader) return { board, offset, reader };
+      } catch (error) {
+        if (reader === this.reader) throw error;
+      }
+    }
+  }
+
   /** `gently`: not while a finger is on the screen, so nothing changes under a tap on its way. */
   private async loadSnapshot(adoptCursor: boolean, gently = false): Promise<void> {
     const turn = ++this.asked;
     try {
-      const fresh = await this.api.get<Board>(`/locations/${this.locationId}/board`);
-      const offset = Date.parse(fresh.serverTime) - Date.now();
-      if (gently) await hands.lifted();
+      const { board: fresh, offset, reader } = await this.readBoard(gently);
       if (turn > this.shown) {
         this.shown = turn;
         this.failedReads = 0;
-        this.set({ board: fresh, boardError: null, boardAvailable: true, lastSyncedAt: Date.now(), serverClockOffset: Number.isFinite(offset) ? offset : 0 });
+        this.set({ board: fresh, boardError: null, boardAvailable: true, lastSyncedAt: Date.now(), serverClockOffset: Number.isFinite(offset) ? offset : 0, pinRequired: fresh.pinRequired === true, reader });
         this.showConnection();
         if (!this.catchingUp) {
           // Reads work, so there is no pause left to wait out. This one may still have been asked
@@ -214,6 +269,7 @@ export class LiveStore {
       } catch (error) {
         if (error instanceof ApiError && error.kind === 'server') {
           if (error.status === 404) throw placeClosed();
+          if (error.pinRequired) throw error;
           const code = error.status === 423 ? 'SESSION_LOCKED' : error.status === 401 ? 'SESSION_REVOKED' : 'STREAM_REFUSED';
           throw new ApiError('server', t('Your access on this device has ended.'), error.status, code);
         }
@@ -270,6 +326,11 @@ export class LiveStore {
         // An answer still on its way is from before the recovery.
         this.shown = this.asked;
         this.set({ board: null, authorityNotice: t('This location was recovered from a backup. Review open orders and stock before continuing.') });
+        this.scheduleRefresh();
+        break;
+      case 'session.idle':
+        // The tickets keep coming. The board is read again for what it no longer offers, such as Undo.
+        this.leftAlone();
         this.scheduleRefresh();
         break;
       case 'session.revoked':

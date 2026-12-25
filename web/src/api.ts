@@ -5,12 +5,15 @@ import { t } from './i18n.ts';
 export type ApiErrorKind = 'server' | 'unreachable' | 'unreadable';
 
 const PLACE_CLOSED = 'LOCATION_CLOSED';
+const PIN_REQUIRED = 'PIN_REQUIRED';
 
 export class ApiError extends Error {
   readonly kind: ApiErrorKind;
   readonly status: number;
   readonly code: string;
   readonly reasons: string[];
+  /** The PIN was typed in between, so the ticket had time to change after the tap. */
+  afterPin = false;
 
   constructor(kind: ApiErrorKind, message: string, status = 0, code = '', reasons: string[] = []) {
     super(message);
@@ -26,7 +29,12 @@ export class ApiError extends Error {
   }
 
   get locked(): boolean {
-    return this.kind === 'server' && this.status === 423;
+    return this.kind === 'server' && this.status === 423 && this.code !== PIN_REQUIRED;
+  }
+
+  /** A kitchen screen that was left alone. The session goes on, and acting takes somebody's PIN. */
+  get pinRequired(): boolean {
+    return this.kind === 'server' && this.status === 423 && this.code === PIN_REQUIRED;
   }
 
   /** Still signed in, but this place is no longer open to this person. Only the live store says so. */
@@ -45,7 +53,9 @@ export const placeClosed = () => new ApiError('server', t('Your access on this d
 export const unreachable = () => new ApiError('unreachable', t('Can’t reach the server. Check the connection and try again.'));
 
 /** Kitchen refusals in the reader's own language. Anything else shows the server's own sentence. */
-export function kitchenWording(code: string, status: number): string | null {
+export function kitchenWording(code: string, status: number, command?: string): string | null {
+  // The server uses the same codes for every step that can be taken back.
+  const handoff = command === 'kitchen.undoHandoff';
   switch (code) {
     case 'ORDER_VERSION_CONFLICT':
     case 'RUN_VERSION_CONFLICT':
@@ -60,13 +70,15 @@ export function kitchenWording(code: string, status: number): string | null {
     case 'TASK_NOT_STARTED':
       return t('Start it before marking it ready.');
     case 'UNDO_WINDOW_CLOSED':
-      return t('Start can only be undone for 30 seconds. If it won’t be served, report a mistake.');
+      return handoff ? t('Hand off can only be undone for 30 seconds. If something is missing, open a replacement.') : t('Start can only be undone for 30 seconds. If it won’t be served, report a mistake.');
     case 'UNDO_OTHER_STATION_STARTED':
       return t('Another station has already started this one, so Start can’t be undone.');
     case 'UNDO_NOT_YOURS':
-      return t('Only the person who tapped Start can undo it.');
+      return handoff ? t('Only the person who tapped Hand off can undo it.') : t('Only the person who tapped Start can undo it.');
     case 'UNDO_NOT_AVAILABLE':
-      return t('There is no Start to undo here.');
+      return handoff ? t('This order is not handed off, so there is nothing to undo.') : t('There is no Start to undo here.');
+    case 'UNDO_ORDER_CHANGED':
+      return t('The order changed after it was handed off, so this can’t be undone. Check the change on the ticket.');
     case 'ALREADY_HANDED_OFF':
       return t('This order was already handed off.');
     case 'RUN_CLOSED':
@@ -195,21 +207,22 @@ export class ApiClient {
       throw unreachable();
     }
     if (response.ok) return response;
+    const command = (options.body as { type?: string } | undefined)?.type;
     // The development server answers 502 or 504 itself when the API behind it is down.
     if (response.status === 502 || response.status === 503 || response.status === 504) {
       const text = await response.text().catch(() => '');
       if (!text.includes('"error"')) throw unreachable();
-      return this.refuse(response.status, text);
+      return this.refuse(response.status, text, command);
     }
-    return this.refuse(response.status, await response.text().catch(() => ''));
+    return this.refuse(response.status, await response.text().catch(() => ''), command);
   }
 
-  private refuse(status: number, text: string): never {
+  private refuse(status: number, text: string, command?: string): never {
     try {
       const envelope = JSON.parse(text) as { error?: { code?: string; message?: string; reasons?: string[] } };
       if (envelope.error?.code) {
         const code = envelope.error.code;
-        const message = kitchenWording(code, status) ?? envelope.error.message ?? t('The server couldn’t complete that. Try again.');
+        const message = kitchenWording(code, status, command) ?? envelope.error.message ?? t('The server couldn’t complete that. Try again.');
         throw new ApiError('server', message, status, code, envelope.error.reasons ?? []);
       }
     } catch (error) {

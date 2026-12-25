@@ -296,6 +296,57 @@ export function rounds(browsers, now, out, { only = () => true, misfit, shots = 
         await page.keyboard.press('Escape');
         await sheet(page).waitFor({ state: 'detached' });
       }
+
+      // What lasts for seconds, or comes after a quarter of an hour, is written into the board on its
+      // way: all steps can be undone, one order is late, and the untouched tickets come a little later.
+      let come = false;
+      let alone = false;
+      await page.route((url) => url.pathname.endsWith('/board'), async (route) => {
+        try {
+          const response = await route.fetch();
+          const board = await response.json();
+          const soon = alone ? null : new Date(Date.now() + 600_000).toISOString();
+          for (const order of board.orders) {
+            if (order.readiness === 'handed_off') order.run.undoHandoffUntil = soon;
+            for (const task of order.portions.flatMap((portion) => portion.tasks)) {
+              if (task.mine && task.state === 'preparing') task.undoStartUntil = soon;
+              if (task.mine && task.state === 'ready') task.undoReadyUntil = soon;
+            }
+            if (order.displayReference === '8202') order.firstReleasedAt = new Date(Date.now() - 1_500_000).toISOString();
+          }
+          if (!come) board.orders = board.orders.filter((order) => order.portions.some((portion) => portion.tasks.some((task) => task.state !== 'queued')));
+          board.pinRequired = alone;
+          await route.fulfill({ response, json: long ? stretched(board) : board });
+        } catch {
+          await route.abort().catch(() => {});
+        }
+      });
+      const readAgain = () => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      await page.reload();
+      await first(page, 'ticket-').waitFor();
+      come = true;
+      await readAgain();
+      await page.locator('.new-mark').first().waitFor();
+      await first(page, 'undo-').waitFor();
+      await everyShape(page, `new tickets and steps to undo, ${kind}`);
+      check((await page.locator('.new-mark').count()) > 0, `${kind}: a new ticket was there while it was measured`);
+      alone = true;
+      await readAgain();
+      await page.getByTestId('pin-notice').waitFor();
+      // Tickets handed off have left for the others by now.
+      await page.waitForFunction(() => !document.querySelector('.ticket-gone, [data-testid^="undo-"]'));
+      await everyShape(page, `left alone, ${kind}`);
+      if (mode === 'station') await first(page, 'start-').click();
+      else {
+        await page.getByTestId('each-8202-1').click();
+        await first(page, 'remake-8202').click();
+        await page.getByTestId('mistake-choice-dropped').click();
+      }
+      await page.getByTestId('pin-sheet').waitFor();
+      await first(page, 'staff-').waitFor();
+      await everyShape(page, `who is working, over the board, ${kind}`);
+      await page.locator('[data-testid^="staff-"]').last().click();
+      await everyShape(page, `PIN, over the board, ${kind}`);
       await page.context().close();
     },
     /** What is there for a moment only: the shape of a screen that loads, a long wait, a failure, a

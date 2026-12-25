@@ -4,9 +4,6 @@ export const WEB_SPANISH: Record<string, string> = {
   'Pair this screen with a kitchen': 'Vincular esta pantalla con una cocina',
   'Owner or manager? Sign in here': '¿Eres dueño o gerente? Inicia sesión aquí',
   'Pair this screen': 'Vincular esta pantalla',
-  'Clear': 'Borrar',
-  'Delete the last digit': 'Borrar el último dígito',
-  'Digit %@': 'Dígito %@',
   'This screen is for the kitchen and the pass. Use the Relay app for the rest.': 'Esta pantalla es para la cocina y el pase. Usa la app Relay para lo demás.',
   'Close': 'Cerrar',
   'Fewer': 'Menos',
@@ -18,4 +15,7 @@ export const WEB_SPANISH: Record<string, string> = {
   'Ticket %@: %@ started': 'Orden %@: %@ empezado',
   'Ticket %@: %@ ready': 'Orden %@: %@ listo',
   'Ticket %@: %@ not ready': 'Orden %@: %@ no está listo',
+  'Sound for new tickets is on': 'El sonido de órdenes nuevas está activado',
+  'Sound for new tickets is off': 'El sonido de órdenes nuevas está apagado',
+  'Only %lld of %lld undone': 'Solo se deshicieron %lld de %lld',
 };

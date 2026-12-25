@@ -31,6 +31,8 @@ export interface SessionOverview {
   businesses: { id: string; name: string; role: string; demo?: boolean; locations: SessionLocation[] }[];
   environment: { name: string; label: string; synthetic: boolean };
   idleLockSeconds: number;
+  /** This kitchen screen was left alone: it shows its tickets, and the next step asks for a PIN. */
+  pinRequired?: boolean;
 }
 
 export interface Modifier {
@@ -46,6 +48,8 @@ export interface Task {
   mine: boolean;
   /** Until when, by the server's clock, the person reading may take this Start back. */
   undoStartUntil?: string | null;
+  /** The same for Ready, which goes back with kitchen.recallTask. */
+  undoReadyUntil?: string | null;
 }
 
 export interface Portion {
@@ -84,6 +88,8 @@ export interface Run {
   state: string;
   version: number;
   reason: string | null;
+  /** Until when, by the server's clock, the person reading may take their Hand off back. */
+  undoHandoffUntil?: string | null;
 }
 
 export interface BoardOrder {
@@ -101,7 +107,7 @@ export interface BoardOrder {
   portions: Portion[];
   heldLines: { orderLineId: string; name: string; heldQuantity: string; hold: string; scheduledFor: string | null }[];
   blockedLines: { orderLineId: string; name: string; reason: string; quantity: string }[];
-  handoffs: { generation: number; kind: string; committedAt: string; by: string | null }[];
+  handoffs: { generation: number; kind: string; committedAt: string; by: string | null; closedByManager?: boolean }[];
 }
 
 export interface Board {
@@ -110,6 +116,8 @@ export interface Board {
   /** Minutes a ticket may take before it counts as late. */
   targetTicketMinutes?: number;
   wholeKitchen: boolean;
+  /** This kitchen screen was left alone. Always false for someone signed in with a password. */
+  pinRequired?: boolean;
   stations: { id: string; label: string }[];
   orders: BoardOrder[];
 }

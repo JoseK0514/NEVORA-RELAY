@@ -99,3 +99,18 @@ test('a refusal because someone got there first says so, for the same codes as t
   assert.ok(codes.length > 10);
   for (const code of [...codes, 'ORDER_VERSION_CONFLICT', 'RUN_VERSION_CONFLICT']) assert.equal(refusal(code), 'This changed on another device', code);
 });
+
+test('a refusal about taking a step back speaks of that step', async () => {
+  const refuse = (code: string) => client([new Response(JSON.stringify({ error: { code, message: code } }), { status: 409 }), new Response(JSON.stringify({ error: { code, message: code } }), { status: 409 })]).api;
+  const said = (code: string, type: string) => refuse(code).command('loc', type, {}).then(() => '', (error: ApiError) => error.message);
+  assert.match(await said('UNDO_WINDOW_CLOSED', 'kitchen.undoHandoff'), /^Hand off can only be undone for 30 seconds/);
+  assert.match(await said('UNDO_WINDOW_CLOSED', 'kitchen.undoStart'), /^Start can only be undone for 30 seconds/);
+  assert.match(await said('UNDO_ORDER_CHANGED', 'kitchen.undoHandoff'), /changed after it was handed off/);
+});
+
+test('a PIN that is needed is not a locked screen', () => {
+  const needed = new ApiError('server', '', 423, 'PIN_REQUIRED');
+  assert.deepEqual([needed.pinRequired, needed.locked, needed.endsAccess], [true, false, false]);
+  const locked = new ApiError('server', '', 423, 'SESSION_LOCKED');
+  assert.deepEqual([locked.pinRequired, locked.locked, locked.endsAccess], [false, true, true]);
+});

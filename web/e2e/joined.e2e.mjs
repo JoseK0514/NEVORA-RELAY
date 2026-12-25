@@ -127,6 +127,9 @@ async function theBurgers(browser, page, server) {
   say('== A kitchen screen, paired and unlocked from the owner’s own screens');
   const line = await openKitchenScreen(browser, page, { name: NAME, label: 'Grill tablet', stations: ['Grill'], pin: '8362' });
 
+  // Nobody started the setup ticket, so its one burger took the recipe written after it came.
+  await eventually(() => server.stock('Ground beef').then((s) => s.reserved), 0.15, 'beef held for the first ticket since the dish has a recipe');
+
   say('== Two burgers from the POS panel, one of them made twice');
   await go(page, '/setup/simulated-pos');
   await id(page, 'simpos-new-ticket').click();
@@ -142,10 +145,10 @@ async function theBurgers(browser, page, server) {
   // The owner keeps the ingredient open: every number that follows arrives without a reload.
   await id(page, 'tab-inventory').click();
   await id(page, 'ingredient-Ground beef').click();
-  await eventually(() => text(page, 'stock-reserved'), 'Reserved 0.300 kg', 'held for the ticket');
+  await eventually(() => text(page, 'stock-reserved'), 'Reserved 0.450 kg', 'held for this ticket and the first one');
   await twoBurgersAndAReplacement(line, server, ticket, { beef: 'Ground beef', buns: 'Buns', perBurger: 0.15 });
   await eventually(() => text(page, 'stock-on-hand'), 'On hand 9.550 kg', 'beef on the open screen: 10 less three portions, never four');
-  await eventually(() => text(page, 'stock-reserved'), 'Reserved 0.000 kg', 'nothing is held any more');
+  await eventually(() => text(page, 'stock-reserved'), 'Reserved 0.150 kg', 'only the first ticket still holds any');
   await shot(page, '02-ingredient-after');
   await measure(page, 'ingredient after the burgers');
 

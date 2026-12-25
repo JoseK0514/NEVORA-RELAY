@@ -31,6 +31,8 @@ export interface AppState {
   live: LiveStore | null;
   /** Shown on the pairing or unlock screen after access ends. */
   notice: string | null;
+  /** Somebody tapped an action on a screen that was left alone: their PIN is asked for over the board. */
+  pinAsked: boolean;
 }
 
 export function workspaceOf(session: SessionOverview): Workspace | null {
@@ -51,10 +53,12 @@ export function workspaceOf(session: SessionOverview): Workspace | null {
 }
 
 export class AppModel {
-  state: AppState = { phase: 'launching', meta: null, deviceContext: null, session: null, workspace: null, live: null, notice: null };
+  state: AppState = { phase: 'launching', meta: null, deviceContext: null, session: null, workspace: null, live: null, notice: null, pinAsked: false };
   readonly api: ApiClient;
   private readonly listeners = new Set<() => void>();
   private retry: ReturnType<typeof setTimeout> | null = null;
+  /** The question for a PIN that is open now, and how to answer everything that waits for it. */
+  private pin: { answer: Promise<boolean>; settle: (entered: boolean) => void } | null = null;
 
   constructor(api: ApiClient = new ApiClient()) {
     this.api = api;
@@ -131,6 +135,7 @@ export class AppModel {
     const workspace = workspaceOf(session);
     this.state.live?.stop();
     const live = workspace && workspace.mode !== 'none' ? new LiveStore(this.api, workspace.location.id, (error) => this.accessLost(error)) : null;
+    if (session.pinRequired) live?.leftAlone();
     this.set({ session, workspace, live, phase: 'ready', notice: null });
     live?.start();
   }
@@ -147,6 +152,61 @@ export class AppModel {
     const token = await this.api.post<{ token: string }>('/auth/device/unlock', { membershipId, pin }, 'device');
     this.api.sessionToken = token.token;
     await this.loadSession();
+  }
+
+  /** Asks for a PIN over the board. Several actions that need one wait for the same answer. */
+  private askForPin(): Promise<boolean> {
+    if (!this.pin) {
+      let settle = (_entered: boolean) => {};
+      const answer = new Promise<boolean>((resolve) => {
+        settle = resolve;
+      });
+      this.pin = { answer, settle };
+      this.set({ pinAsked: true });
+    }
+    return this.pin.answer;
+  }
+
+  private closePin(entered: boolean): void {
+    const pin = this.pin;
+    if (!pin) return;
+    this.pin = null;
+    this.set({ pinAsked: false });
+    pin.settle(entered);
+  }
+
+  /** The PIN sheet was closed without a PIN: what was tapped is not sent. */
+  cancelPin(): void {
+    this.closePin(false);
+  }
+
+  /** Who may unlock this device. The page may have been opened on a screen that was left alone, so it is read when it is needed. */
+  async readDevice(): Promise<void> {
+    this.set({ deviceContext: await this.api.get<DeviceContext>('/auth/device', { credential: 'device' }) });
+  }
+
+  /** Somebody is back at a screen that was left alone. The board stays as it is, now with their session, and what was tapped goes on. */
+  async returnWithPin(membershipId: string, pin: string): Promise<void> {
+    const { live } = this.state;
+    if (!live) return;
+    await live.changeSession(async () => {
+      const token = await this.api.post<{ token: string }>('/auth/device/unlock', { membershipId, pin }, 'device');
+      this.api.sessionToken = token.token;
+    });
+    for (;;) {
+      try {
+        const session = await this.api.get<SessionOverview>('/session');
+        if (this.state.live !== live) return;
+        this.set({ session, workspace: workspaceOf(session) });
+        break;
+      } catch (error) {
+        if (this.state.live !== live) return;
+        if (!(error instanceof ApiError) || error.kind !== 'unreachable') throw error;
+        // The PIN was right and the connection dropped. The board must not name the person before, so this waits.
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+      }
+    }
+    this.closePin(true);
   }
 
   /** Locks the shared screen so the next person must enter their own PIN. */
@@ -183,6 +243,7 @@ export class AppModel {
     // Drop everything scoped to the person before showing anything else.
     this.state.live?.stop();
     this.api.sessionToken = null;
+    this.cancelPin();
     // The lock screen this device showed last stands in until the server confirms it.
     this.set({ live: null, session: null, workspace: null, notice: message, phase: this.state.deviceContext ? 'locked' : 'launching' });
     await this.showPairingOrLock();
@@ -191,11 +252,26 @@ export class AppModel {
   async command(type: string, payload: Record<string, unknown>): Promise<CommandReceipt> {
     const locationId = this.state.workspace?.location.id;
     if (!locationId) throw new ApiError('server', t('Something went wrong. Try again.'));
-    try {
-      return await this.api.command(locationId, type, payload);
-    } catch (error) {
-      if (error instanceof ApiError && (error.sessionEnded || error.locked)) this.accessLost(error);
-      throw error;
+    // After the PIN the same step is sent, with the versions the ticket had when it was tapped: the
+    // server refuses it if the ticket is no longer as it was.
+    for (let asked = false; ; ) {
+      const { live } = this.state;
+      if (live?.getState().pinRequired) {
+        if (!(await this.askForPin())) throw SKIPPED;
+        asked = true;
+      }
+      try {
+        return await this.api.command(locationId, type, payload);
+      } catch (error) {
+        if (!(error instanceof ApiError)) throw error;
+        if (error.pinRequired && live) {
+          live.leftAlone();
+          continue;
+        }
+        error.afterPin = asked;
+        if (error.sessionEnded || error.locked) this.accessLost(error);
+        throw error;
+      }
     }
   }
 }
@@ -211,7 +287,7 @@ const MOVED_ON = new Set([
  * Someone got there first, or it was changed elsewhere. Other refusals with the same status ("that
  * email is already in use") are about what was entered and must not be described this way.
  */
-const changedElsewhere = (error: ApiError): boolean => error.status === 409 && (error.code.endsWith('_VERSION_CONFLICT') || MOVED_ON.has(error.code));
+export const changedElsewhere = (error: ApiError): boolean => error.status === 409 && (error.code.endsWith('_VERSION_CONFLICT') || MOVED_ON.has(error.code));
 
 /** A short title for a refusal, by what kind it is. */
 export function refusalTitle(error: unknown): string {
