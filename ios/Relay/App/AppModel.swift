@@ -43,6 +43,9 @@ final class AppModel: ObservableObject {
     @Published var notice: String?
 
     let api: APIClient?
+    /// A restaurant that was created while the session that lists it could not be loaded. Trying
+    /// again with the same details opens it, and does not create a second one.
+    private var madeButNotOpened: (details: JSONValue, locationId: String)?
 
     private static let sessionKey = "session-token"
     private static let deviceKey = "device-token"
@@ -126,13 +129,17 @@ final class AppModel: ObservableObject {
         phase = .signedOut
     }
 
-    private func loadSession() async throws {
+    /// `opening` is a restaurant this person just made or opened. It is chosen only once the session
+    /// that lists it has loaded, so a failure leaves them where they were.
+    private func loadSession(opening: String? = nil) async throws {
         guard let api else { throw APIError.notConfigured }
         let overview: SessionOverview = try await api.get("/session")
         session = overview
         let locations = overview.businesses.flatMap(\.locations)
         if let pinned = overview.device?.locationId, locations.contains(where: { $0.id == pinned }) {
             select(locationId: pinned)
+        } else if let opening, locations.contains(where: { $0.id == opening }) {
+            select(locationId: opening)
         } else if let current = selectedLocationId, locations.contains(where: { $0.id == current }) {
             select(locationId: current)
         } else if let first = locations.first {
@@ -200,20 +207,35 @@ final class AppModel: ObservableObject {
     }
 
     func createRestaurant(businessName: String, locationName: String, timezone: String, cutoff: String) async throws {
-        guard let api else { throw APIError.notConfigured }
-        let created: CreatedBusiness = try await api.post("/businesses", body: [
+        let details: JSONValue = [
             "businessName": .string(businessName), "locationName": .string(locationName), "timezone": .string(timezone), "serviceDayCutoff": .string(cutoff),
-        ])
-        selectedLocationId = created.locationId
-        try await loadSession()
+        ]
+        try await openRestaurant {
+            if let made = self.madeButNotOpened, made.details == details { return made.locationId }
+            let created: CreatedBusiness = try await $0.post("/businesses", body: details)
+            self.madeButNotOpened = (details, created.locationId)
+            return created.locationId
+        }
+        madeButNotOpened = nil
     }
 
     /// Opens this person's demo restaurant, making it the first time. Starting over replaces it.
     func openDemo(startOver: Bool = false) async throws {
+        try await openRestaurant {
+            let demo: OpenedDemo = try await $0.post("/demo-restaurant", body: ["timezone": .string(TimeZone.current.identifier), "startOver": .bool(startOver)])
+            return demo.locationId
+        }
+    }
+
+    private func openRestaurant(_ make: (APIClient) async throws -> String) async throws {
         guard let api else { throw APIError.notConfigured }
-        let demo: OpenedDemo = try await api.post("/demo-restaurant", body: ["timezone": .string(TimeZone.current.identifier), "startOver": .bool(startOver)])
-        selectedLocationId = demo.locationId
-        try await loadSession()
+        do {
+            let locationId = try await make(api)
+            try await loadSession(opening: locationId)
+        } catch let error as APIError where error.isSessionEnded || error.isLocked {
+            accessLost(error)
+            throw error
+        }
     }
 
     func pairDevice(code: String) async throws {
@@ -285,6 +307,7 @@ final class AppModel: ObservableObject {
         live?.clear()
         live = nil
         session = nil
+        madeButNotOpened = nil
         selectedLocationId = nil
         UserDefaults.standard.removeObject(forKey: "selectedLocationId")
         setSessionToken(nil)

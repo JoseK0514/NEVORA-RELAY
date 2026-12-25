@@ -96,6 +96,11 @@ export class OwnerModel {
   private readonly listeners = new Set<() => void>();
   private retry: ReturnType<typeof setTimeout> | null = null;
   private soon: ReturnType<typeof setTimeout> | null = null;
+  /**
+   * A restaurant that was created while the session that lists it could not be loaded. Trying again
+   * with the same details opens it, and does not create a second one.
+   */
+  private madeButNotOpened: { details: string; locationId: string } | null = null;
 
   constructor(api: ApiClient = new ApiClient('/api/v1', ownerTokens)) {
     this.api = api;
@@ -202,8 +207,13 @@ export class OwnerModel {
   }
 
   async createRestaurant(names: { businessName: string; locationName: string; timezone: string; serviceDayCutoff: string }): Promise<void> {
-    const { locationId } = await this.guarded(() => this.api.post<{ locationId: string }>('/businesses', names));
-    await this.loadSession(locationId);
+    const details = JSON.stringify(names);
+    if (this.madeButNotOpened?.details !== details) {
+      const { locationId } = await this.guarded(() => this.api.post<{ locationId: string }>('/businesses', names));
+      this.madeButNotOpened = { details, locationId };
+    }
+    await this.loadSession(this.madeButNotOpened.locationId);
+    this.madeButNotOpened = null;
   }
 
   /** Opens this person's demo restaurant, made the first time. `startOver` replaces it with a fresh one. */
@@ -246,6 +256,7 @@ export class OwnerModel {
 
   private leave(notice: string | null): void {
     this.api.sessionToken = null;
+    this.madeButNotOpened = null;
     // Everything of this person and place goes before anything else is shown.
     this.open(null, { session: null, phase: 'signedOut', notice });
   }
