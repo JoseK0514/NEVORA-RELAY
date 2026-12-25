@@ -383,7 +383,12 @@ step.
       - Two PINs at the same moment left two people signed in on one shared screen.
       - iOS said that an undecided modifier stops a ticket. It does not; the text says so now. The web's
         text was corrected the same way. This is one sentence of item 14, which is otherwise not built.
-- [ ] A look at those changes by the same reviewer.
+- [x] The same reviewer looked at those changes at `6bb0aeb`: certified, the iOS part on the condition that its
+      simulator run passes. Three small things changed after that: a slower second tap and a second Enter no
+      longer choose an answer either, and the apps say why a PIN can't be set. Known and left as they are:
+      - Somebody with full team access at one location sets the PIN of a manager there. If the owner later
+        invites that manager to a second location, that PIN opens the screens there too, until it is changed.
+      - Several programs started at once in a brand-new folder can fail to create the database (tooling only).
 - [ ] Set the app up in the simulators on José's Mac once phase 1 passes (he agreed). The
       Mac has Xcode 27.2, Node 24 and both simulators; its `Relay-cb2b8bd` folder is not a
       Git checkout, so this means a fresh clone in a new folder, after showing him the

@@ -202,6 +202,8 @@ interface Choice {
  */
 export function MistakeSheet({ order, portion, atPass, other, ctx }: { order: BoardOrder; portion: Portion; atPass: boolean; other: () => void; ctx: SheetContext }) {
   const runner = useRunner();
+  // A choice sends at once. It must be a decision, not the end of the tap or the key that opened this.
+  const [opened] = useState(() => performance.now());
   const choices: Choice[] = [
     { id: 'dropped', stored: 'Dropped', icon: 'dropped' },
     { id: 'made_wrong', stored: 'Made wrong', icon: 'wrong' },
@@ -241,9 +243,9 @@ export function MistakeSheet({ order, portion, atPass, other, ctx }: { order: Bo
       {portion.modifiers.length > 0 || shownNote(portion) ? <p className="quiet">{oneLine(portion)}</p> : null}
       <div className="stack">
         {choices.map((choice) => (
-          <ActionButton key={choice.id} title={remakeReason(choice.stored)} icon={choice.icon} kind="plain" pending={runner.isPending(choice.id)} disabled={busy} testId={`mistake-choice-${choice.id}`} onClick={() => void send(choice)} />
+          <ActionButton key={choice.id} title={remakeReason(choice.stored)} icon={choice.icon} kind="plain" pending={runner.isPending(choice.id)} disabled={busy} testId={`mistake-choice-${choice.id}`} since={opened} onClick={() => void send(choice)} />
         ))}
-        {atPass ? <ActionButton title={t('Something else…')} icon="dots" kind="plain" disabled={busy} hint={t('Type a reason or choose what happened to the food')} testId="mistake-choice-other" onClick={other} /> : null}
+        {atPass ? <ActionButton title={t('Something else…')} icon="dots" kind="plain" disabled={busy} hint={t('Type a reason or choose what happened to the food')} testId="mistake-choice-other" since={opened} onClick={other} /> : null}
       </div>
       <p className="quiet small">{t('The first one is recorded as waste. A new one goes to the kitchen and uses stock when it is started.')}</p>
       <Refusal runner={runner} />

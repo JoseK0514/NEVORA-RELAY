@@ -317,6 +317,10 @@ function MemberSheet({ member, team, done, onCode, onClose }: { member: Member; 
         ) : null}
       </p>
     </div>
+  ) : member.role !== 'owner' && !member.isYou ? (
+    <p className="o-note" data-testid="member-pin-elsewhere">
+      {member.displayName} also works at a location you don’t manage, and their PIN opens the screens there too. Ask the owner to set a new one.
+    </p>
   ) : null;
   const removePart = member.canRemove ? (
     <div className="d-block">

@@ -378,17 +378,21 @@ struct MemberSheet: View {
                         Text("Leave all off to allow every station.")
                     }
                 }
-                Section {
-                    pinField
-                    Button("Set PIN") {
-                        Task { if await setPin() { pin = ""; done(nil) } }
+                if member.canSetPin ?? true {
+                    Section {
+                        pinField
+                        Button("Set PIN") {
+                            Task { if await setPin() { pin = ""; done(nil) } }
+                        }
+                        .frame(minHeight: 44)
+                        .disabled(!pinValid || runner.busy)
+                    } header: {
+                        Text("PIN")
+                    } footer: {
+                        pinFooter
                     }
-                    .frame(minHeight: 44)
-                    .disabled(!pinValid || runner.busy)
-                } header: {
-                    Text("PIN")
-                } footer: {
-                    pinFooter
+                } else {
+                    pinElsewhere
                 }
                 if member.canResetPassword == true { passwordSection }
                 if member.canRemove ?? true { removeSection }
@@ -410,6 +414,8 @@ struct MemberSheet: View {
                     } footer: {
                         pinFooter
                     }
+                } else {
+                    pinElsewhere
                 }
                 if member.canRemove ?? true { removeSection }
             }
@@ -420,6 +426,15 @@ struct MemberSheet: View {
         SecureField("New PIN (4 to 8 digits)", text: $pin)
             .keyboardType(.numberPad)
             .accessibilityIdentifier("member-pin")
+    }
+
+    /// Their PIN is the same everywhere, so only somebody who looks after them everywhere may choose it.
+    private var pinElsewhere: some View {
+        Section("PIN") {
+            Text("\(member.displayName) also works at a location you don’t manage, and their PIN opens the screens there too. Ask the owner to set a new one.")
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("member-pin-elsewhere")
+        }
     }
 
     private var pinFooter: some View {

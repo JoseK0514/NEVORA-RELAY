@@ -633,9 +633,19 @@ await run({ name: 'kitchen', database: 'relay_test_webkitchen' }, async (browser
   await spanish.touchscreen.tap(...finger);
   await sleep(150);
   await spanish.touchscreen.tap(...finger);
+  await sleep(350);
+  await spanish.touchscreen.tap(...finger);
   await dropped.waitFor();
   await sleep(1000);
   check(reported.length === 0 && (await dropped.isVisible()), `the second tap chooses nothing: the sheet waits for an answer (${reported.join()})`);
+  await spanish.keyboard.press('Escape');
+  await dropped.waitFor({ state: 'detached' });
+  await report.focus();
+  await spanish.keyboard.press('Enter');
+  await dropped.waitFor();
+  await spanish.keyboard.press('Enter');
+  await sleep(1000);
+  check(reported.length === 0 && (await dropped.isVisible()), `nor does a second Enter (${reported.join()})`);
   await spanish.keyboard.press('Escape');
   await dropped.waitFor({ state: 'detached' });
   await spanish.evaluate(() => {
