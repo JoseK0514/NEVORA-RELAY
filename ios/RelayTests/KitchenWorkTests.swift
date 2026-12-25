@@ -246,6 +246,21 @@ final class KitchenWorkTests: XCTestCase {
         XCTAssertFalse(KitchenWork.canUndoHandoff(board[2], serverNow: now), "nothing to undo on a ticket that is still here")
     }
 
+    func testATicketAManagerClosedWasHandedOffByNobody() throws {
+        func closed(_ generation: Int, byManager: Any?) throws -> BoardOrder {
+            _ = try order("0046", [Spec(tasks: [("Grill", "ready")])], readiness: "handed_off", runState: "handed_off")
+            var json = lastJSON
+            var entry: [String: Any] = ["generation": generation, "kind": "original", "committedAt": "2026-01-15T18:30:00.000Z", "by": "Dana Owner"]
+            if let byManager { entry["closedByManager"] = byManager }
+            json["handoffs"] = [entry]
+            return try RelayJSON.decoder.decode(BoardOrder.self, from: JSONSerialization.data(withJSONObject: json))
+        }
+        XCTAssertTrue(KitchenWork.isClosedByManager(try closed(1, byManager: true)))
+        XCTAssertFalse(KitchenWork.isClosedByManager(try closed(1, byManager: false)))
+        XCTAssertFalse(KitchenWork.isClosedByManager(try closed(1, byManager: nil)), "a server that does not say so yet")
+        XCTAssertFalse(KitchenWork.isClosedByManager(try closed(2, byManager: true)), "another part of the order was closed, not this one")
+    }
+
     // MARK: After the PIN
 
     func testATapIsCarriedOutAfterThePinOnlyOnATicketThatIsStillAsItWas() throws {

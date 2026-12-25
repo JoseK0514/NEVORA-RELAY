@@ -12,8 +12,9 @@
 // Each test's result bundle includes Xcode's own screen recording, exported with the screenshots.
 //
 // The UI tests coordinate two simulators through a small conductor that only exists for tests:
-// it relays named signals between the two test runs and can stop and start the API process so
-// reconnect behaviour is tested against a real outage.
+// it relays named signals between the two test runs, can stop and start the API process so
+// reconnect behaviour is tested against a real outage, and can make a paired device's PIN session
+// look unused for longer than the server allows, so no test waits 15 minutes.
 //
 // The UI tests run on their own disposable database (relay_test_uitests), recreated at the start, so
 // development data is never read or changed. A running development stack is stopped first and
@@ -23,7 +24,7 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync,
 import { createServer } from 'node:http';
 import { cpus, loadavg } from 'node:os';
 import { join } from 'node:path';
-import { dropDatabase, ensureCluster, ROOT } from './pg.mjs';
+import { ageSessions, dropDatabase, ensureCluster, ROOT } from './pg.mjs';
 import { API_PORT, down, ensureDependencies, ensurePostgresBinaries, farDayCutoff, say, startService, stopService, up } from './stack.mjs';
 
 const IOS = join(ROOT, 'ios');
@@ -254,6 +255,12 @@ function startConductor() {
         say('[conductor] API started');
         return send(200, { started: true });
       }
+      if (area === 'sessions' && req.method === 'POST' && name === 'quiet') {
+        const device = url.searchParams.get('device') ?? '';
+        const aged = ageSessions(UI_DATABASE, device);
+        say(`[conductor] ${device}: ${aged} PIN session(s) left alone`);
+        return aged > 0 ? send(200, { aged }) : send(404, { error: `No open PIN session on a device named "${device}"` });
+      }
       send(404, { error: 'unknown' });
     } catch (e) {
       send(500, { error: String(e?.message ?? e) });
@@ -397,6 +404,8 @@ async function main() {
         results.push(await runTests('kitchen-spanish-iphone', phone, ['RelayUITests/KitchenSpanishTests'], out, env));
         say('== A cook takes back a Start tapped by mistake (iPhone)');
         results.push(await runTests('undo-start-iphone', phone, ['RelayUITests/UndoStartTests'], out, env));
+        say('== A station screen left alone (iPhone)');
+        results.push(await runTests('left-alone-iphone', phone, ['RelayUITests/LeftAloneTests'], out, env));
       }
       if (inGroup('owner')) {
         say('== Reconnect, changed order and revocation (iPad)');

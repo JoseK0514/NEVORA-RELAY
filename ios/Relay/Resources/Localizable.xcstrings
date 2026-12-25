@@ -41,6 +41,16 @@
         }
       }
     },
+    "%@ closed by a manager at %@: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ cerrada por un gerente a las %2$@: %3$@"
+          }
+        }
+      }
+    },
     "%@ handed off at %@ by %@" : {
       "localizations" : {
         "es" : {
@@ -477,6 +487,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Borrar todo"
+          }
+        }
+      }
+    },
+    "Closed by a manager" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrada por un gerente"
+          }
+        }
+      }
+    },
+    "Closed by a manager at %@: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrada por un gerente a las %1$@: %2$@"
           }
         }
       }
