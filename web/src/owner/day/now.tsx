@@ -1,0 +1,150 @@
+// What is happening right now: the live kitchen board, and the overview station by station.
+import { useEffect } from 'react';
+import type { Workspace } from '../../model.ts';
+import { Board } from '../../ui/Board.tsx';
+import { Badge, Elapsed, type IconName, TicketTarget, type Tone } from '../../ui/parts.tsx';
+import { Empty, Row, Screen, Section, useLoad, useOwner } from '../kit.tsx';
+import { IntegrationBadge, Note, useZone } from './parts.tsx';
+import type { Overview } from './shapes.ts';
+import { mayReview, maySeePos, recoveryText, useSetupProgress } from './today.tsx';
+import { dateTime, serviceDay } from './words.ts';
+
+const mayUseKitchen = ['kitchen.view', 'expedite.view', 'kitchen.work'];
+
+/** The pass's board, for the owner: the same tickets and the same actions as the kitchen's own screens. */
+export function KitchenScreen() {
+  const owner = useOwner();
+  const { place, live, session } = owner.state;
+  useEffect(() => {
+    document.title = 'Kitchen · Relay';
+  }, []);
+  if (!place || !live) return null;
+  if (!owner.canAny(mayUseKitchen)) {
+    return (
+      <Screen title="Kitchen">
+        <div className="o-card">
+          <Empty title="No kitchen access" icon="lock">
+            Your role doesn’t include the kitchen board.
+          </Empty>
+        </div>
+      </Screen>
+    );
+  }
+  const workspace: Workspace = {
+    businessName: place.businessName,
+    role: place.role,
+    location: place.location,
+    userName: session?.user.displayName ?? '',
+    mode: 'expediter',
+    can: owner.can,
+  };
+  return (
+    <div className="d-kitchen" data-testid="kitchen">
+      <header className="o-title">
+        <h1 tabIndex={-1}>Kitchen</h1>
+      </header>
+      <Board model={owner} live={live} workspace={workspace} mode="expediter" environment={null} />
+    </div>
+  );
+}
+
+/** A count that leads somewhere. One that is not zero is the thing to read; zeros step back. */
+function Count({ to, title, count, icon, tone = 'neutral', testId }: { to?: string; title: string; count: number; icon: IconName; tone?: Tone; testId?: string }) {
+  return <Row to={to} icon={icon} tone={tone} title={title} value={<span className={count === 0 ? 'd-number d-number-quiet' : 'd-number'}>{count}</span>} testId={testId} />;
+}
+
+export function OverviewScreen() {
+  const owner = useOwner();
+  const zone = useZone();
+  const load = useLoad<Overview>('/overview', undefined, { keep: true });
+  const setup = useSetupProgress();
+  const kitchen = owner.canAny(mayUseKitchen) ? '/kitchen' : undefined;
+  return (
+    <Screen title="Right now" back={{ to: '/today', label: 'Today' }} load={load} testId="overview">
+      {(now) => (
+        <TicketTarget value={owner.state.place?.location.targetTicketMinutes ?? 10}>
+          {now.authority.status === 'recovery' ? (
+            <Section>
+              <Row to="/setup/recovery" icon="firstAid" tone="critical" title={recoveryText} />
+            </Section>
+          ) : null}
+          {setup && !setup.complete ? (
+            <Section>
+              <Row to="/setup/checklist" icon="checklist" title="Finish setting up" detail={`${setup.completedCount} of ${setup.steps.length} steps done`} testId="overview-setup" />
+            </Section>
+          ) : null}
+          {/* What needs someone now, most urgent first. */}
+          <Section title="Tickets right now">
+            {now.kitchen.needsDecision > 0 ? <Count to={kitchen} title="Waiting for a decision" count={now.kitchen.needsDecision} icon="pencil" tone="warning" testId="tile-decisions" /> : null}
+            <Count to={kitchen} title="Ready to hand off" count={now.kitchen.ready} icon="done" tone={now.kitchen.ready > 0 ? 'good' : 'neutral'} testId="tile-ready" />
+            <Count to={kitchen} title="In the kitchen" count={now.kitchen.cooking} icon="flame" testId="tile-cooking" />
+            <Count to={kitchen} title="Held" count={now.kitchen.held} icon="pause" testId="tile-held" />
+            {now.kitchen.oldestOpenAt ? <Row icon="clock" title="Oldest open ticket" trailing={<Elapsed since={now.kitchen.oldestOpenAt} />} /> : null}
+          </Section>
+          {now.stations.length > 0 ? (
+            <Section title="Portions at each station" testId="overview-stations">
+              {now.stations.map((station) => (
+                <Row
+                  key={station.id}
+                  title={station.label}
+                  detail={
+                    station.queued === 0 && station.preparing === 0 ? (
+                      'Nothing waiting'
+                    ) : (
+                      <span className="badges d-badges">
+                        {station.queued > 0 ? <Badge text={`${station.queued} to start`} tone="neutral" icon="tray" /> : null}
+                        {station.preparing > 0 ? <Badge text={`${station.preparing} started`} tone="warning" icon="flame" /> : null}
+                      </span>
+                    )
+                  }
+                  trailing={station.oldestAt && station.queued + station.preparing > 0 ? <Elapsed since={station.oldestAt} /> : undefined}
+                  testId={`station-${station.label}`}
+                />
+              ))}
+            </Section>
+          ) : null}
+          {owner.can('orders.view') ? (
+            <Section title={`Today · ${serviceDay(now.serviceDay)}`}>
+              <Count to={`/orders?day=${now.serviceDay}`} title="Orders" count={now.kitchen.ordersToday} icon="receipt" testId="overview-orders" />
+              <Count to={`/orders?day=${now.serviceDay}&state=handed_off`} title="Handed off" count={now.kitchen.handedOffToday} icon="seal" testId="overview-handed-off" />
+            </Section>
+          ) : null}
+          {owner.can('inventory.view') ? (
+            <Section title="Stock">
+              {/* Only what needs a look; a row of zeros says nothing. */}
+              {now.inventory.negative + now.inventory.low + now.inventory.incompleteCoverage === 0 ? <Row icon="done" title="No stock warnings" /> : null}
+              {now.inventory.negative > 0 ? <Count to="/inventory" title="Below zero" count={now.inventory.negative} icon="belowZero" tone="critical" testId="tile-negative" /> : null}
+              {now.inventory.low > 0 ? <Count to="/inventory" title="Running low" count={now.inventory.low} icon="alert" tone="warning" testId="tile-low" /> : null}
+              {now.inventory.incompleteCoverage > 0 ? <Count to="/inventory" title="Menu items without stock tracking" count={now.inventory.incompleteCoverage} icon="question" tone="warning" testId="tile-coverage" /> : null}
+            </Section>
+          ) : null}
+          <Section title="Exceptions">
+            {now.exceptions.open === 0 ? <Row icon="done" title="No open exceptions" /> : null}
+            {now.exceptions.latest.map((item) => (
+              <Row key={item.id} to={owner.canAny(mayReview) ? '/setup/problems' : undefined} title={item.summary} detail={dateTime(item.createdAt, zone)} />
+            ))}
+            {now.exceptions.open > now.exceptions.latest.length && owner.canAny(mayReview) ? <Row to="/setup/problems" title={`See all ${now.exceptions.open}`} /> : null}
+          </Section>
+          <Section title="POS">
+            {now.integration ? (
+              <Row
+                to={owner.canAny(maySeePos) ? '/setup/pos' : undefined}
+                title={now.integration.displayName}
+                detail={
+                  <>
+                    <span className="d-badges">
+                      <IntegrationBadge status={now.integration.status} />
+                    </span>
+                    {now.integration.lastAppliedAt ? <span className="d-reason">Last ticket applied {dateTime(now.integration.lastAppliedAt, zone)}</span> : null}
+                  </>
+                }
+              />
+            ) : (
+              <Note icon="unplugged" title="No POS connected" />
+            )}
+          </Section>
+        </TicketTarget>
+      )}
+    </Screen>
+  );
+}

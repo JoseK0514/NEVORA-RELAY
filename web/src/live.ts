@@ -35,16 +35,19 @@ export class LiveStore {
   private readonly api: ApiClient;
   private readonly locationId: string;
   private readonly onAccessLost: (error: ApiError) => void;
+  /** Told of every change the server reports, for screens that read something other than the board. */
+  private readonly onChange: () => void;
   private readonly listeners = new Set<() => void>();
   private stopper: AbortController | null = null;
   private refreshTimer: ReturnType<typeof setTimeout> | null = null;
   private streamCursor: string | null = null;
   private needsSnapshot = true;
 
-  constructor(api: ApiClient, locationId: string, onAccessLost: (error: ApiError) => void) {
+  constructor(api: ApiClient, locationId: string, onAccessLost: (error: ApiError) => void, onChange: () => void = () => {}) {
     this.api = api;
     this.locationId = locationId;
     this.onAccessLost = onAccessLost;
+    this.onChange = onChange;
   }
 
   subscribe = (listener: () => void): (() => void) => {
@@ -224,6 +227,7 @@ export class LiveStore {
 
   /** Coalesces bursts of events into one snapshot reload. */
   private scheduleRefresh(): void {
+    this.onChange();
     if (this.refreshTimer) clearTimeout(this.refreshTimer);
     this.refreshTimer = setTimeout(() => {
       this.refreshTimer = null;

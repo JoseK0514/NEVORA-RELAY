@@ -17,6 +17,11 @@ export interface Workspace {
   can(permission: string): boolean;
 }
 
+/** Whoever sends the kitchen's actions: a paired screen, or the owner's own session. */
+export interface Commander {
+  command(type: string, payload: Record<string, unknown>): Promise<CommandReceipt>;
+}
+
 export interface AppState {
   phase: Phase;
   meta: Meta | null;
@@ -247,9 +252,9 @@ export class ActionRunner {
     this.changed();
   }
 
-  fail(error: unknown): void {
+  fail(error: unknown, title = refusalTitle(error)): void {
     const message = error instanceof Error ? error.message : String(error);
-    this.feedback = { kind: 'error', title: refusalTitle(error), message, id: ++this.counter };
+    this.feedback = { kind: 'error', title, message, id: ++this.counter };
     this.changed();
   }
 
