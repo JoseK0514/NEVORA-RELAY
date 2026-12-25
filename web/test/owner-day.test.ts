@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { match, tabOf } from '../src/owner/match.ts';
+import { match, tabAfter, tabOf } from '../src/owner/match.ts';
 import * as words from '../src/owner/day/words.ts';
 
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(`../../contracts/fixtures/${name}.json`, import.meta.url), 'utf8'));
@@ -35,6 +35,15 @@ test('each screen keeps its tab marked', () => {
   for (const path of ['/inventory', '/inventory/items/3', '/recipes', '/recipes/8f']) assert.equal(tabOf(path), '/inventory', path);
   assert.equal(tabOf('/setup/pos'), '/setup');
   assert.equal(tabOf('/nowhere'), null);
+});
+
+test('an order stays in the tab it was opened from', () => {
+  assert.equal(tabAfter('/orders/8f', '/inventory'), '/inventory', 'from stock history');
+  assert.equal(tabAfter('/orders/8f/portions/2', '/inventory'), '/inventory', 'and on to one portion');
+  assert.equal(tabAfter('/orders/8f', '/setup'), '/setup');
+  assert.equal(tabAfter('/orders/8f', null), '/today', 'opened by its address');
+  assert.equal(tabAfter('/orders', '/inventory'), '/today', 'the list of orders has a tab of its own');
+  assert.equal(tabAfter('/inventory/3', '/today'), '/inventory');
 });
 
 test('no two of the day screens share an address, and the agreed ones are all there', () => {

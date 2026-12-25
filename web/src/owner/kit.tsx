@@ -81,8 +81,10 @@ export function useActions(): ActionRunner {
 }
 
 /** One owner screen: its title, the way back, its actions, and its content once loaded. */
-export function Screen<T>({ title, back, actions, runner, load, children, testId }: {
+export function Screen<T>({ title, name = title, back, actions, runner, load, children, testId }: {
   title: string;
+  /** What the browser's tab and the way back from the next screen call it, where the title says too little on its own. */
+  name?: string;
   back?: { to: string; label: string };
   actions?: ReactNode;
   runner?: ActionRunner;
@@ -91,8 +93,8 @@ export function Screen<T>({ title, back, actions, runner, load, children, testId
   testId?: string;
 }) {
   useEffect(() => {
-    document.title = `${title} · Relay`;
-  }, [title]);
+    document.title = `${name} · Relay`;
+  }, [name]);
   const body = typeof children === 'function' ? (load?.data != null ? children(load.data) : null) : children;
   return (
     <div className="o-screen" data-testid={testId}>

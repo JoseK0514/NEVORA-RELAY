@@ -26,3 +26,8 @@ const TAB_OF: Record<string, string> = { today: '/today', orders: '/today', over
 export function tabOf(path: string): string | null {
   return TAB_OF[path.split('/')[1] ?? ''] ?? null;
 }
+
+/** The tab once `path` is opened from a screen of the tab `from`: an order is read from many lists, and stays in the tab it was opened from. */
+export function tabAfter(path: string, from: string | null): string | null {
+  return (/^\/orders\/./.test(path) ? from : null) ?? tabOf(path);
+}

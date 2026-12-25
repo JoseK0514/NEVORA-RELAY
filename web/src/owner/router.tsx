@@ -1,6 +1,6 @@
 // Addresses for the owner screens: /owner/today, /owner/inventory/:id and so on.
 import { type AnchorHTMLAttributes, type ReactNode, useMemo, useSyncExternalStore } from 'react';
-import type { Params } from './match.ts';
+import { type Params, tabAfter, tabOf } from './match.ts';
 
 export { match, type Params } from './match.ts';
 
@@ -15,11 +15,15 @@ export interface OwnerRoute {
 interface Visit {
   from?: string;
   fromTitle?: string;
+  /** The tab it belongs to, where that depends on where it was opened from. */
+  tab?: string | null;
   scroll?: number;
 }
 const visit = (): Visit => (history.state as Visit | null) ?? {};
 const here = () => `${location.pathname.slice(BASE.length).replace(/\/+$/, '') || '/'}${location.search}`;
 const pathOf = (address: string) => address.split('?')[0];
+
+const tabHere = (): string | null => visit().tab ?? tabOf(pathOf(here()) ?? '/');
 
 const listeners = new Set<() => void>();
 const changed = () => {
@@ -39,7 +43,7 @@ export function navigate(path: string, replace = false): void {
   else {
     const from = here();
     history.replaceState({ ...visit(), scroll: window.scrollY }, '');
-    history.pushState({ from, fromTitle: document.title.split(' · ')[0] } satisfies Visit, '', `${BASE}${path}`);
+    history.pushState({ from, fromTitle: document.title.split(' · ')[0], tab: tabAfter(pathOf(path) ?? path, tabHere()) } satisfies Visit, '', `${BASE}${path}`);
   }
   window.scrollTo(0, 0);
   changed();
@@ -71,6 +75,11 @@ function useAddress<T extends string>(read: () => T): T {
 
 export function usePath(): string {
   return useAddress(() => location.pathname.slice(BASE.length).replace(/\/+$/, '') || '/');
+}
+
+/** The tab to show as the current one. */
+export function useTab(): string | null {
+  return useAddress(() => tabHere() ?? '') || null;
 }
 
 /** The part of the address after "?", for filters: they survive going into a row and back. */

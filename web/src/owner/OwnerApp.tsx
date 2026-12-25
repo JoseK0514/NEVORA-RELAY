@@ -9,9 +9,8 @@ import { dayRoutes } from './day/routes.tsx';
 import { time } from './day/words.ts';
 import { DemoLabel } from './demo.tsx';
 import { Empty, OwnerContext, Screen } from './kit.tsx';
-import { tabOf } from './match.ts';
 import { OwnerModel } from './model.ts';
-import { Link, match, navigate, usePath } from './router.tsx';
+import { Link, match, navigate, usePath, useTab } from './router.tsx';
 import { toSetup } from './setup.ts';
 import { SignedOut } from './SignIn.tsx';
 import { stockRoutes } from './stock/routes.tsx';
@@ -36,6 +35,7 @@ export default function OwnerApp() {
   const [model] = useState(() => new OwnerModel());
   const state = useStore(model, model.getState);
   const path = usePath();
+  const current = useTab();
   useEffect(() => {
     void model.start();
     // Coming back to the tab: read again instead of trusting what was left on screen.
@@ -69,7 +69,6 @@ export default function OwnerApp() {
     screen = route.render(params);
     break;
   }
-  const current = tabOf(path);
   const { demo } = state.place;
   if (demo && NOT_IN_DEMO.has(path)) {
     screen = (
