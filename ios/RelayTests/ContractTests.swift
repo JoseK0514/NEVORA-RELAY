@@ -28,6 +28,24 @@ final class ContractTests: XCTestCase {
         XCTAssertFalse(device.staff.isEmpty)
     }
 
+    func testScreensAreToldWhetherActingTakesAPinAndWhatCanBeTakenBack() throws {
+        XCTAssertEqual(try Fixture.decode(SessionOverview.self, "session-station").pinRequired, false)
+        XCTAssertEqual(try Fixture.decode(SessionOverview.self, "session-owner").pinRequired, false, "never for a password sign-in")
+        let board = try Fixture.decode(Board.self, "board-station")
+        XCTAssertEqual(board.pinRequired, false)
+        // Nil must mean "not offered", never "sent under another name".
+        for name in ["board-station", "board-expediter", "board-owner"] {
+            let json = try JSONSerialization.jsonObject(with: Fixture.data(name)) as? [String: Any]
+            let orders = json?["orders"] as? [[String: Any]] ?? []
+            let runs = orders.compactMap { $0["run"] as? [String: Any] }
+            XCTAssertFalse(runs.isEmpty, name)
+            XCTAssertTrue(runs.allSatisfy { $0.keys.contains("undoHandoffUntil") }, name)
+            let tasks = orders.flatMap { $0["portions"] as? [[String: Any]] ?? [] }.flatMap { $0["tasks"] as? [[String: Any]] ?? [] }
+            XCTAssertFalse(tasks.isEmpty, name)
+            XCTAssertTrue(tasks.allSatisfy { $0.keys.contains("undoReadyUntil") }, name)
+        }
+    }
+
     func testBoardSnapshots() throws {
         let held = try Fixture.decode(Board.self, "board-held")
         let heldOrder = try XCTUnwrap(held.orders.first { $0.displayReference == "0042" })

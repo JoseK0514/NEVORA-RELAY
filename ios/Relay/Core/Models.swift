@@ -106,6 +106,9 @@ struct SessionOverview: Decodable {
     let businesses: [Business]
     let environment: Environment
     let idleLockSeconds: Int
+    /// The kitchen screen was left alone: its tickets can be read, and acting takes a PIN. Absent
+    /// from an older server, which locked the device instead.
+    let pinRequired: Bool?
 
     /// The location to show: the one a shared device belongs to, the one asked for (`opening`), or
     /// the one that was open. If that is gone, another one, or nil when there is none. `inDemo` says
@@ -175,6 +178,8 @@ struct Board: Decodable {
     /// Minutes a ticket may take before it counts as late. Absent from an older server.
     let targetTicketMinutes: Int?
     let wholeKitchen: Bool
+    /// The screen was left alone: tickets keep coming, and acting takes a PIN.
+    let pinRequired: Bool?
     let stations: [StationRef]
     let orders: [BoardOrder]
 }
@@ -187,6 +192,9 @@ struct BoardOrder: Decodable, Identifiable, Equatable {
         let state: String
         let version: Int
         let reason: String?
+        /// Until when, by the server's clock, the person reading may take their Hand off back.
+        /// Nil when they may not: someone else tapped it, time is up, or the order changed since.
+        let undoHandoffUntil: Date?
     }
     struct Change: Decodable, Identifiable, Equatable {
         let id: String
@@ -222,6 +230,8 @@ struct BoardOrder: Decodable, Identifiable, Equatable {
         let kind: String
         let committedAt: Date
         let by: String?
+        /// A manager closed a ticket nobody had tapped. Nobody handed it off.
+        let closedByManager: Bool?
     }
 
     let id: String
@@ -264,6 +274,8 @@ struct Portion: Decodable, Identifiable, Equatable {
         /// Until when, by the server's clock, the person reading may take this Start back.
         /// Nil when they may not: someone else started it, time is up, or another station began.
         let undoStartUntil: Date?
+        /// The same for Ready, which goes back with kitchen.recallTask.
+        let undoReadyUntil: Date?
     }
 
     let attemptId: String

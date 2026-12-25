@@ -83,7 +83,16 @@ enum APIError: Error, Equatable {
     /// A wrong password or PIN. It shares its status with an ended session, but it is a refusal of
     /// what was typed: the person must be told, or the field just empties with no explanation.
     var isWrongSecret: Bool { code == "INVALID_PIN" || code == "INVALID_CREDENTIALS" }
-    var isLocked: Bool { status == 423 }
+    /// The device was locked: the session is over and the tickets are put away.
+    var isLocked: Bool { status == 423 && !needsPin }
+    /// The kitchen screen was left alone. The session goes on and the tickets stay; this one action
+    /// waits until somebody enters their PIN.
+    var needsPin: Bool { status == 423 && code == "PIN_REQUIRED" }
+    /// Too many wrong tries: how long to wait before the next one.
+    var retryAfterSeconds: Int? {
+        if case let .server(_, _, _, _, seconds) = self { return seconds }
+        return nil
+    }
 
     private static let locationClosedCode = "LOCATION_CLOSED"
     /// Still signed in, but this place is no longer open to this person. Only the live store says so.
@@ -130,6 +139,9 @@ enum APIError: Error, Equatable {
         case "UNDO_OTHER_STATION_STARTED": return String(localized: "Another station has already started this one, so Start can’t be undone.")
         case "UNDO_NOT_YOURS": return String(localized: "Only the person who tapped Start can undo it.")
         case "UNDO_NOT_AVAILABLE": return String(localized: "There is no Start to undo here.")
+        case "UNDO_ORDER_CHANGED": return String(localized: "The order changed after it was handed off, so this can’t be undone. Check the change on the ticket.")
+        case "PIN_REQUIRED" where status == 423: return String(localized: "Enter your PIN to continue.")
+        case "RATE_LIMITED": return retryAfterSeconds.map(Self.tooManyTries)
         case "ALREADY_HANDED_OFF": return String(localized: "This order was already handed off.")
         case "RUN_CLOSED": return String(localized: "This order was already handed off or canceled.")
         case "HANDOFF_BLOCKED": return String(localized: "This order is not ready to hand off yet.")
@@ -139,6 +151,12 @@ enum APIError: Error, Equatable {
         case "INVALID_PIN" where status == 401: return String(localized: "That PIN didn’t match. Try again.")
         default: return nil
         }
+    }
+
+    /// "Too many wrong tries. Try again in 30 sec." Whole minutes are rounded up.
+    static func tooManyTries(seconds: Int) -> String {
+        let wait = Format.duration(seconds: seconds < 60 ? max(1, seconds) : (seconds + 59) / 60 * 60)
+        return String(localized: "Too many wrong tries. Try again in \(wait).")
     }
 
     var message: String {
@@ -151,6 +169,17 @@ enum APIError: Error, Equatable {
             return String(localized: "The server sent something this version of the app can’t read. Update the app or try again.")
         case .notConfigured:
             return String(localized: "This build isn’t connected to a server.")
+        }
+    }
+
+    /// The same refusal has the same code for Start and for Hand off, and not the same words.
+    func message(for command: String) -> String {
+        guard command == "kitchen.undoHandoff" else { return message }
+        switch code {
+        case "UNDO_WINDOW_CLOSED": return String(localized: "Hand off can only be undone for 30 seconds. If something is missing, open a replacement.")
+        case "UNDO_NOT_YOURS": return String(localized: "Only the person who tapped Hand off can undo it.")
+        case "UNDO_NOT_AVAILABLE": return String(localized: "This order is not handed off, so there is nothing to undo.")
+        default: return message
         }
     }
 }

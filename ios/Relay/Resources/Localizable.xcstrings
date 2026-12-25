@@ -121,6 +121,26 @@
         }
       }
     },
+    "%lld at %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld en %2$@"
+          }
+        }
+      }
+    },
+    "%lld digits entered" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dígitos escritos"
+          }
+        }
+      }
+    },
     "%lld hr %lld min" : {
       "localizations" : {
         "es" : {
@@ -167,6 +187,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld × %2$@"
+          }
+        }
+      }
+    },
+    "1 digit entered" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 dígito escrito"
           }
         }
       }
@@ -287,6 +317,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Disponible"
+          }
+        }
+      }
+    },
+    "Being made" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En preparación"
           }
         }
       }
@@ -421,6 +461,16 @@
         }
       }
     },
+    "Clear" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borrar todo"
+          }
+        }
+      }
+    },
     "Code %@" : {
       "localizations" : {
         "es" : {
@@ -501,6 +551,16 @@
         }
       }
     },
+    "Delete the last digit" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borrar el último dígito"
+          }
+        }
+      }
+    },
     "Delivery" : {
       "localizations" : {
         "es" : {
@@ -517,6 +577,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dev"
+          }
+        }
+      }
+    },
+    "Digit %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dígito %@"
           }
         }
       }
@@ -571,12 +641,42 @@
         }
       }
     },
+    "Empty" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vacío"
+          }
+        }
+      }
+    },
     "Enter PIN for %@" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Escribe el PIN de %@"
+          }
+        }
+      }
+    },
+    "Enter your PIN" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe tu PIN"
+          }
+        }
+      }
+    },
+    "Enter your PIN to continue." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe tu PIN para seguir."
           }
         }
       }
@@ -687,6 +787,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Entregar"
+          }
+        }
+      }
+    },
+    "Hand off can only be undone for 30 seconds. If something is missing, open a replacement." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La entrega solo se puede deshacer durante 30 segundos. Si falta algo, usa Reponer."
+          }
+        }
+      }
+    },
+    "Hand off undone on ticket %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrega deshecha en la orden %@"
           }
         }
       }
@@ -941,16 +1061,6 @@
         }
       }
     },
-    "Missing" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Falta"
-          }
-        }
-      }
-    },
     "Missing from the order" : {
       "localizations" : {
         "es" : {
@@ -997,6 +1107,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hace falta el PIN del dueño o de un gerente. Al quitar la vinculación, este dispositivo sale del restaurante hasta que se vincule de nuevo."
+          }
+        }
+      }
+    },
+    "New" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nueva"
           }
         }
       }
@@ -1077,6 +1197,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No hay órdenes para esta estación"
+          }
+        }
+      }
+    },
+    "Not all of it was sent" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se envió todo"
           }
         }
       }
@@ -1191,6 +1321,16 @@
         }
       }
     },
+    "Off" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivado"
+          }
+        }
+      }
+    },
     "Oldest ticket · %@" : {
       "localizations" : {
         "es" : {
@@ -1211,6 +1351,16 @@
         }
       }
     },
+    "On" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activado"
+          }
+        }
+      }
+    },
     "On hand" : {
       "localizations" : {
         "es" : {
@@ -1227,6 +1377,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Detenida: un gerente debe revisar esta orden"
+          }
+        }
+      }
+    },
+    "Only the person who tapped Hand off can undo it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo la persona que tocó Entregar puede deshacerlo."
           }
         }
       }
@@ -1437,6 +1597,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Listas para entregar: %lld"
+          }
+        }
+      }
+    },
+    "Ready undone on ticket %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listo deshecho en la orden %@"
           }
         }
       }
@@ -1831,6 +2001,16 @@
         }
       }
     },
+    "Sound for new tickets" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sonido de órdenes nuevas"
+          }
+        }
+      }
+    },
     "Staff meal" : {
       "localizations" : {
         "es" : {
@@ -1997,6 +2177,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La cocina los hace otra vez para la misma venta, y descuentan inventario de nuevo al empezar. La primera entrega queda en el historial de la orden."
+          }
+        }
+      }
+    },
+    "The next step asks for a PIN" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El próximo paso pide un PIN"
+          }
+        }
+      }
+    },
+    "The order changed after it was handed off, so this can’t be undone. Check the change on the ticket." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La orden cambió después de entregarla, así que ya no se puede deshacer. Revisa el cambio en la orden."
           }
         }
       }
@@ -2201,6 +2401,16 @@
         }
       }
     },
+    "This order is not handed off, so there is nothing to undo." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta orden no está entregada, así que no hay nada que deshacer."
+          }
+        }
+      }
+    },
     "This order is not ready to hand off yet." : {
       "localizations" : {
         "es" : {
@@ -2241,6 +2451,26 @@
         }
       }
     },
+    "This screen was left alone. What you tapped is sent after your PIN." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nadie usó esta pantalla por un rato. Lo que tocaste se envía después de tu PIN."
+          }
+        }
+      }
+    },
+    "This ticket has changed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta orden cambió"
+          }
+        }
+      }
+    },
     "This ticket went back to the kitchen while this was open. Check it before you send more." : {
       "localizations" : {
         "es" : {
@@ -2257,6 +2487,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Orden %@"
+          }
+        }
+      }
+    },
+    "Ticket %@ is no longer as it was when you tapped it, so that was not sent. Check the ticket and tap again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La orden %@ ya no está como cuando la tocaste, así que eso no se envió. Revisa la orden y toca otra vez."
+          }
+        }
+      }
+    },
+    "Ticket %@: %lld of %lld went through." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orden %1$@: se hicieron %2$lld de %3$lld."
           }
         }
       }
@@ -2311,6 +2561,16 @@
         }
       }
     },
+    "Too many wrong tries. Try again in %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demasiados intentos fallidos. Intenta otra vez en %@."
+          }
+        }
+      }
+    },
     "Try again" : {
       "localizations" : {
         "es" : {
@@ -2347,6 +2607,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deshacer"
+          }
+        }
+      }
+    },
+    "Undo Hand off for ticket %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deshacer la entrega de la orden %@"
+          }
+        }
+      }
+    },
+    "Undo Ready for %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deshacer listo de %@"
           }
         }
       }
@@ -2481,6 +2761,16 @@
         }
       }
     },
+    "You can try again now." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya puedes intentar otra vez."
+          }
+        }
+      }
+    },
     "Your access ended. Sign in again to continue." : {
       "localizations" : {
         "es" : {
@@ -2577,6 +2867,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "alguien"
+          }
+        }
+      }
+    },
+    "waiting for %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "falta %@"
           }
         }
       }

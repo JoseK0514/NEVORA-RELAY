@@ -31,6 +31,9 @@ final class LiveStore: ObservableObject {
     /// Increases whenever the server reports any change; screens watch it to refresh themselves.
     @Published private(set) var changeCount = 0
     @Published var authorityNotice: String?
+    /// Nobody has used this kitchen screen for a while. Its tickets stay and keep coming, and acting
+    /// takes a PIN. The server decides; this is what it last said.
+    @Published private(set) var leftAlone = false
 
     let locationId: String
     private let api: APIClient
@@ -114,6 +117,27 @@ final class LiveStore: ObservableObject {
         }
     }
 
+    /// The server asked for a PIN, or said that it will.
+    func noteLeftAlone() {
+        if !leftAlone { leftAlone = true }
+    }
+
+    /// Somebody entered their PIN: the same board goes on with their session. What is on screen stays
+    /// until the first answer to that session replaces it, and answers still on their way to the one
+    /// before it are not shown. Returns once the board was read, or could not be.
+    func carryOn() async {
+        runner?.cancel()
+        runner = nil
+        streamOpen = false
+        reads.stop()
+        reads.discard()
+        leftAlone = false
+        start()
+        // Their stations may be others, which no event reports. Asked for again until it is there.
+        reads.need()
+        await refresh()
+    }
+
     /// Forget everything held for this location.
     func clear() {
         stop()
@@ -174,6 +198,7 @@ final class LiveStore: ObservableObject {
                 boardAvailable = true
                 lastSyncedAt = received
                 serverClockOffset = fresh.serverTime.timeIntervalSince(received)
+                if leftAlone != (fresh.pinRequired == true) { leftAlone = fresh.pinRequired == true }
                 showConnection()
             }
             if adoptCursor {
@@ -218,6 +243,8 @@ final class LiveStore: ObservableObject {
         var parser = ServerEventParser()
         for try await byte in bytes {
             guard let event = parser.feed(byte) else { continue }
+            // What was still on its way to a session that has been replaced says nothing about this one.
+            try Task.checkCancellation()
             if event.name == "stream.open" { onOpen() }
             try handle(event)
         }
@@ -234,6 +261,11 @@ final class LiveStore: ObservableObject {
             reads.resume()
         case "heartbeat":
             showConnection()
+        case "session.idle":
+            // Not an ending: the stream stays open and the tickets keep coming. The board is read again
+            // for what it no longer offers, such as Undo.
+            noteLeftAlone()
+            scheduleRefresh()
         case "cursor.advance":
             accept(payload)
         case "reset.required":

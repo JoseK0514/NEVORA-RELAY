@@ -73,6 +73,52 @@ enum KitchenWork {
         }
     }
 
+    /// The same for Ready. The step itself is `kitchen.recallTask`, sent once for each portion.
+    static func recallable(_ entries: [Entry], serverNow: Date) -> [Entry] {
+        entries.filter { entry in
+            guard entry.task.state == "ready", let until = entry.task.undoReadyUntil else { return false }
+            return until > serverNow
+        }
+    }
+
+    /// Whether the reader may still take their Hand off back.
+    static func canUndoHandoff(_ order: BoardOrder, serverNow: Date) -> Bool {
+        guard order.readiness == "handed_off", let until = order.run?.undoHandoffUntil else { return false }
+        return until > serverNow
+    }
+
+    /// The tickets in front of the pass, and the ones that are done. Food that is ready leaves first;
+    /// everything else stays oldest first, as the server sends it. A ticket that was just handed off
+    /// stays where it is while that can be undone, so Undo is where the finger was.
+    static func passTickets(_ orders: [BoardOrder], serverNow: Date) -> (open: [BoardOrder], done: [BoardOrder]) {
+        var leaving: [BoardOrder] = [], waiting: [BoardOrder] = [], done: [BoardOrder] = []
+        for order in orders {
+            if order.readiness == "ready" || canUndoHandoff(order, serverNow: serverNow) {
+                leaving.append(order)
+            } else if order.readiness == "handed_off" {
+                done.append(order)
+            } else {
+                waiting.append(order)
+            }
+        }
+        return (leaving + waiting, done)
+    }
+
+    /// Whether a ticket is still as it was when somebody tapped on it. What was tapped on a screen
+    /// that was left alone is carried out after the PIN only then.
+    static func isAsItWas(now: BoardOrder?, saw: BoardOrder) -> Bool {
+        guard let now else { return false }
+        func versions(_ order: BoardOrder) -> [String: Int] {
+            Dictionary(order.portions.map { ($0.attemptId, $0.version) }, uniquingKeysWith: { first, _ in first })
+        }
+        func mine(_ order: BoardOrder) -> Set<String> {
+            Set(order.portions.flatMap { $0.tasks.filter(\.mine).map(\.id) })
+        }
+        // Somebody with other stations sees other work on the same ticket.
+        return now.id == saw.id && now.version == saw.version && now.run?.id == saw.run?.id && now.run?.version == saw.run?.version
+            && now.readiness == saw.readiness && versions(now) == versions(saw) && mine(now) == mine(saw)
+    }
+
     /// The reader's rows for a ticket, in ticket order.
     static func stationGroups(_ order: BoardOrder) -> [StationGroup] {
         var keys: [String] = []
@@ -211,6 +257,31 @@ enum KitchenWork {
         var count: Int { portions.count }
         /// Portions that are cooking or cooked, which is what a remake can be ordered for.
         var remakeable: [Portion] { portions.filter { $0.state == "preparing" || $0.state == "ready" } }
+    }
+
+    /// A station that has not finished its part of a row, and for how many of the row's portions.
+    struct Owing: Equatable {
+        let stationLabel: String
+        let count: Int
+    }
+
+    /// The stations a row still waits for, in the order of their names. Empty when all of it is ready.
+    static func owing(_ group: PassGroup) -> [Owing] {
+        var labels: [String: String] = [:]
+        var counts: [String: Int] = [:]
+        for portion in group.portions {
+            for task in portion.tasks where pendingStates.contains(task.state) {
+                labels[task.stationId] = task.stationLabel
+                counts[task.stationId, default: 0] += 1
+            }
+        }
+        return counts.map { Owing(stationLabel: labels[$0.key] ?? "", count: $0.value) }
+            .sorted { $0.stationLabel.localizedStandardCompare($1.stationLabel) == .orderedAscending }
+    }
+
+    /// Whether the whole row is made, by every station.
+    static func isMade(_ group: PassGroup) -> Bool {
+        group.portions.allSatisfy { portion in !portion.tasks.isEmpty && portion.tasks.allSatisfy { $0.state == "ready" } }
     }
 
     static func passGroups(_ order: BoardOrder) -> [PassGroup] {

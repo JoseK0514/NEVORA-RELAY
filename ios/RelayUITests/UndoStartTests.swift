@@ -1,6 +1,6 @@
 import XCTest
 
-/// A cook taps Start on the wrong ticket and takes it back.
+/// A cook taps Start on the wrong ticket and takes it back, and later a Ready.
 ///
 /// Undo is offered for 30 seconds to the person who tapped Start. The test follows the stock:
 /// a Start uses the beef, the undo returns exactly that much, starting again uses it once, and
@@ -61,6 +61,22 @@ final class UndoStartTests: RelayUITestCase {
         XCTAssertTrue(element("ready-\(ticket)-1").exists, "Ready stays once Undo is gone")
         capture("undo-03-offer-ended")
         try expectBeef(api, used: stillStarted + Decimal(string: "0.150")!, from: before, "the offer ended: the Start stands")
+
+        // Ready is taken back in the same place, and moves no stock. When the 30 seconds run out
+        // before the tap, "Not ready" stands there and does the same.
+        press(element("ready-\(ticket)-1"))
+        let undoReady = element("undo-ready-\(ticket)-1")
+        waitFor(undoReady, "Undo after Ready", timeout: 25)
+        XCTAssertTrue(undoReady.label.contains("Undo Ready"), "The button should say what it undoes, saw “\(undoReady.label)”")
+        capture("undo-04-ready-offered")
+        press(undoReady)
+        if !element("ready-\(ticket)-1").waitForExistence(timeout: 25) {
+            if app.alerts.firstMatch.exists { app.alerts.buttons.firstMatch.tap() }
+            checkpoints.append("Ticket \(ticket): the 30 seconds ran out before the simulator tapped Undo after Ready; Not ready was used")
+            tap("recall-\(ticket)-1", timeout: 40)
+            waitFor(element("ready-\(ticket)-1"), "the burger cooking again", timeout: 25)
+        }
+        try expectBeef(api, used: stillStarted + Decimal(string: "0.150")!, from: before, "Ready undone: the burger is still the same one")
     }
 
     private func beef(_ api: OwnerAPI) throws -> Decimal {
