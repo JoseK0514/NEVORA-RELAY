@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import './owner.css';
 import type { Connection, LiveStore } from '../live.ts';
 import { ActionButton, Banner, EnvironmentBadge, Icon, type IconName, useStore } from '../ui/parts.tsx';
+import { MessagesHere } from '../ui/messages.tsx';
 import { dayRoutes } from './day/routes.tsx';
 import { time } from './day/words.ts';
 import { DemoLabel } from './demo.tsx';
@@ -32,7 +33,16 @@ const NOT_IN_DEMO = new Set(['/setup/checklist', '/setup/test-ticket', '/setup/p
 /** Addresses that only mean something before signing in. */
 const BEFORE = new Set(['/', '/sign-up', '/invitation']);
 
+/** Around everything, signed in or not: what confirms an action outlives the screen it was done on. */
 export default function OwnerApp() {
+  return (
+    <MessagesHere>
+      <OwnerScreens />
+    </MessagesHere>
+  );
+}
+
+function OwnerScreens() {
   const [model] = useState(() => new OwnerModel());
   const state = useStore(model, model.getState);
   const path = usePath();

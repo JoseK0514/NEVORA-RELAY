@@ -87,7 +87,10 @@
   .o-nav li a { flex-direction: column; justify-content: center; gap: 2px; min-height: 52px; padding: 0; font-size: 0.75rem; }
   .o-main { padding-bottom: 110px; }
 }
+/* Messages: below the tabs, where nothing is pressed; on a phone, above them. */
+@media (min-width: 761px) and (min-height: 561px) {
+  .o-shell ~ .toast-region > .toast { inset-inline: 12px auto; bottom: 64px; width: 224px; max-width: none; border-radius: 18px; }
+}
 @media (max-width: 760px) {
-  /* Above the tabs, which sit at the bottom here. */
-  .o-shell .toast { bottom: calc(92px + env(safe-area-inset-bottom)); }
+  .o-shell ~ .toast-region > .toast { bottom: calc(92px + env(safe-area-inset-bottom)); }
 }

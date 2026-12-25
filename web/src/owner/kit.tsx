@@ -3,6 +3,7 @@ import { createContext, type FormEvent, type ReactNode, useCallback, useContext,
 import { ApiError } from '../api.ts';
 import { ActionRunner } from '../model.ts';
 import { ActionButton, Badge, Banner, Icon, type IconName, Sheet, type Tone, useStore } from '../ui/parts.tsx';
+import { useConfirmations, useMessages } from '../ui/messages.tsx';
 import { reasonValid } from './day/words.ts';
 import type { OwnerModel } from './model.ts';
 import { Link } from './router.tsx';
@@ -131,19 +132,8 @@ export function Screen<T>({ title, back, actions, runner, load, children, testId
 /** What came of the last action: a short word when it worked, a sheet with the reason when it was refused. */
 export function Feedback({ runner }: { runner: ActionRunner }) {
   const { feedback } = runner;
-  useEffect(() => {
-    if (feedback?.kind !== 'success') return;
-    const timer = setTimeout(() => runner.dismiss(), 4000);
-    return () => clearTimeout(timer);
-  }, [feedback, runner]);
-  if (!feedback) return null;
-  if (feedback.kind === 'success') {
-    return (
-      <div className="toast" role="status" data-testid="toast">
-        <Icon name="done" /> <span>{feedback.message}</span>
-      </div>
-    );
-  }
+  useConfirmations(runner, useMessages());
+  if (feedback?.kind !== 'error') return null;
   return (
     <Sheet title={feedback.title ?? 'Couldn’t do that'} alert onClose={() => runner.dismiss()} testId="refusal">
       <p>{feedback.message}</p>
@@ -240,6 +230,18 @@ export function FormSheet({ title, confirm, disabled = false, danger = false, su
 }) {
   const [busy, setBusy] = useState(false);
   const refusal = runner.feedback?.kind === 'error' ? runner.feedback : null;
+  const note = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  // A refusal is read where it stands, at the top, and the keyboard goes on from the button just pressed.
+  useEffect(() => {
+    if (!refusal || busy) return;
+    note.current?.scrollIntoView({ block: 'nearest' });
+    if (document.activeElement === document.body) button.current?.focus({ preventScroll: true });
+  }, [refusal, busy]);
+  // Once sent it cannot be called back, so the sheet stays until the answer is there to show.
+  const close = () => {
+    if (!busy) onClose();
+  };
   const send = async (event: FormEvent) => {
     event.preventDefault();
     if (busy || disabled) return;
@@ -252,15 +254,19 @@ export function FormSheet({ title, confirm, disabled = false, danger = false, su
     }
   };
   return (
-    <Sheet title={title} onClose={onClose} testId={testId}>
+    <Sheet title={title} onClose={close} testId={testId}>
       <form className="o-form" onSubmit={(event) => void send(event)}>
-        {refusal ? <Banner tone="critical" text={refusal.message} testId="form-refusal" /> : null}
+        {refusal ? (
+          <div ref={note}>
+            <Banner tone="critical" text={refusal.message} testId="form-refusal" />
+          </div>
+        ) : null}
         {children}
         <div className="sheet-actions">
-          <button type="button" className="button button-plain" onClick={onClose}>
+          <button type="button" className="button button-plain" disabled={busy} onClick={close}>
             <span>Cancel</span>
           </button>
-          <button type="submit" className={`button button-${danger ? 'danger' : 'action'}`} disabled={busy || disabled} aria-busy={busy || undefined} data-testid="sheet-confirm">
+          <button ref={button} type="submit" className={`button button-${danger ? 'danger' : 'action'}`} disabled={busy || disabled} aria-busy={busy || undefined} data-testid="sheet-confirm">
             {busy ? <span className="spinner" aria-hidden="true" /> : null}
             <span>{confirm}</span>
           </button>
@@ -352,19 +358,24 @@ export function ConfirmSheet({ title, message, confirm, cancel = 'Cancel', dange
   onClose: () => void;
 }) {
   const runner = useActions();
+  const words = useId();
   const refusal = runner.feedback?.kind === 'error' ? runner.feedback.message : null;
+  const busy = runner.isPending('confirm');
+  const close = () => {
+    if (!busy) onClose();
+  };
   const go = async () => {
     if (!(await runner.run('confirm', async () => await act()))) return;
     done?.();
     onClose();
   };
   return (
-    <Sheet title={title} alert onClose={onClose} testId="confirm">
+    <Sheet title={title} alert onClose={close} testId="confirm" describedBy={message ? words : undefined}>
       {refusal ? <Banner tone="critical" text={refusal} testId="form-refusal" /> : null}
-      {message ? <p>{message}</p> : null}
+      {message ? <p id={words}>{message}</p> : null}
       <div className="sheet-actions">
-        <ActionButton title={cancel} kind="plain" onClick={onClose} />
-        <ActionButton title={confirm} kind={danger ? 'danger' : 'action'} pending={runner.isPending('confirm')} onClick={() => void go()} testId="confirm-yes" />
+        <ActionButton title={cancel} kind="plain" disabled={busy} onClick={close} />
+        <ActionButton title={confirm} kind={danger ? 'danger' : 'action'} pending={busy} onClick={() => void go()} testId="confirm-yes" />
       </div>
     </Sheet>
   );

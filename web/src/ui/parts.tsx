@@ -80,6 +80,7 @@ import {
 import { elapsed } from '../format.ts';
 import { t } from '../i18n.ts';
 import { defaultTargetMinutes, wait } from '../kitchen.ts';
+import { closeSheet, openSheet } from './leaving.ts';
 
 export type Tone = 'neutral' | 'info' | 'good' | 'warning' | 'critical';
 
@@ -251,7 +252,7 @@ export function Elapsed({ since }: { since: string }) {
 
 export function Banner({ text, tone, action, onAction, testId }: { text: string; tone: Tone; action?: string; onAction?: () => void; testId?: string }) {
   return (
-    <div className={`banner tone-${tone}`} role="status" data-testid={testId}>
+    <div className={`banner tone-${tone}`} role={tone === 'critical' ? 'alert' : 'status'} data-testid={testId}>
       <Icon name={tone === 'critical' ? 'stop' : 'alert'} />
       <span>{text}</span>
       {action && onAction ? (
@@ -267,16 +268,16 @@ export function Banner({ text, tone, action, onAction, testId }: { text: string;
  * A sheet over the board. It closes by its Cancel button, by Escape, or by finishing; a stray tap
  * outside never throws away what was typed.
  */
-export function Sheet({ title, onClose, children, testId, alert = false }: { title: string; onClose: () => void; children: ReactNode; testId?: string; alert?: boolean }) {
+export function Sheet({ title, onClose, children, testId, alert = false, describedBy }: { title: string; onClose: () => void; children: ReactNode; testId?: string; alert?: boolean; describedBy?: string }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   // A layout effect: the sheet is closed while it is still in the page. Only then does the browser
   // give the keyboard and the screen reader back to the control that opened it.
   useLayoutEffect(() => {
     const dialog = ref.current;
-    if (dialog && !dialog.open) dialog.showModal();
+    if (dialog && !dialog.open) openSheet(dialog);
     return () => {
-      dialog?.close();
+      if (dialog) closeSheet(dialog);
       // That control may be gone with what the sheet did (a removed row): go on from the screen's title.
       requestAnimationFrame(() => {
         if (document.activeElement === document.body) document.querySelector<HTMLElement>('main h1[tabindex]')?.focus({ preventScroll: true });
@@ -289,6 +290,7 @@ export function Sheet({ title, onClose, children, testId, alert = false }: { tit
       className="sheet"
       role={alert ? 'alertdialog' : undefined}
       aria-labelledby={titleId}
+      aria-describedby={describedBy}
       data-testid={testId}
       onCancel={(event) => {
         event.preventDefault();

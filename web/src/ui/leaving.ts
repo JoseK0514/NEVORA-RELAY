@@ -1,0 +1,78 @@
+// A sheet leaves with a short fade, and nobody waits for it. The real dialog closes at once, so the
+// keyboard and the screen reader are back on the screen below straight away; what fades is a still
+// picture of it, which cannot be pressed, focused or read out.
+
+const LEAVE_MS = 160;
+const LEAVE_REDUCED_MS = 120;
+const EASE_IN = 'cubic-bezier(0.4, 0, 1, 1)';
+
+/** Counts the sheets opened, to tell one that closes from one whose place another sheet takes. */
+let opened = 0;
+let changing = false;
+
+/** Opens the sheet. One that takes the place of another keeps the dimmed screen behind it as it is. */
+export function openSheet(dialog: HTMLDialogElement): void {
+  opened += 1;
+  dialog.classList.toggle('sheet-next', changing);
+  dialog.showModal();
+}
+
+/** Closes the sheet and lets a picture of it fade out. Call it while the dialog is still in the page. */
+export function closeSheet(dialog: HTMLDialogElement): void {
+  const picture = dialog.open ? pictureOf(dialog) : null;
+  const before = opened;
+  dialog.close();
+  changing = true;
+  // By then React has finished: the dialog is gone, and any sheet that takes its place is open.
+  queueMicrotask(() => {
+    changing = false;
+    if (picture && !dialog.isConnected && opened === before) fade(picture);
+  });
+}
+
+interface Picture {
+  element: HTMLElement;
+  scrolled: number;
+  opacity: number;
+  dim: number;
+}
+
+/** What the sheet looks like now, also half way through its entrance. */
+function pictureOf(dialog: HTMLDialogElement): Picture | null {
+  if (typeof HTMLElement.prototype.showPopover !== 'function') return null;
+  const now = getComputedStyle(dialog);
+  const { offsetLeft, offsetTop, offsetWidth, offsetHeight } = dialog;
+  const element = document.createElement('div');
+  element.className = `${dialog.className} sheet-leaving`;
+  element.append(...[...dialog.childNodes].map((node) => node.cloneNode(true)));
+  element.setAttribute('aria-hidden', 'true');
+  element.inert = true;
+  element.popover = 'manual';
+  Object.assign(element.style, { left: `${offsetLeft}px`, top: `${offsetTop}px`, width: `${offsetWidth}px`, height: `${offsetHeight}px` });
+  // Nothing in the picture may be found by its name or its number: those belong to the real page.
+  for (const part of element.querySelectorAll('*')) for (const name of ['id', 'data-testid', 'name', 'role', 'for', 'autofocus']) part.removeAttribute(name);
+  // What was typed is not part of the markup. A secret stays one: only its length is drawn.
+  const typed = dialog.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('input, textarea, select');
+  element.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>('input, textarea, select').forEach((field, index) => {
+    const from = typed[index];
+    if (!from) return;
+    field.value = from.type === 'password' ? '0'.repeat(from.value.length) : from.value;
+    if (field instanceof HTMLInputElement && from instanceof HTMLInputElement) field.checked = from.checked;
+  });
+  const dim = Number.parseFloat(getComputedStyle(dialog, '::backdrop').opacity);
+  return { element, scrolled: dialog.scrollTop, opacity: Number(now.opacity), dim: Number.isNaN(dim) ? 1 : dim };
+}
+
+function fade({ element, scrolled, opacity, dim }: Picture): void {
+  document.body.append(element);
+  element.showPopover();
+  element.scrollTop = scrolled;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const timing: KeyframeAnimationOptions = { duration: reduced ? LEAVE_REDUCED_MS : LEAVE_MS, easing: EASE_IN, fill: 'forwards' };
+  const away = reduced ? { opacity: 0 } : { opacity: 0, translate: '0 8px', scale: '0.99' };
+  const from = reduced ? { opacity } : { opacity, translate: '0 0', scale: '1' };
+  element.animate([{ opacity: dim }, { opacity: 0 }], { ...timing, pseudoElement: '::backdrop' });
+  const leaving = element.animate([from, away], timing);
+  const remove = () => element.remove();
+  leaving.finished.then(remove, remove);
+}
