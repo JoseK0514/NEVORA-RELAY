@@ -226,6 +226,25 @@ enum KitchenWork {
         return keys.compactMap { key in byKey[key].map { PassGroup(id: key, portions: $0) } }
     }
 
+    /// One run of a ticket through the kitchen, or its handoff.
+    struct Trip: Equatable {
+        let generation: Int
+        /// "original" or "replacement". Nil from an older server, where every run after the first
+        /// was a replacement.
+        let kind: String?
+
+        var isReplacement: Bool { kind.map { $0 == "replacement" } ?? (generation > 1) }
+    }
+
+    /// What a run is called: nothing for the order's first; "Later items" for food the POS released
+    /// after the first part was handed off; "Replacement", then "Replacement 2", for food made again.
+    /// `all` holds the ticket's other runs or handoffs, among which replacements are counted.
+    static func tripName(_ trip: Trip, among all: [Trip]) -> String? {
+        guard trip.isReplacement else { return trip.generation > 1 ? String(localized: "Later items") : nil }
+        let number = all.filter { $0.isReplacement && $0.generation < trip.generation }.count + 1
+        return number > 1 ? String(localized: "Replacement \(number)") : String(localized: "Replacement")
+    }
+
     // MARK: What a sheet may still send
 
     /// Whether a decision may be sent, going by the ticket on the board now.

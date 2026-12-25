@@ -831,6 +831,16 @@
         }
       }
     },
+    "Later items" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siguiente tanda"
+          }
+        }
+      }
+    },
     "Loading tickets…" : {
       "localizations" : {
         "es" : {

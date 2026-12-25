@@ -265,6 +265,19 @@ final class KitchenWorkTests: XCTestCase {
         XCTAssertEqual(standing(KitchenWork.places(before: last, now: [b])), ["B"], "Nothing is left standing, so nothing has to hold still")
     }
 
+    // MARK: Runs
+
+    func testOnlyAReplacementIsCalledOneAndReplacementsAreCounted() {
+        func trip(_ generation: Int, _ kind: String?) -> KitchenWork.Trip { KitchenWork.Trip(generation: generation, kind: kind) }
+        let trips = [trip(1, "original"), trip(2, "original"), trip(3, "replacement"), trip(4, "original"), trip(5, "replacement")]
+        XCTAssertEqual(trips.map { KitchenWork.tripName($0, among: trips) }, [nil, "Later items", "Replacement", "Later items", "Replacement 2"])
+        // Where the others are not known, it is not numbered.
+        XCTAssertEqual(KitchenWork.tripName(trip(5, "replacement"), among: []), "Replacement")
+        // An older server sends no kind: every run after the first was a replacement.
+        let old = [trip(1, nil), trip(2, nil), trip(3, nil)]
+        XCTAssertEqual(old.map { KitchenWork.tripName($0, among: old) }, [nil, "Replacement", "Replacement 2"])
+    }
+
     // MARK: What a sheet may still send
 
     /// The same ticket at another version, with these changes, portions left out, or another run.

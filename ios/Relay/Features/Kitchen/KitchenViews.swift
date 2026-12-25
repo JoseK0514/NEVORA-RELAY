@@ -920,7 +920,7 @@ struct ExpediterTicket: View {
                 HStack(spacing: 8) { statusBadges }
                 VStack(alignment: .leading, spacing: 6) { statusBadges }
             }
-            if let reason = order.run?.reason, (order.run?.generation ?? 1) > 1 {
+            if let reason = order.run?.reason, order.run.map(trip)?.isReplacement == true {
                 Text("Reason: \(reason)").font(.subheadline).foregroundStyle(.secondary)
             }
             if order.readiness != "handed_off", !missingLines.isEmpty {
@@ -938,7 +938,7 @@ struct ExpediterTicket: View {
                 changeBlock(change)
             }
             ForEach(order.blockedLines) { line in
-                Label("\(Quantity.display(line.quantity)) \(line.name) is not sent to any station. A manager needs to give it one.", systemImage: "exclamationmark.triangle.fill")
+                Label(blockedText(line), systemImage: "exclamationmark.triangle.fill")
                     .font(.subheadline)
                     .foregroundStyle(Color.statusWarning)
                     .fixedSize(horizontal: false, vertical: true)
@@ -969,8 +969,8 @@ struct ExpediterTicket: View {
 
     @ViewBuilder private var statusBadges: some View {
         statusBadge
-        if let run = order.run, run.generation > 1 {
-            StatusBadge(text: Self.replacementName(run.generation), tone: .info, symbol: "arrow.triangle.2.circlepath")
+        if let run = order.run, let name = tripName(trip(run)) {
+            StatusBadge(text: name, tone: .info, symbol: trip(run).isReplacement ? "arrow.triangle.2.circlepath" : "list.bullet")
         }
     }
 
@@ -996,6 +996,11 @@ struct ExpediterTicket: View {
             .accessibilityIdentifier("readiness-\(order.displayReference)")
     }
 
+    /// A released item that no station makes. It holds up the handoff even when all other food is ready.
+    private func blockedText(_ line: BoardOrder.BlockedLine) -> String {
+        String(localized: "\(Quantity.display(line.quantity)) \(line.name) is not sent to any station. A manager needs to give it one.")
+    }
+
     /// Which station still owes what: "2 Burger at Assembly".
     private var missingLines: [String] {
         missing.map { station in
@@ -1004,16 +1009,17 @@ struct ExpediterTicket: View {
         }
     }
 
-    /// The kitchen's name for work sent again after a handoff: "Replacement", then "Replacement 2".
-    static func replacementName(_ generation: Int) -> String {
-        generation > 2 ? String(localized: "Replacement \(generation - 1)") : String(localized: "Replacement")
+    private func trip(_ run: BoardOrder.Run) -> KitchenWork.Trip { KitchenWork.Trip(generation: run.generation, kind: run.kind) }
+
+    private func tripName(_ trip: KitchenWork.Trip) -> String? {
+        KitchenWork.tripName(trip, among: order.handoffs.map { KitchenWork.Trip(generation: $0.generation, kind: $0.kind) })
     }
 
     private func handoffText(_ entry: BoardOrder.Handoff) -> String {
         let who = entry.by ?? String(localized: "someone")
         let time = Format.time(entry.committedAt, timeZone: workspace.timeZone)
-        if entry.generation > 1 {
-            return String(localized: "\(Self.replacementName(entry.generation)) handed off at \(time) by \(who)")
+        if let name = tripName(KitchenWork.Trip(generation: entry.generation, kind: entry.kind)) {
+            return String(localized: "\(name) handed off at \(time) by \(who)")
         }
         return String(localized: "Handed off at \(time) by \(who)")
     }
@@ -1136,6 +1142,7 @@ struct ExpediterTicket: View {
     private var notReadyHint: String {
         if let first = missingLines.first { return String(localized: "Missing: \(first)") }
         if !order.changes.isEmpty { return String(localized: "Needs a decision") }
+        if let line = order.blockedLines.first { return blockedText(line) }
         return String(localized: "Not ready yet")
     }
 

@@ -457,8 +457,12 @@ struct OrderList: Decodable {
         let placedAt: Date
         let serviceDay: String
         let runs: Int
+        /// How many of the runs are replacements. Absent from an older server, where every run after
+        /// the first was one.
+        let replacements: Int?
         let openChanges: Int
         let summary: String
+        var replacementsSent: Int { replacements ?? runs - 1 }
     }
     let orders: [Row]
     let nextBefore: String?
@@ -606,6 +610,8 @@ struct OrderDetail: Decodable {
     struct Handoff: Decodable, Identifiable {
         let id: String
         let generation: Int
+        /// Absent from an older server, where every handoff after the first was a replacement.
+        let kind: String?
         let committedAt: Date
         let actor: String?
     }

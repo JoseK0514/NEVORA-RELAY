@@ -66,6 +66,8 @@ export interface OrderList {
     commercialState: string;
     placedAt: string;
     runs: number;
+    /** How many of the runs are replacements. Absent from an older server, where every run after the first was one. */
+    replacements?: number;
     openChanges: number;
     summary: string;
   }[];
@@ -120,7 +122,7 @@ export interface OrderDetail {
   lines: { id: string; name: string; orderedQuantity: string; releasedQuantity: string; canceled: boolean; modifiers: { name: string | null }[] | null; note: string | null; blockedReason: string | null }[];
   runs: OrderRun[];
   changes: { id: string; summary: string; decisions: { decision: string; reason: string; actor: string | null }[] }[];
-  handoffs: { id: string; generation: number; committedAt: string; actor: string | null }[];
+  handoffs: { id: string; generation: number; kind?: string; committedAt: string; actor: string | null }[];
   timeline: { at: string; kind: string; text: string; actor: string | null; refId: string | null }[];
 }
 

@@ -1,6 +1,7 @@
 // How the kitchen screens put a ticket's portions together. The same rules as
 // ios/Relay/Core/KitchenWork.swift, and tested against the same recorded boards. Nothing here
 // changes what the server holds or what is sent to it: every portion is still its own action.
+import { t } from './i18n.ts';
 import type { BoardOrder, Change, Portion, Task } from './types.ts';
 
 const UNIT = '\u001f';
@@ -172,6 +173,27 @@ export function visibleOrders(orders: BoardOrder[], mode: 'station' | 'expediter
   const open = orders.filter((o) => o.readiness !== 'handed_off');
   if (mode === 'expediter') return [...open.filter((o) => o.readiness === 'ready'), ...open.filter((o) => o.readiness !== 'ready')];
   return open.filter((o) => o.portions.some((p) => p.tasks.some((t) => t.mine)));
+}
+
+/** One run of a ticket through the kitchen, or its handoff. An older server sends no kind: every run after the first was a replacement. */
+export interface Trip {
+  generation: number;
+  kind?: string | null;
+}
+
+export const isReplacement = (trip: Trip): boolean => (trip.kind ? trip.kind === 'replacement' : trip.generation > 1);
+
+/** Which replacement this is, counted among the ticket's other runs or handoffs. */
+export const replacementNumber = (trip: Trip, all: readonly Trip[]): number => all.filter((other) => isReplacement(other) && other.generation < trip.generation).length + 1;
+
+/**
+ * What a run is called: nothing for the order's first; "Later items" for food the POS released
+ * after the first part was handed off; "Replacement", then "Replacement 2", for food made again.
+ */
+export function tripName(trip: Trip, all: readonly Trip[]): string | null {
+  if (!isReplacement(trip)) return trip.generation > 1 ? t('Later items') : null;
+  const number = replacementNumber(trip, all);
+  return number > 1 ? t('Replacement %lld', number) : t('Replacement');
 }
 
 /** Whether a decision may be sent, going by the ticket on the board now. */

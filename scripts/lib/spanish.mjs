@@ -95,6 +95,7 @@ export const SPANISH = {
   'Handed off': 'Entregada',
   'Nothing to prepare': 'Nada que preparar',
   '%@ at %@': '%1$@ en %2$@',
+  'Later items': 'Siguiente tanda',
   'Replacement %lld': 'Reposición %lld',
   'Replacement': 'Reposición',
   'someone': 'alguien',

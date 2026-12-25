@@ -110,7 +110,6 @@ export function kitchenWords(state: string): string {
   }
 }
 
-export const replacementName = (generation: number): string => (generation > 2 ? `Replacement ${generation - 1}` : 'Replacement');
 export const remakeName = (attemptNumber: number): string => (attemptNumber > 2 ? `remake ${attemptNumber - 1}` : 'remake');
 
 /** How long this trip through the kitchen took, or has taken so far. */

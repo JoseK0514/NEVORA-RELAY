@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { displayName } from '../src/format.ts';
-import { contributes, decisionCheck, missing, passGroups, replacementCheck, shownNote, spansStations, stationGroups, totals, undoable, visibleOrders, wait } from '../src/kitchen.ts';
+import { contributes, decisionCheck, missing, passGroups, replacementCheck, shownNote, spansStations, stationGroups, totals, tripName, undoable, visibleOrders, wait } from '../src/kitchen.ts';
 import type { Board, BoardOrder, Change } from '../src/types.ts';
 
 interface Spec {
@@ -248,4 +248,14 @@ test('a replacement carries the version on the board now, and waits when the tic
   assert.deepEqual(replacementCheck(now, saw), { state: 'changed', changes: [late] });
   assert.deepEqual(replacementCheck(now, now), { state: 'send', version: 2 });
   assert.deepEqual(replacementCheck({ ...saw, version: 2, run: { ...saw.run!, id: uid(), generation: 2 } }, saw), { state: 'reopened' });
+});
+
+test('only a replacement is called one, and replacements are counted', () => {
+  const trips = ['original', 'original', 'replacement', 'original', 'replacement'].map((kind, index) => ({ generation: index + 1, kind }));
+  assert.deepEqual(trips.map((trip) => tripName(trip, trips)), [null, 'Later items', 'Replacement', 'Later items', 'Replacement 2']);
+  // Where the others are not known, it is not numbered.
+  assert.equal(tripName({ generation: 5, kind: 'replacement' }, []), 'Replacement');
+  // An older server sends no kind: every run after the first was a replacement.
+  const old = [1, 2, 3].map((generation) => ({ generation }));
+  assert.deepEqual(old.map((trip) => tripName(trip, old)), [null, 'Replacement', 'Replacement 2']);
 });

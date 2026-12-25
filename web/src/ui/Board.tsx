@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { clock, counted, change as changeText, displayName, humanize, modifier, oneLine, quantity, remakeReason, serviceType } from '../format.ts';
 import { t } from '../i18n.ts';
-import { contributes, defaultTargetMinutes, missing, passGroups, type PassGroup, shownNote, spansStations, type StationGroup, stationGroups, type Total, totals, undoable, visibleOrders, type Entry } from '../kitchen.ts';
+import { contributes, defaultTargetMinutes, isReplacement, missing, passGroups, type PassGroup, shownNote, spansStations, type StationGroup, stationGroups, type Total, totals, tripName, undoable, visibleOrders, type Entry } from '../kitchen.ts';
 import type { LiveState, LiveStore } from '../live.ts';
 import { ActionRunner, type Commander, SKIPPED, type Workspace } from '../model.ts';
 import type { Slot } from '../slots.ts';
@@ -722,7 +722,8 @@ function PassSummary({ orders }: { orders: BoardOrder[] }) {
   );
 }
 
-const replacementName = (generation: number) => (generation > 2 ? t('Replacement %lld', generation - 1) : t('Replacement'));
+/** A released item that no station makes. It holds up the handoff even when all other food is ready. */
+const blockedText = (line: BoardOrder['blockedLines'][number]) => t('%@ %@ is not sent to any station. A manager needs to give it one.', quantity(line.quantity), line.name);
 
 interface PassTicketProps {
   order: BoardOrder;
@@ -777,7 +778,8 @@ function PassTicket({ order, gone, workspace, runner, handoff, present }: PassTi
     default:
       status = [t('Nothing to prepare'), 'neutral', 'circle'];
   }
-  const notReadyHint = missingLines[0] ? t('Missing: %@', missingLines[0]) : order.changes.length > 0 ? t('Needs a decision') : t('Not ready yet');
+  const notReadyHint = missingLines[0] ? t('Missing: %@', missingLines[0]) : order.changes.length > 0 ? t('Needs a decision') : order.blockedLines[0] ? blockedText(order.blockedLines[0]) : t('Not ready yet');
+  const runName = order.run ? tripName(order.run, order.handoffs) : null;
 
   function taskChips(portion: Portion) {
     if (portion.tasks.length > 0 && portion.tasks.every((task) => task.state === 'ready')) return <Badge text={t('Ready')} tone="good" />;
@@ -797,9 +799,9 @@ function PassTicket({ order, gone, workspace, runner, handoff, present }: PassTi
       <TicketHeader order={order} />
       <div className="badges">
         <Badge text={status[0]} tone={status[1]} icon={status[2]} testId={`readiness-${ref}`} />
-        {order.run && order.run.generation > 1 ? <Badge text={replacementName(order.run.generation)} tone="info" icon="again" /> : null}
+        {order.run && runName ? <Badge text={runName} tone="info" icon={isReplacement(order.run) ? 'again' : 'list'} /> : null}
       </div>
-      {order.run?.reason && order.run.generation > 1 ? <p className="quiet">{t('Reason: %@', order.run.reason)}</p> : null}
+      {order.run?.reason && isReplacement(order.run) ? <p className="quiet">{t('Reason: %@', order.run.reason)}</p> : null}
       {order.readiness !== 'handed_off' && missingLines.length > 0 ? (
         <ul className="missing" data-testid={`reasons-${ref}`}>
           {missingLines.map((line) => (
@@ -829,7 +831,7 @@ function PassTicket({ order, gone, workspace, runner, handoff, present }: PassTi
       ))}
       {order.blockedLines.map((line) => (
         <p className="tone-warning small" key={line.orderLineId}>
-          <Icon name="alert" size={16} /> {t('%@ %@ is not sent to any station. A manager needs to give it one.', quantity(line.quantity), line.name)}
+          <Icon name="alert" size={16} /> {blockedText(line)}
         </p>
       ))}
       {passGroups(order).map((group) => {
@@ -882,9 +884,10 @@ function PassTicket({ order, gone, workspace, runner, handoff, present }: PassTi
           {order.handoffs.map((entry) => {
             const who = entry.by ?? t('someone');
             const time = clock(entry.committedAt, timeZone);
+            const name = tripName(entry, order.handoffs);
             return (
               <li key={`${entry.generation}-${entry.committedAt}`}>
-                <Icon name="done" size={16} /> {entry.generation > 1 ? t('%@ handed off at %@ by %@', replacementName(entry.generation), time, who) : t('Handed off at %@ by %@', time, who)}
+                <Icon name="done" size={16} /> {name ? t('%@ handed off at %@ by %@', name, time, who) : t('Handed off at %@ by %@', time, who)}
               </li>
             );
           })}

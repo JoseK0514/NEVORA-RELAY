@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import type { BoardOrder, Change } from '../../types.ts';
 import { remakeReason } from '../../format.ts';
+import { tripName } from '../../kitchen.ts';
 import { ActionButton, Badge, Icon, useStore } from '../../ui/parts.tsx';
 import { DecisionSheet, decisionTitle } from '../../ui/Sheets.tsx';
 import { type Loaded, LoadFailed, memoryOf, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
@@ -10,7 +11,7 @@ import { type Part, Skeleton } from '../skeleton.tsx';
 import { Segments } from '../stock/parts.tsx';
 import { EmptyCard, Fact, KitchenStateBadge, Note, useZone } from './parts.tsx';
 import type { Attempt, OrderDetail, OrderList, OrderRun } from './shapes.ts';
-import { amount, blockedReason, dash, dateTime, dayAwareTime, dispositionName, humanize, join, joinPages, kitchenTime, kitchenWords, placeOf, remakeName, replacementName, serviceDay, signed, time } from './words.ts';
+import { amount, blockedReason, dash, dateTime, dayAwareTime, dispositionName, humanize, join, joinPages, kitchenTime, kitchenWords, placeOf, remakeName, serviceDay, signed, time } from './words.ts';
 
 const STATES = [
   ['all', 'All'],
@@ -112,6 +113,7 @@ function OrderResults({ load, older, searching, pending, showOlder }: { load: Lo
 
 function OrderRow({ order }: { order: Rows[number] }) {
   const zone = useZone();
+  const replacements = order.replacements ?? order.runs - 1;
   return (
     <Row
       to={`/orders/${order.id}`}
@@ -127,7 +129,7 @@ function OrderRow({ order }: { order: Rows[number] }) {
           <span className="d-summary">{order.summary.replace(/ × /g, '\u00a0×\u00a0')}</span>
           <span className="badges d-badges">
             <KitchenStateBadge state={order.kitchenState} />
-            {order.runs > 1 ? <Badge text={order.runs === 2 ? 'Replacement sent' : `${order.runs - 1} replacements sent`} tone="info" icon="again" /> : null}
+            {replacements > 0 ? <Badge text={replacements === 1 ? 'Replacement sent' : `${replacements} replacements sent`} tone="info" icon="again" /> : null}
             {order.openChanges > 0 ? <Badge text="Needs decision" tone="warning" icon="pencil" /> : null}
             {order.commercialState !== 'open' ? <Badge text={humanize(order.commercialState)} tone="neutral" /> : null}
           </span>
@@ -196,18 +198,15 @@ export function OrderDetailScreen({ id }: { id: string }) {
             </Section>
           ) : null}
           {detail.runs.map((run) => (
-            <Run key={run.id} orderId={id} reference={detail.order.displayReference} run={run} />
+            <Run key={run.id} orderId={id} reference={detail.order.displayReference} run={run} name={tripName(run, detail.runs) ?? 'Original order'} />
           ))}
           {detail.handoffs.length > 0 ? (
             <Section title="Handoffs" testId="order-handoffs">
-              {detail.handoffs.map((handoff) => (
-                <Row
-                  key={handoff.id}
-                  icon="seal"
-                  title={handoff.generation > 1 ? `${replacementName(handoff.generation)} handed off` : 'Handed off'}
-                  detail={`${time(handoff.committedAt, zone)} · ${handoff.actor ?? dash}`}
-                />
-              ))}
+              {detail.handoffs.map((handoff) => {
+                // Counted over the runs, as their headings are.
+                const name = tripName(handoff, detail.runs);
+                return <Row key={handoff.id} icon="seal" title={name ? `${name} handed off` : 'Handed off'} detail={`${time(handoff.committedAt, zone)} · ${handoff.actor ?? dash}`} />;
+              })}
             </Section>
           ) : null}
           <Section title="Timeline" testId="order-timeline">
@@ -307,12 +306,11 @@ function LiveDecision({ live, orderId, changeId, decide }: { live: NonNullable<R
   );
 }
 
-function Run({ orderId, reference, run }: { orderId: string; reference: string; run: OrderRun }) {
-  const kind = run.kind === 'original' ? 'Original order' : replacementName(run.generation);
+function Run({ orderId, reference, run, name }: { orderId: string; reference: string; run: OrderRun; name: string }) {
   const took = kitchenTime(run);
   return (
     <Section
-      title={`${kind} · ${kitchenWords(run.state)}`}
+      title={`${name} · ${kitchenWords(run.state)}`}
       footer={
         took || run.reason ? (
           <>
