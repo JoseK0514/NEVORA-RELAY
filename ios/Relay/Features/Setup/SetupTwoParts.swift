@@ -293,11 +293,12 @@ struct BestSellersScreen: View {
                                 Button {
                                     writing = item
                                 } label: {
-                                    HStack {
+                                    NameAndMore {
                                         Text(Self.title(item)).foregroundStyle(.primary)
-                                        Spacer(minLength: 8)
+                                    } more: {
                                         Label("Write recipe", systemImage: "plus.circle").labelStyle(.titleAndIcon).font(.subheadline)
                                     }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                                     .frame(minHeight: 44)
                                     .contentShape(Rectangle())
                                 }
@@ -368,6 +369,13 @@ struct OpeningCountScreen: View {
     let workspace: Workspace
     /// What has been typed, by ingredient. A line left empty is not counted.
     @State private var typed: [String: String] = [:]
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// At the largest text sizes the amount goes under the ingredient's name. One layout that changes
+    /// its direction, so a field being typed into stays the same field.
+    private var countLayout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+    }
 
     private func lines(_ inventory: InventoryList) -> [(ingredient: InventoryList.Ingredient, quantity: String)] {
         inventory.ingredients.compactMap { ingredient in
@@ -402,21 +410,23 @@ struct OpeningCountScreen: View {
                 } else {
                     Section {
                         ForEach(inventory.ingredients) { ingredient in
-                            HStack(spacing: 12) {
+                            countLayout {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(ingredient.name)
                                     Text("Books say \(Quantity.display(ingredient.onHand, unit: ingredient.baseUnit))")
                                         .font(.footnote)
                                         .foregroundStyle(.secondary)
                                 }
-                                Spacer(minLength: 8)
-                                TextField("Counted", text: Binding(get: { typed[ingredient.id] ?? "" }, set: { typed[ingredient.id] = $0 }))
-                                    .keyboardType(.decimalPad)
-                                    .multilineTextAlignment(.trailing)
-                                    .frame(maxWidth: 110, minHeight: 44)
-                                    .accessibilityLabel(Text("Counted \(ingredient.name), in \(Quantity.unitLabel(ingredient.baseUnit))"))
-                                    .accessibilityIdentifier("opening-\(ingredient.name)")
-                                Text(Quantity.unitLabel(ingredient.baseUnit)).foregroundStyle(.secondary).accessibilityHidden(true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                HStack(spacing: 12) {
+                                    TextField("Counted", text: Binding(get: { typed[ingredient.id] ?? "" }, set: { typed[ingredient.id] = $0 }))
+                                        .keyboardType(.decimalPad)
+                                        .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
+                                        .frame(minWidth: 80, maxWidth: typeSize.isAccessibilitySize ? .infinity : 110, minHeight: 44)
+                                        .accessibilityLabel(Text("Counted \(ingredient.name), in \(Quantity.unitLabel(ingredient.baseUnit))"))
+                                        .accessibilityIdentifier("opening-\(ingredient.name)")
+                                    Text(Quantity.unitLabel(ingredient.baseUnit)).foregroundStyle(.secondary).fixedSize().accessibilityHidden(true)
+                                }
                             }
                         }
                     } header: {

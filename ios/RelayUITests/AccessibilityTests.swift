@@ -53,8 +53,6 @@ final class AccessibilityTests: RelayUITestCase {
         audit("sign-in")
         signIn()
         waitFor(element("today-completed"), "Today", timeout: 60)
-        // iOS may offer to save the password a moment after the screen appears.
-        if app.buttons["Not Now"].waitForExistence(timeout: 8) { answerPasswordPrompt() }
         audit("today")
         tap("today-average")
         reveal("time-\(ticket)", "the ticket in the list behind Average time")

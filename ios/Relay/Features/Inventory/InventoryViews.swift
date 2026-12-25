@@ -182,10 +182,7 @@ struct AddIngredientSheet: View {
         FormSheet(title: String(localized: "Add ingredient"), confirmTitle: String(localized: "Add"), confirmDisabled: !valid, runner: runner, confirm: submit) {
             Section {
                 TextField("Name", text: $name).accessibilityIdentifier("ingredient-name")
-                Picker("Tracked in", selection: $unit) {
-                    ForEach(units, id: \.self) { Text(Quantity.unitLabel($0)).tag($0) }
-                }
-                .accessibilityIdentifier("ingredient-unit")
+                UnitButtons(label: String(localized: "Tracked in"), units: units, unit: $unit)
             } footer: {
                 Text("Stock for this ingredient is always kept in this unit. Pack sizes like “case” can be added afterwards.")
             }
@@ -750,10 +747,11 @@ struct StockEntrySheet: View {
                 TextField("Quantity", text: $quantity)
                     .keyboardType(.decimalPad)
                     .accessibilityIdentifier("quantity-field")
-                Picker("Unit", selection: $unit) {
-                    ForEach(units, id: \.self) { Text(Quantity.unitLabel($0)).tag($0) }
+                if units.count > 1 {
+                    UnitButtons(units: units, unit: $unit)
+                } else {
+                    LabeledContent("Unit", value: Quantity.unitLabel(unit))
                 }
-                .accessibilityIdentifier("unit-picker")
             } header: {
                 Text(ingredient.name)
             } footer: {
