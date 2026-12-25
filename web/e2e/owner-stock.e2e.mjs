@@ -8,46 +8,16 @@
 //   node e2e/owner-stock.e2e.mjs stock | setup               (one part)
 //
 // A stack already running on the same ports is stopped first and is not restarted afterwards.
-import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { dropDatabase } from '../../scripts/lib/pg.mjs';
-import { API_PORT, down, up } from '../../scripts/lib/stack.mjs';
+import { join } from 'node:path';
+import { API, check, http, id, measure, PHONE as PHONE_SCREEN, run, say, sleep, TABLET as TABLET_SCREEN, text, WEB, watch } from './lib.mjs';
 
-const { chromium } = createRequire(import.meta.url)('playwright');
-const HERE = dirname(fileURLToPath(import.meta.url));
-const OUT = join(HERE, 'out', 'owner-stock');
-const WEB_PORT = Number(process.env.RELAY_WEB_PORT ?? 4320);
-const API = `http://127.0.0.1:${API_PORT}/api/v1`;
-const WEB = `http://127.0.0.1:${WEB_PORT}`;
-const DATABASE = 'relay_test_webstock';
+let OUT;
 const OWNER = { email: 'owner@harbor.example.test', password: 'relay-demo-2026' };
-const TABLET = { viewport: { width: 1180, height: 820 }, deviceScaleFactor: 2, hasTouch: true, locale: 'en-US' };
-const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true, locale: 'en-US' };
+const TABLET = { ...TABLET_SCREEN, locale: 'en-US' };
+const PHONE = { ...PHONE_SCREEN, locale: 'en-US' };
 
-const checkpoints = [];
-const findings = [];
-const measured = [];
-const errors = [];
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const say = (text) => console.log(text);
-
-function check(condition, what) {
-  if (!condition) throw new Error(`Check failed: ${what}`);
-  checkpoints.push(what);
-  say(`  ok  ${what}`);
-}
 const same = (got, want, what) => check(JSON.stringify(got) === JSON.stringify(want), `${what}: ${JSON.stringify(want)}${JSON.stringify(got) === JSON.stringify(want) ? '' : `, but got ${JSON.stringify(got)}`}`);
-
-async function http(method, url, { token, body } = {}) {
-  const response = await fetch(url, { method, headers: { Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
-  const text = await response.text();
-  if (!response.ok) throw new Error(`${method} ${url.replace(API, '')} -> ${response.status}: ${text.slice(0, 300)}`);
-  return text ? JSON.parse(text) : {};
-}
 
 /** The same server the screens talk to, asked directly: the only source for what is true. */
 function serverFor(token, locationId) {
@@ -72,110 +42,7 @@ function serverFor(token, locationId) {
 }
 const signIn = async ({ email, password }) => (await http('POST', `${API}/auth/signin`, { body: { email, password } })).token;
 
-function startWeb() {
-  const child = spawn(process.execPath, [join(HERE, '..', 'node_modules', 'vite', 'bin', 'vite.js'), 'preview', '--bypass-lock'], {
-    cwd: join(HERE, '..'),
-    env: { ...process.env, RELAY_API_BASE_URL: `http://127.0.0.1:${API_PORT}`, RELAY_WEB_PORT: String(WEB_PORT) },
-    stdio: 'ignore',
-  });
-  return child;
-}
 
-async function waitForWeb(child) {
-  for (let i = 0; i < 60; i++) {
-    if (child.exitCode !== null) throw new Error(`The web server stopped: is port ${WEB_PORT} already in use?`);
-    try {
-      if ((await fetch(WEB)).ok) return;
-    } catch {
-      // not up yet
-    }
-    await sleep(250);
-  }
-  throw new Error('The web server did not start.');
-}
-
-const id = (page, testId) => page.getByTestId(testId);
-
-/**
- * Measures the whole screen, as rendered, scrolled out of view or not: every control a finger has to hit is at
- * least 44 by 44 CSS pixels, and every piece of text has at least 4.5:1 contrast against what is
- * behind it (3:1 for large text), the WCAG 2.1 AA levels. Disabled controls are exempt from
- * contrast, as in WCAG, but not from size.
- */
-async function measure(page, screen) {
-  measured.push(screen);
-  const found = await page.evaluate(() => {
-    const out = [];
-    const visible = (el) => {
-      const r = el.getBoundingClientRect();
-      const st = getComputedStyle(el);
-      return r.width > 0 && r.height > 0 && st.visibility !== 'hidden' && st.display !== 'none';
-    };
-    const top = [...document.querySelectorAll('dialog[open]')].pop();
-    const scope = top ?? document.body;
-    for (const el of scope.querySelectorAll('button, a[href], input, select, textarea, summary, [role="button"]')) {
-      if (!visible(el)) continue;
-      const r = el.getBoundingClientRect();
-      if (r.width < 43.5 || r.height < 43.5) out.push(`target ${Math.round(r.width)}×${Math.round(r.height)}: ${(el.getAttribute('aria-label') || el.textContent || el.tagName).trim().slice(0, 40)}`);
-    }
-    const parse = (c) => {
-      const m = c.match(/rgba?\(([^)]+)\)/);
-      if (!m) return null;
-      const [r, g, b, a = '1'] = m[1].split(/[ ,/]+/).filter(Boolean);
-      return [Number(r), Number(g), Number(b), Number(a)];
-    };
-    const over = (fg, bg) => [0, 1, 2].map((i) => fg[i] * fg[3] + bg[i] * (1 - fg[3]));
-    const backdrop = (el) => {
-      const layers = [];
-      for (let n = el; n; n = n.parentElement) {
-        const c = parse(getComputedStyle(n).backgroundColor);
-        if (c && c[3] > 0) layers.push(c);
-        if (c && c[3] === 1) break;
-      }
-      let bg = [255, 255, 255];
-      for (const layer of layers.reverse()) bg = over(layer, bg);
-      return bg;
-    };
-    const lum = (c) => {
-      const [r, g, b] = c.map((v) => {
-        const s = v / 255;
-        return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    };
-    const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
-    const seen = new Set();
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const text = node.textContent.trim();
-      const el = node.parentElement;
-      if (!text || !el || seen.has(el) || !visible(el)) continue;
-      seen.add(el);
-      if (el.closest('[disabled], [aria-disabled="true"], .sr-only')) continue;
-      const st = getComputedStyle(el);
-      const fg = parse(st.color);
-      if (!fg) continue;
-      const bg = backdrop(el);
-      const shown = over(fg, bg);
-      const [hi, lo] = [lum(shown), lum(bg)].sort((a, b) => b - a);
-      const ratio = (hi + 0.05) / (lo + 0.05);
-      const size = parseFloat(st.fontSize);
-      const large = size >= 24 || (size >= 18.66 && Number(st.fontWeight) >= 700);
-      if (ratio < (large ? 3 : 4.5)) out.push(`contrast ${ratio.toFixed(2)}:1 (${Math.round(size)}px): ${text.slice(0, 40)}`);
-      if (size < 12) out.push(`text ${size}px: ${text.slice(0, 40)}`);
-    }
-    for (const el of scope.querySelectorAll('input[placeholder]')) {
-      if (!visible(el) || el.value) continue;
-      const bg = backdrop(el);
-      const [hi, lo] = [lum(over(parse(getComputedStyle(el, '::placeholder').color), bg)), lum(bg)].sort((x, y) => y - x);
-      if ((hi + 0.05) / (lo + 0.05) < 4.5) out.push(`placeholder contrast: ${el.placeholder}`);
-    }
-    if (document.documentElement.scrollWidth > innerWidth) out.push(`the page is ${document.documentElement.scrollWidth - innerWidth}px wider than the screen`);
-    if (top && top.scrollWidth > top.clientWidth) out.push(`the sheet is ${top.scrollWidth - top.clientWidth}px wider than itself`);
-    return out;
-  });
-  for (const f of found) findings.push(`${screen}: ${f}`);
-  say(`  measured ${screen}: ${found.length === 0 ? 'targets and contrast fine' : found.join(' | ')}`);
-}
 // A screenshot waits for the short entrance of a sheet or a colour change to finish.
 const shot = async (page, name) => {
   await sleep(450);
@@ -194,11 +61,7 @@ async function look(page, name, { dark = false } = {}) {
 
 async function open(browser, options, who, person, path) {
   const page = await (await browser.newContext(options)).newPage();
-  page.setDefaultTimeout(15_000);
-  page.on('pageerror', (e) => errors.push(`${who}: ${e.message}`));
-  page.on('console', (m) => {
-    if (m.type() === 'error' && !/Failed to load resource|ERR_|net::/.test(m.text())) errors.push(`${who}: ${m.text()}`);
-  });
+  watch(page, who);
   await page.goto(`${WEB}/owner${path}`);
   await id(page, 'signin-email').fill(person.email);
   await id(page, 'signin-password').fill(person.password);
@@ -216,7 +79,6 @@ const toast = async (page, text) => {
   await id(page, 'toast').filter({ hasText: text }).waitFor();
   check(true, `the screen says “${text}”`);
 };
-const text = async (page, testId) => (await id(page, testId).innerText()).replace(/\s+/g, ' ').trim();
 
 /** The iPad's way of writing a number, worked out here apart from the code under test. */
 function written(quantity, unit) {
@@ -429,7 +291,7 @@ async function stockPart(browser) {
   await page.keyboard.press('Escape');
   await id(page, 'count-discard').click();
   await look(page, 'discard-count');
-  await id(page, 'confirm-danger').click();
+  await id(page, 'confirm-yes').click();
   await id(page, 'action-count-long').waitFor();
   await page.getByText('Discarded').first().waitFor();
 
@@ -558,7 +420,7 @@ async function stockPart(browser) {
   await go(page, '/setup/stations');
   await id(page, 'station-remove-Grill').click();
   await look(page, 'remove-station');
-  await id(page, 'confirm-danger').click();
+  await id(page, 'confirm-yes').click();
   await id(page, 'form-refusal').waitFor();
   check((await server.get('/menu')).stations.some((s) => s.label === 'Grill'), `a station in use is not removed: “${await text(page, 'form-refusal')}”`);
   await look(page, 'remove-station-refused');
@@ -654,7 +516,7 @@ async function setupPart(browser) {
   await save(page, 'station-sheet');
   await toast(page, 'Renamed to Salads');
   await id(page, 'station-remove-Prep').click();
-  await id(page, 'confirm-danger').click();
+  await id(page, 'confirm-yes').click();
   await toast(page, 'Prep removed');
   same((await server.get('/menu')).stations.map((s) => s.label), ['Grill', 'Fryer', 'Salads'], 'stations on the server');
   await look(page, 'phone-stations');
@@ -762,45 +624,13 @@ async function setupPart(browser) {
   await look(tablet, 'test-ticket');
 }
 
-async function main() {
-  const wanted = process.argv[2];
-  const parts = Object.entries({ stock: stockPart, setup: setupPart }).filter(([name]) => !wanted || name === wanted);
-  if (parts.length === 0) throw new Error(`There is no part called ${wanted}. Choose stock or setup.`);
-  rmSync(OUT, { recursive: true, force: true });
-  mkdirSync(OUT, { recursive: true });
-  say('== Starting the local stack on a fresh synthetic test database');
-  await down({ keepDatabase: true });
-  dropDatabase(DATABASE);
-  dropDatabase(`${DATABASE}_ctl`);
-  await up({ seed: true, database: DATABASE, controlDatabase: `${DATABASE}_ctl` });
-  const web = startWeb();
-  let browser;
-  try {
-    await waitForWeb(web);
-    browser = await chromium.launch();
-    // The two parts use different restaurants, so they run at the same time.
-    const results = await Promise.allSettled(parts.map(([, run]) => run(browser)));
-    const failed = results.flatMap((r, i) => (r.status === 'rejected' ? [`${parts[i][0]}: ${r.reason.message}`] : []));
-    if (failed.length) throw new Error(failed.join('\n        '));
-    check(findings.length === 0, `on ${measured.length} screens and states, light and dark, every control is at least 44 by 44, all text meets WCAG AA contrast and nothing is wider than the screen${findings.length ? `: ${findings.join(' | ')}` : ''}`);
-    check(errors.length === 0, `no errors in any browser console${errors.length ? `: ${errors.join(' | ')}` : ''}`);
-    writeFileSync(join(OUT, 'checkpoints.txt'), `${checkpoints.join('\n')}\n`);
-    say(`\nPassed: ${checkpoints.length} checks. Screenshots and checkpoints: ${OUT}`);
-  } catch (error) {
-    say(`\nFAILED: ${error.message}`);
-    if (findings.length) say(`Measured: ${findings.join(' | ')}`);
-    if (errors.length) say(`Browser console: ${errors.join(' | ')}`);
-    let n = 0;
-    for (const context of browser?.contexts() ?? []) for (const page of context.pages()) await page.screenshot({ path: join(OUT, `failure-${n++}.png`) }).catch(() => {});
-    process.exitCode = 1;
-  } finally {
-    await browser?.close();
-    web.kill('SIGTERM');
-    await down({ keepDatabase: true });
-  }
-}
-
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
+const wanted = process.argv[2];
+const parts = Object.entries({ stock: stockPart, setup: setupPart }).filter(([name]) => !wanted || name === wanted);
+if (parts.length === 0) throw new Error(`There is no part called ${wanted}. Choose stock or setup.`);
+await run({ name: 'owner-stock', database: 'relay_test_webstock' }, async (browser, out) => {
+  OUT = out;
+  // The two parts use different restaurants, so they run at the same time.
+  const results = await Promise.allSettled(parts.map(([, part]) => part(browser)));
+  const failed = results.flatMap((r, i) => (r.status === 'rejected' ? [`${parts[i][0]}: ${r.reason.message}`] : []));
+  if (failed.length) throw new Error(failed.join('\n        '));
 });

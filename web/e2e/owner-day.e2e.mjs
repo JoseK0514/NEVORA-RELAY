@@ -6,58 +6,16 @@
 //   npm run build && npm run e2e:owner-day
 //
 // A development stack running on the same ports is stopped first and is not restarted afterwards.
-import { spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { dropDatabase } from '../../scripts/lib/pg.mjs';
-import { API_PORT, down, startService, stopService, up } from '../../scripts/lib/stack.mjs';
+import { readFileSync } from 'node:fs';
+import { startService, stopService } from '../../scripts/lib/stack.mjs';
+import { join } from 'node:path';
+import { API, check, checkpoints, eventually, http, id, measure, OWNER, PHONE, run, say, sleep, TABLET, WEB, watch } from './lib.mjs';
 
-const { chromium } = createRequire(import.meta.url)('playwright');
-const HERE = dirname(fileURLToPath(import.meta.url));
-const OUT = join(HERE, 'out', 'owner-day');
-const WEB_PORT = Number(process.env.RELAY_WEB_PORT ?? 4320);
-const API = `http://127.0.0.1:${API_PORT}/api/v1`;
-const WEB = `http://127.0.0.1:${WEB_PORT}`;
-const OWNER = `${WEB}/owner`;
-const DATABASE = 'relay_test_webday';
+let OUT;
 const PASSWORD = 'relay-demo-2026';
 const HARBOR = 'owner@harbor.example.test';
-const TABLET = { viewport: { width: 1180, height: 820 }, deviceScaleFactor: 2, hasTouch: true };
-const PHONE = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, hasTouch: true, isMobile: true };
 
-const checkpoints = [];
-const findings = [];
-const errors = [];
-const say = (text) => console.log(text);
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-
-function check(condition, what) {
-  if (!condition) throw new Error(`Check failed: ${what}`);
-  checkpoints.push(what);
-  say(`  ok  ${what}`);
-}
 const same = (shown, wanted, what) => check(shown === wanted, `${what}: ${shown}${shown === wanted ? '' : ` on screen, ${wanted} expected`}`);
-
-/** Reads until it gives what is wanted, for what arrives on its own. */
-async function eventually(read, wanted, what, timeout = 15_000) {
-  const end = Date.now() + timeout;
-  let last;
-  do {
-    last = await read().catch((error) => `(${error.message.split('\n')[0]})`);
-    if (last === wanted) break;
-    await sleep(150);
-  } while (Date.now() < end);
-  same(last, wanted, what);
-}
-
-async function http(method, url, { token, body } = {}) {
-  const response = await fetch(url, { method, headers: { Accept: 'application/json', ...(body ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });
-  const text = await response.text();
-  if (!response.ok) throw new Error(`${method} ${url} -> ${response.status}: ${text.slice(0, 300)}`);
-  return text ? JSON.parse(text) : {};
-}
 
 /** The same server, asked directly: what the screens are compared with, and the kitchen's side of the day. */
 async function serverAs(email) {
@@ -101,27 +59,6 @@ async function serverAs(email) {
   return api;
 }
 
-function startWeb() {
-  return spawn(process.execPath, [join(HERE, '..', 'node_modules', 'vite', 'bin', 'vite.js'), 'preview', '--bypass-lock'], {
-    cwd: join(HERE, '..'),
-    env: { ...process.env, RELAY_API_BASE_URL: `http://127.0.0.1:${API_PORT}`, RELAY_WEB_PORT: String(WEB_PORT) },
-    stdio: 'ignore',
-  });
-}
-
-async function waitForWeb() {
-  for (let i = 0; i < 60; i++) {
-    try {
-      if ((await fetch(WEB)).ok) return;
-    } catch {
-      // not up yet
-    }
-    await sleep(250);
-  }
-  throw new Error('The web server did not start.');
-}
-
-const id = (page, testId) => page.getByTestId(testId);
 const text = async (page, testId) => (await id(page, testId).innerText()).trim();
 const rows = (page, prefix) => page.locator(`[data-testid^="${prefix}"]`);
 const settled = (page) => page.waitForFunction(() => document.querySelector('h1') && !document.querySelector('.o-loading, .spinner'));
@@ -134,96 +71,6 @@ const back = async (page, to) => {
   await page.waitForURL(`${OWNER}${to}`);
   await settled(page);
 };
-
-/**
- * Measures the whole page as rendered, or the sheet on top of it: every control is at least 44 by
- * 44 CSS pixels and has a name, all text has at least 4.5:1 contrast with what is behind it (3:1
- * for large text), the WCAG 2.1 AA levels, nothing is wider than the window, and there is one
- * main heading. Disabled controls are exempt from contrast, as in WCAG, but not from size.
- */
-async function measure(page, screen) {
-  // Colours are read once an entrance or a press has finished.
-  await sleep(350);
-  const found = await page.evaluate(() => {
-    const out = [];
-    const visible = (el) => {
-      const r = el.getBoundingClientRect();
-      const st = getComputedStyle(el);
-      return r.width > 0 && r.height > 0 && st.visibility !== 'hidden' && st.display !== 'none';
-    };
-    const top = [...document.querySelectorAll('dialog[open]')].pop();
-    const scope = top ?? document.body;
-    const textOf = (ids) => (ids ?? '').split(' ').map((i) => document.getElementById(i)?.textContent ?? '').join(' ');
-    for (const el of scope.querySelectorAll('button, a[href], input, select, textarea, summary, [role="button"]')) {
-      if (!visible(el)) continue;
-      // A checkbox is pressed through the label around it.
-      const r = (el.matches('input[type="checkbox"], input[type="radio"]') ? (el.closest('label') ?? el) : el).getBoundingClientRect();
-      const name = (el.getAttribute('aria-label') || textOf(el.getAttribute('aria-labelledby')) || [...(el.labels ?? [])].map((l) => l.textContent).join(' ') || el.textContent || '').trim();
-      if (!name) out.push(`no name: <${el.tagName.toLowerCase()} data-testid=${el.dataset.testid}>`);
-      if (r.width < 43.5 || r.height < 43.5) out.push(`target ${Math.round(r.width)}×${Math.round(r.height)}: ${name.slice(0, 40)}`);
-    }
-    // Any colour the browser can write down, as red, green, blue and alpha.
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 1;
-    const ink = canvas.getContext('2d', { willReadFrequently: true });
-    const parse = (color) => {
-      ink.clearRect(0, 0, 1, 1);
-      ink.fillStyle = color;
-      ink.fillRect(0, 0, 1, 1);
-      const [r, g, b, a] = ink.getImageData(0, 0, 1, 1).data;
-      return [r, g, b, a / 255];
-    };
-    const over = (fg, bg) => [0, 1, 2].map((i) => fg[i] * fg[3] + bg[i] * (1 - fg[3]));
-    /** What is behind an element: one colour, or each colour of a gradient. */
-    const backdrops = (el) => {
-      const layers = [];
-      for (let n = el; n; n = n.parentElement) {
-        const st = getComputedStyle(n);
-        const stops = st.backgroundImage.includes('gradient') ? (st.backgroundImage.match(/(?:rgba?|color|oklch|oklab)\([^()]*\)/g) ?? []).map(parse) : [];
-        const plain = parse(st.backgroundColor);
-        if (stops.length > 0) layers.push(stops);
-        if (plain[3] > 0) layers.push([plain]);
-        if (plain[3] > 0.99 || (stops.length > 0 && stops.every((s) => s[3] > 0.99))) break;
-      }
-      let behind = [[255, 255, 255]];
-      for (const layer of layers.reverse()) behind = behind.flatMap((bg) => layer.map((colour) => over(colour, bg)));
-      return behind;
-    };
-    const lum = (c) => {
-      const [r, g, b] = c.map((v) => {
-        const s = v / 255;
-        return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    };
-    const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
-    const seen = new Set();
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const words = node.textContent.trim();
-      const el = node.parentElement;
-      if (!words || !el || seen.has(el) || !visible(el)) continue;
-      seen.add(el);
-      if (el.closest('[disabled], [aria-disabled="true"], .sr-only')) continue;
-      const st = getComputedStyle(el);
-      const fg = parse(st.color);
-      const ratio = Math.min(
-        ...backdrops(el).map((bg) => {
-          const [hi, lo] = [lum(over(fg, bg)), lum(bg)].sort((a, b) => b - a);
-          return (hi + 0.05) / (lo + 0.05);
-        }),
-      );
-      const size = parseFloat(st.fontSize);
-      const large = size >= 24 || (size >= 18.66 && Number(st.fontWeight) >= 700);
-      if (ratio < (large ? 3 : 4.5)) out.push(`contrast ${ratio.toFixed(2)}:1 (${Math.round(size)}px): ${words.slice(0, 40)}`);
-      if (size < 12) out.push(`text ${size}px: ${words.slice(0, 40)}`);
-    }
-    if (document.documentElement.scrollWidth > window.innerWidth) out.push(`page is ${document.documentElement.scrollWidth}px wide in a ${window.innerWidth}px window`);
-    if (document.querySelectorAll('h1').length !== 1) out.push(`${document.querySelectorAll('h1').length} main headings`);
-    return out;
-  });
-  for (const f of found) findings.push(`${screen}: ${f}`);
-  say(`  measured ${screen}: ${found.length === 0 ? 'fine' : found.join(' | ')}`);
-}
 
 const shot = async (page, name, fullPage = false) => {
   await sleep(350);
@@ -731,64 +578,22 @@ async function everyScreen(browser, device, name, orderId, watch) {
   await page.context().close();
 }
 
-async function main() {
-  rmSync(OUT, { recursive: true, force: true });
-  mkdirSync(join(OUT, 'screens'), { recursive: true });
-  say('== Starting the local stack on a fresh synthetic test database');
-  await down({ keepDatabase: true });
-  dropDatabase(DATABASE);
-  dropDatabase(`${DATABASE}_ctl`);
-  await up({ seed: true, database: DATABASE, controlDatabase: `${DATABASE}_ctl` });
-  const web = startWeb();
-  let browser;
-  const watch = (page, who) => {
-    page.setDefaultTimeout(20_000);
-    page.on('pageerror', (e) => errors.push(`${who}: ${e.message}`));
-    page.on('console', (m) => {
-      if (m.type() === 'error' && !/Failed to load resource|ERR_|net::/.test(m.text())) errors.push(`${who}: ${m.text()}`);
-    });
-  };
-  try {
-    await waitForWeb();
-    browser = await chromium.launch();
-    const api = await serverAs(HARBOR);
-    const page = await (await browser.newContext({ ...TABLET, locale: 'en-US' })).newPage();
-    watch(page, 'owner');
-    await theDay(page, api);
-    await ordersAndDetail(page, api);
-    await rightNowAndDays(page, api);
-    const orderId = (await api.get('/orders?q=8101')).orders[0].id;
-    say('== Every screen, on a tablet and on a phone, in light and dark');
-    await Promise.all([everyScreen(browser, TABLET, 'tablet', orderId, watch), everyScreen(browser, PHONE, 'phone', orderId, watch)]);
-    await people(page, browser, api, watch);
-    await restaurantAndRecords(page, api);
-    await simulatedPos(page, api);
-    await newRestaurant(browser, watch);
-    await secondPlace(browser, watch);
-    await outage(page, api);
-    await paging(page, api);
-
-    check(findings.length === 0, `every control is at least 44 by 44 and named, all text meets WCAG AA contrast, and nothing overflows, on every screen measured${findings.length ? `: ${findings.join(' | ')}` : ''}`);
-    check(errors.length === 0, `no errors in any browser console${errors.length ? `: ${errors.join(' | ')}` : ''}`);
-    writeFileSync(join(OUT, 'checkpoints.txt'), `${checkpoints.join('\n')}\n`);
-    say(`\nPassed: ${checkpoints.length} checks. Screenshots and checkpoints: ${OUT}`);
-  } catch (error) {
-    say(`\nFAILED: ${error.message}`);
-    if (findings.length) say(`Measured: ${findings.join('\n  ')}`);
-    if (errors.length) say(`Browser console: ${errors.join(' | ')}`);
-    if (browser) {
-      let n = 0;
-      for (const context of browser.contexts()) for (const page of context.pages()) await page.screenshot({ path: join(OUT, `failure-${n++}.png`) }).catch(() => {});
-    }
-    process.exitCode = 1;
-  } finally {
-    await browser?.close();
-    web.kill('SIGTERM');
-    await down({ keepDatabase: true });
-  }
-}
-
-main().catch((error) => {
-  console.error(error);
-  process.exit(1);
+await run({ name: 'owner-day', database: 'relay_test_webday', folders: ['screens'] }, async (browser, out) => {
+  OUT = out;
+  const api = await serverAs(HARBOR);
+  const page = await (await browser.newContext({ ...TABLET, locale: 'en-US' })).newPage();
+  watch(page, 'owner');
+  await theDay(page, api);
+  await ordersAndDetail(page, api);
+  await rightNowAndDays(page, api);
+  const orderId = (await api.get('/orders?q=8101')).orders[0].id;
+  say('== Every screen, on a tablet and on a phone, in light and dark');
+  await Promise.all([everyScreen(browser, TABLET, 'tablet', orderId, watch), everyScreen(browser, PHONE, 'phone', orderId, watch)]);
+  await people(page, browser, api, watch);
+  await restaurantAndRecords(page, api);
+  await simulatedPos(page, api);
+  await newRestaurant(browser, watch);
+  await secondPlace(browser, watch);
+  await outage(page, api);
+  await paging(page, api);
 });
