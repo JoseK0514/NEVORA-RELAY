@@ -582,7 +582,8 @@ struct ZoneNote: View {
         if let note = Format.zoneNote(timeZone) {
             Text(note)
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                // The color itself: the style would dim what the header of a section dims already.
+                .foregroundStyle(Color.secondary)
                 .textCase(nil)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("zone-note")

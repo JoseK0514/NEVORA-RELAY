@@ -124,13 +124,13 @@ final class DailyWorkUITests: RelayUITestCase {
         XCTAssertEqual(try api.task(orderReference: single, station: "Grill")["state"] as? String, "preparing")
         expectTarget("ready-\(single)-1")
 
-        // One of two went wrong: the words say that it is about one.
-        press(reveal("start-group-\(busy[1])-1", "Start for both of the second ticket"))
-        waitFor(element("ready-group-\(busy[1])-1"), "both cooking", timeout: 40)
-        press(element("each-\(busy[1])-1"))
-        let mistake = reveal("mistake-\(busy[1])-1", "Report a mistake")
+        // One of two went wrong: the words say that it is about one. The ticket beside the last one is in sight.
+        press(element("start-group-\(busy[5])-1"))
+        waitFor(element("ready-group-\(busy[5])-1"), "both cooking", timeout: 40)
+        press(element("each-\(busy[5])-1"))
+        let mistake = reveal("mistake-\(busy[5])-1", "Report a mistake")
         XCTAssertEqual(mistake.label, "Report a mistake with one")
-        expectTarget("mistake-\(busy[1])-1")
+        expectTarget("mistake-\(busy[5])-1")
         capture("work-07-mistake-with-one")
 
         // The same board at the largest text size, then in Spanish.
