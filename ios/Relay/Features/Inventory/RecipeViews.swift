@@ -153,7 +153,7 @@ struct RecipeDetailScreen: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         if version.openTickets > 0 {
-                            Label("\(version.openTickets) open portions still use this version", systemImage: "pin.fill")
+                            Label(version.openTickets == 1 ? String(localized: "1 open portion still uses this version") : String(localized: "\(version.openTickets) open portions still use this version"), systemImage: "pin.fill")
                                 .font(.caption)
                         }
                     }
