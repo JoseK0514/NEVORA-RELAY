@@ -720,7 +720,8 @@ button {
   gap: 8px;
 }
 /* In a place that has just changed. The tap that was meant for what stood there before reaches nothing. */
-[data-settling] {
+[data-settling],
+[data-gliding] {
   pointer-events: none;
 }
 .button-icon {

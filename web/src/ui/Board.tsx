@@ -586,8 +586,10 @@ function Detail({ icon, text }: { icon: IconName; text: string }) {
 /** How many, of what, made how. The count leads because it is what a cook reads first. */
 function Preparation({ portion, count, station, atPass = false, progress }: { portion: Portion; count: number; station?: string; atPass?: boolean; progress?: ReactNode }) {
   const note = shownNote(portion);
+  // Many words get the whole width, with the buttons below them, instead of a narrow column beside the buttons.
+  const long = displayName(portion).length > 26 || [...portion.modifiers.map(modifier), note ?? ''].some((words) => words.length > 20);
   return (
-    <span className={displayName(portion).length > 26 ? 'prep prep-long' : 'prep'}>
+    <span className={long ? 'prep prep-long' : 'prep'}>
       <span className="count">{count}</span>
       <span className="prep-body">
         {station ? <span className="prep-station">{station}</span> : null}

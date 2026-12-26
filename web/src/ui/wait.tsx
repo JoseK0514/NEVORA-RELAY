@@ -155,6 +155,22 @@ const placeOf = (part: HTMLElement): Place => ({ x: part.offsetLeft, y: part.off
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /**
+ * What moves cannot be pressed until it stands. The movement does not hold the taps back itself: when a
+ * browser has left one waiting and it is ended, the part can stay out of reach for good.
+ */
+function holdTaps(part: HTMLElement, movement: Animation): void {
+  gliding.set(part, movement);
+  part.dataset.gliding = '';
+  const stands = () => {
+    if (gliding.get(part) !== movement) return;
+    gliding.delete(part);
+    delete part.dataset.gliding;
+  };
+  movement.finished.then(stands, stands);
+}
+const gliding = new WeakMap<HTMLElement, Animation>();
+
+/**
  * Lets the parts of a list or a page glide to where they are now, instead of jumping there. For the
  * moment it takes, what moves cannot be pressed: a tap that was meant for what stood there before
  * reaches nothing. `moment` and `also` are what changes when the parts may have moved.
@@ -183,9 +199,8 @@ export function useGlide(ref: RefObject<HTMLElement | null>, moment: unknown, al
       const [x, y] = [before.x - now.x, before.y - now.y];
       if (x === 0 && y === 0) continue;
       const gentle = { duration: GLIDE_MS, easing: 'cubic-bezier(0.2, 0, 0, 1)' };
-      const hold = { pointerEvents: 'none' };
-      const frames = still() ? [{ opacity: 0.2, ...hold }, { ...hold }] : [{ translate: `${x}px ${y}px`, ...hold }, { translate: '0 0', ...hold }];
-      endInTime(part.animate(frames, gentle), GLIDE_MS);
+      const frames = still() ? [{ opacity: 0.2 }, {}] : [{ translate: `${x}px ${y}px` }, { translate: '0 0' }];
+      holdTaps(part, endInTime(part.animate(frames, gentle), GLIDE_MS));
     }
   }, [ref, moment, also]);
 }
