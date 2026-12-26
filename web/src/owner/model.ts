@@ -160,7 +160,7 @@ export class OwnerModel {
 
   private enter(answer: SessionOverview, goTo?: string): void {
     // Asked before the code was confirmed, and answered after.
-    const known = this.savedCode !== null && answer.user.recoveryCodeCreatedAt === this.savedCode;
+    const known = this.savedCode !== null && answer.user.recoveryCodeSaved === false && answer.user.recoveryCodeCreatedAt === this.savedCode;
     const session = known ? { ...answer, user: { ...answer.user, recoveryCodeSaved: true } } : answer;
     const places = placesOf(session);
     const current = this.state.place;

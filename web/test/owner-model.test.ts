@@ -271,9 +271,10 @@ test('starting the demo over here is not mistaken for losing it', async () => {
 
 test('a recovery code confirmed while the session is still on its way counts as saved, and a newer code does not', async () => {
   let made = '2026-01-15T17:30:00.000Z';
+  let saved: boolean | null = false;
   let answer: (() => void) | null = null;
   const session = () => ({
-    user: { id: 'u', displayName: 'Olivia', recoveryCodeCreatedAt: made, recoveryCodeSaved: false },
+    user: { id: 'u', displayName: 'Olivia', recoveryCodeCreatedAt: made, recoveryCodeSaved: saved },
     businesses: [{ id: 'b', name: 'Harbor', role: 'owner', locations: [{ id: 'loc-1', name: 'Main', timezone: 'UTC', permissions: [], stationIds: [] }] }],
   });
   const fetcher = (async (url: string) => {
@@ -298,6 +299,9 @@ test('a recovery code confirmed while the session is still on its way counts as 
   };
   assert.equal(await load(), false);
   assert.equal(await load(() => model.confirmCode('ABCD-EFGH-JKMN-PQRS')), true);
+  saved = null;
+  assert.equal(await load(), null, 'somebody who became a manager since then has no code to be asked about');
+  saved = false;
   made = '2026-01-16T09:00:00.000Z';
   assert.equal(await load(), false, 'a code made since then has not been confirmed');
   model.state.live?.stop();

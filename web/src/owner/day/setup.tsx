@@ -320,7 +320,9 @@ export function RecoveryCodeScreen() {
   const user = owner.state.session?.user;
   // One that nobody said was written down may never have been seen.
   const made = user?.recoveryCodeSaved ? (user.recoveryCodeCreatedAt ?? null) : null;
-  if (owner.state.place?.role !== 'owner') {
+  // The person counts, not the restaurant on screen: an owner may also manage somebody else's.
+  const { place } = owner.state;
+  if (!place || typeof user?.recoveryCodeSaved !== 'boolean') {
     return (
       <Screen title="Recovery code" back={toSetup}>
         <div className="o-card">
@@ -343,7 +345,7 @@ export function RecoveryCodeScreen() {
           if (password) make();
         }}
       >
-        <p data-testid="recovery-code-made">{made ? `You made your recovery code on ${dateTime(made, owner.state.place.location.timezone)}.` : 'You don’t have a saved recovery code.'}</p>
+        <p data-testid="recovery-code-made">{made ? `You made your recovery code on ${dateTime(made, place.location.timezone)}.` : 'You don’t have a saved recovery code.'}</p>
         <p className="quiet">If you forget your password, this code and your email get you back in. {made ? 'If you lost it, make a new one: the old one stops working.' : 'Keep it somewhere safe, away from this device.'}</p>
         <Secret label="Your password" complete="current-password" value={password} onChange={setPassword} testId="recovery-code-password" />
         <div className="d-save">
