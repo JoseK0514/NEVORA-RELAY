@@ -478,6 +478,7 @@ export const SPANISH = {
   'Delete account': 'Eliminar cuenta',
   'My account': 'Mi cuenta',
   'Email confirmed': 'Correo confirmado',
+  'Email changed': 'Correo cambiado',
   'Ask for the passcode': 'Pedir el código de acceso',
   'Ask for %@': 'Pedir %@',
   'Set a passcode on this device to lock Relay with it.': 'Pon un código de acceso en este dispositivo para bloquear Relay con él.',

@@ -333,7 +333,8 @@ final class AppLockTests: RelayUITestCase {
         signIn(email: person.email, password: person.password)
         waitFor(app.tabBars.buttons["Setup"], "the restaurant", timeout: 60)
         openMyAccount()
-        scroll(to: element("app-lock"), "Ask for Face ID")
+        // Clear of the tab bar, which floats over the end of the list.
+        app.swipeUp()
         toggleOn("app-lock")
         capture("lock-01-on")
 
@@ -428,6 +429,7 @@ final class AccountLooksTests: RelayUITestCase {
     }
 
     func testDarkWithTheLargestText() throws {
+        // The runner has switched the simulator to dark already (simctl); this covers a run without it.
         XCUIDevice.shared.appearance = .dark
         addTeardownBlock { XCUIDevice.shared.appearance = .light }
         try walk("large", largest)
@@ -437,11 +439,12 @@ final class AccountLooksTests: RelayUITestCase {
     private func walk(_ name: String, _ arguments: [String]) throws -> String {
         let person = try Person("Lena Look", confirmed: true, restaurant: "Look Lunch")
         launch(reset: true, extraArguments: arguments)
-        waitForFirstScreen()
+        // At the largest text the button is below the fold, and not built yet.
+        waitForFirstScreen("signin-email")
         capture("looks-\(name)-01-sign-in")
         scroll(to: element("signin-submit"), "Sign in")
         capture("looks-\(name)-02-sign-in-button")
-        open("go-forgot-password", showing: "go-recovery-code")
+        open("go-forgot-password", showing: "go-password-email")
         capture("looks-\(name)-03-forgot")
         scroll(to: element("recovery-code-lost"), "without the code")
         app.swipeUp()

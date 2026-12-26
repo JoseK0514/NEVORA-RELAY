@@ -921,6 +921,16 @@
         }
       }
     },
+    "Email changed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correo cambiado"
+          }
+        }
+      }
+    },
     "Email confirmed" : {
       "localizations" : {
         "es" : {

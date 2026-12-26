@@ -6,6 +6,7 @@ struct MyAccountScreen: View {
     @EnvironmentObject private var model: AppModel
     @StateObject private var runner = ActionRunner()
     @State private var step: CodeStep?
+    @State private var changingEmail = false
 
     var body: some View {
         List {
@@ -29,8 +30,17 @@ struct MyAccountScreen: View {
                                 .disabled(runner.busy)
                                 .accessibilityIdentifier("account-confirm-email")
                         }
-                        NavigationLink("Change email") { ChangeEmailScreen() }
-                            .accessibilityIdentifier("account-change-email")
+                        // Looks and reads like the rows below. This one is closed from here, because the
+                        // screen cannot close itself while the one for the code is on top of it.
+                        Button { changingEmail = true } label: {
+                            HStack {
+                                Text("Change email").foregroundStyle(Color.primary)
+                                Spacer(minLength: 8)
+                                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .accessibilityIdentifier("account-change-email")
                     }
                 } footer: {
                     if model.sendsEmail, user.emailConfirmed == false {
@@ -81,6 +91,12 @@ struct MyAccountScreen: View {
         .managerToolbar()
         .actionFeedback(runner)
         .refreshable { await model.reloadSession() }
+        .navigationDestination(isPresented: $changingEmail) {
+            ChangeEmailScreen {
+                changingEmail = false
+                runner.confirm(String(localized: "Email changed"))
+            }
+        }
         .navigationDestination(item: $step) { step in
             EmailCodeView(step: step, purpose: .confirmAddress, title: String(localized: "Confirm email"), button: String(localized: "Confirm email"),
                           again: { try await model.askToConfirmEmail() },
@@ -150,8 +166,9 @@ private struct AppLockSection: View {
 /// Another address. The code goes to the new one, and nothing changes until it comes back.
 struct ChangeEmailScreen: View {
     @EnvironmentObject private var model: AppModel
-    @Environment(\.dismiss) private var dismiss
     @StateObject private var runner = ActionRunner()
+    /// Goes back past the code to My account.
+    let changed: () -> Void
     @State private var email = ""
     @State private var password = ""
     @State private var problem: String?
@@ -188,6 +205,7 @@ struct ChangeEmailScreen: View {
             }
         }
         .navigationTitle("Change email")
+        .navigationBarTitleDisplayMode(.inline)
         .managerToolbar()
         .actionFeedback(runner)
         .onChange(of: email) { _, _ in problem = nil }
@@ -215,8 +233,7 @@ struct ChangeEmailScreen: View {
                               again: byPassword ? { try await model.askToChangeEmail(to: second.email, proof: .password(password)) } : nil,
                               send: { challenge, code, _ in
                                   try await model.confirmEmail(challenge: challenge, code: code)
-                                  password = ""
-                                  dismiss()
+                                  changed()
                               })
                     .id(second.id)
             }
@@ -284,6 +301,7 @@ struct CreatePasswordScreen: View {
             }
         }
         .navigationTitle("Create a password")
+        .navigationBarTitleDisplayMode(.inline)
         .managerToolbar()
         .actionFeedback(runner)
         .navigationDestination(item: $step) { step in
@@ -339,6 +357,7 @@ struct SignInsScreen: View {
             .refreshable { await load() }
         }
         .navigationTitle("Where you’re signed in")
+        .navigationBarTitleDisplayMode(.inline)
         .managerToolbar()
         .actionFeedback(runner)
         .task { await load() }
@@ -452,6 +471,7 @@ struct ChangePinScreen: View {
         }
         .onChange(of: again) { _, now in if !now.isEmpty { problem = nil } }
         .navigationTitle("My PIN")
+        .navigationBarTitleDisplayMode(.inline)
         .managerToolbar()
         .actionFeedback(runner)
     }
@@ -548,6 +568,7 @@ struct RecoveryCodeScreen: View {
         }
         .onChange(of: password) { _, now in if !now.isEmpty { problem = nil } }
         .navigationTitle("Recovery code")
+        .navigationBarTitleDisplayMode(.inline)
         .managerToolbar()
         .actionFeedback(runner)
         .navigationDestination(item: $step) { step in
@@ -663,6 +684,7 @@ struct ChangePasswordScreen: View {
         }
         .onChange(of: current) { _, now in if !now.isEmpty, problem?.field == .current { problem = nil } }
         .navigationTitle("Change password")
+        .navigationBarTitleDisplayMode(.inline)
         .managerToolbar()
         .actionFeedback(runner)
         .sheet(item: $code) { code in
