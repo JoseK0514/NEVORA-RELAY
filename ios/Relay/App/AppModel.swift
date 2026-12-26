@@ -548,7 +548,7 @@ final class AppModel: ObservableObject {
     func pairDevice(code: String) async throws {
         let response: EnrollResponse = try await ask("/auth/devices/enroll", ["code": .string(code)], .pairing)
         // A paired device belongs to the restaurant: any personal sign-in on it ends.
-        if api.sessionToken != nil { await endSessionOnServer() }
+        if api?.sessionToken != nil { await endSessionOnServer() }
         setSessionToken(nil)
         setDeviceToken(response.deviceToken)
         appLock.forget()
