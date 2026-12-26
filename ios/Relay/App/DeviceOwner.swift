@@ -89,6 +89,8 @@ final class PrivacyShield {
     init(model: AppModel) {
         self.model = model
         let lock = model.appLock
+        // Opened from nothing: covered before the first picture, and not only once it is in front.
+        on(UIScene.willEnterForegroundNotification) {}
         on(UIApplication.willResignActiveNotification) { lock.leftFront() }
         on(UIApplication.didEnterBackgroundNotification) { lock.wentToBackground() }
         on(UIApplication.didBecomeActiveNotification) { lock.cameToFront() }

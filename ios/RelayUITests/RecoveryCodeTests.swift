@@ -27,6 +27,8 @@ final class RecoveryCodeTests: RelayUITestCase {
 
         // A new code takes the password, and the one before stops working.
         openTab("Setup")
+        scroll(to: element("my-account"), "My account")
+        tap("my-account", opening: "account-name")
         scroll(to: element("my-recovery-code"), "Recovery code")
         tap("my-recovery-code", opening: "recovery-code-password")
         capture("recovery-02-setup")
@@ -37,12 +39,15 @@ final class RecoveryCodeTests: RelayUITestCase {
         XCTAssertNotEqual(first, second)
         tap("code-done")
         goBack()
+        goBack()
         scroll(to: element("sign-out"), "Sign out")
         tap("sign-out")
         confirmDialog("Sign out")
 
         waitFor(element("signin-submit"), "the sign-in screen", timeout: 40)
         capture("recovery-04-sign-in")
+        scroll(to: element("go-forgot-password"), "Forgot password?")
+        tap("go-forgot-password", opening: "go-recovery-code")
         tap("go-recovery-code", opening: "recover-email")
         type(email, into: "recover-email")
         type(second, into: "recover-code")
