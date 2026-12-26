@@ -96,6 +96,8 @@ await run({ name: 'legal', database: 'relay_test_weblegal' }, async (browser, ou
   same(await pub.locator('h1').innerText(), 'Terms and conditions', 'its links lead to the others');
   await pub.getByRole('link', { name: 'Español' }).click();
   same([await pub.locator('h1').innerText(), await pub.locator('html').getAttribute('lang')], ['Términos y condiciones', 'es'], 'and to the same page in Spanish');
+  await pub.emulateMedia({ media: 'print' });
+  same(await pub.locator('article').evaluate((e) => getComputedStyle(e).animationName), 'none', 'printed, the text does not wait for its entrance');
   for (const path of ['privacy', 'terms', 'support', 'es/privacy', 'es/terms', 'es/support'])
     for (const [kind, screen] of [['phone', PHONE], ['tablet', TABLET]]) {
       const page = await open({ ...screen, locale: 'en-US' }, path, `${WEB}/${path}`);
