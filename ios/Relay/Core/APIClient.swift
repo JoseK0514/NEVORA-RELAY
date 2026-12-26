@@ -82,7 +82,9 @@ enum APIError: Error, Equatable {
     }
     /// A wrong password or PIN. It shares its status with an ended session, but it is a refusal of
     /// what was typed: the person must be told, or the field just empties with no explanation.
-    var isWrongSecret: Bool { code == "INVALID_PIN" || code == "INVALID_CREDENTIALS" }
+    var isWrongSecret: Bool { status == 401 && (code == "INVALID_PIN" || code == "INVALID_CREDENTIALS") }
+    /// This person's account is gone. Asked again after a lost answer, it means that deleting it worked.
+    var isAccountDeleted: Bool { status == 401 && code == "ACCOUNT_DELETED" }
     /// The device was locked: the session is over and the tickets are put away.
     var isLocked: Bool { status == 423 && !needsPin }
     /// The kitchen screen was left alone. The session goes on and the tickets stay; this one action

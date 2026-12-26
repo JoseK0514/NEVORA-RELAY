@@ -14,6 +14,12 @@ struct TokenAndCode: Decodable {
     let recoveryCode: String
 }
 
+/// A sign-in made with an emailed code. Only a new password comes with a recovery code, and only an owner's.
+struct TokenAndMaybeCode: Decodable {
+    let token: String
+    let recoveryCode: String?
+}
+
 struct PasswordChanged: Decodable {
     /// An owner's next recovery code: a new password ends the one before. A manager has none.
     let recoveryCode: String?
@@ -76,6 +82,16 @@ struct ServerMeta: Decodable {
     let provider: Provider
     let developmentControls: Bool
     let minimumPasswordLength: Int
+    /// Absent from an older server, which sends no mail.
+    let email: Email?
+
+    struct Email: Decodable {
+        let available: Bool
+    }
+    /// How long "Keep me signed in" lasts. Absent from an older server, which does not offer it.
+    let trustedDeviceDays: Int?
+    /// Without it, everything that needs a message is left out.
+    var sendsEmail: Bool { email?.available == true }
 }
 
 struct SessionOverview: Decodable {
@@ -89,6 +105,10 @@ struct SessionOverview: Decodable {
         /// Whether its owner said that the code is written down. One that was made may never have been
         /// seen. Nil for somebody who cannot have a code, such as a manager.
         let recoveryCodeSaved: Bool?
+        /// Whether a code sent to the address has come back. Nil on a shared device and from an older server.
+        let emailConfirmed: Bool?
+        /// False for an account that signs in with emailed codes only. Nil on a shared device and from an older server.
+        let hasPassword: Bool?
     }
     struct Device: Decodable {
         let id: String
@@ -136,6 +156,8 @@ struct SessionOverview: Decodable {
     /// The kitchen screen was left alone: its tickets can be read, and acting takes a PIN. Absent
     /// from an older server, which locked the device instead.
     let pinRequired: Bool?
+    /// Until when this device stays signed in, when its owner chose that. Nil otherwise.
+    let trustedUntil: Date?
 
     /// A location of this name that the server lists and `known` does not: the one just added, when
     /// the answer to adding it was lost on the way.

@@ -15,7 +15,7 @@ from pathlib import Path
 
 TYPES = {"Name", "EmailAddress", "UserID", "DeviceID", "OtherUserContent", "OtherDataTypes"}
 # Texts and settings of the development build. The iOS workflow proves that they are in the Debug app.
-DEVELOPMENT = [b"synthetic tickets only", b"scripts/dev-up", b"RELAY_API_BASE_URL", b"debug.apiBaseURL", b"RELAY_UI_TESTING",
+DEVELOPMENT = [b"synthetic tickets only", b"scripts/dev-up", b"RELAY_API_BASE_URL", b"debug.apiBaseURL", b"RELAY_UI_TESTING", b"RELAY_UI_OWNER_CHECK",
                b"127.0.0.1", b"relay.invalid"]
 RESERVED = {"invalid", "local", "localhost", "test", "example", "internal", "lan", "home"}
 EXAMPLES = ("example.com", "example.org", "example.net")

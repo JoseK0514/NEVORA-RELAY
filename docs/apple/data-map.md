@@ -31,7 +31,8 @@ the app. It never asks for location, camera, photos, contacts, microphone or not
 | What | Where | Until |
 | --- | --- | --- |
 | The key of the sign-in, the key of a paired device | Keychain, this device only, not in backups to other devices | Signing out, unpairing, or the account is deleted |
-| The restaurant last chosen, sound on or off, lock with Face ID on or off | App preferences (UserDefaults, reason CA92.1) | Deleting the app |
+| Lock with Face ID: the account it was turned on for | Keychain, the same | Turning it off, signing out, pairing the device, or the account is deleted |
+| The restaurant last chosen, sound on or off | App preferences (UserDefaults, reason CA92.1) | Deleting the app |
 | Tickets and stock on the screen | Memory only | Closing the app |
 
 Face ID and Touch ID: iOS answers yes or no. Relay never sees a face or a fingerprint.

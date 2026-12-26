@@ -6,7 +6,7 @@
 //   ios-test all          both (default)
 //
 // Options: --keep-stack (leave the local stack running afterwards).
-//          --group=<name> (only one group of the UI tests: acceptance, phone, owner or accessibility).
+//          --group=<name> (only one group of the UI tests: acceptance, phone, owner, accessibility or account).
 //            The groups do not depend on each other, so CI runs them at the same time on separate
 //            machines, each with its own stack and simulators. Without it every group runs in turn.
 // Each test's result bundle includes Xcode's own screen recording, exported with the screenshots.
@@ -32,7 +32,7 @@ const DERIVED = join(IOS, 'build', 'DerivedData');
 const args = process.argv.slice(2);
 const mode = args.find((a) => !a.startsWith('--')) ?? 'all';
 const has = (flag) => args.includes(flag);
-const GROUPS = { acceptance: ['phone', 'pad'], phone: ['phone'], owner: ['phone', 'pad'], accessibility: ['phone', 'pad'] };
+const GROUPS = { acceptance: ['phone', 'pad'], phone: ['phone'], owner: ['phone', 'pad'], accessibility: ['phone', 'pad'], account: ['phone'] };
 const group = args.find((a) => a.startsWith('--group='))?.slice('--group='.length) ?? null;
 if (group && !GROUPS[group]) throw new Error(`Unknown group "${group}". Use one of: ${Object.keys(GROUPS).join(', ')}.`);
 const inGroup = (name) => !group || group === name;
@@ -66,6 +66,17 @@ function pickSimulator(kind, preferences) {
     if (devices.length > 0) return { ...devices[0], runtime };
   }
   throw new Error(`No available ${kind} simulator found. Install an iOS simulator runtime in Xcode.`);
+}
+
+/** The smallest iPhone that iOS still runs on, made for this run. Null where Xcode does not know it. */
+function smallPhone() {
+  const type = 'com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation';
+  const udid = sh('xcrun', ['simctl', 'create', 'RELAY small', type], { allowFailure: true }).trim();
+  if (!/^[0-9A-F-]{36}$/.test(udid)) {
+    say('No small iPhone simulator can be made here; its screens are not checked in this run.');
+    return null;
+  }
+  return { udid, name: 'iPhone SE (3rd generation)', state: 'Shutdown', runtime: '' };
 }
 
 /** Starts booting a simulator without waiting, so several can boot while the app builds. */
@@ -346,7 +357,7 @@ async function main() {
     sh('xcodebuild', ['-showdestinations', '-project', 'Relay.xcodeproj', '-scheme', 'Relay'], { cwd: IOS, allowFailure: true, timeout: 240_000 });
     const stopWatching = watchMachine(join(out, 'machine.log'));
     const testsBegan = Date.now();
-    const labelOf = (sim) => (sim === phone ? 'iphone' : 'ipad');
+    const labelOf = (sim) => (sim === phone ? 'iphone' : sim === pad ? 'ipad' : 'small-iphone');
     const logKept = new Set();
     const keepLogOf = (sim) => {
       if (logKept.has(sim)) return;
@@ -413,6 +424,23 @@ async function main() {
         results.push(await runTests('recovery-code-iphone', phone, ['RelayUITests/RecoveryCodeTests'], out, env));
         say('== A station screen left alone (iPhone)');
         results.push(await runTests('left-alone-iphone', phone, ['RelayUITests/LeftAloneTests'], out, env));
+      }
+      if (inGroup('account')) {
+        say('== Signing in, codes by email, My account and deleting it (iPhone)');
+        results.push(await runTests('sign-in-iphone', phone, ['RelayUITests/SignInTransitionTests'], out, env));
+        results.push(await runTests('account-iphone', phone, ['RelayUITests/AccountTests'], out, env));
+        say('== Face ID before Relay opens, and a shared kitchen device (iPhone)');
+        results.push(await runTests('app-lock-iphone', phone, ['RelayUITests/AppLockTests'], out, env));
+        results.push(await runTests('shared-device-iphone', phone, ['RelayUITests/SharedDeviceTests'], out, env));
+        say('== The account screens in Spanish, dark, and at the largest text size (iPhone, then a small one)');
+        results.push(await runTests('account-looks-iphone', phone, ['RelayUITests/AccountLooksTests'], out, env));
+        const small = smallPhone();
+        if (small) {
+          await changeTo(small, phone);
+          results.push(await runTests('account-looks-small-iphone', small, ['RelayUITests/AccountLooksTests'], out, env));
+          // Made for this run only.
+          sh('xcrun', ['simctl', 'delete', small.udid], { allowFailure: true });
+        }
       }
       if (inGroup('owner')) {
         say('== Reconnect, changed order and revocation (iPad)');

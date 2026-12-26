@@ -27,4 +27,11 @@ final class SpanishCatalogTests: XCTestCase {
         let missing = bundle.localizedString(forKey: "%@ at %@", value: nil, table: nil)
         XCTAssertEqual(String(format: missing, "2 Burger", "Assembly"), "2 Burger en Assembly")
     }
+
+    /// iOS itself shows this one, when somebody turns Face ID on.
+    func testFaceIDIsExplainedInBothLanguages() throws {
+        XCTAssertNotNil(Bundle.main.object(forInfoDictionaryKey: "NSFaceIDUsageDescription") as? String)
+        let words = try spanish().localizedString(forKey: "NSFaceIDUsageDescription", value: nil, table: "InfoPlist")
+        XCTAssertTrue(words.hasPrefix("Relay pide Face ID"), words)
+    }
 }

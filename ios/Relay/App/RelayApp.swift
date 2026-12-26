@@ -2,8 +2,16 @@ import SwiftUI
 
 @main
 struct RelayApp: App {
-    @StateObject private var model = AppModel()
+    @StateObject private var model: AppModel
+    /// Above every screen and sheet: what the app switcher sees, and the way back in with Face ID.
+    private let shield: PrivacyShield
     @Environment(\.scenePhase) private var scenePhase
+
+    init() {
+        let model = AppModel()
+        _model = StateObject(wrappedValue: model)
+        shield = PrivacyShield(model: model)
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -27,16 +35,22 @@ struct RelayApp: App {
 /// Chooses the top-level screen from what the server says this session may do.
 struct RootView: View {
     @EnvironmentObject private var model: AppModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Fade into the workspace, but remove private content immediately on lock or sign-out.
+    static func entryAnimation(for phase: AppModel.Phase, reduceMotion: Bool) -> Animation? {
+        phase == .ready && !reduceMotion ? .easeOut(duration: 0.28) : nil
+    }
 
     var body: some View {
-        Group {
+        ZStack {
             if let code = model.recoveryCode {
                 SaveRecoveryCodeView(code: code)
             } else {
                 screen
             }
         }
-        .animation(nil, value: model.phase)
+        .animation(Self.entryAnimation(for: model.phase, reduceMotion: reduceMotion), value: model.phase)
     }
 
     private var screen: some View {
@@ -57,7 +71,7 @@ struct RootView: View {
             case .deviceLocked:
                 DeviceUnlockView()
             case .ready:
-                ReadyView()
+                ReadyView().transition(.opacity)
             }
         }
     }
@@ -146,6 +160,10 @@ private struct NoLocationAccessView: View {
             } description: {
                 Text("Your account works on a device the restaurant has paired. Open Relay on that device and enter your PIN.")
             } actions: {
+                NavigationLink("My account") { MyAccountScreen() }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+                    .accessibilityIdentifier("my-account")
                 Button("Sign out") { Task { await model.signOut() } }
                     .buttonStyle(.bordered)
                     .controlSize(.large)

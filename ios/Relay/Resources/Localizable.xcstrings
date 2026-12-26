@@ -211,6 +211,46 @@
         }
       }
     },
+    "6-digit code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Código de 6 números"
+          }
+        }
+      }
+    },
+    "A PIN has 4 to 8 digits." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un PIN tiene de 4 a 8 números."
+          }
+        }
+      }
+    },
+    "A PIN has at most 8 digits." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un PIN tiene 8 números como máximo."
+          }
+        }
+      }
+    },
+    "A PIN has only digits, no spaces or letters." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un PIN solo tiene números, sin espacios ni letras."
+          }
+        }
+      }
+    },
     "A manager creates a pairing code under Devices. It works once and expires after a few minutes." : {
       "localizations" : {
         "es" : {
@@ -281,12 +321,42 @@
         }
       }
     },
+    "Also turn it on if you use Relay at another restaurant." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actívalo también si usas Relay en otro restaurante."
+          }
+        }
+      }
+    },
     "Another station has already started this one, so Start can’t be undone." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Otra estación ya empezó este, así que ya no se puede deshacer."
+          }
+        }
+      }
+    },
+    "Ask for %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pedir %@"
+          }
+        }
+      }
+    },
+    "Ask for the passcode" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pedir el código de acceso"
           }
         }
       }
@@ -301,22 +371,32 @@
         }
       }
     },
-    "At least %lld characters for the password. The PIN unlocks shared kitchen devices as you: kitchen and pass staff must choose one." : {
+    "At least %lld characters." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Al menos %lld caracteres para la contraseña. El PIN desbloquea a tu nombre los dispositivos compartidos de la cocina: el personal de cocina y de pase debe elegir uno."
+            "value" : "Al menos %lld caracteres."
           }
         }
       }
     },
-    "At least %lld characters. You are signed out everywhere else you signed in with your password." : {
+    "At least %lld characters. It replaces the old one. This works only if you no longer have access at any restaurant." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Al menos %lld caracteres. Se cierra tu sesión en los demás lugares donde entraste con tu contraseña."
+            "value" : "Al menos %lld caracteres. Reemplaza la anterior. Solo funciona si ya no tienes acceso en ningún restaurante."
+          }
+        }
+      }
+    },
+    "At least %lld characters. You are signed out on your other devices." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al menos %lld caracteres. Se cierra tu sesión en tus otros dispositivos."
           }
         }
       }
@@ -411,12 +491,32 @@
         }
       }
     },
+    "Change email" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar correo"
+          }
+        }
+      }
+    },
     "Change on ticket %@" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cambio en la orden %@"
+          }
+        }
+      }
+    },
+    "Change password" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar contraseña"
           }
         }
       }
@@ -451,12 +551,12 @@
         }
       }
     },
-    "Choose a PIN (4 to 8 digits)" : {
+    "Check the email address." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elige un PIN (de 4 a 8 dígitos)"
+            "value" : "Revisa el correo."
           }
         }
       }
@@ -471,6 +571,26 @@
         }
       }
     },
+    "Choose a password different from the current one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige una contraseña distinta de la actual."
+          }
+        }
+      }
+    },
+    "Choose another PIN: 4 to 8 digits, and not a row such as 1234 or 1111." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige otro PIN: de 4 a 8 números, y que no sean seguidos o iguales como 1234 o 1111."
+          }
+        }
+      }
+    },
     "Choose someone else" : {
       "localizations" : {
         "es" : {
@@ -481,12 +601,32 @@
         }
       }
     },
+    "Choose what happens to %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige qué pasa con %@."
+          }
+        }
+      }
+    },
     "Clear" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Borrar todo"
+          }
+        }
+      }
+    },
+    "Close the restaurant" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar el restaurante"
           }
         }
       }
@@ -507,6 +647,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cerrada por un gerente a las %1$@: %2$@"
+          }
+        }
+      }
+    },
+    "Closing stops its kitchen screens and its POS connection, and its team loses access." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al cerrarlo se detienen sus pantallas de cocina y la conexión con la caja, y su equipo pierde el acceso."
           }
         }
       }
@@ -541,6 +691,26 @@
         }
       }
     },
+    "Confirm email" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirmar correo"
+          }
+        }
+      }
+    },
+    "Confirm your email first, under My account." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primero confirma tu correo en Mi cuenta."
+          }
+        }
+      }
+    },
     "Connecting to the kitchen…" : {
       "localizations" : {
         "es" : {
@@ -557,6 +727,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Conectando…"
+          }
+        }
+      }
+    },
+    "Continue" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuar"
           }
         }
       }
@@ -581,6 +761,16 @@
         }
       }
     },
+    "Create a password" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear una contraseña"
+          }
+        }
+      }
+    },
     "Create account" : {
       "localizations" : {
         "es" : {
@@ -591,12 +781,42 @@
         }
       }
     },
+    "Current password" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contraseña actual"
+          }
+        }
+      }
+    },
+    "Delete account" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar cuenta"
+          }
+        }
+      }
+    },
     "Delete the last digit" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Borrar el último dígito"
+          }
+        }
+      }
+    },
+    "Delete your account?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Eliminar tu cuenta?"
           }
         }
       }
@@ -681,6 +901,26 @@
         }
       }
     },
+    "Email confirmed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correo confirmado"
+          }
+        }
+      }
+    },
+    "Email me a code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviarme un código por correo"
+          }
+        }
+      }
+    },
     "Empty" : {
       "localizations" : {
         "es" : {
@@ -701,6 +941,76 @@
         }
       }
     },
+    "Enter a PIN of 4 to 8 digits." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe un PIN de 4 a 8 números."
+          }
+        }
+      }
+    },
+    "Enter the 6 digits from the message." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe los 6 números del mensaje."
+          }
+        }
+      }
+    },
+    "Enter the code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe el código"
+          }
+        }
+      }
+    },
+    "Enter the code from the owner." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe el código que te dio el dueño."
+          }
+        }
+      }
+    },
+    "Enter the invitation code." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe el código de invitación."
+          }
+        }
+      }
+    },
+    "Enter the pairing code." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe el código de vinculación."
+          }
+        }
+      }
+    },
+    "Enter the same PIN again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe el mismo PIN otra vez."
+          }
+        }
+      }
+    },
     "Enter your PIN" : {
       "localizations" : {
         "es" : {
@@ -717,6 +1027,56 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Escribe tu PIN para seguir."
+          }
+        }
+      }
+    },
+    "Enter your current password." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe tu contraseña actual."
+          }
+        }
+      }
+    },
+    "Enter your email." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe tu correo."
+          }
+        }
+      }
+    },
+    "Enter your name." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe tu nombre."
+          }
+        }
+      }
+    },
+    "Enter your password." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe tu contraseña."
+          }
+        }
+      }
+    },
+    "Enter your recovery code." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe tu código de recuperación."
           }
         }
       }
@@ -771,6 +1131,36 @@
         }
       }
     },
+    "First we send a 6-digit code to your email. You choose the password with it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primero enviamos un código de 6 números a tu correo. Con él eliges la contraseña."
+          }
+        }
+      }
+    },
+    "For %lld days. Leave it off on a device you share." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durante %lld días. No lo actives en un dispositivo compartido."
+          }
+        }
+      }
+    },
+    "For managers. The owner makes it under Setup, then Team." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para gerentes. El dueño lo crea en Setup (configuración) y luego Team (equipo)."
+          }
+        }
+      }
+    },
     "For owners and managers. Kitchen staff unlock a paired device with a PIN." : {
       "localizations" : {
         "es" : {
@@ -781,12 +1171,52 @@
         }
       }
     },
-    "Forgot your password? I have a code" : {
+    "For owners. The code you saved when you made your account." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¿Olvidaste tu contraseña? Tengo un código"
+            "value" : "Para dueños. El código que guardaste al crear tu cuenta."
+          }
+        }
+      }
+    },
+    "Forgot password" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contraseña olvidada"
+          }
+        }
+      }
+    },
+    "Forgot password?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Olvidaste tu contraseña?"
+          }
+        }
+      }
+    },
+    "Get a code by email" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recibir un código por correo"
+          }
+        }
+      }
+    },
+    "Getting in" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acceso"
           }
         }
       }
@@ -857,6 +1287,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Entrega deshecha en la orden %@"
+          }
+        }
+      }
+    },
+    "Hand over to %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pasar a %@"
           }
         }
       }
@@ -941,6 +1381,36 @@
         }
       }
     },
+    "How do you want to choose a new password?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cómo quieres elegir una contraseña nueva?"
+          }
+        }
+      }
+    },
+    "I forgot my password" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Olvidé mi contraseña"
+          }
+        }
+      }
+    },
+    "I have a code from the owner" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tengo un código del dueño"
+          }
+        }
+      }
+    },
     "I have an invitation code" : {
       "localizations" : {
         "es" : {
@@ -961,22 +1431,92 @@
         }
       }
     },
-    "I worked here before and forgot my password" : {
+    "I worked here before" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ya trabajé aquí y olvidé mi contraseña"
+            "value" : "Ya trabajé aquí"
           }
         }
       }
     },
-    "If this email already has a Relay account, enter the password you already use." : {
+    "If %@ is the confirmed email of a Relay account, a 6-digit code is on its way." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si este correo ya tiene una cuenta de Relay, escribe la contraseña que ya usas."
+            "value" : "Si %@ es el correo confirmado de una cuenta de Relay, un código de 6 números va en camino."
+          }
+        }
+      }
+    },
+    "If Relay is still signed in on another device and you know your password, open Setup there, then My account, and make a new code." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si Relay sigue abierto con tu cuenta en otro dispositivo y sabes tu contraseña, entra ahí a Setup (configuración) y luego Mi cuenta, y crea un código nuevo."
+          }
+        }
+      }
+    },
+    "If Relay is still signed in on another device, open Setup there, then My account, and confirm your email. Then a code by email works here." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si Relay sigue abierto con tu cuenta en otro dispositivo, entra ahí a Setup (configuración) y luego Mi cuenta, y confirma tu correo. Después, un código por correo funciona aquí."
+          }
+        }
+      }
+    },
+    "If you confirmed your email in Relay." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si confirmaste tu correo en Relay."
+          }
+        }
+      }
+    },
+    "If you confirmed your email, get a code by email instead." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si confirmaste tu correo, mejor recibe un código por correo."
+          }
+        }
+      }
+    },
+    "If you forget your password, this code and your email get you back in. If you lost it, make a new one: the old one stops working." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si olvidas tu contraseña, este código y tu correo te dejan entrar otra vez. Si lo perdiste, crea uno nuevo: el anterior deja de servir."
+          }
+        }
+      }
+    },
+    "If you forget your password, this code and your email get you back in. Keep it somewhere safe, away from this device." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si olvidas tu contraseña, este código y tu correo te dejan entrar otra vez. Guárdalo en un lugar seguro, lejos de este dispositivo."
+          }
+        }
+      }
+    },
+    "If you forget your password, this code and your email get you back in. Write it down and keep it somewhere safe." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si olvidas tu contraseña, este código y tu correo te dejan entrar otra vez. Anótalo y guárdalo en un lugar seguro."
           }
         }
       }
@@ -1021,22 +1561,22 @@
         }
       }
     },
-    "It’s shown only now. You can make a new one under Setup." : {
+    "It works once, for 10 minutes. If nothing arrives, look in the spam folder." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Solo se muestra ahora. Puedes crear uno nuevo en Setup (configuración)."
+            "value" : "Sirve una sola vez, durante 10 minutos. Si no llega nada, busca en el correo no deseado."
           }
         }
       }
     },
-    "I’m the owner and forgot my password" : {
+    "It’s shown only now. You can make a new one under Setup, then My account." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Soy el dueño y olvidé mi contraseña"
+            "value" : "Solo se muestra ahora. Puedes crear uno nuevo en Setup (configuración) y luego Mi cuenta."
           }
         }
       }
@@ -1051,12 +1591,62 @@
         }
       }
     },
+    "Keep me signed in on this iPad" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seguir conectado en este iPad"
+          }
+        }
+      }
+    },
+    "Keep me signed in on this iPhone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seguir conectado en este iPhone"
+          }
+        }
+      }
+    },
     "Kitchen" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cocina"
+          }
+        }
+      }
+    },
+    "Kitchen and pass staff need a PIN: it unlocks the shared kitchen devices as you. Managers can leave it empty." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El personal de cocina y del pase necesita un PIN: desbloquea los dispositivos compartidos con tu nombre. Los gerentes pueden dejarlo vacío."
+          }
+        }
+      }
+    },
+    "Kitchen devices stay paired." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los dispositivos de cocina siguen vinculados."
+          }
+        }
+      }
+    },
+    "Last used %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Último uso: %@"
           }
         }
       }
@@ -1111,6 +1701,16 @@
         }
       }
     },
+    "Lock Relay on this device" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloquear Relay en este dispositivo"
+          }
+        }
+      }
+    },
     "Locked" : {
       "localizations" : {
         "es" : {
@@ -1121,12 +1721,52 @@
         }
       }
     },
+    "Lost your recovery code?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Perdiste tu código de recuperación?"
+          }
+        }
+      }
+    },
+    "Made" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creado"
+          }
+        }
+      }
+    },
     "Made wrong" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mal hecho"
+          }
+        }
+      }
+    },
+    "Make a new code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear un código nuevo"
+          }
+        }
+      }
+    },
+    "Make a recovery code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear un código de recuperación"
           }
         }
       }
@@ -1191,6 +1831,36 @@
         }
       }
     },
+    "My PIN" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mi PIN"
+          }
+        }
+      }
+    },
+    "My account" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mi cuenta"
+          }
+        }
+      }
+    },
+    "Name" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre"
+          }
+        }
+      }
+    },
     "Needs a decision" : {
       "localizations" : {
         "es" : {
@@ -1231,6 +1901,36 @@
         }
       }
     },
+    "New PIN (4 to 8 digits)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PIN nuevo (de 4 a 8 números)"
+          }
+        }
+      }
+    },
+    "New PIN again" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PIN nuevo otra vez"
+          }
+        }
+      }
+    },
+    "New email" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correo nuevo"
+          }
+        }
+      }
+    },
     "New here?" : {
       "localizations" : {
         "es" : {
@@ -1247,6 +1947,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Contraseña nueva"
+          }
+        }
+      }
+    },
+    "New password by email" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contraseña nueva por correo"
           }
         }
       }
@@ -1341,6 +2051,16 @@
         }
       }
     },
+    "Not confirmed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin confirmar"
+          }
+        }
+      }
+    },
     "Not connected to a server" : {
       "localizations" : {
         "es" : {
@@ -1367,6 +2087,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Todavía no está lista"
+          }
+        }
+      }
+    },
+    "Not saved yet. You need it if you forget your password." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía no lo guardas. Lo necesitas si olvidas tu contraseña."
           }
         }
       }
@@ -1501,6 +2231,16 @@
         }
       }
     },
+    "Once it’s confirmed, you can get back in with a code by email." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando esté confirmado, puedes volver a entrar con un código por correo."
+          }
+        }
+      }
+    },
     "Only the person who tapped Hand off can undo it." : {
       "localizations" : {
         "es" : {
@@ -1521,6 +2261,16 @@
         }
       }
     },
+    "Open Relay" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Relay"
+          }
+        }
+      }
+    },
     "Open replacement" : {
       "localizations" : {
         "es" : {
@@ -1537,6 +2287,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Orden %@ entregada"
+          }
+        }
+      }
+    },
+    "Otherwise nobody can look the code up or open the account for you." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si no, nadie puede buscar el código ni abrir la cuenta por ti."
           }
         }
       }
@@ -1601,6 +2361,26 @@
         }
       }
     },
+    "PIN (4 to 8 digits)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PIN (de 4 a 8 números)"
+          }
+        }
+      }
+    },
+    "PIN saved" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PIN guardado"
+          }
+        }
+      }
+    },
     "Pair device" : {
       "localizations" : {
         "es" : {
@@ -1627,6 +2407,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vincular este dispositivo con una cocina"
+          }
+        }
+      }
+    },
+    "Paired kitchen devices: %lld." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispositivos de cocina vinculados: %lld."
           }
         }
       }
@@ -1671,12 +2461,42 @@
         }
       }
     },
+    "Password changed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contraseña cambiada"
+          }
+        }
+      }
+    },
     "Password code" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Código de contraseña"
+          }
+        }
+      }
+    },
+    "Password saved" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contraseña guardada"
+          }
+        }
+      }
+    },
+    "Password you already use" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La contraseña que ya usas"
           }
         }
       }
@@ -1697,6 +2517,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Porción %lld"
+          }
+        }
+      }
+    },
+    "Privacy policy" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Política de privacidad"
           }
         }
       }
@@ -1791,12 +2621,92 @@
         }
       }
     },
+    "Recovery codes are for owners. Ask the owner of the restaurant for a password code." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los códigos de recuperación son para dueños. Pide un código de contraseña al dueño del restaurante."
+          }
+        }
+      }
+    },
+    "Recovery codes are for owners. If you forget your password, ask the owner for a password code." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los códigos de recuperación son para dueños. Si olvidas tu contraseña, pide un código al dueño."
+          }
+        }
+      }
+    },
     "Relay" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Relay"
+          }
+        }
+      }
+    },
+    "Relay can’t send email right now, so this has to wait. Try again later." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relay no puede enviar correos ahora, así que esto tiene que esperar. Intenta más tarde."
+          }
+        }
+      }
+    },
+    "Relay can’t send email right now. Use your password or a recovery code." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relay no puede enviar correos ahora. Usa tu contraseña o un código de recuperación."
+          }
+        }
+      }
+    },
+    "Relay didn’t answer, so the code you had may no longer work. Make a new one once you’re connected." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relay no respondió, así que quizá el código que tenías ya no sirva. Crea uno nuevo cuando tengas conexión."
+          }
+        }
+      }
+    },
+    "Relay didn’t answer, so your account may already be deleted. Try again once you’re connected." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relay no respondió, así que quizá tu cuenta ya esté eliminada. Intenta de nuevo cuando tengas conexión."
+          }
+        }
+      }
+    },
+    "Relay emails you a code each time you sign in. You can create a password later." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relay te envía un código por correo cada vez que entras. Puedes crear una contraseña después."
+          }
+        }
+      }
+    },
+    "Relay is locked" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relay está bloqueado"
           }
         }
       }
@@ -1951,12 +2861,32 @@
         }
       }
     },
+    "Save PIN" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar PIN"
+          }
+        }
+      }
+    },
     "Save and sign in" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Guardar e iniciar sesión"
+          }
+        }
+      }
+    },
+    "Save password" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar contraseña"
           }
         }
       }
@@ -1991,12 +2921,42 @@
         }
       }
     },
+    "Send a new code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar un código nuevo"
+          }
+        }
+      }
+    },
+    "Send a new code in %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar un código nuevo en %@"
+          }
+        }
+      }
+    },
     "Send again if the replacement is still right." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Envía otra vez si la reposición sigue siendo correcta."
+          }
+        }
+      }
+    },
+    "Send code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar código"
           }
         }
       }
@@ -2037,6 +2997,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se sirvió igual"
+          }
+        }
+      }
+    },
+    "Set a passcode on this device first." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Primero pon un código de acceso en este dispositivo."
+          }
+        }
+      }
+    },
+    "Set a passcode on this device to lock Relay with it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pon un código de acceso en este dispositivo para bloquear Relay con él."
           }
         }
       }
@@ -2121,12 +3101,102 @@
         }
       }
     },
+    "Sign out instead" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mejor cerrar sesión"
+          }
+        }
+      }
+    },
+    "Sign out of %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar sesión en %@"
+          }
+        }
+      }
+    },
+    "Sign out of %@?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cerrar sesión en %@?"
+          }
+        }
+      }
+    },
+    "Sign out of %lld other devices?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cerrar sesión en %lld dispositivos más?"
+          }
+        }
+      }
+    },
+    "Sign out of 1 other device?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cerrar sesión en 1 dispositivo más?"
+          }
+        }
+      }
+    },
+    "Sign out of other devices" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar sesión en otros dispositivos"
+          }
+        }
+      }
+    },
     "Sign out of the kitchen board?" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "¿Cerrar sesión en la pantalla de cocina?"
+          }
+        }
+      }
+    },
+    "Sign up without a password" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear cuenta sin contraseña"
+          }
+        }
+      }
+    },
+    "Signed out on your other devices" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sesión cerrada en tus otros dispositivos"
+          }
+        }
+      }
+    },
+    "Signed out there" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sesión cerrada ahí"
           }
         }
       }
@@ -2251,6 +3321,16 @@
         }
       }
     },
+    "Stays signed in until %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sigue conectado hasta %@"
+          }
+        }
+      }
+    },
     "Still loading. The connection may be slow." : {
       "localizations" : {
         "es" : {
@@ -2321,6 +3401,26 @@
         }
       }
     },
+    "That code isn’t right. Check the newest message and try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese código no es correcto. Revisa el mensaje más reciente e intenta de nuevo."
+          }
+        }
+      }
+    },
+    "That code no longer works. Send a new one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese código ya no sirve. Envía uno nuevo."
+          }
+        }
+      }
+    },
     "That didn’t match" : {
       "localizations" : {
         "es" : {
@@ -2331,12 +3431,72 @@
         }
       }
     },
+    "That didn’t work, so it stays off." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No funcionó, así que queda desactivado."
+          }
+        }
+      }
+    },
+    "That doesn’t look like an email address. Check it and try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eso no parece un correo. Revísalo e intenta de nuevo."
+          }
+        }
+      }
+    },
+    "That email and password don’t match an account. Check both and try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese correo y esa contraseña no coinciden con ninguna cuenta. Revisa los dos e intenta de nuevo."
+          }
+        }
+      }
+    },
     "That email and recovery code don’t match. Check both. Only your newest code works, and only once. If you have just chosen a new password, sign in with it." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ese correo y ese código de recuperación no coinciden. Revisa los dos. Solo sirve tu código más reciente, y una sola vez. Si acabas de elegir una contraseña nueva, inicia sesión con ella."
+          }
+        }
+      }
+    },
+    "That is already your email." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese ya es tu correo."
+          }
+        }
+      }
+    },
+    "That password is too short. Choose a longer one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa contraseña es muy corta. Elige una más larga."
+          }
+        }
+      }
+    },
+    "That password isn’t right. Try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa contraseña no es correcta. Intenta de nuevo."
           }
         }
       }
@@ -2371,6 +3531,16 @@
         }
       }
     },
+    "The one you sign in to Relay with." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La que usas para entrar a Relay."
+          }
+        }
+      }
+    },
     "The order changed after it was handed off, so this can’t be undone. Check the change on the ticket." : {
       "localizations" : {
         "es" : {
@@ -2387,16 +3557,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El dueño del restaurante crea el código en Setup (configuración) y luego Team (equipo), y te lo da en persona. Sirve una sola vez, durante una hora."
-          }
-        }
-      }
-    },
-    "The password you choose above replaces the old one. This works only if you no longer have access at any restaurant." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La contraseña que elijas arriba reemplaza la anterior. Solo funciona si ya no tienes acceso en ningún restaurante."
           }
         }
       }
@@ -2431,6 +3591,16 @@
         }
       }
     },
+    "The two PINs don’t match." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los dos PIN no coinciden."
+          }
+        }
+      }
+    },
     "There is no Start to undo here." : {
       "localizations" : {
         "es" : {
@@ -2441,12 +3611,32 @@
         }
       }
     },
+    "They become the owner at every location. The restaurant goes on." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esa persona pasa a ser el dueño en todos los locales. El restaurante sigue."
+          }
+        }
+      }
+    },
     "This account is also used at another restaurant, so this code can’t change its password." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esta cuenta también se usa en otro restaurante, así que este código no puede cambiar su contraseña."
+          }
+        }
+      }
+    },
+    "This account is still in use, so it needs the password you already have. If you forgot it, go back and tap “Forgot password?”." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta cuenta sigue en uso, así que necesita la contraseña que ya tienes. Si la olvidaste, regresa y toca “¿Olvidaste tu contraseña?”."
           }
         }
       }
@@ -2471,6 +3661,16 @@
         }
       }
     },
+    "This can’t be undone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede deshacer."
+          }
+        }
+      }
+    },
     "This change is no longer open, so there was nothing to decide." : {
       "localizations" : {
         "es" : {
@@ -2491,12 +3691,32 @@
         }
       }
     },
+    "This closes %@ for everyone. It can’t be undone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esto cierra %@ para todos. No se puede deshacer."
+          }
+        }
+      }
+    },
     "This code is shown once. It can’t be recovered after you close this screen." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este código se muestra una sola vez. No se puede recuperar después de cerrar esta pantalla."
+          }
+        }
+      }
+    },
+    "This code no longer works. Ask the owner for a new one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este código ya no sirve. Pide uno nuevo al dueño."
           }
         }
       }
@@ -2527,6 +3747,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este dispositivo"
+          }
+        }
+      }
+    },
+    "This device has no passcode any more, so Relay can’t check that it’s you. Sign out, then sign in again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este dispositivo ya no tiene código de acceso, así que Relay no puede comprobar que eres tú. Cierra sesión y vuelve a entrar."
           }
         }
       }
@@ -2577,6 +3807,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este correo ya tiene una cuenta de Relay con otra contraseña. Escribe la que ya usas."
+          }
+        }
+      }
+    },
+    "This email already has a Relay account. Go back and sign in." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este correo ya tiene una cuenta de Relay. Regresa e inicia sesión."
+          }
+        }
+      }
+    },
+    "This invitation no longer works. Ask for a new one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta invitación ya no sirve. Pide una nueva."
           }
         }
       }
@@ -2691,6 +3941,16 @@
         }
       }
     },
+    "This pairing code no longer works. Ask a manager for a new one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este código de vinculación ya no sirve. Pide uno nuevo a un gerente."
+          }
+        }
+      }
+    },
     "This screen was left alone. What you tapped is sent after your PIN." : {
       "localizations" : {
         "es" : {
@@ -2781,12 +4041,32 @@
         }
       }
     },
+    "Tickets still open: %lld." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Órdenes todavía abiertas: %lld."
+          }
+        }
+      }
+    },
     "Tickets stop showing on this device until someone signs in again." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este dispositivo deja de mostrar órdenes hasta que alguien inicie sesión de nuevo."
+          }
+        }
+      }
+    },
+    "To hand it over instead, invite a manager first." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para pasarlo a otra persona, primero invita a un gerente."
           }
         }
       }
@@ -2901,12 +4181,62 @@
         }
       }
     },
+    "Unknown device" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispositivo desconocido"
+          }
+        }
+      }
+    },
     "Unlock" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Desbloquear"
+          }
+        }
+      }
+    },
+    "Unlock with %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquear con %@"
+          }
+        }
+      }
+    },
+    "Unlock with passcode" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desbloquear con el código"
+          }
+        }
+      }
+    },
+    "Use a code by email instead" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mejor usar un código por correo"
+          }
+        }
+      }
+    },
+    "Use a different email" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar otro correo"
           }
         }
       }
@@ -2921,12 +4251,42 @@
         }
       }
     },
+    "Use at least %lld characters for the new password." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa al menos %lld caracteres en la contraseña nueva."
+          }
+        }
+      }
+    },
+    "Use at least %lld characters for the password." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa al menos %lld caracteres en la contraseña."
+          }
+        }
+      }
+    },
     "Use at least %lld characters. Next you’ll name the restaurant and its first location." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Usa al menos %lld caracteres. Después le pondrás nombre al restaurante y a su primer local."
+          }
+        }
+      }
+    },
+    "Use my recovery code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar mi código de recuperación"
           }
         }
       }
@@ -2961,6 +4321,66 @@
         }
       }
     },
+    "We send a 6-digit code to it. With the code you choose a new password." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le enviamos un código de 6 números. Con él eliges una contraseña nueva."
+          }
+        }
+      }
+    },
+    "We send a 6-digit code to it. You don’t need your password." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le enviamos un código de 6 números. No necesitas tu contraseña."
+          }
+        }
+      }
+    },
+    "We send a 6-digit code to it. Your email changes when you enter that code." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le enviamos un código de 6 números. Tu correo cambia cuando escribes ese código."
+          }
+        }
+      }
+    },
+    "We sent a 6-digit code to %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviamos un código de 6 números a %@."
+          }
+        }
+      }
+    },
+    "We sent a message to %@. Enter the 6-digit code in it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviamos un mensaje a %@. Escribe el código de 6 números que trae."
+          }
+        }
+      }
+    },
+    "We sent a new code." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviamos un código nuevo."
+          }
+        }
+      }
+    },
     "What happened to 1 %@?" : {
       "localizations" : {
         "es" : {
@@ -2981,12 +4401,42 @@
         }
       }
     },
+    "What happens to %@?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Qué pasa con %@?"
+          }
+        }
+      }
+    },
     "What needs to be made again for ticket %@?" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "¿Qué hay que volver a hacer para la orden %@?"
+          }
+        }
+      }
+    },
+    "When you open Relay, and when you come back after a minute. The device’s passcode works too." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al abrir Relay y al volver después de un minuto. También sirve el código de acceso del dispositivo."
+          }
+        }
+      }
+    },
+    "Where you’re signed in" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dónde tienes sesión abierta"
           }
         }
       }
@@ -3011,12 +4461,52 @@
         }
       }
     },
+    "Works for an email that was confirmed in Relay, under My account." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Funciona con un correo que confirmaste en Relay, en Mi cuenta."
+          }
+        }
+      }
+    },
+    "Write it down and keep it somewhere safe. It works once, together with your email." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anótalo y guárdalo en un lugar seguro. Sirve una sola vez, junto con tu correo."
+          }
+        }
+      }
+    },
     "Wrong item served" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se sirvió otro plato"
+          }
+        }
+      }
+    },
+    "You already own this restaurant. Sign in instead." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya eres dueño de este restaurante. Mejor inicia sesión."
+          }
+        }
+      }
+    },
+    "You aren’t signed in anywhere else." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No tienes sesión abierta en otro lugar."
           }
         }
       }
@@ -3031,12 +4521,62 @@
         }
       }
     },
+    "You don’t have a saved recovery code." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No tienes un código de recuperación guardado."
+          }
+        }
+      }
+    },
     "You have a different role at another location of this restaurant. Ask for an invitation with the same role." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tienes otro puesto en otra ubicación de este restaurante. Pide una invitación con el mismo puesto."
+          }
+        }
+      }
+    },
+    "You lose access to %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pierdes el acceso a %@."
+          }
+        }
+      }
+    },
+    "You sign in with codes by email. With a password you can also sign in without your mail." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entras con códigos por correo. Con una contraseña también puedes entrar sin tu correo."
+          }
+        }
+      }
+    },
+    "You stay signed in here. Kitchen devices stay paired." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aquí sigues conectado. Los dispositivos de cocina siguen vinculados."
+          }
+        }
+      }
+    },
+    "Your PIN unlocks shared kitchen devices as you. Don’t share it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu PIN desbloquea los dispositivos compartidos de cocina con tu nombre. No lo compartas."
           }
         }
       }
@@ -3061,6 +4601,46 @@
         }
       }
     },
+    "Your account already has a password." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu cuenta ya tiene contraseña."
+          }
+        }
+      }
+    },
+    "Your account has no password yet. Sign in with an emailed code, create one under My account, then accept the invitation." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu cuenta todavía no tiene contraseña. Entra con un código por correo, crea una en Mi cuenta y después acepta la invitación."
+          }
+        }
+      }
+    },
+    "Your account has no password yet. Use a code by email." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu cuenta todavía no tiene contraseña. Usa un código por correo."
+          }
+        }
+      }
+    },
+    "Your account was deleted." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu cuenta se eliminó."
+          }
+        }
+      }
+    },
     "Your account works on a device the restaurant has paired. Open Relay on that device and enter your PIN." : {
       "localizations" : {
         "es" : {
@@ -3071,12 +4651,72 @@
         }
       }
     },
+    "Your email is already confirmed." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu correo ya está confirmado."
+          }
+        }
+      }
+    },
     "Your name" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tu nombre"
+          }
+        }
+      }
+    },
+    "Your name, email, password, PINs and every sign-in are deleted. This can’t be undone." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se eliminan tu nombre, correo, contraseña, PIN y todas tus sesiones. No se puede deshacer."
+          }
+        }
+      }
+    },
+    "Your password" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu contraseña"
+          }
+        }
+      }
+    },
+    "Your password changed, so your old recovery code no longer works. Write this one down and keep it somewhere safe." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu contraseña cambió, así que tu código de recuperación anterior ya no sirve. Anota este y guárdalo en un lugar seguro."
+          }
+        }
+      }
+    },
+    "Your password was changed a moment ago. Try again with the new one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu contraseña cambió hace un momento. Intenta de nuevo con la nueva."
+          }
+        }
+      }
+    },
+    "Your restaurants changed meanwhile. Check your choices and try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tus restaurantes cambiaron mientras tanto. Revisa lo que elegiste e intenta de nuevo."
           }
         }
       }
@@ -3111,6 +4751,16 @@
         }
       }
     },
+    "Your work needs a PIN. Choose one, then accept again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu trabajo necesita un PIN. Elige uno y acepta otra vez."
+          }
+        }
+      }
+    },
     "a long wait" : {
       "localizations" : {
         "es" : {
@@ -3127,6 +4777,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ya tarda"
+          }
+        }
+      }
+    },
+    "passcode" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "código de acceso"
           }
         }
       }
