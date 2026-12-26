@@ -16,6 +16,8 @@ enum Fixtures {
 enum TestEnvironment {
     static var apiBase: String { ProcessInfo.processInfo.environment["RELAY_API_BASE_URL"] ?? "http://127.0.0.1:4310" }
     static var conductor: String? { ProcessInfo.processInfo.environment["RELAY_CONDUCTOR_URL"] }
+    /// The same API behind a proxy that can lose requests; see `Faults`.
+    static var proxy: String? { ProcessInfo.processInfo.environment["RELAY_PROXY_URL"] }
 }
 
 struct HTTPFailure: LocalizedError, CustomStringConvertible {
@@ -271,12 +273,36 @@ enum Conductor {
     static func stopAPI() throws { _ = try HTTP.send("POST", "\(TestEnvironment.conductor ?? "")/api/stop", timeout: 30) }
     static func startAPI() throws { _ = try HTTP.send("POST", "\(TestEnvironment.conductor ?? "")/api/start", timeout: 60) }
 
+    /// Puts a location into recovery, as after a restore from a backup.
+    static func beginRecovery(locationId: String) throws {
+        _ = try HTTP.send("POST", "\(TestEnvironment.conductor ?? "")/recovery/begin?location=\(locationId)", timeout: 60)
+    }
+
     /// Makes a paired device's PIN session look unused for longer than the 15 minutes after which the
     /// server asks for a PIN again.
     static func leaveAlone(device label: String) throws {
         let name = label.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""
         _ = try HTTP.send("POST", "\(TestEnvironment.conductor ?? "")/sessions/quiet?device=\(name)", timeout: 60)
     }
+}
+
+/// Makes chosen requests of the app fail, as a bad network does. It works for an app that was launched
+/// with `throughProxy`; the test's own requests go straight to the API and are never touched.
+enum Faults {
+    enum Kind: String {
+        /// The request never reaches the server.
+        case refuse
+        /// The server does what was asked, and the app never hears of it.
+        case lose
+    }
+
+    /// `requests` is a pattern for "METHOD /path".
+    static func set(_ kind: Kind, _ requests: String) throws {
+        let pattern = try XCTUnwrap(requests.addingPercentEncoding(withAllowedCharacters: .alphanumerics))
+        _ = try HTTP.send("POST", "\(TestEnvironment.conductor ?? "")/fault/set?how=\(kind.rawValue)&match=\(pattern)")
+    }
+
+    static func clear() throws { _ = try HTTP.send("POST", "\(TestEnvironment.conductor ?? "")/fault/clear") }
 }
 
 /// What came of tapping an Undo, which the server takes for 30 seconds.
@@ -307,9 +333,11 @@ class RelayUITestCase: XCTestCase {
         super.tearDown()
     }
 
-    func launch(reset: Bool, extraArguments: [String] = []) {
+    func launch(reset: Bool, extraArguments: [String] = [], throughProxy: Bool = false, timeZone: String? = nil) {
         app.launchEnvironment["RELAY_UI_TESTING"] = "1"
-        app.launchEnvironment["RELAY_API_BASE_URL"] = TestEnvironment.apiBase
+        app.launchEnvironment["RELAY_API_BASE_URL"] = throughProxy ? TestEnvironment.proxy ?? TestEnvironment.apiBase : TestEnvironment.apiBase
+        // The zone the device is set to, as far as the app can tell.
+        app.launchEnvironment["TZ"] = timeZone
         app.launchEnvironment["RELAY_UI_RESET"] = reset ? "1" : "0"
         app.launchArguments = extraArguments
         app.launch()
@@ -551,6 +579,24 @@ class RelayUITestCase: XCTestCase {
         XCTAssertEqual(toggle.value as? String, "1", "\(identifier) should be on", file: file, line: line)
     }
 
+    /// A finger needs 44 by 44 points. The frame is the one the system gives for the control as it is on
+    /// screen, with the button style's own padding, not a number in the source. In a list the whole row
+    /// takes the tap, so there the row is what is measured.
+    func expectTarget(_ identifier: String, row: Bool = false, file: StaticString = #filePath, line: UInt = #line) {
+        let control = waitFor(element(identifier), identifier, file: file, line: line)
+        let own = control.frame
+        var frame = own
+        if row {
+            let cell = app.cells.containing(NSPredicate(format: "identifier == %@", identifier)).firstMatch
+            if cell.exists { frame = cell.frame }
+        }
+        let text = String(format: "Target %@: %.1f by %.1f%@", identifier, frame.width, frame.height, row ? String(format: " (its content %.1f by %.1f)", own.width, own.height) : "")
+        checkpoints.append(text)
+        print("Checkpoint \(text)")
+        // Half a point of rounding is not a smaller button.
+        if frame.width < 43.5 || frame.height < 43.5 { XCTFail("Too small to tap. \(text)", file: file, line: line) }
+    }
+
     func capture(_ name: String) {
         answerPasswordPrompt()
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
@@ -649,8 +695,11 @@ class RelayUITestCase: XCTestCase {
     func showHandedOff(file: StaticString = #filePath, line: UInt = #line) {
         let toggle = waitFor(element("handed-off-toggle"), "the handed-off tickets control", timeout: 60, file: file, line: line)
         if toggle.label.hasPrefix("Show") {
+            XCTAssertEqual(toggle.value as? String, "Collapsed", file: file, line: line)
             scroll(to: toggle, "the handed-off tickets control", file: file, line: line)
+            expectTarget("handed-off-toggle", file: file, line: line)
             toggle.tap()
+            waitUntil("the control says that the list is open", timeout: 10, file: file, line: line) { (toggle.value as? String) == "Expanded" }
         }
     }
 

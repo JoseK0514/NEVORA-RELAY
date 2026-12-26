@@ -14,7 +14,9 @@
 // The UI tests coordinate two simulators through a small conductor that only exists for tests:
 // it relays named signals between the two test runs, can stop and start the API process so
 // reconnect behaviour is tested against a real outage, and can make a paired device's PIN session
-// look unused for longer than the server allows, so no test waits 15 minutes.
+// look unused for longer than the server allows, so no test waits 15 minutes. It also makes chosen
+// requests of the app fail (fault-proxy.mjs) and puts the second synthetic restaurant into recovery,
+// the way a restore from a backup does.
 //
 // The UI tests run on their own disposable database (relay_test_uitests), recreated at the start, so
 // development data is never read or changed. A running development stack is stopped first and
@@ -24,7 +26,8 @@ import { appendFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmSync,
 import { createServer } from 'node:http';
 import { cpus, loadavg } from 'node:os';
 import { join } from 'node:path';
-import { ageSessions, dropDatabase, ensureCluster, ROOT } from './pg.mjs';
+import { startFaultProxy } from './fault-proxy.mjs';
+import { ageSessions, beginTestRecovery, dropDatabase, ensureCluster, ROOT } from './pg.mjs';
 import { API_PORT, down, ensureDependencies, ensurePostgresBinaries, farDayCutoff, say, startService, stopService, up } from './stack.mjs';
 
 const IOS = join(ROOT, 'ios');
@@ -38,6 +41,7 @@ if (group && !GROUPS[group]) throw new Error(`Unknown group "${group}". Use one 
 const inGroup = (name) => !group || group === name;
 const uses = (kind) => !group || GROUPS[group].includes(kind);
 const CONDUCTOR_PORT = Number(process.env.RELAY_CONDUCTOR_PORT ?? 4399);
+const PROXY_PORT = Number(process.env.RELAY_TEST_PROXY_PORT ?? 4398);
 
 function sh(cmd, argv, opts = {}) {
   const r = spawnSync(cmd, argv, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...opts });
@@ -231,7 +235,7 @@ function keepAppLog(sim, minutes, file) {
   writeFileSync(file, sh('xcrun', ['simctl', 'spawn', sim.udid, 'log', 'show', '--style', 'compact', '--last', `${minutes}m`, '--predicate', predicate], { allowFailure: true, timeout: 180_000 }));
 }
 
-function startConductor() {
+function startConductor(proxy) {
   const signals = new Map();
   const server = createServer(async (req, res) => {
     const send = (status, body) => {
@@ -265,6 +269,23 @@ function startConductor() {
         const aged = ageSessions(UI_DATABASE, device);
         say(`[conductor] ${device}: ${aged} PIN session(s) left alone`);
         return aged > 0 ? send(200, { aged }) : send(404, { error: `No open PIN session on a device named "${device}"` });
+      }
+      if (area === 'fault' && req.method === 'POST' && name === 'set') {
+        const [match, how] = [url.searchParams.get('match') ?? '', url.searchParams.get('how') ?? ''];
+        if (!match) return send(400, { error: 'Say which requests fail' });
+        proxy.fail(match, how);
+        say(`[conductor] from now on ${how}: ${match}`);
+        return send(200, { set: true });
+      }
+      if (area === 'fault' && req.method === 'POST' && name === 'clear') {
+        proxy.clear();
+        say('[conductor] every request passes again');
+        return send(200, { cleared: true });
+      }
+      if (area === 'recovery' && req.method === 'POST' && name === 'begin') {
+        const report = await beginTestRecovery(UI_DATABASE, `${UI_DATABASE}_ctl`, url.searchParams.get('location') ?? '');
+        say(`[conductor] recovery begun: ${report.quarantinedBalances} balance(s) to confirm`);
+        return send(200, { balances: report.quarantinedBalances });
       }
       send(404, { error: 'unknown' });
     } catch (e) {
@@ -330,10 +351,12 @@ async function main() {
     ensurePostgresBinaries();
     ensureCluster();
     await freshStack();
-    let conductor = await startConductor();
+    const proxy = await startFaultProxy({ port: PROXY_PORT, apiPort: API_PORT, log: (what) => say(`[proxy] ${what}`) });
+    let conductor = await startConductor(proxy);
     const env = {
       TEST_RUNNER_RELAY_API_BASE_URL: `http://127.0.0.1:${API_PORT}`,
       TEST_RUNNER_RELAY_CONDUCTOR_URL: `http://127.0.0.1:${CONDUCTOR_PORT}`,
+      TEST_RUNNER_RELAY_PROXY_URL: `http://127.0.0.1:${PROXY_PORT}`,
     };
     if (together) {
       boot(phone);
@@ -386,7 +409,7 @@ async function main() {
             for (const { label } of pair) if (existsSync(join(out, `${label}.log`))) renameSync(join(out, `${label}.log`), join(out, `${label}.attempt-${attempt}.log`));
             conductor.close();
             await freshStack();
-            conductor = await startConductor();
+            conductor = await startConductor(proxy);
           }
           pair = await Promise.all([
             runTests('acceptance-line-iphone', phone, ['RelayUITests/AcceptanceLineDeviceTests'], out, env, { retries: 0 }),
@@ -413,6 +436,8 @@ async function main() {
         results.push(await runTests('recovery-code-iphone', phone, ['RelayUITests/RecoveryCodeTests'], out, env));
         say('== A station screen left alone (iPhone)');
         results.push(await runTests('left-alone-iphone', phone, ['RelayUITests/LeftAloneTests'], out, env));
+        say('== The work of a day when something does not go as planned (iPhone)');
+        results.push(await runTests('daily-work-iphone', phone, ['RelayUITests/DailyWorkUITests'], out, env));
       }
       if (inGroup('owner')) {
         say('== Reconnect, changed order and revocation (iPad)');
@@ -437,6 +462,7 @@ async function main() {
       if (uses('phone')) keepLogOf(phone);
       if (uses('pad')) keepLogOf(pad);
       conductor.close();
+      proxy.close();
       if (!has('--keep-stack')) await down();
     }
   }

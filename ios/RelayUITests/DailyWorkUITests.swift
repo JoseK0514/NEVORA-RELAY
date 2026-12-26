@@ -1,0 +1,418 @@
+import XCTest
+
+/// The work of a day when something does not go as planned: a list that cannot be read, tickets that
+/// are old, an answer that gets lost, a busy board, a restore. And the size of what a finger must hit.
+///
+/// Requests fail through the test conductor's proxy (see `Faults`), so the app under test is the real
+/// one, with nothing in it that knows of the test.
+final class DailyWorkUITests: RelayUITestCase {
+    private let largest = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+    private let spanish = ["-AppleLanguages", "(es)", "-AppleLocale", "es_US"]
+
+    override func setUp() {
+        super.setUp()
+        addTeardownBlock { try? Faults.clear() }
+    }
+
+    // MARK: The station
+
+    func testAStationOnABadConnection() throws {
+        try XCTSkipUnless(Conductor.isAvailable, "Needs the test conductor: run ./scripts/ios-test ui")
+        let api = try OwnerAPI()
+        let base = Int(Date().timeIntervalSince1970) % 100
+        let busy = (0 ..< 6).map { String(format: "3%d%02d", $0, base) }
+        let single = String(format: "37%02d", base)
+        for (index, ticket) in busy.enumerated() {
+            var line: [String: Any] = ["catalogId": "itm_burger", "qty": "2", "hold": "NONE", "mods": [["id": "mod_cheese"]]]
+            if index == 0 { line["note"] = "PEANUT ALLERGY, clean board" }
+            if index == 1 { line["note"] = "No peanuts" }
+            _ = try api.posSendTicket(ticket: ticket, table: "\(index + 1)", items: [line])
+        }
+        _ = try api.posSendTicket(ticket: single, table: "9", items: [["catalogId": "itm_burger", "qty": "1", "hold": "NONE", "mods": []]])
+        waitUntil("the last ticket reaches the kitchen", timeout: 60) { (try? api.order(reference: single)) != nil }
+        let code = try api.pairingCode(label: "Daily work \(single)", mode: "station", stationIds: [try XCTUnwrap(api.stations()["Grill"])])
+
+        launch(reset: true, throughProxy: true, timeZone: "America/New_York")
+        waitForFirstScreen("signin-submit", "the sign-in screen")
+        pair(code: code)
+        tap("staff-\(Fixtures.grill.name)", timeout: 40)
+        waitFor(element("pin-clear"), "the PIN keys")
+        for key in ["pin-key-1", "pin-clear", "pin-delete", "unlock-submit"] { expectTarget(key) }
+        enterPin(Fixtures.grill.pin)
+        pressUnlock()
+
+        // Which station this is comes first, and the name under it is there in full with one tap.
+        let who = waitFor(element("who-is-here"), "the station and the name in the bar", timeout: 60)
+        XCTAssertEqual(who.label, "Grill, \(Fixtures.grill.name)")
+        expectTarget("who-is-here")
+        reveal("start-group-\(busy[0])-1", "the first ticket")
+        capture("work-01-station")
+        press(who)
+        XCTAssertEqual(waitFor(element("who-full-name"), "the full name", timeout: 10).label, Fixtures.grill.name)
+        capture("work-02-who-is-here")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap()
+        waitUntil("the name closes", timeout: 10) { !self.element("who-full-name").exists }
+
+        // A row that was opened is still open after the ticket was out of sight, and nothing jumped.
+        expectTarget("start-group-\(busy[0])-1")
+        expectTarget("each-\(busy[0])-1")
+        expectTarget("total-0")
+        scroll(to: element("each-\(busy[0])-1"), "the first ticket's row", direction: .down)
+        press(element("each-\(busy[0])-1"))
+        waitFor(element("start-\(busy[0])-1"), "the first portion by itself", timeout: 10)
+        expectTarget("start-\(busy[0])-1")
+        capture("work-03-row-open")
+        for _ in 0 ..< 4 { app.swipeUp() }
+        XCTAssertFalse(element("each-\(busy[0])-1").exists && element("each-\(busy[0])-1").isHittable, "The first ticket is out of sight")
+        capture("work-04-scrolled")
+        for _ in 0 ..< 7 { app.swipeDown() }
+        let row = waitFor(element("each-\(busy[0])-1"), "the first ticket again", timeout: 10)
+        XCTAssertEqual(row.value as? String, "Expanded", "The row that was opened is still open")
+        waitFor(element("start-\(busy[0])-1"), "its portions", timeout: 5)
+        Thread.sleep(forTimeInterval: 2)
+        let place = row.frame
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertEqual(row.frame.minY, place.minY, accuracy: 1, "Nothing moves while nobody touches the board")
+        press(row)
+        waitUntil("the row closes", timeout: 10) { (row.value as? String) == "Collapsed" }
+
+        // The tickets cannot be read again: they stay, and the screen says how old they are.
+        try Faults.set(.refuse, "GET .*/board")
+        app.swipeDown()
+        let notice = element("refresh-banner")
+        for _ in 0 ..< 3 where !notice.waitForExistence(timeout: 12) { app.swipeDown() }
+        waitFor(notice, "the notice that the tickets could not be refreshed", timeout: 10)
+        XCTAssertTrue(notice.label.contains("couldn’t be refreshed") && notice.label.contains("last updated at"), "saw “\(notice.label)”")
+        XCTAssertFalse(element("connection-banner").exists, "The connection itself is not what failed")
+        XCTAssertTrue(element("start-group-\(busy[0])-1").exists, "The last known tickets stay")
+        capture("work-05-not-refreshed")
+        try Faults.clear()
+        if notice.exists { notice.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
+        waitUntil("the notice goes once the tickets were read", timeout: 40) { !notice.exists }
+
+        // The answer to a Start gets lost. The app does not say that it was not sent, and the ticket
+        // shows what became of it.
+        let start = reveal("start-\(single)-1", "Start of the single burger")
+        try Faults.set(.lose, "/commands")
+        press(start)
+        let alert = app.alerts["We can’t tell if this was saved"]
+        waitFor(alert, "that nobody knows whether it was saved", timeout: 60)
+        capture("work-06-answer-lost")
+        try Faults.clear()
+        alert.buttons.firstMatch.tap()
+        waitFor(element("ready-\(single)-1"), "the burger that was started after all", timeout: 40)
+        XCTAssertEqual(try api.task(orderReference: single, station: "Grill")["state"] as? String, "preparing")
+        expectTarget("ready-\(single)-1")
+
+        // One of two went wrong: the words say that it is about one.
+        press(reveal("start-group-\(busy[1])-1", "Start for both of the second ticket"))
+        waitFor(element("ready-group-\(busy[1])-1"), "both cooking", timeout: 40)
+        press(element("each-\(busy[1])-1"))
+        let mistake = reveal("mistake-\(busy[1])-1", "Report a mistake")
+        XCTAssertEqual(mistake.label, "Report a mistake with one")
+        expectTarget("mistake-\(busy[1])-1")
+        capture("work-07-mistake-with-one")
+
+        // The same board at the largest text size, then in Spanish.
+        app.terminate()
+        launch(reset: false, extraArguments: largest, throughProxy: true)
+        waitFor(element("staff-\(Fixtures.grill.name)"), "the staff list", timeout: 90)
+        unlock(Fixtures.grill)
+        reveal("start-group-\(busy[0])-1", "the first ticket at the largest text size")
+        capture("work-08-largest-text")
+        app.swipeUp(velocity: .slow)
+        capture("work-09-largest-text-below")
+        app.terminate()
+        launch(reset: false, extraArguments: spanish, throughProxy: true)
+        waitFor(element("staff-\(Fixtures.grill.name)"), "the staff list in Spanish", timeout: 90)
+        unlock(Fixtures.grill)
+        reveal("start-group-\(busy[0])-1", "the first ticket in Spanish")
+        capture("work-10-spanish")
+        try Faults.set(.refuse, "GET .*/board")
+        app.swipeDown()
+        for _ in 0 ..< 3 where !notice.waitForExistence(timeout: 12) { app.swipeDown() }
+        XCTAssertTrue(waitFor(notice, "the notice in Spanish", timeout: 10).label.contains("No se pudieron actualizar"), "saw “\(notice.label)”")
+        capture("work-11-spanish-not-refreshed")
+        try Faults.clear()
+    }
+
+    // MARK: Recipes and stock
+
+    func testAListThatCouldNotBeReadNeverLosesARecipe() throws {
+        try XCTSkipUnless(Conductor.isAvailable, "Needs the test conductor: run ./scripts/ios-test ui")
+        let api = try OwnerAPI()
+        let mark = Int(Date().timeIntervalSince1970) % 1000
+        for name in ["Apple", "Basil", "Jalapeño", "Yeast"] {
+            try api.command("inventory.createIngredient", ["name": "\(name) \(mark)", "baseUnit": "kg"])
+        }
+        func soda() throws -> [String: Any] {
+            try XCTUnwrap((api.get("/menu")["items"] as? [[String: Any]])?.first { $0["name"] as? String == "Soda" })
+        }
+        let recipe = try XCTUnwrap(soda()["recipeId"] as? String, "Soda has a recipe")
+        launch(reset: true, throughProxy: true, timeZone: "America/New_York")
+        waitForFirstScreen("signin-submit", "the sign-in screen")
+        signIn()
+        waitFor(element("today-completed"), "Today", timeout: 60)
+
+        // The recipes cannot be read: the sheet says so, keeps the recipe, and still saves the rest.
+        try Faults.set(.refuse, "GET .*/recipes$")
+        openTab("Setup")
+        scroll(to: element("more-menu"), "Menu and routing")
+        tap("more-menu")
+        scroll(to: element("menu-Soda"), "Soda on the menu")
+        tap("menu-Soda", opening: "menu-recipe")
+        XCTAssertTrue(waitFor(element("menu-recipes-error"), "why the recipes are missing", timeout: 30).label.contains("stays as it is"))
+        XCTAssertFalse(element("menu-recipe").isEnabled, "There is nothing to choose from yet")
+        capture("work-20-recipes-not-loaded")
+        toggleOn("menu-station-Fry")
+        tap("sheet-confirm")
+        waitUntil("the sheet closes", timeout: 30) { !self.element("sheet-confirm").exists }
+        waitUntil("the stations were saved", timeout: 20) { ((try? soda()["stationIds"]) as? [String])?.count == 2 }
+        XCTAssertEqual(try soda()["recipeId"] as? String, recipe, "Saving kept the recipe")
+
+        // Tried again with the connection back, there is a choice, and leaving it alone keeps it too.
+        tap("menu-Soda", opening: "menu-recipes-retry")
+        try Faults.clear()
+        tap("menu-recipes-retry")
+        waitUntil("the recipes are here", timeout: 30) { !self.element("menu-recipes-error").exists && self.element("menu-recipe").isEnabled }
+        capture("work-21-recipes-loaded")
+        tap("sheet-confirm")
+        waitUntil("the sheet closes", timeout: 30) { !self.element("sheet-confirm").exists }
+        XCTAssertEqual(try soda()["recipeId"] as? String, recipe)
+        goBack()
+
+        // A recipe's versions that cannot be read are not "no versions".
+        openTab("Inventory")
+        tap("inventory-recipes")
+        try Faults.set(.refuse, "GET .*/versions$")
+        tap("recipe-Fries", timeout: 40)
+        scroll(to: element("recipe-versions-error"), "that the versions could not be loaded")
+        capture("work-22-versions-not-loaded")
+        try Faults.clear()
+        scroll(to: element("recipe-versions-retry"), "Try again")
+        tap("recipe-versions-retry")
+        waitFor(app.staticTexts["Version 1"], "the versions", timeout: 30)
+        XCTAssertFalse(element("recipe-versions-error").exists)
+        capture("work-23-versions")
+        goBack()
+
+        // A long list of ingredients is searched, accents or not, and Publish says what is missing.
+        tap("add-recipe", opening: "recipe-name")
+        type("Test sauce \(mark)", into: "recipe-name")
+        app.swipeUp(velocity: .slow)
+        let gap = reveal("recipe-gap", "what is still missing")
+        capture("work-24-publish-gap")
+        XCTAssertTrue(gap.label.contains("ingredient"), "saw “\(gap.label)”")
+        XCTAssertFalse(element("sheet-confirm").isEnabled)
+        scroll(to: element("component-ingredient"), "the ingredient to choose", direction: .down)
+        tap("component-ingredient")
+        let search = waitFor(app.searchFields.firstMatch, "the search over the ingredients", timeout: 20)
+        search.tap()
+        search.typeText("jalapeno")
+        let found = waitFor(element("choose-Jalapeño \(mark)"), "the ingredient, found without its accent", timeout: 10)
+        XCTAssertFalse(element("choose-Apple \(mark)").exists)
+        capture("work-25-ingredient-search")
+        press(found)
+        waitUntil("the ingredient is chosen", timeout: 10) { self.element("component-ingredient").label.contains("Jalapeño") }
+        waitUntil("the amount is what is missing now", timeout: 10) { self.element("recipe-gap").label.contains("amount") }
+        app.buttons["Cancel"].firstMatch.tap()
+        waitUntil("the recipe closes", timeout: 20) { !self.element("recipe-name").exists }
+        goBack()
+
+        // Adding stock says what it does; another name keeps the ingredient.
+        let apple = element("ingredient-Apple \(mark)")
+        scroll(to: apple, "the ingredient")
+        press(apple)
+        tap("action-receive", timeout: 30)
+        XCTAssertTrue(waitFor(element("stock-effect"), "what adding does", timeout: 10).label.contains("Added to what is on hand now"))
+        capture("work-26-add-stock")
+        app.buttons["Cancel"].firstMatch.tap()
+        waitUntil("the sheet closes", timeout: 20) { !self.element("sheet-confirm").exists }
+        scroll(to: element("ingredient-details"), "Details on the ingredient")
+        tap("ingredient-details")
+        scroll(to: element("action-rename"), "Rename")
+        tap("action-rename", opening: "rename-ingredient")
+        type(" red", into: "rename-ingredient")
+        capture("work-27-rename")
+        tap("sheet-confirm")
+        waitUntil("the server has the new name", timeout: 30) {
+            (((try? api.get("/inventory"))?["ingredients"] as? [[String: Any]]) ?? []).contains { ($0["name"] as? String)?.contains("red") == true }
+        }
+    }
+
+    // MARK: The manager's day
+
+    func testTheDayItsTimesAndWhatAFingerHits() throws {
+        let api = try OwnerAPI()
+        let ticket = String(format: "39%02d", Int(Date().timeIntervalSince1970) % 100)
+        _ = try api.posSendTicket(ticket: ticket, table: "12", items: [["catalogId": "itm_fries", "qty": "1", "hold": "NONE", "mods": []]])
+        waitUntil("the ticket reaches the kitchen", timeout: 40) { (try? api.order(reference: ticket)) != nil }
+        try api.cookFirstPortion(orderReference: ticket, station: "Fry", staff: Fixtures.fryer, steps: ["kitchen.startTask"])
+        let target = try XCTUnwrap(api.get("/today")["targetTicketMinutes"] as? Int)
+        try api.command("config.updateLocation", ["targetTicketMinutes": 1])
+        addTeardownBlock { _ = try? api.command("config.updateLocation", ["targetTicketMinutes": target]) }
+
+        // On a device in the restaurant's own zone, nothing is said about zones.
+        launch(reset: true, timeZone: "America/New_York")
+        waitForFirstScreen("signin-submit", "the sign-in screen")
+        signIn()
+        waitFor(element("today-completed"), "Today", timeout: 60)
+        tap("today-average")
+        reveal("time-\(ticket)", "the ticket in the list")
+        XCTAssertFalse(element("zone-note").exists, "The device shows the restaurant's own time")
+        goBack()
+
+        scroll(to: element("today-right-now"), "Right now")
+        tap("today-right-now", opening: "tile-cooking")
+        for tile in ["tile-ready", "tile-cooking", "tile-held"] { expectTarget(tile, row: true) }
+        capture("work-30-right-now")
+        goBack()
+
+        // The pass on the owner's phone: the remake of one portion and its reasons.
+        openTab("Kitchen")
+        reveal("ticket-\(ticket)", "the ticket at the pass")
+        let part = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "remake-\(ticket)-")).firstMatch
+        if !part.exists { showEachPortion(ticket) }
+        expectTarget("remake-\(ticket)-1")
+        capture("work-31-pass")
+
+        // Yesterday, by name.
+        openTab("Setup")
+        scroll(to: element("more-daily"), "Daily review")
+        tap("more-daily", opening: "day-previous")
+        let day = element("review-day").label
+        expectTarget("day-previous")
+        expectTarget("day-next")
+        XCTAssertFalse(element("day-next").isEnabled, "There is no tomorrow yet")
+        tap("day-previous")
+        waitUntil("the day before", timeout: 30) { self.element("review-day").exists && self.element("review-day").label != day }
+        XCTAssertTrue(element("day-next").isEnabled)
+        capture("work-32-daily-review")
+        goBack()
+
+        scroll(to: element("more-settings"), "Settings", direction: .down)
+        tap("more-settings", opening: "location-timezone")
+        tap("location-timezone", opening: "zone-Africa/Abidjan")
+        expectTarget("zone-Africa/Abidjan", row: true)
+        capture("work-33-time-zones")
+        // At the very edge of the row, to prove that the row takes the tap and not only its words.
+        app.cells.containing(NSPredicate(format: "identifier == %@", "zone-Africa/Abidjan")).firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.95)).tap()
+        waitUntil("the edge of the row chose the zone", timeout: 10) { self.element("location-timezone").exists }
+        goBack()
+
+        scroll(to: element("more-team"), "Team", direction: .down)
+        tap("more-team")
+        tap("member-Marco Manager", opening: "sheet-confirm")
+        scroll(to: element("password-code"), "Password code")
+        tap("password-code", opening: "one-time-code")
+        expectTarget("code-share")
+        tap("code-done")
+        waitUntil("the code closes", timeout: 20) { !self.element("one-time-code").exists }
+        app.buttons["Cancel"].firstMatch.tap()
+        waitUntil("the person closes", timeout: 20) { !self.element("sheet-confirm").exists }
+        goBack()
+
+        scroll(to: element("more-export"), "Export")
+        tap("more-export", opening: "export-day")
+        tap("export-orders")
+        expectTarget("export-share")
+        capture("work-34-export")
+        app.buttons["Done"].firstMatch.tap()
+        waitUntil("the export closes", timeout: 20) { !self.element("export-share").exists }
+        goBack()
+
+        scroll(to: element("more-simpos"), "Simulated POS")
+        tap("more-simpos", opening: "simpos-label")
+        scroll(to: element("sim-event-deliver"), "the buttons of an event", maxSwipes: 14)
+        for step in ["deliver", "resend", "skip"] { expectTarget("sim-event-\(step)") }
+        capture("work-35-sim-events")
+        goBack()
+
+        // The reasons for taking stock off: all in sight, each big enough.
+        openTab("Inventory")
+        tap("ingredient-Soda cans", timeout: 40)
+        tap("action-spoilage", opening: "quantity-field")
+        let reasons = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'reason-choice-'"))
+        waitUntil("the reasons show", timeout: 10) { reasons.count > 1 }
+        let window = app.frame
+        for index in 0 ..< reasons.count {
+            let chip = reasons.element(boundBy: index)
+            expectTarget(chip.identifier)
+            XCTAssertTrue(chip.frame.minX >= 0 && chip.frame.maxX <= window.width, "\(chip.identifier) is within the screen's width")
+        }
+        capture("work-36-reasons")
+        app.buttons["Cancel"].firstMatch.tap()
+
+        // A ticket that a manager closed, at the largest text and on a device in another zone.
+        var order = try XCTUnwrap(api.order(reference: ticket))
+        waitUntil("the ticket is late enough to be closed", timeout: 90) {
+            order = (try? api.order(reference: ticket)) ?? order
+            return ((order["runs"] as? [[String: Any]])?.first?["canClose"] as? Bool) == true
+        }
+        let run = try XCTUnwrap((order["runs"] as? [[String: Any]])?.first)
+        let header = try XCTUnwrap(order["order"] as? [String: Any])
+        try api.command("kitchen.closeTicket", ["runId": run["id"] as? String ?? "", "outcome": "cooked",
+                                                "expectedOrderVersion": header["version"] as? Int ?? 0, "expectedRunVersion": run["version"] as? Int ?? 0])
+        app.terminate()
+        launch(reset: false, extraArguments: largest, timeZone: "Europe/Paris")
+        waitForFirstScreen("today-attention", "Today at the largest text size")
+        scroll(to: element("today-average"), "Average time", maxSwipes: 14)
+        tap("today-average")
+        let closed = reveal("time-\(ticket)", "the ticket that was closed", timeout: 90)
+        XCTAssertTrue(closed.label.contains("Closed by a manager"), "saw “\(closed.label)”")
+        XCTAssertEqual(closed.label.components(separatedBy: "No time").count, 2, "That it has no time is said once, saw “\(closed.label)”")
+        capture("work-37-closed-largest-text")
+        app.terminate()
+        launch(reset: false, timeZone: "Europe/Paris")
+        waitForFirstScreen("today-average", "Today on a device in another zone")
+        tap("today-average")
+        XCTAssertTrue(waitFor(element("zone-note"), "whose times these are", timeout: 40).label.contains("Eastern"))
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "zone-note").count, 1, "Said once")
+        capture("work-38-other-zone")
+    }
+
+    // MARK: After a restore
+
+    /// The second restaurant is used, so that the first one's kitchen goes on meanwhile.
+    func testACountAfterARestoreSaysWhatItDoes() throws {
+        try XCTSkipUnless(Conductor.isAvailable, "Needs the test conductor: run ./scripts/ios-test ui")
+        let owner = "owner@cedar.example.test"
+        let beans = "Espresso beans"
+        try Conductor.beginRecovery(locationId: OwnerAPI(email: owner).locationId)
+        // The restore ended the sessions from before it.
+        let api = try OwnerAPI(email: owner)
+        launch(reset: true, timeZone: "America/Chicago")
+        waitForFirstScreen("signin-submit", "the sign-in screen")
+        signIn(email: owner)
+        openTab("Setup")
+        scroll(to: element("more-recovery"), "Recovery")
+        tap("more-recovery", opening: "recovery-count-\(beans)")
+        expectTarget("recovery-accept-\(beans)")
+        expectTarget("recovery-count-\(beans)")
+        capture("work-40-recovery")
+
+        // Cancel after typing changes nothing.
+        tap("recovery-count-\(beans)", opening: "recovery-amount")
+        type("9", into: "recovery-amount")
+        app.buttons["Cancel"].firstMatch.tap()
+        waitUntil("the sheet closes", timeout: 20) { !self.element("recovery-amount").exists }
+        XCTAssertEqual(try api.stock(beans).onHand, "2.000000")
+
+        tap("recovery-count-\(beans)", opening: "recovery-amount")
+        XCTAssertFalse(element("sheet-confirm").isEnabled, "Nothing to record yet")
+        type("1.75", into: "recovery-amount")
+        let effect = element("recovery-effect").label
+        XCTAssertTrue(effect.contains("On hand becomes 1.750 kg") && effect.contains("2.000 kg"), "saw “\(effect)”")
+        XCTAssertEqual(element("sheet-confirm").label, "Record count")
+        capture("work-41-recovery-count")
+        tap("sheet-confirm")
+        waitUntil("the count is on the server", timeout: 30) { Decimal(string: (try? api.stock(beans).onHand) ?? "") == Decimal(string: "1.75") }
+        waitUntil("nothing is left to confirm", timeout: 30) { !self.element("recovery-count-\(beans)").exists }
+        let resume = app.buttons["Resume service"].firstMatch
+        scroll(to: resume, "Resume service")
+        waitUntil("the service can resume", timeout: 20) { resume.isEnabled }
+        press(resume)
+        waitUntil("the service goes on", timeout: 30) { ((try? api.get("/recovery"))?["case"] as? [String: Any])?["status"] as? String == "resumed" }
+        capture("work-42-resumed")
+    }
+}
