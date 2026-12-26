@@ -920,6 +920,7 @@ export const MANAGE = {
   'Counted %@, in %@': 'Contado de %1$@, en %2$@',
   'What is on the shelf': 'Lo que hay',
   'One of the amounts isn’t a number. Use digits, for example 5 or 2.5.': 'Una de las cantidades no es un número. Usa cifras, por ejemplo 5 o 2.5.',
+  'Not a number: %@': 'No es un número: %@',
   'Fill in what you counted and leave the rest empty. On hand becomes the number you type; stock held for open tickets stays held.':
     'Escribe lo que contaste y deja lo demás vacío. La cantidad pasa a ser la que escribas; lo apartado para órdenes abiertas sigue apartado.',
   'Save 1 count': 'Guardar 1 conteo',

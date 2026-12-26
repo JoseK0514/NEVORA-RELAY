@@ -1045,7 +1045,7 @@ struct LocationSettingsScreen: View {
     var body: some View {
         Form {
             Section("Restaurant") {
-                TextField("Name", text: $name).accessibilityIdentifier("location-name")
+                TextField("Name", text: $name).properName().accessibilityIdentifier("location-name")
                 NavigationLink {
                     TimeZonePicker(selection: $timezone)
                 } label: {

@@ -22,8 +22,8 @@ struct CreateRestaurantView: View {
         NavigationStack {
             Form {
                 Section {
-                    TextField("Business name", text: $businessName).accessibilityIdentifier("business-name")
-                    TextField("First location, e.g. Main kitchen", text: $locationName).accessibilityIdentifier("location-name")
+                    TextField("Business name", text: $businessName).properName().accessibilityIdentifier("business-name")
+                    TextField("First location, e.g. Main kitchen", text: $locationName).properName().accessibilityIdentifier("location-name")
                 } header: {
                     Text("Your restaurant")
                 }

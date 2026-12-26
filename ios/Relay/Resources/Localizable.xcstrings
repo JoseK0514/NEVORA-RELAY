@@ -6391,6 +6391,16 @@
         }
       }
     },
+    "Not a number: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No es un número: %@"
+          }
+        }
+      }
+    },
     "Not a problem" : {
       "localizations" : {
         "es" : {

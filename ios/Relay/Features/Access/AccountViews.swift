@@ -442,6 +442,8 @@ struct ChangePinScreen: View {
         Form {
             Section {
                 SecureField("New PIN (4 to 8 digits)", text: $pin)
+                    // Its name once something is typed, when the words in the field are gone.
+                    .accessibilityLabel(Text("New PIN (4 to 8 digits)"))
                     .keyboardType(.numberPad)
                     .focused($focus, equals: .pin)
                     .accessibilityIdentifier("pin-field")

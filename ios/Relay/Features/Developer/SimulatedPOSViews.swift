@@ -168,7 +168,7 @@ struct SimulatedPOSScreen: View {
     /// The height is on each button's own label: around them it would only add room beside the buttons.
     private func eventButton(_ title: LocalizedStringKey, _ id: String, _ step: String) -> some View {
         Button { Task { await post("/events/\(id)/\(step)", [:], key: id) } } label: { Text(title).frame(minHeight: 30) }
-            .accessibilityIdentifier("sim-event-\(step)")
+            .accessibilityIdentifier("sim-event-\(step)-\(id)")
     }
 
     private func post(_ path: String, _ body: JSONValue, key: String) async {

@@ -57,6 +57,9 @@ extension View {
         font(.body).foregroundStyle(.primary).textCase(nil).fixedSize(horizontal: false, vertical: true).padding(.bottom, 6)
     }
 
+    /// The name of a restaurant or a place: a capital for each word, and never corrected into another word.
+    func properName() -> some View { textInputAutocapitalization(.words).autocorrectionDisabled() }
+
     /// Rows that open a screen: easy to hit, whatever the text size.
     func tapRow() -> some View { frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle()) }
 }

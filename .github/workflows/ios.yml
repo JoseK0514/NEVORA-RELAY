@@ -88,6 +88,26 @@ jobs:
             -only-testing:RelayTests \
             -resultBundlePath build/unit.xcresult \
             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES 2>&1 | tee unit.log | xcbeautify --renderer github-actions --quiet
+      # The same drawings with Spanish words, which are longer. One test program, so it takes a minute.
+      - name: Tickets and buttons at every text size in Spanish
+        working-directory: ios
+        run: |
+          set -o pipefail
+          udid=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; c=[x for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')]; print(c[0]['udid'])")
+          xcodebuild test-without-building \
+            -project Relay.xcodeproj -scheme Relay \
+            -destination "platform=iOS Simulator,id=$udid" \
+            -derivedDataPath build/DerivedData \
+            -only-testing:RelayTests/LargeTextLayoutTests -testLanguage es -testRegion PR \
+            -resultBundlePath build/unit-es.xcresult \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES 2>&1 | tee unit-es.log | xcbeautify --renderer github-actions --quiet
+      - name: Keep the drawings
+        if: always()
+        working-directory: ios
+        run: |
+          for run in unit unit-es; do
+            [ ! -d "build/$run.xcresult" ] || xcrun xcresulttool export attachments --path "build/$run.xcresult" --output-path "build/drawings/$run"
+          done
       # The one command the owner starts with: from a fresh checkout to the app on two simulators.
       - name: ./scripts/demo opens the app on two simulators
         run: |
@@ -112,6 +132,7 @@ jobs:
           path: |
             ios/*.log
             ios/build/strings.json
+            ios/build/drawings
             ios/demo-*.png
           retention-days: 14
 

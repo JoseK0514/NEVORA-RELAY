@@ -265,6 +265,8 @@ final class AccountTests: RelayUITestCase {
         type("48271", into: "pin-field")
         tap("pin-save")
         waitUntil("the second one is asked for", timeout: 10) { self.element("pin-problem").exists && self.element("pin-problem").label.contains("again") }
+        XCTAssertEqual(element("pin-field").label, "New PIN (4 to 8 digits)", "A filled field still says what it is for")
+        checkpoints.append("A filled field without a label of its own is called “\(element("pin-again").label)”")
         capture("account-40-pin-missing")
         type("48271", into: "pin-again")
         tap("pin-save")

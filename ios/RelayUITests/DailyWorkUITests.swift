@@ -372,9 +372,21 @@ final class DailyWorkUITests: RelayUITestCase {
 
         scroll(to: element("more-simpos"), "Simulated POS")
         tap("more-simpos", opening: "simpos-label")
-        scroll(to: element("sim-event-deliver"), "the buttons of an event", maxSwipes: 14)
-        for step in ["deliver", "resend", "skip"] { expectTarget("sim-event-\(step)") }
+        // Each event has buttons of its own: sending one again leaves the one beside it alone.
+        func attempts() throws -> [String: Int] {
+            Dictionary(try api.posEvents().compactMap { event in (event["id"] as? String).map { ($0, event["attempts"] as? Int ?? 0) } }) { first, _ in first }
+        }
+        let resend = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'sim-event-resend-'"))
+        scroll(to: resend.element(boundBy: 1), "the buttons of the second event", maxSwipes: 14)
+        let events = [0, 1].map { resend.element(boundBy: $0).identifier.replacingOccurrences(of: "sim-event-resend-", with: "") }
+        XCTAssertNotEqual(events[0], events[1], "Two events can be told apart")
+        for event in events { XCTAssertEqual(app.buttons.matching(identifier: "sim-event-resend-\(event)").count, 1, "One button sends \(event) again") }
+        for step in ["deliver", "resend", "skip"] { expectTarget("sim-event-\(step)-\(events[1])") }
         capture("work-35-sim-events")
+        let sent = try attempts()
+        tap("sim-event-resend-\(events[1])")
+        waitUntil("the second event is sent again", timeout: 30) { (try? attempts()[events[1]] ?? 0) == (sent[events[1]] ?? 0) + 1 }
+        XCTAssertEqual(try attempts()[events[0]], sent[events[0]], "The first event was not sent again")
         goBack()
 
         // The reasons for taking stock off: all in sight, each big enough.

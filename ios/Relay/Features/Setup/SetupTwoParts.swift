@@ -367,7 +367,10 @@ struct OpeningCountScreen: View {
     let workspace: Workspace
     /// What has been typed, by ingredient. A line left empty is not counted.
     @State private var typed: [String: String] = [:]
+    /// The ingredient whose amount is being typed.
+    @FocusState private var counting: String?
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var still
 
     /// At the largest text sizes the amount goes under the ingredient's name. One layout that changes
     /// its direction, so a field being typed into stays the same field.
@@ -382,79 +385,126 @@ struct OpeningCountScreen: View {
         }
     }
 
-    private func invalid(_ inventory: InventoryList) -> Bool {
-        inventory.ingredients.contains { ingredient in
+    /// The ingredients whose amount cannot be read as a number, in the order of the list.
+    private func unreadable(_ inventory: InventoryList) -> [InventoryList.Ingredient] {
+        inventory.ingredients.filter { ingredient in
             guard let text = typed[ingredient.id], !text.trimmingCharacters(in: .whitespaces).isEmpty else { return false }
             return Quantity.parseInput(text) == nil
         }
     }
 
+    /// Whether a line says that its amount is not a number. "2." on the way to "2.5" is left alone for
+    /// as long as it is being typed.
+    private func isMarked(_ ingredient: InventoryList.Ingredient, among wrong: [InventoryList.Ingredient]) -> Bool {
+        guard wrong.contains(where: { $0.id == ingredient.id }) else { return false }
+        return counting != ingredient.id || !Quantity.isUnfinished(typed[ingredient.id] ?? "")
+    }
+
+    private static let enterANumber = String(localized: "Enter a number, for example 5 or 2.5.")
+
     var body: some View {
         LoadedContent(loader: loader, retry: load) { inventory in
             let ready = lines(inventory)
-            List {
-                if inventory.ingredients.isEmpty {
-                    ContentUnavailableView {
-                        Label("No ingredients yet", systemImage: "shippingbox")
-                    } description: {
-                        Text("Ingredients are created while you write recipes. Come back here to count them.")
-                    }
-                } else if !workspace.can("inventory.correct") {
-                    ContentUnavailableView {
-                        Label("No access", systemImage: "lock.fill")
-                    } description: {
-                        Text("Counting sets what is on hand, so it needs someone who may correct stock. Ask an owner or manager.")
-                    }
-                } else {
-                    Section {
-                        ForEach(inventory.ingredients) { ingredient in
-                            countLayout {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(ingredient.name)
-                                    Text("Books say \(Quantity.display(ingredient.onHand, unit: ingredient.baseUnit))")
-                                        .font(.footnote)
-                                        .foregroundStyle(.secondary)
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                HStack(spacing: 12) {
-                                    TextField("Counted", text: Binding(get: { typed[ingredient.id] ?? "" }, set: { typed[ingredient.id] = $0 }))
-                                        .keyboardType(.decimalPad)
-                                        .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
-                                        .frame(minWidth: 80, maxWidth: typeSize.isAccessibilitySize ? .infinity : 110, minHeight: 44)
-                                        .accessibilityLabel(Text("Counted \(ingredient.name), in \(Quantity.unitLabel(ingredient.baseUnit))"))
-                                        .accessibilityIdentifier("opening-\(ingredient.name)")
-                                    Text(Quantity.unitLabel(ingredient.baseUnit)).foregroundStyle(.secondary).fixedSize().accessibilityHidden(true)
-                                }
+            let wrong = unreadable(inventory)
+            let marked = wrong.filter { isMarked($0, among: wrong) }
+            ScrollViewReader { list in
+                List {
+                    if inventory.ingredients.isEmpty {
+                        ContentUnavailableView {
+                            Label("No ingredients yet", systemImage: "shippingbox")
+                        } description: {
+                            Text("Ingredients are created while you write recipes. Come back here to count them.")
+                        }
+                    } else if !workspace.can("inventory.correct") {
+                        ContentUnavailableView {
+                            Label("No access", systemImage: "lock.fill")
+                        } description: {
+                            Text("Counting sets what is on hand, so it needs someone who may correct stock. Ask an owner or manager.")
+                        }
+                    } else {
+                        Section {
+                            ForEach(inventory.ingredients) { ingredient in
+                                line(ingredient, isWrong: marked.contains { $0.id == ingredient.id })
+                            }
+                        } header: {
+                            Text("What is on the shelf")
+                        } footer: {
+                            if let first = wrong.first {
+                                problems(wrong, first: first) { goTo(first, in: list) }
+                            } else {
+                                Text("Fill in what you counted and leave the rest empty. On hand becomes the number you type; stock held for open tickets stays held.")
                             }
                         }
-                    } header: {
-                        Text("What is on the shelf")
-                    } footer: {
-                        if invalid(inventory) {
-                            Text("One of the amounts isn’t a number. Use digits, for example 5 or 2.5.").foregroundStyle(Color.statusCritical)
-                        } else {
-                            Text("Fill in what you counted and leave the rest empty. On hand becomes the number you type; stock held for open tickets stays held.")
+                        Section {
+                            ActionButton(title: ready.count == 1 ? String(localized: "Save 1 count") : String(localized: "Save \(ready.count) counts"),
+                                         symbol: "checkmark.seal", pending: runner.isPending("opening"), disabled: ready.isEmpty || !wrong.isEmpty) {
+                                Task { await save(ready) }
+                            }
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                            .accessibilityIdentifier("opening-save")
                         }
-                    }
-                    Section {
-                        ActionButton(title: ready.count == 1 ? String(localized: "Save 1 count") : String(localized: "Save \(ready.count) counts"),
-                                     symbol: "checkmark.seal", pending: runner.isPending("opening"), disabled: ready.isEmpty || invalid(inventory)) {
-                            Task { await save(ready) }
-                        }
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                        .accessibilityIdentifier("opening-save")
                     }
                 }
+                .scrollDismissesKeyboard(.interactively)
+                .refreshable { await load() }
             }
-            .scrollDismissesKeyboard(.interactively)
-            .refreshable { await load() }
+            // Said once, when a line is marked: the words under it are only for the eye.
+            .onChange(of: marked.map(\.id)) { before, _ in
+                guard let new = marked.first(where: { !before.contains($0.id) }) else { return }
+                AccessibilityNotification.Announcement("\(new.name). \(Self.enterANumber)").post()
+            }
         }
         .navigationTitle("Opening count")
         .navigationBarTitleDisplayMode(.inline)
         .managerToolbar()
         .task(id: live.changeCount) { await load() }
         .actionFeedback(runner)
+    }
+
+    /// One ingredient, what the books say and what was counted. What is wrong with it is said under it.
+    private func line(_ ingredient: InventoryList.Ingredient, isWrong: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            countLayout {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(ingredient.name)
+                    Text("Books say \(Quantity.display(ingredient.onHand, unit: ingredient.baseUnit))")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(spacing: 12) {
+                    TextField("Counted", text: Binding(get: { typed[ingredient.id] ?? "" }, set: { typed[ingredient.id] = $0 }))
+                        .keyboardType(.decimalPad)
+                        .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
+                        .frame(minWidth: 80, maxWidth: typeSize.isAccessibilitySize ? .infinity : 110, minHeight: 44)
+                        .focused($counting, equals: ingredient.id)
+                        .accessibilityLabel(Text("Counted \(ingredient.name), in \(Quantity.unitLabel(ingredient.baseUnit))"))
+                        .accessibilityHint(Text(verbatim: isWrong ? Self.enterANumber : ""))
+                        .accessibilityIdentifier("opening-\(ingredient.name)")
+                    Text(Quantity.unitLabel(ingredient.baseUnit)).foregroundStyle(.secondary).fixedSize().accessibilityHidden(true)
+                }
+            }
+            if isWrong { FieldProblem(text: Self.enterANumber, identifier: "opening-problem-\(ingredient.name)").font(.footnote) }
+        }
+    }
+
+    /// Under the list: which lines keep the counts from being saved, and a way to the first of them.
+    private func problems(_ wrong: [InventoryList.Ingredient], first: InventoryList.Ingredient, go: @escaping () -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            FieldProblem(text: String(localized: "Not a number: \(wrong.map(\.name).joined(separator: ", "))"), identifier: "opening-problems")
+            Button(action: go) { Text("Go to \(first.name)").font(.footnote.weight(.semibold)).tapRow() }
+                .accessibilityIdentifier("opening-go")
+        }
+    }
+
+    /// The list first, then the field: a line far away does not exist until it has been scrolled to.
+    private func goTo(_ ingredient: InventoryList.Ingredient, in list: ScrollViewProxy) {
+        withAnimation(still ? nil : .default) { list.scrollTo(ingredient.id, anchor: .center) }
+        Task {
+            try? await Task.sleep(nanoseconds: 350_000_000)
+            counting = ingredient.id
+        }
     }
 
     private func save(_ ready: [(ingredient: InventoryList.Ingredient, quantity: String)]) async {

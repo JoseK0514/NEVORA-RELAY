@@ -48,6 +48,9 @@ extension Color {
     /// Fill of a main action button. The same deep teal in light and dark appearance, so its
     /// white label keeps a contrast above 7:1 (the dark-appearance accent is too light for that).
     static let actionFill = Color(red: 0.059, green: 0.365, blue: 0.424)
+    /// Fill of a main button that destroys something. The system's red carries white at only 3.6:1; this
+    /// one, the red of our critical words, at 6.9:1, in light and dark appearance.
+    static let destructiveFill = Color(red: 0.70, green: 0.11, blue: 0.09)
 }
 
 /// A short status with a symbol and text.
@@ -510,7 +513,7 @@ struct ActionButton: View {
     var body: some View {
         Group {
             if prominent {
-                button.buttonStyle(.borderedProminent).tint(role == .destructive ? nil : fill)
+                button.buttonStyle(.borderedProminent).tint(role == .destructive ? .destructiveFill : fill)
             } else {
                 button.buttonStyle(.bordered)
             }
@@ -519,25 +522,41 @@ struct ActionButton: View {
         .disabled(disabled || pending)
     }
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     /// While it is being sent the spinner lies over the symbol, or over the words when there is no
     /// symbol. The button keeps its size, so the row it is in never changes its layout under a finger.
+    /// At the largest text sizes the symbol is part of the words, which then have the whole width: a
+    /// column of its own left them so little that "Ready" was broken in two.
     private var button: some View {
         Button(role: role, action: action) {
             HStack(spacing: 8) {
-                if let symbol {
+                if let symbol, !typeSize.isAccessibilitySize {
                     Image(systemName: symbol).accessibilityHidden(true)
                         .opacity(pending ? 0 : 1)
                         .overlay { if pending { spinner } }
+                    words
+                } else {
+                    words
+                        .opacity(pending ? 0 : 1)
+                        .overlay { if pending { spinner } }
                 }
-                Text(title)
-                    .fontWeight(.semibold)
-                    .opacity(pending && symbol == nil ? 0 : 1)
-                    .overlay { if pending, symbol == nil { spinner } }
             }
             .font(large ? .title3 : nil)
             .frame(maxWidth: .infinity, minHeight: 28)
         }
         .accessibilityValue(pending ? Text("Sending…") : Text(verbatim: ""))
+    }
+
+    private var words: some View {
+        Group {
+            if let symbol, typeSize.isAccessibilitySize {
+                SymbolAndWords(words: title, symbol: symbol).multilineTextAlignment(.center)
+            } else {
+                Text(title)
+            }
+        }
+        .fontWeight(.semibold)
     }
 
     private var spinner: some View {

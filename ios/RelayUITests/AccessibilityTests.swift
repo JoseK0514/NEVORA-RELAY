@@ -41,6 +41,13 @@ final class AccessibilityTests: RelayUITestCase {
         ])
         waitUntil("the ticket reaches the kitchen", timeout: 40) { (try? api.order(reference: ticket)) != nil }
 
+        // One that was changed after it was started, so that somebody has to decide.
+        let changed = "9" + ticket.dropFirst()
+        let posOrder = try api.posSendTicket(ticket: changed, table: "7", items: [["catalogId": "itm_burger", "qty": "1", "hold": "NONE", "mods": []]])
+        waitUntil("the second ticket reaches the kitchen", timeout: 40) { (try? api.order(reference: changed)) != nil }
+        let line = try api.startFirstPortion(orderReference: changed, station: "Grill", staff: Fixtures.grill)
+        try api.posAction(posOrder, ["action": "set_mods", "uid": line, "mods": [["id": "mod_gluten_free"]]])
+
         // The runner has already switched the simulator to dark appearance (simctl); this covers
         // running the test from Xcode.
         XCUIDevice.shared.appearance = .dark
@@ -66,6 +73,13 @@ final class AccessibilityTests: RelayUITestCase {
         tap("order-\(ticket)")
         waitFor(app.navigationBars["#\(ticket)"], "the order detail", timeout: 30)
         audit("order-detail")
+        goBack()
+        reveal("order-\(changed)", "the changed order in the list")
+        tap("order-\(changed)")
+        let decide = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'order-decision-'"))
+        scroll(to: decide.firstMatch, "the decision on the order", maxSwipes: 12)
+        for index in 0 ..< decide.count { expectTarget(decide.element(boundBy: index).identifier) }
+        audit("order-decision")
         goBack()
         goBack()
 

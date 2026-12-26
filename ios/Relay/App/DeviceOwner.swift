@@ -196,12 +196,14 @@ private struct ShieldView: View {
                 }
                 .accessibilityIdentifier("lock-unlock")
             }
-            Button("Sign out instead") {
+            Button {
                 guard !leaving else { return }
                 leaving = true
                 Task { await model.signOut() }
+            } label: {
+                // On the words themselves: around the button it would add room that takes no tap.
+                Text("Sign out instead").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
             }
-            .frame(minHeight: 44)
             .accessibilityIdentifier("lock-sign-out")
         }
         .padding(24)

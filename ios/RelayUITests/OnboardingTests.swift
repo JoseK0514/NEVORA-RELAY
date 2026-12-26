@@ -164,12 +164,29 @@ final class OnboardingTests: RelayUITestCase {
         waitForSetup(api, nextStep: "opening_count")
 
         // The opening count: one list, what is on the shelf.
+        try api.command("inventory.createIngredient", ["name": "Salt", "baseUnit": "kg"])
         reveal("setup-opening_count", "the opening-count step")
         tap("setup-opening_count", opening: "opening-Ground beef")
         type("5", into: "opening-Ground beef")
+        // An amount that is no number says so on its own line, by name under the list, and is one tap away.
+        type("2.5.5", into: "opening-Salt")
+        waitFor(element("opening-problem-Salt"), "what is wrong, beside Salt", timeout: 10)
+        XCTAssertFalse(element("opening-problem-Ground beef").exists, "The good amount is not marked")
+        XCTAssertTrue(waitFor(element("opening-problems"), "which amount is wrong, under the list").label.contains("Salt"))
+        reveal("opening-save", "Save")
+        XCTAssertFalse(button("opening-save").isEnabled, "Nothing is saved while an amount cannot be read")
+        capture("11-opening-count-problem")
+        reveal("opening-go", "the way to it")
+        tap("opening-go")
+        waitUntil("the field is ready to type in", timeout: 15) { self.app.keyboards.firstMatch.exists }
+        app.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5))
+        waitUntil("the empty line is not marked", timeout: 10) { !self.element("opening-problem-Salt").exists && !self.element("opening-problems").exists }
+        app.typeText("3")
+        XCTAssertEqual(element("opening-Ground beef").value as? String, "5", "The other amount is as it was typed")
         capture("11-opening-count")
         tap("opening-save")
         waitUntil("the opening count is on the books", timeout: 30) { Decimal(string: (try? api.stock("Ground beef").onHand) ?? "") == 5 }
+        XCTAssertEqual(Decimal(string: try api.stock("Salt").onHand), 3, "The corrected amount is the one that was saved")
         goBack()
         waitUntil("setup is complete on the server", timeout: 30) { (try? api.setupComplete()) == true }
         capture("12-setup-complete")

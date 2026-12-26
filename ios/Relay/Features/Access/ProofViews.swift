@@ -60,6 +60,8 @@ struct ProofSection: View {
         Section {
             if model.hasPassword {
                 SecureField("Your password", text: $password)
+                    // Its name once something is typed, when the words in the field are gone.
+                    .accessibilityLabel(Text("Your password"))
                     .credentialType(.password)
                     .accessibilityIdentifier(identifier)
             }

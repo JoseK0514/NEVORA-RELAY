@@ -1028,29 +1028,26 @@ struct StationTicket: View {
             // from Ready, in a place that is kept for it whether it is offered or not: nothing moves
             // when it comes and goes. It is named when there is room, and its symbol alone when not.
             if typeSize.isAccessibilitySize {
-                // Long words need the whole row, so here Undo follows Ready.
-                summary(group, namesStation: namesStation, isOpen: isOpen)
-                groupControl(group, undoFollows: true)
+                // Long words need the whole row, so here Undo has a line of its own under the step.
+                VStack(alignment: .leading, spacing: 12) {
+                    summary(group, namesStation: namesStation, isOpen: isOpen)
+                    groupControl(group, takesBack: false)
+                    undoLine(group.entries, state: group.state, undoStart: undoIdentifier(group), undoReady: undoReadyIdentifier(group))
+                }
             } else {
                 ViewThatFits(in: .horizontal) {
                     dish(group, namesStation: namesStation, isOpen: isOpen, undoSymbolOnly: false)
                     dish(group, namesStation: namesStation, isOpen: isOpen, undoSymbolOnly: true)
                 }
-                groupControl(group, undoFollows: false)
+                groupControl(group, takesBack: true)
             }
             if let others = otherStations(group) {
                 Text(others).font(.footnote).foregroundStyle(.secondary)
             }
             if isOpen, canOpen(group) {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: typeSize.isAccessibilitySize ? 16 : 8) {
                     if group.count > 1 {
-                        ForEach(group.entries) { entry in
-                            HStack(spacing: 12) {
-                                Text("Portion \(entry.portion.portionNo)").font(.subheadline)
-                                Spacer(minLength: 8)
-                                singleControl(entry).fixedSize()
-                            }
-                        }
+                        ForEach(group.entries) { portionRow($0) }
                     }
                     if canReportMistake(group) {
                         Button {
@@ -1063,7 +1060,7 @@ struct StationTicket: View {
                         .accessibilityIdentifier("mistake-\(order.displayReference)-\(number)")
                     }
                 }
-                .padding(.leading, 36)
+                .padding(.leading, typeSize.isAccessibilitySize ? 0 : 36)
             }
         }
         .contextMenu {
@@ -1073,6 +1070,65 @@ struct StationTicket: View {
                 } label: {
                     Label(mistakeTitle(group), systemImage: "exclamationmark.bubble")
                 }
+            }
+        }
+    }
+
+    /// One portion of an opened row: its number, and its own step at the other end of the line. Where
+    /// both do not fit, the number is a heading over its step, so it is never cut off and every button
+    /// has its portion above it. Which of the two it is does not depend on the step the portion is at.
+    private func portionRow(_ entry: KitchenWork.Entry) -> some View {
+        let number = Text("Portion \(entry.portion.portionNo)").font(.subheadline)
+        let reference = "\(order.displayReference)-\(entry.portion.portionNo)"
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                number.lineLimit(1)
+                ZStack(alignment: .trailing) {
+                    widestSingleControl
+                    singleControl(entry, takesBack: true)
+                }
+                .fixedSize()
+                .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                number.fontWeight(.semibold).fixedSize(horizontal: false, vertical: true)
+                singleControl(entry, takesBack: false)
+                undoLine([entry], state: entry.task.state, undoStart: "undo-\(reference)", undoReady: "undo-ready-\(reference)")
+            }
+        }
+    }
+
+    /// Every step a single portion can be at, only to keep their place.
+    private var widestSingleControl: some View {
+        ZStack {
+            ActionButton(title: String(localized: "Start"), symbol: "flame.fill", prominent: false) {}
+            HStack(spacing: 8) {
+                undoFace(symbolOnly: true) {}
+                ActionButton(title: String(localized: "Ready"), symbol: "checkmark", prominent: false) {}
+            }
+            HStack(spacing: 8) {
+                notReadyFace {}
+                StatusBadge(text: String(localized: "Ready"), tone: .good)
+            }
+        }
+        .hidden()
+        .accessibilityHidden(true)
+    }
+
+    /// The line under a step for what takes it back. It is as high as the highest thing it can hold,
+    /// offered or not, so nothing under it moves when the time to undo is over.
+    private func undoLine(_ entries: [KitchenWork.Entry], state: String, undoStart: String, undoReady: String) -> some View {
+        ZStack(alignment: .topLeading) {
+            Group {
+                undoFace(symbolOnly: false) {}
+                if entries.count == 1 { notReadyFace {} }
+            }
+            .hidden()
+            .accessibilityHidden(true)
+            switch state {
+            case "preparing": undoButton(.undoStart, entries, identifier: undoStart, symbolOnly: false)
+            case "ready": takeBack(entries, identifier: undoReady, symbolOnly: false, alignment: .topLeading)
+            default: EmptyView()
             }
         }
     }
@@ -1093,6 +1149,10 @@ struct StationTicket: View {
 
     private func undoIdentifier(_ group: KitchenWork.StationGroup) -> String {
         "undo-\(group.count > 1 ? "group-" : "")\(order.displayReference)-\(group.portion.portionNo)"
+    }
+
+    private func undoReadyIdentifier(_ group: KitchenWork.StationGroup) -> String {
+        "undo-ready-\(group.count > 1 ? "group-" : "")\(order.displayReference)-\(group.portion.portionNo)"
     }
 
     /// The portions of a row are the same food at the same step, so any one of them stands for the
@@ -1146,8 +1206,9 @@ struct StationTicket: View {
         }.joined(separator: " · ")
     }
 
-    /// One button for the whole row. A row of one keeps the single portion's own identifier.
-    @ViewBuilder private func groupControl(_ group: KitchenWork.StationGroup, undoFollows: Bool) -> some View {
+    /// One button for the whole row, as wide as the ticket. A row of one keeps the single portion's own
+    /// identifier. `takesBack`: what undoes a Ready stands beside it, and not on the line under it.
+    @ViewBuilder private func groupControl(_ group: KitchenWork.StationGroup, takesBack: Bool) -> some View {
         let name = group.portion.displayName
         let number = group.portion.portionNo
         let scope = group.count > 1 ? "group-" : ""
@@ -1161,15 +1222,12 @@ struct StationTicket: View {
             .accessibilityIdentifier("start-\(scope)\(order.displayReference)-\(number)")
             .held(isHeld(group.entries))
         case "preparing":
-            HStack(spacing: 8) {
-                ActionButton(title: String(localized: "Ready"), symbol: "checkmark", fill: .readyFill, pending: pending, large: true) {
-                    act(group.entries.map(\.task), .ready)
-                }
-                .accessibilityLabel(Text("Mark \(KitchenWords.counted(group.count, name)) ready"))
-                .accessibilityIdentifier("ready-\(scope)\(order.displayReference)-\(number)")
-                .held(isHeld(group.entries))
-                if undoFollows { undoButton(.undoStart, group.entries, identifier: undoIdentifier(group), symbolOnly: false) }
+            ActionButton(title: String(localized: "Ready"), symbol: "checkmark", fill: .readyFill, pending: pending, large: true) {
+                act(group.entries.map(\.task), .ready)
             }
+            .accessibilityLabel(Text("Mark \(KitchenWords.counted(group.count, name)) ready"))
+            .accessibilityIdentifier("ready-\(scope)\(order.displayReference)-\(number)")
+            .held(isHeld(group.entries))
         case "ready":
             // For a short time the whole row is taken back at once. After that a row of several is
             // undone portion by portion, from the opened row. It stands where the button stood and is
@@ -1180,7 +1238,7 @@ struct StationTicket: View {
                     StatusBadge(text: String(localized: "Ready"), tone: .good)
                         .accessibilityIdentifier("done-\(scope)\(order.displayReference)-\(number)")
                     Spacer(minLength: 0)
-                    takeBack(group.entries, identifier: "undo-ready-\(scope)\(order.displayReference)-\(number)", symbolOnly: false)
+                    if takesBack { takeBack(group.entries, identifier: undoReadyIdentifier(group), symbolOnly: false) }
                 }
             }
         default:
@@ -1188,8 +1246,8 @@ struct StationTicket: View {
         }
     }
 
-    /// The same step for one portion of an opened row.
-    @ViewBuilder private func singleControl(_ entry: KitchenWork.Entry) -> some View {
+    /// The same step for one portion of an opened row, with what takes it back beside it, or without.
+    @ViewBuilder private func singleControl(_ entry: KitchenWork.Entry, takesBack: Bool) -> some View {
         let name = entry.portion.displayName
         let number = entry.portion.portionNo
         switch entry.task.state {
@@ -1202,7 +1260,7 @@ struct StationTicket: View {
             .held(isHeld([entry]))
         case "preparing":
             HStack(spacing: 8) {
-                undoButton(.undoStart, [entry], identifier: "undo-\(order.displayReference)-\(number)", symbolOnly: true)
+                if takesBack { undoButton(.undoStart, [entry], identifier: "undo-\(order.displayReference)-\(number)", symbolOnly: true) }
                 ActionButton(title: String(localized: "Ready"), symbol: "checkmark", prominent: false, pending: runner.isPending(entry.task.id)) {
                     act([entry.task], .ready)
                 }
@@ -1211,10 +1269,14 @@ struct StationTicket: View {
                 .held(isHeld([entry]))
             }
         case "ready":
-            HStack(spacing: 8) {
-                takeBack([entry], identifier: "undo-ready-\(order.displayReference)-\(number)", symbolOnly: true)
-                StatusBadge(text: String(localized: "Ready"), tone: .good)
-                    .accessibilityIdentifier("done-\(order.displayReference)-\(number)")
+            // As high as the button it follows.
+            ZStack(alignment: .leading) {
+                ActionButton(title: String(localized: "Ready"), symbol: "checkmark", prominent: false) {}.hidden().accessibilityHidden(true)
+                HStack(spacing: 8) {
+                    if takesBack { takeBack([entry], identifier: "undo-ready-\(order.displayReference)-\(number)", symbolOnly: true) }
+                    StatusBadge(text: String(localized: "Ready"), tone: .good)
+                        .accessibilityIdentifier("done-\(order.displayReference)-\(number)")
+                }
             }
         default:
             StatusBadge(text: Format.humanize(entry.task.state), tone: .neutral)
@@ -1232,20 +1294,18 @@ struct StationTicket: View {
         }
     }
 
-    /// Beside a Ready that is done: Undo for as long as the server allows it, and after that, for a
+    /// With a Ready that is done: Undo for as long as the server allows it, and after that, for a
     /// single portion, "Not ready" in the same place. The place is as wide as the wider of the two.
-    @ViewBuilder private func takeBack(_ entries: [KitchenWork.Entry], identifier: String, symbolOnly: Bool) -> some View {
+    @ViewBuilder private func takeBack(_ entries: [KitchenWork.Entry], identifier: String, symbolOnly: Bool, alignment: Alignment = .trailing) -> some View {
         let offered = entries.contains { $0.task.undoReadyUntil != nil }
         let single = runIsOpen && entries.count == 1 ? entries.first : nil
         if offered || single != nil {
             TimelineView(.periodic(from: .now, by: 1)) { context in
                 let open = KitchenWork.recallable(entries, serverNow: context.date.addingTimeInterval(serverClockOffset))
                 if let single {
-                    ZStack(alignment: .trailing) {
-                        if offered {
-                            // Only its width counts.
-                            Button("Not ready") {}.buttonStyle(.bordered).hidden().accessibilityHidden(true)
-                        }
+                    ZStack(alignment: alignment) {
+                        // Only its place counts.
+                        if offered { notReadyFace {}.hidden().accessibilityHidden(true) }
                         if open.isEmpty { notReady(single) } else { undo(.undoReady, open, identifier: identifier, symbolOnly: symbolOnly) }
                     }
                 } else if !open.isEmpty {
@@ -1272,7 +1332,7 @@ struct StationTicket: View {
             if symbolOnly {
                 Label("Undo", systemImage: "arrow.uturn.backward").labelStyle(.iconOnly).frame(minWidth: 20, minHeight: 30)
             } else {
-                Label("Undo", systemImage: "arrow.uturn.backward").frame(minHeight: 30)
+                SymbolAndWords(words: String(localized: "Undo"), symbol: "arrow.uturn.backward", spacing: 6).frame(minHeight: 30)
             }
         }
         .buttonStyle(.bordered)
@@ -1280,12 +1340,15 @@ struct StationTicket: View {
     }
 
     private func notReady(_ entry: KitchenWork.Entry) -> some View {
-        Button { act([entry.task], .notReady) } label: { Text("Not ready").frame(minHeight: 30) }
-            .buttonStyle(.bordered)
+        notReadyFace { act([entry.task], .notReady) }
             .disabled(runner.isPending(entry.task.id))
             .accessibilityLabel(Text("Mark \(entry.portion.displayName), portion \(entry.portion.portionNo) not ready"))
             .accessibilityIdentifier("recall-\(order.displayReference)-\(entry.portion.portionNo)")
             .held(isHeld([entry]))
+    }
+
+    private func notReadyFace(action: @escaping () -> Void) -> some View {
+        Button(action: action) { Text("Not ready").multilineTextAlignment(.leading).frame(minHeight: 30) }.buttonStyle(.bordered)
     }
 }
 

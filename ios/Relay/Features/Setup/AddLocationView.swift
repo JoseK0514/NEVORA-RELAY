@@ -24,6 +24,7 @@ struct AddLocationScreen: View {
         Form {
             Section {
                 TextField("Name, e.g. Harbor branch", text: $name)
+                    .properName()
                     .accessibilityIdentifier("new-location-name")
             } footer: {
                 Text("The new location starts empty, with its own menu, stations, stock, devices and team. Nothing changes at the others.")

@@ -91,6 +91,12 @@ enum Quantity {
         guard normalized.range(of: #"^\d{1,12}(\.\d{1,6})?$"#, options: .regularExpression) != nil else { return nil }
         return normalized
     }
+
+    /// Not a number yet, but on the way to one: "2." before "2.5", or ".5".
+    static func isUnfinished(_ text: String, locale: Locale = .current) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        return parseInput(trimmed, locale: locale) == nil && parseInput("0\(trimmed)0", locale: locale) != nil
+    }
 }
 
 /// A change was sent and no answer came, three times over. It may be saved or not, so it is neither

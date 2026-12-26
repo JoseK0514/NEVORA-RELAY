@@ -84,6 +84,60 @@ final class UndoStartTests: RelayUITestCase {
         try expectBeef(api, used: stillStarted + Decimal(string: "0.150")!, from: before, "Ready undone: the burger is still the same one")
     }
 
+    /// At the largest text every portion of a row says which one it is, above its own full step, and a step
+    /// is for that portion alone. Undo has a line of its own that stays when the time to undo is over.
+    func testAtTheLargestTextEachPortionHasItsNumberAndItsOwnStep() throws {
+        let api = try OwnerAPI()
+        let ticket = String(format: "5%03d", Int(Date().timeIntervalSince1970) % 1000)
+        _ = try api.posSendTicket(ticket: ticket, table: "3", items: [["catalogId": "itm_burger", "qty": "3", "hold": "NONE", "mods": []]])
+        waitUntil("the ticket reaches the kitchen", timeout: 40) { (try? api.order(reference: ticket)) != nil }
+        let code = try api.pairingCode(label: "Large text \(ticket)", mode: "station", stationIds: [try XCTUnwrap(try api.stations()["Grill"])])
+        launch(reset: true, extraArguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        waitForFirstScreen("signin-submit", "the sign-in screen")
+        pair(code: code)
+        waitFor(element("staff-\(Fixtures.grill.name)"), "the staff list", timeout: 40)
+        unlock(Fixtures.grill)
+
+        let start = reveal("start-group-\(ticket)-1", "one Start for three burgers", timeout: 90)
+        let step = place(of: start, on: ticket)
+        press(start)
+        let ready = waitFor(element("ready-group-\(ticket)-1"), "three burgers cooking", timeout: 40)
+        expectSamePlace(ready, on: ticket, as: step, "Ready where Start was")
+        let undo = element("undo-group-\(ticket)-1")
+        if undo.waitForExistence(timeout: 5) {
+            XCTAssertGreaterThanOrEqual(undo.frame.minY, ready.frame.maxY, "Undo is under Ready, not beside it")
+            capture("undo-10-largest-text")
+        }
+        waitUntil("the time to undo is over", timeout: 60) { !undo.exists }
+        expectSamePlace(ready, on: ticket, as: step, "Ready once Undo is gone")
+
+        reveal("each-\(ticket)-1", "the row that opens")
+        press(element("each-\(ticket)-1"))
+        let third = reveal("ready-\(ticket)-3", "Ready for the third burger", timeout: 40)
+        let card = element("ticket-\(ticket)")
+        for number in 1 ... 3 {
+            let heading = card.staticTexts["Portion \(number)"].firstMatch
+            let own = element("ready-\(ticket)-\(number)")
+            XCTAssertTrue(heading.exists && own.exists, "Portion \(number) and its Ready")
+            XCTAssertLessThanOrEqual(heading.frame.maxY, own.frame.minY, "The number stands above its Ready")
+            XCTAssertEqual(own.frame.width, step.button.width, accuracy: 1, "Ready is as wide as the ticket allows")
+            if number > 1 { XCTAssertGreaterThan(heading.frame.minY, element("ready-\(ticket)-\(number - 1)").frame.maxY, "Portion \(number) begins after the one before") }
+        }
+        capture("undo-11-largest-text-portions")
+        press(third)
+        func states() -> [Int: String] {
+            let runs = ((try? api.order(reference: ticket))?["runs"] as? [[String: Any]]) ?? []
+            let attempts = runs.flatMap { ($0["attempts"] as? [[String: Any]]) ?? [] }
+            return Dictionary(attempts.compactMap { one -> (Int, String)? in
+                let grill = (one["tasks"] as? [[String: Any]])?.first { $0["stationLabel"] as? String == "Grill" }
+                return (one["portionNo"] as? Int).flatMap { number in (grill?["state"] as? String).map { (number, $0) } }
+            }) { first, _ in first }
+        }
+        waitUntil("the third burger is ready", timeout: 40) { states()[3] == "ready" }
+        XCTAssertEqual(states(), [1: "preparing", 2: "preparing", 3: "ready"], "Only the third")
+        capture("undo-12-largest-text-one-ready")
+    }
+
     /// Where a dish's button is on its ticket. The board itself may scroll.
     private struct Place {
         let button: CGRect

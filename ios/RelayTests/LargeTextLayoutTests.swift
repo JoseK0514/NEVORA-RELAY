@@ -1,0 +1,245 @@
+import SwiftUI
+import UIKit
+import Vision
+import XCTest
+@testable import Relay
+
+/// Draws the real tickets and buttons at the widths a phone and a tablet give them, from the ordinary
+/// text size to the largest, and reads the words back from the picture. A cook has to see which portion
+/// a button is for; that a button has a spoken name says nothing about it.
+///
+/// It runs in the language of the test run: the build job runs it in English and again in Spanish.
+/// Every picture is kept with the test.
+@MainActor
+final class LargeTextLayoutTests: XCTestCase {
+    /// An iPhone's column, a tablet's narrowest, and its usual one.
+    private let widths: [CGFloat] = [330, 350, 385]
+    private let sizes: [DynamicTypeSize] = [.large, .xxxLarge, .accessibility1, .accessibility3, .accessibility5]
+
+    // MARK: Station tickets
+
+    func testEveryPortionShowsItsNumberAndNoWordIsBroken() throws {
+        for size in sizes {
+            for width in widths {
+                for undo in [true, false] {
+                    let ticket = try order([1, 2, 10], state: "preparing", undo: undo)
+                    let name = "ticket-\(size)-\(Int(width))\(undo ? "-undo" : "")"
+                    let words = try read(draw(station(ticket, open: true), width: width, size: size, name: name))
+                    for number in [1, 2, 10] { XCTAssertTrue(words.has(String(localized: "Portion \(number)")), "\(name): portion \(number) can be read, saw \(words)") }
+                    XCTAssertGreaterThanOrEqual(words.count(String(localized: "Ready")), 4, "\(name): Ready for all, and for each of three, in one piece; saw \(words)")
+                    XCTAssertTrue(words.has("PEANUT") && words.has("ALLERGY"), "\(name): the whole allergy note; saw \(words)")
+                    if undo, size.isAccessibilitySize {
+                        XCTAssertTrue(words.has(String(localized: "Undo")), "\(name): Undo in one piece; saw \(words)")
+                    }
+                }
+            }
+        }
+    }
+
+    /// A tap, and the end of the time to undo, change what a row says and never where anything is.
+    func testNothingMovesWhenAStepIsTakenOrTheTimeToUndoIsOver() throws {
+        for size in sizes {
+            for width in widths {
+                for portions in [[1], [1, 2]] {
+                    let closed: [(String, Bool)] = [("queued", false), ("preparing", true), ("preparing", false), ("ready", true), ("ready", false)]
+                    let heights = try closed.map { try height(station(order(portions, state: $0.0, undo: $0.1), open: false), width: width, size: size) }
+                    XCTAssertEqual(try XCTUnwrap(heights.max()), try XCTUnwrap(heights.min()), accuracy: 1, "\(portions.count) at \(size), \(width) wide: \(heights)")
+                    // An opened row gets "Report a mistake" once it is started; from there on nothing moves.
+                    let opened = try closed.dropFirst().map { try height(station(order(portions, state: $0.0, undo: $0.1), open: true), width: width, size: size) }
+                    XCTAssertEqual(try XCTUnwrap(opened.max()), try XCTUnwrap(opened.min()), accuracy: 1, "\(portions.count) opened at \(size), \(width) wide: \(opened)")
+                }
+            }
+        }
+    }
+
+    // MARK: Colours, as they are drawn
+
+    /// White words on the red that destroys something, on the pixels of the real button.
+    func testTheWordsOfAButtonAreReadableOnItsColour() throws {
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            for contrast in [UIAccessibilityContrast.normal, .high] {
+                for (what, role) in [("destructive", ButtonRole.destructive), ("main", nil)] as [(String, ButtonRole?)] {
+                    let name = "button-\(what)-\(style == .dark ? "dark" : "light")\(contrast == .high ? "-more-contrast" : "")"
+                    let picture = try draw(ActionButton(title: String(localized: "Delete account"), role: role) {}, width: 350, size: .large, name: name, style: style, contrast: contrast)
+                    let fill = try XCTUnwrap(commonColour(of: picture), "\(name) has a colour")
+                    let ratio = 1.05 / (fill.luminance + 0.05)
+                    XCTAssertGreaterThanOrEqual(ratio, 4.5, "\(name): white on \(fill)")
+                    if role != nil { XCTAssertGreaterThan(fill.red, fill.green + 0.3, "\(name) still reads as destructive: \(fill)") }
+                }
+            }
+        }
+    }
+
+    /// A changed item on its orange ground, and a code to copy, in the appearances Codex asked about.
+    func testAChangedItemAndACodeCanBeReadInEveryAppearance() throws {
+        let board = try Fixture.decode(Board.self, "board-expediter")
+        let changed = try XCTUnwrap(board.orders.first { !$0.changes.isEmpty }, "a ticket that needs a decision")
+        let owner = try Fixture.decode(SessionOverview.self, "session-owner")
+        let business = try XCTUnwrap(owner.businesses.first)
+        let workspace = Workspace(businessId: business.id, businessName: business.name, role: business.role, isDemo: business.isDemo, location: try XCTUnwrap(business.locations.first),
+                                  deviceMode: nil, deviceLabel: nil, userName: owner.user.displayName)
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            for contrast in [UIAccessibilityContrast.normal, .high] {
+                let name = "change-\(style == .dark ? "dark" : "light")\(contrast == .high ? "-more-contrast" : "")"
+                let ticket = ExpediterTicket(order: changed, workspace: workspace, runner: ActionRunner(), open: .constant([]), handoff: {}, undoHandoff: {}, present: { _ in })
+                let words = try read(draw(ticket, width: 385, size: .large, name: name, style: style, contrast: contrast))
+                for decision in changed.changes[0].allowedDecisions { XCTAssertTrue(words.has(DecisionSheet.title(decision)), "\(name): \(decision); saw \(words)") }
+            }
+        }
+        for size in sizes {
+            let words = try read(draw(CodeCard(code: "WXYZ-2345-HJKM-6789"), width: 320, size: size, name: "code-\(size)"))
+            for group in ["WXYZ", "2345", "HJKM", "6789"] { XCTAssertTrue(words.has(group), "code at \(size): \(group); saw \(words)") }
+        }
+    }
+
+    // MARK: Tickets
+
+    /// The same dish as often as there are numbers, all at the same step.
+    private func order(_ portions: [Int], state: String, undo: Bool) throws -> BoardOrder {
+        let format = ISO8601DateFormatter()
+        let soon: Any = undo ? format.string(from: Date().addingTimeInterval(600)) : NSNull()
+        let ago = format.string(from: Date().addingTimeInterval(-70))
+        let list: [[String: Any]] = portions.map { number in
+            [
+                "attemptId": "attempt-\(number)", "orderLineId": "line", "portionNo": number, "attemptNumber": 1, "version": 1, "state": state, "quantity": "1",
+                "itemName": "Slow-roasted chicken with sweet peppers and potatoes", "variationName": NSNull(),
+                "modifiers": [["name": "Extra sauce on the side", "quantity": "1"]], "note": "PEANUT ALLERGY", "coverage": "complete",
+                "isRemake": false, "remakeReason": NSNull(), "hasOpenChange": false, "startedAt": NSNull(), "readyAt": NSNull(),
+                "tasks": [[
+                    "id": "task-\(number)", "stationId": "grill", "stationLabel": "Grill", "state": state, "startedAt": NSNull(), "readyAt": NSNull(),
+                    "startedBy": NSNull(), "mine": true, "undoStartUntil": state == "preparing" ? soon : NSNull(), "undoReadyUntil": state == "ready" ? soon : NSNull(),
+                ] as [String: Any]],
+            ]
+        }
+        let json: [String: Any] = [
+            "id": "order", "displayReference": "6351", "serviceType": "takeout", "tableRef": NSNull(), "pickupRef": "A7", "version": 1,
+            "kitchenState": "active", "commercialState": "open", "placedAt": ago, "firstReleasedAt": ago, "revisionNo": 1,
+            "run": ["id": "run", "generation": 1, "kind": "original", "state": "active", "version": 1, "reason": NSNull(), "undoHandoffUntil": NSNull()] as [String: Any],
+            "readiness": "waiting", "blockedReasons": [], "changes": [], "portions": list, "heldLines": [], "blockedLines": [], "handoffs": [],
+        ]
+        return try RelayJSON.decoder.decode(BoardOrder.self, from: JSONSerialization.data(withJSONObject: json))
+    }
+
+    private func station(_ ticket: BoardOrder, open: Bool) -> some View {
+        StationTicket(order: ticket, runner: ActionRunner(), canReport: true, open: .constant(open ? Set(KitchenWork.stationGroups(ticket).map(\.id)) : []),
+                      act: { _, _ in }, report: { _ in })
+    }
+
+    // MARK: Drawing
+
+    private func host(_ view: some View, width: CGFloat, size: DynamicTypeSize) -> UIHostingController<AnyView> {
+        let controller = UIHostingController(rootView: AnyView(view.frame(width: width).environment(\.dynamicTypeSize, size)))
+        controller.safeAreaRegions = []
+        return controller
+    }
+
+    private func height(_ view: some View, width: CGFloat, size: DynamicTypeSize) throws -> CGFloat {
+        host(view, width: width, size: size).sizeThatFits(in: CGSize(width: width, height: 20000)).height
+    }
+
+    /// The view on a real window at twice its size, as it is on a screen.
+    private func draw(_ view: some View, width: CGFloat, size: DynamicTypeSize, name: String, style: UIUserInterfaceStyle = .light,
+                      contrast: UIAccessibilityContrast = .normal) throws -> UIImage {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first, "the app has a window")
+        let controller = host(view, width: width, size: size)
+        let window = UIWindow(windowScene: scene)
+        window.traitOverrides.userInterfaceStyle = style
+        window.traitOverrides.accessibilityContrast = contrast
+        let ground = UIViewController()
+        window.rootViewController = ground
+        window.isHidden = false
+        defer { window.isHidden = true }
+        ground.addChild(controller)
+        ground.view.addSubview(controller.view)
+        controller.didMove(toParent: ground)
+        controller.view.backgroundColor = .systemGroupedBackground
+        let frame = CGRect(x: 0, y: 0, width: width, height: ceil(controller.sizeThatFits(in: CGSize(width: width, height: 20000)).height))
+        controller.view.frame = frame
+        controller.view.layoutIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        let picture = UIGraphicsImageRenderer(bounds: frame, format: format).image { controller.view.layer.render(in: $0.cgContext) }
+        let kept = XCTAttachment(image: picture)
+        kept.name = "layout-\(Bundle.main.preferredLocalizations.first ?? "en")-\(name)"
+        kept.lifetime = .keepAlways
+        add(kept)
+        return picture
+    }
+
+    // MARK: Reading
+
+    /// The lines of a picture, as somebody reads them.
+    private struct Words: CustomStringConvertible {
+        let lines: [String]
+        var description: String { lines.joined(separator: " | ") }
+
+        private static func plain(_ text: String) -> String { text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil) }
+
+        func has(_ words: String) -> Bool { count(words) > 0 }
+
+        /// How often the words are there whole, so that "Portion 1" is not found in "Portion 10".
+        func count(_ words: String) -> Int {
+            // What stands before is not looked at: a tick beside a word is sometimes read as a letter of it.
+            let pattern = NSRegularExpression.escapedPattern(for: Self.plain(words)) + "(?![\\p{L}\\p{N}])"
+            let text = Self.plain(lines.joined(separator: "\n"))
+            return (try? NSRegularExpression(pattern: pattern))?.numberOfMatches(in: text, range: NSRange(text.startIndex..., in: text)) ?? 0
+        }
+    }
+
+    /// A long picture is read in pieces: shrunk to be read at once, its small words would be lost.
+    private func read(_ picture: UIImage) throws -> Words {
+        let whole = try XCTUnwrap(picture.cgImage)
+        let piece = whole.width * 3 / 2
+        var lines: [(CGFloat, String)] = []
+        var top = 0
+        while top < whole.height {
+            // Pieces lie over each other by a third. A line in both is taken from the one it is whole in.
+            let height = min(piece, whole.height - top)
+            let part = try XCTUnwrap(whole.cropping(to: CGRect(x: 0, y: top, width: whole.width, height: height)))
+            let request = VNRecognizeTextRequest()
+            request.recognitionLevel = .accurate
+            request.usesLanguageCorrection = false
+            request.recognitionLanguages = ["en-US", "es-ES"]
+            try VNImageRequestHandler(cgImage: part).perform([request])
+            for found in request.results ?? [] {
+                guard let text = found.topCandidates(1).first?.string else { continue }
+                let middle = CGFloat(top) + (1 - found.boundingBox.midY) * CGFloat(height)
+                let own = CGFloat(top + (top == 0 ? 0 : piece / 6)) ..< CGFloat(top + height == whole.height ? whole.height : top + piece * 5 / 6)
+                if own.contains(middle) { lines.append((middle, text)) }
+            }
+            if top + height == whole.height { break }
+            top += piece * 2 / 3
+        }
+        return Words(lines: lines.sorted { $0.0 < $1.0 }.map(\.1))
+    }
+
+    private struct Colour: CustomStringConvertible, Hashable {
+        let red: Double
+        let green: Double
+        let blue: Double
+        var description: String { String(format: "#%02X%02X%02X", Int(red * 255), Int(green * 255), Int(blue * 255)) }
+        var luminance: Double {
+            func linear(_ value: Double) -> Double { value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4) }
+            return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+        }
+    }
+
+    /// The colour most of the coloured pixels have: the fill of the button.
+    private func commonColour(of picture: UIImage) -> Colour? {
+        guard let image = picture.cgImage, let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        var pixels = [UInt8](repeating: 0, count: image.width * image.height * 4)
+        pixels.withUnsafeMutableBytes { bytes in
+            CGContext(data: bytes.baseAddress, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4, space: space,
+                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
+                .draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        }
+        var counts: [Colour: Int] = [:]
+        for i in stride(from: 0, to: pixels.count, by: 4) {
+            let (r, g, b) = (pixels[i], pixels[i + 1], pixels[i + 2])
+            guard max(r, g, b) - min(r, g, b) > 45 else { continue }
+            counts[Colour(red: Double(r) / 255, green: Double(g) / 255, blue: Double(b) / 255), default: 0] += 1
+        }
+        return counts.max { $0.value < $1.value }?.key
+    }
+}

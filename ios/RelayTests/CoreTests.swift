@@ -63,6 +63,9 @@ final class QuantityTests: XCTestCase {
         XCTAssertNil(Quantity.parseInput("-1", locale: us))
         XCTAssertNil(Quantity.parseInput("", locale: us))
         XCTAssertNil(Quantity.parseInput("1.2345678", locale: us))
+        for text in ["2.", ".", ".5", " 12. "] { XCTAssertTrue(Quantity.isUnfinished(text, locale: us), "“\(text)” may still become a number") }
+        for text in ["2.5", "12", "abc", "2.5.5", "4,8", "-1"] { XCTAssertFalse(Quantity.isUnfinished(text, locale: us), "“\(text)” is a number, or never will be") }
+        XCTAssertTrue(Quantity.isUnfinished("2,", locale: germany))
     }
 }
 
