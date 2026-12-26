@@ -5,5 +5,8 @@
 	<!-- Placeholder. No hosted environment has been approved; a release build reports that it is not connected. -->
 	<key>RelayAPIBaseURL</key>
 	<string>https://relay.invalid</string>
+	<!-- In Spanish in Relay/Resources/InfoPlist.xcstrings. -->
+	<key>NSFaceIDUsageDescription</key>
+	<string>Relay asks for Face ID before it opens, if you turn that on.</string>
 </dict>
 </plist>

@@ -155,22 +155,47 @@ struct SetupTabScreen: View {
                     }
                 }
             }
-            Section("Team and devices") {
-                if workspace.canAny(["team.manage", "team.kitchen"]) {
-                    NavigationLink {
-                        TeamScreen(workspace: workspace)
-                    } label: {
-                        Label("Team", systemImage: "person.2")
+            if workspace.canAny(["team.manage", "team.kitchen", "devices.manage"]) {
+                Section("Team and devices") {
+                    if workspace.canAny(["team.manage", "team.kitchen"]) {
+                        NavigationLink {
+                            TeamScreen(workspace: workspace)
+                        } label: {
+                            Label("Team", systemImage: "person.2")
+                        }
+                        .accessibilityIdentifier("more-team")
                     }
-                    .accessibilityIdentifier("more-team")
+                    if workspace.can("devices.manage") {
+                        NavigationLink {
+                            DevicesScreen(workspace: workspace)
+                        } label: {
+                            Label("Devices", systemImage: "ipad.and.iphone")
+                        }
+                        .accessibilityIdentifier("more-devices")
+                    }
                 }
-                if workspace.can("devices.manage") {
+            }
+            Section("You") {
+                // A shared device is opened with a PIN, and a password is never typed on one.
+                if !workspace.isSharedDevice {
                     NavigationLink {
-                        DevicesScreen(workspace: workspace)
+                        MyAccountScreen()
                     } label: {
-                        Label("Devices", systemImage: "ipad.and.iphone")
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("My account")
+                                // Owners only: a manager who forgets the password gets a code from the owner.
+                                if model.session?.user.recoveryCodeSaved != nil, model.savedRecoveryCode == nil {
+                                    Text("Your recovery code isn’t saved yet.")
+                                        .font(.footnote)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                        } icon: {
+                            Image(systemName: "person.crop.circle")
+                        }
                     }
-                    .accessibilityIdentifier("more-devices")
+                    .accessibilityIdentifier("my-account")
                 }
                 NavigationLink {
                     ChangePinScreen()
@@ -178,35 +203,6 @@ struct SetupTabScreen: View {
                     Label("My PIN", systemImage: "number")
                 }
                 .accessibilityIdentifier("my-pin")
-                // A shared device is opened with a PIN, and a password is never typed on one.
-                if !workspace.isSharedDevice {
-                    NavigationLink {
-                        ChangePasswordScreen()
-                    } label: {
-                        Label("My password", systemImage: "key")
-                    }
-                    .accessibilityIdentifier("my-password")
-                    // A manager who forgets the password gets a code from the owner.
-                    if model.session?.user.recoveryCodeSaved != nil {
-                        NavigationLink {
-                            RecoveryCodeScreen()
-                        } label: {
-                            Label {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("Recovery code")
-                                    if model.savedRecoveryCode == nil {
-                                        Text("Not saved yet. You need it if you forget your password.")
-                                            .font(.footnote)
-                                            .foregroundStyle(.secondary)
-                                    }
-                                }
-                            } icon: {
-                                Image(systemName: "lifepreserver")
-                            }
-                        }
-                        .accessibilityIdentifier("my-recovery-code")
-                    }
-                }
             }
             if workspace.canAny(["pos.manage", "diagnostics.view", "config.manage", "business.manage"]) {
                 Section("POS and restaurant") {
@@ -351,200 +347,5 @@ struct LocationPicker: View {
         }
         .navigationTitle("Switch location")
         .managerToolbar()
-    }
-}
-
-/// Anyone can change their own PIN.
-struct ChangePinScreen: View {
-    @EnvironmentObject private var model: AppModel
-    @StateObject private var runner = ActionRunner()
-    @State private var pin = ""
-    @State private var again = ""
-    @State private var saved = false
-
-    private var wellFormed: Bool { pin.count >= 4 && pin.count <= 8 && pin.allSatisfy(\.isNumber) }
-    private var valid: Bool { wellFormed && pin == again }
-
-    var body: some View {
-        Form {
-            Section {
-                SecureField("New PIN (4 to 8 digits)", text: $pin)
-                    .keyboardType(.numberPad)
-                    .accessibilityIdentifier("pin-field")
-                // Typed twice: a PIN is hidden as it is entered, and a slip would lock its owner out.
-                SecureField("New PIN again", text: $again)
-                    .keyboardType(.numberPad)
-                    .accessibilityIdentifier("pin-again")
-            } footer: {
-                if wellFormed, !again.isEmpty, pin != again {
-                    Text("The two PINs don’t match.").foregroundStyle(Color.statusCritical)
-                } else {
-                    Text("Your PIN unlocks shared kitchen devices as you. Don’t share it.")
-                }
-            }
-            Section {
-                ActionButton(title: String(localized: "Save PIN"), pending: runner.isPending("pin"), disabled: !valid) {
-                    Task {
-                        let ok = await runner.run("pin", success: String(localized: "PIN saved")) {
-                            try await model.command("access.setPin", ["pin": .string(pin)])
-                        }
-                        if ok {
-                            pin = ""
-                            again = ""
-                            saved = true
-                        }
-                    }
-                }
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-                if saved {
-                    Label("PIN saved", systemImage: "checkmark.circle.fill").foregroundStyle(Color.statusGood).accessibilityIdentifier("pin-saved")
-                }
-            }
-        }
-        // Typing again means a new, unsaved PIN: the earlier confirmation no longer describes the form.
-        .onChange(of: pin) { _, now in if !now.isEmpty { saved = false } }
-        .navigationTitle("My PIN")
-        .managerToolbar()
-        .actionFeedback(runner)
-    }
-}
-
-/// The owner's way back in without the password. Making a code takes the password: a phone left open
-/// is not enough.
-struct RecoveryCodeScreen: View {
-    @EnvironmentObject private var model: AppModel
-    @StateObject private var runner = ActionRunner()
-    @State private var password = ""
-    @State private var code: IdentifiedText?
-
-    /// The last try to make one got no answer.
-    @State private var unsure = false
-
-    private var made: Date? { model.savedRecoveryCode }
-
-    var body: some View {
-        Form {
-            Section {
-                if let made {
-                    LabeledContent("Made", value: Format.dateTime(made, timeZone: model.workspace?.timeZone))
-                        .accessibilityIdentifier("recovery-code-made")
-                } else {
-                    Text("You don’t have a saved recovery code.").accessibilityIdentifier("recovery-code-made")
-                }
-            } footer: {
-                Text(made == nil
-                    ? "If you forget your password, this code and your email get you back in. Keep it somewhere safe, away from this device."
-                    : "If you forget your password, this code and your email get you back in. If you lost it, make a new one: the old one stops working.")
-            }
-            if unsure {
-                Section {
-                    Banner(text: String(localized: "Relay didn’t answer, so the code you had may no longer work. Make a new one once you’re connected."), tone: .warning)
-                        .listRowInsets(EdgeInsets())
-                        .accessibilityIdentifier("recovery-code-unsure")
-                }
-            }
-            Section {
-                SecureField("Your password", text: $password)
-                    .credentialType(.password)
-                    .accessibilityIdentifier("recovery-code-password")
-            }
-            Section {
-                ActionButton(title: made == nil ? String(localized: "Make a recovery code") : String(localized: "Make a new code"),
-                             pending: runner.isPending("recovery-code"), disabled: password.isEmpty) {
-                    Task {
-                        await runner.run("recovery-code") {
-                            do {
-                                code = IdentifiedText(text: try await model.createRecoveryCode(password: password))
-                                unsure = false
-                            } catch let error as APIError {
-                                if error.isUnreachable { unsure = true }
-                                throw error
-                            }
-                        }
-                        password = ""
-                    }
-                }
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-                .accessibilityIdentifier("recovery-code-make")
-            }
-        }
-        .navigationTitle("Recovery code")
-        .managerToolbar()
-        .actionFeedback(runner)
-        .sheet(item: $code) { code in
-            OneTimeCodeView(title: String(localized: "Recovery code"),
-                            explanation: String(localized: "Write it down and keep it somewhere safe. It works once, together with your email."),
-                            code: code.text, done: String(localized: "I saved it")) { model.confirmRecoveryCode(code.text) }
-        }
-    }
-}
-
-/// Changing one's own password. The current one is asked for, so a phone left open is not enough.
-struct ChangePasswordScreen: View {
-    @EnvironmentObject private var model: AppModel
-    @StateObject private var runner = ActionRunner()
-    @State private var current = ""
-    @State private var new = ""
-    @State private var saved = false
-    @State private var code: IdentifiedText?
-
-    private var minimumLength: Int { model.meta?.minimumPasswordLength ?? 10 }
-    private var valid: Bool { !current.isEmpty && new.count >= minimumLength }
-
-    var body: some View {
-        Form {
-            Section {
-                // Shown, and there for a password manager: it saves the new password under this name.
-                if let email = model.session?.user.email {
-                    TextField("Email", text: .constant(email))
-                        .credentialType(.username)
-                        .foregroundStyle(.secondary)
-                        .disabled(true)
-                }
-                SecureField("Current password", text: $current)
-                    .credentialType(.password)
-                    .accessibilityIdentifier("password-current")
-                SecureField("New password", text: $new)
-                    .credentialType(.newPassword)
-                    .accessibilityIdentifier("password-new")
-            } footer: {
-                Text("At least \(minimumLength) characters. You stay signed in here, and are signed out everywhere else you signed in with your password.")
-            }
-            Section {
-                ActionButton(title: String(localized: "Change password"), pending: runner.isPending("password"), disabled: !valid) {
-                    Task {
-                        let ok = await runner.run("password", success: String(localized: "Password changed")) {
-                            code = try await model.changePassword(current: current, new: new).map(IdentifiedText.init(text:))
-                        }
-                        if ok {
-                            current = ""
-                            new = ""
-                            saved = true
-                        } else if runner.failure?.code == "WRONG_PASSWORD" {
-                            // The new one was fine and stays; only the wrong one is typed again.
-                            current = ""
-                        }
-                    }
-                }
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-                .accessibilityIdentifier("password-save")
-                if saved {
-                    Label("Password changed", systemImage: "checkmark.circle.fill").foregroundStyle(Color.statusGood).accessibilityIdentifier("password-changed")
-                }
-            }
-        }
-        // Typing again means another, unsaved change: the earlier confirmation no longer describes the form.
-        .onChange(of: new) { _, now in if !now.isEmpty { saved = false } }
-        .navigationTitle("My password")
-        .managerToolbar()
-        .actionFeedback(runner)
-        .sheet(item: $code) { code in
-            OneTimeCodeView(title: String(localized: "Recovery code"),
-                            explanation: String(localized: "Your password changed, so your old recovery code no longer works. Write this one down and keep it somewhere safe."),
-                            code: code.text, done: String(localized: "I saved it")) { model.confirmRecoveryCode(code.text) }
-        }
     }
 }
