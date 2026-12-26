@@ -65,6 +65,7 @@ struct DeleteAccountScreen: View {
             }
         }
         .navigationTitle("Delete account")
+        .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(runner.isPending("delete"))
         .managerToolbar()
         .actionFeedback(runner)
