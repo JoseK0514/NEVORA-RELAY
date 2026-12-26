@@ -456,13 +456,20 @@ class RelayUITestCase: XCTestCase {
         return true
     }
 
+    /// The system can call a button hittable that shows through the keyboard. The tap then goes to the
+    /// keyboard, and nothing happens.
+    private func isBehindKeyboard(_ target: XCUIElement) -> Bool {
+        let keyboard = app.keyboards.firstMatch
+        return keyboard.exists && target.frame.midY > keyboard.frame.minY
+    }
+
     /// Taps an element. A tall row at a large text size can have its centre under a bar, where
     /// the system reports no tap point; it is then scrolled a little and tapped near its top.
     func press(_ target: XCUIElement) {
-        if target.isHittable { target.tap(); return }
-        if answerPasswordPrompt(), target.isHittable { target.tap(); return }
+        if target.isHittable, !isBehindKeyboard(target) { target.tap(); return }
+        if answerPasswordPrompt(), target.isHittable, !isBehindKeyboard(target) { target.tap(); return }
         let window = app.frame
-        for _ in 0..<4 where !target.isHittable {
+        for _ in 0..<4 where !target.isHittable || isBehindKeyboard(target) {
             guard dragTowards(target) else { break }
         }
         if target.isHittable { target.tap(); return }
