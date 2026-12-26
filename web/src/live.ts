@@ -171,7 +171,7 @@ export class LiveStore {
     this.onAccessLost(error);
   }
 
-  /** The stream reported a change that the board on screen does not hold yet. */
+  /** The stream reported a change that the board on screen does not hold yet, or the last read failed. */
   private get behind(): boolean {
     return this.state.boardAvailable && this.shown < this.needed;
   }
@@ -187,14 +187,34 @@ export class LiveStore {
     this.set({ authorityNotice: null });
   }
 
-  /** Reload now (after an action, or the retry button). */
+  /** Reload now (after an action, on coming back to the page, or the retry button). */
   async refresh(): Promise<void> {
+    const turn = this.asked + 1;
     try {
       await this.loadSnapshot(false);
     } catch (error) {
       if (error instanceof ApiError && error.endsAccess) this.ended(error);
-      else if (!this.state.board) this.set({ boardError: error instanceof Error ? error.message : String(error) });
+      else if (this.state.board) this.notRefreshed(turn);
+      else this.set({ boardError: error instanceof Error ? error.message : String(error) });
     }
+  }
+
+  /**
+   * The tickets stay, and nobody can tell how old they are: the screen says when they were last read, as
+   * it does for a change that could not be read, and this goes on until one read works.
+   */
+  private notRefreshed(turn: number): void {
+    // One that was asked for later is on screen already.
+    if (turn <= this.shown) return;
+    this.needed = Math.max(this.needed, turn);
+    this.failedReads += 1;
+    this.showConnection();
+    if (!this.catchingUp && !this.refreshTimer) this.catchUpIn(this.pause());
+  }
+
+  /** How long to leave the server alone after reads that failed. */
+  private pause(): number {
+    return Math.min(FIRST_PAUSE_MS * 2 ** (this.failedReads - 1), LONGEST_PAUSE_MS);
   }
 
   private async run(signal: AbortSignal): Promise<void> {
@@ -419,6 +439,6 @@ export class LiveStore {
       this.catchingUp = false;
     }
     this.showConnection();
-    if (this.behind) this.catchUpIn(this.failedReads === 0 ? SETTLE_MS : Math.min(FIRST_PAUSE_MS * 2 ** (this.failedReads - 1), LONGEST_PAUSE_MS));
+    if (this.behind) this.catchUpIn(this.failedReads === 0 ? SETTLE_MS : this.pause());
   }
 }

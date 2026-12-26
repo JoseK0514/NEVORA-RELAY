@@ -7,6 +7,7 @@ import { toSetup } from '../setup.ts';
 import type { Part } from '../skeleton.tsx';
 import { Segments, StationSwitches } from '../stock/parts.tsx';
 import { type Dish, RecipeEditor } from '../stock/RecipeEditor.tsx';
+import { Counted } from '../stock/StockSheets.tsx';
 import type { MenuCatalog, Recipe, RecipeList, Station } from '../stock/types.ts';
 import { inOrder, itemTitle } from '../stock/words.ts';
 import { Choices, EmptyCard, Fact, Note, useZone } from './parts.tsx';
@@ -448,11 +449,12 @@ function CountSheet({ caseId, balance, done, onClose }: { caseId: string; balanc
     return ok;
   };
   return (
-    <FormSheet title="Counted amount" confirm="Save" disabled={counted === null} runner={runner} submit={submit} onClose={onClose}>
+    <FormSheet title="Record count" confirm="Record count" disabled={counted === null} runner={runner} submit={submit} onClose={onClose}>
       <p>What is actually on the shelf for {balance.name}.</p>
       <Field label={`Amount in ${unitLabel(balance.baseUnit)}`} error={text.trim() !== '' && counted === null ? `“${text}” isn’t an amount. Enter a number, such as 4.5, for ${balance.name}.` : null}>
-        {(id, describedBy) => <input id={id} inputMode="decimal" autoComplete="off" aria-describedby={describedBy} value={text} onChange={(e) => setText(e.target.value)} />}
+        {(id, describedBy) => <input id={id} inputMode="decimal" autoComplete="off" aria-describedby={describedBy} value={text} onChange={(e) => setText(e.target.value)} data-testid="recovery-count" />}
       </Field>
+      <Counted name={balance.name} amount={counted === null ? null : amount(counted, balance.baseUnit)} sets />
     </FormSheet>
   );
 }

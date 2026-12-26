@@ -156,6 +156,10 @@
   .bar-noted .bar-title h1 {
     translate: 0 -0.59rem;
   }
+  /* However many lines the name has, the notice has its own. */
+  .bar-long .bar-title {
+    padding-block: 0.35rem;
+  }
   /* The notice may be longer than the name above it. */
   .bar-notice {
     inset-inline: 50% auto;

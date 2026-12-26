@@ -2,9 +2,8 @@
 // only looked around the demo restaurant so far.
 import { useState } from 'react';
 import { ZoneField } from './day/parts.tsx';
+import { browserZone } from './day/words.ts';
 import { Field } from './kit.tsx';
-
-export const browserZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
 export function useRestaurantForm() {
   const [businessName, setBusinessName] = useState('');

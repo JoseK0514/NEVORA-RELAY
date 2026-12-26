@@ -1,14 +1,21 @@
 // Who is signed in as an owner or manager, which restaurant they are looking at, and how the
 // owner screens talk to the server. Every number and every rule stays on the server.
-import { ApiClient, ApiError, type CommandReceipt, type TokenStore } from '../api.ts';
+import { ApiClient, ApiError, type CommandReceipt } from '../api.ts';
 import { LiveStore } from '../live.ts';
 import type { Meta, SessionLocation, SessionOverview } from '../types.ts';
-import { plainly } from './passwords.ts';
+import { type PasswordStep, plainly } from './passwords.ts';
+import { type Asked, type AskedOutside, browserName, type Challenge, type OwnerTokens, ownerTokens, rememberAsked, rememberedPlace, rememberPlace } from './session.ts';
 
 export type OwnerPhase = 'launching' | 'unreachable' | 'signedOut' | 'noRestaurant' | 'ready';
 
-/** What the server says about itself, with the two facts only the owner's screens use. */
-export type OwnerMeta = Meta & { developmentControls?: boolean; minimumPasswordLength?: number };
+/** What the server says about itself, with the facts only the owner's screens use. */
+export type OwnerMeta = Meta & { developmentControls?: boolean; minimumPasswordLength?: number; email?: { available: boolean }; trustedDeviceDays?: number };
+
+/** How someone who is signed in shows that it is still them: an open screen is not enough. */
+export type Proof = { password: string } | { challengeId: string; code: string };
+
+/** What becomes of a restaurant when its owner's account goes. */
+export type RestaurantChoice = { businessId: string; action: 'close' } | { businessId: string; action: 'hand_over'; membershipId: string };
 
 /** The answer to an invitation code. Without a token the person works on a paired kitchen screen. */
 export interface Redeemed {
@@ -33,6 +40,8 @@ export interface OwnerState {
   session: SessionOverview | null;
   place: Place | null;
   notice: string | null;
+  /** The notice says that something worked. */
+  noticeGood: boolean;
   /** The kitchen board and the event stream of the restaurant being looked at. */
   live: LiveStore | null;
   /** Goes up whenever something on the server may have changed; every screen reloads on it. */
@@ -49,49 +58,11 @@ export interface OwnerState {
 
 interface TokenAndCode {
   token: string;
-  recoveryCode: string;
+  /** For whoever may have one. */
+  recoveryCode: string | null;
 }
 
-/**
- * An owner's session is separate from the kitchen pairing on the same browser and ends with the
- * tab. Browser storage is for development only; hardened sign-in belongs to the hosting step.
- */
-const ownerTokens: TokenStore = {
-  get(key) {
-    if (key === 'device') return null;
-    try {
-      return sessionStorage.getItem('relay.owner');
-    } catch {
-      return null;
-    }
-  },
-  set(key, value) {
-    if (key === 'device') return;
-    try {
-      if (value === null) sessionStorage.removeItem('relay.owner');
-      else sessionStorage.setItem('relay.owner', value);
-    } catch {
-      // Storage is blocked: the sign-in lasts for this visit only.
-    }
-  },
-};
-
-const PLACE = 'relay.owner.place';
-const rememberedPlace = (): string | null => {
-  try {
-    return sessionStorage.getItem(PLACE);
-  } catch {
-    return null;
-  }
-};
-const rememberPlace = (id: string | null): void => {
-  try {
-    if (id) sessionStorage.setItem(PLACE, id);
-    else sessionStorage.removeItem(PLACE);
-  } catch {
-    // Storage is blocked: the choice lasts for this visit only.
-  }
-};
+const DELETED = 'Your account is deleted.';
 
 /** How long to wait before asking again where to go: twice as long each time, up to the longest. */
 const FIRST_PAUSE_MS = 1000;
@@ -105,8 +76,9 @@ export function placesOf(session: SessionOverview): Place[] {
 }
 
 export class OwnerModel {
-  state: OwnerState = { phase: 'launching', meta: null, session: null, place: null, notice: null, live: null, changes: 0, elsewhere: false, openingDemo: null, moves: 0, recoveryCode: null };
+  state: OwnerState = { phase: 'launching', meta: null, session: null, place: null, notice: null, noticeGood: false, live: null, changes: 0, elsewhere: false, openingDemo: null, moves: 0, recoveryCode: null };
   readonly api: ApiClient;
+  private readonly tokens: OwnerTokens;
   private readonly listeners = new Set<() => void>();
   private retry: ReturnType<typeof setTimeout> | null = null;
   private soon: ReturnType<typeof setTimeout> | null = null;
@@ -121,8 +93,9 @@ export class OwnerModel {
   /** When the recovery code was made that its owner last said is written down. */
   private savedCode: string | null = null;
 
-  constructor(api: ApiClient = new ApiClient('/api/v1', ownerTokens)) {
-    this.api = api;
+  constructor(api?: ApiClient, tokens: OwnerTokens = ownerTokens) {
+    this.tokens = tokens;
+    this.api = api ?? new ApiClient('/api/v1', tokens);
   }
 
   subscribe = (listener: () => void): (() => void) => {
@@ -145,7 +118,7 @@ export class OwnerModel {
       if (this.api.sessionToken) await this.loadSession();
       else this.set({ phase: 'signedOut' });
     } catch (error) {
-      if (error instanceof ApiError && error.sessionEnded) this.accessLost();
+      if (error instanceof ApiError && error.sessionEnded) this.accessLost(error);
       else {
         this.set({ phase: 'unreachable' });
         this.retry = setTimeout(() => void this.start(true), 4000);
@@ -194,7 +167,7 @@ export class OwnerModel {
         } catch (error) {
           if (this.state.live !== live) return;
           if (error instanceof ApiError && error.sessionEnded) {
-            this.accessLost();
+            this.accessLost(error);
             return;
           }
           // Not reached: the screen says that it is reconnecting, and this tries again.
@@ -223,7 +196,7 @@ export class OwnerModel {
       locationId,
       (error) => {
         if (error.placeClosed) void this.leaveClosed(live);
-        else this.accessLost();
+        else this.accessLost(error);
       },
       () => this.bumpSoon(),
     );
@@ -245,7 +218,7 @@ export class OwnerModel {
       await this.loadSession();
     } catch (error) {
       if (error instanceof ApiError && error.sessionEnded) {
-        this.accessLost();
+        this.accessLost(error);
         return;
       }
       // A failure on the way changes nothing: what is on screen stays, with the reconnecting notice.
@@ -254,28 +227,73 @@ export class OwnerModel {
     this.bump();
   }
 
-  async signIn(email: string, password: string): Promise<void> {
-    const { token } = await this.api.post<{ token: string }>('/auth/signin', { email, password }, 'none');
+  /** Goes on every request that signs someone in here: what this browser is called, and whether it is theirs to stay on. */
+  private on(remember: boolean): { deviceLabel?: string; remember?: true } {
+    const deviceLabel = typeof navigator === 'undefined' ? null : browserName(navigator.userAgent);
+    return { ...(deviceLabel ? { deviceLabel } : {}), ...(remember ? { remember } : {}) };
+  }
+
+  /**
+   * Signed in, and on to where they were. What got them here may work only once, so a connection that
+   * goes down now is waited for, and nothing is asked again.
+   */
+  private async goIn(token: string, remember = false): Promise<void> {
+    this.tokens.stay = remember;
     this.api.sessionToken = token;
-    await this.loadSession();
+    rememberAsked(null);
+    try {
+      await this.loadSession();
+    } catch (error) {
+      if (error instanceof ApiError && error.sessionEnded) throw error;
+      void this.start(true);
+    }
+  }
+
+  async signIn(email: string, password: string, remember = false): Promise<void> {
+    const { token } = await this.api.post<{ token: string }>('/auth/signin', { email, password, ...this.on(remember) }, 'none');
+    await this.goIn(token, remember);
+  }
+
+  /** Has a code sent, to sign in or to choose a new password. The answer does not say whether there is such an account. */
+  async askCode(to: 'signin' | 'reset', email: string, remember = false): Promise<AskedOutside> {
+    const challenge = await plainly('email', () => this.api.post<Challenge>(to === 'signin' ? '/auth/email-code' : '/auth/password/email', { email }, 'none'));
+    const asked = { ...challenge, to, email, remember, at: Date.now() };
+    rememberAsked(asked);
+    return asked;
+  }
+
+  async signInWithCode(asked: AskedOutside, code: string): Promise<void> {
+    const { token } = await plainly('email', () => this.api.post<{ token: string }>('/auth/email-code/use', { challengeId: asked.challengeId, code, ...this.on(asked.remember) }, 'none'));
+    await this.goIn(token, asked.remember);
+  }
+
+  /** A new password with an emailed code. It ends every sign-in there was, and an owner's recovery code. */
+  async resetWithCode(asked: AskedOutside, code: string, password: string): Promise<void> {
+    const answer = await plainly('email', () => this.api.post<TokenAndCode>('/auth/password/email/use', { challengeId: asked.challengeId, code, password, ...this.on(false) }, 'none'));
+    if (answer.recoveryCode) this.enterWithCode(answer.token, answer.recoveryCode);
+    else await this.goIn(answer.token);
   }
 
   async signUp(displayName: string, email: string, password: string): Promise<void> {
-    this.enterWithCode(await this.api.post<TokenAndCode>('/auth/signup', { displayName, email, password }, 'none'));
+    const { token, recoveryCode } = await this.api.post<TokenAndCode>('/auth/signup', { displayName, email, password, ...this.on(false) }, 'none');
+    this.enterWithCode(token, recoveryCode ?? '');
   }
 
   /** For an owner who forgot the password: a new one, with their email and the code they saved. */
   async recover(email: string, code: string, password: string): Promise<void> {
-    this.enterWithCode(await plainly('recovery', () => this.api.post<TokenAndCode>('/auth/recovery-code/use', { email, code, password }, 'none')));
+    const { token, recoveryCode } = await plainly('recovery', () => this.api.post<TokenAndCode>('/auth/recovery-code/use', { email, code, password, ...this.on(false) }, 'none'));
+    this.enterWithCode(token, recoveryCode ?? '');
   }
 
   /**
    * The answer holds a recovery code that is never sent again, so it is shown before anything else,
    * whatever happens to the connection meanwhile. What comes after it loads behind it.
    */
-  private enterWithCode({ token, recoveryCode }: TokenAndCode): void {
+  private enterWithCode(token: string, recoveryCode: string): void {
+    this.tokens.stay = false;
     this.api.sessionToken = token;
-    this.set({ recoveryCode, phase: 'launching' });
+    rememberAsked(null);
+    this.set({ recoveryCode: recoveryCode || null, phase: 'launching' });
     void this.start(true);
   }
 
@@ -292,21 +310,22 @@ export class OwnerModel {
       const { createdAt } = await this.api.post<{ createdAt: string | null }>('/auth/recovery-code/saved', { code });
       if (!createdAt) return;
       this.savedCode = createdAt;
-      this.noteCode({ recoveryCodeCreatedAt: createdAt, recoveryCodeSaved: true });
+      this.note({ recoveryCodeCreatedAt: createdAt, recoveryCodeSaved: true });
     } catch {
       // See above.
     }
   }
 
-  private noteCode(news: Partial<SessionOverview['user']>): void {
+  /** What just changed about the person, without reading the whole session again. */
+  private note(news: Partial<SessionOverview['user']>): void {
     const { session } = this.state;
     if (session) this.set({ session: { ...session, user: { ...session.user, ...news } } });
   }
 
   /** A new recovery code in place of the one before. It is shown once. */
-  async createRecoveryCode(password: string): Promise<string> {
-    const { recoveryCode, createdAt } = await this.guarded(() => plainly('make', () => this.api.post<{ recoveryCode: string; createdAt: string }>('/auth/recovery-code', { password })));
-    this.noteCode({ recoveryCodeCreatedAt: createdAt, recoveryCodeSaved: false });
+  async createRecoveryCode(proof: Proof): Promise<string> {
+    const { recoveryCode, createdAt } = await this.mine('make', '/auth/recovery-code', { proof });
+    this.note({ recoveryCodeCreatedAt: createdAt, recoveryCodeSaved: false });
     return recoveryCode;
   }
 
@@ -315,19 +334,15 @@ export class OwnerModel {
    * `newPassword` is for someone who worked here before and forgot theirs.
    */
   async redeem(code: string, password: string, pin: string | null, newPassword = false): Promise<Redeemed> {
-    const answer = await plainly('invitation', () => this.api.post<Redeemed>('/auth/invitations/redeem', { code, password, ...(pin ? { pin } : {}), ...(newPassword ? { newPassword } : {}) }, 'none'));
-    if (answer.token) {
-      this.api.sessionToken = answer.token;
-      await this.loadSession();
-    }
+    const answer = await plainly('invitation', () => this.api.post<Redeemed>('/auth/invitations/redeem', { code, password, ...(pin ? { pin } : {}), ...(newPassword ? { newPassword } : {}), ...this.on(false) }, 'none'));
+    if (answer.token) await this.goIn(answer.token);
     return answer;
   }
 
   /** Uses the code an owner handed over to choose a new password, and signs in with it. */
   async resetPassword(code: string, password: string): Promise<void> {
-    const { token } = await plainly('code', () => this.api.post<{ token: string }>('/auth/password/reset', { code, password }, 'none'));
-    this.api.sessionToken = token;
-    await this.loadSession();
+    const { token } = await plainly('code', () => this.api.post<{ token: string }>('/auth/password/reset', { code, password, ...this.on(false) }, 'none'));
+    await this.goIn(token);
   }
 
   /**
@@ -335,9 +350,87 @@ export class OwnerModel {
    * and the next one is the answer. A manager has none.
    */
   async changePassword(currentPassword: string, newPassword: string): Promise<string | null> {
-    const { recoveryCode } = await this.guarded(() => plainly('change', () => this.api.post<{ recoveryCode?: string | null }>('/auth/password', { currentPassword, newPassword })));
-    if (recoveryCode) this.noteCode({ recoveryCodeCreatedAt: new Date().toISOString(), recoveryCodeSaved: false });
+    return this.newCode(await this.mine('change', '/auth/password', { currentPassword, newPassword }));
+  }
+
+  /** A first password for an account that signs in by email. The account stays the same one. */
+  async createPassword(newPassword: string, proof: Proof): Promise<string | null> {
+    const code = this.newCode(await this.mine('prove', '/auth/password/create', { newPassword, proof }));
+    this.note({ hasPassword: true });
+    return code;
+  }
+
+  private newCode({ recoveryCode }: { recoveryCode?: string | null }): string | null {
+    if (recoveryCode) this.note({ recoveryCodeCreatedAt: new Date().toISOString(), recoveryCodeSaved: false });
     return recoveryCode ?? null;
+  }
+
+  /** Something about this person's own account, whichever restaurant is open, or none. */
+  private mine<T = { recoveryCode: string; createdAt: string }>(step: PasswordStep, path: string, body: unknown = {}): Promise<T> {
+    return this.guarded(() => plainly(step, () => this.api.post<T>(path, body)));
+  }
+
+  /** Reads something of the account, such as where it is signed in. */
+  getMine<T>(path: string): Promise<T> {
+    return this.guarded(() => this.api.get<T>(path));
+  }
+
+  private async sent(path: string, body: unknown, email: string): Promise<Asked> {
+    return { ...(await this.mine<Challenge>('prove', path, body)), email, at: Date.now() };
+  }
+
+  /** A code to this person's own address, to show that it is still them. */
+  askProof = (): Promise<Asked> => this.sent('/auth/proof-code', {}, this.state.session?.user.email ?? '');
+  askConfirm = (): Promise<Asked> => this.sent('/auth/email/confirm', {}, this.state.session?.user.email ?? '');
+  /** The code goes to the new address, which takes over once it has come back. */
+  askChange = (email: string, proof: Proof): Promise<Asked> => this.sent('/auth/email/change', { email, proof }, email);
+
+  async confirmEmail(asked: Asked, code: string): Promise<void> {
+    const { email } = await this.mine<{ email: string }>('email', '/auth/email/confirm/use', { challengeId: asked.challengeId, code });
+    this.note({ email, emailConfirmed: true });
+  }
+
+  /** One that ended by itself meanwhile is as good as ended. */
+  async endSignIn(sessionId: string): Promise<void> {
+    try {
+      await this.mine('change', '/auth/sessions/end', { sessionId });
+    } catch (error) {
+      if (!(error instanceof ApiError && error.status === 404)) throw error;
+    }
+  }
+
+  async endOtherSignIns(): Promise<number> {
+    return (await this.mine<{ ended: number }>('change', '/auth/sessions/end-others')).ended;
+  }
+
+  /**
+   * The end of this account. An answer that got lost is asked for again: the sign-in then says that the
+   * account is gone, and until something says so, nobody is told that it is.
+   */
+  async deleteAccount(proof: Proof, restaurants: RestaurantChoice[]): Promise<void> {
+    try {
+      await plainly('prove', () => this.api.post('/auth/account/delete', { proof, restaurants }));
+    } catch (error) {
+      if (!(await this.isGone(error))) {
+        if (error instanceof ApiError && error.sessionEnded) this.accessLost(error);
+        throw error;
+      }
+    }
+    this.leave(DELETED, true);
+  }
+
+  private async isGone(error: unknown): Promise<boolean> {
+    const gone = (e: unknown) => e instanceof ApiError && e.code === 'ACCOUNT_DELETED';
+    if (gone(error)) return true;
+    // A refusal is an answer: nothing was deleted.
+    if (error instanceof ApiError && error.kind === 'server' && error.status < 500) return false;
+    try {
+      await this.api.get('/session');
+      return false;
+    } catch (second) {
+      if (gone(second)) return true;
+      throw new ApiError('unreachable', 'Relay didn’t answer, so your account may already be deleted. Once you’re connected, try again: that finishes it or says that it is done.');
+    }
   }
 
   async createRestaurant(names: { businessName: string; locationName: string; timezone: string; serviceDayCutoff: string }): Promise<void> {
@@ -416,15 +509,19 @@ export class OwnerModel {
     }, COALESCE_MS);
   }
 
-  private leave(notice: string | null): void {
+  private leave(notice: string | null, noticeGood = false): void {
     this.api.sessionToken = null;
+    this.tokens.stay = false;
+    rememberAsked(null);
+    this.savedCode = null;
     this.madeButNotOpened = null;
     // Everything of this person and place goes before anything else is shown.
-    this.open(null, { session: null, phase: 'signedOut', notice });
+    this.open(null, { session: null, phase: 'signedOut', notice, noticeGood });
   }
 
-  private accessLost(): void {
-    this.leave('Your access ended. Sign in again to continue.');
+  private accessLost(error?: ApiError): void {
+    if (error?.code === 'ACCOUNT_DELETED') this.leave(DELETED, true);
+    else this.leave('Your access ended. Sign in again to continue.');
   }
 
   private at(path: string): string {
@@ -437,7 +534,7 @@ export class OwnerModel {
     try {
       return await work();
     } catch (error) {
-      if (error instanceof ApiError && error.sessionEnded && this.state.phase === 'ready') this.accessLost();
+      if (error instanceof ApiError && error.sessionEnded && (this.state.phase === 'ready' || this.state.phase === 'noRestaurant')) this.accessLost(error);
       throw error;
     }
   }

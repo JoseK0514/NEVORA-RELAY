@@ -384,13 +384,14 @@ async function forgottenPasswords(page, guest, browser, api, watch) {
   await id(guest, 'invite-password').fill('relay-other-2026');
   await id(guest, 'invite-submit').click();
   await id(guest, 'signin-refusal').waitFor();
-  check((await text(guest, 'signin-refusal')).includes('tick the box'), 'another password than before is refused, and it says what to do');
-  await id(guest, 'invite-forgot').check();
+  check((await text(guest, 'signin-refusal')).includes('Yes, but I forgot my password'), 'another password than before is refused, and it names the choice to make');
+  await id(guest, 'invite-known').getByText('Yes, but I forgot my password', { exact: true }).click();
+  same(await id(guest, 'invite-password').inputValue(), 'relay-other-2026', 'the new password typed already stays');
   await measure(guest, 'invitation, forgot, phone');
   await shot(guest, '08-invitation-forgot-phone');
   await id(guest, 'invite-submit').click();
   await id(guest, 'tab-today').waitFor();
-  check(true, 'with “I worked here before and forgot my password” the new password opens the app');
+  check(true, 'with “Yes, but I forgot my password” the new password opens the app');
 
   say('== A password code, from the owner to a manager');
   await id(page, 'member-Mara Manager').click();
@@ -407,6 +408,7 @@ async function forgottenPasswords(page, guest, browser, api, watch) {
   const forgetful = await (await browser.newContext({ ...PHONE, locale: 'en-US' })).newPage();
   watch(forgetful, 'forgot the password');
   await forgetful.goto(OWNER);
+  await id(forgetful, 'go-forgot').click();
   await id(forgetful, 'go-password-code').click();
   await id(forgetful, 'reset-code').fill('AAAA-BBBB-CCCC');
   await id(forgetful, 'reset-password').fill('relay-third-2026');
@@ -779,7 +781,7 @@ async function twoLocations(browser, api, watch) {
   };
   const first = (await http('GET', `${API}/session`, { token: api.token })).businesses[0].locations[0].name;
   await to(phone, 'Riverside');
-  await eventually(async () => (await phone.locator('.o-here').innerText()).includes('Riverside'), true, 'on a phone each screen says which location it is');
+  await eventually(async () => (await id(phone, 'place-note').innerText()).includes('Riverside'), true, 'on a phone each screen says which location it is');
   await orders(phone);
   await id(phone, 'orders-empty').waitFor();
   await measure(phone, 'orders, second location, phone');
@@ -1093,6 +1095,7 @@ async function newRestaurant(browser, watch) {
 
   say('== The new owner forgets the password');
   await shot(page, '14-sign-in-phone');
+  await id(page, 'go-forgot').click();
   await id(page, 'go-recovery-code').click();
   await id(page, 'recover-email').fill('nico@taller.example.test');
   await id(page, 'recover-code').fill(changedCode);
@@ -1186,7 +1189,7 @@ async function paging(page, api) {
   await eventually(async () => Math.abs((await page.evaluate(() => window.scrollY)) - at) < 5, true, 'and the list is where it was left');
 }
 
-const SCREENS = ['/today', '/today/completed', '/today/times', '/today/late', '/today/old', '/today/remakes', '/today/low', '/today/waste', '/orders', '/overview', '/days', '/kitchen', '/setup', '/setup/team', '/setup/devices', '/setup/pin', '/setup/password', '/setup/recovery-code', '/setup/pos', '/setup/restaurant', '/setup/problems', '/setup/audit', '/setup/export', '/setup/recovery', '/setup/simulated-pos', '/setup/nothing-here'];
+const SCREENS = ['/today', '/today/completed', '/today/times', '/today/late', '/today/old', '/today/remakes', '/today/low', '/today/waste', '/orders', '/overview', '/days', '/kitchen', '/setup', '/setup/team', '/setup/devices', '/setup/pin', '/setup/email', '/setup/password', '/setup/recovery-code', '/setup/sign-ins', '/setup/delete-account', '/setup/pos', '/setup/restaurant', '/setup/problems', '/setup/audit', '/setup/export', '/setup/recovery', '/setup/simulated-pos', '/setup/nothing-here'];
 
 /** Every screen on one kind of device, in light and in dark. */
 async function everyScreen(browser, device, name, orderId, watch) {
