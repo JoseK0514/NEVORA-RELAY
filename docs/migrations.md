@@ -79,5 +79,6 @@ PostgreSQL under `.local/`. It refuses any other database.
 whole suite against them, so a migration that does not apply cleanly fails verification.
 
 014 to 017 only add to what the server at `001fcc0` uses, with two exceptions: 016 deletes the POS keys of closed
-restaurants, which nobody can open any more, and 017 takes the names of deleted accounts out of the change record. On 26 December 2026 all 186 tests of that server passed on a
-database with 014 to 016; the same check with 017 is running, so the code can go back while the database stays.
+restaurants, which nobody can open any more, and 017 takes the names of deleted accounts out of the change record.
+On 26 December 2026 all 186 tests of that server passed on a database with all four, so the code can go back while the
+database stays.

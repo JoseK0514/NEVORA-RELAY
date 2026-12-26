@@ -55,7 +55,7 @@ done: a mail service for A02, A03, A04 and A06 (messages reach a local test mail
 | What | Result | Commit |
 | --- | --- | --- |
 | Server, real PostgreSQL | 219 of 219 passed | `2abdd1c` |
-| Server of `001fcc0` on the new database | Running | database steps of `2abdd1c` |
+| Server of `001fcc0` on the new database | 186 of 186 passed | database steps of `2abdd1c` |
 | Web, unit | 174 of 174 passed | `2abdd1c` |
 | Web, browser runs | Running | `2abdd1c` |
 | Mac build, Acceptance and Release check | Passed: run 52007424884 | `2abdd1c` |
