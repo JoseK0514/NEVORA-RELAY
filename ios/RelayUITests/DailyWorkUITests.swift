@@ -105,9 +105,13 @@ final class DailyWorkUITests: RelayUITestCase {
         XCTAssertFalse(element("connection-banner").exists, "The connection itself is not what failed")
         XCTAssertTrue(element("start-group-\(busy[0])-1").exists, "The last known tickets stay")
         capture("work-05-not-refreshed")
+        // Retry while the tickets still cannot be read leaves the notice where it is. Once they can,
+        // the board asks again by itself, so there may be nothing left to press.
+        notice.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        Thread.sleep(forTimeInterval: 2)
+        XCTAssertTrue(notice.exists, "Nothing was read yet")
         try Faults.clear()
-        if notice.exists { notice.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap() }
-        waitUntil("the notice goes once the tickets were read", timeout: 40) { !notice.exists }
+        waitUntil("the notice goes by itself once the tickets were read", timeout: 40) { !notice.exists }
 
         // The answer to a Start gets lost. The app does not say that it was not sent, and the ticket
         // shows what became of it.
