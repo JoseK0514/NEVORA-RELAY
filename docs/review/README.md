@@ -37,13 +37,13 @@ candidate commit. Rams has not looked at any of this; Codex runs it.
 
 | What | Result | Commit |
 | --- | --- | --- |
-| Server, real PostgreSQL | 214 of 214 passed | `e53fe6c` |
-| Server of `001fcc0` on the new database | 186 of 186 passed | `280d9d9` migrations |
-| Web, unit | 174 of 174 passed | `280d9d9` |
-| Web, browser runs | waiting | |
+| Server, real PostgreSQL | 219 of 219 passed | `b606142` |
+| Server of `001fcc0` on the new database | 186 of 186 passed | database steps of `b606142` |
+| Web, unit | 174 of 174 passed | `3a6ba1e` |
+| Web, browser runs | 1,193 of 1,193 checks passed in Chromium, the release check and the kitchen on both builds included | `3a6ba1e`; `web/` is the same at `b606142` |
 | Mac build, unit tests, Acceptance and Release check | waiting | |
 | iPhone and iPad simulators, all groups | waiting | |
-| Independent review | Ten findings at `349639c`, none that blocks, answered in `e53fe6c`. A second look found ways round two of them and a clash between pairing and deleting; answered after that. Third look waiting | |
+| Independent review | Ten findings at `349639c`, none that blocks, answered in `e53fe6c`. A second look found ways round two of them and a clash between pairing and deleting, answered in `4656a7e`. A third look at `3a6ba1e` confirmed all of them and found that a pushed database step had been edited; `b606142` puts it back and adds step 016. The upgrade was tried here; the reviewer has not looked at `b606142` | |
 
 ## Not verified
 
