@@ -308,7 +308,7 @@ struct BoardOrder: Decodable, Identifiable, Equatable {
     let recoveryRequired: Bool?
     let blockedReasons: [String]
     let changes: [Change]
-    let portions: [Portion]
+    var portions: [Portion]
     let heldLines: [HeldLine]
     let blockedLines: [BlockedLine]
     let handoffs: [Handoff]
@@ -352,7 +352,7 @@ struct Portion: Decodable, Identifiable, Equatable {
     let hasOpenChange: Bool
     let startedAt: Date?
     let readyAt: Date?
-    let tasks: [Task]
+    var tasks: [Task]
 
     var id: String { attemptId }
 }

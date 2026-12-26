@@ -144,6 +144,8 @@ struct BoardScreen: View {
     @State private var openRows: [String: Set<String>] = [:]
     /// The preparation whose total was tapped; its tickets are outlined until it is tapped again.
     @State private var highlighted: String?
+    /// The portions of a row that one tap is still being sent for, as they stood when it was tapped.
+    @State private var sending: [String: Portion.Task] = [:]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
 
@@ -451,7 +453,7 @@ struct BoardScreen: View {
     @ViewBuilder private func ticket(_ order: BoardOrder) -> some View {
         switch mode {
         case .station:
-            StationTicket(order: order, runner: runner,
+            StationTicket(order: KitchenWork.asItStood(order, for: sending), runner: runner,
                           isNew: arrivals.isNew(order, at: clock),
                           highlighted: highlighted.map { KitchenWork.contributes(order, to: $0) } ?? false,
                           canReport: workspace.can("kitchen.work"),
@@ -596,7 +598,12 @@ struct BoardScreen: View {
                 }
             }
         }
-        for one in sent { await one.value }
+        // A row of several changes once, when all of it is over.
+        if tasks.count > 1 { sending.merge(tasks.map { ($0.id, $0) }) { _, new in new } }
+        await runner.asOne(tasks.map(\.id)) {
+            for one in sent { await one.value }
+            for task in tasks { sending[task.id] = nil }
+        }
         if outcome.done == tasks.count {
             // Taking a step back is what a cook should see confirmed in words, once for the whole row.
             switch step {

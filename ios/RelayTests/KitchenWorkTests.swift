@@ -94,6 +94,28 @@ final class KitchenWorkTests: XCTestCase {
         XCTAssertEqual(KitchenWork.stationGroups(both).first?.state, "ready")
     }
 
+    func testARowStaysTogetherWhileOneTapIsSentForAllOfIt() throws {
+        let tapped = try order("0042", [Spec(), Spec()])
+        let tasks = Dictionary(uniqueKeysWithValues: tapped.portions.flatMap(\.tasks).map { ($0.id, $0) })
+        // The server has started the first of the two, and the board was read again before the second.
+        var halfway = tapped
+        let other = try order("0042", [Spec(tasks: [("Grill", "preparing")]), Spec()])
+        halfway.portions[0].tasks = [started(tapped.portions[0].tasks[0], like: other.portions[0].tasks[0])]
+        XCTAssertEqual(KitchenWork.stationGroups(halfway).map(\.count), [1, 1], "as the server has it, the row is split")
+
+        let shown = KitchenWork.asItStood(halfway, for: tasks)
+        XCTAssertEqual(KitchenWork.stationGroups(shown).map(\.count), [2])
+        XCTAssertEqual(KitchenWork.stationGroups(shown).map(\.state), ["queued"])
+        XCTAssertEqual(KitchenWork.stationLayout(shown), KitchenWork.stationLayout(tapped), "no button moves")
+        XCTAssertEqual(KitchenWork.asItStood(halfway, for: [:]), halfway, "with nothing being sent it is the server's ticket")
+    }
+
+    /// The same task, at the step of another.
+    private func started(_ task: Portion.Task, like other: Portion.Task) -> Portion.Task {
+        Portion.Task(id: task.id, stationId: task.stationId, stationLabel: task.stationLabel, state: other.state, startedAt: other.startedAt,
+                     readyAt: other.readyAt, startedBy: other.startedBy, mine: task.mine, undoStartUntil: nil, undoReadyUntil: nil)
+    }
+
     func testOnlyTheReadersOwnStationMakesARow() throws {
         let ticket = try order("0042", [Spec(tasks: [("Assembly", "queued"), ("Grill", "preparing")])])
         let groups = KitchenWork.stationGroups(ticket)

@@ -147,6 +147,17 @@ enum KitchenWork {
         return ["allerg", "alerg"].contains { plain.contains($0) }
     }
 
+    /// The ticket as it stood for these tasks. A tap on a row of two is sent as two commands, and the
+    /// board is read again in between: shown as it is, the row would split and join again under a finger.
+    static func asItStood(_ order: BoardOrder, for sending: [String: Portion.Task]) -> BoardOrder {
+        guard !sending.isEmpty else { return order }
+        var shown = order
+        for portion in shown.portions.indices {
+            shown.portions[portion].tasks = shown.portions[portion].tasks.map { sending[$0.id] ?? $0 }
+        }
+        return shown
+    }
+
     /// The reader's rows for a ticket, in ticket order.
     static func stationGroups(_ order: BoardOrder) -> [StationGroup] {
         var keys: [String] = []

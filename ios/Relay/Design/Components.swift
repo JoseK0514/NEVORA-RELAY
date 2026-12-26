@@ -322,6 +322,8 @@ struct LoadedContent<Value, Content: View>: View {
 @MainActor
 final class ActionRunner: ObservableObject {
     @Published private(set) var pending: Set<String> = []
+    /// Keys of one tap that is sent in several steps: all of them count as being sent until the last is.
+    @Published private(set) var together: Set<String> = []
     @Published var failure: Failure?
     /// The last action that went through. Each one is its own event, so the same message twice in
     /// a row is still shown and announced twice.
@@ -344,7 +346,7 @@ final class ActionRunner: ObservableObject {
         var seconds: Double { min(7, max(2.5, 1.5 + Double(text.count) * 0.06)) }
     }
 
-    func isPending(_ key: String) -> Bool { pending.contains(key) }
+    func isPending(_ key: String) -> Bool { pending.contains(key) || together.contains(key) }
     var busy: Bool { !pending.isEmpty }
 
     /// Confirms something that finished elsewhere, such as in a sheet that has just closed.
@@ -352,6 +354,13 @@ final class ActionRunner: ObservableObject {
 
     func clearSuccess(_ id: UUID) {
         if success?.id == id { success = nil }
+    }
+
+    /// Keeps these actions, which belong to one tap, pending until all of them are over.
+    func asOne(_ keys: [String], _ work: () async -> Void) async {
+        together.formUnion(keys)
+        await work()
+        together.subtract(keys)
     }
 
     /// Returns true when the action was committed by the server.

@@ -138,6 +138,12 @@ final class DailyWorkUITests: RelayUITestCase {
         try Faults.set(.hold, "POST .*/commands")
         press(both)
         waitUntil("the button shows that it is being sent", timeout: 10) { both.value as? String == "Sending…" }
+        // The first of the two is started and the board has read it. The row stays one row until both are.
+        waitUntil("the server started the first one", timeout: 20) {
+            (try? api.task(orderReference: busy[5], station: "Grill")["state"] as? String) == "preparing"
+        }
+        Thread.sleep(forTimeInterval: 3)
+        XCTAssertTrue(both.exists, "Both burgers are still one row")
         let sending = (button: try both.snapshot().frame, ticket: try card.snapshot().frame)
         capture("work-07a-being-sent")
         XCTAssertEqual(sending.button.width, before.button.width, accuracy: 1, "The button keeps its width")
