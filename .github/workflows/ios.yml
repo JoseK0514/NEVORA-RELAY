@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       part:
-        description: What to run
+        description: What to run (everything, the build and unit tests, or one group of UI tests)
         type: choice
-        options: [all, build]
+        options: [all, build, acceptance, phone, owner, accessibility]
         default: all
   push:
     branches: [development]
@@ -27,6 +27,7 @@ permissions:
 jobs:
   build:
     name: Build and unit tests
+    if: contains(fromJSON('["", "all", "build"]'), inputs.part || '')
     runs-on: macos-26
     timeout-minutes: 60
     steps:
@@ -120,7 +121,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [acceptance, phone, owner, accessibility]
+        group: ${{ fromJSON(contains(fromJSON('["", "all", "build"]'), inputs.part || '') && '["acceptance", "phone", "owner", "accessibility"]' || format('["{0}"]', inputs.part)) }}
     steps:
       - uses: actions/checkout@v4
       - name: Toolchain

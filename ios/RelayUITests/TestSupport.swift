@@ -570,8 +570,12 @@ class RelayUITestCase: XCTestCase {
         type(email, into: "signin-email")
         type(password, into: "signin-password")
         tap("signin-submit")
-        // iOS offers to save the password some 10 to 20 seconds later, over whatever is then on
-        // screen. Answered here, it cannot come up under a later tap.
+        awaitPasswordPrompt()
+    }
+
+    /// iOS offers to save a typed password up to some 20 seconds after it was sent, over whatever is
+    /// then on screen. Answered here, it cannot come up under a later tap.
+    func awaitPasswordPrompt() {
         if app.buttons["Not Now"].waitForExistence(timeout: 40) { answerPasswordPrompt() }
     }
 

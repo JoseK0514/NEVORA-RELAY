@@ -49,6 +49,7 @@ final class RecoveryCodeTests: RelayUITestCase {
         type(newPassword, into: "recover-password")
         capture("recovery-05-use")
         tap("recover-submit")
+        awaitPasswordPrompt()
         let third = shownCode()
         XCTAssertNotEqual(second, third, "The next code is shown to save")
         capture("recovery-06-next-code")
