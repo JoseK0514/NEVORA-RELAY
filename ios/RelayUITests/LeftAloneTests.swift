@@ -31,6 +31,7 @@ final class LeftAloneTests: RelayUITestCase {
         reveal("start-\(later)-1", "a new ticket on the screen left alone", timeout: 90)
         XCTAssertTrue(line.exists, "A new ticket is not somebody being there")
         capture("left-alone-01-new-ticket")
+        try expectReadable("who-is-here", "The station and the name, with tickets under the bar")
 
         // Cancel: nothing was sent.
         press(reveal("start-\(ticket)-1", "Start on ticket \(ticket)"))
@@ -54,5 +55,6 @@ final class LeftAloneTests: RelayUITestCase {
         waitUntil("the line about the PIN goes away", timeout: 30) { !line.exists }
         reveal("ready-\(ticket)-1", "Ready on ticket \(ticket)")
         capture("left-alone-03-started")
+        try expectReadable("who-is-here", "The station and the name after a step")
     }
 }

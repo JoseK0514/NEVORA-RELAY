@@ -145,6 +145,7 @@ struct BoardScreen: View {
     /// The preparation whose total was tapped; its tickets are outlined until it is tapped again.
     @State private var highlighted: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
 
     enum BoardSheet: Identifiable {
         case decision(BoardOrder, BoardOrder.Change, String)
@@ -189,6 +190,11 @@ struct BoardScreen: View {
         .background(Color(.systemGroupedBackground))
         .background(TouchWatcher().accessibilityHidden(true))
         .safeAreaInset(edge: .top, spacing: 0) { statusBar }
+        // A see-through bar takes the colour of its words from what lies under it: a green Ready made
+        // the station, the name and the clock white on a pale bar. In a kitchen they stay as they are.
+        .toolbarBackground(barColor, for: .navigationBar)
+        .toolbarBackgroundVisibility(.visible, for: .navigationBar)
+        .toolbarColorScheme(colorScheme, for: .navigationBar)
         .onChange(of: liveOrders, initial: true) { _, now in places = KitchenWork.places(before: places, now: now) }
         .task(id: liveOrders.map(\.id)) { await settleTickets() }
         .task(id: oldBoard) { await showConnectionNotice() }
@@ -327,6 +333,10 @@ struct BoardScreen: View {
         return totals.isEmpty && !visibleOrders(board).isEmpty
     }
 
+    /// The station's bar holds the totals and stands apart from the tickets. The pass has none, and the
+    /// owner sees its large title on the same ground as the tickets.
+    private var barColor: Color { mode == .station ? Color(.systemBackground) : Color(.systemGroupedBackground) }
+
     /// Shown only while there is something to say; an empty bar would still draw its background.
     @ViewBuilder private var statusBar: some View {
         let totals = self.totals
@@ -366,7 +376,8 @@ struct BoardScreen: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 6)
-            .background(.bar)
+            .background(barColor)
+            .overlay(alignment: .bottom) { Divider() }
             .onChange(of: totals.map(\.key)) { _, keys in
                 // A total that reached zero has no tickets left to point at.
                 if let key = highlighted, !keys.contains(key) { highlighted = nil }

@@ -143,7 +143,7 @@ test('what is filled in stays in its place', () => {
 });
 
 test('a restaurant’s name may look like part of the sentence', () => {
-  assert.equal(inSpanish('Tea time · Lunch · New York time · day ends 04:00'), 'Tea time · Lunch · hora de New York · el día termina a las 04:00');
+  assert.equal(inSpanish('Tea time · Lunch · New York time · day starts at 04:00'), 'Tea time · Lunch · hora de New York · el día empieza a las 04:00');
 });
 
 test('names, notes and reasons are never touched', () => {

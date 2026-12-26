@@ -695,6 +695,39 @@ class RelayUITestCase: XCTestCase {
         XCTFail("The PIN screen did not go away after Unlock", file: file, line: line)
     }
 
+    /// Measures the words of an element on the screen itself: the lightest against the darkest point.
+    /// The accessibility audit does not see a bar that changes its colour with what lies under it.
+    func expectReadable(_ identifier: String, _ what: String, file: StaticString = #filePath, line: UInt = #line) throws {
+        let frame = waitFor(element(identifier), what, timeout: 10, file: file, line: line).frame
+        let shot = app.screenshot().image
+        let whole = try XCTUnwrap(shot.cgImage, file: file, line: line)
+        let scale = CGFloat(whole.width) / shot.size.width
+        let part = try XCTUnwrap(whole.cropping(to: CGRect(x: frame.minX * scale, y: frame.minY * scale, width: frame.width * scale, height: frame.height * scale)), file: file, line: line)
+        let width = part.width, height = part.height
+        var points = [UInt8](repeating: 0, count: width * height * 4)
+        let space = try XCTUnwrap(CGColorSpace(name: CGColorSpace.sRGB), file: file, line: line)
+        let drawn = points.withUnsafeMutableBytes { bytes -> Bool in
+            guard let context = CGContext(data: bytes.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                          space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.draw(part, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        XCTAssertTrue(drawn, "The picture could not be read", file: file, line: line)
+        func linear(_ value: UInt8) -> Double {
+            let part = Double(value) / 255
+            return part <= 0.04045 ? part / 12.92 : pow((part + 0.055) / 1.055, 2.4)
+        }
+        var lightest = 0.0, darkest = 1.0
+        for start in stride(from: 0, to: points.count, by: 4) {
+            let light = 0.2126 * linear(points[start]) + 0.7152 * linear(points[start + 1]) + 0.0722 * linear(points[start + 2])
+            lightest = max(lightest, light)
+            darkest = min(darkest, light)
+        }
+        let contrast = (lightest + 0.05) / (darkest + 0.05)
+        checkpoints.append("\(what): contrast \(String(format: "%.1f", contrast)) to 1")
+        XCTAssertGreaterThan(contrast, 7, "\(what) can be read", file: file, line: line)
+    }
+
     /// Presses the screen's one Unlock button, which must be in reach without scrolling.
     func pressUnlock(file: StaticString = #filePath, line: UInt = #line) {
         let button = waitFor(element("unlock-submit"), "the Unlock button", timeout: 10, file: file, line: line)

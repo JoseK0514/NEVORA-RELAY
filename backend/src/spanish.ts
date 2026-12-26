@@ -294,7 +294,7 @@ const SENTENCES: Record<string, string> = {
 
   // Setup
   'Restaurant and location': 'Restaurante y local',
-  '%@ · %@ time · day ends %@': '%1$@ · hora de %2$@ · el día termina a las %3$@',
+  '%@ · %@ time · day starts at %@': '%1$@ · hora de %2$@ · el día empieza a las %3$@',
   'Connect the POS': 'Conectar el punto de venta',
   '%@ connected': '%@: conectado',
   'Not connected': 'Sin conectar',
@@ -454,7 +454,7 @@ const OWN_PARTS: Record<string, number[]> = {
 };
 
 /** A restaurant's name may hold the same signs as the sentence, so the first part takes as much as it can. */
-const NAME_FIRST = new Set(['%@ · %@ time · day ends %@']);
+const NAME_FIRST = new Set(['%@ · %@ time · day starts at %@']);
 
 /** Sentences with something filled in, those with the most fixed words first, so the closest one wins. */
 const templates = Object.entries(SENTENCES)

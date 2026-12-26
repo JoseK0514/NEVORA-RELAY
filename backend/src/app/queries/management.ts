@@ -71,7 +71,7 @@ export async function setupProgress(tx: Tx, scope: Scope): Promise<Record<string
   // Part 1 gets the kitchen screens working the same day. Part 2 is stock, and grows item by item
   // afterwards: an item without a recipe still flows through the kitchen and moves no stock.
   const kitchen = [
-    { key: 'location', title: 'Restaurant and location', done: true, detail: `${r.name} · ${zoneCity(r.timezone)} time · day ends ${r.cutoff}` },
+    { key: 'location', title: 'Restaurant and location', done: true, detail: `${r.name} · ${zoneCity(r.timezone)} time · day starts at ${r.cutoff}` },
     { key: 'pos_connect', title: 'Connect the POS', done: r.connection_status != null, detail: r.connection_status ? `${r.connection_name ?? 'POS'} connected` : 'Not connected' },
     {
       key: 'pos_map',

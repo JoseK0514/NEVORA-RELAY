@@ -82,6 +82,7 @@ final class DailyWorkUITests: RelayUITestCase {
         for _ in 0 ..< 4 { app.swipeUp() }
         XCTAssertFalse(element("each-\(busy[0])-1").exists && element("each-\(busy[0])-1").isHittable, "The first ticket is out of sight")
         capture("work-04-scrolled")
+        try expectReadable("who-is-here", "The station and the name over a scrolled board")
         for _ in 0 ..< 7 { app.swipeDown() }
         let row = waitFor(element("each-\(busy[0])-1"), "the first ticket again", timeout: 10)
         XCTAssertEqual(row.value as? String, "Expanded", "The row that was opened is still open")
