@@ -43,9 +43,9 @@
 .o-row-detail { color: var(--quiet); font-size: 0.9rem; }
 .o-value { max-width: 55%; font-weight: 700; font-variant-numeric: tabular-nums; text-align: end; overflow-wrap: break-word; }
 /* A value that does not fit beside its name goes under it, whole. */
-.o-row:has(> .button:last-child) { flex-wrap: wrap; row-gap: 8px; }
+.o-row:has(> :is(.button, .badge, .s-invite):last-child) { flex-wrap: wrap; row-gap: 8px; }
 .o-row:has(> .button:last-child) > .o-words { flex: 1 1 11rem; min-width: 0; }
-.o-row > .button:last-child { margin-inline-start: auto; }
+.o-row > :is(.button, .badge, .s-invite):last-child { margin-inline-start: auto; }
 .o-row:has(> .o-value:last-child) { flex-wrap: wrap; row-gap: 4px; }
 .o-row:has(> .o-value:last-child) > .o-words:not(:has(> .o-row-detail)) { flex-basis: auto; min-width: 0; }
 .o-row > .o-value:last-child { min-width: 0; max-width: 100%; margin-inline-start: auto; }

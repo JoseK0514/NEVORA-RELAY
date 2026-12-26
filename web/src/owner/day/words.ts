@@ -458,3 +458,6 @@ export function zonesMatching(zones: readonly string[], search: string): string[
 
 export const pinWellFormed = (pin: string): boolean => /^\d{4,8}$/.test(pin);
 export const reasonValid = (text: string): boolean => text.trim().length >= 3;
+
+/** A POS goes by its own name; the simulated one has none of its own. */
+export const providerName = (name: string): string => (name === 'Simulated POS' ? t('Simulated POS') : name);

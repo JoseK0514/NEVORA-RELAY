@@ -11,7 +11,7 @@ import type { Part } from '../skeleton.tsx';
 import { IntegrationBadge, Note, useZone } from './parts.tsx';
 import type { Overview } from './shapes.ts';
 import { mayReview, maySeePos, recoveryText, useSetupProgress } from './today.tsx';
-import { dateTime, serviceDay } from './words.ts';
+import { dateTime, providerName, serviceDay } from './words.ts';
 
 const mayUseKitchen = ['kitchen.view', 'expedite.view', 'kitchen.work'];
 
@@ -157,7 +157,7 @@ function RightNow() {
               {now.integration ? (
                 <Row
                   to={owner.canAny(maySeePos) ? '/setup/pos' : undefined}
-                  title={now.integration.displayName}
+                  title={providerName(now.integration.displayName)}
                   detail={
                     <>
                       <span className="d-badges">

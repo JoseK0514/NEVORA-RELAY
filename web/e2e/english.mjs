@@ -33,10 +33,10 @@ const said = () => {
 
 /** What on the page is English, leaving out `typed`: names, notes and reasons as people wrote them. */
 export async function englishOn(page, typed) {
-  const written = [...typed].filter(Boolean).sort((a, b) => b.length - a.length);
+  const written = [...typed].sort((a, b) => b.length - a.length);
   const found = new Map();
   for (const text of await page.evaluate(said)) {
-    const own = written.reduce((rest, name) => rest.replaceAll(name, '~'), text);
+    const own = written.reduce((rest, name) => rest.replaceAll(name, '~'), text.replace(/\S+@\S+/g, '~'));
     if (text.length > 600 || !/\p{L}{2}/u.test(own)) continue;
     const known = sentences.find((sentence) => sentence.found.test(own))?.english ?? own.match(WORDS)?.[0];
     if (known) found.set(text, known);

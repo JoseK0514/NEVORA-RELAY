@@ -167,6 +167,8 @@
 .o-row:has(> .s-row-actions) { flex-wrap: wrap; }
 .o-row:has(> .s-row-actions) > .o-words { flex-basis: 7rem; }
 .s-presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.6rem), 1fr)); gap: 10px; padding: 16px 18px; }
+/* A long name needs the room of the padding, not a broken word. */
+.s-presets .button:has(> .icon:first-child) { padding-inline: 11px 14px; }
 .s-invite { display: flex; align-items: center; gap: 6px; color: var(--accent); font-weight: 600; font-size: 0.94rem; white-space: nowrap; }
 .s-waiting { display: grid; justify-items: center; gap: 10px; padding: 40px 24px; text-align: center; }
 .s-waiting h2 { font-size: 1.3rem; }
@@ -202,7 +204,10 @@
   .s-figures { gap: 10px; }
   .s-figures dd { font-size: 1.25rem; }
   .s-figures .s-unit { font-size: 0.82rem; }
-  .s-record .button.button { flex-direction: column; gap: 4px; padding: 10px 2px; font-size: 0.9rem; white-space: nowrap; }
+  /* As wide as each other where the words fit, and on a second line where they do not. */
+  .s-record { display: flex; flex-wrap: wrap; }
+  .s-record > * { flex: 1 1 0; min-width: max-content; }
+  .s-record .button.button { flex-direction: column; gap: 4px; padding: 10px 6px; font-size: 0.9rem; white-space: nowrap; }
   .s-tools .s-segments { flex: 1 1 100%; }
   .s-count-line, .s-count-entry { gap: 8px; }
   .s-count-line input { width: 6.1rem; padding-inline: 10px; }
@@ -216,7 +221,8 @@
   .s-pair:has(> .s-remove) > :first-child { grid-column: 1 / -1; }
 }
 @media (max-width: 18em) {
-  .s-record { grid-template-columns: minmax(0, 1fr); }
+  .s-record { display: grid; grid-template-columns: minmax(0, 1fr); }
+  .s-record > * { min-width: 0; }
   .s-entry-head { flex-wrap: wrap; }
   .s-amount { flex-wrap: wrap; }
   .s-amount input { flex-basis: 7rem; }

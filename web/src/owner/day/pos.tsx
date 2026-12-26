@@ -12,7 +12,7 @@ import { useBackToSetup } from '../setup.ts';
 import { type Part, SkeletonRows } from '../skeleton.tsx';
 import { EmptyCard, Fact, IntegrationBadge, useZone } from './parts.tsx';
 import type { Connection, IntegrationStatus, ProviderLocations } from './shapes.ts';
-import { connectionExplanation, dateTime, dayAwareTime, jobName, join, posEvent, posOutcome, supportLevel } from './words.ts';
+import { connectionExplanation, dateTime, dayAwareTime, jobName, join, posEvent, posOutcome, providerName, supportLevel } from './words.ts';
 
 const retryMenu = () => t('The POS location is saved. Use “Update the menu from the POS” to try the menu again.');
 const menuTitle = () => t('Location chosen. Menu not imported.');
@@ -74,7 +74,7 @@ export function PosScreen() {
                 <Section testId="integration-status">
                   <div className="o-row d-stack">
                     <div className="d-head">
-                      <strong>{connection.displayName}</strong>
+                      <strong>{providerName(connection.displayName)}</strong>
                       <IntegrationBadge status={connection.status} />
                     </div>
                     <p className="quiet">{connectionExplanation(connection.status)}</p>
@@ -155,7 +155,7 @@ export function PosScreen() {
             )}
             {status.capabilities ? (
               <Section title={t('What this connection can do')}>
-                <Fact label={t('Provider')} value={status.capabilities.displayName} />
+                <Fact label={t('Provider')} value={providerName(status.capabilities.displayName)} />
                 <Fact label={t('Support level')} value={supportLevel(status.capabilities.supportLevel)} />
                 <Fact label={t('Sends readiness back to the POS')} value={status.capabilities.fulfillmentWriteBack ? t('Yes') : t('No')} />
                 {status.capabilities.limitations.length > 0 ? (
@@ -283,7 +283,7 @@ function ConnectSheet({ done, onClose }: { done: (outcome: Outcome) => void; onC
   return (
     <FormSheet title={t('Connect POS')} confirm={t('Connect')} disabled={existing && !(merchantId.trim() && apiKey && signingSecret)} runner={runner} submit={submit} onClose={onClose} testId="connect-sheet">
       <div className="d-head">
-        <strong>{owner.state.meta?.provider.label ?? t('Simulated POS')}</strong>
+        <strong>{providerName(owner.state.meta?.provider.label ?? 'Simulated POS')}</strong>
         <Badge text={t('Testing')} tone="neutral" icon="hammer" />
       </div>
       <p className="quiet">{t('This build connects to the Simulated POS only. It sends synthetic tickets through the same path a real POS would use. No real POS is contacted.')}</p>
