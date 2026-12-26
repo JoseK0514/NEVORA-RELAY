@@ -76,6 +76,7 @@ struct WelcomeView: View {
                     }
                     .accessibilityIdentifier("go-pair")
                 }
+                AboutSection()
             }
             .onChange(of: email) { _, _ in problem = nil }
             .onChange(of: password) { _, now in if !now.isEmpty { problem = nil } }

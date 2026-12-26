@@ -61,6 +61,25 @@ extension View {
     func tapRow() -> some View { frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle()) }
 }
 
+/// The public pages about Relay, where this build has them.
+struct AboutSection: View {
+    var privacyPolicy = ServerAddress.privacyPolicy
+    var support = ServerAddress.support
+
+    var body: some View {
+        if privacyPolicy != nil || support != nil {
+            Section {
+                if let privacyPolicy {
+                    Link(destination: privacyPolicy) { Text("Privacy policy").tapRow() }.accessibilityIdentifier("privacy-policy")
+                }
+                if let support {
+                    Link(destination: support) { Text("Support").tapRow() }.accessibilityIdentifier("support")
+                }
+            }
+        }
+    }
+}
+
 /// The app's notice on the sign-in and unlock screens: why access ended, or that something was done.
 struct NoticeSection: View {
     @EnvironmentObject private var model: AppModel

@@ -74,6 +74,7 @@ struct MyAccountScreen: View {
                     }
                     .accessibilityIdentifier("delete-account")
                 }
+                AboutSection()
             }
         }
         .navigationTitle("My account")

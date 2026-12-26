@@ -456,6 +456,7 @@ export const SPANISH = {
   'Check the email address.': 'Revisa el correo.',
   'A PIN has only digits, no spaces or letters.': 'Un PIN solo tiene números, sin espacios ni letras.',
   'A PIN has at most 8 digits.': 'Un PIN tiene 8 números como máximo.',
+  'Privacy policy': 'Política de privacidad',
   'Unknown device': 'Dispositivo desconocido',
   'passcode': 'código de acceso',
   'Name': 'Nombre',

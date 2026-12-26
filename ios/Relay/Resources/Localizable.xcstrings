@@ -2521,6 +2521,16 @@
         }
       }
     },
+    "Privacy policy" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Política de privacidad"
+          }
+        }
+      }
+    },
     "Ready" : {
       "localizations" : {
         "es" : {
