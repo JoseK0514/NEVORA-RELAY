@@ -433,11 +433,19 @@ async function main() {
         results.push(await runTests('app-lock-iphone', phone, ['RelayUITests/AppLockTests'], out, env));
         results.push(await runTests('shared-device-iphone', phone, ['RelayUITests/SharedDeviceTests'], out, env));
         say('== The account screens in Spanish, dark, and at the largest text size (iPhone, then a small one)');
-        results.push(await runTests('account-looks-iphone', phone, ['RelayUITests/AccountLooksTests'], out, env));
+        // Dark is a setting of the simulator: asked for by the test alone, it did not reach the app.
+        const looks = async (sim, label) => {
+          const test = (name) => `RelayUITests/AccountLooksTests/${name}`;
+          results.push(await runTests(`account-looks-${label}`, sim, [test('testPlain'), test('testSpanish')], out, env));
+          appearance(sim, 'dark');
+          results.push(await runTests(`account-large-${label}`, sim, [test('testDarkWithTheLargestText')], out, env));
+          appearance(sim, 'light');
+        };
+        await looks(phone, 'iphone');
         const small = smallPhone();
         if (small) {
           await changeTo(small, phone);
-          results.push(await runTests('account-looks-small-iphone', small, ['RelayUITests/AccountLooksTests'], out, env));
+          await looks(small, 'small-iphone');
           // Made for this run only.
           sh('xcrun', ['simctl', 'delete', small.udid], { allowFailure: true });
         }
