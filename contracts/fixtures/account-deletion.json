@@ -1,0 +1,15 @@
+{
+  "restaurants": [
+    {
+      "businessId": "00000000-0000-4000-8000-000000000008",
+      "name": "Contract Kitchen",
+      "role": "owner",
+      "openTickets": 3,
+      "pairedDevices": 2,
+      "locations": 1,
+      "canHandTo": []
+    }
+  ],
+  "hasPassword": true,
+  "emailConfirmed": false
+}

@@ -4,12 +4,14 @@ import { randomUUID } from 'node:crypto';
 import swagger from '@fastify/swagger';
 import { Type } from '@sinclair/typebox';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
+import * as accounts from '../app/accounts.ts';
 import * as auth from '../app/auth.ts';
 import { openDemo } from '../app/demo.ts';
 import { type AppDeps, commandSchemas, executeCommand, receiptFromRow } from '../app/executor.ts';
 import { registerAllHandlers } from '../app/handlers/index.ts';
 import { providerLocations } from '../app/handlers/integration.ts';
 import { acceptWebhook } from '../app/integration.ts';
+import type { Language, Mailer } from '../app/mail.ts';
 import { board } from '../app/queries/board.ts';
 import * as q from '../app/queries/management.ts';
 import { today } from '../app/queries/today.ts';
@@ -25,6 +27,8 @@ export interface ApiDeps extends AppDeps {
   config: Config;
   simulatorClient?: SimulatorClient | null;
   logger?: boolean;
+  /** Without one, nothing that needs mail is offered. */
+  mail?: Mailer | null;
   /** Called with unexpected (500) errors; tests use it to surface failures. */
   onInternalError?: (err: Error) => void;
 }
@@ -51,10 +55,22 @@ function deviceToken(req: FastifyRequest): string | null {
   return typeof h === 'string' && h.length > 0 ? h : null;
 }
 
+/** What the person reads, for messages to them. Everything else in an answer is worded by the client. */
+function languageOf(req: FastifyRequest): Language {
+  return /^\s*es\b/i.test(req.headers['accept-language'] ?? '') ? 'es' : 'en';
+}
+
 export async function buildApi(deps: ApiDeps): Promise<Api> {
   registerAllHandlers();
   const { config } = deps;
-  const authDeps: auth.AuthDeps = { pool: deps.pool, config, onCommitted: deps.onCommitted ?? null };
+  const authDeps: auth.AuthDeps = {
+    pool: deps.pool,
+    config,
+    onCommitted: deps.onCommitted ?? null,
+    mail: deps.mail ?? null,
+    // Which kind of message, and never to whom.
+    onMailFailed: (kind, error) => app.log.error({ mail: kind, reason: error.name }, 'a message could not be sent'),
+  };
   const hub = new EventHub(authDeps);
 
   const app = Fastify({
@@ -133,6 +149,8 @@ export async function buildApi(deps: ApiDeps): Promise<Api> {
         provider: { name: 'simulated', label: 'Simulated POS', real: false },
         developmentControls: config.env === 'development' || config.env === 'test',
         minimumPasswordLength: 10,
+        email: { available: authDeps.mail != null },
+        trustedDeviceDays: config.trustedDeviceDays,
       }));
       api.get('/openapi.json', { schema: { hide: true } }, async () => app.swagger());
       api.get('/commands/catalog', { schema: { response: { 200: Loose } } }, async () => ({
@@ -140,12 +158,20 @@ export async function buildApi(deps: ApiDeps): Promise<Api> {
       }));
 
       // ---- Identity ----
-      const Credentials = Type.Object({ email: Type.String({ maxLength: 254 }), password: Type.String({ maxLength: 200 }) }, { additionalProperties: false });
+      const strict = <T extends Record<string, any>>(p: T) => Type.Object(p, { additionalProperties: false });
+      /** Wherever a sign-in is made: whether the person asked to stay signed in on a device of their own, and what it is. */
+      const On = { remember: Type.Optional(Type.Boolean()), deviceLabel: Type.Optional(Type.String({ maxLength: 120 })) };
+      const Email = Type.String({ maxLength: 254 });
+      const Password = Type.String({ maxLength: 200 });
+      const Name = Type.String({ minLength: 1, maxLength: 120 });
+      const EmailCode = { challengeId: Type.String({ format: 'uuid' }), code: Type.String({ minLength: 1, maxLength: 20 }) };
+      const Proof = Type.Union([strict({ password: Password }), strict(EmailCode)]);
+      const Credentials = strict({ email: Email, password: Password, ...On });
       api.post(
         '/auth/signup',
         {
           schema: {
-            body: Type.Composite([Credentials, Type.Object({ displayName: Type.String({ minLength: 1, maxLength: 120 }) })], { additionalProperties: false }),
+            body: Type.Composite([Credentials, Type.Object({ displayName: Name })], { additionalProperties: false }),
             response: responses(),
           },
         },
@@ -174,6 +200,7 @@ export async function buildApi(deps: ApiDeps): Promise<Api> {
                 pin: Type.Optional(Type.String({ maxLength: 8 })),
                 /** "I worked here before and forgot my password": `password` is a new one. */
                 newPassword: Type.Optional(Type.Boolean()),
+                ...On,
               },
               { additionalProperties: false },
             ),
@@ -190,23 +217,22 @@ export async function buildApi(deps: ApiDeps): Promise<Api> {
             response: responses(),
           },
         },
-        async (req) => auth.changePassword(authDeps, await session(req), req.body as any),
+        async (req) => auth.changePassword(authDeps, await session(req), req.body as any, languageOf(req)),
       );
       api.post(
         '/auth/password/reset',
         {
           schema: {
-            body: Type.Object({ code: Type.String({ minLength: 6, maxLength: 40 }), password: Type.String({ maxLength: 200 }) }, { additionalProperties: false }),
+            body: strict({ code: Type.String({ minLength: 6, maxLength: 40 }), password: Password, ...On }),
             response: responses(),
           },
         },
         async (req) => auth.resetPassword(authDeps, req.body as any, req.ip),
       );
-      api.post(
-        '/auth/recovery-code',
-        { schema: { body: Type.Object({ password: Type.String({ maxLength: 200 }) }, { additionalProperties: false }), response: responses() } },
-        async (req) => auth.createRecoveryCode(authDeps, await session(req), req.body as any),
-      );
+      api.post('/auth/recovery-code', { schema: { body: strict({ password: Type.Optional(Password), proof: Type.Optional(Proof) }), response: responses() } }, async (req) => {
+        const b = req.body as { password?: string; proof?: accounts.Proof };
+        return accounts.createRecoveryCode(authDeps, await session(req), b.proof ?? { password: b.password ?? '' });
+      });
       api.post(
         '/auth/recovery-code/saved',
         { schema: { body: Type.Object({ code: Type.String({ minLength: 6, maxLength: 40 }) }, { additionalProperties: false }), response: responses() } },
@@ -221,6 +247,36 @@ export async function buildApi(deps: ApiDeps): Promise<Api> {
           },
         },
         async (req) => auth.recoverAccount(authDeps, req.body as any, req.ip),
+      );
+
+      // ---- Accounts: docs/architecture/accounts.md ----
+      const account = (method: 'get' | 'post', path: string, body: any, fn: (req: FastifyRequest) => Promise<unknown>) =>
+        api[method](`/auth/${path}`, { schema: { ...(body ? { body } : {}), response: responses() } }, fn);
+      const Empty = strict({});
+      account('post', 'signup/code', strict({ email: Email, displayName: Name }), (req) => accounts.askSignUpCode(authDeps, req.body as any, languageOf(req), req.ip));
+      account('post', 'signup/code/use', strict({ ...EmailCode, ...On }), (req) => accounts.signUpWithCode(authDeps, req.body as any));
+      account('post', 'email-code', strict({ email: Email }), (req) => accounts.askSignInCode(authDeps, req.body as any, languageOf(req), req.ip));
+      account('post', 'email-code/use', strict({ ...EmailCode, ...On }), (req) => accounts.signInWithCode(authDeps, req.body as any));
+      account('post', 'password/email', strict({ email: Email }), (req) => accounts.askResetCode(authDeps, req.body as any, languageOf(req), req.ip));
+      account('post', 'password/email/use', strict({ ...EmailCode, password: Password, ...On }), (req) => accounts.resetWithCode(authDeps, req.body as any, languageOf(req)));
+      account('post', 'email/confirm', Empty, async (req) => accounts.askConfirmCode(authDeps, await session(req), languageOf(req), req.ip));
+      account('post', 'email/change', strict({ email: Email, proof: Proof }), async (req) =>
+        accounts.askChangeCode(authDeps, await session(req), req.body as any, languageOf(req), req.ip),
+      );
+      account('post', 'email/confirm/use', strict(EmailCode), async (req) => accounts.confirmEmail(authDeps, await session(req), req.body as any, languageOf(req)));
+      account('post', 'proof-code', Empty, async (req) => accounts.askProofCode(authDeps, await session(req), languageOf(req), req.ip));
+      account('post', 'password/create', strict({ newPassword: Password, proof: Proof }), async (req) => accounts.createPassword(authDeps, await session(req), req.body as any));
+      account('get', 'sessions', null, async (req) => accounts.listSessions(authDeps, await session(req)));
+      account('post', 'sessions/end', strict({ sessionId: Type.String({ format: 'uuid' }) }), async (req) => accounts.endSession(authDeps, await session(req), req.body as any));
+      account('post', 'sessions/end-others', Empty, async (req) => accounts.endOtherSessions(authDeps, await session(req)));
+      account('get', 'account/deletion', null, async (req) => accounts.deletionPreview(authDeps, await session(req)));
+      const BusinessId = Type.String({ format: 'uuid' });
+      const Choice = Type.Union([
+        strict({ businessId: BusinessId, action: Type.Literal('close') }),
+        strict({ businessId: BusinessId, action: Type.Literal('hand_over'), membershipId: Type.String({ format: 'uuid' }) }),
+      ]);
+      account('post', 'account/delete', strict({ proof: Proof, restaurants: Type.Array(Choice, { maxItems: 50 }) }), async (req) =>
+        accounts.deleteAccount(authDeps, await session(req), req.body as any, languageOf(req)),
       );
       api.post(
         '/auth/devices/enroll',

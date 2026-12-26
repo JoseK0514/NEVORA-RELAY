@@ -177,6 +177,12 @@ try {
   writeFileSync(join(out, 'openapi.json'), `${JSON.stringify(openapi, null, 2)}\n`);
   writeFileSync(join(out, 'commands.json'), `${JSON.stringify((await s.http('GET', '/api/v1/commands/catalog')).body, null, 2)}\n`);
   console.log(`Wrote contracts/openapi.json, contracts/commands.json and ${ids.size > 0 ? 'recorded' : 'no'} fixtures to contracts/fixtures.`);
+
+  // The person's own account. Last, so that adding to it renames nothing above.
+  save('challenge', (await s.http('POST', '/api/v1/auth/email/confirm', { ...r.owner, body: {} })).body);
+  await s.http('POST', '/api/v1/auth/signin', { body: { email: r.email, password: r.password, remember: true, deviceLabel: 'iPhone' } });
+  save('sessions', await get('/api/v1/auth/sessions'));
+  save('account-deletion', await get('/api/v1/auth/account/deletion'));
 } finally {
   await s.close();
 }
