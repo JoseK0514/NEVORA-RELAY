@@ -117,6 +117,8 @@ final class WordingTests: XCTestCase {
         XCTAssertEqual(Format.auditAction("inventory.count.finalized"), "Stock count finalized")
         XCTAssertEqual(Format.auditAction("order.revision.applied"), "Order updated from the POS")
         XCTAssertEqual(Format.auditAction("access.device.revoked"), "Device removed")
+        XCTAssertEqual(Format.auditAction("business.handed_over"), "Restaurant handed over")
+        XCTAssertEqual(Format.auditAction("access.sessions.ended"), "Signed out other devices")
         // An action this build does not know is still shown, never hidden.
         XCTAssertEqual(Format.auditAction("billing.plan.changed"), "Billing · plan · changed")
     }

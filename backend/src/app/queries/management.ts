@@ -41,6 +41,9 @@ const ESTIMATED = `EXISTS (SELECT 1 FROM stock_movements m WHERE m.location_id =
 /** The service day a timestamp belongs to, using the location's time zone and cutoff. */
 const SERVICE_DAY_NOW = `((now() AT TIME ZONE l.timezone) - l.service_day_cutoff::interval)::date`;
 
+/** "1 item", "12 items". */
+const some = (n: number | string, one: string) => `${n} ${one}${Number(n) === 1 ? '' : 's'}`;
+
 export async function setupProgress(tx: Tx, scope: Scope): Promise<Record<string, unknown>> {
   const r = await tx.one(
     `SELECT l.name, l.timezone, to_char(l.service_day_cutoff, 'HH24:MI') AS cutoff,
@@ -78,15 +81,15 @@ export async function setupProgress(tx: Tx, scope: Scope): Promise<Record<string
             ? 'Mapped — not yet verified by an order'
             : 'Not mapped',
     },
-    { key: 'menu', title: 'Import the menu', done: r.menu_items > 0, detail: `${r.menu_items} items` },
-    { key: 'stations', title: 'Choose stations', done: r.stations > 0, detail: `${r.stations} stations` },
+    { key: 'menu', title: 'Import the menu', done: r.menu_items > 0, detail: some(r.menu_items, 'item') },
+    { key: 'stations', title: 'Choose stations', done: r.stations > 0, detail: some(r.stations, 'station') },
     {
       key: 'routing',
       title: 'Send the menu to stations',
       done: r.menu_items > 0 && r.routed_items === r.menu_items,
       detail: `${r.routed_items} of ${r.menu_items} items ${Number(r.routed_items) === 1 ? 'has' : 'have'} a station`,
     },
-    { key: 'device', title: 'Pair a kitchen screen', done: r.devices > 0, detail: `${r.devices} devices` },
+    { key: 'device', title: 'Pair a kitchen screen', done: r.devices > 0, detail: some(r.devices, 'device') },
     { key: 'team', title: 'Invite staff', done: r.staff > 0 || r.pending_invitations > 0, detail: `${r.staff} staff · ${r.pending_invitations} pending` },
     { key: 'test_ticket', title: 'Send a test ticket', done: r.orders > 0, detail: r.orders > 0 ? 'A ticket has reached the kitchen' : 'No ticket received yet' },
   ];
@@ -102,7 +105,11 @@ export async function setupProgress(tx: Tx, scope: Scope): Promise<Record<string
       title: 'Opening count',
       done: r.ingredients > 0 && r.uncounted === 0,
       detail:
-        r.ingredients === 0 ? 'No ingredients yet' : r.uncounted === 0 ? `${r.ingredients} ingredients counted` : `${r.uncounted} of ${r.ingredients} ingredients not counted yet`,
+        r.ingredients === 0
+          ? 'No ingredients yet'
+          : r.uncounted === 0
+            ? `${some(r.ingredients, 'ingredient')} counted`
+            : `${r.uncounted} of ${r.ingredients} ingredients not counted yet`,
     },
   ];
   const parts = [

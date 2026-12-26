@@ -420,4 +420,28 @@ describe('Passwords, locations and screens left alone', () => {
     assert.ok(lock.status < 300, JSON.stringify(lock.body));
     assert.equal((await s.http('GET', `${L(r.locationId)}/board`, gia)).status, 423);
   });
+
+  it('the server writes its own sentences in Spanish for whoever reads Spanish, and leaves names alone', async () => {
+    const spanish = { headers: { 'accept-language': 'es-PR,es;q=0.9,en;q=0.5' } };
+    const refused = await s.http('POST', '/api/v1/auth/signin', { body: { email: r.email, password: 'not-the-password' }, ...spanish });
+    assert.equal(code(refused), 'INVALID_CREDENTIALS', 'the code stays the same');
+    assert.equal(refused.body.error.message, 'Ese correo y esa contraseña no corresponden a ninguna cuenta.');
+    const malformed = await s.http('POST', '/api/v1/auth/signin', { body: { email: r.email, password: 'x', nonsense: true }, ...spanish });
+    assert.equal(malformed.body.error.message, 'Algo de lo que escribiste no es válido. Revísalo e intenta de nuevo.');
+
+    const setup = (options: object) => s.http('GET', `${L(r.locationId)}/setup`, { ...r.owner, ...options });
+    const steps = (x: HttpResult) => x.body.parts.flatMap((p: any) => p.steps) as { key: string; title: string; detail: string }[];
+    const [es, en] = [steps(await setup(spanish)), steps(await setup({}))];
+    assert.equal(es.find((x) => x.key === 'team')!.title, 'Invitar al personal');
+    assert.equal(en.find((x) => x.key === 'team')!.title, 'Invite staff');
+    for (const [i, step] of es.entries()) assert.notEqual(step.title, en[i]!.title, step.key);
+
+    await sendTicket(s, r, { ticket: '0902', table: '5', items: [{ catalogId: 'itm_burger', qty: '1' }] });
+    const orderId = (await s.get(r.owner, `${L(r.locationId)}/orders`)).orders[0].id;
+    const history = async (options: object) => (await s.http('GET', `${L(r.locationId)}/orders/${orderId}`, { ...r.owner, ...options })).body;
+    const [detail, before] = [await history(spanish), await history({})];
+    assert.equal(detail.timeline[0].text, 'Orden recibida del punto de venta');
+    assert.deepEqual(detail.order.summary ?? null, before.order.summary ?? null);
+    assert.deepEqual(detail.order.displayReference, before.order.displayReference);
+  });
 });

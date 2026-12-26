@@ -1,6 +1,7 @@
 import Foundation
 import os
 import SwiftUI
+import UIKit
 
 /// The location a person is working in, with exactly the access the server granted them there.
 struct Workspace: Equatable {
@@ -46,8 +47,14 @@ final class AppModel: ObservableObject {
     @Published private var confirmedCode: Date?
     /// Shown on the sign-in or unlock screen after access ends (revoked, locked, signed out elsewhere).
     @Published var notice: String?
+    /// The notice confirms something the person did, and is not a warning.
+    @Published private(set) var noticeIsGood = false
+    /// "Keep me signed in on this iPhone": chosen on the sign-in screen, for the sign-in that follows.
+    @Published var keepSignedIn = false
 
     let api: APIClient?
+    /// Face ID before Relay shows anything, for whoever turned it on.
+    let appLock: AppLock
     /// A restaurant that was created while the session that lists it could not be loaded. Trying
     /// again with the same details opens it, and does not create a second one.
     private var madeButNotOpened: (details: JSONValue, locationId: String)?
@@ -59,22 +66,35 @@ final class AppModel: ObservableObject {
     /// The open session belongs to whoever entered their PIN last, and the name on screen to the person
     /// before: the server has not said yet who it is. Meanwhile nobody acts.
     private var nameless = false
+    /// The account is being deleted. Its session ends with it, which is then no news.
+    private var deletingAccount = false
 
     private static let sessionKey = "session-token"
     private static let deviceKey = "device-token"
 
-    init(api: APIClient? = AppConfig.apiBaseURL.map { APIClient(baseURL: $0) }) {
+    init(api: APIClient? = AppConfig.apiBaseURL.map { APIClient(baseURL: $0) }, appLock: AppLock? = nil) {
         self.api = api
+        self.appLock = appLock ?? AppLock.onThisDevice()
         #if DEBUG
         if ProcessInfo.processInfo.environment["RELAY_UI_RESET"] == "1" {
             Keychain.set(nil, for: Self.sessionKey)
             Keychain.set(nil, for: Self.deviceKey)
             UserDefaults.standard.removeObject(forKey: "selectedLocationId")
+            self.appLock.forget()
         }
         #endif
+        // Before anything can be shown.
+        self.appLock.started(signedIn: Keychain.get(Self.sessionKey) != nil, paired: Keychain.get(Self.deviceKey) != nil)
     }
 
     var environmentLabel: String? { session?.environment.label ?? meta?.environment.label }
+    var minimumPasswordLength: Int { meta?.minimumPasswordLength ?? 10 }
+    /// Without mail, everything that needs it is left out.
+    var sendsEmail: Bool { meta?.sendsEmail == true }
+    /// An account made with emailed codes has none until its owner creates one.
+    var hasPassword: Bool { session?.user.hasPassword != false }
+    /// A code only goes to an address that is known to be theirs.
+    var canProveByEmail: Bool { sendsEmail && session?.user.emailConfirmed == true }
     var isPaired: Bool { api?.deviceToken != nil }
 
     var workspace: Workspace? {
@@ -112,7 +132,12 @@ final class AppModel: ObservableObject {
                 try await loadSession()
                 return
             } catch let error as APIError where error.isSessionEnded || error.isLocked {
+                if error.isAccountDeleted {
+                    accountIsGone()
+                    return
+                }
                 setSessionToken(nil)
+                appLock.sessionEnded()
             } catch {
                 phase = .unreachable
                 return
@@ -133,6 +158,7 @@ final class AppModel: ObservableObject {
                 // The pairing was revoked by a manager.
                 setDeviceToken(nil)
                 deviceContext = nil
+                noticeIsGood = false
                 notice = String(localized: "This device is no longer paired with the restaurant. Ask a manager for a new pairing code.")
             } catch {
                 phase = .unreachable
@@ -156,11 +182,13 @@ final class AppModel: ObservableObject {
     private func enter(_ overview: SessionOverview, opening: String? = nil) {
         let inDemo = workspace?.isDemo
         session = overview
+        appLock.belongs(to: overview.user.id, paired: isPaired || overview.device != nil)
         select(locationId: overview.location(opening: opening, current: selectedLocationId, inDemo: inDemo))
         nameless = false
         live?.noteSomebody()
         if overview.pinRequired == true { live?.noteLeftAlone() }
         notice = nil
+        keepSignedIn = false
         phase = .ready
     }
 
@@ -231,29 +259,68 @@ final class AppModel: ObservableObject {
 
     // MARK: Signing in and out
 
-    func signIn(email: String, password: String) async throws {
+    /// What every sign-in says about this device: "iPhone" or "iPad", so that the person finds it in
+    /// their list, and whether they chose to stay signed in. Never the name they gave the device.
+    private func signingIn(_ fields: [String: JSONValue]) -> JSONValue {
+        var body = fields
+        body["deviceLabel"] = .string(UIDevice.current.model)
+        if keepSignedIn, !isPaired { body["remember"] = true }
+        return .object(body)
+    }
+
+    /// A request made before there is a session, with its refusal in the words of its form.
+    private func ask<T: Decodable>(_ path: String, _ body: JSONValue, _ form: AccessForm) async throws -> T {
         guard let api else { throw APIError.notConfigured }
-        let token: TokenResponse = try await api.post("/auth/signin", body: ["email": .string(email), "password": .string(password)], credential: .none)
-        setSessionToken(token.token)
-        try await loadSession()
+        do {
+            return try await api.post(path, body: body, credential: .none)
+        } catch let error as APIError {
+            throw error.worded(for: form)
+        }
+    }
+
+    func signIn(email: String, password: String) async throws {
+        let token: TokenResponse = try await ask("/auth/signin", signingIn(["email": .string(email), "password": .string(password)]), .signIn)
+        try await enter(with: token.token)
     }
 
     func signUp(name: String, email: String, password: String) async throws {
-        guard let api else { throw APIError.notConfigured }
-        let answer: TokenAndCode = try await api.post("/auth/signup", body: ["displayName": .string(name), "email": .string(email), "password": .string(password)], credential: .none)
+        let answer: TokenAndCode = try await ask("/auth/signup", signingIn(["displayName": .string(name), "email": .string(email), "password": .string(password)]), .signUp)
         await showCode(answer)
     }
 
     /// For an owner who forgot the password: a new one, with their email and the code they saved.
     func recover(email: String, code: String, password: String) async throws {
-        guard let api else { throw APIError.notConfigured }
-        let answer: TokenAndCode
-        do {
-            answer = try await api.post("/auth/recovery-code/use", body: ["email": .string(email), "code": .string(code), "password": .string(password)], credential: .none)
-        } catch let error as APIError {
-            throw error.worded(for: .recovery)
-        }
+        let answer: TokenAndCode = try await ask("/auth/recovery-code/use", signingIn(["email": .string(email), "code": .string(code), "password": .string(password)]), .recovery)
         await showCode(answer)
+    }
+
+    // MARK: Codes by email
+
+    func askForSignInCode(email: String) async throws -> EmailChallenge { try await ask("/auth/email-code", ["email": .string(email)], .emailCode) }
+
+    func signIn(challenge: String, code: String) async throws {
+        let token: TokenResponse = try await ask("/auth/email-code/use", signingIn(["challengeId": .string(challenge), "code": .string(code)]), .emailCode)
+        try await enter(with: token.token)
+    }
+
+    func askForSignUpCode(name: String, email: String) async throws -> EmailChallenge {
+        try await ask("/auth/signup/code", ["displayName": .string(name), "email": .string(email)], .signUp)
+    }
+
+    func signUp(challenge: String, code: String) async throws {
+        let answer: TokenAndCode = try await ask("/auth/signup/code/use", signingIn(["challengeId": .string(challenge), "code": .string(code)]), .emailCode)
+        await showCode(answer)
+    }
+
+    func askForPasswordCode(email: String) async throws -> EmailChallenge { try await ask("/auth/password/email", ["email": .string(email)], .emailCode) }
+
+    func newPassword(_ password: String, challenge: String, code: String) async throws {
+        let answer: TokenAndMaybeCode = try await ask("/auth/password/email/use", signingIn(["challengeId": .string(challenge), "code": .string(code), "password": .string(password)]), .emailCode)
+        if let recoveryCode = answer.recoveryCode {
+            await showCode(TokenAndCode(token: answer.token, recoveryCode: recoveryCode))
+        } else {
+            try await enter(with: answer.token)
+        }
     }
 
     /// The recovery code is never sent again, so it is shown before anything else, whatever happens
@@ -294,47 +361,20 @@ final class AppModel: ObservableObject {
         return user.recoveryCodeSaved == true || made == confirmedCode ? made : nil
     }
 
-    /// A new recovery code in place of the one before. It is shown once.
-    func createRecoveryCode(password: String) async throws -> String {
-        guard let api else { throw APIError.notConfigured }
-        let made: RecoveryCode
-        do {
-            made = try await api.post("/auth/recovery-code", body: ["password": .string(password)])
-        } catch let error as APIError where error.isSessionEnded || error.isLocked {
-            accessLost(error)
-            throw error
-        } catch let error as APIError {
-            throw error.worded(for: .password)
-        }
-        return made.recoveryCode
-    }
-
     /// Accepts an invitation. Kitchen staff get no session here: they unlock a paired device with their PIN.
     /// `newPassword` is for someone who worked here before and forgot theirs.
     func redeemInvitation(code: String, password: String, pin: String?, newPassword: Bool = false) async throws -> RedeemResponse {
-        guard let api else { throw APIError.notConfigured }
         var body: [String: JSONValue] = ["code": .string(code), "password": .string(password)]
         if let pin, !pin.isEmpty { body["pin"] = .string(pin) }
         if newPassword { body["newPassword"] = .bool(true) }
-        let response: RedeemResponse
-        do {
-            response = try await api.post("/auth/invitations/redeem", body: .object(body), credential: .none)
-        } catch let error as APIError {
-            throw error.worded(for: .invitation)
-        }
+        let response: RedeemResponse = try await ask("/auth/invitations/redeem", signingIn(body), .invitation)
         if let token = response.token { try await enter(with: token) }
         return response
     }
 
     /// Uses the code the owner handed over to choose a new password, and signs in with it.
     func resetPassword(code: String, password: String) async throws {
-        guard let api else { throw APIError.notConfigured }
-        let token: TokenResponse
-        do {
-            token = try await api.post("/auth/password/reset", body: ["code": .string(code), "password": .string(password)], credential: .none)
-        } catch let error as APIError {
-            throw error.worded(for: .passwordCode)
-        }
+        let token: TokenResponse = try await ask("/auth/password/reset", signingIn(["code": .string(code), "password": .string(password)]), .passwordCode)
         try await enter(with: token.token)
     }
 
@@ -349,19 +389,105 @@ final class AppModel: ObservableObject {
         }
     }
 
+    // MARK: The person's own account
+
+    /// A request about the account of whoever is signed in, with its refusal in their language.
+    private func account<T: Decodable>(_ path: String, _ body: JSONValue = .object([:]), _ form: AccessForm = .account) async throws -> T {
+        try await asMyself(form) { try await $0.post(path, body: body) }
+    }
+
+    private func asMyself<T>(_ form: AccessForm = .account, _ send: (APIClient) async throws -> T) async throws -> T {
+        guard let api else { throw APIError.notConfigured }
+        let token = api.sessionToken
+        do {
+            return try await send(api)
+        } catch let error as APIError where error.isSessionEnded || error.isLocked {
+            sessionLost(error, token: token)
+            throw error
+        } catch let error as APIError {
+            throw error.worded(for: form)
+        }
+    }
+
+    /// A new recovery code in place of the one before. It is shown once.
+    func createRecoveryCode(_ proof: Proof) async throws -> String {
+        let body: JSONValue
+        if case let .password(password) = proof { body = ["password": .string(password)] } else { body = ["proof": proof.json] }
+        let made: RecoveryCode = try await account("/auth/recovery-code", body)
+        return made.recoveryCode
+    }
+
     /// This sign-in stays; every other one of this account ends. An owner's recovery code ends too, and
     /// the next one is the answer.
     func changePassword(current: String, new: String) async throws -> String? {
+        let changed: PasswordChanged = try await account("/auth/password", ["currentPassword": .string(current), "newPassword": .string(new)], .password)
+        return changed.recoveryCode
+    }
+
+    /// The first password of an account that signs in with emailed codes.
+    func createPassword(_ new: String, proof: Proof) async throws -> String? {
+        let changed: PasswordChanged = try await account("/auth/password/create", ["newPassword": .string(new), "proof": proof.json], .password)
+        return changed.recoveryCode
+    }
+
+    /// Proves the address the account has.
+    func askToConfirmEmail() async throws -> EmailChallenge { try await account("/auth/email/confirm") }
+    func askToChangeEmail(to email: String, proof: Proof) async throws -> EmailChallenge { try await account("/auth/email/change", ["email": .string(email), "proof": proof.json]) }
+    func askForProofCode() async throws -> EmailChallenge { try await account("/auth/proof-code") }
+
+    /// The code that came back confirms the address it was sent to.
+    func confirmEmail(challenge: String, code: String) async throws {
+        let _: EmailConfirmed = try await account("/auth/email/confirm/use", ["challengeId": .string(challenge), "code": .string(code)], .emailCode)
+        await reloadSession()
+    }
+
+    func signIns() async throws -> SignInList { try await asMyself { try await $0.get("/auth/sessions") } }
+
+    func endSignIn(_ id: String) async throws { let _: SignInsEnded = try await account("/auth/sessions/end", ["sessionId": .string(id)]) }
+
+    /// Every other sign-in of this person ends. Paired kitchen devices are not sign-ins of a person.
+    func endOtherSignIns() async throws -> Int {
+        let answer: SignInsEnded = try await account("/auth/sessions/end-others")
+        return answer.ended
+    }
+
+    func deletionPreview() async throws -> DeletionPreview { try await asMyself { try await $0.get("/auth/account/deletion") } }
+
+    /// Deletes the account, once. The board stops first: the session ends with the account, and that
+    /// must not be told as if somebody had taken the access away.
+    func deleteAccount(proof: Proof, restaurants: JSONValue) async throws {
         guard let api else { throw APIError.notConfigured }
+        guard !deletingAccount else { throw CancellationError() }
+        deletingAccount = true
+        live?.stop()
         do {
-            let changed: PasswordChanged = try await api.post("/auth/password", body: ["currentPassword": .string(current), "newPassword": .string(new)])
-            return changed.recoveryCode
-        } catch let error as APIError where error.isSessionEnded || error.isLocked {
-            accessLost(error)
-            throw error
-        } catch let error as APIError {
-            throw error.worded(for: .password)
+            try await AccountDeletion.carryOut {
+                let _: AccountDeleted = try await api.post("/auth/account/delete", body: ["proof": proof.json, "restaurants": restaurants])
+            }
+        } catch {
+            deletingAccount = false
+            let refusal = error as? APIError
+            if let refusal, refusal.isSessionEnded || refusal.isLocked { accessLost(refusal) } else { live?.start() }
+            guard let refusal else { throw error }
+            if refusal.isUnreachable {
+                throw APIError.server(status: 503, code: "NO_ANSWER", message: String(localized: "Relay didn’t answer, so your account may already be deleted. Try again once you’re connected."),
+                                      reasons: [], retryAfterSeconds: nil)
+            }
+            throw refusal.worded(for: .account)
         }
+        deletingAccount = false
+        accountIsGone()
+    }
+
+    /// Nothing of the account stays on this device: not the sign-in, the place, the Face ID choice or a
+    /// file that was exported.
+    private func accountIsGone() {
+        let exported = (try? FileManager.default.contentsOfDirectory(at: FileManager.default.temporaryDirectory, includingPropertiesForKeys: nil)) ?? []
+        for file in exported where file.pathExtension == "csv" { try? FileManager.default.removeItem(at: file) }
+        appLock.forget()
+        recoveryCode = nil
+        confirmedCode = nil
+        leaveSession(message: String(localized: "Your account was deleted."), good: true)
     }
 
     func createRestaurant(businessName: String, locationName: String, timezone: String, cutoff: String) async throws {
@@ -420,12 +546,12 @@ final class AppModel: ObservableObject {
     }
 
     func pairDevice(code: String) async throws {
-        guard let api else { throw APIError.notConfigured }
-        let response: EnrollResponse = try await api.post("/auth/devices/enroll", body: ["code": .string(code)], credential: .none)
+        let response: EnrollResponse = try await ask("/auth/devices/enroll", ["code": .string(code)], .pairing)
         // A paired device belongs to the restaurant: any personal sign-in on it ends.
-        if api.sessionToken != nil { await endSessionOnServer() }
+        if api?.sessionToken != nil { await endSessionOnServer() }
         setSessionToken(nil)
         setDeviceToken(response.deviceToken)
+        appLock.forget()
         notice = nil
         await showSignedOutOrLocked()
     }
@@ -491,14 +617,22 @@ final class AppModel: ObservableObject {
 
     /// Locks a shared device so the next person must enter their own PIN.
     func lock() async {
-        guard let api else { return }
-        let _: JSONValue? = try? await api.post("/auth/lock")
-        leaveSession(message: nil)
+        await leave(telling: "/auth/lock")
     }
 
     func signOut() async {
-        await endSessionOnServer()
+        appLock.forget()
+        recoveryCode = nil
+        confirmedCode = nil
+        await leave(telling: "/auth/signout")
+    }
+
+    /// The screen is cleared first, whatever the connection does, and then the server is told.
+    private func leave(telling path: String) async {
+        guard let api else { return }
+        let goodbye = api.sessionToken == nil ? nil : api.request("POST", path, body: Data("{}".utf8))
         leaveSession(message: nil)
+        if let goodbye { _ = try? await api.send(goodbye) }
     }
 
     /// Removes the pairing from this device's lock screen. The server checks the PIN belongs to
@@ -524,13 +658,14 @@ final class AppModel: ObservableObject {
     /// A request sent with `token` was told that its session ended or was locked. When a PIN has
     /// replaced that session since, it says nothing about the one that is open now.
     private func sessionLost(_ error: APIError, token: String?) {
-        guard token == api?.sessionToken else { return }
+        guard token == api?.sessionToken, !deletingAccount else { return }
         if changingHands { endedMeanwhile = error } else { accessLost(error) }
     }
 
     /// Called from anywhere a request reports that this session ended or was locked.
     func accessLost(_ error: APIError) {
-        guard phase == .ready else { return }
+        guard phase == .ready, !deletingAccount else { return }
+        if error.isAccountDeleted { return accountIsGone() }
         let message: String
         if error.isLocked {
             message = String(localized: "This device was locked. Enter your PIN to continue.")
@@ -542,17 +677,20 @@ final class AppModel: ObservableObject {
         leaveSession(message: message)
     }
 
-    private func leaveSession(message: String?) {
+    private func leaveSession(message: String?, good: Bool = false) {
         // Drop everything scoped to the person and place before showing anything else.
         live?.clear()
         live = nil
         session = nil
         madeButNotOpened = nil
         nameless = false
+        keepSignedIn = false
+        appLock.sessionEnded()
         selectedLocationId = nil
         UserDefaults.standard.removeObject(forKey: "selectedLocationId")
         setSessionToken(nil)
         notice = message
+        noticeIsGood = good
         phase = .launching
         Task { await showSignedOutOrLocked() }
     }
@@ -625,10 +763,11 @@ final class AppModel: ObservableObject {
         let commandId = UUID().uuidString.lowercased()
         let body: JSONValue = ["commandId": .string(commandId), "type": .string(type), "payload": payload]
         var attempt = 0
+        let delivery = Delivery()
         while true {
             let token = api.sessionToken
             do {
-                let receipt: CommandReceipt = try await api.post("/locations/\(locationId)/commands", body: body)
+                let receipt: CommandReceipt = try await Delivery.$current.withValue(delivery) { try await api.post("/locations/\(locationId)/commands", body: body) }
                 return receipt
             } catch APIError.unreachable {
                 attempt += 1
@@ -636,7 +775,7 @@ final class AppModel: ObservableObject {
                 if let known: CommandReceipt = try? await api.get("/locations/\(locationId)/commands/\(commandId)") {
                     return known
                 }
-                if attempt >= 3 { throw APIError.unreachable }
+                if attempt >= 3 { throw delivery.error }
                 try await Task.sleep(for: .seconds(Double(attempt)))
             } catch let error as APIError where error.needsPin {
                 // The board stays. Whoever tapped is asked for their PIN over it.

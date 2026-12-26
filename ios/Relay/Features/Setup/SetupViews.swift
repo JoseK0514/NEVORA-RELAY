@@ -34,7 +34,7 @@ struct CreateRestaurantView: View {
                         LabeledContent("Time zone", value: timezone.replacingOccurrences(of: "_", with: " "))
                     }
                     DatePicker("Service day starts at", selection: $cutoff, displayedComponents: .hourAndMinute)
-                        .environment(\.timeZone, TimeZone(identifier: "UTC")!)
+                        .environment(\.timeZone, ServiceDay.utc)
                 } footer: {
                     Text("Orders placed after midnight but before this time count toward the previous day. You can change both later.")
                 }
@@ -55,6 +55,8 @@ struct CreateRestaurantView: View {
                 if offersDemo {
                     OpenDemoSection(runner: runner)
                     Section {
+                        NavigationLink("My account") { MyAccountScreen() }
+                            .accessibilityIdentifier("my-account")
                         Button("Sign out") {
                             // Nothing typed is kept after signing out, so ask first once there is something to lose.
                             if businessName.isEmpty, locationName.isEmpty {

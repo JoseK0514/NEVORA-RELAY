@@ -89,6 +89,30 @@ enum Quantity {
     }
 }
 
+/// A change was sent and no answer came, three times over. It may be saved or not, so it is neither
+/// "not sent" nor something to simply try again: a delivery entered twice would count twice.
+struct UnansweredWrite: Error, Equatable {
+    var title: String { String(localized: "We can’t tell if this was saved") }
+    var message: String { String(localized: "The connection was lost before the answer came. When it is back, check what was saved before you do it again.") }
+}
+
+/// Whether a request that got no answer can have arrived. With no network, or no server listening, it
+/// never left the device: that is "not sent", and must not be reported as something that may be saved.
+final class Delivery: @unchecked Sendable {
+    @TaskLocal static var current: Delivery?
+    private(set) var possible = false
+
+    /// Called by the API client for the request that is being sent in this task.
+    static func failed(_ error: Error) {
+        let neverSent: Set<URLError.Code> = [.notConnectedToInternet, .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed, .dataNotAllowed,
+                                             .internationalRoamingOff, .callIsActive, .secureConnectionFailed]
+        if let code = (error as? URLError)?.code, neverSent.contains(code) { return }
+        current?.possible = true
+    }
+
+    var error: Error { possible ? UnansweredWrite() : APIError.unreachable }
+}
+
 enum Format {
     /// Clock time in the restaurant's time zone, e.g. "5:42 PM".
     static func time(_ date: Date, timeZone: TimeZone? = nil) -> String {
@@ -109,6 +133,18 @@ enum Format {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         return calendar.isDate(date, inSameDayAs: now) ? time(date, timeZone: timeZone) : dateTime(date, timeZone: timeZone)
+    }
+
+    /// Names the restaurant's time zone for someone whose device shows another time, and says nothing
+    /// to everybody else. What counts is the time on the clock at that moment, not the zone's name.
+    static func zoneNote(_ timeZone: TimeZone, device: TimeZone = .current, at moment: Date = Date(), locale: Locale = .current) -> String? {
+        guard timeZone.secondsFromGMT(for: moment) != device.secondsFromGMT(for: moment) else { return nil }
+        return String(localized: "Times are the restaurant’s: \(zoneName(timeZone, locale: locale)).")
+    }
+
+    /// "Eastern Time", or the place when the zone has no such name.
+    static func zoneName(_ timeZone: TimeZone, locale: Locale = .current) -> String {
+        timeZone.localizedName(for: .generic, locale: locale) ?? timeZone.identifier.replacingOccurrences(of: "_", with: " ")
     }
 
     /// "06:00" as a clock time in the reader's own format, e.g. "6:00 AM".
@@ -187,6 +223,13 @@ enum Format {
         case "access.invitation.redeemed": return String(localized: "Invitation accepted")
         case "access.invitation.revoked": return String(localized: "Invitation canceled")
         case "access.member.revoked": return String(localized: "Access removed")
+        case "access.member.left": return String(localized: "Left the team")
+        case "access.email.changed": return String(localized: "Email changed")
+        case "access.password.created": return String(localized: "Password created")
+        case "access.password.reset_by_email": return String(localized: "New password chosen by email")
+        case "access.sessions.ended": return String(localized: "Signed out other devices")
+        case "business.handed_over": return String(localized: "Restaurant handed over")
+        case "business.closed": return String(localized: "Restaurant closed")
         case "access.password_reset.created": return String(localized: "Password code created")
         case "access.password_reset.used": return String(localized: "Password changed with a code")
         case "access.recovery_code.created": return String(localized: "Recovery code created")

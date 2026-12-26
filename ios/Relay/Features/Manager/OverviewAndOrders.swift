@@ -200,12 +200,12 @@ struct OverviewScreen: View {
                     .monospacedDigit()
                     .fontWeight(value > 0 ? .semibold : .regular)
                     .foregroundStyle(value > 0 ? Color.primary : Color.secondary)
-                Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.tertiary).accessibilityHidden(true)
+                Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Color(.tertiaryLabel)).accessibilityHidden(true)
             }
             .frame(minHeight: 32)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        // In the list's own style the whole row takes the tap, not only the words in it.
         .accessibilityElement(children: .combine)
         .accessibilityValue(Text("\(value)"))
         .accessibilityIdentifier(id)
@@ -313,6 +313,8 @@ struct OrdersScreen: View {
                             .disabled(runner.busy || loadedFor != filterKey)
                             .accessibilityIdentifier("orders-older")
                         }
+                    } header: {
+                        ZoneNote(timeZone: workspace.timeZone)
                     }
                 }
             }
@@ -429,6 +431,7 @@ struct OrderRow: View {
 
 struct KitchenStateBadge: View {
     let state: String
+    // Canceled is how the order ended, not something that still has to be put right: it is not red.
 
     var body: some View {
         switch state {
@@ -436,7 +439,7 @@ struct KitchenStateBadge: View {
         case "active": StatusBadge(text: String(localized: "In the kitchen"), tone: .warning, symbol: "flame.fill")
         case "ready": StatusBadge(text: String(localized: "Ready"), tone: .good)
         case "handed_off": StatusBadge(text: String(localized: "Handed off"), tone: .info, symbol: "checkmark.seal.fill")
-        case "canceled": StatusBadge(text: String(localized: "Canceled"), tone: .critical, symbol: "xmark.circle.fill")
+        case "canceled": StatusBadge(text: String(localized: "Canceled"), tone: .neutral, symbol: "xmark.circle.fill")
         default: StatusBadge(text: Format.humanize(state), tone: .neutral)
         }
     }
@@ -487,7 +490,7 @@ struct OrderDetailScreen: View {
                                 Label(note, systemImage: "text.bubble").font(.subheadline)
                             }
                             if line.canceled {
-                                StatusBadge(text: String(localized: "Canceled"), tone: .critical, symbol: "xmark.circle.fill")
+                                StatusBadge(text: String(localized: "Canceled"), tone: .neutral, symbol: "xmark.circle.fill")
                             } else if line.releasedQuantity != line.orderedQuantity {
                                 StatusBadge(text: String(localized: "\(Quantity.display(line.releasedQuantity)) released to the kitchen"), tone: .neutral, symbol: "pause.circle.fill")
                             }
@@ -537,7 +540,7 @@ struct OrderDetailScreen: View {
                     }
                 }
                 handoffSection(detail)
-                Section("Timeline") {
+                Section {
                     ForEach(detail.timeline) { entry in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(entry.text)
@@ -546,6 +549,11 @@ struct OrderDetailScreen: View {
                                 .foregroundStyle(.secondary)
                         }
                         .accessibilityElement(children: .combine)
+                    }
+                } header: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Timeline")
+                        ZoneNote(timeZone: workspace.timeZone)
                     }
                 }
                 // Kept for tracing an order back to the POS; not needed to read the order.
@@ -640,9 +648,8 @@ struct OrderDetailScreen: View {
 
     @ViewBuilder private func decisionButtons(_ order: BoardOrder, _ change: BoardOrder.Change) -> some View {
         ForEach(change.allowedDecisions, id: \.self) { decision in
-            Button(DecisionSheet.title(decision)) { deciding = Deciding(order: order, change: change, decision: decision) }
+            Button { deciding = Deciding(order: order, change: change, decision: decision) } label: { Text(DecisionSheet.title(decision)).frame(minHeight: 30) }
                 .buttonStyle(.bordered)
-                .frame(minHeight: 44)
                 .accessibilityIdentifier("order-decision-\(decision)")
         }
     }
@@ -703,8 +710,8 @@ struct OrderDetailScreen: View {
                 .font(.headline)
             SideBySide {
                 StatusBadge(text: Self.kitchenWords(attempt.state),
-                            tone: attempt.state == "canceled" ? .critical : attempt.state == "ready" || attempt.state == "handed_off" ? .good : attempt.state == "preparing" ? .warning : .neutral,
-                            symbol: attempt.state == "preparing" ? "flame.fill" : attempt.state == "queued" ? "circle.dashed" : nil)
+                            tone: attempt.state == "ready" || attempt.state == "handed_off" ? .good : attempt.state == "preparing" ? .warning : .neutral,
+                            symbol: attempt.state == "preparing" ? "flame.fill" : attempt.state == "queued" ? "circle.dashed" : attempt.state == "canceled" ? "xmark.circle.fill" : nil)
                 if attempt.consumed { StatusBadge(text: String(localized: "Stock used"), tone: .info, symbol: "shippingbox.fill") }
                 if !attempt.current { StatusBadge(text: String(localized: "Replaced"), tone: .neutral, symbol: "arrow.counterclockwise") }
             }
@@ -822,7 +829,7 @@ struct AttemptScreen: View {
                     ValueRow(label: String(localized: "Prepared food"), value: DispositionPicker.name(record.classification))
                 }
             }
-            Section("Stations") {
+            Section {
                 ForEach(attempt.tasks) { task in
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(task.stationLabel) · \(OrderDetailScreen.kitchenWords(task.state))").font(.headline)
@@ -835,6 +842,10 @@ struct AttemptScreen: View {
                     }
                     .accessibilityElement(children: .combine)
                 }
+            } header: {
+                Text("Stations")
+            } footer: {
+                ZoneNote(timeZone: workspace.timeZone)
             }
             if !attempt.reservations.isEmpty {
                 Section("Reserved stock") {

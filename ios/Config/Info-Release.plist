@@ -12,5 +12,8 @@
 	<!-- The app encrypts nothing itself: it uses HTTPS and the keychain of iOS. See docs/apple/export-compliance.md. -->
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<!-- In Spanish in Relay/Resources/InfoPlist.xcstrings. -->
+	<key>NSFaceIDUsageDescription</key>
+	<string>Relay asks for Face ID before it opens, if you turn that on.</string>
 </dict>
 </plist>

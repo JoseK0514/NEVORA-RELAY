@@ -72,7 +72,9 @@ struct RecipeDetailScreen: View {
     @EnvironmentObject private var live: LiveStore
     @StateObject private var loader = Loader<RecipeList>()
     @StateObject private var feedback = ActionRunner()
-    @State private var versions: RecipeVersions?
+    /// Read apart from the recipe, so it can fail on its own. It says so then, and what was read before stays.
+    @StateObject private var versions = Loader<RecipeVersions>()
+    @State private var versionsReadAt: Date?
     let workspace: Workspace
     let recipeId: String
     @State private var editing = false
@@ -99,32 +101,7 @@ struct RecipeDetailScreen: View {
                         }
                         ForEach(recipe.menuItems, id: \.menuItemId) { Text($0.name) }
                     }
-                    if let versions {
-                        Section {
-                            ForEach(versions.versions) { version in
-                                VStack(alignment: .leading, spacing: 4) {
-                                    SideBySide(spacing: 8) {
-                                        Text("Version \(version.versionNumber)").font(.headline)
-                                        if version.current { StatusBadge(text: String(localized: "Current"), tone: .good) }
-                                    }
-                                    Text(version.components.map { "\(Quantity.display($0.baseQuantity, unit: $0.baseUnit)) \($0.ingredient)" }.joined(separator: " · "))
-                                        .font(.subheadline)
-                                    Text("Published \(Format.dateTime(version.publishedAt, timeZone: workspace.timeZone))" + (version.publishedBy.map { " · \($0)" } ?? ""))
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                    if version.openTickets > 0 {
-                                        Label("\(version.openTickets) open portions still use this version", systemImage: "pin.fill")
-                                            .font(.caption)
-                                    }
-                                }
-                                .accessibilityElement(children: .combine)
-                            }
-                        } header: {
-                            Text("Versions")
-                        } footer: {
-                            Text("A ticket keeps the version it was released with. A new version applies to tickets released after it is published.")
-                        }
-                    }
+                    versionsSection
                 }
                 .refreshable { await load() }
                 .toolbar {
@@ -151,6 +128,50 @@ struct RecipeDetailScreen: View {
         .task(id: live.changeCount) { await load() }
     }
 
+    @ViewBuilder private var versionsSection: some View {
+        if versions.value != nil || versions.error != nil {
+            Section {
+                if let error = versions.error {
+                    Label(versionsNotice(error), systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(Color.statusWarning)
+                        .spoken(as: versionsNotice(error))
+                        .accessibilityIdentifier("recipe-versions-error")
+                    Button("Try again") { Task { await loadVersions() } }
+                        .frame(minHeight: 44)
+                        .disabled(versions.loading)
+                        .accessibilityIdentifier("recipe-versions-retry")
+                }
+                ForEach(versions.value?.versions ?? []) { version in
+                    VStack(alignment: .leading, spacing: 4) {
+                        SideBySide(spacing: 8) {
+                            Text("Version \(version.versionNumber)").font(.headline)
+                            if version.current { StatusBadge(text: String(localized: "Current"), tone: .good) }
+                        }
+                        Text(version.components.map { "\(Quantity.display($0.baseQuantity, unit: $0.baseUnit)) \($0.ingredient)" }.joined(separator: " · "))
+                            .font(.subheadline)
+                        Text("Published \(Format.dateTime(version.publishedAt, timeZone: workspace.timeZone))" + (version.publishedBy.map { " · \($0)" } ?? ""))
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        if version.openTickets > 0 {
+                            Label("\(version.openTickets) open portions still use this version", systemImage: "pin.fill")
+                                .font(.caption)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            } header: {
+                Text("Versions")
+            } footer: {
+                Text("A ticket keeps the version it was released with. A new version applies to tickets released after it is published.")
+            }
+        }
+    }
+
+    private func versionsNotice(_ error: String) -> String {
+        guard versions.value != nil, let at = versionsReadAt else { return String(localized: "The versions couldn’t be loaded. \(error)") }
+        return String(localized: "The versions couldn’t be refreshed. This is how they were at \(Format.time(at, timeZone: workspace.timeZone)).")
+    }
+
     private func ruleText(_ rule: RecipeList.ModifierRule) -> String {
         guard rule.effect == "adjust", let delta = rule.deltaBaseQuantity, let ingredient = rule.ingredient else {
             return String(localized: "No stock change")
@@ -160,7 +181,90 @@ struct RecipeDetailScreen: View {
 
     private func load() async {
         await loader.load { try await model.get("/recipes") }
-        versions = try? await model.get("/recipes/\(recipeId)/versions")
+        await loadVersions()
+    }
+
+    private func loadVersions() async {
+        await versions.load {
+            let read: RecipeVersions = try await model.get("/recipes/\(recipeId)/versions")
+            versionsReadAt = Date()
+            return read
+        }
+    }
+}
+
+/// Chooses an ingredient: from a menu while there are few, and from a list with a search field once a
+/// menu would have to be scrolled.
+struct IngredientChoice: View {
+    @Binding var selection: String
+    let ingredients: [InventoryList.Ingredient]
+    @State private var choosing = false
+
+    static let menuLimit = 10
+
+    var body: some View {
+        if ingredients.count <= Self.menuLimit {
+            Picker("Ingredient", selection: $selection) {
+                Text("Choose…").tag("")
+                ForEach(ingredients) { Text($0.name).tag($0.id) }
+            }
+        } else {
+            let chosen = ingredients.first { $0.id == selection }?.name
+            Button { choosing = true } label: {
+                LabeledContent("Ingredient") {
+                    HStack(spacing: 6) {
+                        Text(chosen ?? String(localized: "Choose…"))
+                        Image(systemName: "magnifyingglass").font(.footnote).accessibilityHidden(true)
+                    }
+                    .foregroundStyle(Color.accentColor)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .foregroundStyle(.primary)
+            .accessibilityElement(children: .combine)
+            .sheet(isPresented: $choosing) { IngredientSearch(selection: $selection, ingredients: ingredients) }
+        }
+    }
+}
+
+private struct IngredientSearch: View {
+    @Binding var selection: String
+    let ingredients: [InventoryList.Ingredient]
+    @Environment(\.dismiss) private var dismiss
+    @State private var search = ""
+
+    private var matches: [InventoryList.Ingredient] {
+        let words = search.trimmingCharacters(in: .whitespaces)
+        return words.isEmpty ? ingredients : ingredients.filter { $0.name.localizedStandardContains(words) }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if matches.isEmpty { ContentUnavailableView.search(text: search) }
+                ForEach(matches) { ingredient in
+                    Button {
+                        selection = ingredient.id
+                        dismiss()
+                    } label: {
+                        HStack {
+                            Text(ingredient.name).foregroundStyle(.primary)
+                            Spacer()
+                            if ingredient.id == selection { Image(systemName: "checkmark").accessibilityLabel(Text("Selected")) }
+                        }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("choose-\(ingredient.name)")
+                }
+            }
+            .navigationTitle("Ingredient")
+            .navigationBarTitleDisplayMode(.inline)
+            .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: Text("Ingredient"))
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
+        }
     }
 }
 
@@ -215,13 +319,15 @@ struct RecipeEditorSheet: View {
         return existing == nil ? String(localized: "New recipe") : String(localized: "New version")
     }
 
-    private var valid: Bool {
-        guard !name.trimmingCharacters(in: .whitespaces).isEmpty, !components.isEmpty else { return false }
-        let componentsValid = components.allSatisfy { !$0.ingredientId.isEmpty && Quantity.parseInput($0.quantity) != nil }
-        let rulesValid = rules.values.allSatisfy { rule in
-            !["add", "remove"].contains(rule.effect) || (knows(rule.ingredientId) && Quantity.parseInput(rule.quantity) != nil)
-        }
-        return componentsValid && rulesValid
+    /// What Publish still waits for.
+    private var gap: RecipeGap? {
+        RecipeGap.first(
+            name: name,
+            lines: components.map { RecipeGap.Line(hasIngredient: !$0.ingredientId.isEmpty, hasAmount: Quantity.parseInput($0.quantity) != nil) },
+            rulesDone: rules.values.allSatisfy { rule in
+                !["add", "remove"].contains(rule.effect) || (knows(rule.ingredientId) && Quantity.parseInput(rule.quantity) != nil)
+            }
+        )
     }
 
     /// The POS modifiers, plus any this recipe already has a rule for that has since left the POS
@@ -241,7 +347,7 @@ struct RecipeEditorSheet: View {
 
     var body: some View {
         FormSheet(title: sheetTitle,
-                  confirmTitle: String(localized: "Publish"), confirmDisabled: !valid || !lookupsReady, staysPut: true, runner: runner, confirm: submit) {
+                  confirmTitle: String(localized: "Publish"), confirmDisabled: gap != nil || !lookupsReady, staysPut: true, runner: runner, confirm: submit) {
             if let loadError {
                 Section {
                     Banner(text: loadError, tone: .critical)
@@ -269,17 +375,14 @@ struct RecipeEditorSheet: View {
                     Text("Publishing links this recipe to \(menuItem.name), so selling it reserves and uses the stock below.")
                 }
             }
-            Section("One portion uses") {
+            Section {
                 ForEach($components) { $component in
                     VStack(alignment: .leading) {
-                        Picker("Ingredient", selection: $component.ingredientId) {
-                            Text("Choose…").tag("")
-                            ForEach(ingredients) { Text($0.name).tag($0.id) }
-                        }
-                        .onChange(of: component.ingredientId) { _, id in
-                            component.unit = baseUnit(id)
-                        }
-                        .accessibilityIdentifier("component-ingredient")
+                        IngredientChoice(selection: $component.ingredientId, ingredients: ingredients)
+                            .onChange(of: component.ingredientId) { _, id in
+                                component.unit = baseUnit(id)
+                            }
+                            .accessibilityIdentifier("component-ingredient")
                         if creatingFor == component.id {
                             newIngredientFields(for: component.id)
                         } else if component.ingredientId.isEmpty, lookupsReady {
@@ -313,6 +416,13 @@ struct RecipeEditorSheet: View {
                 }
                 .frame(minHeight: 44)
                 .accessibilityIdentifier("add-component")
+            } header: {
+                Text("One portion uses")
+            } footer: {
+                // Failed or slow lists are explained at the top.
+                if lookupsReady, let gap {
+                    Text(gap.words).accessibilityIdentifier("recipe-gap")
+                }
             }
             if !shownModifiers.isEmpty {
                 Section {
@@ -379,13 +489,10 @@ struct RecipeEditorSheet: View {
             }
             .accessibilityIdentifier("rule-\(modifier.externalModifierId)")
             if ["add", "remove"].contains(binding.wrappedValue.effect) {
-                Picker("Ingredient", selection: binding.ingredientId) {
-                    Text("Choose…").tag("")
-                    ForEach(ingredients) { Text($0.name).tag($0.id) }
-                }
-                .onChange(of: binding.wrappedValue.ingredientId) { _, id in
-                    binding.wrappedValue.unit = baseUnit(id)
-                }
+                IngredientChoice(selection: binding.ingredientId, ingredients: ingredients)
+                    .onChange(of: binding.wrappedValue.ingredientId) { _, id in
+                        binding.wrappedValue.unit = baseUnit(id)
+                    }
                 AmountAndUnit(stacked: hasChoice(binding.wrappedValue.ingredientId)) {
                     TextField("Amount", text: binding.quantity).keyboardType(.decimalPad)
                 } unit: {
@@ -593,19 +700,41 @@ struct MenuItemSheet: View {
     let item: MenuCatalog.Item
     let stations: [StationRef]
     let done: () -> Void
-    @State private var recipeId = ""
-    @State private var stationIds: Set<String> = []
-    @State private var quantityKind = "count"
-    @State private var recipes: [RecipeList.Recipe] = []
+    @State private var link: RecipeLink
+    @State private var stationIds: Set<String>
+    @State private var quantityKind: String
+    /// Why the recipes to choose from are not here.
+    @State private var recipesError: String?
+
+    init(item: MenuCatalog.Item, stations: [StationRef], done: @escaping () -> Void) {
+        self.item = item
+        self.stations = stations
+        self.done = done
+        _link = State(initialValue: RecipeLink(recipeId: item.recipeId, recipeName: item.recipeName))
+        _stationIds = State(initialValue: Set(item.stationIds))
+        _quantityKind = State(initialValue: item.quantityKind)
+    }
 
     var body: some View {
         FormSheet(title: item.name, confirmTitle: String(localized: "Save"), runner: runner, confirm: submit) {
             Section {
-                Picker("Recipe", selection: $recipeId) {
+                Picker("Recipe", selection: $link.chosen) {
                     Text("None").tag("")
-                    ForEach(recipes) { Text($0.name).tag($0.id) }
+                    ForEach(link.choices) { Text($0.name).tag($0.id) }
                 }
+                // Until the recipes are here, "None" would be the only other choice.
+                .disabled(!link.loaded)
                 .accessibilityIdentifier("menu-recipe")
+                if let recipesError {
+                    let notice = String(localized: "The recipes couldn’t be loaded, so this one stays as it is. \(recipesError)")
+                    Label(notice, systemImage: "exclamationmark.triangle.fill")
+                        .foregroundStyle(Color.statusWarning)
+                        .spoken(as: notice)
+                        .accessibilityIdentifier("menu-recipes-error")
+                    Button("Try again") { Task { await loadRecipes() } }
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier("menu-recipes-retry")
+                }
             } footer: {
                 Text("Without a recipe, selling this item doesn’t reserve or use stock.")
             }
@@ -632,24 +761,29 @@ struct MenuItemSheet: View {
                 Text("By weight: the ticket’s quantity multiplies the recipe, and the item is prepared as one piece.")
             }
         }
-        .task {
-            recipeId = item.recipeId ?? ""
-            stationIds = Set(item.stationIds)
-            quantityKind = item.quantityKind
-            if let list: RecipeList = try? await model.get("/recipes") { recipes = list.recipes.filter { $0.currentVersionId != nil } }
+        .task { await loadRecipes() }
+    }
+
+    private func loadRecipes() async {
+        do {
+            let list: RecipeList = try await model.get("/recipes")
+            link.read(list.recipes.filter { $0.currentVersionId != nil }.map { RecipeLink.Choice(id: $0.id, name: $0.name) })
+            recipesError = nil
+        } catch is CancellationError {
+            // The sheet was closed.
+        } catch {
+            recipesError = error.userMessage
         }
     }
 
     private func submit() async -> Bool {
         let ordered = stations.map(\.id).filter(stationIds.contains)
-        let ok = await runner.run("map") {
-            try await model.command("config.mapMenuItem", [
-                "menuItemId": .string(item.id),
-                "recipeId": recipeId.isEmpty ? .null : .string(recipeId),
-                "stationIds": .array(ordered.map { .string($0) }),
-                "quantityKind": .string(quantityKind),
-            ])
-        }
+        var payload: [String: JSONValue] = [
+            "menuItemId": .string(item.id), "stationIds": .array(ordered.map { .string($0) }), "quantityKind": .string(quantityKind),
+        ]
+        // Left out, the server keeps the recipe the item has.
+        if let recipe = link.change { payload["recipeId"] = recipe }
+        let ok = await runner.run("map") { try await model.command("config.mapMenuItem", .object(payload)) }
         if ok { done() }
         return ok
     }

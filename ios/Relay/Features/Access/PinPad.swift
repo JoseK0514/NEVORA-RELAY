@@ -223,11 +223,19 @@ struct PinEntry: View {
     }
 
     @ViewBuilder private var heading: some View {
-        Text("Enter PIN for \(person.displayName)")
-            .font(.title3.weight(.semibold))
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityAddTraits(.isHeader)
+        VStack(spacing: 2) {
+            Text("Enter PIN for \(person.displayName)")
+                .font(.title3.weight(.semibold))
+            // Two people here have this name: the role says which one it is.
+            if model.deviceContext?.sharesName(person) == true {
+                Text(Format.role(person.role)).font(.subheadline).foregroundStyle(.secondary)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityIdentifier("unlock-person")
         PinDots(pin: pin, refused: refusal != nil, identifier: "unlock-pin")
         PinRefusalLine(text: refusal?.words(now: now), identifier: "unlock-error")
     }

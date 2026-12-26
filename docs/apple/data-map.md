@@ -31,7 +31,8 @@ the app. It never asks for location, camera, photos, contacts, microphone or not
 | What | Where | Until |
 | --- | --- | --- |
 | The key of the sign-in, the key of a paired device | Keychain, this device only, not in backups to other devices | Signing out, unpairing, or the account is deleted |
-| The restaurant last chosen, sound on or off, lock with Face ID on or off | App preferences (UserDefaults, reason CA92.1) | Deleting the app |
+| Lock with Face ID: the account it was turned on for | Keychain, the same | Turning it off, signing out, pairing the device, or the account is deleted |
+| The restaurant last chosen, sound on or off | App preferences (UserDefaults, reason CA92.1) | Deleting the app |
 | Tickets and stock on the screen | Memory only | Closing the app |
 
 Face ID and Touch ID: iOS answers yes or no. Relay never sees a face or a fingerprint.
@@ -41,9 +42,9 @@ Face ID and Touch ID: iOS answers yes or no. Relay never sees a face or a finger
 - A person deletes their account in **Setup → My account → Delete account**. It happens at once. Name, email,
   password, PINs, codes and sign-ins are removed. See `docs/architecture/accounts.md`.
 - The restaurant's own tickets and stock history stay, and show "Deleted account". The audit log cannot be changed
-  and keeps the name written at the time.
-- **Open, for the owner of NEVORA:** how long the records, the audit log and a closed restaurant are kept, and which
-  law asks for that. Nothing erases them today. The privacy policy has to say it.
+  and keeps the name written at the time. What stays exactly, and the recommendation: `docs/apple/legal-decisions.md`.
+- **Open:** how long records, logs, backups and a closed restaurant are kept. José proposed periods; nothing erases
+  them today, so the policy marks them as open.
 
 ## Companies that would receive data
 

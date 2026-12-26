@@ -94,7 +94,14 @@ struct TodayScreen: View {
                         NavigationLink {
                             DailyReviewScreen(workspace: workspace)
                         } label: {
-                            Label("Earlier days", systemImage: "calendar")
+                            Label {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Earlier days")
+                                    Text("Yesterday and before, one day at a time").font(.footnote).foregroundStyle(.secondary)
+                                }
+                            } icon: {
+                                Image(systemName: "calendar")
+                            }
                         }
                         .accessibilityIdentifier("today-earlier")
                     }
@@ -188,12 +195,11 @@ struct TodayScreen: View {
                         HStack {
                             words
                             Spacer()
-                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color(.tertiaryLabel)).accessibilityHidden(true)
                         }
                         .frame(minHeight: 32)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
                     .accessibilityHint(Text("Opens the kitchen"))
                 } else {
                     words
@@ -433,6 +439,8 @@ struct TodayListScreen: View {
                     }
                     .accessibilityIdentifier("completed-\(ticket.displayReference)")
                 }
+            } header: {
+                ZoneNote(timeZone: workspace.timeZone)
             } footer: {
                 Text("Orders handed off since the service day began. The time is from reaching the kitchen until handoff.")
             }
@@ -479,8 +487,11 @@ struct TodayListScreen: View {
                     .accessibilityIdentifier("time-\(ticket.displayReference)")
                 }
             } header: {
-                if !lateOnly, let seconds = today.numbers.averageTicketSeconds {
-                    Text("Average \(Format.duration(seconds: seconds)) · target \(today.targetTicketMinutes) min")
+                VStack(alignment: .leading, spacing: 2) {
+                    if !lateOnly, let seconds = today.numbers.averageTicketSeconds {
+                        Text("Average \(Format.duration(seconds: seconds)) · target \(today.targetTicketMinutes) min")
+                    }
+                    ZoneNote(timeZone: workspace.timeZone)
                 }
             } footer: {
                 Text("Time runs from when the order reaches the kitchen until it is handed off. An order is late after \(today.targetTicketMinutes) min. The target is in Setup, under Restaurant settings.")
@@ -488,30 +499,33 @@ struct TodayListScreen: View {
         }
     }
 
+    /// The number and how long it took are read together, then where it is, then what is special about
+    /// it on a line of its own: a status squeezed beside the times breaks in the middle of a word.
     private func ticketRow(_ ticket: Today.Ticket) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 4) {
+            NameAndMore {
                 Text(verbatim: "#\(ticket.displayReference)").font(.headline).monospacedDigit()
-                Text(place(ticket)).font(.subheadline).foregroundStyle(.secondary)
-                if ticket.replacement || ticket.late || ticket.closedByManager == true {
-                    SideBySide {
-                        if ticket.closedByManager == true { StatusBadge(text: String(localized: "Closed by a manager"), tone: .neutral, symbol: "checkmark.seal") }
-                        if ticket.late { StatusBadge(text: String(localized: "Late"), tone: .warning, symbol: "exclamationmark.circle.fill") }
-                        if ticket.replacement { StatusBadge(text: String(localized: "Replacement"), tone: .info, symbol: "arrow.triangle.2.circlepath") }
-                    }
-                }
-            }
-            Spacer(minLength: 12)
-            VStack(alignment: .trailing, spacing: 4) {
+            } more: {
                 // A ticket a manager closed has no time: nobody knows when it left the kitchen.
                 Text(ticket.seconds.map { Format.duration(seconds: $0) } ?? "—")
                     .font(.body.weight(.semibold))
                     .monospacedDigit()
                     .foregroundStyle(ticket.late ? Color.statusWarning : Color.primary)
                     .accessibilityLabel(Text(ticket.seconds.map { Format.duration(seconds: $0) } ?? String(localized: "No time")))
+            }
+            NameAndMore {
+                Text(place(ticket)).font(.subheadline).foregroundStyle(.secondary)
+            } more: {
                 Text(ticket.handedOffAt == nil ? String(localized: "Still in the kitchen") : Format.time(ticket.openedAt, timeZone: workspace.timeZone))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+            }
+            if ticket.replacement || ticket.late || ticket.closedByManager == true {
+                SideBySide {
+                    if ticket.closedByManager == true { StatusBadge(text: String(localized: "Closed by a manager"), tone: .neutral, symbol: "checkmark.seal") }
+                    if ticket.late { StatusBadge(text: String(localized: "Late"), tone: .warning, symbol: "exclamationmark.circle.fill") }
+                    if ticket.replacement { StatusBadge(text: String(localized: "Replacement"), tone: .info, symbol: "arrow.triangle.2.circlepath") }
+                }
             }
         }
         .accessibilityElement(children: .combine)

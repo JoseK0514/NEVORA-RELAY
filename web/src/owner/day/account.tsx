@@ -1,6 +1,7 @@
 // The person's own account: their email, password and recovery code, where they are signed in, and its
 // end. It belongs to the person and not to a restaurant, so it also opens for someone without one.
 import { useId, useState } from 'react';
+import { LegalLinks } from '../../ui/Legal.tsx';
 import { ActionButton, Badge, Icon } from '../../ui/parts.tsx';
 import { useMessages } from '../../ui/messages.tsx';
 import { CodeStep, ProofFields, Secret, useProof } from '../code.tsx';
@@ -46,6 +47,7 @@ function AccountScreen() {
   return (
     <Screen title="My account" back={{ to: '/', label: 'Your restaurant' }} testId="account">
       <AccountRows />
+      <LegalLinks />
     </Screen>
   );
 }

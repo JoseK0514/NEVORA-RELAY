@@ -325,6 +325,19 @@ button {
   text-underline-offset: 3px;
 }
 
+.legal-links {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: center;
+}
+.legal-links nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 18px;
+}
+
 .spinner {
   display: inline-block;
   width: 1em;

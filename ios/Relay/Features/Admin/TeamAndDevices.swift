@@ -337,7 +337,7 @@ struct MemberSheet: View {
             }
             .sheet(item: $code) { code in
                 OneTimeCodeView(title: String(localized: "Password code"),
-                                explanation: String(localized: "Give this code to \(member.displayName) in person. On the sign-in screen they choose “Forgot your password? I have a code”, enter it and choose a new password. It works once, for one hour."),
+                                explanation: String(localized: "Give this code to \(member.displayName) in person. On the sign-in screen they choose “Forgot password?”, then “I have a code from the owner”, enter it and choose a new password. It works once, for one hour."),
                                 code: code.text)
             }
             .sheet(isPresented: $confirmRemove, onDismiss: {

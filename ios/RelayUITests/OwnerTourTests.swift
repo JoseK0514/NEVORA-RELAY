@@ -30,8 +30,11 @@ final class OwnerTourTests: RelayUITestCase {
         launch(reset: true)
         waitForFirstScreen("signin-submit", "the sign-in screen")
         // Where a code for a forgotten password is used.
+        scroll(to: element("go-forgot-password"), "Forgot password?")
+        tap("go-forgot-password", opening: "go-password-code")
         tap("go-password-code", opening: "reset-code")
         capture("00-password-code")
+        goBack()
         goBack()
         signIn()
         waitFor(element("today-completed"), "Today", timeout: 60)

@@ -6,7 +6,7 @@ on:
       part:
         description: What to run (everything, the build and unit tests, or one group of UI tests)
         type: choice
-        options: [all, build, acceptance, phone, owner, accessibility]
+        options: [all, build, acceptance, phone, owner, accessibility, account]
         default: all
   push:
     branches: [development]
@@ -15,6 +15,7 @@ on:
       - "contracts/**"
       - "backend/**"
       - "scripts/**"
+      - "legal/**"
       - ".github/workflows/ios.yml"
 
 concurrency:
@@ -51,16 +52,19 @@ jobs:
             -derivedDataPath build/DerivedData \
             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES 2>&1 | tee build.log | xcbeautify --renderer github-actions --quiet
       - name: Every string on the kitchen screens has Spanish
-        run: node scripts/lib/strings.mjs check ios/build/DerivedData/Build/Intermediates.noindex
+        run: |
+          node scripts/lib/strings.mjs list ios/build/DerivedData/Build/Intermediates.noindex > ios/build/strings.json
+          node scripts/lib/strings.mjs check ios/build/DerivedData/Build/Intermediates.noindex
       # Acceptance is what TestFlight gets, Release what the App Store gets. Same code, other addresses.
       - name: Acceptance and Release builds may go to Apple, except for what is not approved yet
         working-directory: ios
         run: |
           set -o pipefail
+          node ../legal/build.mjs check
           python3 ../scripts/lib/release-preflight.test.py
           # Each text is looked for in the Debug app first, so the check cannot pass by finding nothing.
           debug=build/DerivedData/Build/Products/Debug-iphonesimulator/Relay.app
-          for text in "synthetic tickets only" "scripts/dev-up" "RELAY_API_BASE_URL"; do
+          for text in "synthetic tickets only" "scripts/dev-up" "RELAY_API_BASE_URL" "RELAY_UI_OWNER_CHECK"; do
             LC_ALL=C grep -raqF -- "$text" "$debug" || { echo "::error::'$text' is not in the Debug app, so this check proves nothing"; exit 1; }
           done
           for configuration in Acceptance Release; do
@@ -107,11 +111,12 @@ jobs:
           name: ios-build-logs
           path: |
             ios/*.log
+            ios/build/strings.json
             ios/demo-*.png
           retention-days: 14
 
   ui:
-    # Four groups that do not depend on each other, each on its own machine with its own stack.
+    # Five groups that do not depend on each other, each on its own machine with its own stack.
     name: UI tests (${{ matrix.group }})
     if: inputs.part != 'build'
     runs-on: macos-26
@@ -119,7 +124,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: ${{ fromJSON(contains(fromJSON('["", "all", "build"]'), inputs.part || '') && '["acceptance", "phone", "owner", "accessibility"]' || format('["{0}"]', inputs.part)) }}
+        group: ${{ fromJSON(contains(fromJSON('["", "all", "build"]'), inputs.part || '') && '["acceptance", "phone", "owner", "accessibility", "account"]' || format('["{0}"]', inputs.part)) }}
     steps:
       - uses: actions/checkout@v4
       - name: Toolchain
