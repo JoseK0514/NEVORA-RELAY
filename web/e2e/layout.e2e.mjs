@@ -135,7 +135,7 @@ async function prepare() {
 
 // MARK: Going round
 
-const settled = (page) => page.waitForFunction(() => document.querySelector('h1') && !document.querySelector('.o-loading, .spinner'));
+const settled = (page) => page.waitForFunction(() => document.querySelector('h1') && !document.querySelector('.o-loading, .spinner, .access-wait'));
 const first = (page, prefix) => page.locator(`[data-testid^="${prefix}"]`).first();
 const sheet = (page) => page.locator('dialog[open]').last();
 

@@ -472,7 +472,7 @@ export function ReasonField({ value, onChange, label, hint, suggestions = [] }: 
           ))}
         </div>
       ) : null}
-      <Field label={label ?? t('Reason')} hint={hint}>
+      <Field label={label ?? t('Reason')} hint={hint ?? t('At least three characters. The reason is kept in the history.')}>
         {(id, describedBy) => <textarea id={id} aria-describedby={describedBy} rows={2} maxLength={300} value={value} onChange={(e) => onChange(e.target.value)} data-testid="reason-field" />}
       </Field>
     </div>

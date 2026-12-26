@@ -14,7 +14,7 @@ import { navigate } from '../router.tsx';
 import { toSetup, useBackToSetup } from '../setup.ts';
 import { Fact, ZoneField } from './parts.tsx';
 import { mayLeadSetup, mayReview, maySeePos } from './today.tsx';
-import { dash, join, pinWellFormed } from './words.ts';
+import { dash, join, pinWellFormed, providerName } from './words.ts';
 
 export function SetupScreen() {
   const owner = useOwner();
@@ -322,7 +322,7 @@ export function RestaurantScreen() {
       </form>
       <Section title={t('About this build')}>
         <Fact label={t('Environment')} value={meta?.environment.label ?? dash} />
-        <Fact label={t('POS provider')} value={meta?.provider.label ?? dash} />
+        <Fact label={t('POS provider')} value={meta ? providerName(meta.provider.label) : dash} />
         <Fact label={t('Data')} value={session?.environment.synthetic ? t('Synthetic test data') : t('Live')} />
       </Section>
     </Screen>
