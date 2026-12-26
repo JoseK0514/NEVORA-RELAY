@@ -28,10 +28,18 @@ final class LargeTextLayoutTests: XCTestCase {
                     for number in [1, 2, 10] { XCTAssertTrue(words.has(String(localized: "Portion \(number)")), "\(name): portion \(number) can be read, saw \(words)") }
                     XCTAssertGreaterThanOrEqual(words.count(String(localized: "Ready")), 4, "\(name): Ready for all, and for each of three, in one piece; saw \(words)")
                     XCTAssertTrue(words.has("PEANUT") && words.has("ALLERGY"), "\(name): the whole allergy note; saw \(words)")
+                    for word in ["roasted", "chicken", "sweet", "peppers", "potatoes"] { XCTAssertTrue(words.has(word), "\(name): \(word) of the dish in one piece; saw \(words)") }
+                    XCTAssertFalse(words.isCutOff, "\(name): nothing ends in dots; saw \(words)")
                     if undo, size.isAccessibilitySize {
                         XCTAssertTrue(words.has(String(localized: "Undo")), "\(name): Undo in one piece; saw \(words)")
                     }
                 }
+                // Before the first tap: one Start for all, and one for each.
+                let name = "ticket-\(size)-\(Int(width))-new"
+                let words = try read(draw(station(order([1, 2, 10], state: "queued", undo: false), open: true), width: width, size: size, name: name))
+                for number in [1, 2, 10] { XCTAssertTrue(words.has(String(localized: "Portion \(number)")), "\(name): portion \(number) can be read, saw \(words)") }
+                XCTAssertGreaterThanOrEqual(words.count(String(localized: "Start")), 4, "\(name): Start for all, and for each of three, in one piece; saw \(words)")
+                XCTAssertFalse(words.isCutOff, "\(name): nothing ends in dots; saw \(words)")
             }
         }
     }
@@ -178,10 +186,15 @@ final class LargeTextLayoutTests: XCTestCase {
 
         func has(_ words: String) -> Bool { count(words) > 0 }
 
-        /// How often the words are there whole, so that "Portion 1" is not found in "Portion 10".
+        /// Words that did not fit end in dots.
+        var isCutOff: Bool { lines.contains { $0.contains("…") || $0.contains("..") } }
+
+        /// How often the words are there whole, so that "Portion 1" is not found in "Portion 10". The round end
+        /// of a button is sometimes read as one more letter ("Listor", "Deshacerl"), so after a letter one
+        /// is let through: a word that is broken or cut off has fewer letters, never one more.
         func count(_ words: String) -> Int {
             // What stands before is not looked at: a tick beside a word is sometimes read as a letter of it.
-            let pattern = NSRegularExpression.escapedPattern(for: Self.plain(words)) + "(?![\\p{L}\\p{N}])"
+            let pattern = NSRegularExpression.escapedPattern(for: Self.plain(words)) + (words.last?.isLetter == true ? "\\p{L}?" : "") + "(?![\\p{L}\\p{N}])"
             let text = Self.plain(lines.joined(separator: "\n"))
             return (try? NSRegularExpression(pattern: pattern))?.numberOfMatches(in: text, range: NSRange(text.startIndex..., in: text)) ?? 0
         }

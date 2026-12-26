@@ -783,13 +783,12 @@ struct PreparationSummary: View {
 
     var body: some View {
         if typeSize.isAccessibilitySize {
-            // Below the count and the dish, not beside the count: long words need the whole row.
+            // The count begins the first line of the dish and is no column of its own: long words need
+            // the whole row, or they are broken.
             VStack(alignment: .leading, spacing: 4) {
                 stationName
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    number
-                    dish
-                }
+                (Text(verbatim: "\(count) ").font(numberFont).monospacedDigit() + Text(verbatim: portion.displayName).font(dishFont))
+                    .fixedSize(horizontal: false, vertical: true)
                 details
             }
         } else {
@@ -806,13 +805,16 @@ struct PreparationSummary: View {
 
     private var number: some View {
         Text(verbatim: "\(count)")
-            .font(large ? .title.weight(.bold) : .title2.weight(.bold))
+            .font(numberFont)
             .monospacedDigit()
     }
 
+    private var numberFont: Font { large ? .title.weight(.bold) : .title2.weight(.bold) }
+    private var dishFont: Font { large ? .title.weight(.bold) : .title3.weight(.semibold) }
+
     private var dish: some View {
         Text(portion.displayName)
-            .font(large ? .title.weight(.bold) : .title3.weight(.semibold))
+            .font(dishFont)
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -1054,6 +1056,8 @@ struct StationTicket: View {
                             report(group.portion)
                         } label: {
                             Label(mistakeTitle(group), systemImage: "exclamationmark.bubble")
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
                                 .frame(minHeight: 30)
                         }
                         .buttonStyle(.bordered)
@@ -1332,7 +1336,7 @@ struct StationTicket: View {
             if symbolOnly {
                 Label("Undo", systemImage: "arrow.uturn.backward").labelStyle(.iconOnly).frame(minWidth: 20, minHeight: 30)
             } else {
-                SymbolAndWords(words: String(localized: "Undo"), symbol: "arrow.uturn.backward", spacing: 6).frame(minHeight: 30)
+                ButtonWords(words: String(localized: "Undo"), symbol: "arrow.uturn.backward", spacing: 6).frame(minHeight: 30)
             }
         }
         .buttonStyle(.bordered)

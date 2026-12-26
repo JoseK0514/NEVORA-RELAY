@@ -95,6 +95,27 @@ struct SymbolAndWords: View {
     }
 }
 
+/// The words of a button with their symbol. At the largest text sizes the symbol is there while both fit on
+/// one line; where they do not, it goes before the words do: alone on a line of its own it said nothing
+/// and made one step's button higher than the next one's.
+struct ButtonWords: View {
+    let words: String
+    let symbol: String
+    var spacing: CGFloat = 8
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        if typeSize.isAccessibilitySize {
+            ViewThatFits(in: .horizontal) {
+                SymbolAndWords(words: words, symbol: symbol)
+                Text(words).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            }
+        } else {
+            SymbolAndWords(words: words, symbol: symbol, spacing: spacing)
+        }
+    }
+}
+
 /// Marks non-production builds and synthetic data wherever staff could mistake them for the real thing.
 struct EnvironmentBadge: View {
     let label: String
@@ -526,7 +547,7 @@ struct ActionButton: View {
 
     /// While it is being sent the spinner lies over the symbol, or over the words when there is no
     /// symbol. The button keeps its size, so the row it is in never changes its layout under a finger.
-    /// At the largest text sizes the symbol is part of the words, which then have the whole width: a
+    /// At the largest text sizes the words have the whole width, see `ButtonWords`: a symbol in a
     /// column of its own left them so little that "Ready" was broken in two.
     private var button: some View {
         Button(role: role, action: action) {
@@ -551,7 +572,7 @@ struct ActionButton: View {
     private var words: some View {
         Group {
             if let symbol, typeSize.isAccessibilitySize {
-                SymbolAndWords(words: title, symbol: symbol).multilineTextAlignment(.center)
+                ButtonWords(words: title, symbol: symbol)
             } else {
                 Text(title)
             }
