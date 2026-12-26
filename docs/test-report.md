@@ -113,13 +113,9 @@ It starts the local stack on its own disposable database, boots an iPhone and an
 and drives the real app against the real server. On GitHub these are the four jobs
 "UI tests (acceptance, phone, owner, accessibility)".
 
-Latest run in which every job passed: 51859030713 (commit 1cc5a92, `development`), before the recovery code.
-
-With the recovery code, the parts passed in two runs of the same app code. Run 51867926555 (ba25cc9)
-passed everything except the recovery code test, where a tap went to iOS's own "Save Password?" window.
-The test answers that window now, and run 51879454866 (6788aad) passed the whole iPhone part. Between
-the two commits nothing changed in the iOS app or the server, only tests, documents, the workflow and
-two small web fixes.
+Latest complete run: 51886115547 (commit 6788aad, `development`, with the recovery code). Every job
+passed, and every test on its first try. Of 14 timed unlocks, 13 took 1.0 second or less and one 5.4
+seconds (on the iPad in the acceptance pair).
 
 | Test | Device | Result |
 | --- | --- | --- |
@@ -160,6 +156,7 @@ Other runs since the first complete one:
 | 51863310954 | 512715e | Build and `./scripts/demo` only. The build and unit tests passed. The step that checks that the demo app runs failed although it found the app: `grep -q` stopped reading early and the cut-off list counted as an error. Corrected in the step |
 | 51867926555 | ba25cc9 | Build, `./scripts/demo`, acceptance, owner and accessibility passed. iPhone part failed: the recovery code test tapped "I saved it" while iOS showed "Save Password?" over it. The owner was already signed in with the new password. Corrected in the test |
 | 51879454866 | 6788aad | iPhone part only. Passed, all six tests and the warm-up |
+| 51886115547 | 6788aad | Passed, on `development`: every part, with the recovery code |
 
 #### The slow PIN unlock
 

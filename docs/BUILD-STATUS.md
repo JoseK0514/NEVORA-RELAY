@@ -400,8 +400,9 @@ step.
       command in one go has not been run on a Mac.
 - [x] A way back for an owner who forgot the password: a recovery code (José chose it over email), on the
       server, web and iOS. In `development` since `6788aad`. A separate review found nine problems, all
-      fixed and confirmed, and three smaller ones in those fixes, fixed too. The UI test on a simulator passed (51879454866).
-- [x] `docs/test-report.md`: brought up to date with run 51807181744.
+      fixed and confirmed, and three smaller ones in those fixes, fixed too. The UI test on a simulator passed (51879454866), and so did the
+      complete run on `development` (51886115547).
+- [x] `docs/test-report.md`: brought up to date with run 51886115547.
 - Do not push while an iOS run is in progress: a push cancels it.
 
 ## Not started / outside this build
