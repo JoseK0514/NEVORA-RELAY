@@ -237,7 +237,8 @@ await run({ name: 'account', database: 'relay_test_webaccount' }, async (browser
   await id(lost, 'access-notice').waitFor();
   await line.reload();
   await id(line, 'board-title').waitFor();
-  check((await text(line, 'board-title')).includes('Grill'), 'the kitchen screen is still paired and open');
+  // Its name comes with its first answer from the server; until then the title is a grey bar.
+  await eventually(async () => (await text(line, 'board-title')).includes('Grill'), true, 'the kitchen screen is still paired and open');
   await lost.context().close();
 
   say('== An invitation for somebody who was here before');
