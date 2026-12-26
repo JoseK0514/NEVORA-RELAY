@@ -14,7 +14,8 @@ are marked in the texts themselves (`{{…}}` in `legal/content.mjs`), and every
 
 **To approve:** settle the marked parts, set `approved = 'YYYY-MM-DD'` in `legal/content.mjs`, run
 `node legal/build.mjs write`. The build refuses an approved text that still has a marked part. Until then a release
-build has neither the texts nor the links.
+build shows neither the texts nor a link to them. The web release does not contain them; the app does, as the file
+`Legal.json` that nothing opens, and `scripts/release-preflight` does not call such a build ready.
 
 ## Given by José on 26 December 2026
 

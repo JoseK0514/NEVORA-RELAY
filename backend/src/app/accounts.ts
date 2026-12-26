@@ -83,16 +83,18 @@ async function allowMail(db: Tx, key: string, pauseSeconds: number): Promise<voi
 }
 
 const FROM_ONE_PLACE = 60;
+/** Enough for anybody who mistypes, and too few to write to strangers with. */
+const FOR_ONE_PERSON = 20;
 
-/** At most so many messages in an hour for people who are not signed in, from one address on the network. */
-async function allowPlace(db: Tx, clientKey: string): Promise<void> {
+/** At most so many messages in an hour from one address on the network, or for one person. */
+async function allowPlace(db: Tx, clientKey: string, most = FROM_ONE_PLACE): Promise<void> {
   const r = await db.one<{ n: number; wait: number }>(
     `INSERT INTO auth_throttle AS t (key, failures) VALUES ('mailfrom:' || $1 || ':' || floor(extract(epoch FROM now()) / 3600)::bigint, 1)
      ON CONFLICT (key) DO UPDATE SET failures = t.failures + 1, updated_at = now()
      RETURNING failures AS n, 3600 - (extract(epoch FROM now())::bigint % 3600)::int AS wait`,
     [clientKey],
   );
-  if (r.n > FROM_ONE_PLACE) throw tooMany(Math.max(1, r.wait));
+  if (r.n > most) throw tooMany(Math.max(1, r.wait));
 }
 
 interface Ask {
@@ -107,11 +109,16 @@ interface Ask {
   first?: () => Promise<unknown>;
 }
 
-/** `clientKey` is null for somebody signed in, whom other people at the same place must not hold up. */
-async function ask(deps: AuthDeps, a: Ask, language: Language, clientKey: string | null): Promise<Challenge> {
+/**
+ * `from` is the address on the network. Somebody signed in has turns of their own, so that other people at the same place
+ * do not hold them up; only messages to an address nobody has confirmed yet are counted for the place as well.
+ */
+async function ask(deps: AuthDeps, a: Ask, language: Language, from: string | null): Promise<Challenge> {
   if (!deps.mail) throw conflict('EMAIL_NOT_AVAILABLE', 'Relay cannot send email here. Use your password or a recovery code.');
   const db = direct(deps.pool);
-  if (clientKey !== null) await allowPlace(db, clientKey);
+  const person = a.purpose === 'confirm' || a.purpose === 'change' || a.purpose === 'proof' ? a.userId : null;
+  if (person !== null) await allowPlace(db, `person:${person}`, FOR_ONE_PERSON);
+  if (from !== null) await allowPlace(db, person === null ? from : `new:${from}`);
   await allowMail(db, mailKey(deps, a.purpose, a.email), deps.config.mailResendSeconds);
   await a.first?.();
   await throttleTidy(db);
@@ -273,21 +280,21 @@ async function stillSignedIn(tx: Tx, session: SessionInfo): Promise<void> {
 
 // ---- The address ----
 
-export async function askConfirmCode(deps: AuthDeps, session: SessionInfo, language: Language): Promise<Challenge> {
+export async function askConfirmCode(deps: AuthDeps, session: SessionInfo, language: Language, from: string): Promise<Challenge> {
   own(session);
   if (session.emailConfirmed) throw conflict('EMAIL_CONFIRMED', 'Your email is already confirmed.');
-  return ask(deps, { purpose: 'confirm', email: session.email, userId: session.userId, allowed: true }, language, null);
+  return ask(deps, { purpose: 'confirm', email: session.email, userId: session.userId, allowed: true }, language, from);
 }
 
 /** The new address takes over only once a code sent to it has come back. */
-export async function askChangeCode(deps: AuthDeps, session: SessionInfo, input: { email: string; proof: Proof }, language: Language): Promise<Challenge> {
+export async function askChangeCode(deps: AuthDeps, session: SessionInfo, input: { email: string; proof: Proof }, language: Language, from: string): Promise<Challenge> {
   own(session);
   const email = cleanEmail(input.email);
   if (email === session.email) throw unprocessable('SAME_EMAIL', 'That is already your email.');
   const holds = await prove(deps, session, input.proof);
   const first = () => withTx(deps.pool, { businessId: null }, holds);
   const taken = await direct(deps.pool).maybeOne('SELECT 1 FROM users WHERE email = $1', [email]);
-  return ask(deps, { purpose: 'change', email, userId: session.userId, allowed: !taken, instead: 'signup_exists', first }, language, null);
+  return ask(deps, { purpose: 'change', email, userId: session.userId, allowed: !taken, instead: 'signup_exists', first }, language, from);
 }
 
 export async function confirmEmail(deps: AuthDeps, session: SessionInfo, input: CodeInput, language: Language): Promise<{ email: string; emailConfirmed: true }> {
@@ -433,7 +440,9 @@ export async function deletionPreview(deps: AuthDeps, session: SessionInfo): Pro
         await place(tx, r.businessId);
         const n = await tx.one(
           `SELECT (SELECT count(*) FROM commercial_orders WHERE kitchen_state IN ('held', 'active', 'ready'))::int AS "openTickets",
-                  (SELECT count(*) FROM devices WHERE status = 'active')::int AS "pairedDevices", (SELECT count(*) FROM locations WHERE status = 'active')::int AS locations`,
+                  (SELECT count(*) FROM devices WHERE status = 'active')::int AS "pairedDevices", (SELECT count(*) FROM locations WHERE status = 'active')::int AS locations,
+                  (SELECT count(*) FROM location_grants WHERE membership_id = $1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now()))::int AS mine`,
+          [r.membershipId],
         );
         // Another person's counts are not this person's to see once they only work there.
         const owner = r.role === 'owner';
@@ -445,7 +454,13 @@ export async function deletionPreview(deps: AuthDeps, session: SessionInfo): Pro
               )
             ).rows
           : [];
-        out.push({ businessId: r.businessId, name: r.name, role: r.role, ...(owner ? n : { openTickets: 0, pairedDevices: 0, locations: n.locations }), canHandTo: managers });
+        out.push({
+          businessId: r.businessId,
+          name: r.name,
+          role: r.role,
+          ...(owner ? { openTickets: n.openTickets, pairedDevices: n.pairedDevices, locations: n.locations } : { openTickets: 0, pairedDevices: 0, locations: n.mine }),
+          canHandTo: managers,
+        });
       }
       return out;
     },
@@ -472,6 +487,7 @@ async function close(tx: Tx, businessId: string): Promise<void> {
     businessId,
   ]);
   await tx.query(`UPDATE pos_connections SET status = 'disconnected' WHERE business_id = $1`, [businessId]);
+  await tx.query('DELETE FROM provider_secrets WHERE business_id = $1', [businessId]);
   await tx.query(`UPDATE businesses SET status = 'suspended' WHERE id = $1`, [businessId]);
 }
 
@@ -482,7 +498,13 @@ async function handOver(tx: Tx, businessId: string, membershipId: string, by: st
     [membershipId],
   );
   if (!to) throw restaurantsChanged();
-  await tx.query(`UPDATE memberships SET role = 'owner', version = version + 1 WHERE id = $1`, [to.id]);
+  // Another manager may have chosen this PIN. It must not open a shared screen as the owner, so they choose a new one.
+  await tx.query(`UPDATE memberships SET role = 'owner', pin_hash = NULL, version = version + 1 WHERE id = $1`, [to.id]);
+  await tx.query(
+    `UPDATE sessions SET revoked_at = now(), revoked_reason = 'access_changed' WHERE user_id = $1 AND kind = 'pin' AND revoked_at IS NULL
+       AND device_id IN (SELECT id FROM devices WHERE business_id = $2)`,
+    [to.user_id, businessId],
+  );
   await tx.query('UPDATE location_grants SET revoked_at = now() WHERE membership_id = $1 AND revoked_at IS NULL', [to.id]);
   await tx.query(
     `INSERT INTO location_grants (business_id, membership_id, location_id, permissions, created_by) SELECT business_id, $2, id, $3, $4 FROM locations WHERE business_id = $1 AND status = 'active'`,

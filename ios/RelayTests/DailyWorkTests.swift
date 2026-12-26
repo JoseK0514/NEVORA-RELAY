@@ -101,7 +101,7 @@ final class UncertainAnswerTests: XCTestCase {
 
 final class AllergyWordsTests: XCTestCase {
     func testOnlyWordsOfTheTicketItselfAreEmphasised() {
-        for text in ["PEANUT ALLERGY", "allergic to shellfish", "Alergia a nueces", "Alérgico al gluten"] { XCTAssertTrue(KitchenWork.namesAllergy(text), text) }
+        for text in ["PEANUT ALLERGY", "allergic to shellfish", "Alergia a nueces", "Alérgico al gluten", "NUT_ALLERGY", "PeanutAllergy", "2ALLERGY"] { XCTAssertTrue(KitchenWork.namesAllergy(text), text) }
         // Not wanting something is not an allergy, and the app does not guess that it might be.
         for text in ["No peanuts", "Gluten-free bun", "Sin cebolla", ""] { XCTAssertFalse(KitchenWork.namesAllergy(text), text) }
     }

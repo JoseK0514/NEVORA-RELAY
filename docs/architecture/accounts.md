@@ -38,7 +38,9 @@ and using it sends `challengeId` with `code` (six digits; spaces and dashes are 
 - The answer is the same whether or not the address has an account, is confirmed, or got a message.
 - Asking too often answers `429 RATE_LIMITED` with `retryAfterSeconds`, for known and unknown addresses alike: for one
   address and purpose 30 seconds after each of the first three, then 2 minutes, doubling to an hour, forgotten after a
-  day without asking. People who are not signed in also share 60 requests an hour for one address on the network.
+  day without asking. Also in an hour: people who are not signed in share 60 requests for one
+  address on the network; one signed-in person has 20; and signed-in people share 60 for one address on the network
+  where the message goes to an address nobody has confirmed yet.
 - `422 INVALID_CODE`: wrong. `409 CODE_EXPIRED`: expired, used, or out of tries; ask for a new one.
 - The message is in Spanish when `Accept-Language` starts with `es`, otherwise in English.
 
@@ -131,10 +133,12 @@ request says what happens to it: `restaurants: [{ "businessId": "uuid", "action"
 `{ "businessId": "uuid", "action": "hand_over", "membershipId": "uuid" }`. One missing or changed since is
 `409 RESTAURANTS_CHANGED`: read again and ask again. Their own demo restaurant is not listed and ends with the account.
 
-- **Handing over** makes an active manager the owner, at every location. The restaurant goes on.
+- **Handing over** makes an active manager the owner, at every location. The restaurant goes on. Their PIN stops
+  working and shared screens they had open lock, because another manager may have set that PIN; they choose a new one.
 - **Closing** ends it: its kitchen screens stop and are unpaired, its team loses access, open invitations and pairing
-  codes stop working, its POS connection stops.
-- Password codes that the person made for others stop working. A restaurant they only worked at keeps a line in its
+  codes stop working, its POS connection stops and the stored key to the POS is deleted.
+- Invitations, pairing codes and password codes that the person made stop working, so that nobody comes back in through
+  one. The same happens when a manager is removed from the team. A restaurant they only worked at keeps a line in its
   audit log saying that they left.
 - **Removed:** name, email, password, PINs, recovery code, every sign-in, and pending codes. The address is free for a new account.
 - **Kept:** the restaurant's own records. Past tickets and stock history show "Deleted account" in place of the

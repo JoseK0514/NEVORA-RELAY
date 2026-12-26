@@ -19,6 +19,7 @@ const WORDS: Record<string, string> = {
   closed: 'cerrado',
   'marked for recount': 'marcado para contar de nuevo',
   queued: 'por hacer',
+  preparing: 'en preparación',
   started: 'empezado',
   ready: 'listo',
   recalled: 'devuelto',
@@ -434,7 +435,23 @@ const MISSING: Record<string, string> = {
 };
 for (const [what, spanish] of Object.entries(MISSING)) SENTENCES[`${what} was not found.`] = spanish;
 
-export { SENTENCES };
+export { OWN_PARTS, SENTENCES };
+
+/**
+ * Where a filled-in part is one of the server's own words or sentences, by its position. Every other part is a name,
+ * a note or a reason, and stays as somebody typed it, also when it happens to be "kitchen" or "ready".
+ */
+const OWN_PARTS: Record<string, number[]> = {
+  'A %@ cannot hold: %@.': [1],
+  'This task is already %@.': [1],
+  'This count is already %@.': [1],
+  '"%@" measures %@ but this ingredient is tracked by %@. Add an approved ingredient-specific conversion first.': [2, 3],
+  '%@ changed after cooking started: now %@. Review before handoff.': [2],
+  '%@ connected': [1],
+  'The Simulated POS is not running: %@': [1],
+  'An order update from the POS could not be read: %@': [1],
+  'The check for missed tickets failed: %@': [1],
+};
 
 /** Sentences with something filled in, those with the most fixed words first, so the closest one wins. */
 const templates = Object.entries(SENTENCES)
@@ -449,16 +466,17 @@ const templates = Object.entries(SENTENCES)
       's',
     ),
     spanish,
+    own: OWN_PARTS[key] ?? [],
   }));
 
 /** The sentence in Spanish, or as it is when it is not one of the server's own. */
 export function inSpanish(sentence: string): string {
   const whole = SENTENCES[sentence];
   if (whole !== undefined) return whole;
-  for (const { pattern, spanish } of templates) {
+  for (const { pattern, spanish, own } of templates) {
     const found = pattern.exec(sentence);
     if (!found) continue;
-    const parts = found.slice(1).map((part) => WORDS[part] ?? SENTENCES[part] ?? part);
+    const parts = found.slice(1).map((part, i) => (own.includes(i + 1) ? (WORDS[part] ?? SENTENCES[part] ?? part) : part));
     let next = 0;
     return spanish.replace(/%(?:(\d+)\$)?@/g, (_, position?: string) => parts[position ? Number(position) - 1 : next++] ?? '');
   }
@@ -475,5 +493,9 @@ const sentences = (value: unknown): unknown =>
 export function answerInSpanish<T>(answer: T): T {
   if (Array.isArray(answer)) return answer.map(answerInSpanish) as T;
   if (answer === null || typeof answer !== 'object' || Object.getPrototypeOf(answer) !== Object.prototype) return answer;
-  return Object.fromEntries(Object.entries(answer).map(([field, value]) => [field, FIELDS.has(field) ? sentences(value) : answerInSpanish(value)])) as T;
+  // The summary of an order is the list of its items: names, and not a sentence.
+  const isOrder = 'kitchenState' in answer;
+  return Object.fromEntries(
+    Object.entries(answer).map(([field, value]) => [field, isOrder && field === 'summary' ? value : FIELDS.has(field) ? sentences(value) : answerInSpanish(value)]),
+  ) as T;
 }

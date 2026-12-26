@@ -170,7 +170,10 @@ export const revokeMember = defineHandler({
   async handle(ctx, p) {
     const m = await targetMember(ctx, p.membershipId);
     await checkMayManage(ctx, m as never);
-    if ((await ctx.tx.one('SELECT auth_works_elsewhere($1, $2) AS elsewhere', [p.membershipId, ctx.locationId])).elsewhere) {
+    // What they opened for others ends with them, or they could come back in through it.
+    const stillHere = (await ctx.tx.one('SELECT auth_works_elsewhere($1, $2) AS elsewhere', [p.membershipId, ctx.locationId])).elsewhere;
+    const { n: invitationsEnded } = await ctx.tx.one<{ n: number }>('SELECT auth_end_openings($1, $2, $3) AS n', [m.user_id, ctx.businessId, stillHere ? ctx.locationId : null]);
+    if (stillHere) {
       // They still work at another location of this restaurant: only this one ends. Their screens
       // here are signed out, and their own sign-in no longer opens this location.
       const left = await ctx.tx.query('UPDATE location_grants SET revoked_at = now() WHERE membership_id = $1 AND location_id = $2 AND revoked_at IS NULL RETURNING id', [
@@ -184,7 +187,13 @@ export const revokeMember = defineHandler({
         [m.user_id, ctx.locationId],
       );
       ctx.emit({ type: 'access.changed', payload: { area: 'grants', userId: m.user_id, revoked: true } });
-      ctx.audit('access.member.revoked', 'membership', p.membershipId, { member: m.display_name, sessionsEnded: here.rowCount, stillAtAnotherLocation: true }, p.reason);
+      ctx.audit(
+        'access.member.revoked',
+        'membership',
+        p.membershipId,
+        { member: m.display_name, sessionsEnded: here.rowCount, invitationsEnded, stillAtAnotherLocation: true },
+        p.reason,
+      );
       return { membershipId: p.membershipId, sessionsEnded: here.rowCount, stillAtAnotherLocation: true };
     }
     await ctx.tx.query(`UPDATE memberships SET status = 'revoked', revoked_at = now(), pin_hash = NULL, version = version + 1 WHERE id = $1`, [p.membershipId]);
@@ -199,7 +208,7 @@ export const revokeMember = defineHandler({
       [m.user_id, elsewhere === null, ctx.businessId],
     );
     ctx.emit({ type: 'access.changed', payload: { area: 'grants', userId: m.user_id, revoked: true } });
-    ctx.audit('access.member.revoked', 'membership', p.membershipId, { member: m.display_name, sessionsEnded: ended.rowCount }, p.reason);
+    ctx.audit('access.member.revoked', 'membership', p.membershipId, { member: m.display_name, sessionsEnded: ended.rowCount, invitationsEnded }, p.reason);
     return { membershipId: p.membershipId, sessionsEnded: ended.rowCount, stillAtAnotherLocation: false };
   },
 });

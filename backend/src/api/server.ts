@@ -280,9 +280,9 @@ export async function buildApi(deps: ApiDeps): Promise<Api> {
       account('post', 'email-code/use', strict({ ...EmailCode, ...On }), (req) => accounts.signInWithCode(authDeps, req.body as any));
       account('post', 'password/email', strict({ email: Email }), (req) => accounts.askResetCode(authDeps, req.body as any, languageOf(req), req.ip));
       account('post', 'password/email/use', strict({ ...EmailCode, password: Password, ...On }), (req) => accounts.resetWithCode(authDeps, req.body as any, languageOf(req)));
-      account('post', 'email/confirm', Empty, async (req) => accounts.askConfirmCode(authDeps, await session(req), languageOf(req)));
+      account('post', 'email/confirm', Empty, async (req) => accounts.askConfirmCode(authDeps, await session(req), languageOf(req), req.ip));
       account('post', 'email/change', strict({ email: Email, proof: Proof }), async (req) =>
-        accounts.askChangeCode(authDeps, await session(req), req.body as any, languageOf(req)),
+        accounts.askChangeCode(authDeps, await session(req), req.body as any, languageOf(req), req.ip),
       );
       account('post', 'email/confirm/use', strict(EmailCode), async (req) => accounts.confirmEmail(authDeps, await session(req), req.body as any, languageOf(req)));
       account('post', 'proof-code', Empty, async (req) => accounts.askProofCode(authDeps, await session(req), languageOf(req)));

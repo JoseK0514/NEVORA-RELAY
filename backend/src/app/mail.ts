@@ -79,9 +79,9 @@ const WORDS: Record<MailKind, Record<Language, (m: Mail) => Words>> = {
   ),
   now_owner: plain(
     'You now own a restaurant in Relay',
-    'The owner of {restaurant} handed it over to you in Relay. You now see and manage everything there.\n\nOpen Setup, My account, and make your recovery code.',
+    'The owner of {restaurant} handed it over to you in Relay. You now see and manage everything there.\n\nOpen Setup, then My account, and make your recovery code. If you use a PIN on shared screens, choose a new one under My PIN: the old one stopped working.',
     'Ahora eres dueño de un restaurante en Relay',
-    'El dueño de {restaurant} te lo entregó en Relay. Ahora ves y administras todo ahí.\n\nAbre Ajustes, Mi cuenta, y crea tu código de recuperación.',
+    'El dueño de {restaurant} te lo entregó en Relay. Ahora ves y administras todo ahí.\n\nAbre Ajustes, luego Mi cuenta, y crea tu código de recuperación. Si usas un PIN en pantallas compartidas, elige uno nuevo en Mi PIN: el anterior ya no sirve.',
   ),
   account_deleted: plain(
     'Your Relay account was deleted',

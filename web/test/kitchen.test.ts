@@ -314,6 +314,6 @@ test('only a replacement is called one, and replacements are counted', () => {
 });
 
 test('words that speak of an allergy are marked, in both languages; nothing else is taken for one', () => {
-  for (const text of ['Peanut allergy', 'ALLERGIC to shellfish', 'allergen: sesame', 'Alergia al cacahuate', 'alérgico a la nuez']) assert.ok(namesAllergy(text), text);
+  for (const text of ['Peanut allergy', 'ALLERGIC to shellfish', 'allergen: sesame', 'Alergia al cacahuate', 'alérgico a la nuez', 'NUT_ALLERGY', 'PeanutAllergy', '2ALLERGY']) assert.ok(namesAllergy(text), text);
   for (const text of ['Gluten free', 'No peanuts', 'Energy drink', 'Galleria sauce', '']) assert.ok(!namesAllergy(text), text);
 });

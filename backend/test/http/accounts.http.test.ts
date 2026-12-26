@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import type { AddressInfo } from 'node:net';
 import { after, before, beforeEach, describe, it } from 'node:test';
 import { type MailKind, serveMailbox } from '../../src/app/mail.ts';
+import { pruneCodes } from '../../src/worker/loop.ts';
 import { burgerRestaurant, createStack, type HttpResult, type Restaurant, type Stack, sendTicket, staffOnDevice } from '../helpers/stack.ts';
 
 describe('Accounts', () => {
@@ -381,6 +382,7 @@ describe('Accounts', () => {
     await Promise.race([stream.closed, new Promise((_, reject) => setTimeout(() => reject(new Error('the screen kept its stream')), 6000))]);
     assert.deepEqual(await s.sql('SELECT count(*)::int AS n FROM commercial_orders WHERE business_id = $1', [r.businessId]), orders);
     assert.equal((await s.sql('SELECT status FROM pos_connections WHERE business_id = $1', [r.businessId]))[0].status, 'disconnected');
+    assert.deepEqual(await s.sql('SELECT ref FROM provider_secrets WHERE business_id = $1', [r.businessId]), [], 'and the key to its POS is gone');
     ok(await signIn(m.email, 'managers-password'));
     assert.notEqual((await post('devices/enroll', { code: pairing })).status, 200, 'a pairing code from before pairs nothing');
     assert.notEqual((await post('invitations/redeem', { code: open, password: 'a-late-password' })).status, 200);
@@ -461,6 +463,74 @@ describe('Accounts', () => {
       await forget();
     }
     assert.ok(handedOver > 0 && removed > 0, `both orders have to occur: ${handedOver} handed over, ${removed} removed first`);
+  });
+
+  it('nobody who left comes back through something they opened before', async () => {
+    const open = async (r: Restaurant, who: { token: string }, name: string) => {
+      const invitation = (await s.cmd(who, r.locationId, 'access.invite', { displayName: 'Second Self', email: address(name), role: 'expediter' })).result.shownOnce.code as string;
+      const pairing = (await s.cmd(who, r.locationId, 'access.createEnrollment', { label: 'Pocket tablet', mode: 'expediter' })).result.shownOnce.code as string;
+      return async () => [
+        code(await post('invitations/redeem', { code: invitation, password: 'a-second-password', pin: '739264' })),
+        (await post('devices/enroll', { code: pairing })).status !== 200,
+      ];
+    };
+    const r = await burgerRestaurant(s, 'Backdoor Bistro');
+    const boss = await manager(r);
+    const all = (await s.get(r.owner, `/api/v1/locations/${r.locationId}/team`)).members.find((x: any) => x.membershipId === boss.membershipId).permissions as string[];
+    await s.cmd(r.owner, r.locationId, 'access.updateGrant', { membershipId: boss.membershipId, permissions: [...new Set([...all, 'team.manage', 'devices.manage'])] });
+    const theirs = await open(r, boss, 'removed');
+    const kept = await invite(r, address('kept'), 'manager');
+    await s.cmd(r.owner, r.locationId, 'access.revokeMember', { membershipId: boss.membershipId, reason: 'Left the team' });
+    assert.deepEqual(await theirs(), ['INVITATION_REVOKED', true], 'a manager who was removed');
+    ok(await post('invitations/redeem', { code: kept, password: 'managers-password' }));
+
+    const next = await manager(r);
+    const owners = await open(r, r.owner, 'handed');
+    ok(
+      await post('account/delete', { proof: { password: r.password }, restaurants: [{ businessId: r.businessId, action: 'hand_over', membershipId: next.membershipId }] }, r.owner),
+    );
+    assert.deepEqual(await owners(), ['INVITATION_REVOKED', true], 'an owner who handed the restaurant over');
+  });
+
+  it('a new owner’s old PIN opens no shared screen, and what it had opened ends', async () => {
+    const r = await burgerRestaurant(s, 'New Owner Bistro');
+    const mia = await staffOnDevice(s, r, { name: 'Mia Next', role: 'manager', pin: '739264' }, { label: 'Office tablet', mode: 'manager' });
+    ok(
+      await post('account/delete', { proof: { password: r.password }, restaurants: [{ businessId: r.businessId, action: 'hand_over', membershipId: mia.membershipId }] }, r.owner),
+    );
+    assert.notEqual((await s.http('GET', '/api/v1/session', mia)).status, 200);
+    assert.notEqual((await post('device/unlock', { membershipId: mia.membershipId, pin: '739264' }, { device: mia.deviceToken })).status, 200);
+  });
+
+  it('an email and name somebody only asked with are deleted a day after the code ended', async () => {
+    const email = address('unfinished');
+    ok(await post('signup/code', { email, displayName: 'Una Unfinished' }));
+    const kept = () => s.sql('SELECT display_name FROM account_codes WHERE email = $1', [email]);
+    await pruneCodes(s.runtime.integration);
+    assert.equal((await kept()).length, 1);
+    await s.sql(`UPDATE account_codes SET expires_at = now() - interval '25 hours' WHERE email = $1`, [email]);
+    await pruneCodes(s.runtime.integration);
+    assert.deepEqual(await kept(), []);
+  });
+
+  it('one person signed in cannot make Relay write to any number of strangers', async () => {
+    const p = await person();
+    await forget();
+    let sent = 0;
+    for (let i = 0; i < 25; i++) {
+      const email = address('stranger');
+      const r = await post('email/change', { email, proof: { password: p.password } }, { token: p.token });
+      assert.ok(r.status === 200 || (r.status === 429 && r.body.error.retryAfterSeconds > 0), JSON.stringify(r.body));
+      sent += mail(email).length;
+    }
+    assert.equal(sent, 20);
+    // Many accounts at one place are counted together where nobody has confirmed the address yet.
+    let wrote = 0;
+    for (let i = 0; i < 65; i++) {
+      const q = await person(false);
+      if ((await post('email/confirm', {}, { token: q.token })).status === 200) wrote++;
+    }
+    assert.equal(wrote, 40, 'sixty in an hour, with the twenty before');
   });
 
   it('a restaurant made while its account is deleted is never left without anybody', async () => {

@@ -38,6 +38,8 @@ async function ticket(minutesAgo: number, opts: { cook?: boolean; handOff?: bool
 before(async () => {
   world = await createWorld();
   biz = await world.business();
+  // The service day changes twelve hours from now, so that tickets of a few minutes ago are always of today.
+  await biz.sql(`UPDATE locations SET service_day_cutoff = ((now() AT TIME ZONE timezone) + interval '12 hours')::time(0) WHERE id = $1`, [biz.locationId]);
   k = await burgerKitchen(biz);
   grill = await biz.staff('Gia Grill', 'kitchen', ['kitchen.work', 'kitchen.view'], [k.grill]);
   assembly = await biz.staff('Asa Assembly', 'kitchen', ['kitchen.work', 'kitchen.view'], [k.assembly]);

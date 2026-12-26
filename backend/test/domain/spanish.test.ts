@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { answerInSpanish, inSpanish, SENTENCES } from '../../src/spanish.ts';
+import { answerInSpanish, inSpanish, OWN_PARTS, SENTENCES } from '../../src/spanish.ts';
 
 const SRC = new URL('../../src/', import.meta.url).pathname;
 const files = (dir: string): string[] =>
@@ -136,10 +136,18 @@ test('what is filled in stays in its place', () => {
     inSpanish('"kg" measures mass but this ingredient is tracked by count. Add an approved ingredient-specific conversion first.'),
     '“kg” mide peso, pero este ingrediente se lleva por unidades. Primero agrega una conversión para este ingrediente.',
   );
+  assert.equal(inSpanish('This task is already preparing.'), 'Este trabajo ya está en preparación.');
+  assert.equal(inSpanish('Simulated POS connected'), 'Simulated POS: conectado');
+  for (const [sentence, own] of Object.entries(OWN_PARTS)) assert.ok(sentence in SENTENCES && own.every((n) => n <= count(sentence)), sentence);
   assert.equal(inSpanish('Something nobody translated'), 'Something nobody translated');
 });
 
 test('names, notes and reasons are never touched', () => {
+  assert.equal(inSpanish('A station named “kitchen” already exists.'), 'Ya existe una estación llamada “kitchen”.');
+  assert.equal(inSpanish('Kept as made: manager'), 'Se dejó como estaba: manager');
+  assert.equal(inSpanish('Replacement sent to the kitchen: ready'), 'Reposición enviada a la cocina: ready');
+  const order = { id: 'x', kitchenState: 'ready', summary: '1 × Breakfast items' };
+  assert.deepEqual(answerInSpanish({ orders: [order] }), { orders: [order] });
   const answer = {
     name: 'Order handed off',
     note: 'Not connected',

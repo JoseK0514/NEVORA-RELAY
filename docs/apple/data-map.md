@@ -22,8 +22,14 @@ the app. It never asks for location, camera, photos, contacts, microphone or not
 
 - Everything above is linked to the person's account, and used only to make the app work.
 - A **location** in Relay is a restaurant's address book entry with a time zone. It is not GPS, and the manifest does not declare location.
-- A note typed at a POS can contain anything, also a guest's name or an allergy. Relay shows it to the kitchen and never looks inside.
+- A note typed at a POS can contain anything, also a guest's name or an allergy. Relay shows it to the kitchen. The apps look for one thing in it, words that speak
+  of an allergy, to show them larger; that happens on the screen and nothing about it is stored or sent.
 - The server's log has request numbers, addresses of connections and results. It has no passwords, codes, tokens or message texts.
+- To slow down guessing and unwanted messages, the database counts tries for each address on the network and each email
+  address. These counts are deleted a day after the last try.
+- Somebody who asked for a code to sign up and never used it: their email and name are deleted a day after the code ended.
+- The key to a restaurant's POS is stored encrypted. It is deleted when the restaurant is closed. After an ordinary
+  disconnect it stays, because orders that had already arrived may still have to be read; nothing deletes it later.
 - The original message from a POS is kept so that a mistake can be repaired. Today the only POS is the simulated one.
 
 ## On the iPhone or iPad

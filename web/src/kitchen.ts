@@ -22,7 +22,7 @@ export function shownNote(portion: Portion): string | null {
 }
 
 /** Whether these words themselves speak of an allergy, in English or Spanish. Nothing is concluded where they don't. */
-export const namesAllergy = (text: string): boolean => /\ball?erg/i.test(text.normalize('NFD').replace(/\p{M}/gu, ''));
+export const namesAllergy = (text: string): boolean => /all?erg/i.test(text.normalize('NFD').replace(/\p{M}/gu, ''));
 
 const flags = (portion: Portion) => [portion.isRemake ? `remake:${portion.remakeReason ?? ''}` : '', portion.hasOpenChange ? 'changed' : ''];
 
