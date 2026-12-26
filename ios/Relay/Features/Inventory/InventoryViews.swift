@@ -523,7 +523,7 @@ struct IngredientDetailScreen: View {
             Button("Discard count", role: .destructive) {
                 Task {
                     await runner.run("void", success: String(localized: "Count discarded. On hand stays as it was.")) {
-                        try await model.command("inventory.voidCount", ["countId": .string(count.id), "reason": "Discarded before finalizing"])
+                        try await model.command("inventory.voidCount", ["countId": .string(count.id), "reason": .string(String(localized: "Discarded before finalizing"))])
                     }
                     await load()
                 }

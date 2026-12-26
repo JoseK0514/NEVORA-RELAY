@@ -116,6 +116,12 @@ test('every step of Setup, everything that needs attention and an order’s hist
   assert.deepEqual(missing, []);
 });
 
+test('what a POS connection cannot do has Spanish', () => {
+  for (const file of files(join(SRC, 'adapters')))
+    for (const m of readFileSync(file, 'utf8').matchAll(/limitations: \[/g))
+      for (const text of literals(readFileSync(file, 'utf8'), m.index + m[0].length - 1)) assert.ok(has(text), text);
+});
+
 test('what is filled in stays in its place', () => {
   const count = (s: string) => (s.match(/%(?:\d+\$)?@/g) ?? []).length;
   for (const [english, spanish] of Object.entries(SENTENCES)) {
@@ -139,7 +145,12 @@ test('names, notes and reasons are never touched', () => {
     note: 'Not connected',
     at: new Date(0),
     steps: [{ key: 'pos_connect', title: 'Connect the POS', detail: 'Not connected', done: false }],
+    limitations: ['Sample orders for the demo restaurant only. No POS is connected.'],
     none: null,
   };
-  assert.deepEqual(answerInSpanish(answer), { ...answer, steps: [{ key: 'pos_connect', title: 'Conectar el punto de venta', detail: 'Sin conectar', done: false }] });
+  assert.deepEqual(answerInSpanish(answer), {
+    ...answer,
+    steps: [{ key: 'pos_connect', title: 'Conectar el punto de venta', detail: 'Sin conectar', done: false }],
+    limitations: ['Solo órdenes de muestra para el restaurante de prueba. No hay ningún punto de venta conectado.'],
+  });
 });

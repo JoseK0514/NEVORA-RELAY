@@ -10,6 +10,8 @@
 // "tú" avoided in favour of neutral commands. Written by the development team, not yet reviewed
 // by a native-speaking cook: see docs/BUILD-STATUS.md.
 
+import { MANAGE } from './spanish-manage.mjs';
+
 export const SPANISH = {
   // Station board and pass
   'Lock': 'Bloquear',
@@ -235,7 +237,7 @@ export const SPANISH = {
   'Accept invitation': 'Aceptar invitación',
   'Password code': 'Código de contraseña',
   'The owner of the restaurant makes the code under Setup, then Team, and gives it to you in person. It works once, for one hour.':
-    'El dueño del restaurante crea el código en Setup (configuración) y luego Team (equipo), y te lo da en persona. Sirve una sola vez, durante una hora.',
+    'El dueño del restaurante crea el código en Ajustes y luego Equipo, y te lo da en persona. Sirve una sola vez, durante una hora.',
   'New password': 'Contraseña nueva',
   'Recovery code': 'Código de recuperación',
   'Use the newest code Relay gave you. Earlier ones no longer work. It works once, and you’ll get a new one to save.':
@@ -284,7 +286,7 @@ export const SPANISH = {
   'Remove pairing': 'Quitar vinculación',
   'Remove': 'Quitar',
   'No owner or manager has a PIN yet, so the pairing can’t be removed here. An owner or manager can remove this device from their own phone, under Setup, then Devices.':
-    'Ningún dueño o gerente tiene PIN todavía, así que la vinculación no se puede quitar aquí. Un dueño o gerente puede quitar este dispositivo desde su propio teléfono, en Setup (configuración) y luego Devices (dispositivos).',
+    'Ningún dueño o gerente tiene PIN todavía, así que la vinculación no se puede quitar aquí. Un dueño o gerente puede quitar este dispositivo desde su propio teléfono, en Ajustes y luego Dispositivos.',
   'Who is removing it?': '¿Quién la quita?',
   'This device stops showing tickets straight away. Anyone using it is signed out, and it must be paired again with a new code.':
     'Este dispositivo deja de mostrar órdenes de inmediato. Quien lo esté usando sale de la sesión, y hay que vincularlo de nuevo con un código nuevo.',
@@ -415,14 +417,14 @@ export const SPANISH = {
   'Use my recovery code': 'Usar mi código de recuperación',
   'For owners. The code you saved when you made your account.': 'Para dueños. El código que guardaste al crear tu cuenta.',
   'I have a code from the owner': 'Tengo un código del dueño',
-  'For managers. The owner makes it under Setup, then Team.': 'Para gerentes. El dueño lo crea en Setup (configuración) y luego Team (equipo).',
+  'For managers. The owner makes it under Setup, then Team.': 'Para gerentes. El dueño lo crea en Ajustes y luego Equipo.',
   'How do you want to choose a new password?': '¿Cómo quieres elegir una contraseña nueva?',
   'Lost your recovery code?': '¿Perdiste tu código de recuperación?',
   'If you confirmed your email, get a code by email instead.': 'Si confirmaste tu correo, mejor recibe un código por correo.',
   'If Relay is still signed in on another device, open Setup there, then My account, and confirm your email. Then a code by email works here.':
-    'Si Relay sigue abierto con tu cuenta en otro dispositivo, entra ahí a Setup (configuración) y luego Mi cuenta, y confirma tu correo. Después, un código por correo funciona aquí.',
+    'Si Relay sigue abierto con tu cuenta en otro dispositivo, entra ahí a Ajustes y luego Mi cuenta, y confirma tu correo. Después, un código por correo funciona aquí.',
   'If Relay is still signed in on another device and you know your password, open Setup there, then My account, and make a new code.':
-    'Si Relay sigue abierto con tu cuenta en otro dispositivo y sabes tu contraseña, entra ahí a Setup (configuración) y luego Mi cuenta, y crea un código nuevo.',
+    'Si Relay sigue abierto con tu cuenta en otro dispositivo y sabes tu contraseña, entra ahí a Ajustes y luego Mi cuenta, y crea un código nuevo.',
   'Otherwise nobody can look the code up or open the account for you.': 'Si no, nadie puede buscar el código ni abrir la cuenta por ti.',
   'Forgot password': 'Contraseña olvidada',
   'Sign up without a password': 'Crear cuenta sin contraseña',
@@ -447,7 +449,7 @@ export const SPANISH = {
   'At least %lld characters. You are signed out on your other devices.': 'Al menos %lld caracteres. Se cierra tu sesión en tus otros dispositivos.',
   'Enter your recovery code.': 'Escribe tu código de recuperación.',
   'It’s shown only now. You can make a new one under Setup, then My account.':
-    'Solo se muestra ahora. Puedes crear uno nuevo en Setup (configuración) y luego Mi cuenta.',
+    'Solo se muestra ahora. Puedes crear uno nuevo en Ajustes y luego Mi cuenta.',
   'Enter the pairing code.': 'Escribe el código de vinculación.',
   'Open Relay': 'Abrir Relay',
   'Relay is locked': 'Relay está bloqueado',
@@ -588,6 +590,9 @@ export const SPANISH = {
   'For %lld days. Leave it off on a device you share.': 'Durante %lld días. No lo actives en un dispositivo compartido.',
   'Your password': 'Tu contraseña',
   'Use a code by email instead': 'Mejor usar un código por correo',
+
+  // The owner and manager screens
+  ...MANAGE,
 };
 
 /// Swift sources whose every string must have a translation above. The rest of the app (owner and
