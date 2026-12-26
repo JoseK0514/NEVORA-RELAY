@@ -42,6 +42,7 @@ struct IntegrationScreen: View {
                         }
                         if let error = connection.lastError {
                             Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.statusWarning)
+                                .spoken(as: error)
                         }
                     }
                     .accessibilityIdentifier("integration-status")
@@ -261,6 +262,7 @@ struct IntegrationScreen: View {
             } else if choicesFor == connection.id, let choicesError {
                 Label(choicesError, systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(Color.statusWarning)
+                    .spoken(as: choicesError)
                     .accessibilityIdentifier("pos-locations-error")
                 Button("Try again") { Task { await loadChoices(for: connection.id) } }
                     .frame(minHeight: 44)
@@ -1311,7 +1313,7 @@ private struct RecoveryCountSheet: View {
     @State private var amount = ""
 
     var body: some View {
-        FormSheet(title: balance.name, confirmTitle: String(localized: "Record count"), confirmDisabled: Quantity.parseInput(amount) == nil,
+        FormSheet(title: String(localized: "Count"), confirmTitle: String(localized: "Record count"), confirmDisabled: Quantity.parseInput(amount) == nil,
                   staysPut: true, runner: runner, confirm: submit) {
             Section {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -1322,7 +1324,13 @@ private struct RecoveryCountSheet: View {
                     Text(Quantity.unitLabel(balance.baseUnit)).foregroundStyle(.secondary).accessibilityHidden(true)
                 }
             } header: {
-                Text("What is actually on the shelf")
+                // In the title a long name would be cut between the two buttons.
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(balance.name).font(.headline).foregroundStyle(Color.primary)
+                    Text("What is actually on the shelf")
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("recovery-ingredient")
             } footer: {
                 Text(OwnerWords.recoveryCount(typed: amount, restored: balance.onHand, unit: balance.baseUnit))
                     .foregroundStyle(!amount.isEmpty && Quantity.parseInput(amount) == nil ? Color.statusCritical : Color.secondary)

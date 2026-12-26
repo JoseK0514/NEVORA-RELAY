@@ -796,6 +796,14 @@ struct FormSheet<Content: View>: View {
     }
 }
 
+extension View {
+    /// Read out as these words alone. On its own, the symbol of a Label is an element too, with a
+    /// name such as "person.fill".
+    func spoken(as words: String) -> some View {
+        accessibilityElement(children: .ignore).accessibilityLabel(Text(verbatim: words))
+    }
+}
+
 private extension View {
     @ViewBuilder func fullHeight(_ wanted: Bool) -> some View {
         if wanted { presentationSizing(.page) } else { self }

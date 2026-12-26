@@ -11,7 +11,14 @@ final class DailyWorkUITests: RelayUITestCase {
 
     override func setUp() {
         super.setUp()
+        // One run reports every size that is too small, not only the first.
+        continueAfterFailure = true
         addTeardownBlock { try? Faults.clear() }
+    }
+
+    /// The button itself: what carries the identifier in a bar can be a wrapper that is always enabled.
+    private func button(_ identifier: String) -> XCUIElement {
+        app.buttons.matching(identifier: identifier).firstMatch
     }
 
     // MARK: The station
@@ -94,7 +101,8 @@ final class DailyWorkUITests: RelayUITestCase {
 
         // The answer to a Start gets lost. The app does not say that it was not sent, and the ticket
         // shows what became of it.
-        let start = reveal("start-\(single)-1", "Start of the single burger")
+        let start = element("start-\(single)-1")
+        scroll(to: start, "Start of the single burger", maxSwipes: 20)
         try Faults.set(.lose, "/commands")
         press(start)
         let alert = app.alerts["We can’t tell if this was saved"]
@@ -164,7 +172,7 @@ final class DailyWorkUITests: RelayUITestCase {
         scroll(to: element("menu-Soda"), "Soda on the menu")
         tap("menu-Soda", opening: "menu-recipe")
         XCTAssertTrue(waitFor(element("menu-recipes-error"), "why the recipes are missing", timeout: 30).label.contains("stays as it is"))
-        XCTAssertFalse(element("menu-recipe").isEnabled, "There is nothing to choose from yet")
+        XCTAssertFalse(button("menu-recipe").isEnabled, "There is nothing to choose from yet")
         capture("work-20-recipes-not-loaded")
         toggleOn("menu-station-Fry")
         tap("sheet-confirm")
@@ -176,7 +184,7 @@ final class DailyWorkUITests: RelayUITestCase {
         tap("menu-Soda", opening: "menu-recipes-retry")
         try Faults.clear()
         tap("menu-recipes-retry")
-        waitUntil("the recipes are here", timeout: 30) { !self.element("menu-recipes-error").exists && self.element("menu-recipe").isEnabled }
+        waitUntil("the recipes are here", timeout: 30) { !self.element("menu-recipes-error").exists && self.button("menu-recipe").isEnabled }
         capture("work-21-recipes-loaded")
         tap("sheet-confirm")
         waitUntil("the sheet closes", timeout: 30) { !self.element("sheet-confirm").exists }
@@ -205,7 +213,7 @@ final class DailyWorkUITests: RelayUITestCase {
         let gap = reveal("recipe-gap", "what is still missing")
         capture("work-24-publish-gap")
         XCTAssertTrue(gap.label.contains("ingredient"), "saw “\(gap.label)”")
-        XCTAssertFalse(element("sheet-confirm").isEnabled)
+        XCTAssertFalse(button("sheet-confirm").isEnabled)
         scroll(to: element("component-ingredient"), "the ingredient to choose", direction: .down)
         tap("component-ingredient")
         let search = waitFor(app.searchFields.firstMatch, "the search over the ingredients", timeout: 20)
@@ -244,7 +252,7 @@ final class DailyWorkUITests: RelayUITestCase {
 
     // MARK: The manager's day
 
-    func testTheDayItsTimesAndWhatAFingerHits() throws {
+    func testADayWithItsTimesAndWhatAFingerHits() throws {
         let api = try OwnerAPI()
         let ticket = String(format: "39%02d", Int(Date().timeIntervalSince1970) % 100)
         _ = try api.posSendTicket(ticket: ticket, table: "12", items: [["catalogId": "itm_fries", "qty": "1", "hold": "NONE", "mods": []]])
@@ -272,7 +280,7 @@ final class DailyWorkUITests: RelayUITestCase {
 
         // The pass on the owner's phone: the remake of one portion and its reasons.
         openTab("Kitchen")
-        reveal("ticket-\(ticket)", "the ticket at the pass")
+        scroll(to: element("ticket-\(ticket)"), "the ticket at the pass", maxSwipes: 20)
         let part = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "remake-\(ticket)-")).firstMatch
         if !part.exists { showEachPortion(ticket) }
         expectTarget("remake-\(ticket)-1")
@@ -285,10 +293,10 @@ final class DailyWorkUITests: RelayUITestCase {
         let day = element("review-day").label
         expectTarget("day-previous")
         expectTarget("day-next")
-        XCTAssertFalse(element("day-next").isEnabled, "There is no tomorrow yet")
+        XCTAssertFalse(button("day-next").isEnabled, "There is no tomorrow yet")
         tap("day-previous")
         waitUntil("the day before", timeout: 30) { self.element("review-day").exists && self.element("review-day").label != day }
-        XCTAssertTrue(element("day-next").isEnabled)
+        XCTAssertTrue(button("day-next").isEnabled)
         capture("work-32-daily-review")
         goBack()
 
@@ -401,11 +409,12 @@ final class DailyWorkUITests: RelayUITestCase {
         XCTAssertEqual(try api.stock(beans).onHand, "2.000000")
 
         tap("recovery-count-\(beans)", opening: "recovery-amount")
-        XCTAssertFalse(element("sheet-confirm").isEnabled, "Nothing to record yet")
+        XCTAssertFalse(button("sheet-confirm").isEnabled, "Nothing to record yet")
+        XCTAssertTrue(element("recovery-ingredient").label.contains(beans), "The ingredient is named beside its amount")
         type("1.75", into: "recovery-amount")
         let effect = element("recovery-effect").label
         XCTAssertTrue(effect.contains("On hand becomes 1.750 kg") && effect.contains("2.000 kg"), "saw “\(effect)”")
-        XCTAssertEqual(element("sheet-confirm").label, "Record count")
+        XCTAssertEqual(button("sheet-confirm").label, "Record count")
         capture("work-41-recovery-count")
         tap("sheet-confirm")
         waitUntil("the count is on the server", timeout: 30) { Decimal(string: (try? api.stock(beans).onHand) ?? "") == Decimal(string: "1.75") }

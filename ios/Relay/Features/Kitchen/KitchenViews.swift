@@ -90,7 +90,9 @@ struct KitchenShell: View {
             ForEach(mode == .station && !stations.isEmpty ? stations : [place], id: \.self) { name in
                 Text(name).font(.headline)
             }
-            Label(workspace.userName, systemImage: "person.fill").accessibilityIdentifier("who-full-name")
+            Label(workspace.userName, systemImage: "person.fill")
+                .spoken(as: workspace.userName)
+                .accessibilityIdentifier("who-full-name")
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding()

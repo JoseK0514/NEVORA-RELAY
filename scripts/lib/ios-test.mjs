@@ -437,7 +437,10 @@ async function main() {
         say('== A station screen left alone (iPhone)');
         results.push(await runTests('left-alone-iphone', phone, ['RelayUITests/LeftAloneTests'], out, env));
         say('== The work of a day when something does not go as planned (iPhone)');
-        results.push(await runTests('daily-work-iphone', phone, ['RelayUITests/DailyWorkUITests'], out, env));
+        // In two parts, each well inside the time for one run. The station's comes last: it fills the board.
+        const daily = (names) => names.map((name) => `RelayUITests/DailyWorkUITests/${name}`);
+        results.push(await runTests('daily-work-owner-iphone', phone, daily(['testADayWithItsTimesAndWhatAFingerHits', 'testAListThatCouldNotBeReadNeverLosesARecipe', 'testACountAfterARestoreSaysWhatItDoes']), out, env));
+        results.push(await runTests('daily-work-station-iphone', phone, daily(['testAStationOnABadConnection']), out, env));
       }
       if (inGroup('owner')) {
         say('== Reconnect, changed order and revocation (iPad)');

@@ -134,6 +134,7 @@ struct RecipeDetailScreen: View {
                 if let error = versions.error {
                     Label(versionsNotice(error), systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(Color.statusWarning)
+                        .spoken(as: versionsNotice(error))
                         .accessibilityIdentifier("recipe-versions-error")
                     Button("Try again") { Task { await loadVersions() } }
                         .frame(minHeight: 44)
@@ -725,8 +726,10 @@ struct MenuItemSheet: View {
                 .disabled(!link.loaded)
                 .accessibilityIdentifier("menu-recipe")
                 if let recipesError {
-                    Label("The recipes couldn’t be loaded, so this one stays as it is. \(recipesError)", systemImage: "exclamationmark.triangle.fill")
+                    let notice = String(localized: "The recipes couldn’t be loaded, so this one stays as it is. \(recipesError)")
+                    Label(notice, systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(Color.statusWarning)
+                        .spoken(as: notice)
                         .accessibilityIdentifier("menu-recipes-error")
                     Button("Try again") { Task { await loadRecipes() } }
                         .frame(minHeight: 44)
