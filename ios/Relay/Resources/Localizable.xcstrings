@@ -1921,6 +1921,16 @@
         }
       }
     },
+    "Report a mistake with one" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avisar de un error en uno"
+          }
+        }
+      }
+    },
     "Reserved" : {
       "localizations" : {
         "es" : {
@@ -2101,6 +2111,16 @@
         }
       }
     },
+    "Shows the station and the name in full" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muestra la estación y el nombre completos"
+          }
+        }
+      }
+    },
     "Sign in" : {
       "localizations" : {
         "es" : {
@@ -2241,6 +2261,16 @@
         }
       }
     },
+    "Station" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estación"
+          }
+        }
+      }
+    },
     "Stay signed in" : {
       "localizations" : {
         "es" : {
@@ -2341,6 +2371,16 @@
         }
       }
     },
+    "The connection was lost before the answer came. When it is back, check what was saved before you do it again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se cortó la conexión antes de que llegara la respuesta. Cuando vuelva, revisa qué se guardó antes de hacerlo otra vez."
+          }
+        }
+      }
+    },
     "The first one is recorded as waste. A new one goes to the kitchen and uses stock when it is started." : {
       "localizations" : {
         "es" : {
@@ -2427,6 +2467,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El servidor mandó algo que esta versión de la app no puede leer. Actualiza la app o intenta de nuevo."
+          }
+        }
+      }
+    },
+    "The tickets couldn’t be refreshed." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron actualizar las órdenes."
+          }
+        }
+      }
+    },
+    "The tickets couldn’t be refreshed. They were last updated at %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron actualizar las órdenes. Se actualizaron por última vez a las %@."
           }
         }
       }
@@ -2831,6 +2891,16 @@
         }
       }
     },
+    "Trying…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Intentando…"
+          }
+        }
+      }
+    },
     "Type a reason or choose what happened to the food" : {
       "localizations" : {
         "es" : {
@@ -2957,6 +3027,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Desperdicio"
+          }
+        }
+      }
+    },
+    "We can’t tell if this was saved" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No sabemos si esto se guardó"
           }
         }
       }

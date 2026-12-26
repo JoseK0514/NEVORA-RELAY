@@ -12,13 +12,15 @@ struct KitchenShell: View {
     let workspace: Workspace
     let mode: BoardMode
     @State private var confirmSignOut = false
+    @State private var showsWho = false
 
     var body: some View {
         NavigationStack {
             BoardScreen(workspace: workspace, mode: mode)
-                .navigationTitle(title)
+                .navigationTitle(place)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
+                    ToolbarItem(placement: .principal) { who }
                     ToolbarItem(placement: .topBarLeading) {
                         if workspace.isSharedDevice {
                             Button {
@@ -44,14 +46,55 @@ struct KitchenShell: View {
         }
     }
 
-    private var title: String {
+    private var stations: [String] { live.board?.stations.map(\.label) ?? [] }
+
+    /// What the screen is for: the first thing somebody walking up to it reads.
+    private var place: String {
         switch mode {
-        case .expediter:
-            return String(localized: "Pass · \(workspace.userName)")
-        case .station:
-            let stations = live.board?.stations.map(\.label).joined(separator: " + ") ?? ""
-            return stations.isEmpty ? workspace.userName : "\(stations) · \(workspace.userName)"
+        case .expediter: return String(localized: "Pass")
+        case .station: return stations.isEmpty ? String(localized: "Station") : stations.joined(separator: " + ")
         }
+    }
+
+    /// The place, and under it whose session this is. The bar has room for a few words only, so a tap
+    /// shows both in full, and VoiceOver reads them in full.
+    private var who: some View {
+        Button { showsWho = true } label: {
+            VStack(spacing: 0) {
+                Text(place).font(.headline)
+                Text(workspace.userName).font(.footnote).foregroundStyle(.secondary)
+            }
+            .lineLimit(1)
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        // A bar does not grow with the text. Held down, it is shown large, as everything in a bar is.
+        .dynamicTypeSize(...DynamicTypeSize.large)
+        .accessibilityShowsLargeContentViewer { Text(verbatim: "\(place) · \(workspace.userName)") }
+        .accessibilityLabel(Text(verbatim: "\(place), \(workspace.userName)"))
+        .accessibilityAddTraits(.isHeader)
+        .accessibilityHint(Text("Shows the station and the name in full"))
+        .accessibilityIdentifier("who-is-here")
+        .popover(isPresented: $showsWho) {
+            ViewThatFits(in: .vertical) {
+                whoInFull
+                ScrollView { whoInFull }
+            }
+            .presentationCompactAdaptation(.popover)
+        }
+    }
+
+    private var whoInFull: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(mode == .station && !stations.isEmpty ? stations : [place], id: \.self) { name in
+                Text(name).font(.headline)
+            }
+            Label(workspace.userName, systemImage: "person.fill").accessibilityIdentifier("who-full-name")
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding()
+        .frame(minWidth: 220, maxWidth: 340, alignment: .leading)
     }
 }
 
@@ -91,7 +134,12 @@ struct BoardScreen: View {
     @State private var clock = Date()
     /// Where the open tickets stand. It changes only while nobody is touching the screen.
     @State private var places: [KitchenWork.Place] = []
-    @State private var showsInterrupted = false
+    /// Why the tickets may be old, once it was calm enough to say so.
+    @State private var shownOldBoard: KitchenWork.OldBoard?
+    @State private var retrying = false
+    /// The rows that somebody opened, by ticket. Kept here because a ticket scrolled out of sight
+    /// forgets what it holds itself, and its rows would be closed when it comes back.
+    @State private var openRows: [String: Set<String>] = [:]
     /// The preparation whose total was tapped; its tickets are outlined until it is tapped again.
     @State private var highlighted: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -141,7 +189,7 @@ struct BoardScreen: View {
         .safeAreaInset(edge: .top, spacing: 0) { statusBar }
         .onChange(of: liveOrders, initial: true) { _, now in places = KitchenWork.places(before: places, now: now) }
         .task(id: liveOrders.map(\.id)) { await settleTickets() }
-        .task(id: live.interrupted) { await showConnectionNotice() }
+        .task(id: oldBoard) { await showConnectionNotice() }
         // Set anew each time a board is shown.
         .onChange(of: live.lastSyncedAt, initial: true) { _, _ in noteTickets() }
         .task(id: nextEnd) { await waitForNextEnd() }
@@ -231,9 +279,28 @@ struct BoardScreen: View {
     /// The notice stands above the tickets and moves them down, so it too waits for a calm moment,
     /// though never long: a cook has to know that the tickets are old.
     private func showConnectionNotice() async {
-        guard showsInterrupted != live.interrupted else { return }
+        guard shownOldBoard != oldBoard else { return }
         do { try await Hands.shared.calm(quiet: 0.9, atMost: 2) } catch { return }
-        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { showsInterrupted = live.interrupted }
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { shownOldBoard = oldBoard }
+    }
+
+    private var oldBoard: KitchenWork.OldBoard? {
+        KitchenWork.oldBoard(interrupted: live.interrupted, streamOpen: live.streamOpen, refreshFailed: live.refreshFailed)
+    }
+
+    /// The connection is there and the tickets could not be read again. They stay, with their time.
+    private var refreshText: String {
+        guard live.board != nil, let at = live.lastSyncedAt else { return String(localized: "The tickets couldn’t be refreshed.") }
+        return String(localized: "The tickets couldn’t be refreshed. They were last updated at \(Format.time(at, timeZone: workspace.timeZone)).")
+    }
+
+    private func retry() {
+        guard !retrying else { return }
+        retrying = true
+        Task {
+            await live.refresh()
+            retrying = false
+        }
     }
 
     /// While the link is down the tickets on screen are old, and the banner says how old.
@@ -261,14 +328,21 @@ struct BoardScreen: View {
     /// Shown only while there is something to say; an empty bar would still draw its background.
     @ViewBuilder private var statusBar: some View {
         let totals = self.totals
-        let hasNotice = showsInterrupted || live.authorityNotice != nil
+        let hasNotice = shownOldBoard != nil || live.authorityNotice != nil
         if hasNotice || !totals.isEmpty || nothingLeft {
             VStack(spacing: 6) {
                 if hasNotice {
                     VStack(spacing: 6) {
-                        if showsInterrupted {
+                        switch shownOldBoard {
+                        case .reconnecting?:
                             Banner(text: connectionText, tone: .warning)
                                 .accessibilityIdentifier("connection-banner")
+                        case .notRefreshed?:
+                            Banner(text: refreshText, tone: .warning,
+                                   actionTitle: retrying ? String(localized: "Trying…") : String(localized: "Retry"), action: retry)
+                                .accessibilityIdentifier("refresh-banner")
+                        case nil:
+                            EmptyView()
                         }
                         if let notice = live.authorityNotice {
                             Banner(text: notice, tone: .critical, actionTitle: String(localized: "OK")) { live.authorityNotice = nil }
@@ -330,6 +404,7 @@ struct BoardScreen: View {
                                 .frame(minHeight: 30)
                         }
                         .buttonStyle(.bordered)
+                        .accessibilityValue(showsHandedOff ? Text("Expanded") : Text("Collapsed"))
                         .accessibilityHint(Text("Handed-off tickets stay here for replacements"))
                         .accessibilityIdentifier("handed-off-toggle")
                         if showsHandedOff { grid(KitchenWork.settled(done)) }
@@ -368,16 +443,22 @@ struct BoardScreen: View {
                           highlighted: highlighted.map { KitchenWork.contributes(order, to: $0) } ?? false,
                           canReport: workspace.can("kitchen.work"),
                           serverClockOffset: live.serverClockOffset,
+                          open: rows(of: order),
                           act: { tasks, step in whenAllowed(order) { await carryOut(step, order: order, tasks: tasks) } },
                           report: { portion in open(.mistake(order, portion), on: order) })
         case .expediter:
             ExpediterTicket(order: order, workspace: workspace, runner: runner,
                             isNew: arrivals.isNew(order, at: clock),
                             canUndoHandoff: KitchenWork.canUndoHandoff(order, serverNow: serverNow),
+                            open: rows(of: order),
                             handoff: { whenAllowed(order) { await handoff(order) } },
                             undoHandoff: { whenAllowed(order) { await undoHandoff(order) } },
                             present: { item in open(item, on: order) })
         }
+    }
+
+    private func rows(of order: BoardOrder) -> Binding<Set<String>> {
+        Binding(get: { openRows[order.id] ?? [] }, set: { openRows[order.id] = $0.isEmpty ? nil : $0 })
     }
 
     /// A ticket that has just come is heard, felt and announced, so it is noticed without watching the
@@ -541,12 +622,14 @@ struct BoardScreen: View {
         let error = first as? APIError
         var reasons: [String] = []
         if case let .server(_, _, _, serverReasons, _)? = error { reasons = serverReasons }
-        let words = error?.message(for: command) ?? first.userMessage
+        // Sent, and no answer: it may have been done. The board shows it once the connection is back.
+        let unanswered = refusals.first { $0 is UnansweredWrite } as? UnansweredWrite
+        let words = unanswered?.message ?? error?.message(for: command) ?? first.userMessage
         if outcome.done > 0 {
             let part = String(localized: "Ticket \(order.displayReference): \(outcome.done) of \(count) went through.")
             runner.failure = ActionRunner.Failure(title: String(localized: "Not all of it was sent"), message: part + " " + words, reasons: [], code: error?.code)
         } else {
-            runner.failure = ActionRunner.Failure(title: error?.title ?? String(localized: "Couldn’t do that"), message: words, reasons: reasons, code: error?.code)
+            runner.failure = ActionRunner.Failure(title: unanswered?.title ?? error?.title ?? String(localized: "Couldn’t do that"), message: words, reasons: reasons, code: error?.code)
         }
     }
 }
@@ -577,16 +660,27 @@ struct TicketHeader: View {
                             .fixedSize()
                     }
                 }
-                Text(serviceLine)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                // Eaten here or packed to go decides how the food is plated, so it is read with the number.
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Image(systemName: Self.serviceSymbol(order.serviceType)).accessibilityHidden(true)
+                    Text(serviceLine).fixedSize(horizontal: false, vertical: true)
+                }
+                .font(.headline)
             }
         } more: {
             if let start = order.firstReleasedAt, order.readiness != "handed_off" {
-                ElapsedLabel(since: start, escalates: true)
+                ElapsedLabel(since: start, escalates: true, large: true)
             }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    static func serviceSymbol(_ type: String) -> String {
+        switch type {
+        case "takeout": return "bag.fill"
+        case "delivery": return "car.fill"
+        default: return "fork.knife"
+        }
     }
 
     private var serviceLine: String {
@@ -672,22 +766,16 @@ struct PreparationSummary: View {
             VStack(alignment: .leading, spacing: 4) {
                 if let station {
                     Text(station)
-                        .font(.caption.weight(.semibold))
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.secondary)
                 }
                 Text(portion.displayName)
-                    .font(.headline)
+                    .font(.title3.weight(.semibold))
                     .fixedSize(horizontal: false, vertical: true)
                 ForEach(Array(portion.modifiers.enumerated()), id: \.offset) { _, modifier in
-                    Label(KitchenWords.modifier(modifier), systemImage: "arrow.turn.down.right")
-                        .font(.subheadline.weight(.semibold))
-                        .fixedSize(horizontal: false, vertical: true)
+                    detail(KitchenWords.modifier(modifier), symbol: "arrow.turn.down.right")
                 }
-                if let note = portion.shownNote {
-                    Label(note, systemImage: "text.bubble.fill")
-                        .font(.subheadline.weight(.semibold))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                if let note = portion.shownNote { detail(note, symbol: "text.bubble.fill") }
                 switch progress {
                 case let .waiting(stations)?:
                     Label(stations, systemImage: "hourglass")
@@ -712,6 +800,18 @@ struct PreparationSummary: View {
                 }
             }
         }
+    }
+}
+
+private extension PreparationSummary {
+    /// What makes this one different. Words about an allergy stand out as strongly as the screen
+    /// allows. They are the ticket's own: nothing is added, and their absence is not remarked on.
+    @ViewBuilder func detail(_ words: String, symbol: String) -> some View {
+        let allergy = KitchenWork.namesAllergy(words)
+        Label(words, systemImage: allergy ? "exclamationmark.triangle.fill" : symbol)
+            .font(allergy ? .title3.weight(.bold) : .headline)
+            .foregroundStyle(allergy ? Color.statusCritical : Color.primary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -821,10 +921,10 @@ struct StationTicket: View {
     var canReport = false
     /// How far the server's clock is ahead of this device's; the time left to undo is the server's.
     var serverClockOffset: TimeInterval = 0
+    @Binding var open: Set<String>
     /// One step for these portions of a row.
     let act: ([Portion.Task], KitchenStep) -> Void
     let report: (Portion) -> Void
-    @State private var open: Set<String> = []
     @State private var fresh = FreshButtons()
 
     private var runIsOpen: Bool { order.run?.state == "active" || order.run?.state == "ready" }
@@ -905,7 +1005,7 @@ struct StationTicket: View {
                         Button {
                             report(group.portion)
                         } label: {
-                            Label("Report a mistake", systemImage: "exclamationmark.bubble")
+                            Label(mistakeTitle(group), systemImage: "exclamationmark.bubble")
                                 .frame(minHeight: 30)
                         }
                         .buttonStyle(.bordered)
@@ -920,10 +1020,16 @@ struct StationTicket: View {
                 Button {
                     report(group.portion)
                 } label: {
-                    Label("Report a mistake", systemImage: "exclamationmark.bubble")
+                    Label(mistakeTitle(group), systemImage: "exclamationmark.bubble")
                 }
             }
         }
+    }
+
+    /// The portions of a row are the same food at the same step, so any one of them stands for the
+    /// one that went wrong. The words say that the others are left alone.
+    private func mistakeTitle(_ group: KitchenWork.StationGroup) -> String {
+        group.count > 1 ? String(localized: "Report a mistake with one") : String(localized: "Report a mistake")
     }
 
     @ViewBuilder private func summary(_ group: KitchenWork.StationGroup, namesStation: Bool, isOpen: Bool) -> some View {
@@ -1100,9 +1206,8 @@ struct StationTicket: View {
     }
 
     private func notReady(_ entry: KitchenWork.Entry) -> some View {
-        Button("Not ready") { act([entry.task], .notReady) }
+        Button { act([entry.task], .notReady) } label: { Text("Not ready").frame(minHeight: 30) }
             .buttonStyle(.bordered)
-            .frame(minHeight: 44)
             .disabled(runner.isPending(entry.task.id))
             .accessibilityLabel(Text("Mark \(entry.portion.displayName), portion \(entry.portion.portionNo) not ready"))
             .accessibilityIdentifier("recall-\(order.displayReference)-\(entry.portion.portionNo)")
@@ -1149,10 +1254,10 @@ struct ExpediterTicket: View {
     var isNew = false
     /// The reader handed this off a moment ago and may take it back.
     var canUndoHandoff = false
+    @Binding var open: Set<String>
     let handoff: () -> Void
     let undoHandoff: () -> Void
     let present: (BoardScreen.BoardSheet) -> Void
-    @State private var open: Set<String> = []
     @State private var fresh = FreshButtons()
     @Environment(\.ticketTargetMinutes) private var target
     @Environment(\.serverClockOffset) private var serverClockOffset
@@ -1318,9 +1423,8 @@ struct ExpediterTicket: View {
 
     @ViewBuilder private func decisionButtons(_ change: BoardOrder.Change) -> some View {
         ForEach(change.allowedDecisions, id: \.self) { decision in
-            Button(DecisionSheet.title(decision)) { present(.decision(order, change, decision)) }
+            Button { present(.decision(order, change, decision)) } label: { Text(DecisionSheet.title(decision)).frame(minHeight: 30) }
                 .buttonStyle(.bordered)
-                .frame(minHeight: 44)
                 .accessibilityIdentifier("decision-\(decision)-\(order.displayReference)")
         }
     }

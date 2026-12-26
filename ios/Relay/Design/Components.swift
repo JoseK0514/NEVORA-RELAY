@@ -378,6 +378,9 @@ final class ActionRunner: ObservableObject {
             if case let .server(_, _, _, serverReasons, _) = error { reasons = serverReasons } else { reasons = [] }
             failure = Failure(title: error.title, message: error.message, reasons: reasons, code: error.code)
             return false
+        } catch let error as UnansweredWrite {
+            failure = Failure(title: error.title, message: error.message, reasons: [])
+            return false
         } catch {
             failure = Failure(title: String(localized: "Couldn’t do that"), message: error.userMessage, reasons: [])
             return false
@@ -570,6 +573,23 @@ struct ValueRow: View {
     }
 }
 
+/// Names the restaurant's time zone where times are read, for somebody whose own clock shows another
+/// time. For everybody else it is not there.
+struct ZoneNote: View {
+    let timeZone: TimeZone
+
+    var body: some View {
+        if let note = Format.zoneNote(timeZone) {
+            Text(note)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .textCase(nil)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("zone-note")
+        }
+    }
+}
+
 /// On hand, reserved and available, always shown as three separate numbers.
 struct StockFigures: View {
     let onHand: String
@@ -688,6 +708,8 @@ struct ElapsedLabel: View {
     /// target time, and again at twice that. The change is in weight, symbol and words as well
     /// as colour.
     var escalates = false
+    /// Larger, for a ticket that is read from a step away.
+    var large = false
     @Environment(\.ticketTargetMinutes) private var target
     @Environment(\.serverClockOffset) private var offset
 
@@ -711,7 +733,7 @@ struct ElapsedLabel: View {
                     Text(text)
                 }
             }
-            .font(tone == .neutral ? .subheadline : .subheadline.weight(.semibold))
+            .font((large ? Font.headline : .subheadline).weight(tone != .neutral || large ? .semibold : .regular))
             .monospacedDigit()
             .foregroundStyle(tone == .neutral ? Color.secondary : tone.textColor)
             .accessibilityLabel(Text(label(elapsed, tone)))
@@ -859,25 +881,24 @@ struct ReasonField: View {
 
     var body: some View {
         if !suggestions.isEmpty {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(suggestions, id: \.self) { suggestion in
-                        let chosen = text == suggestion
-                        Button {
-                            text = suggestion
-                        } label: {
-                            Label(suggestion, systemImage: chosen ? "checkmark" : "plus")
-                                .labelStyle(.titleAndIcon)
-                                .frame(minHeight: 30)
-                        }
-                        .buttonStyle(.bordered)
-                        .tint(chosen ? Color.actionFill : nil)
-                        .accessibilityAddTraits(chosen ? .isSelected : [])
-                        .accessibilityIdentifier("reason-choice-\(suggestion)")
+            // All of them are in sight: none waits beyond an edge for somebody to find it.
+            WrappingRow(spacing: 8) {
+                ForEach(suggestions, id: \.self) { suggestion in
+                    let chosen = text == suggestion
+                    Button {
+                        text = suggestion
+                    } label: {
+                        Label(suggestion, systemImage: chosen ? "checkmark" : "plus")
+                            .labelStyle(.titleAndIcon)
+                            .frame(minHeight: 30)
                     }
+                    .buttonStyle(.bordered)
+                    .tint(chosen ? Color.actionFill : nil)
+                    .accessibilityAddTraits(chosen ? .isSelected : [])
+                    .accessibilityIdentifier("reason-choice-\(suggestion)")
                 }
-                .padding(.vertical, 2)
             }
+            .padding(.vertical, 2)
             .accessibilityElement(children: .contain)
         }
         TextField(prompt, text: $text, axis: .vertical)
@@ -944,6 +965,7 @@ struct OneTimeCodeView: View {
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.large)
+                .accessibilityIdentifier("code-share")
                 Spacer()
             }
             .padding()

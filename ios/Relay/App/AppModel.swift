@@ -625,10 +625,11 @@ final class AppModel: ObservableObject {
         let commandId = UUID().uuidString.lowercased()
         let body: JSONValue = ["commandId": .string(commandId), "type": .string(type), "payload": payload]
         var attempt = 0
+        let delivery = Delivery()
         while true {
             let token = api.sessionToken
             do {
-                let receipt: CommandReceipt = try await api.post("/locations/\(locationId)/commands", body: body)
+                let receipt: CommandReceipt = try await Delivery.$current.withValue(delivery) { try await api.post("/locations/\(locationId)/commands", body: body) }
                 return receipt
             } catch APIError.unreachable {
                 attempt += 1
@@ -636,7 +637,7 @@ final class AppModel: ObservableObject {
                 if let known: CommandReceipt = try? await api.get("/locations/\(locationId)/commands/\(commandId)") {
                     return known
                 }
-                if attempt >= 3 { throw APIError.unreachable }
+                if attempt >= 3 { throw delivery.error }
                 try await Task.sleep(for: .seconds(Double(attempt)))
             } catch let error as APIError where error.needsPin {
                 // The board stays. Whoever tapped is asked for their PIN over it.

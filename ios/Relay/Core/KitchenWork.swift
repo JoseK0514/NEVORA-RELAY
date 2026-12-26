@@ -130,6 +130,23 @@ enum KitchenWork {
             && now.readiness == saw.readiness && versions(now) == versions(saw) && mine(now) == mine(saw)
     }
 
+    /// Why the tickets on screen may be old. A lost connection and a board that could not be read are
+    /// not the same: the first mends itself, and on the second the reader may want to try again.
+    enum OldBoard: Equatable { case reconnecting, notRefreshed }
+
+    static func oldBoard(interrupted: Bool, streamOpen: Bool, refreshFailed: Bool) -> OldBoard? {
+        if interrupted, !streamOpen { return .reconnecting }
+        return interrupted || refreshFailed ? .notRefreshed : nil
+    }
+
+    /// Whether the ticket itself speaks of an allergy, in English or Spanish. It only decides how
+    /// strongly those words are shown. A ticket without them says nothing about allergies, and the
+    /// app must not say anything about them either.
+    static func namesAllergy(_ text: String) -> Bool {
+        let plain = text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+        return ["allerg", "alerg"].contains { plain.contains($0) }
+    }
+
     /// The reader's rows for a ticket, in ticket order.
     static func stationGroups(_ order: BoardOrder) -> [StationGroup] {
         var keys: [String] = []
