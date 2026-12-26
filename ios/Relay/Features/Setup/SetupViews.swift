@@ -34,7 +34,7 @@ struct CreateRestaurantView: View {
                         LabeledContent("Time zone", value: timezone.replacingOccurrences(of: "_", with: " "))
                     }
                     DatePicker("Service day starts at", selection: $cutoff, displayedComponents: .hourAndMinute)
-                        .environment(\.timeZone, TimeZone(identifier: "UTC")!)
+                        .environment(\.timeZone, ServiceDay.utc)
                 } footer: {
                     Text("Orders placed after midnight but before this time count toward the previous day. You can change both later.")
                 }

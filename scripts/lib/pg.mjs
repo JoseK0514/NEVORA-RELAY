@@ -216,6 +216,25 @@ export function ageSessions(name, deviceLabel) {
   return Number(aged);
 }
 
+/**
+ * Puts one location of a disposable test database into recovery with the server's own coordinator, as
+ * after a restore from a backup. Used by the iOS UI tests, so somebody can review it on the screen.
+ */
+export async function beginTestRecovery(name, control, locationId) {
+  for (const db of [name, control]) if (!/^relay_test_[a-z0-9_]{4,40}$/.test(db)) throw new Error(`Refusing to begin a recovery in database "${db}".`);
+  const { beginRecovery, openRegistry } = await import('../../backend/src/app/recovery.ts');
+  const registry = openRegistry(urls(control).owner);
+  try {
+    return await beginRecovery(urls(name).owner, registry, {
+      locationId,
+      fencingEvidence: 'UI test on a disposable database: nothing was restored and no other writer exists.',
+      reason: 'UI test of the recovery screen',
+    });
+  } finally {
+    await registry.close();
+  }
+}
+
 export function listDatabases(prefix) {
   return psqlAdmin(`SELECT datname FROM pg_database WHERE datname LIKE '${prefix}%'`).split('\n').filter(Boolean);
 }

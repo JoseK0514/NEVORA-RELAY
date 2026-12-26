@@ -142,12 +142,11 @@ struct SimulatedPOSScreen: View {
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                             SideBySide(spacing: 8) {
-                                Button("Deliver") { Task { await post("/events/\(event.id)/deliver", [:], key: event.id) } }
-                                Button("Resend") { Task { await post("/events/\(event.id)/resend", [:], key: event.id) } }
-                                Button("Skip") { Task { await post("/events/\(event.id)/skip", [:], key: event.id) } }
+                                eventButton("Deliver", event.id, "deliver")
+                                eventButton("Resend", event.id, "resend")
+                                eventButton("Skip", event.id, "skip")
                             }
                             .buttonStyle(.bordered)
-                            .frame(minHeight: 44)
                         }
                     }
                 }
@@ -164,6 +163,12 @@ struct SimulatedPOSScreen: View {
         .managerToolbar()
         .task(id: live.changeCount) { await load() }
         .actionFeedback(runner)
+    }
+
+    /// The height is on each button's own label: around them it would only add room beside the buttons.
+    private func eventButton(_ title: LocalizedStringKey, _ id: String, _ step: String) -> some View {
+        Button { Task { await post("/events/\(id)/\(step)", [:], key: id) } } label: { Text(title).frame(minHeight: 30) }
+            .accessibilityIdentifier("sim-event-\(step)")
     }
 
     private func post(_ path: String, _ body: JSONValue, key: String) async {

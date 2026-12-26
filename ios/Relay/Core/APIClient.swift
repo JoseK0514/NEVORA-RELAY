@@ -312,6 +312,7 @@ final class APIClient: @unchecked Sendable {
         } catch let error as URLError where error.code == .cancelled {
             throw CancellationError()
         } catch {
+            Delivery.failed(error)
             throw APIError.unreachable
         }
         guard let http = response as? HTTPURLResponse else { throw APIError.unreadable("no HTTP response") }

@@ -6,6 +6,7 @@
 //                                                  placeholders, and every string in the kitchen sources has one
 //   node scripts/lib/strings.mjs check <folder>    the same, and also against the keys the Swift compiler
 //                                                  extracted during a build (the .stringsdata files under <folder>)
+//   node scripts/lib/strings.mjs list <folder>     every key the compiler extracted, by source, as JSON
 import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from 'node:fs';
 import { dirname, join, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -77,7 +78,7 @@ function literals(path) {
 
 const asPattern = (text) => new RegExp(`^${text.split('\u0000').map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/%/g, '%%')).join('%(?:lld|@)')}$`);
 
-function extractedKeys(folder) {
+function extractedKeys(folder, sources = REQUIRED_SOURCES) {
   const files = [];
   const walk = (dir) => {
     for (const name of readdirSync(dir)) {
@@ -96,7 +97,7 @@ function extractedKeys(folder) {
       for (const item of Object.values(value)) collect(item, file);
     }
   };
-  const wanted = files.filter((file) => REQUIRED_SOURCES.includes(`${basename(file, '.stringsdata')}.swift`));
+  const wanted = files.filter((file) => !sources || sources.includes(`${basename(file, '.stringsdata')}.swift`));
   for (const file of wanted) collect(JSON.parse(readFileSync(file, 'utf8')), basename(file));
   return { keys, files: wanted.length, all: files.length };
 }
@@ -105,6 +106,10 @@ const [command, folder] = process.argv.slice(2);
 if (command === 'write') {
   writeFileSync(catalogPath, catalog());
   console.log(`Wrote ${Object.keys(SPANISH).length} Spanish strings to ios/Relay/Resources/Localizable.xcstrings`);
+} else if (command === 'list' && folder) {
+  const bySource = {};
+  for (const [key, file] of extractedKeys(folder, null).keys) (bySource[basename(file, '.stringsdata')] ??= []).push(key);
+  console.log(JSON.stringify(bySource, null, 2));
 } else if (command === 'check') {
   const problems = [];
   if (!existsSync(catalogPath) || readFileSync(catalogPath, 'utf8') !== catalog()) {
@@ -142,6 +147,6 @@ if (command === 'write') {
   }
   console.log(`Spanish strings: ${keys.length} in the catalog, ${checked} literals found in ${REQUIRED_SOURCES.length} kitchen sources${compiled}. All translated.`);
 } else {
-  console.error('Usage: node scripts/lib/strings.mjs write | check [build folder]');
+  console.error('Usage: node scripts/lib/strings.mjs write | check [build folder] | list <build folder>');
   process.exit(2);
 }
