@@ -400,8 +400,8 @@ final class SharedDeviceTests: RelayUITestCase {
 
         unlock(Fixtures.grill)
         reveal("ticket-\(ticket)", "the ticket on the station screen", timeout: 60)
-        XCTAssertTrue(app.navigationBars.firstMatch.identifier.contains(Fixtures.grill.name) || app.staticTexts["Grill · \(Fixtures.grill.name)"].exists, "The board says who is acting")
         capture("shared-03-board")
+        XCTAssertEqual(element("who-is-here").label, "Grill, \(Fixtures.grill.name)", "The board says who is acting")
         Thread.sleep(forTimeInterval: 2)
         let after = try api.task(orderReference: ticket, station: "Grill")
         XCTAssertEqual(after["status"] as? String, before["status"] as? String, "Unlocking starts nothing")
@@ -463,8 +463,10 @@ final class AccountLooksTests: RelayUITestCase {
         XCTAssertTrue(element("code-field").isHittable, "The field is in sight above the keyboard, whatever the text size")
         capture("looks-\(name)-08-code")
         typeCode(try Mailbox.code(to: person.email, kind: "signin"))
-        waitFor(app.tabBars.firstMatch, "the restaurant", timeout: 60)
-        app.tabBars.buttons.element(boundBy: app.tabBars.buttons.count - 1).tap()
+        // By its name: while the screen comes in, the bar can count its buttons twice.
+        let setup = arguments == spanish ? "Ajustes" : "Setup"
+        waitFor(app.tabBars.buttons[setup], "the restaurant", timeout: 60)
+        openTab(setup)
         capture("looks-\(name)-09-setup")
         open("my-account", showing: "account-name")
         capture("looks-\(name)-10-my-account")
