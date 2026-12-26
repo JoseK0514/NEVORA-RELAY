@@ -239,8 +239,14 @@
 /* Spanish says some of it with longer words. A ready-made station gets the room of its padding, not a broken word. */
 .s-presets .button:lang(es) { gap: 6px; padding-inline: 8px 10px; }
 /* What can be done with an ingredient: as wide as each other where the words fit, and on a second line where they do not. */
-@media (min-width: 18.01em) and (max-width: 40em) {
+@media (min-width: 18.01em) {
   .s-record:lang(es) { display: flex; flex-wrap: wrap; }
   .s-record:lang(es) > * { flex: 1 1 0; min-width: max-content; }
+}
+@media (min-width: 18.01em) and (max-width: 40em) {
   .s-record .button.button:lang(es) { padding-inline: 6px; }
+}
+/* The names over the amounts are longer: a little less room between the columns, so that all of them fit. */
+@media (min-width: 40.01em) and (max-width: 62em) {
+  .s-stock-head span:lang(es):not(:first-child), .s-cell:lang(es) { padding-inline-start: 0.5rem; }
 }

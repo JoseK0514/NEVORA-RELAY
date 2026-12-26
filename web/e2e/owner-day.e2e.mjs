@@ -1027,6 +1027,7 @@ async function newRestaurant(browser, watch) {
   }
   await eventually(async () => (await text(page, 'integration-status')).includes('Mapped · not verified'), true, 'connected and mapped, and no more than that is claimed');
   await id(page, 'disconnect-pos').click();
+  check((await page.locator('dialog[open]').innerText()).includes('At least three characters. The reason is kept in the history.'), 'the field for a reason says what is asked and where it is kept');
   await page.getByRole('button', { name: 'Changing POS' }).click();
   await measure(page, 'disconnect, phone');
   await id(page, 'sheet-confirm').click();

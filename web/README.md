@@ -133,7 +133,7 @@ origin and the server needs no cross-origin setting.
   and what hosting needs: `docs/review/web-session-storage.md`.
 - The server does not announce a redeemed invitation or a newly paired device. Team and Devices
   read their list again every five seconds while a code is waiting.
-- In Spanish too, names, notes and reasons are shown as somebody typed them, and exports have their English
-  column names. A suggested reason is kept in the language it was chosen in.
+- Names, notes and reasons somebody typed are shown as they are stored, also in Spanish; a suggested reason is kept
+  in the language it was chosen in. Exports have their English column names, and the simulator is in English only.
 - The long runs use Chromium. Firefox and WebKit have had the short run only, and no run has used Safari itself or a
   real tablet.

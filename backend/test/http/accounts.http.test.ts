@@ -162,13 +162,19 @@ describe('Accounts', () => {
     assert.equal((await signIn(email, 'anything-at-all')).status, 401);
     assert.equal(code(await post('password', { currentPassword: 'x', newPassword: 'a-first-password' }, who)), 'NO_PASSWORD');
     assert.equal(code(await post('password/create', { newPassword: 'a-first-password', proof: { password: 'guess' } }, who)), 'NO_PASSWORD');
+    // A restaurant made before the password: it must be the same one afterwards.
+    ok(await s.http('POST', '/api/v1/businesses', { token: who.token, body: { businessName: 'Fresh Start', locationName: 'Main', timezone: 'America/New_York' } }));
+    const restaurants = ok(await session(who.token)).businesses;
+    assert.equal(restaurants.length, 1);
     const proof = await ask('proof-code', 'proof', email, {}, who);
     assert.equal(code(await post('password/create', { newPassword: 'short', proof }, who)), 'WEAK_PASSWORD');
     ok(await post('password/create', { newPassword: 'a-first-password', proof }, who));
     assert.equal(code(await post('password/create', { newPassword: 'a-second-password', proof }, who)), 'HAS_PASSWORD');
     assert.equal((await session(who.token)).status, 200, 'still signed in here');
-    const after = ok(await session(ok(await signIn(email, 'a-first-password')).token)).user;
+    const byPassword = ok(await session(ok(await signIn(email, 'a-first-password')).token));
+    const after = byPassword.user;
     assert.equal(after.id, before.id);
+    assert.deepEqual(byPassword.businesses, restaurants, 'the same restaurants and roles, and none added');
     assert.equal(after.hasPassword, true);
 
     // The address now has an account: whoever asks again gets the same answer, and the mailbox gets no code.

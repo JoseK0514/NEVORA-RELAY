@@ -20,6 +20,8 @@ test('placeholders are filled the way the iOS strings fill them', () => {
   assert.equal(fill('%@ and %@', ['one']), 'one and %@', 'a missing value is left visible, never shown as "undefined"');
   assert.equal(translate('es', 'Start'), 'Empezar');
   assert.equal(translate('en', 'Start'), 'Start');
+  assert.equal(translate('es', 'Last updated at %@.', ['3:27 a.m.']), 'Última actualización: 3:27 a.m.', 'one full stop at the end, not two');
+  assert.equal(translate('en', 'Last updated at %@.', ['3:27 AM']), 'Last updated at 3:27 AM.');
   assert.equal(translate('es', 'A sentence nobody translated'), 'A sentence nobody translated');
 });
 
