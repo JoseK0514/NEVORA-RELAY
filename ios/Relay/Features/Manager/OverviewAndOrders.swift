@@ -412,7 +412,7 @@ struct OrderRow: View {
                             tone: .info, symbol: "arrow.triangle.2.circlepath")
             }
             if order.openChanges > 0 { StatusBadge(text: String(localized: "Needs decision"), tone: .warning, symbol: "pencil.circle.fill") }
-            if order.commercialState != "open" { StatusBadge(text: Format.humanize(order.commercialState), tone: .neutral) }
+            if order.commercialState != "open" { StatusBadge(text: Format.posState(order.commercialState), tone: .neutral) }
         }
         // Side by side when they fit, one under another when they do not.
         ViewThatFits(in: .horizontal) {
@@ -474,7 +474,7 @@ struct OrderDetailScreen: View {
                     }
                     ValueRow(label: String(localized: "Service"), value: place(detail.order))
                     ValueRow(label: String(localized: "Placed"), value: Format.dateTime(detail.order.placedAt, timeZone: workspace.timeZone))
-                    ValueRow(label: String(localized: "Sale"), value: "\(Format.humanize(detail.order.commercialState)) · \(Format.humanize(detail.order.paymentState))")
+                    ValueRow(label: String(localized: "Sale"), value: Format.sale(detail.order.commercialState, payment: detail.order.paymentState))
                 }
                 closeSection(detail)
                 Section("Items") {
@@ -706,7 +706,7 @@ struct OrderDetailScreen: View {
 
     private func attemptRow(_ attempt: OrderDetail.Attempt) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("\(attempt.itemName) · portion \(attempt.portionNo)" + (attempt.attemptNumber > 1 ? " · " + Self.remakeName(attempt.attemptNumber) : ""))
+            Text(String(localized: "\(attempt.itemName) · portion \(attempt.portionNo)") + (attempt.attemptNumber > 1 ? " · " + Self.remakeName(attempt.attemptNumber) : ""))
                 .font(.headline)
             SideBySide {
                 StatusBadge(text: Self.kitchenWords(attempt.state),
@@ -716,7 +716,7 @@ struct OrderDetailScreen: View {
                 if !attempt.current { StatusBadge(text: String(localized: "Replaced"), tone: .neutral, symbol: "arrow.counterclockwise") }
             }
             if let disposition = attempt.dispositionRecord {
-                Text("Prepared food: \(DispositionPicker.name(disposition.classification))" + (disposition.reason.map { " · \($0)" } ?? ""))
+                Text(String(localized: "Prepared food: \(DispositionPicker.name(disposition.classification))") + (disposition.reason.map { " · \($0)" } ?? ""))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
@@ -851,7 +851,7 @@ struct AttemptScreen: View {
                 Section("Reserved stock") {
                     ForEach(Array(attempt.reservations.enumerated()), id: \.offset) { _, reservation in
                         ValueRow(label: reservation.ingredient,
-                                 value: "\(Quantity.display(reservation.initialQuantity, unit: reservation.baseUnit)) · \(Format.humanize(reservation.state))")
+                                 value: "\(Quantity.display(reservation.initialQuantity, unit: reservation.baseUnit)) · \(Format.reservation(reservation.state))")
                     }
                 }
             }
@@ -865,7 +865,7 @@ struct AttemptScreen: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("\(movement.ingredient) \(Quantity.signed(movement.quantity, unit: movement.baseUnit))").monospacedDigit()
-                            Text("\(Format.humanize(movement.kind)) · \(movement.actor ?? "—") · \(Format.time(movement.occurredAt, timeZone: workspace.timeZone)) · on hand after \(Quantity.display(movement.onHandAfter, unit: movement.baseUnit))")
+                            Text("\(Format.movement(movement.kind)) · \(movement.actor ?? "—") · \(Format.time(movement.occurredAt, timeZone: workspace.timeZone)) · on hand after \(Quantity.display(movement.onHandAfter, unit: movement.baseUnit))")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }

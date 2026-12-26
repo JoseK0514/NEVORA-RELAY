@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Builds and checks the Spanish string catalog for the kitchen screens.
+// Builds and checks the Spanish string catalog for the app.
 //
 //   node scripts/lib/strings.mjs write             rebuild ios/Relay/Resources/Localizable.xcstrings from spanish.mjs
 //   node scripts/lib/strings.mjs check             the catalog matches the table, every translation keeps its
-//                                                  placeholders, and every string in the kitchen sources has one
+//                                                  placeholders, and every string in the sources of the app has one
 //   node scripts/lib/strings.mjs check <folder>    the same, and also against the keys the Swift compiler
 //                                                  extracted during a build (the .stringsdata files under <folder>)
 //   node scripts/lib/strings.mjs list <folder>     every key the compiler extracted, by source, as JSON
@@ -134,7 +134,7 @@ if (command === 'write') {
   let compiled = '';
   if (folder) {
     const { keys: extracted, files, all } = extractedKeys(folder);
-    if (files === 0) problems.push(`No extracted strings found under ${folder} for the kitchen sources (${all} .stringsdata files in all).`);
+    if (files === 0) problems.push(`No extracted strings found under ${folder} for the sources of the app (${all} .stringsdata files in all).`);
     for (const [key, file] of extracted) {
       if (key.trim() && /\p{L}{2}/u.test(key) && !(key in SPANISH)) problems.push(`${file}: the compiler extracted a string with no Spanish: “${key}”`);
     }
@@ -145,7 +145,7 @@ if (command === 'write') {
     console.error(`\n${problems.length} problem(s) with the Spanish strings.`);
     process.exit(1);
   }
-  console.log(`Spanish strings: ${keys.length} in the catalog, ${checked} literals found in ${REQUIRED_SOURCES.length} kitchen sources${compiled}. All translated.`);
+  console.log(`Spanish strings: ${keys.length} in the catalog, ${checked} literals found in ${REQUIRED_SOURCES.length} sources${compiled}. All translated.`);
 } else {
   console.error('Usage: node scripts/lib/strings.mjs write | check [build folder] | list <build folder>');
   process.exit(2);

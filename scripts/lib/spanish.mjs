@@ -595,6 +595,13 @@ export const SPANISH = {
   ...MANAGE,
 };
 
-/// Swift sources whose every string must have a translation above. The rest of the app (owner and
-/// manager screens) stays in English for now and is not checked.
-export const REQUIRED_SOURCES = ['KitchenViews.swift', 'NewTicketSound.swift', 'PinPad.swift', 'Pin.swift', 'KitchenWork.swift', 'Components.swift', 'AccessViews.swift', 'AccessWords.swift', 'APIClient.swift', 'LiveStore.swift', 'AppModel.swift', 'RelayApp.swift', 'Account.swift', 'AppLock.swift', 'DeviceOwner.swift', 'AccessParts.swift', 'LegalViews.swift', 'EmailCodeViews.swift', 'ProofViews.swift', 'AccountViews.swift', 'DeleteAccountView.swift'];
+/// Swift sources whose every string must have a translation above: the whole app, except the
+/// Simulated POS and its testing tools, which no release build contains.
+export const REQUIRED_SOURCES = [
+  'KitchenViews.swift', 'NewTicketSound.swift', 'PinPad.swift', 'Pin.swift', 'KitchenWork.swift', 'Components.swift', 'AccessViews.swift',
+  'AccessWords.swift', 'APIClient.swift', 'LiveStore.swift', 'AppModel.swift', 'RelayApp.swift', 'Account.swift', 'AppLock.swift',
+  'DeviceOwner.swift', 'AccessParts.swift', 'LegalViews.swift', 'EmailCodeViews.swift', 'ProofViews.swift', 'AccountViews.swift',
+  'DeleteAccountView.swift', 'Arrivals.swift', 'BoardReads.swift', 'Hands.swift', 'Models.swift', 'OwnerWork.swift', 'Support.swift',
+  'WhoIsHere.swift', 'TeamAndDevices.swift', 'InventoryViews.swift', 'RecipeViews.swift', 'ManagerShell.swift', 'OperationsViews.swift',
+  'OverviewAndOrders.swift', 'TodayScreen.swift', 'AddLocationView.swift', 'DemoRestaurant.swift', 'SetupTwoParts.swift', 'SetupViews.swift',
+];
