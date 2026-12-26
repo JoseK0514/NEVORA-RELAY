@@ -1,6 +1,6 @@
 # Requirements R00 to R20
 
-Each item of the original backlog against what exists on December 25, 2026. Written by the builder of
+Each item of the original backlog against what exists on December 26, 2026. Written by the builder of
 RELAY, not by the separate reviewer.
 
 What it was compared with: the backlog's titles and dependencies
@@ -17,7 +17,7 @@ stand only there are not covered.
 | R00 | Source, acceptance scope and integration target | Partial | Scope and assumptions in `architecture/decisions.md`. Target today is the Simulated POS. **No real POS has been chosen.** |
 | R01 | Workspace and executable contracts | Verified | `contracts/` (OpenAPI, command catalog, recorded answers) checked against the running server and by the iOS decoding tests |
 | R02 | Schema, migrations, tenant isolation | Verified | 13 migrations from zero in every test run; "the database itself denies by default"; "another business cannot read, change or listen to this one" |
-| R03 | Sessions, roles, device enrollment | Partial | `access.http.test.ts`, `acceptance-b.http.test.ts` (sessions, pairing, PIN, throttling, revocation). Accounts are local: **no hosted identity provider and no email.** An owner who forgets the password uses a recovery code; without that code there is no way back |
+| R03 | Sessions, roles, device enrollment | Partial | `access.http.test.ts`, `acceptance-b.http.test.ts` (sessions, pairing, PIN, throttling, revocation). Accounts are local: **no hosted identity provider and no email.** An owner who forgets the password uses a recovery code (`RecoveryCodeTests` on an iPhone simulator); without that code there is no way back |
 | R04 | Command transaction and authority | Verified | Same command twice, lost answer, reused ID, failure at any point rolls back, epochs: `acceptance-b.test.ts` |
 | R05 | Configuration, recipes, inventory basics | Verified | `setup.test.ts`, `units.test.ts`, "released demand keeps the recipe version it was frozen with" |
 | R06 | Synthetic POS to order | Verified | Signed delivery, stored before the answer, processed later, applied once: `acceptance-b.http.test.ts` |

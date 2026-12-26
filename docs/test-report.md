@@ -113,7 +113,13 @@ It starts the local stack on its own disposable database, boots an iPhone and an
 and drives the real app against the real server. On GitHub these are the four jobs
 "UI tests (acceptance, phone, owner, accessibility)".
 
-Latest complete run: 51807181744 (commit 487568c). Every job passed, and every test on its first try.
+Latest run in which every job passed: 51859030713 (commit 1cc5a92, `development`), before the recovery code.
+
+With the recovery code, the parts passed in two runs of the same app code. Run 51867926555 (ba25cc9)
+passed everything except the recovery code test, where a tap went to iOS's own "Save Password?" window.
+The test answers that window now, and run 51879454866 (6788aad) passed the whole iPhone part. Between
+the two commits nothing changed in the iOS app or the server, only tests, documents, the workflow and
+two small web fixes.
 
 | Test | Device | Result |
 | --- | --- | --- |
@@ -123,6 +129,8 @@ Latest complete run: 51807181744 (commit 487568c). Every job passed, and every t
 | Demo restaurant | iPhone | Passed |
 | Undo Start | iPhone | Passed |
 | Kitchen in Spanish, a cook reports a dropped burger | iPhone | Passed |
+| An owner who forgot the password gets back in with the recovery code | iPhone | Passed |
+| A screen left alone keeps its tickets and asks for a PIN at the next step | iPhone | Passed |
 | Owner tour: every management area, a delivery in kg and in lb, a stock count | iPhone, iPad | Passed |
 | Reconnect, catch-up after an outage, background and return, changed order, revoked device | iPad | Passed |
 | Larger text, dark appearance, accessibility audit | iPhone, iPad | Passed |
@@ -150,6 +158,8 @@ Other runs since the first complete one:
 | 51859030713 | 1cc5a92 | Passed, on `development` |
 | 51862323827 | 36a1142 | Build and `./scripts/demo` only. Passed |
 | 51863310954 | 512715e | Build and `./scripts/demo` only. The build and unit tests passed. The step that checks that the demo app runs failed although it found the app: `grep -q` stopped reading early and the cut-off list counted as an error. Corrected in the step |
+| 51867926555 | ba25cc9 | Build, `./scripts/demo`, acceptance, owner and accessibility passed. iPhone part failed: the recovery code test tapped "I saved it" while iOS showed "Save Password?" over it. The owner was already signed in with the new password. Corrected in the test |
+| 51879454866 | 6788aad | iPhone part only. Passed, all six tests and the warm-up |
 
 #### The slow PIN unlock
 
@@ -165,7 +175,7 @@ about 520 with two simulators open. In the failed runs both simulators stalled a
 
 The tests wait up to 60 seconds for an unlock and report one that takes more than 5.
 
-Acceptance A totals observed on the simulators in that run (beef kg, buns each; on hand /
+Acceptance A totals observed on the simulators in run 51807181744 (beef kg, buns each; on hand /
 reserved / available), each equal to the required value:
 
 | Checkpoint | Beef | Buns |
@@ -268,6 +278,10 @@ The 13 approved improvements were certified the same day by another separate rev
 exceptions, and `6bb0aeb`, where all eight findings were closed, without; the iOS part on the condition
 that its simulator run passes. What changed after that, and what was left as it is, stands in
 `BUILD-STATUS.md`.
+
+The recovery code (server and web) was cleared by a separate reviewer for the main development version, and
+the iOS part on the condition that its simulator run passes; run 51879454866 did. Two small web fixes came
+after that review and were checked by the full web run only.
 
 The requirement list R00 to R20 is marked item by item in `requirements-r00-r20.md`.
 

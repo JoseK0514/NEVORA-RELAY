@@ -8,8 +8,8 @@ step.
   (public, by José's instruction).
 - **Branch:** `development` (default branch). Never merged to `main`, never force-pushed.
 - **Master prompt:** `START-HERE-RELAY-iOS.md` and the v0.2 documents in José's handoff archive.
-- **Where simulators run:** GitHub Actions macOS runners (José's instruction). José's Mac has
-  not been modified.
+- **Where simulators run:** GitHub Actions macOS runners (José's instruction). José's Mac holds
+  a copy of the project (see below); nothing else on it was changed.
 
 ## Done
 
@@ -143,7 +143,7 @@ step.
       iOS first, once done let me know"); tell him when they are done. He then agreed to
       build the web kitchen and pass screens during the waits for simulator runs ("Start web
       kitchen"), with iOS results always handled first.
-- [ ] Phase 0: the simulator suite fully passing, Acceptance A to its final state.
+- [x] (Done since; the notes below are from the time of writing.) Phase 0: the simulator suite fully passing, Acceptance A to its final state.
       Run 51695309418 (commit 9e9ff0a, the code before phase 1): build and unit tests passed;
       the UI job failed. Passed: reconnect (iPad), owner tour (iPad and iPhone). Failed:
       both warm-ups, Acceptance A on both devices, onboarding, accessibility on both devices.
@@ -168,7 +168,7 @@ step.
       the machine's load to come down before the first test, reruns the warm-up, reruns a
       stage when the runner could not read the app, and the summary records how many runs
       each stage took; the audit report says where an unnamed finding is.
-- [ ] Phase 1, "a kitchen a cook reads in one look". Compiled for the first time in run
+- [x] (Done since; the notes below are from the time of writing.) Phase 1, "a kitchen a cook reads in one look". Compiled for the first time in run
       51708166107 (commit ef797cd): the build passed, all 41 unit tests passed, and the
       compiler's own list of kitchen strings is fully covered by the Spanish table. **The
       simulator run of these screens has not finished yet.**
@@ -201,7 +201,7 @@ step.
       - New simulator test `KitchenSpanishTests` (stage "kitchen-spanish-iphone"): the
         station in Spanish, a dropped burger reported from the cook's device, beef on hand
         checked after each step.
-- [ ] Phase 2, "an owner who understands the day in a minute". Written; server parts tested
+- [x] (Done since; the notes below are from the time of writing.) Phase 2, "an owner who understands the day in a minute". Written; server parts tested
       here; **the iOS screens have not been compiled or run on a simulator yet** (not pushed
       while run 51708166107 is in progress).
       - Server (89 tests pass, `./scripts/verify --backend-only`): undo for Start
@@ -236,7 +236,7 @@ step.
         Today, one of its lists and the ingredient's Details.
       - Not done in phase 2: the web owner screens (not approved). Owner screens are English
         only, as before.
-- [ ] Phase 3, "setup in two parts". Written; server parts tested here; **the iOS screens
+- [x] (Done since; the notes below are from the time of writing.) Phase 3, "setup in two parts". Written; server parts tested here; **the iOS screens
       have not been compiled or run on a simulator yet**.
       - Server (97 tests pass): the setup checklist is two parts, "The kitchen is live"
         (restaurant, POS, POS location, menu, stations, routing, a kitchen screen, staff, a
@@ -264,7 +264,7 @@ step.
         item routed where its category was sent, exactly one test ticket and the kitchen part
         done, the recipe linked without changing routing, a new ingredient at 0 until
         counted, 5.000 after the opening count, and the cook seeing the test ticket.
-- [ ] Demo restaurant (decision 8, approved: a sample restaurant with sample orders, for
+- [x] (Done since; the notes below are from the time of writing.) Demo restaurant (decision 8, approved: a sample restaurant with sample orders, for
       sales and staff training). Server tested here (9 tests); **the iOS screens have not been
       compiled or run yet**; web screens not started.
       - It is a restaurant of its own, one per person, so nothing done in it can reach a real
@@ -291,7 +291,7 @@ step.
       corners' edge pixels), the web tab icon and home-screen icon, the mark on the web
       sign-in screens (was a flame), and the mark on the iOS sign-in screen (`RelayMark`,
       **not compiled yet**).
-- [ ] Web version, `web/` (see `web/README.md`). Approved so far: the kitchen and pass
+- [x] (Done since, owner screens included; the notes below are from the time of writing.) Web version, `web/` (see `web/README.md`). Approved so far: the kitchen and pass
       screens only, built while simulator runs are in progress. Not approved or started:
       owner and manager screens, hosting, deployment, hardened browser sign-in.
       - Done and checked in this container: pairing, PIN unlock, station ticket, pass
@@ -398,9 +398,9 @@ step.
       run 51862323827, on a clean GitHub Mac. A second start used the same two simulators and kept the data.
       `verify` runs the UI tests and fails when a part cannot run: its parts run in the workflow, the whole
       command in one go has not been run on a Mac.
-- [ ] A way back for an owner who forgot the password: a recovery code (José chose it over email). Built on the
-      branch `owner-recovery-code` for the server, web and iOS. A separate review found nine problems, all
-      fixed and confirmed, and three smaller ones in those fixes, fixed too. The UI test on a simulator is open.
+- [x] A way back for an owner who forgot the password: a recovery code (José chose it over email), on the
+      server, web and iOS. In `development` since `6788aad`. A separate review found nine problems, all
+      fixed and confirmed, and three smaller ones in those fixes, fixed too. The UI test on a simulator passed (51879454866).
 - [x] `docs/test-report.md`: brought up to date with run 51807181744.
 - Do not push while an iOS run is in progress: a push cancels it.
 
