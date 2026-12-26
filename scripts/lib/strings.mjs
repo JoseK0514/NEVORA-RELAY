@@ -136,7 +136,8 @@ if (command === 'write') {
     const { keys: extracted, files, all } = extractedKeys(folder);
     if (files === 0) problems.push(`No extracted strings found under ${folder} for the sources of the app (${all} .stringsdata files in all).`);
     for (const [key, file] of extracted) {
-      if (key.trim() && /\p{L}{2}/u.test(key) && !(key in SPANISH)) problems.push(`${file}: the compiler extracted a string with no Spanish: “${key}”`);
+      // A number alone ("%lld") has letters only in its placeholder.
+      if (/\p{L}{2}/u.test(key.replace(/%(\d+\$)?(@|l{0,2}[diuxf]|\.\d+l?f)/g, '')) && !(key in SPANISH)) problems.push(`${file}: the compiler extracted a string with no Spanish: “${key}”`);
     }
     compiled = `, ${extracted.size} keys extracted by the compiler from ${files} sources`;
   }

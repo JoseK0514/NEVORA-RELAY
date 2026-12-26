@@ -39,6 +39,7 @@ struct EmailCodeView: View {
     @State private var sending = false
     @State private var asking = false
     @FocusState private var focus: Field?
+    @Environment(\.dynamicTypeSize) private var textSize
 
     private enum Field { case code, password }
 
@@ -69,16 +70,19 @@ struct EmailCodeView: View {
                     .focused($focus, equals: .code)
                     .accessibilityIdentifier("code-field")
             } header: {
-                Text(purpose.sent(to: email))
-                    .formIntroduction()
-                    .accessibilityIdentifier("code-sent-to")
+                if !textSize.isAccessibilitySize { sentTo.formIntroduction() }
             } footer: {
-                if let problem {
-                    FieldProblem(text: problem, identifier: "code-problem")
-                } else if sentAgain {
-                    Text("We sent a new code.").accessibilityIdentifier("code-sent-again")
-                } else {
-                    Text("It works once, for 10 minutes. If nothing arrives, look in the spam folder.")
+                VStack(alignment: .leading, spacing: 8) {
+                    if let problem {
+                        FieldProblem(text: problem, identifier: "code-problem")
+                    } else if sentAgain {
+                        Text("We sent a new code.").accessibilityIdentifier("code-sent-again")
+                    }
+                    // Above the field, very large text would push the field under the keyboard.
+                    if textSize.isAccessibilitySize { sentTo }
+                    if problem == nil, !sentAgain {
+                        Text("It works once, for 10 minutes. If nothing arrives, look in the spam folder.")
+                    }
                 }
             }
             if let minimumPassword {
@@ -134,6 +138,12 @@ struct EmailCodeView: View {
                 now = Date()
             }
         }
+    }
+
+    private var sentTo: some View {
+        Text(purpose.sent(to: email))
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("code-sent-to")
     }
 
     private func codeChanged(to typed: String) {
