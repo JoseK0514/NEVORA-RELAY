@@ -339,7 +339,8 @@ final class AppLockTests: RelayUITestCase {
         XCUIDevice.shared.press(.home)
         Thread.sleep(forTimeInterval: 4)
         app.activate()
-        waitFor(element("account-name"), "My account, where it was left", timeout: 30)
+        waitFor(element("app-lock"), "My account, where it was left", timeout: 30)
+        waitUntil("the cover is gone", timeout: 10) { self.app.switches["app-lock"].firstMatch.isHittable }
 
         // Opened anew, and the first check is given up: nothing is shown until the button is used.
         app.terminate()
@@ -452,12 +453,14 @@ final class AccountLooksTests: RelayUITestCase {
         app.swipeUp()
         capture("looks-\(name)-06-invitation-end")
         goBack()
-        scroll(to: element("go-email-code"), "Email me a code")
+        // Back from a row further down, where the list was left.
+        scroll(to: element("go-email-code"), "Email me a code", direction: .down)
         tap("go-email-code", opening: "code-email")
         type(person.email, into: "code-email")
         capture("looks-\(name)-07-ask-for-code")
         scroll(to: element("code-send"), "Send code")
         tap("code-send", opening: "code-field")
+        XCTAssertTrue(element("code-field").isHittable, "The field is in sight above the keyboard, whatever the text size")
         capture("looks-\(name)-08-code")
         typeCode(try Mailbox.code(to: person.email, kind: "signin"))
         waitFor(app.tabBars.firstMatch, "the restaurant", timeout: 60)

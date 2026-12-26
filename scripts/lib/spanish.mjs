@@ -26,9 +26,9 @@ export const SPANISH = {
   'Still loading. The connection may be slow.': 'Sigue cargando. La conexión puede ser lenta.',
   'Nothing left to make': 'No queda nada por preparar',
   'Connecting to the kitchen…': 'Conectando con la cocina…',
-  'Reconnecting. These tickets were last updated at %@.': 'Reconectando. Estas órdenes se actualizaron por última vez a las %@.',
+  'Reconnecting. These tickets were last updated at %@.': 'Reconectando. A las %@ se actualizaron estas órdenes por última vez.',
   'The tickets couldn’t be refreshed.': 'No se pudieron actualizar las órdenes.',
-  'The tickets couldn’t be refreshed. They were last updated at %@.': 'No se pudieron actualizar las órdenes. Se actualizaron por última vez a las %@.',
+  'The tickets couldn’t be refreshed. They were last updated at %@.': 'No se pudieron actualizar las órdenes. A las %@ se actualizaron por última vez.',
   'Trying…': 'Intentando…',
   'Reconnecting. Showing the last known tickets; they may be out of date.': 'Reconectando. Se muestran las últimas órdenes conocidas; pueden estar desactualizadas.',
   'OK': 'OK',
@@ -260,7 +260,7 @@ export const SPANISH = {
   'This email already has a Relay account with a different password. Enter the one you already use.':
     'Este correo ya tiene una cuenta de Relay con otra contraseña. Escribe la que ya usas.',
   'You have a different role at another location of this restaurant. Ask for an invitation with the same role.':
-    'Tienes otro puesto en otra ubicación de este restaurante. Pide una invitación con el mismo puesto.',
+    'Tienes otro puesto en otro local de este restaurante. Pide una invitación con el mismo puesto.',
   'Invitation': 'Invitación',
   'Pairing code': 'Código de vinculación',
   'A manager creates a pairing code under Devices. It works once and expires after a few minutes.': 'Un gerente crea el código de vinculación en Dispositivos. Sirve una sola vez y caduca a los pocos minutos.',

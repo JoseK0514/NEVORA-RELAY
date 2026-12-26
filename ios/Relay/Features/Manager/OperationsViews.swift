@@ -748,7 +748,7 @@ struct AuditScreen: View {
                 ForEach(older.isEmpty ? log.events : Self.join(log, older)) { event in
                     VStack(alignment: .leading, spacing: 3) {
                         Text(Format.auditAction(event.action)).font(.headline)
-                        Text([event.actor, event.device, Format.dateTime(event.at, timeZone: workspace.timeZone)].compactMap { $0 }.joined(separator: " · "))
+                        Text([Format.actor(event.actor), event.device, Format.dateTime(event.at, timeZone: workspace.timeZone)].compactMap { $0 }.joined(separator: " · "))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                         if let reason = event.reason { Text("Reason: \(reason)").font(.subheadline) }
@@ -1252,7 +1252,7 @@ struct RecoveryScreen: View {
                         ForEach(Array(decisions.enumerated()), id: \.offset) { _, decision in
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(Self.decisionWords(decision.subjectType, decision.decision))
-                                Text("\(decision.actor ?? "—") · \(Format.dateTime(decision.at, timeZone: workspace.timeZone)) · \(decision.note)")
+                                Text("\(decision.actor.map(Format.actor) ?? "—") · \(Format.dateTime(decision.at, timeZone: workspace.timeZone)) · \(decision.note)")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }

@@ -36,7 +36,7 @@ struct MyAccountScreen: View {
                             HStack {
                                 Text("Change email").foregroundStyle(Color.primary)
                                 Spacer(minLength: 8)
-                                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
+                                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color(.tertiaryLabel)).accessibilityHidden(true)
                             }
                             .contentShape(Rectangle())
                         }

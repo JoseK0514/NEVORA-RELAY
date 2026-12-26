@@ -3496,7 +3496,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Avisos del punto de venta"
+            "value" : "Mensajes del punto de venta"
           }
         }
       }
@@ -4886,7 +4886,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Último aviso recibido"
+            "value" : "Último mensaje recibido"
           }
         }
       }
@@ -7491,6 +7491,16 @@
         }
       }
     },
+    "POS intake" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Punto de venta"
+          }
+        }
+      }
+    },
     "POS location" : {
       "localizations" : {
         "es" : {
@@ -8216,7 +8226,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ya preparadas"
+            "value" : "Estaciones comunes"
           }
         }
       }
@@ -8266,7 +8276,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Avisos recientes"
+            "value" : "Mensajes recientes"
           }
         }
       }
@@ -8276,7 +8286,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los últimos avisos fallaron o dejaron de llegar. Pueden faltar órdenes hasta que se arregle."
+            "value" : "Los últimos mensajes fallaron o dejaron de llegar. Pueden faltar órdenes hasta que se arregle."
           }
         }
       }
@@ -8396,7 +8406,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reconectando. Estos números se actualizaron por última vez a las %@."
+            "value" : "Reconectando. A las %@ se actualizaron estos números por última vez."
           }
         }
       }
@@ -8406,7 +8416,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reconectando. Estas órdenes se actualizaron por última vez a las %@."
+            "value" : "Reconectando. A las %@ se actualizaron estas órdenes por última vez."
           }
         }
       }
@@ -11546,7 +11556,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se pudieron actualizar las órdenes. Se actualizaron por última vez a las %@."
+            "value" : "No se pudieron actualizar las órdenes. A las %@ se actualizaron por última vez."
           }
         }
       }
@@ -11576,7 +11586,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se pudieron actualizar las versiones. Así estaban a las %@."
+            "value" : "No se pudieron actualizar las versiones. A las %@ estaban así."
           }
         }
       }
@@ -11586,7 +11596,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ese día completo. El día de servicio empieza a las %@."
+            "value" : "Ese día completo. A las %@ empieza el día de servicio."
           }
         }
       }
@@ -12336,7 +12346,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hoy hasta ahora. El día de servicio empieza a las %@."
+            "value" : "Hoy hasta ahora. A las %@ empieza el día de servicio."
           }
         }
       }
@@ -12816,7 +12826,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esperan una decisión"
+            "value" : "Falta decidir"
           }
         }
       }
@@ -13336,7 +13346,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tienes otro puesto en otra ubicación de este restaurante. Pide una invitación con el mismo puesto."
+            "value" : "Tienes otro puesto en otro local de este restaurante. Pide una invitación con el mismo puesto."
           }
         }
       }
