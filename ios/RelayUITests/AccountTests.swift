@@ -78,10 +78,10 @@ final class AccountTests: RelayUITestCase {
         goBack()
         tap("go-password-email", opening: "code-email")
         tap("code-send", opening: "code-field")
+        capture("account-12-new-password")
         typeCode(try Mailbox.code(to: person.email, kind: "reset"))
         waitUntil("the new password is next", timeout: 10) { self.hasCursor("code-password") }
         type(newPassword, into: "code-password")
-        capture("account-12-new-password")
         tap("code-submit")
         awaitPasswordPrompt()
         waitFor(element("one-time-code"), "the next recovery code", timeout: 60)
@@ -119,7 +119,6 @@ final class AccountTests: RelayUITestCase {
         tap("code-submit")
         awaitPasswordPrompt()
         waitFor(element("one-time-code"), "the new recovery code", timeout: 40)
-        capture("account-21-password-created")
         tap("code-done")
         XCTAssertTrue(try Person.signsIn(email, newPassword))
     }
@@ -300,7 +299,6 @@ final class AccountTests: RelayUITestCase {
         XCTAssertLessThan(element("invite-worked-before").frame.minY, element("invite-password").frame.minY, "The choice comes before the password it changes")
         toggleOn("invite-worked-before")
         XCTAssertEqual(element("invite-password").placeholderValue, "Password you already use")
-        capture("account-60-worked-here-before")
         app.switches["invite-worked-before"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
         waitUntil("a new password is chosen again", timeout: 10) { self.element("invite-password").placeholderValue == "Choose a password" }
         type("carl-cooks-2026", into: "invite-password")
@@ -309,7 +307,6 @@ final class AccountTests: RelayUITestCase {
         waitFor(element("invite-pin-problem"), "that this work needs a PIN", timeout: 30)
         XCTAssertFalse(app.alerts.firstMatch.exists)
         XCTAssertEqual((element("invite-password").value as? String)?.count, "carl-cooks-2026".count, "The password is still there")
-        capture("account-61-pin-needed")
         type("4827", into: "invite-pin")
         scroll(to: element("invite-submit"), "Accept invitation")
         tap("invite-submit")
