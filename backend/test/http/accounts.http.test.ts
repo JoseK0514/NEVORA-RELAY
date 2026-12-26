@@ -509,6 +509,8 @@ describe('Accounts', () => {
     await allow(full);
     const before = await made(boss);
     await allow(['orders.view']);
+    const [noted] = await s.sql(`SELECT detail FROM audit_events WHERE action = 'access.grant.updated' AND object_id = $1 ORDER BY committed_at DESC LIMIT 1`, [boss.membershipId]);
+    assert.equal(noted.detail.invitationsEnded, 1, 'the change record says so');
     assert.deepEqual(await used(before), ['INVITATION_REVOKED', 'PAIRING_CODE_EXPIRED'], 'allowed less than before');
     await allow(full);
     assert.deepEqual(await used(before), ['INVITATION_REVOKED', 'PAIRING_CODE_EXPIRED'], 'and what ended stays ended');

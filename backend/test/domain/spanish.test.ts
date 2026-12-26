@@ -142,6 +142,10 @@ test('what is filled in stays in its place', () => {
   assert.equal(inSpanish('Something nobody translated'), 'Something nobody translated');
 });
 
+test('a restaurant’s name may look like part of the sentence', () => {
+  assert.equal(inSpanish('Tea time · Lunch · New York time · day ends 04:00'), 'Tea time · Lunch · hora de New York · el día termina a las 04:00');
+});
+
 test('names, notes and reasons are never touched', () => {
   assert.equal(inSpanish('A station named “kitchen” already exists.'), 'Ya existe una estación llamada “kitchen”.');
   assert.equal(inSpanish('Kept as made: manager'), 'Se dejó como estaba: manager');

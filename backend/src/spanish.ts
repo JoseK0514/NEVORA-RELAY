@@ -453,6 +453,9 @@ const OWN_PARTS: Record<string, number[]> = {
   'The check for missed tickets failed: %@': [1],
 };
 
+/** A restaurant's name may hold the same signs as the sentence, so the first part takes as much as it can. */
+const NAME_FIRST = new Set(['%@ · %@ time · day ends %@']);
+
 /** Sentences with something filled in, those with the most fixed words first, so the closest one wins. */
 const templates = Object.entries(SENTENCES)
   .filter(([key]) => key.includes('%@'))
@@ -462,7 +465,7 @@ const templates = Object.entries(SENTENCES)
       `^${key
         .split('%@')
         .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-        .join('(.*?)')}$`,
+        .reduce((all, part, i) => `${all}${i === 1 && NAME_FIRST.has(key) ? '(.*)' : '(.*?)'}${part}`)}$`,
       's',
     ),
     spanish,

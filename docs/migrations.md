@@ -39,6 +39,7 @@ cd backend && RELAY_ENV=development node scripts/migrate.ts
 | `013_recovery_code.sql` | The owner's recovery code |
 | `014_accounts.sql` | Confirmed addresses, codes by email, remembered devices, the end of an account |
 | `015_what_a_leaver_opened.sql` | Invitations and codes end with the person who made them; the POS key of a closed restaurant can be deleted |
+| `016_codes_held_first.sql` | Deleting an account and pairing a device no longer block each other; deletes the POS keys of restaurants closed earlier |
 
 ## Rollback
 
@@ -76,5 +77,6 @@ PostgreSQL under `.local/`. It refuses any other database.
 `./scripts/verify` creates fresh test databases, applies every migration from zero and runs the
 whole suite against them, so a migration that does not apply cleanly fails verification.
 
-014 and 015 only add to what the server at `001fcc0` uses. On 26 December 2026 all 186 tests of that server passed on a
-database with both of them, so the code can go back while the database stays.
+014 to 016 only add to what the server at `001fcc0` uses, except that 016 deletes the POS keys of closed restaurants, which
+nobody can open any more. On 26 December 2026 all 186 tests of that server passed on a
+database with all three, so the code can go back while the database stays.

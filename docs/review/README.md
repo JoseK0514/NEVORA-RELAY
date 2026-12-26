@@ -10,7 +10,7 @@ candidate commit. Rams has not looked at any of this; Codex runs it.
 | Base | `001fcc0` on `development` |
 | Candidate | branch `relay-readiness`; the exact commit is written here at the end |
 | Changes | `git diff 001fcc0 CANDIDATE` |
-| Touched | server, two database steps (014, 015), contracts, iPhone and iPad app, web, legal texts, release check, documents |
+| Touched | server, three database steps (014, 015, 016), contracts, iPhone and iPad app, web, legal texts, release check, documents |
 | Not touched | `main`, `development`, anything hosted, any paid service, any Apple account |
 
 ## The trackers
@@ -54,7 +54,7 @@ candidate commit. Rams has not looked at any of this; Codex runs it.
 
 ## Putting it into use
 
-1. Back up. Apply 014 and 015. The server of `001fcc0` keeps working on that database.
+1. Back up. Apply 014, 015 and 016. The server of `001fcc0` keeps working on that database.
 2. Set the new optional settings: `RELAY_TRUSTED_DEVICE_DAYS` (30 when absent). `RELAY_MAIL_PORT` is for development only.
 3. Start the new server. Without a mail service, `GET /meta` says that email is not available and the apps do not offer codes.
 4. Release the web app, then the iPhone and iPad app. The answers of the server only gained fields, so an app from before keeps working.

@@ -158,10 +158,16 @@ export const updateGrant = defineHandler({
     );
     // Invitations and codes made with more than they have now could hand it on.
     const less = ((prior?.permissions ?? []) as Permission[]).some((had) => !permissions.includes(had));
-    if (less) await ctx.tx.query('SELECT auth_end_openings($1, $2, $3)', [m.user_id, ctx.businessId, ctx.locationId]);
+    const ended = less ? (await ctx.tx.one<{ n: number }>('SELECT auth_end_openings($1, $2, $3) AS n', [m.user_id, ctx.businessId, ctx.locationId])).n : 0;
+    if (ended > 0) ctx.emit({ type: 'access.changed', audience: 'management', payload: { area: 'invitations' } });
     // Connected clients re-read their session; the new scope applies to their very next request.
     ctx.emit({ type: 'access.changed', payload: { area: 'grants', userId: m.user_id } });
-    ctx.audit('access.grant.updated', 'membership', p.membershipId, { permissions, stationIds: p.stationIds ?? null, member: m.display_name });
+    ctx.audit('access.grant.updated', 'membership', p.membershipId, {
+      permissions,
+      stationIds: p.stationIds ?? null,
+      member: m.display_name,
+      ...(less ? { invitationsEnded: ended } : {}),
+    });
     return { membershipId: p.membershipId };
   },
 });
