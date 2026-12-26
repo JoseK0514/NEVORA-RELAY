@@ -142,7 +142,9 @@ struct SampleOrderToolbar: ViewModifier {
                 .toolbar {
                     ToolbarItem(placement: .topBarTrailing) {
                         SampleOrderButton(runner: runner) { sending in
-                            if sending { ProgressView() } else { Image(systemName: "paperplane.fill") }
+                            Image(systemName: "paperplane.fill")
+                                .opacity(sending ? 0 : 1)
+                                .overlay { if sending { ProgressView().controlSize(.small) } }
                         }
                         .accessibilityLabel(Text("Send a sample order"))
                         .accessibilityIdentifier("demo-send-kitchen")

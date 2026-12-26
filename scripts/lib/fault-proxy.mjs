@@ -7,9 +7,11 @@ import { createServer, request } from 'node:http';
  * A rule matches "METHOD /path?query" against a pattern, until it is cleared.
  *   refuse  the request never reaches the server; the connection closes without an answer
  *   lose    the server does what was asked, and its answer never arrives
+ *   hold    the server does what was asked, and its answer arrives once the rules are cleared
  */
 export function startFaultProxy({ port, apiPort, log = () => {} }) {
   let rules = [];
+  let held = [];
   const server = createServer((req, res) => {
     const line = `${req.method} ${req.url}`;
     const rule = rules.find((r) => r.pattern.test(line));
@@ -25,9 +27,13 @@ export function startFaultProxy({ port, apiPort, log = () => {} }) {
         answer.on('end', () => req.socket.destroy());
         return;
       }
-      res.writeHead(answer.statusCode, answer.headers);
-      res.flushHeaders();
-      answer.pipe(res);
+      const pass = () => {
+        res.writeHead(answer.statusCode, answer.headers);
+        res.flushHeaders();
+        answer.pipe(res);
+      };
+      if (rule?.how === 'hold' && rules.includes(rule)) held.push(pass);
+      else pass();
       // The server went away in the middle of an answer: the app must see that, not a quiet end.
       answer.on('aborted', () => res.destroy());
       answer.on('error', () => res.destroy());
@@ -42,11 +48,14 @@ export function startFaultProxy({ port, apiPort, log = () => {} }) {
     server.listen(port, '127.0.0.1', () =>
       resolve({
         fail(pattern, how) {
-          if (!['refuse', 'lose'].includes(how)) throw new Error(`Unknown fault "${how}"`);
+          if (!['refuse', 'lose', 'hold'].includes(how)) throw new Error(`Unknown fault "${how}"`);
           rules.push({ pattern: new RegExp(pattern), how });
         },
         clear() {
           rules = [];
+          const waiting = held;
+          held = [];
+          for (const pass of waiting) pass();
         },
         close() {
           server.close();

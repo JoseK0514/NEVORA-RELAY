@@ -294,6 +294,8 @@ enum Faults {
         case refuse
         /// The server does what was asked, and the app never hears of it.
         case lose
+        /// The server does what was asked, and the app hears of it once the faults are cleared.
+        case hold
     }
 
     /// `requests` is a pattern for "METHOD /path".
@@ -384,6 +386,9 @@ class RelayUITestCase: XCTestCase {
 
     func tap(_ identifier: String, timeout: TimeInterval = 30, file: StaticString = #filePath, line: UInt = #line) {
         let target = waitFor(element(identifier), identifier, timeout: timeout, file: file, line: line)
+        // A button whose work is still being sent cannot be pressed, by a person either.
+        let shown = Date()
+        while !target.isEnabled, Date().timeIntervalSince(shown) < 10 { Thread.sleep(forTimeInterval: 0.25) }
         press(target)
     }
 
@@ -677,7 +682,7 @@ class RelayUITestCase: XCTestCase {
                 print("Checkpoint Unlock as \(person.name): \(String(format: "%.1f", Date().timeIntervalSince(pressed))) s")
                 return
             }
-            // Pressed again only if the tap did not register: while the button says "Sending…" it is
+            // Pressed again only if the tap did not register: while the PIN is being sent it is
             // disabled, and it leaves with the screen as soon as the server's answer is in. One look
             // answers both, so a button that leaves between two looks is not a failure.
             if Date().timeIntervalSince(lastPress) > 20, (try? element("unlock-submit").snapshot())?.isEnabled == true {

@@ -508,19 +508,28 @@ struct ActionButton: View {
         .disabled(disabled || pending)
     }
 
+    /// While it is being sent the spinner lies over the symbol, or over the words when there is no
+    /// symbol. The button keeps its size, so the row it is in never changes its layout under a finger.
     private var button: some View {
         Button(role: role, action: action) {
             HStack(spacing: 8) {
-                if pending {
-                    ProgressView()
-                } else if let symbol {
+                if let symbol {
                     Image(systemName: symbol).accessibilityHidden(true)
+                        .opacity(pending ? 0 : 1)
+                        .overlay { if pending { spinner } }
                 }
-                Text(pending ? String(localized: "Sending…") : title)
+                Text(title)
                     .fontWeight(.semibold)
+                    .opacity(pending && symbol == nil ? 0 : 1)
+                    .overlay { if pending, symbol == nil { spinner } }
             }
             .frame(maxWidth: .infinity, minHeight: 28)
         }
+        .accessibilityValue(pending ? Text("Sending…") : Text(verbatim: ""))
+    }
+
+    private var spinner: some View {
+        ProgressView().controlSize(.small).accessibilityHidden(true)
     }
 }
 

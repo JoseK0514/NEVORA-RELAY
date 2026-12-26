@@ -125,7 +125,21 @@ final class DailyWorkUITests: RelayUITestCase {
         expectTarget("ready-\(single)-1")
 
         // One of two went wrong: the words say that it is about one. The ticket beside the last one is in sight.
-        press(element("start-group-\(busy[5])-1"))
+        // While the Start is being sent, neither the button nor the ticket changes its size.
+        let both = element("start-group-\(busy[5])-1"), card = element("ticket-\(busy[5])")
+        scroll(to: both, "Start of both burgers", maxSwipes: 20)
+        Thread.sleep(forTimeInterval: 1)
+        let before = (button: both.frame, ticket: card.frame)
+        try Faults.set(.hold, "POST .*/commands")
+        press(both)
+        waitUntil("the button shows that it is being sent", timeout: 10) { both.value as? String == "Sending…" }
+        let sending = (button: try both.snapshot().frame, ticket: try card.snapshot().frame)
+        capture("work-07a-being-sent")
+        XCTAssertEqual(sending.button.width, before.button.width, accuracy: 1, "The button keeps its width")
+        XCTAssertEqual(sending.button.height, before.button.height, accuracy: 1, "The button keeps its height")
+        XCTAssertEqual(sending.button.minX, before.button.minX, accuracy: 1, "The button keeps its place")
+        XCTAssertEqual(sending.ticket.height, before.ticket.height, accuracy: 1, "The ticket keeps its height")
+        try Faults.clear()
         waitFor(element("ready-group-\(busy[5])-1"), "both cooking", timeout: 40)
         press(element("each-\(busy[5])-1"))
         let mistake = reveal("mistake-\(busy[5])-1", "Report a mistake")
