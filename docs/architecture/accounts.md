@@ -36,7 +36,9 @@ and using it sends `challengeId` with `code` (six digits; spaces and dashes are 
 - A code works once, for ten minutes, and allows five wrong tries. Asking again makes a new challenge;
   the earlier one keeps working until it is used, expires or runs out of tries.
 - The answer is the same whether or not the address has an account, is confirmed, or got a message.
-- Asking too often answers `429 RATE_LIMITED` with `retryAfterSeconds`, for known and unknown addresses alike.
+- Asking too often answers `429 RATE_LIMITED` with `retryAfterSeconds`, for known and unknown addresses alike: for one
+  address and purpose 30 seconds after each of the first three, then 2 minutes, doubling to an hour, forgotten after a
+  day without asking. People who are not signed in also share 60 requests an hour for one address on the network.
 - `422 INVALID_CODE`: wrong. `409 CODE_EXPIRED`: expired, used, or out of tries; ask for a new one.
 - The message is in Spanish when `Accept-Language` starts with `es`, otherwise in English.
 
@@ -130,7 +132,10 @@ request says what happens to it: `restaurants: [{ "businessId": "uuid", "action"
 `409 RESTAURANTS_CHANGED`: read again and ask again. Their own demo restaurant is not listed and ends with the account.
 
 - **Handing over** makes an active manager the owner, at every location. The restaurant goes on.
-- **Closing** ends it: its kitchen screens stop and are unpaired, its team loses access, its POS connection stops.
+- **Closing** ends it: its kitchen screens stop and are unpaired, its team loses access, open invitations and pairing
+  codes stop working, its POS connection stops.
+- Password codes that the person made for others stop working. A restaurant they only worked at keeps a line in its
+  audit log saying that they left.
 - **Removed:** name, email, password, PINs, recovery code, every sign-in, and pending codes. The address is free for a new account.
 - **Kept:** the restaurant's own records. Past tickets and stock history show "Deleted account" in place of the
   name; the audit log, which cannot be changed, keeps the name that was written at the time. How long a closed
@@ -151,5 +156,7 @@ A client that never got the answer can ask again: the ended session then answers
 - **Guessing.** Five tries per code, and at most about sixty codes a day for one address over signing in and
   choosing a new password, leave a chance of about one in three thousand for each day of constant guessing at one
   account. Its owner gets a message for every one of those codes. A real service should add an alarm for that.
+- **One address on the network.** A hosted server behind a proxy has to be told to trust that proxy, or everybody
+  shares the 60 requests an hour. Part of the hosting work.
 - The message to an address that has no code in it (`not_confirmed`, `signup_exists`) is the only place that says
   whether there is an account, and only the owner of the mailbox reads it.

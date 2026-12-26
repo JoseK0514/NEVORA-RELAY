@@ -95,6 +95,11 @@ export async function throttleFail(db: Tx, key: string): Promise<void> {
   );
 }
 
+/** Forgotten counts are of no use, and some have an address in their name. */
+export async function throttleTidy(db: Tx): Promise<void> {
+  await db.query(`DELETE FROM auth_throttle WHERE updated_at < now() - interval '1 day' AND (blocked_until IS NULL OR blocked_until < now())`);
+}
+
 export async function throttleClear(db: Tx, key: string): Promise<void> {
   await db.query('DELETE FROM auth_throttle WHERE key = $1', [key]);
 }
@@ -103,6 +108,8 @@ export async function throttleClear(db: Tx, key: string): Promise<void> {
 export const passwordKey = (email: string) => `signin:${email}`;
 
 export const codeHash = (code: string) => hashToken(normalizeCode(code));
+
+export const accountDeleted = () => unauthorized('ACCOUNT_DELETED', 'This account was deleted.');
 
 /** Hands a message over without waiting for it: how long that takes must not show in the answer. */
 export function post(deps: AuthDeps, mail: Mail): void {
@@ -223,7 +230,7 @@ export async function resolveSession(deps: AuthDeps, token: string | null, opts:
   if (s.revoked_at) {
     if (s.revoked_reason === 'locked') throw locked();
     // Whoever asked for that and never got the answer finds out here.
-    if (s.revoked_reason === 'account_deleted' && !s.device_id) throw unauthorized('ACCOUNT_DELETED', 'This account was deleted.');
+    if (s.revoked_reason === 'account_deleted' && !s.device_id) throw accountDeleted();
     throw unauthorized('SESSION_REVOKED', 'Your access changed. Sign in again.');
   }
   if ((s.expired && s.kind !== 'pin') || s.user_status !== 'active') throw unauthorized('SESSION_EXPIRED', 'Your session ended. Sign in again.');
@@ -358,6 +365,8 @@ export async function insertRestaurant(
   if (!CUTOFF.test(cutoff)) throw unprocessable('INVALID_CUTOFF', 'Service day cutoff is a time such as 04:00.');
   const businessId = randomUUID();
   const { locationId, membershipId } = await withTx(deps.pool, { businessId }, async (tx) => {
+    // An account that is being deleted at this moment gets no new restaurant: nobody could open it.
+    if (!(await tx.maybeOne(`SELECT 1 FROM users WHERE id = $1 AND status = 'active' FOR KEY SHARE`, [session.userId]))) throw accountDeleted();
     await tx.query('INSERT INTO businesses (id, display_name, synthetic, demo_for, status) VALUES ($1, $2, true, $3, $4)', [
       businessId,
       businessName,

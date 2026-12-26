@@ -178,6 +178,12 @@ describe('Accounts', () => {
     assert.equal(mail(email)[0]?.kind, 'signup_exists');
     assert.equal(mail(email)[0]?.code, null);
 
+    // A proof is good for one thing, and a name that cannot be stored is a wrong request.
+    const used = await ask('proof-code', 'proof', email, {}, who);
+    const recoveries = await Promise.all([post('recovery-code', { proof: used }, who), post('recovery-code', { proof: used }, who)]);
+    assert.deepEqual(recoveries.map((x) => code(x) ?? x.status).sort(), [200, 'CODE_EXPIRED']);
+    assert.equal((await post('signup/code', { email: address(), displayName: 'A\u0000B' })).status, 400);
+
     // Two codes for one address make one account.
     const twice = address('twice');
     const one = await ask('signup/code', 'signup', twice, { email: twice, displayName: 'Tia' });
@@ -286,7 +292,7 @@ describe('Accounts', () => {
     );
     const proof = await ask('proof-code', 'proof', m.email, {}, m);
     const twice = await Promise.all([post('account/delete', { proof, restaurants: [] }, m), post('account/delete', { proof, restaurants: [] }, m)]);
-    assert.equal(twice.filter((x) => x.status === 200).length, 1);
+    assert.deepEqual(twice.map((x) => code(x) ?? x.status).sort(), [200, 'ACCOUNT_DELETED']);
     assert.equal(code(await session(m.token)), 'ACCOUNT_DELETED');
     assert.equal(mail(m.email, 'account_deleted').length, 1);
     const team = (await s.get(r.owner, `/api/v1/locations/${r.locationId}/team`)) as any;
@@ -360,6 +366,8 @@ describe('Accounts', () => {
     await s.drain();
     const stream = await s.sse(cook, r.locationId);
     const orders = await s.sql('SELECT count(*)::int AS n FROM commercial_orders WHERE business_id = $1', [r.businessId]);
+    const pairing = (await s.cmd(r.owner, r.locationId, 'access.createEnrollment', { label: 'Late tablet', mode: 'expediter' })).result.shownOnce.code as string;
+    const open = await invite(r, address('late'), 'manager');
     ok(await post('account/delete', { proof: { password: r.password }, restaurants: [{ businessId: r.businessId, action: 'close' }] }, r.owner));
     assert.equal((await s.http('GET', `/api/v1/locations/${r.locationId}/board`, cook)).status, 401);
     assert.notEqual((await s.http('GET', `/api/v1/locations/${r.locationId}/board`, m)).status, 200);
@@ -368,6 +376,20 @@ describe('Accounts', () => {
     assert.deepEqual(await s.sql('SELECT count(*)::int AS n FROM commercial_orders WHERE business_id = $1', [r.businessId]), orders);
     assert.equal((await s.sql('SELECT status FROM pos_connections WHERE business_id = $1', [r.businessId]))[0].status, 'disconnected');
     ok(await signIn(m.email, 'managers-password'));
+    assert.notEqual((await post('devices/enroll', { code: pairing })).status, 200, 'a pairing code from before pairs nothing');
+    assert.notEqual((await post('invitations/redeem', { code: open, password: 'a-late-password' })).status, 200);
+    const [left] = await s.sql(
+      `SELECT (SELECT count(*) FROM memberships WHERE business_id = $1 AND status = 'active')::int AS members, (SELECT count(*) FROM devices WHERE business_id = $1 AND status = 'active')::int AS devices,
+              (SELECT count(*) FROM location_grants WHERE business_id = $1 AND revoked_at IS NULL)::int AS grants,
+              (SELECT count(*) FROM invitations WHERE business_id = $1 AND redeemed_at IS NULL AND revoked_at IS NULL)::int AS invitations`,
+      [r.businessId],
+    );
+    assert.deepEqual(left, { members: 0, devices: 0, grants: 0, invitations: 0 });
+    // The manager starts somewhere else, and the owner there can help with a forgotten password.
+    const elsewhere = await burgerRestaurant(s, 'Next Bistro');
+    ok(await post('invitations/redeem', { code: await invite(elsewhere, m.email, 'manager'), password: 'managers-password' }));
+    const there = (await s.get(elsewhere.owner, `/api/v1/locations/${elsewhere.locationId}/team`)).members.find((x: any) => x.email === m.email);
+    await s.cmd(elsewhere.owner, elsewhere.locationId, 'access.createPasswordReset', { membershipId: there.membershipId });
   });
 
   it('a demo restaurant ends with the account that opened it', async () => {
@@ -380,39 +402,166 @@ describe('Accounts', () => {
     assert.equal((await s.sql(`SELECT count(*)::int AS n FROM businesses WHERE demo_for IS NOT NULL AND status = 'active'`))[0].n, 0);
   });
 
-  it('deleting while the kitchen works and the team changes ends one way or the other, never stuck', async () => {
-    for (let round = 0; round < 4; round++) {
+  it('deleting while the team changes ends one way or the other, with exactly one owner, never stuck', async () => {
+    let handedOver = 0;
+    let removed = 0;
+    const p = await person(false);
+    const began = Date.now();
+    ok(await signIn(p.email, p.password));
+    const onePassword = Date.now() - began;
+    for (let round = 0; round < 10; round++) {
       const r = await burgerRestaurant(s, `Race Bistro ${round}`);
       const m = await manager(r);
-      const later = (i: number) => new Promise((resolve) => setTimeout(resolve, i * 9 + round * 5));
-      const busy = Array.from({ length: 6 }, async (_, i) => {
-        await later(i);
-        return s.tryCmd(r.owner, r.locationId, 'access.invite', { displayName: `New ${i}`, email: address('new'), role: 'manager' });
-      });
-      const signins = Array.from({ length: 6 }, async (_, i) => {
-        await later(i);
+      const later = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+      const signins = Array.from({ length: 5 }, async (_, i) => {
+        await later(i * 15);
         return signIn(r.email, r.password);
       });
-      const removal = later(round).then(() => s.tryCmd(r.owner, r.locationId, 'access.revokeMembership', { membershipId: m.membershipId }));
+      const invites = Array.from({ length: 4 }, async (_, i) => {
+        await later(i * 15);
+        return s.tryCmd(r.owner, r.locationId, 'access.invite', { displayName: `New ${i}`, email: address('new'), role: 'manager' });
+      });
+      // The deletion checks the password first, which takes about as long as a sign-in here: the removal lands before, during and after it.
+      const removal = later(round * 0.25 * onePassword).then(() =>
+        s.tryCmd(r.owner, r.locationId, 'access.revokeMember', { membershipId: m.membershipId, reason: 'Left the restaurant' }),
+      );
       const done = await post(
         'account/delete',
         { proof: { password: r.password }, restaurants: [{ businessId: r.businessId, action: 'hand_over', membershipId: m.membershipId }] },
         r.owner,
       );
-      const all = [...(await Promise.all(busy)), ...(await Promise.all(signins)), await removal];
-      assert.ok(
-        all.every((x) => x.status < 500),
-        JSON.stringify(all.filter((x) => x.status >= 500).map((x) => x.body)),
+      const gone = await removal;
+      const others = [...(await Promise.all(signins)), ...(await Promise.all(invites))];
+      assert.deepEqual(
+        [...others, gone].filter((x) => x.status >= 500).map((x) => x.body),
+        [],
+      );
+      const owners = await s.sql(
+        `SELECT u.email FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.business_id = $1 AND m.role = 'owner' AND m.status = 'active' AND u.status = 'active'`,
+        [r.businessId],
       );
       if (done.status === 200) {
-        assert.equal(ok(await session(m.token)).businesses[0].role, 'owner');
-        for (const x of all.filter((y) => y.body?.token)) assert.equal((await session(x.body.token)).status, 401, 'signed in to an account that is gone');
+        handedOver++;
+        assert.notEqual(gone.status, 200, 'the new owner cannot have been removed as a manager');
+        assert.deepEqual(owners, [{ email: m.email }]);
+        for (const x of others.filter((y) => y.body?.token)) assert.equal((await session(x.body.token)).status, 401, 'signed in to an account that is gone');
       } else {
+        removed++;
         assert.equal(code(done), 'RESTAURANTS_CHANGED');
+        assert.equal(gone.status, 200, JSON.stringify(gone.body));
+        assert.deepEqual(owners, [{ email: r.email }]);
         assert.equal((await session(r.owner.token)).status, 200);
       }
       await forget();
     }
+    assert.ok(handedOver > 0 && removed > 0, `both orders have to occur: ${handedOver} handed over, ${removed} removed first`);
+  });
+
+  it('a restaurant made while its account is deleted is never left without anybody', async () => {
+    for (let i = 0; i < 40; i++) {
+      const p = await person(false);
+      const making = new Promise((resolve) => setTimeout(resolve, 30 + (i % 20) * 1.5)).then(() =>
+        s.http('POST', '/api/v1/businesses', { token: p.token, body: { businessName: 'Orphan', locationName: 'Main', timezone: 'America/New_York' } }),
+      );
+      const [gone, made] = await Promise.all([post('account/delete', { proof: { password: p.password }, restaurants: [] }, { token: p.token }), making]);
+      if (gone.status === 200) assert.equal(code(made), 'ACCOUNT_DELETED');
+      else assert.deepEqual([code(gone), made.status], ['RESTAURANTS_CHANGED', 200]);
+    }
+    // The same, with the order forced: the restaurant waits for the deletion, and then finds nobody.
+    const p = await person(false);
+    const hold = await s.owner.connect();
+    await hold.query('BEGIN');
+    await hold.query('SELECT 1 FROM users WHERE email = $1 FOR UPDATE', [p.email]);
+    const making = s.http('POST', '/api/v1/businesses', { token: p.token, body: { businessName: 'Orphan', locationName: 'Main', timezone: 'America/New_York' } });
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await hold.query('SELECT auth_end_person(id) FROM users WHERE email = $1', [p.email]);
+    await hold.query('COMMIT');
+    hold.release();
+    assert.equal(code(await making), 'ACCOUNT_DELETED');
+    const orphans = await s.sql(
+      `SELECT 1 FROM businesses b JOIN memberships m ON m.business_id = b.id JOIN users u ON u.id = m.user_id WHERE b.status = 'active' AND m.status = 'active' AND u.status = 'deleted'`,
+    );
+    assert.deepEqual(orphans, []);
+  });
+
+  it('an account made with somebody else’s address cannot touch what belongs to that person', async () => {
+    const r = await burgerRestaurant(s, 'Invited Bistro');
+    const email = address('invited');
+    const invitation = await invite(r, email, 'manager');
+    const stranger = ok(await post('signup', { email, password: 'a-strangers-password', displayName: 'Stranger' }));
+    ok(await post('account/delete', { proof: { password: 'a-strangers-password' }, restaurants: [] }, { token: stranger.token }));
+    ok(await post('invitations/redeem', { code: invitation, password: 'the-real-password' }));
+
+    // A manager who moved to another address, and somebody who takes the one from before.
+    const m = await manager(r);
+    await confirm(m, m.email);
+    const next = address('moved');
+    ok(await post('email/confirm/use', await ask('email/change', 'change', next, { email: next, proof: { password: 'managers-password' } }, m), m));
+    const taker = ok(await post('signup', { email: m.email, password: 'a-strangers-password', displayName: 'Taker' }));
+    ok(await post('account/delete', { proof: { password: 'a-strangers-password' }, restaurants: [] }, { token: taker.token }));
+    assert.equal((await s.sql('SELECT display_name FROM invitations WHERE email = $1', [m.email]))[0].display_name, 'Mia Manager');
+
+    // Nobody can take the empty address of an account before it is deleted.
+    const p = await person(false);
+    const id = ok(await session(p.token)).user.id as string;
+    ok(await post('signup', { email: `deleted-${id}@deleted.invalid`, password: 'a-strangers-password', displayName: 'Blocker' }));
+    ok(await post('account/delete', { proof: { password: p.password }, restaurants: [] }, { token: p.token }));
+  });
+
+  it('nothing with an earlier name or address stays behind, and the wait for the next message does', async () => {
+    const r = await burgerRestaurant(s, 'Traces Bistro');
+    const first = address('first');
+    await invite(r, first, 'manager');
+    const m = await manager(r, first);
+    await confirm(m, first);
+    const second = address('second');
+    ok(await post('email/confirm/use', await ask('email/change', 'change', second, { email: second, proof: { password: 'managers-password' } }, m), m));
+    ok(await post('account/delete', { proof: { password: 'managers-password' }, restaurants: [] }, m));
+    const tables = await s.sql(`SELECT tablename AS name FROM pg_tables WHERE schemaname = 'public' AND tablename <> 'audit_events'`);
+    for (const { name } of tables)
+      for (const email of [first, second]) assert.deepEqual(await s.sql(`SELECT t::text FROM ${name} t WHERE t::text LIKE $1`, [`%${email}%`]), [], `${email} in ${name}`);
+    assert.deepEqual(await s.sql(`SELECT 1 FROM invitations WHERE display_name = 'Mia Manager' AND business_id = $1`, [r.businessId]), []);
+    const [left] = await s.sql(`SELECT actor_label FROM audit_events WHERE business_id = $1 AND action = 'access.member.left'`, [r.businessId]);
+    assert.equal(left.actor_label, 'Mia Manager', 'the owner can see why somebody is gone');
+
+    await forget();
+    const target = address('target');
+    const again = async () => {
+      const token = ok(await post('signup', { email: target, password: 'a-strangers-password', displayName: 'S' })).token as string;
+      const asked = await post('email/confirm', {}, { token });
+      ok(await post('account/delete', { proof: { password: 'a-strangers-password' }, restaurants: [] }, { token }));
+      return asked.status;
+    };
+    assert.deepEqual([await again(), await again()], [200, 429], 'an account that comes and goes does not send message after message');
+  });
+
+  it('a code the last owner made does not open the new owner’s account', async () => {
+    const r = await burgerRestaurant(s, 'Handover Bistro');
+    const m = await manager(r);
+    const other = await manager(r);
+    const make = async (membershipId: string) => (await s.cmd(r.owner, r.locationId, 'access.createPasswordReset', { membershipId })).result.shownOnce.code as string;
+    const codes = [await make(m.membershipId), await make(other.membershipId)];
+    ok(await post('account/delete', { proof: { password: r.password }, restaurants: [{ businessId: r.businessId, action: 'hand_over', membershipId: m.membershipId }] }, r.owner));
+    for (const c of codes) assert.equal((await post('password/reset', { code: c, password: 'the-old-owners-choice' })).status, 409);
+    assert.equal((await session(m.token)).status, 200);
+  });
+
+  it('waits grow for one address, and a busy place never holds up somebody signed in', async () => {
+    const email = address('often');
+    const waits = [];
+    for (let i = 0; i < 5; i++) {
+      assert.equal((await post('email-code', { email })).status, 200);
+      const refused = await post('email-code', { email });
+      waits.push(refused.body.error.retryAfterSeconds);
+      await s.sql(`UPDATE auth_throttle SET blocked_until = now() - interval '1 second' WHERE key LIKE 'mail:%'`);
+    }
+    assert.deepEqual(waits, [30, 30, 30, 120, 240]);
+    const p = await person();
+    await forget();
+    let passed = 0;
+    for (let i = 0; i < 65; i++) if ((await post('email-code', { email: address('crowd') })).status === 200) passed++;
+    assert.ok(passed >= 60 && passed < 65, `${passed} let through`);
+    ok(await post('proof-code', {}, { token: p.token }));
   });
 
   it('messages are in the language of the person, and the mailbox answers only to this machine', async () => {
@@ -429,8 +578,10 @@ describe('Accounts', () => {
       const seen = (await (await fetch(`${at}/messages?to=${p.email}`)).json()) as any;
       assert.deepEqual(Object.keys(seen.messages[0]).sort(), ['at', 'code', 'kind', 'subject', 'text', 'to']);
       assert.match(await (await fetch(at)).text(), /Relay test mailbox/);
-      assert.equal((await fetch(at, { headers: { origin: 'https://example.test' } })).status, 403);
       const { request } = await import('node:http');
+      const odd = await new Promise((resolve) => request({ host: '127.0.0.1', port, path: '//' }, (res) => resolve(res.statusCode)).end());
+      assert.equal(odd, 400, 'and an address that is none does not stop the server');
+      assert.equal((await fetch(at, { headers: { origin: 'https://example.test' } })).status, 403);
       const rebound = await new Promise((resolve) => request({ host: '127.0.0.1', port, headers: { host: 'evil.example.test' } }, (res) => resolve(res.statusCode)).end());
       assert.equal(rebound, 403);
     } finally {
