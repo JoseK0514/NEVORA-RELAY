@@ -94,8 +94,8 @@ Ticket 0042, two burgers, held at the POS. The command prints the order id (`ord
   on the ticket and uses stock when it is started. Two burgers and one remake use three
   portions, never four.
 - **Spanish.** In the simulator: **Settings → General → Language & Region**, add Spanish and
-  put it first. The kitchen device (pairing, PIN, station, pass and their messages) reads in
-  Spanish. The owner and manager screens are still English only.
+  put it first. The whole app reads in Spanish, and so do the server's own sentences. Names, notes and
+  reasons stay as somebody typed them, and so do audit log details. Nobody who works in Spanish has read it yet.
 - **A replacement.** iPad, **Kitchen**, **Show handed off (1)**, ticket 0042: **Open
   replacement**, one burger, pick or type a reason, **Send to kitchen**.
   A second run opens; the first handoff stays in the history. Cook and hand it off: beef ends at

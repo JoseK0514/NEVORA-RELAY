@@ -131,7 +131,7 @@ origin and the server needs no cross-origin setting.
   and what hosting needs: `docs/review/web-session-storage.md`.
 - The server does not announce a redeemed invitation or a newly paired device. Team and Devices
   read their list again every five seconds while a code is waiting.
-- Sentences the server writes (refusals) and names a restaurant typed (items, stations) are shown
-  as they are stored, in English, also in Spanish mode.
+- Names, notes and reasons somebody typed, and the details in the audit log, are shown as they are stored,
+  also in Spanish. The server's own sentences come in the language of the reader.
 - The long runs use Chromium. Firefox and WebKit have had the short run only, and no run has used Safari itself or a
   real tablet.
