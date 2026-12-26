@@ -408,14 +408,19 @@ export class OwnerModel {
    * account is gone, and until something says so, nobody is told that it is.
    */
   async deleteAccount(proof: Proof, restaurants: RestaurantChoice[]): Promise<void> {
+    this.deleting = true;
     try {
       await plainly('prove', () => this.api.post('/auth/account/delete', { proof, restaurants }));
     } catch (error) {
-      if (!(await this.isGone(error))) {
+      const gone = await this.isGone(error).finally(() => {
+        this.deleting = false;
+      });
+      if (!gone) {
         if (error instanceof ApiError && error.sessionEnded) this.accessLost(error);
         throw error;
       }
     }
+    this.deleting = false;
     this.leave(DELETED, true);
   }
 
@@ -429,6 +434,11 @@ export class OwnerModel {
       return false;
     } catch (second) {
       if (gone(second)) return true;
+      if (second instanceof ApiError && second.sessionEnded) {
+        this.deleting = false;
+        this.accessLost(second);
+        return false;
+      }
       throw new ApiError('unreachable', 'Relay didn’t answer, so your account may already be deleted. Once you’re connected, try again: that finishes it or says that it is done.');
     }
   }
@@ -509,6 +519,9 @@ export class OwnerModel {
     }, COALESCE_MS);
   }
 
+  /** The end of this account is on its way. */
+  private deleting = false;
+
   private leave(notice: string | null, noticeGood = false): void {
     this.api.sessionToken = null;
     this.tokens.stay = false;
@@ -520,6 +533,8 @@ export class OwnerModel {
   }
 
   private accessLost(error?: ApiError): void {
+    // The live updates may notice the end of the sign-in before the answer is here. What it meant is asked with that sign-in.
+    if (this.deleting) return;
     if (error?.code === 'ACCOUNT_DELETED') this.leave(DELETED, true);
     else this.leave('Your access ended. Sign in again to continue.');
   }

@@ -306,11 +306,19 @@ export function rounds(browsers, now, out, { only = () => true, misfit, shots = 
       if (mode === 'expediter') await page.getByTestId('handed-off-toggle').click();
       await everyShape(page, `tickets opened, ${kind}`);
       if (size === 'text 200%') {
-        const beside = await page.evaluate(() => [...document.querySelectorAll('.ticket .row')].flatMap((row) => {
+        await page.setViewportSize({ width: SHAPES.phone[0], height: SHAPES.phone[1] });
+        const squeezed = await page.evaluate(() => [...document.querySelectorAll('.ticket .row')].flatMap((row) => {
           const name = row.querySelector('.prep-name')?.getBoundingClientRect();
-          return name ? [...row.querySelectorAll('.badge')].filter((badge) => badge.getBoundingClientRect().top < name.bottom - 1).map((badge) => badge.textContent) : [];
+          return [...row.querySelectorAll('.badge')].filter((badge) => {
+            const words = document.createRange();
+            words.selectNode([...badge.childNodes].findLast((node) => node.nodeType === Node.TEXT_NODE));
+            const height = words.getBoundingClientRect().height;
+            const letters = parseFloat(getComputedStyle(badge).fontSize);
+            // One line is less than twice as high as its letters.
+            return name && badge.getBoundingClientRect().top < name.bottom - 1 && height > letters * 2;
+          }).map((badge) => badge.textContent);
         }));
-        check(beside.length === 0, `${kind}: every status has a line of its own under the name${beside.length ? `, but not ${beside.join(', ')}` : ''}`);
+        check(squeezed.length === 0, `${kind}, phone: a status stands whole beside a short name, or on a line of its own${squeezed.length ? `, but not ${squeezed.join(', ')}` : ''}`);
       }
       if (long) {
         const [station, who] = await Promise.all(['.bar-station', '.bar-who'].map((part) => page.locator(part).evaluate((el) => ({ top: el.getBoundingClientRect().top, bottom: el.getBoundingClientRect().bottom, weight: Number(getComputedStyle(el).fontWeight) }))));
