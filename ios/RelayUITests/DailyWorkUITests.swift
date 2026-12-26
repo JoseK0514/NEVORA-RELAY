@@ -7,7 +7,7 @@ import XCTest
 /// one, with nothing in it that knows of the test.
 final class DailyWorkUITests: RelayUITestCase {
     private let largest = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
-    private let spanish = ["-AppleLanguages", "(es)", "-AppleLocale", "es_US"]
+    private let spanish = ["-AppleLanguages", "(es)", "-AppleLocale", "es_PR"]
 
     override func setUp() {
         super.setUp()

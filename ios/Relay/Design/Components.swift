@@ -597,6 +597,8 @@ struct ValueRow: View {
     let label: String
     let value: String
     var tone: Tone = .neutral
+    /// What VoiceOver reads, when the value has marks that are only for the screen.
+    var spoken: String?
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -621,6 +623,7 @@ struct ValueRow: View {
         Text(value)
             .foregroundStyle(tone == .neutral ? Color.secondary : tone.textColor)
             .monospacedDigit()
+            .accessibilityLabel(Text(verbatim: spoken ?? value))
     }
 }
 

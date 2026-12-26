@@ -17,7 +17,7 @@ struct MyAccountScreen: View {
                         .accessibilityIdentifier("account-name")
                     if let email = user.email {
                         VStack(alignment: .leading, spacing: 4) {
-                            ValueRow(label: String(localized: "Email"), value: email)
+                            ValueRow(label: String(localized: "Email"), value: Format.email(email), spoken: email)
                             if model.sendsEmail, user.emailConfirmed == false {
                                 Text("Not confirmed").font(.footnote).foregroundStyle(Color.statusWarning)
                             }

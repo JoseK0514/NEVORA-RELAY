@@ -567,7 +567,7 @@ export const SPANISH = {
   'They become the owner at every location. The restaurant goes on. Their PIN stops working, and they choose a new one.':
     'Esa persona pasa a ser el dueño en todos los locales. El restaurante sigue. Su PIN deja de servir y elige uno nuevo.',
   'Closing stops its kitchen screens and its POS connection, and its team loses access.':
-    'Al cerrarlo se detienen sus pantallas de cocina y la conexión con la caja, y su equipo pierde el acceso.',
+    'Al cerrarlo se detienen sus pantallas de cocina y la conexión con el punto de venta, y su equipo pierde el acceso.',
   'To hand it over instead, invite a manager first.': 'Para pasarlo a otra persona, primero invita a un gerente.',
   'Tickets still open: %lld.': 'Órdenes todavía abiertas: %lld.',
   'Paired kitchen devices: %lld.': 'Dispositivos de cocina vinculados: %lld.',

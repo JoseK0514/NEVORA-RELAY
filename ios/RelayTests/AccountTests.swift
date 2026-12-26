@@ -223,4 +223,13 @@ final class AccountTests: XCTestCase {
         let context = try RelayJSON.decoder.decode(DeviceContext.self, from: JSONSerialization.data(withJSONObject: recorded))
         XCTAssertEqual(context.staff.map(context.sharesName), [true, true, false])
     }
+
+    /// A long address may continue on the next line, and nothing is added to it that can be seen.
+    func testAnEmailOnTheScreenIsTheSameAddress() {
+        for address in ["ana@example.test", "a.very.long-name@kitchen.example.test", "nodomain", "@", ""] {
+            XCTAssertEqual(Format.email(address).filter { $0 != "\u{200B}" }, address)
+        }
+        XCTAssertEqual(Format.email("ana@example.test"), "ana@\u{200B}example\u{200B}.test")
+        XCTAssertEqual(Format.email("longerthanten@a.b").prefix(4), "l\u{200B}o\u{200B}")
+    }
 }

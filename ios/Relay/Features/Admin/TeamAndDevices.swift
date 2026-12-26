@@ -123,7 +123,8 @@ struct TeamScreen: View {
             ForEach(team.invitations) { invitation in
                 VStack(alignment: .leading, spacing: 4) {
                     Text(invitation.displayName).font(.headline)
-                    Text("\(Format.role(invitation.role)) · \(invitation.email)").font(.subheadline).foregroundStyle(.secondary)
+                    Text("\(Format.role(invitation.role)) · \(Format.email(invitation.email))").font(.subheadline).foregroundStyle(.secondary)
+                        .accessibilityLabel(Text("\(Format.role(invitation.role)) · \(invitation.email)"))
                     Text("Code expires \(Format.dateTime(invitation.expiresAt, timeZone: workspace.timeZone)) · invited by \(invitation.createdBy)")
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -158,7 +159,7 @@ struct TeamScreen: View {
             } more: {
                 StatusBadge(text: Format.role(member.role), tone: .neutral, symbol: "person.fill")
             }
-            if let email = member.email { Text(email).font(.subheadline).foregroundStyle(Color.secondary) }
+            if let email = member.email { Text(Format.email(email)).font(.subheadline).foregroundStyle(Color.secondary).accessibilityLabel(Text(verbatim: email)) }
             if let stationIds = member.stationIds, !stationIds.isEmpty {
                 Text("Stations: \(stationIds.compactMap { id in team.stations.first { $0.id == id }?.label }.joined(separator: ", "))")
                     .font(.caption)
@@ -361,7 +362,7 @@ struct MemberSheet: View {
             FormSheet(title: member.displayName, confirmTitle: String(localized: "Save"), confirmDisabled: permissions.isEmpty, runner: runner, confirm: save) {
                 Section {
                     ValueRow(label: String(localized: "Role"), value: Format.role(member.role))
-                    if let email = member.email { ValueRow(label: String(localized: "Email"), value: email) }
+                    if let email = member.email { ValueRow(label: String(localized: "Email"), value: Format.email(email), spoken: email) }
                 }
                 if let option {
                     Section("Can do") {

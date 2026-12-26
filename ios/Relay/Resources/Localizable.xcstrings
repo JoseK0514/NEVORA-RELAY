@@ -2226,7 +2226,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Al cerrarlo se detienen sus pantallas de cocina y la conexión con la caja, y su equipo pierde el acceso."
+            "value" : "Al cerrarlo se detienen sus pantallas de cocina y la conexión con el punto de venta, y su equipo pierde el acceso."
           }
         }
       }

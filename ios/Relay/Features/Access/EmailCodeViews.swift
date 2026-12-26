@@ -141,7 +141,8 @@ struct EmailCodeView: View {
     }
 
     private var sentTo: some View {
-        Text(purpose.sent(to: email))
+        Text(purpose.sent(to: Format.email(email)))
+            .accessibilityLabel(Text(verbatim: purpose.sent(to: email)))
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("code-sent-to")
     }

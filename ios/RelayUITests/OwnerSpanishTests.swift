@@ -6,7 +6,7 @@ import XCTest
 /// screen it reads all the words there are, seen or not, and fails for one that is still in English.
 /// Names, notes and reasons that people typed are not in the catalog, so they are left alone.
 final class OwnerSpanishTests: RelayUITestCase {
-    private let spanish = ["-AppleLanguages", "(es)", "-AppleLocale", "es_US"]
+    private let spanish = ["-AppleLanguages", "(es)", "-AppleLocale", "es_PR"]
     private var leftInEnglish: [String] = []
     private lazy var english = Self.sentences()
 

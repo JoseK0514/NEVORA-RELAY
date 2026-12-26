@@ -190,6 +190,19 @@ enum Format {
         return String(localized: "\(minutes / 60) hr \(minutes % 60) min")
     }
 
+    /// An email address for the screen. When it does not fit on one line, iOS cuts it like a word and
+    /// adds a hyphen that is not in the address. This marks where it may continue on the next line
+    /// instead, with a character that has no width: after the @, before a dot, and anywhere in a long
+    /// part. Only for showing: what is read aloud, compared or sent is the address itself.
+    static func email(_ address: String) -> String {
+        let mayBreak = "\u{200B}"
+        return address.split(separator: "@", omittingEmptySubsequences: false).map { side in
+            side.split(separator: ".", omittingEmptySubsequences: false)
+                .map { $0.count > 10 ? $0.map(String.init).joined(separator: mayBreak) : String($0) }
+                .joined(separator: mayBreak + ".")
+        }.joined(separator: "@" + mayBreak)
+    }
+
     static func serviceType(_ value: String) -> String {
         switch value {
         case "dine_in": return String(localized: "Dine in")

@@ -6,7 +6,7 @@ import XCTest
 /// buttons, then follows the stock through a mistake: two burgers started, one dropped and
 /// started again is three portions of beef, never four.
 final class KitchenSpanishTests: RelayUITestCase {
-    private let spanish = ["-AppleLanguages", "(es)", "-AppleLocale", "es_US"]
+    private let spanish = ["-AppleLanguages", "(es)", "-AppleLocale", "es_PR"]
 
     func testACookReadsSpanishAndReportsADroppedBurger() throws {
         let api = try OwnerAPI()
