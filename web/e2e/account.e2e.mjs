@@ -221,7 +221,7 @@ await run({ name: 'account', database: 'relay_test_webaccount' }, async (browser
   await id(desk, 'end-sign-in').first().click();
   await id(desk, 'confirm-yes').click();
   await eventually(() => id(desk, 'sign-in-other').count(), others - 1, 'one fewer after ending the one used last');
-  await go(lost, '/setup');
+  // Nobody touches that phone: it notices by itself.
   await id(lost, 'access-notice').waitFor();
   check((await text(lost, 'access-notice')).includes('Your access ended'), 'that phone is signed out');
   await withPassword(lost, HARBOR);
@@ -233,7 +233,7 @@ await run({ name: 'account', database: 'relay_test_webaccount' }, async (browser
   await look(desk, 'end-others');
   await id(desk, 'confirm-yes').click();
   await eventually(() => id(desk, 'sign-in-other').count(), 0, 'other sign-ins left');
-  await go(lost, '/setup');
+  // Nobody touches that phone: it notices by itself.
   await id(lost, 'access-notice').waitFor();
   await line.reload();
   await id(line, 'board-title').waitFor();
