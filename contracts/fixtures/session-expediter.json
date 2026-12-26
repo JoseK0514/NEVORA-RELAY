@@ -4,10 +4,13 @@
     "displayName": "Eli Expediter",
     "email": null,
     "recoveryCodeCreatedAt": null,
-    "recoveryCodeSaved": null
+    "recoveryCodeSaved": null,
+    "emailConfirmed": null,
+    "hasPassword": null
   },
   "sessionKind": "pin",
   "expiresAt": "2026-01-15T17:30:00.000Z",
+  "trustedUntil": null,
   "device": {
     "id": "00000000-0000-4000-8000-000000000016",
     "label": "Pass tablet",

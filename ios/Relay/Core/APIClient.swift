@@ -3,8 +3,8 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// Where the app's server lives. Debug builds default to the local development stack; a release
-/// build has no environment until a hosted one is approved and configured.
+/// Where the app's server lives. Debug builds default to the local development stack. Acceptance
+/// and Release builds have none until a hosted one is approved and written into ios/Config.
 enum AppConfig {
     static var apiBaseURL: URL? {
         #if DEBUG
@@ -14,10 +14,10 @@ enum AppConfig {
         if let value = UserDefaults.standard.string(forKey: "debug.apiBaseURL"), !value.isEmpty, let url = URL(string: value) {
             return url
         }
+        return (Bundle.main.object(forInfoDictionaryKey: "RelayAPIBaseURL") as? String).flatMap { URL(string: $0) }
+        #else
+        return ServerAddress.published(Bundle.main.object(forInfoDictionaryKey: "RelayAPIBaseURL") as? String)
         #endif
-        guard let value = Bundle.main.object(forInfoDictionaryKey: "RelayAPIBaseURL") as? String,
-              let url = URL(string: value), url.host != "relay.invalid" else { return nil }
-        return url
     }
 
     static var isUITesting: Bool {

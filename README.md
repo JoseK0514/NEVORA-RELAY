@@ -58,8 +58,11 @@ Then follow `docs/owner-walkthrough.md` (five minutes).
 | `./scripts/dev-down` | Stops everything this project started. Keeps the data. |
 | `./scripts/reset-dev` | Deletes the local synthetic development databases. Asks for an explicit flag. |
 
-Ports: API 4310, Simulated POS 4311, PostgreSQL 54329 (all on 127.0.0.1). Override with
-`RELAY_API_PORT`, `RELAY_SIM_PORT`, `RELAY_PG_PORT`. See `.env.example`.
+Ports: API 4310, Simulated POS 4311, test mailbox 4313, PostgreSQL 54329 (all on 127.0.0.1). Override with
+`RELAY_API_PORT`, `RELAY_SIM_PORT`, `RELAY_MAIL_PORT`, `RELAY_PG_PORT`. See `.env.example`.
+
+Relay sends no mail in this build. Codes and notices it would send are in the test mailbox: open
+`http://127.0.0.1:4313` on the machine that runs the server. They are kept in memory only.
 
 ## Sign-ins (synthetic, local only)
 
