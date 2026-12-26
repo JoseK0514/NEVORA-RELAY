@@ -280,7 +280,6 @@ export const WEB_SPANISH: Record<string, string> = {
   'Your role doesn’t include this.': 'Tu puesto no incluye esto.',
   'Go to Setup': 'Ir a Ajustes',
   '%@ · version %lld': '%1$@ · versión %2$lld',
-  'POS intake': 'Punto de venta',
   'Nothing needs you right now': 'Nada te necesita ahora',
   'Not counted in today’s numbers. Open a ticket to close it.': 'No cuentan en los números de hoy. Abre una orden para cerrarla.',
   'Not counted in today’s numbers. An owner or manager can close them.': 'No cuentan en los números de hoy. El dueño o un gerente puede cerrarlas.',
