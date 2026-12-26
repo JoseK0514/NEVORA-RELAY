@@ -57,20 +57,38 @@ struct StatusBadge: View {
     var symbol: String?
 
     var body: some View {
-        // A plain stack, not a Label: a Label inside a list row moves the row separator to its text.
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Image(systemName: symbol ?? tone.symbol)
-                .accessibilityHidden(true)
-            // Long statuses wrap at large text sizes instead of being cut off.
-            Text(text)
-                .fixedSize(horizontal: false, vertical: true)
+        SymbolAndWords(words: text, symbol: symbol ?? tone.symbol, spacing: 6)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(tone.textColor)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background((tone == .neutral ? Color.secondary : tone.color).opacity(0.14), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+            .accessibilityElement(children: .combine)
+    }
+}
+
+/// A symbol and what it stands for. At the largest text sizes the symbol is part of the first line and
+/// the words go on beneath it: a column of its own took so much of the row that words were broken.
+struct SymbolAndWords: View {
+    let words: String
+    let symbol: String
+    var spacing: CGFloat = 8
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        Group {
+            if typeSize.isAccessibilitySize {
+                (Text(Image(systemName: symbol)) + Text(verbatim: " " + words))
+                    .accessibilityLabel(Text(verbatim: words))
+            } else {
+                // A plain stack, not a Label: a Label inside a list row moves the row separator to its text.
+                HStack(alignment: .firstTextBaseline, spacing: spacing) {
+                    Image(systemName: symbol).accessibilityHidden(true)
+                    Text(words)
+                }
+            }
         }
-        .font(.subheadline.weight(.semibold))
-        .foregroundStyle(tone.textColor)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 5)
-        .background((tone == .neutral ? Color.secondary : tone.color).opacity(0.14), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
-        .accessibilityElement(children: .combine)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
