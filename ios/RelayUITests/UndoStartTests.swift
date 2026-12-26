@@ -92,13 +92,19 @@ final class UndoStartTests: RelayUITestCase {
         _ = try api.posSendTicket(ticket: ticket, table: "3", items: [["catalogId": "itm_burger", "qty": "3", "hold": "NONE", "mods": []]])
         waitUntil("the ticket reaches the kitchen", timeout: 40) { (try? api.order(reference: ticket)) != nil }
         let code = try api.pairingCode(label: "Large text \(ticket)", mode: "station", stationIds: [try XCTUnwrap(try api.stations()["Grill"])])
-        launch(reset: true, extraArguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        launch(reset: true)
         waitForFirstScreen("signin-submit", "the sign-in screen")
         pair(code: code)
         waitFor(element("staff-\(Fixtures.grill.name)"), "the staff list", timeout: 40)
         unlock(Fixtures.grill)
+        waitFor(element("who-is-here"), "the station", timeout: 60)
+        // The same cook goes on, with the largest text.
+        app.terminate()
+        launch(reset: false, extraArguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        waitFor(element("who-is-here"), "the station at the largest text size", timeout: 120)
 
-        let start = reveal("start-group-\(ticket)-1", "one Start for three burgers", timeout: 90)
+        let start = element("start-group-\(ticket)-1")
+        scroll(to: start, "one Start for three burgers", maxSwipes: 30)
         let step = place(of: start, on: ticket)
         press(start)
         let ready = waitFor(element("ready-group-\(ticket)-1"), "three burgers cooking", timeout: 40)
@@ -111,9 +117,10 @@ final class UndoStartTests: RelayUITestCase {
         waitUntil("the time to undo is over", timeout: 60) { !undo.exists }
         expectSamePlace(ready, on: ticket, as: step, "Ready once Undo is gone")
 
-        reveal("each-\(ticket)-1", "the row that opens")
+        scroll(to: element("each-\(ticket)-1"), "the row that opens")
         press(element("each-\(ticket)-1"))
-        let third = reveal("ready-\(ticket)-3", "Ready for the third burger", timeout: 40)
+        let third = waitFor(element("ready-\(ticket)-3"), "Ready for the third burger", timeout: 40)
+        scroll(to: third, "Ready for the third burger")
         let card = element("ticket-\(ticket)")
         for number in 1 ... 3 {
             let heading = card.staticTexts["Portion \(number)"].firstMatch

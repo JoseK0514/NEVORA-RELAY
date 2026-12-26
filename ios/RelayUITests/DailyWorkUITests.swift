@@ -108,7 +108,9 @@ final class DailyWorkUITests: RelayUITestCase {
         waitFor(notice, "the notice that the tickets could not be refreshed", timeout: 10)
         XCTAssertTrue(notice.label.contains("couldn’t be refreshed") && notice.label.contains("last updated at"), "saw “\(notice.label)”")
         XCTAssertFalse(element("connection-banner").exists, "The connection itself is not what failed")
-        XCTAssertTrue(element("start-group-\(busy[0])-1").exists, "The last known tickets stay")
+        // The board is at its top now, and tickets of earlier tests may stand before this one.
+        scroll(to: element("start-group-\(busy[0])-1"), "the last known tickets, which stay", maxSwipes: 12)
+        XCTAssertTrue(notice.exists, "The notice stays over a board that is scrolled")
         capture("work-05-not-refreshed")
         // Retry while the tickets still cannot be read leaves the notice where it is. Once they can,
         // the board asks again by itself, so there may be nothing left to press.
