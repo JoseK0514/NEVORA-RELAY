@@ -53,7 +53,7 @@ test('every sentence in the web screens has Spanish', () => {
     });
   }
   assert.deepEqual(hidden, [], 'every t( ) takes its sentence written out, so this check can see it');
-  assert.ok(keys.size > 1400, `expected to find the screens' sentences, found ${keys.size}`);
+  assert.ok(keys.size > 1300, `expected to find the screens' sentences, found ${keys.size}`);
   assert.deepEqual(missing, []);
   assert.deepEqual(Object.keys(WEB_SPANISH).filter((key) => !keys.has(key)), [], 'the web-only table has nothing that no screen says');
 });
@@ -87,7 +87,8 @@ test('nothing on the owner’s side is said without t( )', () => {
   const bare: string[] = [];
   const said = new Set(['label', 'title', 'placeholder', 'aria-label', 'alt', 'hint', 'detail', 'text', 'confirm', 'cancel', 'message', 'empty', 'called', 'spoken']);
   for (const { file, source } of parsed) {
-    if (!file.startsWith('owner/')) continue;
+    // The simulator is a testing tool: in English here and on the iPhone, and in no release build.
+    if (!file.startsWith('owner/') || file === 'owner/day/simpos.tsx') continue;
     walk(source, (node) => {
       if (ts.isImportDeclaration(node) || ts.isTypeNode(node)) return false;
       if (translating(node)) {

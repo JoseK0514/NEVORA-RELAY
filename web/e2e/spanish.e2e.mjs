@@ -22,6 +22,8 @@ await run({ name: 'spanish', database: 'relay_test_webspanish' }, async (browser
     let looked = 0;
     const go = rounds({ 'text 100%': browser, 'text 200%': large }, now, out, {
       language: 'es-MX',
+      // The simulator is a testing tool: in English on purpose, and in no release build.
+      only: (name) => !name.startsWith('/setup/simulated-pos'),
       shapes: { tablet: SHAPES['tablet upright'], phone: SHAPES.phone, 'small phone': SHAPES['small phone'] },
       shots: process.env.RELAY_SHOTS === '1',
       misfit: (where, what) => {
