@@ -419,7 +419,9 @@ final class DailyWorkUITests: RelayUITestCase {
                                                 "expectedOrderVersion": header["version"] as? Int ?? 0, "expectedRunVersion": run["version"] as? Int ?? 0])
         app.terminate()
         launch(reset: false, extraArguments: largest, timeZone: "Europe/Paris")
-        waitForFirstScreen("today-attention", "Today at the largest text size")
+        // What leads Today depends on the restaurant: the step of its setup that is left, or what needs attention.
+        let leading = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", ["overview-setup", "today-attention"])).firstMatch
+        waitFor(leading, "Today at the largest text size", timeout: 180)
         scroll(to: element("today-average"), "Average time", maxSwipes: 14)
         tap("today-average")
         let closed = reveal("time-\(ticket)", "the ticket that was closed", timeout: 90)
