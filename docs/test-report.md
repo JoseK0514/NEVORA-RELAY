@@ -3,6 +3,9 @@
 What was run, where, and what came out. Each line names the command so it can be repeated.
 Results that depend on a GitHub Actions run name the run; its logs and artifacts are the evidence.
 
+The improvement cycle on branch `relay-readiness` is newer than this page: its checks, runs and commits are in
+`docs/review/README.md`. What follows describes `development` at `6788aad`.
+
 Environments are kept apart on purpose:
 
 | Environment | Status |
@@ -110,8 +113,7 @@ Command (on a Mac), from the repository root:
 ```
 
 It starts the local stack on its own disposable database, boots an iPhone and an iPad simulator,
-and drives the real app against the real server. On GitHub these are the four jobs
-"UI tests (acceptance, phone, owner, accessibility)".
+and drives the real app against the real server. On GitHub each group is a job of its own.
 
 Latest complete run: 51886115547 (commit 6788aad, `development`, with the recovery code). Every job
 passed, and every test on its first try. Of 14 timed unlocks, 13 took 1.0 second or less and one 5.4

@@ -405,14 +405,17 @@ step.
 - [x] `docs/test-report.md`: brought up to date with run 51886115547.
 - Do not push while an iOS run is in progress: a push cancels it.
 
+- [ ] The improvement cycle on branch `relay-readiness`: iPhone and iPad ready for the review by Codex. State,
+      checks and trackers: `docs/review/README.md`. The web follows.
+
 ## Not started / outside this build
 
 - Physical device run, hosted environment, real POS provider, external identity, TestFlight.
   All need separate approval.
 - Rams design review: the account has no reviews left, so it could not run. One attempt was
   made and refused. None of the review fixes above were checked by Rams.
-- Password recovery by email: needs a real email provider. Owners have a recovery code instead; losing both
-  the password and the code has no way back.
+- Password recovery by email: built on `relay-readiness`, where messages reach a local test mailbox only. It needs
+  a real email provider.
 
 ## Exact next command
 
