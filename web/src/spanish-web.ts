@@ -6,6 +6,8 @@ export const WEB_SPANISH: Record<string, string> = {
   'Pair this screen': 'Vincular esta pantalla',
   'This screen is for the kitchen and the pass. Use the Relay app for the rest.': 'Esta pantalla es para la cocina y el pase. Usa la app Relay para lo demás.',
   'Close': 'Cerrar',
+  'Write to %@': 'Escribir a %@',
+  'About Relay': 'Sobre Relay',
   'Fewer': 'Menos',
   'More': 'Más',
   'Reconnecting. Last updated at %@.': 'Reconectando. Última actualización: %@.',

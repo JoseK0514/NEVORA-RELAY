@@ -6,5 +6,6 @@
 RELAY_API_HOST =
 
 // The public privacy policy and support pages, for example www.example.com/privacy
+// Proposed, not live yet: relay.nevora.team/privacy and relay.nevora.team/support
 RELAY_PRIVACY_PAGE =
 RELAY_SUPPORT_PAGE =

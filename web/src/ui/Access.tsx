@@ -5,6 +5,7 @@ import { t } from '../i18n.ts';
 import type { AppModel, AppState } from '../model.ts';
 import type { DeviceContext } from '../types.ts';
 import { giveBack, lastUsed } from './focus.ts';
+import { LegalLinks } from './Legal.tsx';
 import { RelayMark } from './mark.tsx';
 import { ActionButton, Banner, EnvironmentBadge, Icon, Sheet } from './parts.tsx';
 import { Loading, PageWait, Retry, SlowNote } from './wait.tsx';
@@ -107,6 +108,7 @@ export function Pair({ state, model }: { state: AppState; model: AppModel }) {
       <a className="link" href="/owner" data-testid="go-owner">
         {t('Owner or manager? Sign in here')}
       </a>
+      <LegalLinks />
     </Frame>
   );
 }

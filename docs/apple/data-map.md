@@ -42,9 +42,9 @@ Face ID and Touch ID: iOS answers yes or no. Relay never sees a face or a finger
 - A person deletes their account in **Setup → My account → Delete account**. It happens at once. Name, email,
   password, PINs, codes and sign-ins are removed. See `docs/architecture/accounts.md`.
 - The restaurant's own tickets and stock history stay, and show "Deleted account". The audit log cannot be changed
-  and keeps the name written at the time.
-- **Open, for the owner of NEVORA:** how long the records, the audit log and a closed restaurant are kept, and which
-  law asks for that. Nothing erases them today. The privacy policy has to say it.
+  and keeps the name written at the time. What stays exactly, and the recommendation: `docs/apple/legal-decisions.md`.
+- **Open:** how long records, logs, backups and a closed restaurant are kept. José proposed periods; nothing erases
+  them today, so the policy marks them as open.
 
 ## Companies that would receive data
 

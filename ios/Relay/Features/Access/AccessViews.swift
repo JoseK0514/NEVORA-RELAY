@@ -240,6 +240,7 @@ struct SignUpView: View {
                     Text("Relay emails you a code each time you sign in. You can create a password later.")
                 }
             }
+            AcceptingTerms()
         }
         .navigationTitle("Set up a restaurant")
         .navigationBarTitleDisplayMode(.inline)

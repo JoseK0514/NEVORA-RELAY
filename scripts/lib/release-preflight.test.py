@@ -1,5 +1,5 @@
 """The preflight refuses what must not go to Apple. Run: python3 scripts/lib/release-preflight.test.py"""
-import plistlib, subprocess, sys, tempfile, unittest
+import json, plistlib, subprocess, sys, tempfile, unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -9,8 +9,13 @@ GOOD = {"CFBundleIdentifier": "com.nevora.relay", "CFBundleDisplayName": "Relay"
 APPROVED = ["--host", "api.relay.dev", "--privacy", "www.relay.dev/privacy", "--support", "www.relay.dev/support"]
 
 
+def legal(approved="2027-01-31", still_open=False):
+    text = {"title": "T", "intro": "I", "sections": [{"id": "a", "heading": "A", "blocks": [{"kind": "text", "runs": [{"text": "x", **({"open": True} if still_open else {})}]}]}]}
+    return {"approved": approved, "written": "2027-01-30", "pages": [{"id": i, "en": text, "es": text} for i in ("privacy", "terms", "support")]}
+
+
 class Preflight(unittest.TestCase):
-    def run_on(self, change=None, binary=b"", args=APPROVED, remove=()):
+    def run_on(self, change=None, binary=b"", args=APPROVED, remove=(), texts=None):
         with tempfile.TemporaryDirectory() as d:
             app = Path(d) / "Relay.app"
             (app / "es.lproj").mkdir(parents=True)
@@ -19,6 +24,7 @@ class Preflight(unittest.TestCase):
                 (app / name).write_bytes(b"x")
             (app / "Relay").write_bytes(b"code " + binary)
             (app / "PrivacyInfo.xcprivacy").write_bytes((ROOT / "ios/Relay/Resources/PrivacyInfo.xcprivacy").read_bytes())
+            (app / "Legal.json").write_text(json.dumps(texts or legal()))
             for name in remove:
                 (app / name).unlink()
             r = subprocess.run([sys.executable, str(ROOT / "scripts/release-preflight"), str(app), *args], capture_output=True, text=True)
@@ -44,6 +50,14 @@ class Preflight(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertEqual(out.count("PENDING"), 3)
         self.assertNotIn("Ready", out)
+
+    def test_a_draft_is_pending_and_an_approved_text_has_nothing_open(self):
+        code, out = self.run_on(texts=legal(approved=None, still_open=True), args=[*APPROVED, "--not-approved-yet"])
+        self.assertEqual((code, out.count("PENDING")), (0, 1), out)
+        self.assertEqual(self.run_on(texts=legal(approved=None))[0], 1)
+        code, out = self.run_on(texts=legal(still_open=True))
+        self.assertEqual((code, out.count("WRONG")), (1, 1), out)
+        self.assertEqual(self.run_on(remove=["Legal.json"])[0], 1)
 
     def test_an_address_nobody_confirmed_is_not_ready(self):
         self.assertEqual(self.run_on(args=[])[0], 1)

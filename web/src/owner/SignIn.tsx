@@ -4,6 +4,7 @@ import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'rea
 import { ApiError } from '../api.ts';
 import { role } from '../format.ts';
 import { Launching } from '../ui/Access.tsx';
+import { LegalLinks } from '../ui/Legal.tsx';
 import { RelayMark } from '../ui/mark.tsx';
 import { useMessages } from '../ui/messages.tsx';
 import { Banner, EnvironmentBadge, Icon, type IconName } from '../ui/parts.tsx';
@@ -232,6 +233,7 @@ function SignIn({ model, state, typed, put }: Page) {
           <Way icon="tablet" text="Pair this device with a kitchen" />
         </a>
       </section>
+      <LegalLinks />
     </Frame>
   );
 }
@@ -404,6 +406,7 @@ function SignUp({ model, state }: Props) {
         <Refused text={refusal?.message} />
         <Submit title="Create account" busy={busy} disabled={!valid} testId="signup-submit" />
       </form>
+      <LegalLinks accepting />
     </Frame>
   );
 }
