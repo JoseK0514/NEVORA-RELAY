@@ -95,7 +95,7 @@ Ticket 0042, two burgers, held at the POS. The command prints the order id (`ord
   portions, never four.
 - **Spanish.** In the simulator: **Settings → General → Language & Region**, add Spanish and
   put it first. The whole app reads in Spanish, and so do the server's own sentences. Names, notes and
-  reasons stay as somebody typed them, and so do audit log details. Nobody who works in Spanish has read it yet.
+  reasons stay as somebody typed them. Nobody who works in Spanish has read it yet.
 - **A replacement.** iPad, **Kitchen**, **Show handed off (1)**, ticket 0042: **Open
   replacement**, one burger, pick or type a reason, **Send to kitchen**.
   A second run opens; the first handoff stays in the history. Cook and hand it off: beef ends at
