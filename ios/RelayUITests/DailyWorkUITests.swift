@@ -133,20 +133,18 @@ final class DailyWorkUITests: RelayUITestCase {
         expectTarget("mistake-\(busy[5])-1")
         capture("work-07-mistake-with-one")
 
-        // The same board at the largest text size, then in Spanish.
+        // The same board at the largest text size, then in Spanish. The cook is still the one at work.
         app.terminate()
         launch(reset: false, extraArguments: largest, throughProxy: true)
-        waitFor(element("staff-\(Fixtures.grill.name)"), "the staff list", timeout: 90)
-        unlock(Fixtures.grill)
-        reveal("start-group-\(busy[0])-1", "the first ticket at the largest text size")
+        waitFor(element("who-is-here"), "the station at the largest text size", timeout: 120)
+        scroll(to: element("each-\(busy[0])-1"), "the ticket with an allergy", maxSwipes: 25)
         capture("work-08-largest-text")
         app.swipeUp(velocity: .slow)
         capture("work-09-largest-text-below")
         app.terminate()
         launch(reset: false, extraArguments: spanish, throughProxy: true)
-        waitFor(element("staff-\(Fixtures.grill.name)"), "the staff list in Spanish", timeout: 90)
-        unlock(Fixtures.grill)
-        reveal("start-group-\(busy[0])-1", "the first ticket in Spanish")
+        waitFor(element("who-is-here"), "the station in Spanish", timeout: 120)
+        scroll(to: element("each-\(busy[0])-1"), "the ticket with an allergy, in Spanish", maxSwipes: 20)
         capture("work-10-spanish")
         try Faults.set(.refuse, "GET .*/board")
         for _ in 0 ..< 4 where !notice.exists {

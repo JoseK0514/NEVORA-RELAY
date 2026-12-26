@@ -759,61 +759,87 @@ struct PreparationSummary: View {
         case made
     }
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(verbatim: "\(count)")
-                .font(.title2.weight(.bold))
-                .monospacedDigit()
-                .frame(minWidth: 26, alignment: .trailing)
+        if typeSize.isAccessibilitySize {
+            // Below the count and the dish, not beside the count: long words need the whole row.
             VStack(alignment: .leading, spacing: 4) {
-                if let station {
-                    Text(station)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                stationName
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    number
+                    dish
                 }
-                Text(portion.displayName)
-                    .font(.title3.weight(.semibold))
-                    .fixedSize(horizontal: false, vertical: true)
-                ForEach(Array(portion.modifiers.enumerated()), id: \.offset) { _, modifier in
-                    detail(KitchenWords.modifier(modifier), symbol: "arrow.turn.down.right")
-                }
-                if let note = portion.shownNote { detail(note, symbol: "text.bubble.fill") }
-                switch progress {
-                case let .waiting(stations)?:
-                    Label(stations, systemImage: "hourglass")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                case .made?:
-                    Label("Ready", systemImage: "checkmark.circle.fill")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Color.statusGood)
-                case nil:
-                    EmptyView()
-                }
-                if portion.isRemake {
-                    StatusBadge(text: portion.remakeReason.map { String(localized: "Remake · \(KitchenWords.remakeReason($0))") } ?? String(localized: "Remake"),
-                                // Nobody at the pass has to do anything about it.
-                                tone: atPass ? .neutral : .warning, symbol: "arrow.counterclockwise")
-                }
-                if portion.hasOpenChange {
-                    StatusBadge(text: atPass ? String(localized: "Changed · needs a decision") : String(localized: "Changed · waiting for the pass"),
-                                tone: .warning, symbol: "pencil.circle.fill")
+                details
+            }
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                number.frame(minWidth: 26, alignment: .trailing)
+                VStack(alignment: .leading, spacing: 4) {
+                    stationName
+                    dish
+                    details
                 }
             }
         }
     }
-}
 
-private extension PreparationSummary {
+    private var number: some View {
+        Text(verbatim: "\(count)")
+            .font(.title2.weight(.bold))
+            .monospacedDigit()
+    }
+
+    private var dish: some View {
+        Text(portion.displayName)
+            .font(.title3.weight(.semibold))
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder private var stationName: some View {
+        if let station {
+            Text(station)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder private var details: some View {
+        ForEach(Array(portion.modifiers.enumerated()), id: \.offset) { _, modifier in
+            detail(KitchenWords.modifier(modifier), symbol: "arrow.turn.down.right")
+        }
+        if let note = portion.shownNote { detail(note, symbol: "text.bubble.fill") }
+        switch progress {
+        case let .waiting(stations)?:
+            Label(stations, systemImage: "hourglass")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        case .made?:
+            Label("Ready", systemImage: "checkmark.circle.fill")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.statusGood)
+        case nil:
+            EmptyView()
+        }
+        if portion.isRemake {
+            StatusBadge(text: portion.remakeReason.map { String(localized: "Remake · \(KitchenWords.remakeReason($0))") } ?? String(localized: "Remake"),
+                        // Nobody at the pass has to do anything about it.
+                        tone: atPass ? .neutral : .warning, symbol: "arrow.counterclockwise")
+        }
+        if portion.hasOpenChange {
+            StatusBadge(text: atPass ? String(localized: "Changed · needs a decision") : String(localized: "Changed · waiting for the pass"),
+                        tone: .warning, symbol: "pencil.circle.fill")
+        }
+    }
+
     /// What makes this one different. Words about an allergy stand out as strongly as the screen
     /// allows. They are the ticket's own: nothing is added, and their absence is not remarked on.
-    @ViewBuilder func detail(_ words: String, symbol: String) -> some View {
+    private func detail(_ words: String, symbol: String) -> some View {
         let allergy = KitchenWork.namesAllergy(words)
-        Label(words, systemImage: allergy ? "exclamationmark.triangle.fill" : symbol)
+        return SymbolAndWords(words: words, symbol: allergy ? "exclamationmark.triangle.fill" : symbol)
             .font(allergy ? .title3.weight(.bold) : .headline)
             .foregroundStyle(allergy ? Color.statusCritical : Color.primary)
-            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
