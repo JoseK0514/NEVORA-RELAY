@@ -37,12 +37,14 @@ candidate commit. Rams has not looked at any of this; Codex runs it.
 
 | What | Result | Commit |
 | --- | --- | --- |
-| Server, real PostgreSQL | 219 of 219 passed | `b606142` |
+| Server, real PostgreSQL | 219 of 219 passed | `7277b6a`; `backend/` is the same in the candidate |
 | Server of `001fcc0` on the new database | 186 of 186 passed | database steps of `b606142` |
-| Web, unit | 174 of 174 passed | `3a6ba1e` |
-| Web, browser runs | 1,193 of 1,193 checks passed in Chromium, the release check and the kitchen on both builds included | `3a6ba1e`; `web/` is the same at `b606142` |
-| Mac build, unit tests, Acceptance and Release check | waiting | |
-| iPhone and iPad simulators, all groups | waiting | |
+| Web, unit | 174 of 174 passed | `05e1417`; `web/` is the same in the candidate |
+| Web, browser runs | 1,193 of 1,193 checks passed in Chromium, the release check and the kitchen on both builds included | `7277b6a`; `web/` and `backend/` are the same in the candidate |
+| Mac build, unit tests, Acceptance and Release check | Passed, 162 of 162 unit tests: run 51977007636 | `802d112` |
+| Simulators: every group that shows the kitchen's screens (kitchen, acceptance on iPhone and iPad at once, accessibility) | waiting: run 51976190821 | `802d112` |
+| Simulators: account, owner, and setting up a restaurant with the owner's day | Passed: run 51961427462, except the station on a bad connection, corrected in `78ef914` and now in the kitchen group | `7277b6a`; the app changed after it only in the kitchen's screens, in the button they share and in how a row of several is sent |
+| Simulators: every group on the candidate itself | Not yet. It runs while Codex reviews | |
 | Independent review | Ten findings at `349639c`, none that blocks, answered in `e53fe6c`. A second look found ways round two of them and a clash between pairing and deleting, answered in `4656a7e`. A third look at `3a6ba1e` confirmed all of them and found that a pushed database step had been edited; `b606142` puts it back and adds step 016. The upgrade was tried here; the reviewer has not looked at `b606142` | |
 
 ## Not verified
