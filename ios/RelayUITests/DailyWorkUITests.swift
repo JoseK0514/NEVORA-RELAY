@@ -72,6 +72,10 @@ final class DailyWorkUITests: RelayUITestCase {
 
         // A row that was opened is still open after the ticket was out of sight, and nothing jumped.
         expectTarget("start-group-\(busy[0])-1")
+        // A dish with an allergy and a short one have their button in the same place, as wide as the ticket.
+        let first = (step: element("start-group-\(busy[0])-1").frame, ticket: element("ticket-\(busy[0])").frame)
+        XCTAssertEqual(first.step.midX, first.ticket.midX, accuracy: 1, "The button is in the middle of the ticket")
+        XCTAssertGreaterThan(first.step.width, first.ticket.width - 40, "The button is as wide as the ticket")
         expectTarget("each-\(busy[0])-1")
         expectTarget("total-0")
         scroll(to: element("each-\(busy[0])-1"), "the first ticket's row", direction: .down)

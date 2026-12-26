@@ -503,6 +503,8 @@ struct ActionButton: View {
     var fill = Color.actionFill
     var pending = false
     var disabled = false
+    /// Larger words, for the one step of a dish that is read from a step away.
+    var large = false
     let action: () -> Void
 
     var body: some View {
@@ -532,6 +534,7 @@ struct ActionButton: View {
                     .opacity(pending && symbol == nil ? 0 : 1)
                     .overlay { if pending, symbol == nil { spinner } }
             }
+            .font(large ? .title3 : nil)
             .frame(maxWidth: .infinity, minHeight: 28)
         }
         .accessibilityValue(pending ? Text("Sending…") : Text(verbatim: ""))
