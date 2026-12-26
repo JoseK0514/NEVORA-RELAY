@@ -14,7 +14,7 @@ import { inOrder, itemTitle } from '../stock/words.ts';
 import { Choices, EmptyCard, Fact, Note, useZone } from './parts.tsx';
 import { fixFor, mayRoute, ordersSentText, problemText, resolvable } from './problems.ts';
 import type { AuditLog, DailyReview, ExceptionItem, IntegrationStatus, RecoveryStatus } from './shapes.ts';
-import { amount, auditAction, dash, dateTime, decisionWords, join, joinPages, kitchenWords, knownReason, parseAmount, problemName, REVIEWED as reviewed, reasonValid, resolutionName, serviceDay, unitLabel, whyNotDay } from './words.ts';
+import { actorName, amount, auditAction, dash, dateTime, decisionWords, join, joinPages, kitchenWords, knownReason, parseAmount, problemName, REVIEWED as reviewed, reasonValid, resolutionName, serviceDay, unitLabel, whyNotDay } from './words.ts';
 
 // MARK: Exceptions
 
@@ -232,7 +232,7 @@ export function AuditScreen() {
                   title={auditAction(event.action)}
                   detail={
                     <>
-                      {join([event.actor, event.device, dateTime(event.at, zone)])}
+                      {join([actorName(event.actor), event.device, dateTime(event.at, zone)])}
                       {event.reason ? <span className="d-reason">{t('Reason: %@', knownReason(event.reason))}</span> : null}
                     </>
                   }

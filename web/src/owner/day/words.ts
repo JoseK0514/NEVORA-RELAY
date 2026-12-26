@@ -275,17 +275,6 @@ export function saleWords(state: string, payment: string): string {
 /** Stock held for a portion: still held, used, or let go. */
 export const reservationWords = (state: string): string => ({ active: t('Active'), consumed: t('Consumed'), released: t('Released') })[state] ?? humanize(state);
 
-export const movementWords = (kind: string): string =>
-  ({
-    opening: t('Opening'),
-    receipt: t('Receipt'),
-    consumption: t('Consumption'),
-    spoilage: t('Spoilage'),
-    count_adjustment: t('Count adjustment'),
-    correction: t('Correction'),
-    recovery_adjustment: t('Recovery adjustment'),
-  })[kind] ?? humanize(kind);
-
 /** What an exception is about, over its card. */
 export const problemName = (type: string): string =>
   ({
@@ -461,3 +450,6 @@ export const reasonValid = (text: string): boolean => text.trim().length >= 3;
 
 /** A POS goes by its own name; the simulated one has none of its own. */
 export const providerName = (name: string): string => (name === 'Simulated POS' ? t('Simulated POS') : name);
+
+/** Who did it: a person's name as it is, and the server's own name for what the POS sent. */
+export const actorName = (name: string): string => (name === 'POS intake' ? t('POS intake') : name);

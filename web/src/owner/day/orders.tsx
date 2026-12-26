@@ -10,9 +10,10 @@ import { FormSheet, type Loaded, LoadFailed, memoryOf, Row, Screen, Section, use
 import { useOpenedFrom, useQuery } from '../router.tsx';
 import { type Part, Skeleton } from '../skeleton.tsx';
 import { Segments } from '../stock/parts.tsx';
+import { movementTitle } from '../stock/words.ts';
 import { Choices, EmptyCard, Fact, KitchenStateBadge, Note, useZone } from './parts.tsx';
 import type { Attempt, OrderDetail, OrderList, OrderRun } from './shapes.ts';
-import { amount, blockedReason, closedHow, closedTicket, closing, dash, dateTime, dayAwareTime, DISPOSITIONS, dispositionName, duration, join, joinPages, kitchenTime, kitchenWords, knownReason, movementWords, orderWords, placeOf, remakeName, reservationWords, saleWords, serviceDay, signed, time } from './words.ts';
+import { actorName, amount, blockedReason, closedHow, closedTicket, closing, dash, dateTime, dayAwareTime, DISPOSITIONS, dispositionName, duration, join, joinPages, kitchenTime, kitchenWords, knownReason, orderWords, placeOf, remakeName, reservationWords, saleWords, serviceDay, signed, time } from './words.ts';
 
 const states = () =>
   [
@@ -261,7 +262,7 @@ export function OrderDetailScreen({ id }: { id: string }) {
                   <span className="d-timeline-at">{time(entry.at, zone)}</span>
                   <span className="o-words">
                     <span>{entry.text}</span>
-                    {entry.actor ? <span className="o-row-detail">{entry.actor}</span> : null}
+                    {entry.actor ? <span className="o-row-detail">{actorName(entry.actor)}</span> : null}
                   </span>
                 </li>
               ))}
@@ -512,7 +513,7 @@ function Portion({ attempt }: { attempt: Attempt }) {
               key={movement.id}
               to={owner.can('inventory.view') ? `/inventory/${movement.ingredientId}` : undefined}
               title={movement.ingredient}
-              detail={join([movementWords(movement.kind), movement.actor ?? dash, time(movement.occurredAt, zone), t('on hand after %@', amount(movement.onHandAfter, movement.baseUnit))])}
+              detail={join([movementTitle(movement), movement.actor ?? dash, time(movement.occurredAt, zone), t('on hand after %@', amount(movement.onHandAfter, movement.baseUnit))])}
               value={signed(movement.quantity, movement.baseUnit)}
               testId={`attempt-movement-${movement.ingredient}`}
             />

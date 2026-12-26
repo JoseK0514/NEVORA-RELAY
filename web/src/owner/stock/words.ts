@@ -26,7 +26,7 @@ export function shownIngredients(ingredients: InventoryIngredient[], alertsOnly:
   return namesMatching(ingredients, (i) => i.name, search).filter((i) => !alertsOnly || i.status !== 'ok' || i.quarantined || i.openCountId !== null);
 }
 
-export function movementTitle(movement: Movement): string {
+export function movementTitle(movement: { kind: string }): string {
   switch (movement.kind) {
     case 'consumption':
       return t('Used for a ticket');
@@ -40,6 +40,8 @@ export function movementTitle(movement: Movement): string {
       return t('Count adjustment');
     case 'correction':
       return t('Correction');
+    case 'recovery_adjustment':
+      return t('Recovery adjustment');
     default:
       return humanize(movement.kind);
   }
