@@ -375,7 +375,6 @@ export const WEB_SPANISH: Record<string, string> = {
   'Version %lld · not on the menu yet': 'Versión %lld · todavía no está en el menú',
   'Couldn’t refresh the versions. Last updated at %@.': 'No se pudieron actualizar las versiones. Última actualización: %@.',
   'Couldn’t load the versions.': 'No se pudieron cargar las versiones.',
-  '1 open portion still uses this version': '1 porción abierta todavía usa esta versión',
   'The Simulated POS has no items to order.': 'El punto de venta simulado no tiene platos que pedir.',
   'Sends one synthetic ticket from the Simulated POS through the same intake path a real POS uses.': 'Envía una orden de prueba desde el punto de venta simulado, por el mismo camino que usa uno real.',
   'Another test ticket sent. It appears on the Kitchen tab.': 'Otra orden de prueba enviada. Aparece en la pestaña Cocina.',

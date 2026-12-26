@@ -531,6 +531,7 @@ export const SPANISH = {
   'Save PIN': 'Guardar PIN',
   'PIN saved': 'PIN guardado',
   'My PIN': 'Mi PIN',
+  '1 open portion still uses this version': '1 porción abierta sigue con esta versión',
   'The two PINs don’t match.': 'Los dos PIN no coinciden.',
   'Enter a PIN of 4 to 8 digits.': 'Escribe un PIN de 4 a 8 números.',
   'Enter the same PIN again.': 'Escribe el mismo PIN otra vez.',
