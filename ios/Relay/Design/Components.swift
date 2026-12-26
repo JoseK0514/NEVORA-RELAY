@@ -95,6 +95,33 @@ struct SymbolAndWords: View {
     }
 }
 
+/// A quiet button whose words may go on to a second line. The system's bordered button measured itself as if
+/// the words had the width of its edges too, and stayed one line high under two lines of words.
+struct QuietWordsButton: View {
+    let words: String
+    let symbol: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) { SymbolAndWords(words: words, symbol: symbol, spacing: 6).frame(minHeight: 30) }
+            .buttonStyle(Look())
+    }
+
+    private struct Look: ButtonStyle {
+        func makeBody(configuration: Configuration) -> some View {
+            let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+            configuration.label
+                .multilineTextAlignment(.leading)
+                .foregroundStyle(.tint)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(Color(.tertiarySystemFill), in: shape)
+                .contentShape(shape)
+                .opacity(configuration.isPressed ? 0.6 : 1)
+        }
+    }
+}
+
 /// The words of a button with their symbol. At the largest text sizes the symbol is there while both fit on
 /// one line; where they do not, it goes before the words do: alone on a line of its own it said nothing
 /// and made one step's button higher than the next one's.

@@ -1052,15 +1052,7 @@ struct StationTicket: View {
                         ForEach(group.entries) { portionRow($0) }
                     }
                     if canReportMistake(group) {
-                        Button {
-                            report(group.portion)
-                        } label: {
-                            Label(mistakeTitle(group), systemImage: "exclamationmark.bubble")
-                                .multilineTextAlignment(.leading)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .frame(minHeight: 30)
-                        }
-                        .buttonStyle(.bordered)
+                        QuietWordsButton(words: mistakeTitle(group), symbol: "exclamationmark.bubble") { report(group.portion) }
                         .accessibilityIdentifier("mistake-\(order.displayReference)-\(number)")
                     }
                 }

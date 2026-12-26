@@ -26,7 +26,7 @@ final class LargeTextLayoutTests: XCTestCase {
                     let name = "ticket-\(size)-\(Int(width))\(undo ? "-undo" : "")"
                     let words = try read(draw(station(ticket, open: true), width: width, size: size, name: name))
                     for number in [1, 2, 10] { XCTAssertTrue(words.has(String(localized: "Portion \(number)")), "\(name): portion \(number) can be read, saw \(words)") }
-                    XCTAssertGreaterThanOrEqual(words.count(String(localized: "Ready")), 4, "\(name): Ready for all, and for each of three, in one piece; saw \(words)")
+                    XCTAssertTrue(words.has(String(localized: "Ready"), times: 4), "\(name): Ready for all, and for each of three, in one piece; saw \(words)")
                     XCTAssertTrue(words.has("PEANUT") && words.has("ALLERGY"), "\(name): the whole allergy note; saw \(words)")
                     for word in ["roasted", "chicken", "sweet", "peppers", "potatoes"] { XCTAssertTrue(words.has(word), "\(name): \(word) of the dish in one piece; saw \(words)") }
                     XCTAssertFalse(words.isCutOff, "\(name): nothing ends in dots; saw \(words)")
@@ -38,7 +38,7 @@ final class LargeTextLayoutTests: XCTestCase {
                 let name = "ticket-\(size)-\(Int(width))-new"
                 let words = try read(draw(station(order([1, 2, 10], state: "queued", undo: false), open: true), width: width, size: size, name: name))
                 for number in [1, 2, 10] { XCTAssertTrue(words.has(String(localized: "Portion \(number)")), "\(name): portion \(number) can be read, saw \(words)") }
-                XCTAssertGreaterThanOrEqual(words.count(String(localized: "Start")), 4, "\(name): Start for all, and for each of three, in one piece; saw \(words)")
+                XCTAssertTrue(words.has(String(localized: "Start"), times: 4), "\(name): Start for all, and for each of three, in one piece; saw \(words)")
                 XCTAssertFalse(words.isCutOff, "\(name): nothing ends in dots; saw \(words)")
             }
         }
@@ -55,6 +55,29 @@ final class LargeTextLayoutTests: XCTestCase {
                     // An opened row gets "Report a mistake" once it is started; from there on nothing moves.
                     let opened = try closed.dropFirst().map { try height(station(order(portions, state: $0.0, undo: $0.1), open: true), width: width, size: size) }
                     XCTAssertEqual(try XCTUnwrap(opened.max()), try XCTUnwrap(opened.min()), accuracy: 1, "\(portions.count) opened at \(size), \(width) wide: \(opened)")
+                }
+            }
+        }
+    }
+
+    /// A button is as high and as wide as its words, on one line or on more.
+    func testTheWordsOfAButtonAreInsideIt() throws {
+        let buttons: [(String, AnyView)] = [
+            ("mistake", AnyView(QuietWordsButton(words: String(localized: "Report a mistake"), symbol: "exclamationmark.bubble") {})),
+            ("mistake-one", AnyView(QuietWordsButton(words: String(localized: "Report a mistake with one"), symbol: "exclamationmark.bubble") {})),
+            ("start", AnyView(ActionButton(title: String(localized: "Start"), symbol: "flame.fill", prominent: false) {})),
+            ("menu", AnyView(ActionButton(title: String(localized: "Update the menu from the POS"), symbol: "arrow.down.circle", prominent: false) {})),
+        ]
+        for (what, button) in buttons {
+            for size in sizes {
+                for width in [CGFloat(260), 300, 330, 385] {
+                    let name = "words-\(what)-\(size)-\(Int(width))"
+                    let view = button.frame(maxWidth: .infinity, alignment: .leading).padding(20).background(Color.white)
+                    let picture = try draw(view, width: width, size: size, name: name)
+                    let ground = try XCTUnwrap(extent(of: picture) { min($0, $1, $2) < 241 }, "\(name): the button is drawn")
+                    let ink = try XCTUnwrap(extent(of: picture) { max($0, $1, $2) - min($0, $1, $2) > 45 }, "\(name): its words are drawn")
+                    // Two pixels for each point: at least three points around the words.
+                    XCTAssertTrue(ground.insetBy(dx: 6, dy: 6).contains(ink), "\(name): the words \(ink) are inside the button \(ground)")
                 }
             }
         }
@@ -184,7 +207,11 @@ final class LargeTextLayoutTests: XCTestCase {
 
         private static func plain(_ text: String) -> String { text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil) }
 
-        func has(_ words: String) -> Bool { count(words) > 0 }
+        /// The same picture in other pieces: read only when a word was not found, because the reader sometimes
+        /// passes over a line that is plainly there.
+        let again: () -> [String]
+
+        func has(_ words: String, times: Int = 1) -> Bool { count(words, in: lines) >= times || count(words, in: again()) >= times }
 
         /// Words that did not fit end in dots.
         var isCutOff: Bool { lines.contains { $0.contains("…") || $0.contains("..") } }
@@ -192,7 +219,7 @@ final class LargeTextLayoutTests: XCTestCase {
         /// How often the words are there whole, so that "Portion 1" is not found in "Portion 10". The round end
         /// of a button is sometimes read as one more letter ("Listor", "Deshacerl"), so after a letter one
         /// is let through: a word that is broken or cut off has fewer letters, never one more.
-        func count(_ words: String) -> Int {
+        private func count(_ words: String, in lines: [String]) -> Int {
             // What stands before is not looked at: a tick beside a word is sometimes read as a letter of it.
             let pattern = NSRegularExpression.escapedPattern(for: Self.plain(words)) + (words.last?.isLetter == true ? "\\p{L}?" : "") + "(?![\\p{L}\\p{N}])"
             let text = Self.plain(lines.joined(separator: "\n"))
@@ -203,7 +230,10 @@ final class LargeTextLayoutTests: XCTestCase {
     /// A long picture is read in pieces: shrunk to be read at once, its small words would be lost.
     private func read(_ picture: UIImage) throws -> Words {
         let whole = try XCTUnwrap(picture.cgImage)
-        let piece = whole.width * 3 / 2
+        return Words(lines: try Self.lines(of: whole, piece: whole.width * 3 / 2)) { (try? Self.lines(of: whole, piece: whole.width)) ?? [] }
+    }
+
+    private nonisolated static func lines(of whole: CGImage, piece: Int) throws -> [String] {
         var lines: [(CGFloat, String)] = []
         var top = 0
         while top < whole.height {
@@ -224,7 +254,7 @@ final class LargeTextLayoutTests: XCTestCase {
             if top + height == whole.height { break }
             top += piece * 2 / 3
         }
-        return Words(lines: lines.sorted { $0.0 < $1.0 }.map(\.1))
+        return lines.sorted { $0.0 < $1.0 }.map(\.1)
     }
 
     private struct Colour: CustomStringConvertible, Hashable {
@@ -238,8 +268,7 @@ final class LargeTextLayoutTests: XCTestCase {
         }
     }
 
-    /// The colour most of the coloured pixels have: the fill of the button.
-    private func commonColour(of picture: UIImage) -> Colour? {
+    private func pixels(of picture: UIImage) -> (bytes: [UInt8], width: Int)? {
         guard let image = picture.cgImage, let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
         var pixels = [UInt8](repeating: 0, count: image.width * image.height * 4)
         pixels.withUnsafeMutableBytes { bytes in
@@ -247,6 +276,23 @@ final class LargeTextLayoutTests: XCTestCase {
                       bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?
                 .draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
         }
+        return (pixels, image.width)
+    }
+
+    /// The smallest box around every pixel that is like this.
+    private func extent(of picture: UIImage, where matches: (Int, Int, Int) -> Bool) -> CGRect? {
+        guard let (bytes, width) = self.pixels(of: picture) else { return nil }
+        var (left, top, right, bottom) = (Int.max, Int.max, -1, -1)
+        for i in stride(from: 0, to: bytes.count, by: 4) where matches(Int(bytes[i]), Int(bytes[i + 1]), Int(bytes[i + 2])) {
+            let (x, y) = (i / 4 % width, i / 4 / width)
+            (left, top, right, bottom) = (min(left, x), min(top, y), max(right, x), max(bottom, y))
+        }
+        return right < 0 ? nil : CGRect(x: left, y: top, width: right - left + 1, height: bottom - top + 1)
+    }
+
+    /// The colour most of the coloured pixels have: the fill of the button.
+    private func commonColour(of picture: UIImage) -> Colour? {
+        guard let pixels = self.pixels(of: picture)?.bytes else { return nil }
         var counts: [Colour: Int] = [:]
         for i in stride(from: 0, to: pixels.count, by: 4) {
             let (r, g, b) = (pixels[i], pixels[i + 1], pixels[i + 2])
