@@ -131,10 +131,24 @@ final class AccountTests: RelayUITestCase {
         waitForFirstScreen()
         readLegal(from: "legal-terms", title: "Terms and conditions", names: ["Privacy", "Terms", "Support"], picture: "legal-en")
         waitFor(element("signin-submit"), "the sign-in screen, after closing the sheet")
+        for page in ["privacy", "terms", "support"] { staysOpen("legal-\(page)", page: page) }
+        open("go-signup", showing: "signup-name")
+        for page in ["terms", "privacy"] { staysOpen("signup-\(page)", page: page) }
 
         launch(reset: true, extraArguments: ["-AppleLanguages", "(es)", "-AppleLocale", "es_PR", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
         waitForFirstScreen()
         readLegal(from: "legal-terms", title: "Términos y condiciones", names: ["Privacidad", "Términos", "Soporte"], picture: "legal-es-large")
+    }
+
+    /// One tap opens the sheet at its page, and only the person closes it.
+    private func staysOpen(_ row: String, page: String, file: StaticString = #filePath, line: UInt = #line) {
+        scroll(to: element(row), row, file: file, line: line)
+        tap(row, file: file, line: line)
+        waitFor(element("legal-title-\(page)"), "the page behind \(row)", timeout: 15, file: file, line: line)
+        Thread.sleep(forTimeInterval: 2.5)
+        XCTAssertTrue(element("legal-title-\(page)").exists, "The sheet behind \(row) closed by itself", file: file, line: line)
+        tap("legal-done", file: file, line: line)
+        waitUntil("the sheet is gone") { !self.element("legal-pages").exists }
     }
 
     private func readLegal(from row: String, title: String, names: [String], picture: String) {
@@ -208,6 +222,7 @@ final class AccountTests: RelayUITestCase {
         XCTAssertFalse(try Person.isSignedIn(elsewhere))
         goBack()
         XCTAssertTrue(element("account-name").exists, "This device stays signed in")
+        for page in ["privacy", "terms", "support"] { staysOpen("legal-\(page)", page: page) }
     }
 
     /// The current password is asked for, and a wrong one keeps the new one that was typed.

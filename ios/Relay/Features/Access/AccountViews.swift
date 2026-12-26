@@ -7,6 +7,7 @@ struct MyAccountScreen: View {
     @StateObject private var runner = ActionRunner()
     @State private var step: CodeStep?
     @State private var changingEmail = false
+    @State private var legalPage: LegalPage?
 
     var body: some View {
         List {
@@ -84,9 +85,10 @@ struct MyAccountScreen: View {
                     }
                     .accessibilityIdentifier("delete-account")
                 }
-                AboutSection()
+                AboutSection(page: $legalPage)
             }
         }
+        .legalSheet($legalPage)
         .navigationTitle("My account")
         .managerToolbar()
         .actionFeedback(runner)

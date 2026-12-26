@@ -136,7 +136,8 @@ private struct LegalBlockView: View {
     }
 }
 
-/// Opens the sheet at a page. One modifier per screen, so that only one sheet is ever asked for.
+/// Opens the sheet at a page. It belongs on the whole form, never on a section: a section hands it to
+/// each of its rows, and one row then closes the sheet that another one opened.
 extension View {
     func legalSheet(_ page: Binding<LegalPage?>) -> some View {
         sheet(item: page) { page in
@@ -146,8 +147,9 @@ extension View {
 }
 
 /// The rows at the foot of Welcome and My account. Without approved texts a release build has none.
+/// The screen opens the page with `legalSheet`.
 struct AboutSection: View {
-    @State private var page: LegalPage?
+    @Binding var page: LegalPage?
 
     var body: some View {
         if LegalTexts.shown != nil {
@@ -156,7 +158,6 @@ struct AboutSection: View {
                 row("Terms and conditions", "doc.text", .terms)
                 row("Support", "questionmark.circle", .support)
             }
-            .legalSheet($page)
         }
     }
 
@@ -166,9 +167,9 @@ struct AboutSection: View {
     }
 }
 
-/// Under the button that makes an account.
+/// Under the button that makes an account. The screen opens the page with `legalSheet`.
 struct AcceptingTerms: View {
-    @State private var page: LegalPage?
+    @Binding var page: LegalPage?
 
     var body: some View {
         if LegalTexts.shown != nil {
@@ -178,7 +179,6 @@ struct AcceptingTerms: View {
             } header: {
                 Text("By creating an account you accept the terms. The privacy policy says what we keep about you.").formIntroduction()
             }
-            .legalSheet($page)
         }
     }
 }

@@ -7,6 +7,7 @@ struct WelcomeView: View {
     @State private var email = ""
     @State private var password = ""
     @State private var problem: String?
+    @State private var legalPage: LegalPage?
     @FocusState private var focus: Field?
 
     private enum Field { case email, password }
@@ -76,8 +77,9 @@ struct WelcomeView: View {
                     }
                     .accessibilityIdentifier("go-pair")
                 }
-                AboutSection()
+                AboutSection(page: $legalPage)
             }
+            .legalSheet($legalPage)
             .onChange(of: email) { _, _ in problem = nil }
             .onChange(of: password) { _, now in if !now.isEmpty { problem = nil } }
             .navigationTitle("Relay")
@@ -193,6 +195,7 @@ struct SignUpView: View {
     @State private var password = ""
     @State private var problem: String?
     @State private var step: CodeStep?
+    @State private var legalPage: LegalPage?
     @FocusState private var focus: Field?
 
     private enum Field { case name, email, password }
@@ -240,8 +243,9 @@ struct SignUpView: View {
                     Text("Relay emails you a code each time you sign in. You can create a password later.")
                 }
             }
-            AcceptingTerms()
+            AcceptingTerms(page: $legalPage)
         }
+        .legalSheet($legalPage)
         .navigationTitle("Set up a restaurant")
         .navigationBarTitleDisplayMode(.inline)
         .actionFeedback(runner)
