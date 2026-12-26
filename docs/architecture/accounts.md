@@ -142,8 +142,10 @@ request says what happens to it: `restaurants: [{ "businessId": "uuid", "action"
   allowed less than before. An invitation or code also works only while its maker may still make one, whatever ended that. A restaurant they only worked at keeps a line in its
   audit log saying that they left.
 - **Removed:** name, email, password, PINs, recovery code, every sign-in, and pending codes. The address is free for a new account.
-- **Kept:** the restaurant's own records. Past tickets and stock history show "Deleted account" in place of the
-  name; the audit log, which cannot be changed, keeps the name that was written at the time. How long a closed
+- **Kept:** the restaurant's own records. Past tickets, stock history and the audit log show "Deleted account" in
+  place of the name. In the audit log nothing else changes: what was done, when, on which device, and the id that ties
+  one person's changes together. The server's own role still cannot change it; only the end of an account does
+  (`auth_end_person`). A name that somebody typed into a reason stays. How long a closed
   restaurant's records are kept is a decision for the owner of NEVORA before launch; nothing erases them today.
 
 A client that never got the answer can ask again: the ended session then answers `401 ACCOUNT_DELETED`, which means that it is done.

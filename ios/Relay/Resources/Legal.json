@@ -396,14 +396,7 @@
         "kind": "text",
         "runs": [
          {
-          "text": "The restaurant’s orders and stock history stay, because they belong to the restaurant. Its record of changes still shows the name that was written at the time. "
-         },
-         {
-          "text": "Proposed: replace that name with “Deleted account” too",
-          "open": true
-         },
-         {
-          "text": "."
+          "text": "The restaurant’s orders and stock history stay, because they belong to the restaurant. They show “Deleted account” in place of your name, and so does its record of changes. A name that somebody typed into a note stays there."
          }
         ]
        },
@@ -939,14 +932,7 @@
         "kind": "text",
         "runs": [
          {
-          "text": "Las órdenes y el historial de inventario se quedan, porque son del restaurante. Su registro de cambios sigue mostrando el nombre que se escribió en su momento. "
-         },
-         {
-          "text": "Propuesta: cambiar también ese nombre por “Cuenta eliminada”",
-          "open": true
-         },
-         {
-          "text": "."
+          "text": "Las órdenes y el historial de inventario se quedan, porque son del restaurante. Muestran “Cuenta eliminada” en lugar de tu nombre, y su registro de cambios también. Un nombre que alguien escribió en una nota se queda ahí."
          }
         ]
        },

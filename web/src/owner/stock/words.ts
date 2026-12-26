@@ -59,7 +59,7 @@ export function movementTrace(movement: Movement, timeZone?: string): string {
     parts.push(text);
   }
   if (movement.enteredQuantity && movement.enteredUnit && movement.kind !== 'consumption') parts.push(t('Entered as %@', `${display(movement.enteredQuantity)} ${unitLabel(movement.enteredUnit)}`));
-  parts.push(movement.actor ?? t('System'));
+  parts.push(movement.actor === 'Deleted account' ? t('Deleted account') : (movement.actor ?? t('System')));
   if (movement.device) parts.push(movement.device);
   parts.push(dateTime(movement.occurredAt, timeZone));
   return parts.join(' · ');

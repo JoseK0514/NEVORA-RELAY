@@ -69,7 +69,7 @@ export const pages = {
         ]],
         ['delete', 'Delete your account', [
           'In Relay, open **Setup**, then **My account**, then **Delete account**. It happens right away, and it can’t be undone. We remove your name, email address, password, PIN, codes and sign-ins from your account. If you own a restaurant, you first hand it over to a manager or close it.',
-          'The restaurant’s orders and stock history stay, because they belong to the restaurant. Its record of changes still shows the name that was written at the time. {{Proposed: replace that name with “Deleted account” too}}.',
+          'The restaurant’s orders and stock history stay, because they belong to the restaurant. They show “Deleted account” in place of your name, and so does its record of changes. A name that somebody typed into a note stays there.',
           `If you can’t sign in, write to ${EMAIL} from the email address of your account.`,
         ]],
         ['rights', 'Your choices', [
@@ -139,7 +139,7 @@ export const pages = {
         ]],
         ['delete', 'Eliminar tu cuenta', [
           'En Relay, abre **Ajustes**, luego **Mi cuenta** y luego **Eliminar cuenta**. Se hace al momento y no se puede deshacer. Borramos de tu cuenta tu nombre, correo, contraseña, PIN, códigos y sesiones. Si eres dueño de un restaurante, primero lo entregas a un gerente o lo cierras.',
-          'Las órdenes y el historial de inventario se quedan, porque son del restaurante. Su registro de cambios sigue mostrando el nombre que se escribió en su momento. {{Propuesta: cambiar también ese nombre por “Cuenta eliminada”}}.',
+          'Las órdenes y el historial de inventario se quedan, porque son del restaurante. Muestran “Cuenta eliminada” en lugar de tu nombre, y su registro de cambios también. Un nombre que alguien escribió en una nota se queda ahí.',
           `Si no puedes entrar, escribe a ${EMAIL} desde el correo de tu cuenta.`,
         ]],
         ['rights', 'Lo que puedes pedir', [

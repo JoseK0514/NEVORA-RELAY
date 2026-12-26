@@ -360,6 +360,7 @@ export const MANAGE = {
   'portion %lld': 'porción %lld',
   'Entered as %@ %@': 'Escrito como %1$@ %2$@',
   'System': 'Sistema',
+  'Deleted account': 'Cuenta eliminada',
   'Record waste': 'Registrar desperdicio',
   'Counted amount': 'Cantidad contada',
   'Quantity': 'Cantidad',

@@ -438,7 +438,7 @@ function DeleteAccountScreen() {
           <>
             <div className="o-card d-inset d-stack-text">
               <p>{t('Deleting your account removes your name, email, password, PIN and recovery code, and signs you out everywhere.')}</p>
-              <p className="quiet">{t('A restaurant keeps its own records: past tickets and stock history then show “Deleted account”, and its audit log keeps the name written at the time.')}</p>
+              <p className="quiet">{t('A restaurant keeps its own records: past tickets, stock history and the audit log then show “Deleted account” in place of your name.')}</p>
               {left.length > 0 ? <p className="quiet" data-testid="deletion-left">{t('You also leave %@, which goes on without you.', listed(left.map((r) => r.name)))}</p> : null}
             </div>
             {own.map((r) => (

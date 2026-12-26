@@ -236,7 +236,11 @@ enum Format {
 
     /// Who did something: a person's name as it is, and a word for what the POS sent by itself.
     static func actor(_ name: String) -> String {
-        name == "POS intake" ? String(localized: "POS intake") : name
+        switch name {
+        case "POS intake": return String(localized: "POS intake")
+        case "Deleted account": return String(localized: "Deleted account")
+        default: return name
+        }
     }
 
     /// How an order stands with the POS.

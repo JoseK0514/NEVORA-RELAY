@@ -421,7 +421,7 @@ export function RecoveryScreen() {
             {status.decisions && status.decisions.length > 0 ? (
               <Section title={t('Decisions recorded')}>
                 {status.decisions.map((decision) => (
-                  <Row key={`${decision.at} ${decision.decision} ${decision.note}`} title={decisionWords(decision.subjectType, decision.decision)} detail={join([decision.actor ?? dash, dateTime(decision.at, zone), knownReason(decision.note)])} />
+                  <Row key={`${decision.at} ${decision.decision} ${decision.note}`} title={decisionWords(decision.subjectType, decision.decision)} detail={join([decision.actor ? actorName(decision.actor) : dash, dateTime(decision.at, zone), knownReason(decision.note)])} />
                 ))}
               </Section>
             ) : null}

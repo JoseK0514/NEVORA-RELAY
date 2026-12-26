@@ -232,7 +232,7 @@ export function OrderDetailScreen({ id }: { id: string }) {
                   ) : null}
                   {change.decisions.map((decision) => (
                     <p className="o-row-detail" key={`${decision.decision} ${decision.reason}`}>
-                      {decisionTitle(decision.decision)} · {decision.actor ?? dash} · {knownReason(decision.reason)}
+                      {decisionTitle(decision.decision)} · {decision.actor ? actorName(decision.actor) : dash} · {knownReason(decision.reason)}
                     </p>
                   ))}
                 </div>
@@ -250,7 +250,7 @@ export function OrderDetailScreen({ id }: { id: string }) {
                 // Closing is not a handoff: nobody at the pass tapped anything.
                 const byManager = detail.runs.find((run) => run.generation === handoff.generation)?.closedOutcome;
                 const title = byManager ? (name ? t('%@ closed by a manager', name) : t('Closed by a manager')) : name ? t('%@ handed off', name) : t('Handed off');
-                return <Row key={handoff.id} icon="seal" title={title} detail={`${time(handoff.committedAt, zone)} · ${handoff.actor ?? dash}`} />;
+                return <Row key={handoff.id} icon="seal" title={title} detail={`${time(handoff.committedAt, zone)} · ${handoff.actor ? actorName(handoff.actor) : dash}`} />;
               })}
             </Section>
           ) : null}
@@ -513,7 +513,7 @@ function Portion({ attempt }: { attempt: Attempt }) {
               key={movement.id}
               to={owner.can('inventory.view') ? `/inventory/${movement.ingredientId}` : undefined}
               title={movement.ingredient}
-              detail={join([movementTitle(movement), movement.actor ?? dash, time(movement.occurredAt, zone), t('on hand after %@', amount(movement.onHandAfter, movement.baseUnit))])}
+              detail={join([movementTitle(movement), movement.actor ? actorName(movement.actor) : dash, time(movement.occurredAt, zone), t('on hand after %@', amount(movement.onHandAfter, movement.baseUnit))])}
               value={signed(movement.quantity, movement.baseUnit)}
               testId={`attempt-movement-${movement.ingredient}`}
             />

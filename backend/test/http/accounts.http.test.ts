@@ -287,6 +287,9 @@ describe('Accounts', () => {
     const r = await burgerRestaurant(s, 'Leaving Bistro');
     const m = await manager(r);
     await confirm(m, m.email);
+    // Things they did, and something another person did to their access.
+    assert.equal((await s.http('GET', `/api/v1/locations/${r.locationId}/exports/audit`, m)).status, 200);
+    await s.cmd(r.owner, r.locationId, 'access.createPasswordReset', { membershipId: m.membershipId });
     await sendTicket(s, r, { ticket: '0077', items: [{ catalogId: 'itm_burger', qty: '1' }] });
     await s.drain();
     const preview = ok(await s.http('GET', `${A}/account/deletion`, m));
@@ -304,7 +307,30 @@ describe('Accounts', () => {
     assert.equal(mail(m.email, 'account_deleted').length, 1);
     const team = (await s.get(r.owner, `/api/v1/locations/${r.locationId}/team`)) as any;
     assert.ok(!JSON.stringify(team).includes(m.email));
-    // Nothing that identifies them is left outside the audit log.
+    // The record of changes still says what happened, without the name.
+    const record = await s.sql(`SELECT action, actor_label, detail FROM audit_events WHERE actor_user_id = (SELECT user_id FROM memberships WHERE id = $1) ORDER BY committed_at`, [
+      m.membershipId,
+    ]);
+    assert.ok(record.some((e) => e.action === 'export.created') && record.some((e) => e.action === 'access.member.left'));
+    assert.deepEqual([...new Set(record.map((e) => e.actor_label))], ['Deleted account']);
+    const reset = (await s.sql(`SELECT actor_label, detail FROM audit_events WHERE action = 'access.password_reset.created' AND object_id = $1`, [m.membershipId]))[0];
+    assert.deepEqual([reset.actor_label === 'Deleted account', reset.detail.member], [false, 'Deleted account'], 'the owner is still named');
+    // Something of theirs that is saved a moment later does not bring the name back.
+    await s.sql(
+      `INSERT INTO audit_events (business_id, actor_user_id, actor_label, action) SELECT business_id, user_id, 'Mia Manager', 'test.late' FROM memberships WHERE id = $1`,
+      [m.membershipId],
+    );
+    assert.equal((await s.sql(`SELECT actor_label FROM audit_events WHERE action = 'test.late' AND business_id = $1`, [r.businessId]))[0].actor_label, 'Deleted account');
+    // Nothing that identifies them is left anywhere in this restaurant.
+    const columns = await s.sql(`SELECT c.table_name AS t FROM information_schema.columns c JOIN information_schema.tables b USING (table_schema, table_name)
+      WHERE c.table_schema = 'public' AND b.table_type = 'BASE TABLE' AND c.column_name = 'business_id'`);
+    assert.ok(columns.length > 20);
+    for (const { t } of columns)
+      assert.deepEqual(
+        await s.sql(`SELECT u::text FROM ${t} u WHERE business_id = $1 AND (u::text LIKE $2 OR u::text LIKE '%Mia Manager%')`, [r.businessId, `%${m.email}%`]),
+        [],
+        t,
+      );
     for (const [table, where] of [
       ['users', 'u::text LIKE $1'],
       ['invitations', 'u::text LIKE $1'],
@@ -360,8 +386,8 @@ describe('Accounts', () => {
     assert.equal((await s.sql('SELECT status FROM businesses WHERE id = $1', [second.businessId]))[0].status, 'suspended');
     const audit = await s.sql(`SELECT action, actor_label FROM audit_events WHERE action IN ('business.handed_over', 'business.closed') ORDER BY action`);
     assert.deepEqual(audit, [
-      { action: 'business.closed', actor_label: 'Olivia Owner' },
-      { action: 'business.handed_over', actor_label: 'Olivia Owner' },
+      { action: 'business.closed', actor_label: 'Deleted account' },
+      { action: 'business.handed_over', actor_label: 'Deleted account' },
     ]);
   });
 
@@ -677,7 +703,7 @@ describe('Accounts', () => {
       for (const email of [first, second]) assert.deepEqual(await s.sql(`SELECT t::text FROM ${name} t WHERE t::text LIKE $1`, [`%${email}%`]), [], `${email} in ${name}`);
     assert.deepEqual(await s.sql(`SELECT 1 FROM invitations WHERE display_name = 'Mia Manager' AND business_id = $1`, [r.businessId]), []);
     const [left] = await s.sql(`SELECT actor_label FROM audit_events WHERE business_id = $1 AND action = 'access.member.left'`, [r.businessId]);
-    assert.equal(left.actor_label, 'Mia Manager', 'the owner can see why somebody is gone');
+    assert.equal(left.actor_label, 'Deleted account', 'the owner can see that somebody left');
 
     await forget();
     const target = address('target');

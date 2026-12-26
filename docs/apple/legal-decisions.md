@@ -61,23 +61,17 @@ Not legal advice; a lawyer in Puerto Rico should read the texts.
 
 ## Personal information that stays after an account is deleted
 
-Tested on 26 December 2026: a manager with work, invitations and changes was deleted on a test database, and every
-text column of every table was searched for the name and the email address.
+José decided on 26 December 2026 that the change record does not keep the name. Database step 017 does it, also for
+accounts deleted before it. The server's tests delete a manager who made changes and whose access others changed, and
+search every column of every table for the name and the address.
 
 | Where | What stays |
 | --- | --- |
-| `audit_events.actor_label` | The name as it was, on each change the person made |
-| `audit_events.detail`, key `member` | The name, on changes others made to the person's access |
+| `audit_events` | What was done, when, on which device, and the id that ties one person's changes together. The name is "Deleted account" |
 | `audit_events.reason`, `invitations.grant_reason` | A name somebody typed into a reason, for example "Covers for Zelda" |
-| Anywhere | The email address: not found |
+| The name or the email address anywhere else | Not found |
 
-The owner's change record shows these names. Everywhere else the person is "Deleted account".
-
-**Recommended, not built:** when an account is deleted, put "Deleted account" in place of the name in `actor_label`
-and `detail.member`. What was done, when, and the number that ties one person's changes together stay, so the record
-still explains the stock. The app's database role cannot change this table, so it needs one narrow function called by
-the deletion. Reasons that people typed cannot be cleaned reliably; they go when the retention period ends. The other
-choice is to keep the names for a stated time and say so in the policy.
+Reasons that people typed cannot be cleaned reliably; they go when the retention period ends.
 
 ## For Codex: before a retention period can be promised
 

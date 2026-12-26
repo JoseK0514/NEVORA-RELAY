@@ -40,6 +40,7 @@ cd backend && RELAY_ENV=development node scripts/migrate.ts
 | `014_accounts.sql` | Confirmed addresses, codes by email, remembered devices, the end of an account |
 | `015_what_a_leaver_opened.sql` | Invitations and codes end with the person who made them; the POS key of a closed restaurant can be deleted |
 | `016_codes_held_first.sql` | Deleting an account and pairing a device no longer block each other; deletes the POS keys of restaurants closed earlier |
+| `017_change_record_without_the_name.sql` | The audit log shows "Deleted account" in place of the name of somebody who deleted their account |
 
 ## Rollback
 

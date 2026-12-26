@@ -146,7 +146,7 @@ export const WEB_SPANISH: Record<string, string> = {
   '%@ go to the new owner.': '%@ pasan al nuevo dueño.',
   'You are signed out everywhere. This can’t be undone.': 'Se cierra tu sesión en todas partes. No se puede deshacer.',
   'Deleting your account removes your name, email, password, PIN and recovery code, and signs you out everywhere.': 'Al eliminar tu cuenta se borran tu nombre, correo, contraseña, PIN y código de recuperación, y se cierra tu sesión en todas partes.',
-  'A restaurant keeps its own records: past tickets and stock history then show “Deleted account”, and its audit log keeps the name written at the time.': 'El restaurante conserva sus registros: las órdenes pasadas y el historial del inventario muestran “Cuenta eliminada”, y el registro de cambios conserva el nombre de ese momento.',
+  'A restaurant keeps its own records: past tickets, stock history and the audit log then show “Deleted account” in place of your name.': 'El restaurante conserva sus registros: las órdenes pasadas, el historial del inventario y el registro de cambios muestran “Cuenta eliminada” en lugar de tu nombre.',
   'You also leave %@, which goes on without you.': 'También dejas %@, que sigue sin ti.',
   'Delete account…': 'Eliminar cuenta…',
   'Keep account': 'Conservar la cuenta',

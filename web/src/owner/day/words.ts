@@ -456,4 +456,4 @@ export const reasonValid = (text: string): boolean => text.trim().length >= 3;
 export const providerName = (name: string): string => (name === 'Simulated POS' ? t('Simulated POS') : name);
 
 /** Who did it: a person's name as it is, and the server's own name for what the POS sent. */
-export const actorName = (name: string): string => (name === 'POS intake' ? t('POS intake') : name);
+export const actorName = (name: string): string => (name === 'POS intake' ? t('POS intake') : name === 'Deleted account' ? t('Deleted account') : name);

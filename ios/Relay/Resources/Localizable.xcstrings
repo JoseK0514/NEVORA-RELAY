@@ -2911,6 +2911,16 @@
         }
       }
     },
+    "Deleted account" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta eliminada"
+          }
+        }
+      }
+    },
     "Delivery" : {
       "localizations" : {
         "es" : {
