@@ -36,17 +36,10 @@ final class AccessibilityTests: RelayUITestCase {
     func testLargerTextDarkAppearanceAndAudit() throws {
         let api = try OwnerAPI()
         let ticket = String(format: "8%03d", Int(Date().timeIntervalSince1970) % 1000)
-        _ = try api.posSendTicket(ticket: ticket, table: "6", items: [
+        let plain = try api.posSendTicket(ticket: ticket, table: "6", items: [
             ["catalogId": "itm_burger", "qty": "2", "hold": "NONE", "mods": [["id": "mod_cheese"]], "note": "No onions"],
         ])
         waitUntil("the ticket reaches the kitchen", timeout: 40) { (try? api.order(reference: ticket)) != nil }
-
-        // One that was changed after it was started, so that somebody has to decide.
-        let changed = "9" + ticket.dropFirst()
-        let posOrder = try api.posSendTicket(ticket: changed, table: "7", items: [["catalogId": "itm_burger", "qty": "1", "hold": "NONE", "mods": []]])
-        waitUntil("the second ticket reaches the kitchen", timeout: 40) { (try? api.order(reference: changed)) != nil }
-        let line = try api.startFirstPortion(orderReference: changed, station: "Grill", staff: Fixtures.grill)
-        try api.posAction(posOrder, ["action": "set_mods", "uid": line, "mods": [["id": "mod_gluten_free"]]])
 
         // The runner has already switched the simulator to dark appearance (simctl); this covers
         // running the test from Xcode.
@@ -73,13 +66,6 @@ final class AccessibilityTests: RelayUITestCase {
         tap("order-\(ticket)")
         waitFor(app.navigationBars["#\(ticket)"], "the order detail", timeout: 30)
         audit("order-detail")
-        goBack()
-        reveal("order-\(changed)", "the changed order in the list")
-        tap("order-\(changed)")
-        let decide = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'order-decision-'"))
-        scroll(to: decide.firstMatch, "the decision on the order", maxSwipes: 12)
-        for index in 0 ..< decide.count { expectTarget(decide.element(boundBy: index).identifier) }
-        audit("order-decision")
         goBack()
         goBack()
 
@@ -119,6 +105,31 @@ final class AccessibilityTests: RelayUITestCase {
         showEachPortion(ticket)
         reveal("start-\(ticket)-1", "Start for one portion in the opened row", timeout: 30)
         audit("station-board-row-open")
+
+        // This ticket leaves the board, so that the next device sees all of it without scrolling: the audit
+        // also reads words that are half under a bar, and cannot say which they are.
+        try api.posAction(plain, ["action": "cancel"])
+
+        // One that was changed after it was started, so that somebody has to decide.
+        let changed = "9" + ticket.dropFirst()
+        let posOrder = try api.posSendTicket(ticket: changed, table: "7", items: [["catalogId": "itm_burger", "qty": "1", "hold": "NONE", "mods": []]])
+        waitUntil("the second ticket reaches the kitchen", timeout: 40) { (try? api.order(reference: changed)) != nil }
+        let line = try api.startFirstPortion(orderReference: changed, station: "Grill", staff: Fixtures.grill)
+        try api.posAction(posOrder, ["action": "set_mods", "uid": line, "mods": [["id": "mod_gluten_free"]]])
+        // It stays on the board, where the next device audits it on the pass and at the station.
+        app.terminate()
+        launch(reset: true, extraArguments: largerText)
+        waitForFirstScreen("signin-submit", "the sign-in screen")
+        signIn()
+        waitFor(element("today-completed"), "Today", timeout: 60)
+        scroll(to: element("tile-orders-today"), "Orders on Today")
+        tap("tile-orders-today")
+        reveal("order-\(changed)", "the changed order in the list")
+        tap("order-\(changed)")
+        let decide = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'order-decision-'"))
+        scroll(to: decide.firstMatch, "the decision on the order", maxSwipes: 12)
+        for index in 0 ..< decide.count { expectTarget(decide.element(boundBy: index).identifier) }
+        audit("order-decision")
 
         var report = ["Audited at an accessibility text size: \(audited.joined(separator: ", "))", ""]
         report += ["Findings that fail the test: \(findings.count)"] + findings
