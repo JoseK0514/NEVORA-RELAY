@@ -485,6 +485,8 @@ async function main() {
         results.push(await runTests('owner-tour-ipad', pad, ['RelayUITests/OwnerTourTests'], out, env));
         await changeTo(phone, pad);
         results.push(await runTests('owner-tour-iphone', phone, ['RelayUITests/OwnerTourTests'], out, env));
+        say('== Every owner screen in Spanish (iPhone)');
+        results.push(await runTests('owner-spanish-iphone', phone, ['RelayUITests/OwnerSpanishTests'], out, env));
       }
       if (inGroup('accessibility')) {
         say('== Larger text, dark appearance and the accessibility audit (iPhone, then iPad)');

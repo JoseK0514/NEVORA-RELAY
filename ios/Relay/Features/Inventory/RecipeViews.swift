@@ -29,7 +29,7 @@ struct RecipesScreen: View {
                                     .font(.subheadline)
                                     .foregroundStyle(.secondary)
                                 if let version = recipe.versionNumber {
-                                    Text("Version \(version)" + (recipe.menuItems.isEmpty ? " · " + String(localized: "not on the menu yet") : ""))
+                                    Text(String(localized: "Version \(version)") + (recipe.menuItems.isEmpty ? " · " + String(localized: "not on the menu yet") : ""))
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                 }
@@ -149,7 +149,7 @@ struct RecipeDetailScreen: View {
                         }
                         Text(version.components.map { "\(Quantity.display($0.baseQuantity, unit: $0.baseUnit)) \($0.ingredient)" }.joined(separator: " · "))
                             .font(.subheadline)
-                        Text("Published \(Format.dateTime(version.publishedAt, timeZone: workspace.timeZone))" + (version.publishedBy.map { " · \($0)" } ?? ""))
+                        Text(String(localized: "Published \(Format.dateTime(version.publishedAt, timeZone: workspace.timeZone))") + (version.publishedBy.map { " · \($0)" } ?? ""))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         if version.openTickets > 0 {

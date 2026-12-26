@@ -206,6 +206,53 @@ enum Format {
         return text.prefix(1).uppercased() + text.dropFirst()
     }
 
+    /// How an order stands with the POS.
+    static func posState(_ state: String) -> String {
+        switch state {
+        case "open": return String(localized: "Open")
+        case "completed": return String(localized: "Completed")
+        case "canceled": return String(localized: "Canceled")
+        default: return humanize(state)
+        }
+    }
+
+    /// The sale and its payment. "Open" alone is said of an exception elsewhere, and Spanish needs to know of what.
+    static func sale(_ state: String, payment: String) -> String {
+        let paid: String
+        switch payment {
+        case "unpaid": paid = String(localized: "Unpaid")
+        case "paid": paid = String(localized: "Paid")
+        case "partially_refunded": paid = String(localized: "Partially refunded")
+        case "refunded": paid = String(localized: "Refunded")
+        default: paid = humanize(payment)
+        }
+        return state == "open" ? String(localized: "Open · \(paid)") : "\(posState(state)) · \(paid)"
+    }
+
+    /// Stock held for a portion: still held, used, or let go.
+    static func reservation(_ state: String) -> String {
+        switch state {
+        case "active": return String(localized: "Active")
+        case "consumed": return String(localized: "Consumed")
+        case "released": return String(localized: "Released")
+        default: return humanize(state)
+        }
+    }
+
+    /// What moved the stock.
+    static func movement(_ kind: String) -> String {
+        switch kind {
+        case "consumption": return String(localized: "Used for a ticket")
+        case "receipt": return String(localized: "Received")
+        case "spoilage": return String(localized: "Waste")
+        case "opening": return String(localized: "Opening amount")
+        case "count_adjustment": return String(localized: "Count adjustment")
+        case "correction": return String(localized: "Correction")
+        case "recovery_adjustment": return String(localized: "Recovery adjustment")
+        default: return humanize(kind)
+        }
+    }
+
     /// Why the kitchen cannot start an item. The server sends a short name for the reason.
     static func blockedReason(_ reason: String) -> String {
         reason == "unrouted" ? String(localized: "No station is set for this item") : humanize(reason)

@@ -101,12 +101,112 @@
         }
       }
     },
+    "%@ has a modifier its recipe doesn’t cover" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tiene un modificador que su receta no cubre"
+          }
+        }
+      }
+    },
+    "%@ has an item that is new in the POS. Refresh the menu, then choose its station." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ tiene un plato nuevo en el punto de venta. Actualiza el menú y luego elige su estación."
+          }
+        }
+      }
+    },
+    "%@ has its station. %lld orders were sent to the kitchen." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ya tiene estación. %2$lld órdenes se mandaron a la cocina."
+          }
+        }
+      }
+    },
+    "%@ has its station. 1 order was sent to the kitchen." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ya tiene estación. 1 orden se mandó a la cocina."
+          }
+        }
+      }
+    },
+    "%@ has its station. No orders were waiting." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ya tiene estación. Ninguna orden estaba esperando."
+          }
+        }
+      }
+    },
+    "%@ has no recipe" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no tiene receta"
+          }
+        }
+      }
+    },
+    "%@ has no station" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ no tiene estación"
+          }
+        }
+      }
+    },
+    "%@ in one pack" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ por empaque"
+          }
+        }
+      }
+    },
     "%@ is already in the list. Choose it above." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ ya está en la lista. Elígelo arriba."
+          }
+        }
+      }
+    },
+    "%@ is not in the menu yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ todavía no está en el menú"
+          }
+        }
+      }
+    },
+    "%@ no longer has access here. They keep their access at the other location." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ya no tiene acceso aquí. Conserva su acceso en el otro local."
           }
         }
       }
@@ -141,6 +241,16 @@
         }
       }
     },
+    "%@ on hand · %@ reserved" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hay %1$@ · %2$@ apartado"
+          }
+        }
+      }
+    },
     "%@ ready" : {
       "localizations" : {
         "es" : {
@@ -167,6 +277,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ enviado a la cocina"
+          }
+        }
+      }
+    },
+    "%@ removed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: quitada"
+          }
+        }
+      }
+    },
+    "%@ removed." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@: quitada."
           }
         }
       }
@@ -201,6 +331,16 @@
         }
       }
     },
+    "%@ waits for it. Choose where it is made, and every order waiting for it goes to the kitchen." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ lo está esperando. Elige dónde se prepara, y todas las órdenes que lo esperan van a la cocina."
+          }
+        }
+      }
+    },
     "%@ was canceled in the POS after cooking started." : {
       "localizations" : {
         "es" : {
@@ -211,12 +351,32 @@
         }
       }
     },
-    "%@ · version %lld" : {
+    "%@ · %@ · %@ · on hand after %@" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$@ · versión %2$lld"
+            "value" : "%1$@ · %2$@ · %3$@ · quedó %4$@"
+          }
+        }
+      }
+    },
+    "%@ · code expires %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · el código caduca %2$@"
+          }
+        }
+      }
+    },
+    "%@ · portion %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · porción %2$lld"
           }
         }
       }
@@ -257,6 +417,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$lld h %2$lld min"
+          }
+        }
+      }
+    },
+    "%lld ingredients are running low. Your role doesn’t include the stock list." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quedan pocos de %lld ingredientes. Tu puesto no incluye la lista de inventario."
           }
         }
       }
@@ -351,12 +521,52 @@
         }
       }
     },
+    "%lld orders are late right now" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld órdenes van tarde ahora mismo"
+          }
+        }
+      }
+    },
     "%lld orders need a decision" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld órdenes necesitan una decisión"
+          }
+        }
+      }
+    },
+    "%lld portions moved to %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld porciones pasaron a %2$@."
+          }
+        }
+      }
+    },
+    "%lld portions were started, so their ingredients are already deducted." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld porciones se empezaron, así que sus ingredientes ya se descontaron."
+          }
+        }
+      }
+    },
+    "%lld problems to review" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld avisos por revisar"
           }
         }
       }
@@ -387,6 +597,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld empezadas"
+          }
+        }
+      }
+    },
+    "%lld tickets are still open from an earlier day" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld órdenes de días anteriores siguen abiertas"
           }
         }
       }
@@ -477,6 +697,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 orden necesita una decisión"
+          }
+        }
+      }
+    },
+    "1 portion moved to %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 porción pasó a %@."
           }
         }
       }
@@ -597,6 +827,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A un modificador le falta el ingrediente o la cantidad. Revisa Modificadores y publica otra vez."
+          }
+        }
+      }
+    },
+    "A new entry undoes “%@”, and both stay in the history." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un registro nuevo deshace “%@”, y los dos quedan en el historial."
           }
         }
       }
@@ -821,6 +1061,16 @@
         }
       }
     },
+    "Active" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apartado"
+          }
+        }
+      }
+    },
     "Add" : {
       "localizations" : {
         "es" : {
@@ -941,6 +1191,16 @@
         }
       }
     },
+    "Added to what is on hand now: %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se suma a lo que hay ahora: %@."
+          }
+        }
+      }
+    },
     "Adds an ingredient" : {
       "localizations" : {
         "es" : {
@@ -967,6 +1227,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Todo"
+          }
+        }
+      }
+    },
+    "All %lld items in this category go to the stations switched on. Orders waiting for a station go to the kitchen; tickets already there stay where they are." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los %lld platos de esta categoría van a las estaciones encendidas. Las órdenes que esperaban estación van a la cocina; las que ya están ahí se quedan donde están."
           }
         }
       }
@@ -1881,6 +2151,26 @@
         }
       }
     },
+    "Closed by %@: it was cooked." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrada por %@: sí se cocinó."
+          }
+        }
+      }
+    },
+    "Closed by %@: it was not cooked." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrada por %@: no se cocinó."
+          }
+        }
+      }
+    },
     "Closed by a manager" : {
       "localizations" : {
         "es" : {
@@ -1957,6 +2247,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cortesía para el cliente"
+          }
+        }
+      }
+    },
+    "Completed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Completada"
           }
         }
       }
@@ -2081,6 +2381,16 @@
         }
       }
     },
+    "Consumed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usado"
+          }
+        }
+      }
+    },
     "Continue" : {
       "localizations" : {
         "es" : {
@@ -2197,6 +2507,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Contar o registrar entrega"
+          }
+        }
+      }
+    },
+    "Count recorded for %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conteo registrado de %@"
           }
         }
       }
@@ -2881,6 +3201,16 @@
         }
       }
     },
+    "Ends after %lld hours" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Termina después de %lld horas"
+          }
+        }
+      }
+    },
     "Ends after 1 hour" : {
       "localizations" : {
         "es" : {
@@ -3011,6 +3341,16 @@
         }
       }
     },
+    "Enter what is on the shelf right now. On hand is %@ and becomes this number. The difference is recorded in the history. Stock held for open tickets stays held." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe lo que hay ahora mismo. Relay tiene %@ y pasa a este número. La diferencia queda en el historial. Lo apartado para órdenes abiertas sigue apartado."
+          }
+        }
+      }
+    },
     "Enter your PIN" : {
       "localizations" : {
         "es" : {
@@ -3077,6 +3417,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Escribe tu código de recuperación."
+          }
+        }
+      }
+    },
+    "Entered as %@ %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escrito como %1$@ %2$@"
           }
         }
       }
@@ -3227,6 +3577,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abierto"
+          }
+        }
+      }
+    },
+    "Expected %@ · counted %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperado %1$@ · contado %2$@"
           }
         }
       }
@@ -5121,6 +5481,16 @@
         }
       }
     },
+    "Move %@’s work to" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pasar el trabajo de %@ a"
+          }
+        }
+      }
+    },
     "Move and remove" : {
       "localizations" : {
         "es" : {
@@ -5297,6 +5667,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "PIN nuevo otra vez"
+          }
+        }
+      }
+    },
+    "New PIN set for %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PIN nuevo para %@"
           }
         }
       }
@@ -6371,6 +6751,56 @@
         }
       }
     },
+    "On hand becomes %@. The backup said %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quedan %1$@. La copia de seguridad decía %2$@."
+          }
+        }
+      }
+    },
+    "On hand becomes the amount you type. The backup said %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cantidad pasa a ser la que escribas. La copia de seguridad decía %@."
+          }
+        }
+      }
+    },
+    "On hand goes down by %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cantidad baja en %@."
+          }
+        }
+      }
+    },
+    "On hand goes up by %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cantidad sube en %@."
+          }
+        }
+      }
+    },
+    "On hand now (%@)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hay ahora (%@)"
+          }
+        }
+      }
+    },
     "On hand stays as it is. The discarded count is kept in the history." : {
       "localizations" : {
         "es" : {
@@ -6451,6 +6881,26 @@
         }
       }
     },
+    "Only the open work moves. New orders keep coming to %@, so it stays." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo pasa el trabajo abierto. Las órdenes nuevas siguen llegando a %@, así que la estación se queda."
+          }
+        }
+      }
+    },
+    "Only the open work moves. New orders keep coming to %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo pasa el trabajo abierto. Las órdenes nuevas siguen llegando a %@."
+          }
+        }
+      }
+    },
     "Only the person who tapped Hand off can undo it." : {
       "localizations" : {
         "es" : {
@@ -6511,6 +6961,16 @@
         }
       }
     },
+    "Open order #%@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir la orden n.º %@"
+          }
+        }
+      }
+    },
     "Open portions move as they are: what was started stays started, and stock doesn’t change." : {
       "localizations" : {
         "es" : {
@@ -6551,6 +7011,16 @@
         }
       }
     },
+    "Open · %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abierta · %@"
+          }
+        }
+      }
+    },
     "Opening amount" : {
       "localizations" : {
         "es" : {
@@ -6581,12 +7051,32 @@
         }
       }
     },
+    "Options for %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opciones de %@"
+          }
+        }
+      }
+    },
     "Order" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Orden"
+          }
+        }
+      }
+    },
+    "Order #%@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orden n.º %@"
           }
         }
       }
@@ -7131,6 +7621,16 @@
         }
       }
     },
+    "Paid" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pagada"
+          }
+        }
+      }
+    },
     "Pair a device" : {
       "localizations" : {
         "es" : {
@@ -7247,6 +7747,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Parte 2 · Cada ingrediente bajo control"
+          }
+        }
+      }
+    },
+    "Partially refunded" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reembolsada en parte"
           }
         }
       }
@@ -7941,6 +8451,16 @@
         }
       }
     },
+    "Recovery adjustment" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajuste por recuperación"
+          }
+        }
+      }
+    },
     "Recovery code" : {
       "localizations" : {
         "es" : {
@@ -8007,6 +8527,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Actualizar el menú desde el punto de venta"
+          }
+        }
+      }
+    },
+    "Refunded" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reembolsada"
           }
         }
       }
@@ -8107,6 +8637,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Relay abre el local nuevo cuando está listo. Vuelve a este en Ajustes, luego Cambiar de local."
+          }
+        }
+      }
+    },
+    "Released" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liberado"
           }
         }
       }
@@ -9371,6 +9911,16 @@
         }
       }
     },
+    "Show all %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver todo (%lld)"
+          }
+        }
+      }
+    },
     "Show handed off (%lld)" : {
       "localizations" : {
         "es" : {
@@ -10371,6 +10921,16 @@
         }
       }
     },
+    "Taken off what is on hand now: %@. For raw ingredients that were thrown away. Cooked food that was wasted is recorded on the ticket instead, so stock isn’t taken twice." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se resta de lo que hay ahora: %@. Es para ingredientes crudos que se tiraron. La comida ya cocinada se registra en la orden, para no descontarla dos veces."
+          }
+        }
+      }
+    },
     "Takeout" : {
       "localizations" : {
         "es" : {
@@ -10651,6 +11211,16 @@
         }
       }
     },
+    "The POS didn’t send its locations. %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El punto de venta no mandó sus locales. %@"
+          }
+        }
+      }
+    },
     "The POS doesn’t sell this item any more, so it needs no recipe. Choose Resolve to close the problem." : {
       "localizations" : {
         "es" : {
@@ -10757,6 +11327,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El plato"
+          }
+        }
+      }
+    },
+    "The items made at %@ go to the other station from now on, until you change them in Menu and routing." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los platos de %@ van a la otra estación desde ahora, hasta que los cambies en Menú y a dónde va cada plato."
           }
         }
       }
@@ -10921,6 +11501,16 @@
         }
       }
     },
+    "The recipes couldn’t be loaded, so this one stays as it is. %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron cargar las recetas, así que esta queda como está. %@"
+          }
+        }
+      }
+    },
     "The server couldn’t complete that. Try again." : {
       "localizations" : {
         "es" : {
@@ -10967,6 +11557,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Los dos PIN no coinciden."
+          }
+        }
+      }
+    },
+    "The versions couldn’t be loaded. %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron cargar las versiones. %@"
+          }
+        }
+      }
+    },
+    "The versions couldn’t be refreshed. This is how they were at %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron actualizar las versiones. Así estaban a las %@."
+          }
+        }
+      }
+    },
+    "The whole of that day. A service day starts at %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese día completo. El día de servicio empieza a las %@."
           }
         }
       }
@@ -11601,6 +12221,16 @@
         }
       }
     },
+    "Times are the restaurant’s: %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las horas son las del restaurante: %@."
+          }
+        }
+      }
+    },
     "To close a station, or when it can’t keep up, move its work to another station." : {
       "localizations" : {
         "es" : {
@@ -11697,6 +12327,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hoy hasta ahora"
+          }
+        }
+      }
+    },
+    "Today so far. A service day starts at %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoy hasta ahora. El día de servicio empieza a las %@."
           }
         }
       }
@@ -11951,6 +12591,16 @@
         }
       }
     },
+    "Unpaid" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin pagar"
+          }
+        }
+      }
+    },
     "Update the menu from the POS" : {
       "localizations" : {
         "es" : {
@@ -12061,6 +12711,16 @@
         }
       }
     },
+    "Used %@ · received %@ · spoiled %@ · adjusted %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usado %1$@ · recibido %2$@ · desperdiciado %3$@ · ajustado %4$@"
+          }
+        }
+      }
+    },
     "Used as" : {
       "localizations" : {
         "es" : {
@@ -12167,6 +12827,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Por vincular"
+          }
+        }
+      }
+    },
+    "Warn when available is below (%@)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avisar cuando lo disponible baje de (%@)"
+          }
+        }
+      }
+    },
+    "Warn when below (%@)" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avisar por debajo de (%@)"
           }
         }
       }
@@ -12427,6 +13107,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Al abrir Relay y al volver después de un minuto. También sirve el código de acceso del dispositivo."
+          }
+        }
+      }
+    },
+    "Where is %@ made?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Dónde se prepara %@?"
           }
         }
       }
@@ -12911,6 +13601,16 @@
         }
       }
     },
+    "adjusted %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ajustado %@"
+          }
+        }
+      }
+    },
     "getting long" : {
       "localizations" : {
         "es" : {
@@ -12941,12 +13641,32 @@
         }
       }
     },
+    "portion %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "porción %lld"
+          }
+        }
+      }
+    },
     "remake" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "rehecho"
+          }
+        }
+      }
+    },
+    "remake %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "rehecho %lld"
           }
         }
       }
