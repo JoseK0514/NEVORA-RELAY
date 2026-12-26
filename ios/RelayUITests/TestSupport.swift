@@ -186,10 +186,10 @@ final class OwnerAPI {
 
     /// Sends a ticket, once. On a very busy machine the Simulated POS can take longer to answer than
     /// the server waits (a 503), although it has the ticket. It is then looked up, never sent again.
-    func posSendTicket(ticket: String, table: String, items: [[String: Any]]) throws -> String {
+    func posSendTicket(ticket: String, table: String, items: [[String: Any]], more: [String: Any] = [:]) throws -> String {
         let began = Date()
         do {
-            let response = try post("/dev/simpos/orders", ["ticket": ticket, "table": table, "items": items])
+            let response = try post("/dev/simpos/orders", ["ticket": ticket, "table": table, "items": items].merging(more) { $1 })
             return try XCTUnwrap((response["order"] as? [String: Any])?["id"] as? String, "The Simulated POS did not return an order")
         } catch let failure where Self.isWithoutAnswer(failure) {
             print("Checkpoint Ticket \(ticket) was sent without an answer (\(failure.localizedDescription)); looking it up")

@@ -26,7 +26,9 @@ final class DailyWorkUITests: RelayUITestCase {
             var line: [String: Any] = ["catalogId": "itm_burger", "qty": "2", "hold": "NONE", "mods": [["id": "mod_cheese"]]]
             if index == 0 { line["note"] = "PEANUT ALLERGY, clean board" }
             if index == 1 { line["note"] = "No peanuts" }
-            _ = try api.posSendTicket(ticket: ticket, table: "\(index + 1)", items: [line])
+            // Eaten here, to go, delivered: a cook tells them apart before anything else.
+            let more: [String: Any] = index == 1 ? ["channel": "TAKEOUT", "pickupName": "María Fernanda"] : index == 2 ? ["channel": "DELIVERY"] : [:]
+            _ = try api.posSendTicket(ticket: ticket, table: index == 0 ? "1" : "", items: [line], more: more)
         }
         _ = try api.posSendTicket(ticket: single, table: "9", items: [["catalogId": "itm_burger", "qty": "1", "hold": "NONE", "mods": []]])
         waitUntil("the last ticket reaches the kitchen", timeout: 60) { (try? api.order(reference: single)) != nil }
