@@ -1,7 +1,7 @@
 import XCTest
 @testable import Relay
 
-/// The app carries Spanish for the kitchen screens. This reads the built app's own Spanish
+/// The whole app is carried in Spanish too. This reads the built app's own Spanish
 /// strings, so a catalog that was not compiled into the app fails here and not in a kitchen.
 final class SpanishCatalogTests: XCTestCase {
     private func spanish() throws -> Bundle {
@@ -16,6 +16,13 @@ final class SpanishCatalogTests: XCTestCase {
             "Dropped": "Se cayó", "Made wrong": "Mal hecho", "To make": "Por hacer", "Being made": "En preparación",
         ]
         for (english, translated) in expected {
+            XCTAssertEqual(bundle.localizedString(forKey: english, value: nil, table: nil), translated)
+        }
+    }
+
+    func testOwnerWordsAreInSpanish() throws {
+        let bundle = try spanish()
+        for (english, translated) in ["Today": "Hoy", "Setup": "Ajustes", "Inventory": "Inventario", "Team": "Equipo", "Waste": "Desperdicio"] {
             XCTAssertEqual(bundle.localizedString(forKey: english, value: nil, table: nil), translated)
         }
     }

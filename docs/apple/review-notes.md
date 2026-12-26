@@ -30,9 +30,9 @@ account do not exist yet: see "Decisions" in `docs/apple/README.md`.
 ## Recorrido en español
 
 1. Entra con la cuenta de prueba.
-2. Abre **Ajustes → Restaurante de prueba**. Es una cocina de muestra con dos pedidos en espera.
+2. Abre **Ajustes → Restaurante de prueba**. Es una cocina de muestra con dos órdenes en espera.
 3. En **Cocina**, toca **Empezar** y luego **Listo**.
-4. Si un platillo salió mal, ábrelo y toca **Avisar de un error**: se prepara uno más, y solo uno.
+4. Si un plato salió mal, ábrelo y toca **Avisar de un error**: se prepara uno más, y solo uno.
 5. En **Pase**, toca **Entregar**.
 6. En **Inventario** ves los ingredientes que se usaron.
 

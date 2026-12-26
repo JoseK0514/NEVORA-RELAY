@@ -44,6 +44,7 @@ final class OnboardingTests: RelayUITestCase {
         waitForSetup(api, nextStep: "pos_map")
         tap("setup-pos_map", opening: "integration-status")
         capture("04-choose-pos-location")
+        expectTarget("pos-location-Main dining room", row: true)
         tap("pos-location-Main dining room", timeout: 40)
         waitForSetup(api, nextStep: "stations")
         waitFor(element("import-menu"), "the menu action once a location is chosen", timeout: 30)

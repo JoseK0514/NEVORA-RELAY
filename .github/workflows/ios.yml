@@ -51,8 +51,10 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build/DerivedData \
             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES 2>&1 | tee build.log | xcbeautify --renderer github-actions --quiet
-      - name: Every string on the kitchen screens has Spanish
-        run: node scripts/lib/strings.mjs check ios/build/DerivedData/Build/Intermediates.noindex
+      - name: Every string of the app has Spanish
+        run: |
+          node scripts/lib/strings.mjs list ios/build/DerivedData/Build/Intermediates.noindex > ios/build/strings.json
+          node scripts/lib/strings.mjs check ios/build/DerivedData/Build/Intermediates.noindex
       # Acceptance is what TestFlight gets, Release what the App Store gets. Same code, other addresses.
       - name: Acceptance and Release builds may go to Apple, except for what is not approved yet
         working-directory: ios
@@ -109,6 +111,7 @@ jobs:
           name: ios-build-logs
           path: |
             ios/*.log
+            ios/build/strings.json
             ios/demo-*.png
           retention-days: 14
 

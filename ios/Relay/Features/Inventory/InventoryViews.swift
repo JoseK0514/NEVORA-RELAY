@@ -45,7 +45,7 @@ struct InventoryScreen: View {
                 let words = search.trimmingCharacters(in: .whitespaces)
                 let shown = inventory.ingredients.filter { ingredient in
                     (filter == "all" || ingredient.status != "ok" || ingredient.quarantined || ingredient.openCountId != nil)
-                        && (words.isEmpty || ingredient.name.localizedCaseInsensitiveContains(words))
+                        && (words.isEmpty || ingredient.name.localizedStandardContains(words))
                 }
                 if inventory.ingredients.isEmpty {
                     Section {
@@ -184,7 +184,12 @@ struct AddIngredientSheet: View {
                 TextField("Name", text: $name).accessibilityIdentifier("ingredient-name")
                 UnitButtons(label: String(localized: "Tracked in"), units: units, unit: $unit)
             } footer: {
-                Text("Stock for this ingredient is always kept in this unit. Pack sizes like “case” can be added afterwards.")
+                VStack(alignment: .leading, spacing: 4) {
+                    if name.trimmingCharacters(in: .whitespaces).isEmpty, !(opening.isEmpty && threshold.isEmpty) {
+                        Text("Type a name to add it.").foregroundStyle(Color.statusCritical)
+                    }
+                    Text("Stock for this ingredient is always kept in this unit. Pack sizes like “case” can be added afterwards.")
+                }
             }
             Section {
                 TextField("On hand now (\(Quantity.unitLabel(unit)))", text: $opening)
@@ -235,7 +240,7 @@ struct IngredientDetailScreen: View {
     enum Mode { case summary, records }
 
     enum StockSheet: Identifiable {
-        case receive, spoilage, countNow, record(IngredientDetail.Count), conversion, threshold
+        case receive, spoilage, countNow, record(IngredientDetail.Count), conversion, threshold, rename
 
         var id: String {
             switch self {
@@ -245,6 +250,7 @@ struct IngredientDetailScreen: View {
             case let .record(count): return "record-\(count.id)"
             case .conversion: return "conversion"
             case .threshold: return "threshold"
+            case .rename: return "rename"
             }
         }
     }
@@ -302,6 +308,14 @@ struct IngredientDetailScreen: View {
                         }
                     } header: {
                         Text("Warning level")
+                    }
+                    if workspace.can("inventory.manage") {
+                        Section("Name") {
+                            Text(ingredient.name)
+                            Button { sheet = .rename } label: { Label("Rename", systemImage: "pencil") }
+                                .frame(minHeight: 44)
+                                .accessibilityIdentifier("action-rename")
+                        }
                     }
                     if workspace.can("inventory.manage"), !detail.counts.contains(where: { $0.status == "open" }) {
                         Section {
@@ -370,7 +384,7 @@ struct IngredientDetailScreen: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Details")
-                                Text("History, reserved for tickets, pack sizes, warning level, recipes")
+                                Text("History, reserved for tickets, pack sizes, warning level, name, recipes")
                                     .font(.footnote)
                                     .foregroundStyle(.secondary)
                             }
@@ -436,7 +450,7 @@ struct IngredientDetailScreen: View {
                                         Text(Format.dateTime(at, timeZone: workspace.timeZone)).font(.caption).foregroundStyle(.secondary)
                                     }
                                 }
-                                Text("Expected \(Quantity.display(count.expectedAtCutoff, unit: ingredient.baseUnit)) · counted \(Quantity.display(count.observedQuantity, unit: ingredient.baseUnit))" + (count.adjustment.map { " · adjusted \(Quantity.signed($0, unit: ingredient.baseUnit))" } ?? ""))
+                                Text(String(localized: "Expected \(Quantity.display(count.expectedAtCutoff, unit: ingredient.baseUnit)) · counted \(Quantity.display(count.observedQuantity, unit: ingredient.baseUnit))") + (count.adjustment.map { " · " + String(localized: "adjusted \(Quantity.signed($0, unit: ingredient.baseUnit))") } ?? ""))
                                     .font(.subheadline)
                                     .monospacedDigit()
                                 if let reason = count.statusReason { Text(reason).font(.subheadline).foregroundStyle(.secondary) }
@@ -486,6 +500,8 @@ struct IngredientDetailScreen: View {
                     ConversionSheet(ingredient: ingredient) { saved(String(localized: "Pack size saved")) }
                 case .threshold:
                     ThresholdSheet(ingredient: ingredient) { saved(String(localized: "Low-stock warning saved")) }
+                case .rename:
+                    RenameIngredientSheet(ingredient: ingredient) { saved(String(localized: "Renamed to \($0)")) }
                 }
             }
         }
@@ -496,7 +512,7 @@ struct IngredientDetailScreen: View {
         .actionFeedback(runner)
         .sheet(item: $correcting) { movement in
             ReasonSheet(title: String(localized: "Reverse this entry?"),
-                        message: String(localized: "A new entry is added that undoes “\(movementTitle(movement))”. Both stay in the history."),
+                        message: OwnerWords.reversal(of: Format.movement(movement.kind), quantity: movement.quantity, unit: loader.value?.ingredient.baseUnit ?? ""),
                         confirmTitle: String(localized: "Reverse"),
                         suggestions: [String(localized: "Entered twice"), String(localized: "Wrong amount"), String(localized: "Wrong ingredient")],
                         submit: { reason in
@@ -507,7 +523,7 @@ struct IngredientDetailScreen: View {
             Button("Discard count", role: .destructive) {
                 Task {
                     await runner.run("void", success: String(localized: "Count discarded. On hand stays as it was.")) {
-                        try await model.command("inventory.voidCount", ["countId": .string(count.id), "reason": "Discarded before finalizing"])
+                        try await model.command("inventory.voidCount", ["countId": .string(count.id), "reason": .string(String(localized: "Discarded before finalizing"))])
                     }
                     await load()
                 }
@@ -600,7 +616,7 @@ struct IngredientDetailScreen: View {
     @ViewBuilder private func movementRow(_ movement: IngredientDetail.Movement, unit: String) -> some View {
         let content = VStack(alignment: .leading, spacing: 3) {
             NameAndMore {
-                Text(movementTitle(movement)).font(.headline)
+                Text(Format.movement(movement.kind)).font(.headline)
             } more: {
                 Text(Quantity.signed(movement.quantity, unit: unit)).monospacedDigit().font(.headline)
             }
@@ -641,18 +657,6 @@ struct IngredientDetailScreen: View {
     private func canCorrect(_ movement: IngredientDetail.Movement) -> Bool {
         workspace.can("inventory.correct") && ["receipt", "spoilage", "opening"].contains(movement.kind)
             && movement.correctedByMovementId == nil && movement.correctsMovementId == nil
-    }
-
-    private func movementTitle(_ movement: IngredientDetail.Movement) -> String {
-        switch movement.kind {
-        case "consumption": return String(localized: "Used for a ticket")
-        case "receipt": return String(localized: "Received")
-        case "spoilage": return String(localized: "Waste")
-        case "opening": return String(localized: "Opening amount")
-        case "count_adjustment": return String(localized: "Count adjustment")
-        case "correction": return String(localized: "Correction")
-        default: return Format.humanize(movement.kind)
-        }
     }
 
     private func trace(_ movement: IngredientDetail.Movement) -> String {
@@ -725,6 +729,7 @@ struct StockEntrySheet: View {
 
     private var units: [String] { Quantity.entryUnits(for: ingredient.baseUnit, packs: conversions.map(\.fromUnit)) }
     private var parsed: String? { Quantity.parseInput(quantity) }
+    private var onHand: String { Quantity.display(ingredient.onHand, unit: ingredient.baseUnit) }
 
     private var title: String {
         switch kind {
@@ -761,7 +766,11 @@ struct StockEntrySheet: View {
             }
             switch kind {
             case .receive:
-                Section { TextField("Note (optional)", text: $note).accessibilityIdentifier("note-field") }
+                Section {
+                    TextField("Note (optional)", text: $note).accessibilityIdentifier("note-field")
+                } footer: {
+                    Text("Added to what is on hand now: \(onHand).").accessibilityIdentifier("stock-effect")
+                }
             case .spoilage:
                 Section {
                     ReasonField(text: $note, suggestions: [
@@ -769,7 +778,7 @@ struct StockEntrySheet: View {
                         String(localized: "Left out too long"),
                     ])
                 } footer: {
-                    Text("For raw ingredients that were thrown away. Cooked food that was wasted is recorded on the ticket instead, so stock isn’t taken twice.")
+                    Text("Taken off what is on hand now: \(onHand). For raw ingredients that were thrown away. Cooked food that was wasted is recorded on the ticket instead, so stock isn’t taken twice.")
                 }
             case .count:
                 Section {
@@ -780,7 +789,7 @@ struct StockEntrySheet: View {
                 }
             case .countNow:
                 Section {} footer: {
-                    Text("Enter what is on the shelf right now. On hand becomes this number, and the difference is recorded in the history. Stock held for open tickets stays held.")
+                    Text("Enter what is on the shelf right now. On hand is \(onHand) and becomes this number. The difference is recorded in the history. Stock held for open tickets stays held.")
                 }
             }
         }
@@ -889,6 +898,43 @@ struct ThresholdSheet: View {
             try await model.command("inventory.updateIngredient", ["ingredientId": .string(ingredient.id), "lowStockThreshold": value])
         }
         if ok { done() }
+        return ok
+    }
+}
+
+/// Another name for the same ingredient. The server refuses a name that another one has.
+struct RenameIngredientSheet: View {
+    @EnvironmentObject private var model: AppModel
+    @StateObject private var runner = ActionRunner()
+    let ingredient: IngredientDetail.Ingredient
+    /// Called with the new name.
+    let done: (String) -> Void
+    @State private var name: String
+
+    init(ingredient: IngredientDetail.Ingredient, done: @escaping (String) -> Void) {
+        self.ingredient = ingredient
+        self.done = done
+        _name = State(initialValue: ingredient.name)
+    }
+
+    private var typed: String { name.trimmingCharacters(in: .whitespaces) }
+
+    var body: some View {
+        FormSheet(title: String(localized: "Rename"), confirmTitle: String(localized: "Save"),
+                  confirmDisabled: typed.isEmpty || typed == ingredient.name, runner: runner, confirm: submit) {
+            Section {
+                TextField("Name", text: $name).accessibilityIdentifier("rename-ingredient")
+            } footer: {
+                Text("Recipes and history show the new name. The stock doesn’t change.")
+            }
+        }
+    }
+
+    private func submit() async -> Bool {
+        let ok = await runner.run("rename") {
+            try await model.command("inventory.updateIngredient", ["ingredientId": .string(ingredient.id), "name": .string(typed)])
+        }
+        if ok { done(typed) }
         return ok
     }
 }

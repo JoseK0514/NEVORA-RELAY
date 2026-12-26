@@ -316,7 +316,12 @@ async function stockPart(browser) {
         reached: row.contains(hit),
         sheets: document.querySelectorAll('.sheet-leaving').length,
         // What to read when it is not reached.
-        seen: { hit: hit?.className, movements: window.stalled.map(({ name, at, movement }) => `${name}, ${Math.round(now - at)} ms ago: ${movement.playState}`) },
+        seen: {
+          hit: hit?.className,
+          row: [x, y, width, height].map(Math.round).join(' '),
+          holds: [row, row.parentElement, row.closest('.o-section')].map((el) => `${el.className}: ${getComputedStyle(el).pointerEvents}, ${getComputedStyle(el).translate}, ${el.getAnimations().map((a) => a.playState).join() || 'no movement'}`),
+          movements: window.stalled.map(({ name, at, movement }) => `${name}, ${Math.round(now - at)} ms ago: ${movement.playState}`),
+        },
       };
     });
   // Each is ended 0.6 seconds after it began. A busy machine is given more, a dead row never recovers.
@@ -329,6 +334,12 @@ async function stockPart(browser) {
   await page.evaluate(() => window.moveAgain());
   check(held.stalled.includes('o-section') && held.stalled.some((name) => name.includes('sheet-leaving')), 'a row and a closed sheet were both left waiting to move');
   check(held.reached, 'the row can be pressed all the same');
+  // A browser may keep what an ended movement said about taps, now and then: so no movement says anything about them.
+  same(
+    await page.evaluate(() => [window.stalled.filter(({ movement }) => movement.effect.getKeyframes().some((frame) => 'pointerEvents' in frame)).length, document.querySelectorAll('[data-gliding]').length]),
+    [0, 0],
+    'movements that hold taps back themselves, and parts still held back',
+  );
   check(held.sheets === 0, 'and nothing of the closed sheet is left on the screen');
 
   say('== Counting while stock is moving, in three steps');

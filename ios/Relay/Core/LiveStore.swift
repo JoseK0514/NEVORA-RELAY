@@ -25,6 +25,9 @@ final class LiveStore: ObservableObject {
     /// this, so opening a screen or a blip of a second never makes the page jump.
     @Published private(set) var interrupted = false
     @Published private(set) var lastSyncedAt: Date?
+    /// The last time somebody asked for the board it could not be read, and what is on screen is what
+    /// was there before. The next answer that is shown clears it.
+    @Published private(set) var refreshFailed = false
     /// How far the server's clock is ahead of this device's, measured when the board last loaded.
     /// Deadlines the server sets (the time left to undo a Start) are read against its clock.
     @Published private(set) var serverClockOffset: TimeInterval = 0
@@ -49,7 +52,7 @@ final class LiveStore: ObservableObject {
     private var needsSnapshot = true
     /// Reads the board again after a change until it is on screen.
     private let reads = BoardReads()
-    private var streamOpen = false
+    @Published private(set) var streamOpen = false
 
     init(api: APIClient, locationId: String, onAccessLost: @escaping (APIError) -> Void) {
         self.api = api
@@ -158,14 +161,23 @@ final class LiveStore: ObservableObject {
         streamCursor = nil
         needsSnapshot = true
         lastSyncedAt = nil
+        refreshFailed = false
     }
 
     /// Manual refresh (pull to refresh, retry buttons).
     func refresh() async {
         do {
             try await loadSnapshot(adoptCursor: false)
+        } catch is CancellationError {
+            // Whoever asked has gone.
         } catch {
-            if board == nil { boardError = error.userMessage }
+            if board == nil {
+                boardError = error.userMessage
+            } else if (error as? APIError)?.endsAccess != true {
+                refreshFailed = true
+                // Asked for again until it is there, so the notice does not wait for the next event.
+                reads.need()
+            }
         }
     }
 
@@ -207,6 +219,7 @@ final class LiveStore: ObservableObject {
             if reads.show(turn) {
                 board = fresh
                 boardError = nil
+                if refreshFailed { refreshFailed = false }
                 boardAvailable = true
                 lastSyncedAt = received
                 serverClockOffset = fresh.serverTime.timeIntervalSince(received)

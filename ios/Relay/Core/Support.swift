@@ -89,6 +89,30 @@ enum Quantity {
     }
 }
 
+/// A change was sent and no answer came, three times over. It may be saved or not, so it is neither
+/// "not sent" nor something to simply try again: a delivery entered twice would count twice.
+struct UnansweredWrite: Error, Equatable {
+    var title: String { String(localized: "We can’t tell if this was saved") }
+    var message: String { String(localized: "The connection was lost before the answer came. When it is back, check what was saved before you do it again.") }
+}
+
+/// Whether a request that got no answer can have arrived. With no network, or no server listening, it
+/// never left the device: that is "not sent", and must not be reported as something that may be saved.
+final class Delivery: @unchecked Sendable {
+    @TaskLocal static var current: Delivery?
+    private(set) var possible = false
+
+    /// Called by the API client for the request that is being sent in this task.
+    static func failed(_ error: Error) {
+        let neverSent: Set<URLError.Code> = [.notConnectedToInternet, .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed, .dataNotAllowed,
+                                             .internationalRoamingOff, .callIsActive, .secureConnectionFailed]
+        if let code = (error as? URLError)?.code, neverSent.contains(code) { return }
+        current?.possible = true
+    }
+
+    var error: Error { possible ? UnansweredWrite() : APIError.unreachable }
+}
+
 enum Format {
     /// Clock time in the restaurant's time zone, e.g. "5:42 PM".
     static func time(_ date: Date, timeZone: TimeZone? = nil) -> String {
@@ -109,6 +133,18 @@ enum Format {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         return calendar.isDate(date, inSameDayAs: now) ? time(date, timeZone: timeZone) : dateTime(date, timeZone: timeZone)
+    }
+
+    /// Names the restaurant's time zone for someone whose device shows another time, and says nothing
+    /// to everybody else. What counts is the time on the clock at that moment, not the zone's name.
+    static func zoneNote(_ timeZone: TimeZone, device: TimeZone = .current, at moment: Date = Date(), locale: Locale = .current) -> String? {
+        guard timeZone.secondsFromGMT(for: moment) != device.secondsFromGMT(for: moment) else { return nil }
+        return String(localized: "Times are the restaurant’s: \(zoneName(timeZone, locale: locale)).")
+    }
+
+    /// "Eastern Time", or the place when the zone has no such name.
+    static func zoneName(_ timeZone: TimeZone, locale: Locale = .current) -> String {
+        timeZone.localizedName(for: .generic, locale: locale) ?? timeZone.identifier.replacingOccurrences(of: "_", with: " ")
     }
 
     /// "06:00" as a clock time in the reader's own format, e.g. "6:00 AM".
@@ -168,6 +204,53 @@ enum Format {
     static func humanize(_ value: String) -> String {
         let text = value.replacingOccurrences(of: "_", with: " ").replacingOccurrences(of: ".", with: " · ")
         return text.prefix(1).uppercased() + text.dropFirst()
+    }
+
+    /// How an order stands with the POS.
+    static func posState(_ state: String) -> String {
+        switch state {
+        case "open": return String(localized: "Open")
+        case "completed": return String(localized: "Completed")
+        case "canceled": return String(localized: "Canceled")
+        default: return humanize(state)
+        }
+    }
+
+    /// The sale and its payment. "Open" alone is said of an exception elsewhere, and Spanish needs to know of what.
+    static func sale(_ state: String, payment: String) -> String {
+        let paid: String
+        switch payment {
+        case "unpaid": paid = String(localized: "Unpaid")
+        case "paid": paid = String(localized: "Paid")
+        case "partially_refunded": paid = String(localized: "Partially refunded")
+        case "refunded": paid = String(localized: "Refunded")
+        default: paid = humanize(payment)
+        }
+        return state == "open" ? String(localized: "Open · \(paid)") : "\(posState(state)) · \(paid)"
+    }
+
+    /// Stock held for a portion: still held, used, or let go.
+    static func reservation(_ state: String) -> String {
+        switch state {
+        case "active": return String(localized: "Active")
+        case "consumed": return String(localized: "Consumed")
+        case "released": return String(localized: "Released")
+        default: return humanize(state)
+        }
+    }
+
+    /// What moved the stock.
+    static func movement(_ kind: String) -> String {
+        switch kind {
+        case "consumption": return String(localized: "Used for a ticket")
+        case "receipt": return String(localized: "Received")
+        case "spoilage": return String(localized: "Waste")
+        case "opening": return String(localized: "Opening amount")
+        case "count_adjustment": return String(localized: "Count adjustment")
+        case "correction": return String(localized: "Correction")
+        case "recovery_adjustment": return String(localized: "Recovery adjustment")
+        default: return humanize(kind)
+        }
     }
 
     /// Why the kitchen cannot start an item. The server sends a short name for the reason.

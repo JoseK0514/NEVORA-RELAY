@@ -320,6 +320,14 @@ export function rounds(browsers, now, out, { only = () => true, misfit, shots = 
         }));
         check(squeezed.length === 0, `${kind}, phone: a status stands whole beside a short name, or on a line of its own${squeezed.length ? `, but not ${squeezed.join(', ')}` : ''}`);
       }
+      if (mode === 'station') {
+        const below = await page.evaluate(() => [...document.querySelectorAll('.ticket .row-main')].flatMap((row) => {
+          const detail = [...row.querySelectorAll('.prep-detail')].find((el) => el.textContent.trim().length > 20);
+          const button = row.querySelector('.button');
+          return detail && button ? [button.getBoundingClientRect().top >= detail.getBoundingClientRect().bottom - 1] : [];
+        }));
+        check(below.length > 0 && below.every(Boolean), `${kind}: a long note has the width of the ticket, with the buttons below it (${below.length})`);
+      }
       if (long) {
         const [station, who] = await Promise.all(['.bar-station', '.bar-who'].map((part) => page.locator(part).evaluate((el) => ({ top: el.getBoundingClientRect().top, bottom: el.getBoundingClientRect().bottom, weight: Number(getComputedStyle(el).fontWeight) }))));
         check(station.bottom <= who.top + 2 && station.weight > who.weight, `${kind}: the station stands on a line of its own above a long name`);

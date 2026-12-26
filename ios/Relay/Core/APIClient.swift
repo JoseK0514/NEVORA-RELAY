@@ -287,6 +287,8 @@ final class APIClient: @unchecked Sendable {
         var request = URLRequest(url: url(path, query: query))
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
+        // The sentences the server writes come in the language the app is shown in, whatever the device lists first.
+        request.setValue(Bundle.main.preferredLocalizations.first ?? "en", forHTTPHeaderField: "Accept-Language")
         if let body {
             request.httpBody = body
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -312,6 +314,7 @@ final class APIClient: @unchecked Sendable {
         } catch let error as URLError where error.code == .cancelled {
             throw CancellationError()
         } catch {
+            Delivery.failed(error)
             throw APIError.unreachable
         }
         guard let http = response as? HTTPURLResponse else { throw APIError.unreadable("no HTTP response") }

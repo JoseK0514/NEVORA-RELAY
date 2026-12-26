@@ -10,6 +10,8 @@
 // "tú" avoided in favour of neutral commands. Written by the development team, not yet reviewed
 // by a native-speaking cook: see docs/BUILD-STATUS.md.
 
+import { MANAGE } from './spanish-manage.mjs';
+
 export const SPANISH = {
   // Station board and pass
   'Lock': 'Bloquear',
@@ -25,6 +27,9 @@ export const SPANISH = {
   'Nothing left to make': 'No queda nada por preparar',
   'Connecting to the kitchen…': 'Conectando con la cocina…',
   'Reconnecting. These tickets were last updated at %@.': 'Reconectando. Estas órdenes se actualizaron por última vez a las %@.',
+  'The tickets couldn’t be refreshed.': 'No se pudieron actualizar las órdenes.',
+  'The tickets couldn’t be refreshed. They were last updated at %@.': 'No se pudieron actualizar las órdenes. Se actualizaron por última vez a las %@.',
+  'Trying…': 'Intentando…',
   'Reconnecting. Showing the last known tickets; they may be out of date.': 'Reconectando. Se muestran las últimas órdenes conocidas; pueden estar desactualizadas.',
   'OK': 'OK',
   'No tickets for this station': 'No hay órdenes para esta estación',
@@ -60,6 +65,7 @@ export const SPANISH = {
   'Outlines the tickets with this item': 'Marca las órdenes que llevan este plato',
   'Portion %lld': 'Porción %lld',
   'Report a mistake': 'Avisar de un error',
+  'Report a mistake with one': 'Avisar de un error en uno',
   'Shows each portion': 'Muestra cada porción',
   'Shows more for this item': 'Muestra más de este plato',
   '%@ ready': '%@ listo',
@@ -231,7 +237,7 @@ export const SPANISH = {
   'Accept invitation': 'Aceptar invitación',
   'Password code': 'Código de contraseña',
   'The owner of the restaurant makes the code under Setup, then Team, and gives it to you in person. It works once, for one hour.':
-    'El dueño del restaurante crea el código en Setup (configuración) y luego Team (equipo), y te lo da en persona. Sirve una sola vez, durante una hora.',
+    'El dueño del restaurante crea el código en Ajustes y luego Equipo, y te lo da en persona. Sirve una sola vez, durante una hora.',
   'New password': 'Contraseña nueva',
   'Recovery code': 'Código de recuperación',
   'Use the newest code Relay gave you. Earlier ones no longer work. It works once, and you’ll get a new one to save.':
@@ -275,10 +281,12 @@ export const SPANISH = {
     'Hace falta el PIN del dueño o de un gerente. Al quitar la vinculación, este dispositivo sale del restaurante hasta que se vincule de nuevo.',
   'Locked': 'Bloqueado',
   'Pass': 'Pase',
+  'Station': 'Estación',
+  'Shows the station and the name in full': 'Muestra la estación y el nombre completos',
   'Remove pairing': 'Quitar vinculación',
   'Remove': 'Quitar',
   'No owner or manager has a PIN yet, so the pairing can’t be removed here. An owner or manager can remove this device from their own phone, under Setup, then Devices.':
-    'Ningún dueño o gerente tiene PIN todavía, así que la vinculación no se puede quitar aquí. Un dueño o gerente puede quitar este dispositivo desde su propio teléfono, en Setup (configuración) y luego Devices (dispositivos).',
+    'Ningún dueño o gerente tiene PIN todavía, así que la vinculación no se puede quitar aquí. Un dueño o gerente puede quitar este dispositivo desde su propio teléfono, en Ajustes y luego Dispositivos.',
   'Who is removing it?': '¿Quién la quita?',
   'This device stops showing tickets straight away. Anyone using it is signed out, and it must be paired again with a new code.':
     'Este dispositivo deja de mostrar órdenes de inmediato. Quien lo esté usando sale de la sesión, y hay que vincularlo de nuevo con un código nuevo.',
@@ -289,6 +297,8 @@ export const SPANISH = {
   'Can’t hand off yet': 'Todavía no se puede entregar',
   'Not allowed': 'No permitido',
   'Not sent': 'No se envió',
+  'We can’t tell if this was saved': 'No sabemos si esto se guardó',
+  'The connection was lost before the answer came. When it is back, check what was saved before you do it again.': 'Se cortó la conexión antes de que llegara la respuesta. Cuando vuelva, revisa qué se guardó antes de hacerlo otra vez.',
   'Can’t reach the server. Check the connection and try again.': 'No hay conexión con el servidor. Revisa la conexión e intenta de nuevo.',
   'The server sent something this version of the app can’t read. Update the app or try again.':
     'El servidor mandó algo que esta versión de la app no puede leer. Actualiza la app o intenta de nuevo.',
@@ -407,14 +417,14 @@ export const SPANISH = {
   'Use my recovery code': 'Usar mi código de recuperación',
   'For owners. The code you saved when you made your account.': 'Para dueños. El código que guardaste al crear tu cuenta.',
   'I have a code from the owner': 'Tengo un código del dueño',
-  'For managers. The owner makes it under Setup, then Team.': 'Para gerentes. El dueño lo crea en Setup (configuración) y luego Team (equipo).',
+  'For managers. The owner makes it under Setup, then Team.': 'Para gerentes. El dueño lo crea en Ajustes y luego Equipo.',
   'How do you want to choose a new password?': '¿Cómo quieres elegir una contraseña nueva?',
   'Lost your recovery code?': '¿Perdiste tu código de recuperación?',
   'If you confirmed your email, get a code by email instead.': 'Si confirmaste tu correo, mejor recibe un código por correo.',
   'If Relay is still signed in on another device, open Setup there, then My account, and confirm your email. Then a code by email works here.':
-    'Si Relay sigue abierto con tu cuenta en otro dispositivo, entra ahí a Setup (configuración) y luego Mi cuenta, y confirma tu correo. Después, un código por correo funciona aquí.',
+    'Si Relay sigue abierto con tu cuenta en otro dispositivo, entra ahí a Ajustes y luego Mi cuenta, y confirma tu correo. Después, un código por correo funciona aquí.',
   'If Relay is still signed in on another device and you know your password, open Setup there, then My account, and make a new code.':
-    'Si Relay sigue abierto con tu cuenta en otro dispositivo y sabes tu contraseña, entra ahí a Setup (configuración) y luego Mi cuenta, y crea un código nuevo.',
+    'Si Relay sigue abierto con tu cuenta en otro dispositivo y sabes tu contraseña, entra ahí a Ajustes y luego Mi cuenta, y crea un código nuevo.',
   'Otherwise nobody can look the code up or open the account for you.': 'Si no, nadie puede buscar el código ni abrir la cuenta por ti.',
   'Forgot password': 'Contraseña olvidada',
   'Sign up without a password': 'Crear cuenta sin contraseña',
@@ -439,7 +449,7 @@ export const SPANISH = {
   'At least %lld characters. You are signed out on your other devices.': 'Al menos %lld caracteres. Se cierra tu sesión en tus otros dispositivos.',
   'Enter your recovery code.': 'Escribe tu código de recuperación.',
   'It’s shown only now. You can make a new one under Setup, then My account.':
-    'Solo se muestra ahora. Puedes crear uno nuevo en Setup (configuración) y luego Mi cuenta.',
+    'Solo se muestra ahora. Puedes crear uno nuevo en Ajustes y luego Mi cuenta.',
   'Enter the pairing code.': 'Escribe el código de vinculación.',
   'Open Relay': 'Abrir Relay',
   'Relay is locked': 'Relay está bloqueado',
@@ -580,8 +590,18 @@ export const SPANISH = {
   'For %lld days. Leave it off on a device you share.': 'Durante %lld días. No lo actives en un dispositivo compartido.',
   'Your password': 'Tu contraseña',
   'Use a code by email instead': 'Mejor usar un código por correo',
+
+  // The owner and manager screens
+  ...MANAGE,
 };
 
-/// Swift sources whose every string must have a translation above. The rest of the app (owner and
-/// manager screens) stays in English for now and is not checked.
-export const REQUIRED_SOURCES = ['KitchenViews.swift', 'NewTicketSound.swift', 'PinPad.swift', 'Pin.swift', 'KitchenWork.swift', 'Components.swift', 'AccessViews.swift', 'AccessWords.swift', 'APIClient.swift', 'LiveStore.swift', 'AppModel.swift', 'RelayApp.swift', 'Account.swift', 'AppLock.swift', 'DeviceOwner.swift', 'AccessParts.swift', 'LegalViews.swift', 'EmailCodeViews.swift', 'ProofViews.swift', 'AccountViews.swift', 'DeleteAccountView.swift'];
+/// Swift sources whose every string must have a translation above: the whole app, except the
+/// Simulated POS and its testing tools, which no release build contains.
+export const REQUIRED_SOURCES = [
+  'KitchenViews.swift', 'NewTicketSound.swift', 'PinPad.swift', 'Pin.swift', 'KitchenWork.swift', 'Components.swift', 'AccessViews.swift',
+  'AccessWords.swift', 'APIClient.swift', 'LiveStore.swift', 'AppModel.swift', 'RelayApp.swift', 'Account.swift', 'AppLock.swift',
+  'DeviceOwner.swift', 'AccessParts.swift', 'LegalViews.swift', 'EmailCodeViews.swift', 'ProofViews.swift', 'AccountViews.swift',
+  'DeleteAccountView.swift', 'Arrivals.swift', 'BoardReads.swift', 'Hands.swift', 'Models.swift', 'OwnerWork.swift', 'Support.swift',
+  'WhoIsHere.swift', 'TeamAndDevices.swift', 'InventoryViews.swift', 'RecipeViews.swift', 'ManagerShell.swift', 'OperationsViews.swift',
+  'OverviewAndOrders.swift', 'TodayScreen.swift', 'AddLocationView.swift', 'DemoRestaurant.swift', 'SetupTwoParts.swift', 'SetupViews.swift',
+];

@@ -21,6 +21,7 @@ import type { Config } from '../config.ts';
 import { direct, type Tx, withTx } from '../db/pool.ts';
 import type { Permission, Scope } from '../domain/permissions.ts';
 import { forbidden, notFound, RelayError } from '../errors.ts';
+import { answerInSpanish, inSpanish } from '../spanish.ts';
 import { EventHub } from './stream.ts';
 
 export interface ApiDeps extends AppDeps {
@@ -55,9 +56,25 @@ function deviceToken(req: FastifyRequest): string | null {
   return typeof h === 'string' && h.length > 0 ? h : null;
 }
 
-/** What the person reads, for messages to them. Everything else in an answer is worded by the client. */
+/** What the person reads. Most of an answer is worded by the client; the sentences the server writes follow this. */
 function languageOf(req: FastifyRequest): Language {
   return /^\s*es\b/i.test(req.headers['accept-language'] ?? '') ? 'es' : 'en';
+}
+
+/** A refusal, in the language of the person who gets it. */
+function refusal(req: FastifyRequest, code: string, message: string, retryable = false, extra: Record<string, unknown> = {}) {
+  const say = languageOf(req) === 'es' ? inSpanish : (sentence: string) => sentence;
+  const { reasons } = extra;
+  return {
+    error: {
+      code,
+      message: say(message),
+      retryable,
+      correlationId: req.id,
+      ...extra,
+      ...(Array.isArray(reasons) ? { reasons: reasons.map((reason) => say(String(reason))) } : {}),
+    },
+  };
 }
 
 export async function buildApi(deps: ApiDeps): Promise<Api> {
@@ -98,7 +115,7 @@ export async function buildApi(deps: ApiDeps): Promise<Api> {
   app.setErrorHandler((err: any, req, reply) => {
     if (err instanceof RelayError) {
       if (err.code === 'RATE_LIMITED' && typeof err.extra.retryAfterSeconds === 'number') reply.header('retry-after', String(err.extra.retryAfterSeconds));
-      return reply.status(err.status).send({ error: { code: err.code, message: err.message, retryable: err.retryable, correlationId: req.id, ...err.extra } });
+      return reply.status(err.status).send(refusal(req, err.code, err.message, err.retryable, err.extra));
     }
     if (
       err.validation ||
@@ -107,20 +124,21 @@ export async function buildApi(deps: ApiDeps): Promise<Api> {
       err.code === 'FST_ERR_CTP_EMPTY_JSON_BODY' ||
       err.statusCode === 400
     ) {
-      return reply
-        .status(err.statusCode && err.statusCode < 500 ? err.statusCode : 400)
-        .send({ error: { code: 'INVALID_REQUEST', message: err.message, retryable: false, correlationId: req.id } });
+      return (
+        reply
+          .status(err.statusCode && err.statusCode < 500 ? err.statusCode : 400)
+          // The words of the schema check are for a developer, and only in English.
+          .send(refusal(req, 'INVALID_REQUEST', languageOf(req) === 'es' ? 'Something in this request is not valid.' : err.message))
+      );
     }
     // A character that no text may contain, such as NUL.
-    if (err.code === '22021' || err.code === '22P05')
-      return reply.status(400).send({ error: { code: 'INVALID_REQUEST', message: 'The text has a character that cannot be stored.', retryable: false, correlationId: req.id } });
-    if (err.code === 'RL001')
-      return reply.status(409).send({ error: { code: 'IMMUTABLE_RECORD', message: 'That record cannot be changed.', retryable: false, correlationId: req.id } });
+    if (err.code === '22021' || err.code === '22P05') return reply.status(400).send(refusal(req, 'INVALID_REQUEST', 'The text has a character that cannot be stored.'));
+    if (err.code === 'RL001') return reply.status(409).send(refusal(req, 'IMMUTABLE_RECORD', 'That record cannot be changed.'));
     req.log.error({ err: { message: err.message, code: err.code, stack: err.stack } }, 'unhandled error');
     deps.onInternalError?.(err);
-    return reply.status(500).send({ error: { code: 'INTERNAL', message: 'Something went wrong on the server. Nothing was changed.', retryable: true, correlationId: req.id } });
+    return reply.status(500).send(refusal(req, 'INTERNAL', 'Something went wrong on the server. Nothing was changed.', true));
   });
-  app.setNotFoundHandler((req, reply) => reply.status(404).send({ error: { code: 'NOT_FOUND', message: 'Not found.', retryable: false, correlationId: req.id } }));
+  app.setNotFoundHandler((req, reply) => reply.status(404).send(refusal(req, 'NOT_FOUND', 'Not found.')));
 
   const session = (req: FastifyRequest, opts: { watching?: boolean } = {}) => auth.resolveSession(authDeps, bearer(req), opts);
   const scopeOf = async (req: FastifyRequest, need: Permission[] | null, opts: { watching?: boolean } = {}): Promise<Scope> => {
@@ -416,7 +434,8 @@ export async function buildApi(deps: ApiDeps): Promise<Api> {
           },
           async (req) => {
             const scope = await scopeOf(req, need);
-            return read(scope, (tx) => fn(tx, scope, req));
+            const answer = await read(scope, (tx) => fn(tx, scope, req));
+            return languageOf(req) === 'es' ? answerInSpanish(answer) : answer;
           },
         );
       const Paging = { limit: Type.Optional(Type.Integer({ minimum: 1, maximum: 200 })), before: Type.Optional(Type.String({ maxLength: 80 })) };

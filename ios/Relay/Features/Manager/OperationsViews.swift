@@ -42,6 +42,7 @@ struct IntegrationScreen: View {
                         }
                         if let error = connection.lastError {
                             Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.statusWarning)
+                                .spoken(as: error)
                         }
                     }
                     .accessibilityIdentifier("integration-status")
@@ -86,14 +87,15 @@ struct IntegrationScreen: View {
                                     if let error = job.lastError { Text(error).font(.subheadline) }
                                     Text("Tried \(job.attempts) of \(job.maxAttempts) times").font(.caption).foregroundStyle(.secondary)
                                     if workspace.can("exceptions.manage") {
-                                        Button("Try again") {
+                                        Button {
                                             Task {
                                                 await runner.run("retry-\(job.id)", success: String(localized: "Trying again")) { try await model.command("pos.retryJob", ["jobId": .string(job.id)]) }
                                                 await load()
                                             }
+                                        } label: {
+                                            Text("Try again").frame(minHeight: 30)
                                         }
                                         .buttonStyle(.bordered)
-                                        .frame(minHeight: 44)
                                     }
                                 }
                             }
@@ -209,6 +211,8 @@ struct IntegrationScreen: View {
                 try await model.command("pos.importMenu", ["connectionId": .string(connection.id)])
             } catch let error as APIError where !error.isSessionEnded && !error.isLocked {
                 importError = error
+            } catch let error as UnansweredWrite {
+                importError = error
             }
         }
         await load()
@@ -258,6 +262,7 @@ struct IntegrationScreen: View {
             } else if choicesFor == connection.id, let choicesError {
                 Label(choicesError, systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(Color.statusWarning)
+                    .spoken(as: choicesError)
                     .accessibilityIdentifier("pos-locations-error")
                 Button("Try again") { Task { await loadChoices(for: connection.id) } }
                     .frame(minHeight: 44)
@@ -395,11 +400,16 @@ struct ConnectPOSSheet: View {
             } catch let error as APIError where !error.isSessionEnded && !error.isLocked {
                 outcome = .locationNotChosen
                 return
+            } catch is UnansweredWrite {
+                outcome = .locationNotChosen
+                return
             }
             do {
                 try await model.command("pos.importMenu", ["connectionId": .string(connectionId)])
                 outcome = .ready
             } catch let error as APIError where !error.isSessionEnded && !error.isLocked {
+                outcome = .menuNotImported
+            } catch is UnansweredWrite {
                 outcome = .menuNotImported
             }
         }
@@ -803,29 +813,18 @@ struct DailyReviewScreen: View {
         LoadedContent(loader: loader, retry: load) { review in
             List {
                 Section {
-                    HStack {
-                        Button {
-                            shift(review.serviceDay, by: -1)
-                        } label: {
-                            Label("Previous day", systemImage: "chevron.left").labelStyle(.iconOnly)
-                        }
-                        .frame(minWidth: 44, minHeight: 44)
-                        Spacer()
-                        VStack {
+                    VStack(alignment: .leading, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 2) {
                             Text(Format.serviceDay(review.serviceDay)).font(.headline)
-                            if review.isToday { Text("Today so far").font(.caption).foregroundStyle(.secondary) }
+                            if review.isToday { Text("Today so far").font(.subheadline).foregroundStyle(.secondary) }
                         }
                         .accessibilityElement(children: .combine)
-                        Spacer()
-                        Button {
-                            shift(review.serviceDay, by: 1)
-                        } label: {
-                            Label("Next day", systemImage: "chevron.right").labelStyle(.iconOnly)
+                        .accessibilityIdentifier("review-day")
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 8) { dayButtons(review) }
+                            VStack(spacing: 8) { dayButtons(review) }
                         }
-                        .frame(minWidth: 44, minHeight: 44)
-                        .disabled(review.isToday)
                     }
-                    .buttonStyle(.borderless)
                 } footer: {
                     Text(windowText(review.window))
                 }
@@ -879,6 +878,21 @@ struct DailyReviewScreen: View {
         .navigationTitle("Daily review")
         .managerToolbar()
         .task(id: serviceDay) { await load() }
+    }
+
+    /// Named, not only arrows: this is where somebody looks for yesterday.
+    @ViewBuilder private func dayButtons(_ review: DailyReview) -> some View {
+        Button { shift(review.serviceDay, by: -1) } label: {
+            Label("Previous day", systemImage: "chevron.left").frame(maxWidth: .infinity, minHeight: 30)
+        }
+        .buttonStyle(.bordered)
+        .accessibilityIdentifier("day-previous")
+        Button { shift(review.serviceDay, by: 1) } label: {
+            Label("Next day", systemImage: "chevron.right").frame(maxWidth: .infinity, minHeight: 30)
+        }
+        .buttonStyle(.bordered)
+        .disabled(review.isToday)
+        .accessibilityIdentifier("day-next")
     }
 
     private func windowText(_ window: DailyReview.Window) -> String {
@@ -1033,7 +1047,7 @@ struct LocationSettingsScreen: View {
             }
             Section {
                 DatePicker("Service day starts at", selection: $cutoff, displayedComponents: .hourAndMinute)
-                    .environment(\.timeZone, TimeZone(identifier: "UTC")!)
+                    .environment(\.timeZone, ServiceDay.utc)
             } footer: {
                 Text("Orders placed after midnight but before this time count toward the previous day.")
             }
@@ -1138,6 +1152,7 @@ struct TimeZonePicker: View {
                     }
                     .frame(minHeight: 32)
                 }
+                .accessibilityIdentifier("zone-\(identifier)")
             }
         }
         .navigationTitle("Time zone")
@@ -1155,8 +1170,13 @@ struct RecoveryScreen: View {
     @StateObject private var loader = Loader<RecoveryStatus>()
     @StateObject private var runner = ActionRunner()
     let workspace: Workspace
-    @State private var counting: RecoveryStatus.Balance?
-    @State private var counted = ""
+    @State private var counting: Counting?
+
+    private struct Counting: Identifiable {
+        let caseId: String
+        let balance: RecoveryStatus.Balance
+        var id: String { balance.id }
+    }
 
     var body: some View {
         LoadedContent(loader: loader, retry: load) { status in
@@ -1175,11 +1195,12 @@ struct RecoveryScreen: View {
                         ForEach(status.orders) { order in
                             VStack(alignment: .leading, spacing: 6) {
                                 Text("#\(order.displayReference) · \(OrderDetailScreen.kitchenWords(order.kitchenState))").font(.headline)
-                                Button("Confirm this is the real state") {
-                                    Task { await decide(recovery.id, "order", order.id, "confirm_state", nil) }
+                                Button {
+                                    Task { await decide(recovery.id, "order", order.id, "confirm_state") }
+                                } label: {
+                                    Text("Confirm this is the real state").frame(minHeight: 30)
                                 }
                                 .buttonStyle(.bordered)
-                                .frame(minHeight: 44)
                                 .disabled(runner.busy)
                             }
                         }
@@ -1191,14 +1212,12 @@ struct RecoveryScreen: View {
                                 Text(balance.name).font(.headline)
                                 Text("Restored balance: \(Quantity.display(balance.onHand, unit: balance.baseUnit)) on hand").font(.subheadline).monospacedDigit()
                                 SideBySide(spacing: 8) {
-                                    Button("Accept") { Task { await decide(recovery.id, "stock", balance.ingredientId, "accept_balance", nil) } }
-                                    Button("Enter a count") {
-                                        counted = ""
-                                        counting = balance
-                                    }
+                                    Button { Task { await decide(recovery.id, "stock", balance.ingredientId, "accept_balance") } } label: { Text("Accept").frame(minHeight: 30) }
+                                        .accessibilityIdentifier("recovery-accept-\(balance.name)")
+                                    Button { counting = Counting(caseId: recovery.id, balance: balance) } label: { Text("Enter a count").frame(minHeight: 30) }
+                                        .accessibilityIdentifier("recovery-count-\(balance.name)")
                                 }
                                 .buttonStyle(.bordered)
-                                .frame(minHeight: 44)
                                 .disabled(runner.busy)
                             }
                         }
@@ -1209,7 +1228,7 @@ struct RecoveryScreen: View {
                                          disabled: !status.orders.isEmpty || !status.balances.isEmpty) {
                                 Task {
                                     await runner.run("resume", success: String(localized: "Service resumed")) {
-                                        try await model.command("recovery.resume", ["caseId": .string(recovery.id), "note": "Reviewed after restore"])
+                                        try await model.command("recovery.resume", ["caseId": .string(recovery.id), "note": .string(String(localized: "Reviewed after restore"))])
                                     }
                                     await load()
                                     await model.reloadSession()
@@ -1245,24 +1264,13 @@ struct RecoveryScreen: View {
         }
         .navigationTitle("Recovery")
         .managerToolbar()
-        .alert("Counted amount", isPresented: Binding(get: { counting != nil }, set: { if !$0 { counting = nil } }), presenting: counting) { balance in
-            TextField("Amount in \(Quantity.unitLabel(balance.baseUnit))", text: $counted).keyboardType(.decimalPad)
-            Button("Save") {
-                guard let caseId = loader.value?.recoveryCase?.id else { return }
-                guard let value = Quantity.parseInput(counted) else {
-                    // An amount that cannot be read is said so, not dropped without a word.
-                    runner.failure = ActionRunner.Failure(
-                        title: String(localized: "Count not saved"),
-                        message: String(localized: "“\(counted)” isn’t an amount. Enter a number, such as 4.5, for \(balance.name)."),
-                        reasons: []
-                    )
-                    return
-                }
-                Task { await decide(caseId, "stock", balance.ingredientId, "set_counted", value) }
+        .sheet(item: $counting) { item in
+            RecoveryCountSheet(balance: item.balance) { quantity in
+                try await model.command("recovery.decide", Self.decision(item.caseId, "stock", item.balance.ingredientId, "set_counted", quantity))
+            } done: {
+                runner.confirm(String(localized: "Count recorded for \(item.balance.name)"))
+                Task { await load() }
             }
-            Button("Cancel", role: .cancel) {}
-        } message: { balance in
-            Text("What is actually on the shelf for \(balance.name).")
         }
         .task(id: live.changeCount) { await load() }
         .actionFeedback(runner)
@@ -1277,16 +1285,64 @@ struct RecoveryScreen: View {
         }
     }
 
-    private func decide(_ caseId: String, _ type: String, _ id: String, _ decision: String, _ counted: String?) async {
+    private func decide(_ caseId: String, _ type: String, _ id: String, _ decision: String) async {
+        await runner.run("decide-\(id)") { try await model.command("recovery.decide", Self.decision(caseId, type, id, decision)) }
+        await load()
+    }
+
+    private static func decision(_ caseId: String, _ type: String, _ id: String, _ decision: String, _ counted: String? = nil) -> JSONValue {
         var payload: [String: JSONValue] = [
-            "caseId": .string(caseId), "subjectType": .string(type), "subjectId": .string(id), "decision": .string(decision), "note": "Reviewed after restore",
+            "caseId": .string(caseId), "subjectType": .string(type), "subjectId": .string(id), "decision": .string(decision), "note": .string(String(localized: "Reviewed after restore")),
         ]
         if let counted { payload["countedQuantity"] = .string(counted) }
-        await runner.run("decide-\(id)") { try await model.command("recovery.decide", .object(payload)) }
-        await load()
+        return .object(payload)
     }
 
     private func load() async {
         await loader.load { try await model.get("/recovery") }
+    }
+}
+
+/// What is on the shelf after a restore. The ingredient, the amount, its unit and what recording it
+/// does are together until the last tap.
+private struct RecoveryCountSheet: View {
+    @StateObject private var runner = ActionRunner()
+    let balance: RecoveryStatus.Balance
+    let send: (String) async throws -> Void
+    let done: () -> Void
+    @State private var amount = ""
+
+    var body: some View {
+        FormSheet(title: String(localized: "Count"), confirmTitle: String(localized: "Record count"), confirmDisabled: Quantity.parseInput(amount) == nil,
+                  staysPut: true, runner: runner, confirm: submit) {
+            Section {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    TextField("Amount", text: $amount)
+                        .keyboardType(.decimalPad)
+                        .accessibilityLabel(Text("Amount in \(Quantity.unitLabel(balance.baseUnit))"))
+                        .accessibilityIdentifier("recovery-amount")
+                    Text(Quantity.unitLabel(balance.baseUnit)).foregroundStyle(.secondary).accessibilityHidden(true)
+                }
+            } header: {
+                // In the title a long name would be cut between the two buttons.
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(balance.name).font(.headline).foregroundStyle(Color.primary)
+                    Text("What is actually on the shelf")
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("recovery-ingredient")
+            } footer: {
+                Text(OwnerWords.recoveryCount(typed: amount, restored: balance.onHand, unit: balance.baseUnit))
+                    .foregroundStyle(!amount.isEmpty && Quantity.parseInput(amount) == nil ? Color.statusCritical : Color.secondary)
+                    .accessibilityIdentifier("recovery-effect")
+            }
+        }
+    }
+
+    private func submit() async -> Bool {
+        guard let quantity = Quantity.parseInput(amount) else { return false }
+        let ok = await runner.run("count") { try await send(quantity) }
+        if ok { done() }
+        return ok
     }
 }

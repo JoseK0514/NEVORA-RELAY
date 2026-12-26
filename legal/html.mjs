@@ -63,7 +63,7 @@ footer{max-width:64rem;margin:0 auto;padding:0 1.25rem 3rem;color:var(--quiet);f
 @media(max-width:36em){nav.tabs{order:3;width:100%}nav.tabs a{flex:1;justify-content:center;padding:0 .4rem}main{margin-top:.5rem;padding-inline:.5rem}article{border-radius:24px}header{position:static}:root{scroll-padding-top:1rem}}
 @media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}}
 @media(prefers-reduced-motion:no-preference){@keyframes rise{from{opacity:0;transform:translateY(40px)}}article{animation:rise 420ms cubic-bezier(.2,0,0,1) backwards}}
-@media print{:root{--bg:#fff;font-size:11pt}header,.parts,.skip{display:none}article{box-shadow:none;padding:0}.body{display:block}section{break-inside:avoid}}
+@media print{article{animation:none!important}:root{--bg:#fff;font-size:11pt}header,.parts,.skip{display:none}article{box-shadow:none;padding:0}.body{display:block}section{break-inside:avoid}}
 `;
 
 /** Every public page: its address without the slash in front, and its HTML. */

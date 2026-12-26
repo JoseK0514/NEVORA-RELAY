@@ -48,7 +48,7 @@ http://127.0.0.1:4320/owner with their email and password.
 ## Check it
 
 ```bash
-npm run check             # everything below; about twelve minutes on four processors
+npm run check             # everything below; about seventeen minutes with two runs at a time
 ```
 
 It runs the type check, the unit tests and the build, then the eleven browser runs side by side, and
@@ -131,7 +131,6 @@ origin and the server needs no cross-origin setting.
   and what hosting needs: `docs/review/web-session-storage.md`.
 - The server does not announce a redeemed invitation or a newly paired device. Team and Devices
   read their list again every five seconds while a code is waiting.
-- Sentences the server writes (refusals) and names a restaurant typed (items, stations) are shown
-  as they are stored, in English, also in Spanish mode.
+- Names, notes and reasons somebody typed are shown as they are stored, also in Spanish. The server's own sentences come in the language of the reader.
 - The long runs use Chromium. Firefox and WebKit have had the short run only, and no run has used Safari itself or a
   real tablet.

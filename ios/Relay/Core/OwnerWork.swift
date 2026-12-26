@@ -214,6 +214,70 @@ struct TicketClosing: Equatable {
     }
 }
 
+/// The recipe a menu item has, and what may be chosen in its place. The one it has is a choice from
+/// the start, and nothing is said to the server about it until the recipes were read and another one
+/// was chosen: a list that could not be read must never look like "no recipe", or be saved as one.
+struct RecipeLink: Equatable {
+    struct Choice: Equatable, Identifiable {
+        let id: String
+        let name: String
+    }
+
+    let current: Choice?
+    private(set) var choices: [Choice]
+    private(set) var loaded = false
+    /// The chosen recipe, or "" for none.
+    var chosen: String
+
+    init(recipeId: String?, recipeName: String?) {
+        current = recipeId.map { Choice(id: $0, name: recipeName ?? String(localized: "Current recipe")) }
+        choices = current.map { [$0] } ?? []
+        chosen = recipeId ?? ""
+    }
+
+    /// The published recipes were read. The one the item has stays a choice even if it is not among them.
+    mutating func read(_ recipes: [Choice]) {
+        let missing = current.flatMap { kept in recipes.contains { $0.id == kept.id } ? nil : kept }
+        choices = (missing.map { [$0] } ?? []) + recipes
+        loaded = true
+        if !chosen.isEmpty, !choices.contains(where: { $0.id == chosen }) { chosen = current?.id ?? "" }
+    }
+
+    /// What to send about the recipe: nothing while it stays as it is.
+    var change: JSONValue? {
+        guard loaded, chosen != current?.id ?? "" else { return nil }
+        return chosen.isEmpty ? .null : .string(chosen)
+    }
+}
+
+/// The first thing a recipe still needs before it can be published, in the order of the form.
+enum RecipeGap: Equatable {
+    case name, noIngredients, ingredient, amount, modifier
+
+    struct Line {
+        let hasIngredient: Bool
+        let hasAmount: Bool
+    }
+
+    static func first(name: String, lines: [Line], rulesDone: Bool) -> RecipeGap? {
+        if name.trimmingCharacters(in: .whitespaces).isEmpty { return .name }
+        if lines.isEmpty { return .noIngredients }
+        if lines.contains(where: { !$0.hasIngredient }) { return .ingredient }
+        if lines.contains(where: { !$0.hasAmount }) { return .amount }
+        return rulesDone ? nil : .modifier
+    }
+
+    var words: String {
+        switch self {
+        case .name: return String(localized: "To publish, type a name for the recipe.")
+        case .noIngredients: return String(localized: "To publish, add at least one ingredient.")
+        case .ingredient: return String(localized: "To publish, choose an ingredient on every line. Swipe a line you don’t need to delete it.")
+        case .amount: return String(localized: "To publish, type an amount for every ingredient.")
+        case .modifier: return String(localized: "To publish, finish the modifier that adds or removes an ingredient.")
+        }
+    }
+}
+
 /// The words that confirm what an owner's action did, from the server's own counts.
 enum OwnerWords {
     static func ordersSent(_ item: String, _ orders: Int) -> String {
@@ -233,6 +297,22 @@ enum OwnerWords {
         }
         guard future else { return moved }
         return dishes == 0 ? moved : moved + " " + String(localized: "New orders go there too.")
+    }
+
+    /// What recording a count after a restore will do, with the amount as it is typed.
+    static func recoveryCount(typed: String, restored: String, unit: String) -> String {
+        let before = Quantity.display(restored, unit: unit)
+        if typed.trimmingCharacters(in: .whitespaces).isEmpty { return String(localized: "On hand becomes the amount you type. The backup said \(before).") }
+        guard let amount = Quantity.parseInput(typed) else { return String(localized: "Enter a number, for example 5 or 2.5.") }
+        return String(localized: "On hand becomes \(Quantity.display(amount, unit: unit)). The backup said \(before).")
+    }
+
+    /// What reversing an entry does to the stock, said before it is done.
+    static func reversal(of entry: String, quantity: String, unit: String) -> String {
+        let kept = String(localized: "A new entry undoes “\(entry)”, and both stay in the history.")
+        guard let value = Quantity.decimal(quantity), value != 0 else { return kept }
+        let amount = Quantity.display("\(value.magnitude)", unit: unit)
+        return (value > 0 ? String(localized: "On hand goes down by \(amount).") : String(localized: "On hand goes up by \(amount).")) + " " + kept
     }
 
     static func removed(_ name: String, stillElsewhere: Bool) -> String {
