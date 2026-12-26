@@ -125,7 +125,6 @@ const html = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(
  */
 export function serveMailbox(mailbox: TestMailbox, port: number): Promise<Server> {
   const server = createServer((req, res) => {
-    const url = new URL(req.url ?? '/', 'http://127.0.0.1');
     const host = (req.headers.host ?? '').replace(/:\d+$/, '');
     const end = (status: number, type: string, body: string) => {
       res.writeHead(status, { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'" });
@@ -133,6 +132,8 @@ export function serveMailbox(mailbox: TestMailbox, port: number): Promise<Server
     };
     if ((host !== '127.0.0.1' && host !== 'localhost') || req.headers.origin) return end(403, 'text/plain', 'Only from this machine.');
     if (req.method !== 'GET') return end(405, 'text/plain', 'Only GET.');
+    const url = URL.parse(req.url ?? '/', 'http://127.0.0.1');
+    if (!url) return end(400, 'text/plain', 'Not an address.');
     const messages = mailbox.messages(url.searchParams.get('to') ?? undefined);
     if (url.pathname === '/messages') return end(200, 'application/json', JSON.stringify({ messages }));
     if (url.pathname !== '/') return end(404, 'text/plain', 'Not found.');

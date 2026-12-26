@@ -111,6 +111,9 @@ export async function buildApi(deps: ApiDeps): Promise<Api> {
         .status(err.statusCode && err.statusCode < 500 ? err.statusCode : 400)
         .send({ error: { code: 'INVALID_REQUEST', message: err.message, retryable: false, correlationId: req.id } });
     }
+    // A character that no text may contain, such as NUL.
+    if (err.code === '22021' || err.code === '22P05')
+      return reply.status(400).send({ error: { code: 'INVALID_REQUEST', message: 'The text has a character that cannot be stored.', retryable: false, correlationId: req.id } });
     if (err.code === 'RL001')
       return reply.status(409).send({ error: { code: 'IMMUTABLE_RECORD', message: 'That record cannot be changed.', retryable: false, correlationId: req.id } });
     req.log.error({ err: { message: err.message, code: err.code, stack: err.stack } }, 'unhandled error');
@@ -259,12 +262,12 @@ export async function buildApi(deps: ApiDeps): Promise<Api> {
       account('post', 'email-code/use', strict({ ...EmailCode, ...On }), (req) => accounts.signInWithCode(authDeps, req.body as any));
       account('post', 'password/email', strict({ email: Email }), (req) => accounts.askResetCode(authDeps, req.body as any, languageOf(req), req.ip));
       account('post', 'password/email/use', strict({ ...EmailCode, password: Password, ...On }), (req) => accounts.resetWithCode(authDeps, req.body as any, languageOf(req)));
-      account('post', 'email/confirm', Empty, async (req) => accounts.askConfirmCode(authDeps, await session(req), languageOf(req), req.ip));
+      account('post', 'email/confirm', Empty, async (req) => accounts.askConfirmCode(authDeps, await session(req), languageOf(req)));
       account('post', 'email/change', strict({ email: Email, proof: Proof }), async (req) =>
-        accounts.askChangeCode(authDeps, await session(req), req.body as any, languageOf(req), req.ip),
+        accounts.askChangeCode(authDeps, await session(req), req.body as any, languageOf(req)),
       );
       account('post', 'email/confirm/use', strict(EmailCode), async (req) => accounts.confirmEmail(authDeps, await session(req), req.body as any, languageOf(req)));
-      account('post', 'proof-code', Empty, async (req) => accounts.askProofCode(authDeps, await session(req), languageOf(req), req.ip));
+      account('post', 'proof-code', Empty, async (req) => accounts.askProofCode(authDeps, await session(req), languageOf(req)));
       account('post', 'password/create', strict({ newPassword: Password, proof: Proof }), async (req) => accounts.createPassword(authDeps, await session(req), req.body as any));
       account('get', 'sessions', null, async (req) => accounts.listSessions(authDeps, await session(req)));
       account('post', 'sessions/end', strict({ sessionId: Type.String({ format: 'uuid' }) }), async (req) => accounts.endSession(authDeps, await session(req), req.body as any));
