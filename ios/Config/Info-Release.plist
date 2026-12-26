@@ -2,8 +2,15 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Placeholder. No hosted environment has been approved; a release build reports that it is not connected. -->
+	<!-- Acceptance and Release builds. The values come from Acceptance.xcconfig and Release.xcconfig. -->
 	<key>RelayAPIBaseURL</key>
-	<string>https://relay.invalid</string>
+	<string>https://$(RELAY_API_HOST)</string>
+	<key>RelayPrivacyURL</key>
+	<string>https://$(RELAY_PRIVACY_PAGE)</string>
+	<key>RelaySupportURL</key>
+	<string>https://$(RELAY_SUPPORT_PAGE)</string>
+	<!-- The app encrypts nothing itself: it uses HTTPS and the keychain of iOS. See docs/apple/export-compliance.md. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 </dict>
 </plist>
