@@ -53,5 +53,7 @@ app and answers "Ready to send" or says what is wrong. It cannot see what only a
 | Who | What |
 | --- | --- |
 | José | App record and permanent bundle ID; Developer team; how it is distributed; review contact; prices; privacy policy and support pages; how long records are kept; the encryption answer |
+| José | Whether the owner's own PIN keeps opening everything the owner can do on a shared device in manager mode. It has worked this way since the first build and was left as it is. A PIN of four to eight digits is easier to watch or guess than a password; the alternative is that only the password opens what belongs to the owner alone |
+| José | Whether the change record keeps the name of somebody who deleted their account, or shows "Deleted account" there too (`docs/apple/legal-decisions.md`) |
 | Codex | Hosted HTTPS server and database for acceptance, apart from production; the mail service behind `Mailer`; the reviewer's account and a fictional restaurant there |
 | Both | Which commit is archived, and that the archive comes from exactly that commit |

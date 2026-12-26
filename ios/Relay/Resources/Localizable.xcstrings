@@ -681,6 +681,16 @@
         }
       }
     },
+    "1 open portion still uses this version" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 porción abierta sigue con esta versión"
+          }
+        }
+      }
+    },
     "1 order is late right now" : {
       "localizations" : {
         "es" : {
