@@ -88,7 +88,9 @@ final class DailyWorkUITests: RelayUITestCase {
         capture("work-04-scrolled")
         try expectReadable("who-is-here", "The station and the name over a scrolled board")
         for _ in 0 ..< 7 { app.swipeDown() }
-        let row = waitFor(element("each-\(busy[0])-1"), "the first ticket again", timeout: 10)
+        // The top of the board now; tickets of earlier tests may stand before this one.
+        let row = element("each-\(busy[0])-1")
+        scroll(to: row, "the first ticket again", maxSwipes: 12)
         XCTAssertEqual(row.value as? String, "Expanded", "The row that was opened is still open")
         waitFor(element("start-\(busy[0])-1"), "its portions", timeout: 5)
         Thread.sleep(forTimeInterval: 2)
@@ -99,6 +101,7 @@ final class DailyWorkUITests: RelayUITestCase {
         waitUntil("the row closes", timeout: 10) { (row.value as? String) == "Collapsed" }
 
         // The tickets cannot be read again: they stay, and the screen says how old they are.
+        for _ in 0 ..< 7 { app.swipeDown() }
         try Faults.set(.refuse, "GET .*/board")
         let notice = element("refresh-banner")
         for _ in 0 ..< 4 where !notice.exists {
@@ -177,6 +180,7 @@ final class DailyWorkUITests: RelayUITestCase {
         waitFor(element("who-is-here"), "the station in Spanish", timeout: 120)
         scroll(to: element("each-\(busy[0])-1"), "the ticket with an allergy, in Spanish", maxSwipes: 20)
         capture("work-10-spanish")
+        for _ in 0 ..< 7 { app.swipeDown() }
         try Faults.set(.refuse, "GET .*/board")
         for _ in 0 ..< 4 where !notice.exists {
             pullToRefresh()

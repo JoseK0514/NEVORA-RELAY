@@ -83,6 +83,20 @@ final class LargeTextLayoutTests: XCTestCase {
         }
     }
 
+    /// A layout with little room does not make a button lower than its words.
+    func testAButtonOfTwoLinesIsNotSqueezed() {
+        for size in sizes {
+            for width in widths {
+                let button = QuietWordsButton(words: String(localized: "Report a mistake with one"), symbol: "exclamationmark.bubble") {}
+                let controller = UIHostingController(rootView: button.environment(\.dynamicTypeSize, size))
+                controller.safeAreaRegions = []
+                let free = controller.sizeThatFits(in: CGSize(width: width - 60, height: 20000)).height
+                let squeezed = controller.sizeThatFits(in: CGSize(width: width - 60, height: 20)).height
+                XCTAssertEqual(squeezed, free, accuracy: 1, "at \(size), \(width) wide")
+            }
+        }
+    }
+
     // MARK: Colours, as they are drawn
 
     /// White words on the red that destroys something, on the pixels of the real button.
@@ -159,7 +173,8 @@ final class LargeTextLayoutTests: XCTestCase {
     // MARK: Drawing
 
     private func host(_ view: some View, width: CGFloat, size: DynamicTypeSize) -> UIHostingController<AnyView> {
-        let controller = UIHostingController(rootView: AnyView(view.frame(width: width).environment(\.dynamicTypeSize, size)))
+        // As in a list that scrolls: as high as it needs to be, whatever room there is.
+        let controller = UIHostingController(rootView: AnyView(view.frame(width: width).fixedSize(horizontal: false, vertical: true).environment(\.dynamicTypeSize, size)))
         controller.safeAreaRegions = []
         return controller
     }

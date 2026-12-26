@@ -95,8 +95,9 @@ struct SymbolAndWords: View {
     }
 }
 
-/// A quiet button whose words may go on to a second line. The system's bordered button measured itself as if
-/// the words had the width of its edges too, and stayed one line high under two lines of words.
+/// A quiet button whose words may go on to a second line, in a shape that suits more than one. A frame with
+/// only a least height gives in when a layout offers it less than its words need, and they stood out over
+/// its edges; the button as a whole keeps the height it needs.
 struct QuietWordsButton: View {
     let words: String
     let symbol: String
@@ -105,6 +106,7 @@ struct QuietWordsButton: View {
     var body: some View {
         Button(action: action) { SymbolAndWords(words: words, symbol: symbol, spacing: 6).frame(minHeight: 30) }
             .buttonStyle(Look())
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private struct Look: ButtonStyle {
