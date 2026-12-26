@@ -57,7 +57,7 @@ done: a mail service for A02, A03, A04 and A06 (messages reach a local test mail
 | Server, real PostgreSQL | 219 of 219 passed | `2abdd1c` |
 | Server of `001fcc0` on the new database | 186 of 186 passed | database steps of `2abdd1c` |
 | Web, unit | 174 of 174 passed | `2abdd1c` |
-| Web, browser runs | Running | `2abdd1c` |
+| Web, browser runs | 1,193 of 1,193 checks passed in Chromium, the release check and the kitchen on both builds included | `2abdd1c` |
 | Mac build, Acceptance and Release check | Passed: run 52007424884 | `2abdd1c` |
 | Unit tests on a Mac | 168 of 168 passed, and the 6 that draw the large text again in Spanish: run 52007424884 | `2abdd1c` |
 | Simulators: kitchen, acceptance on iPhone and iPad at once, accessibility | Kitchen passed, every test: run 52007427344. Acceptance and accessibility passed on `d78d1b7` (run 52000284002) and are running again | `2abdd1c` |
