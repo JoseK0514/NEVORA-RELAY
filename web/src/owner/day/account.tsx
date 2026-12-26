@@ -88,7 +88,7 @@ function EmailScreen() {
     if (!asked) return;
     const changed = asked.asked.email !== user.email;
     await owner.confirmEmail(asked.asked, code);
-    messages?.show(changed ? 'Email changed' : 'Email confirmed', true);
+    messages?.show(changed ? 'Email changed' : 'Email confirmed');
     id.clear();
     setEmail('');
     setStep(null);

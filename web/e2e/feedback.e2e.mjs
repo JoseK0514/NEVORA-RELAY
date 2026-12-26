@@ -9,7 +9,7 @@
 import { join } from 'node:path';
 import { misfits } from './fit.mjs';
 import { twice } from './layout.e2e.mjs';
-import { API, check, eventually, http, id, measure, OWNER, PHONE, run, say, sleep, TABLET, text, WEB, watch } from './lib.mjs';
+import { API, check, codeFor, eventually, http, id, measure, OWNER, PHONE, run, say, sleep, TABLET, text, watch, WEB } from './lib.mjs';
 
 const PASSWORD = 'relay-demo-2026';
 let OUT;
@@ -658,7 +658,35 @@ async function once(browser) {
   await page.context().close();
 }
 
-const parts = { sheets, owner: (b, s) => owner(b, s, TABLET, 'tablet'), phone: (b, s) => owner(b, s, { ...PHONE, colorScheme: 'dark' }, 'phone'), kitchen, once };
+/** The account’s own screens: what is said, and what is asked before something ends. */
+async function account(browser) {
+  say('== My account');
+  const person = { email: 'ines@feedback.example.test', password: 'synthetic-feedback-owner' };
+  const { token } = await http('POST', `${API}/auth/signup`, { body: { displayName: 'Ines Account', ...person } });
+  await http('POST', `${API}/businesses`, { token, body: { businessName: 'Synthetic Orchard', locationName: 'Main kitchen', timezone: 'America/New_York' } });
+  await http('POST', `${API}/auth/signin`, { body: person });
+  const page = await open(browser, PHONE, 'account');
+  await page.goto(`${OWNER}/today`);
+  await id(page, 'signin-email').fill(person.email);
+  await id(page, 'signin-password').fill(person.password);
+  await id(page, 'signin-submit').click();
+  await id(page, 'tab-setup').waitFor();
+  await go(page, '/setup/email');
+  await id(page, 'email-confirm').click();
+  const code = await codeFor(person.email);
+  await saysOnce(page, 'an email confirmed', 'Email confirmed', () => id(page, 'code').fill(code));
+  await go(page, '/setup/sign-ins');
+  await id(page, 'end-others').waitFor();
+  const others = await id(page, 'sign-in-other').count();
+  await id(page, 'end-others').click();
+  await leaves(page, 'the question before the others end, answered with Cancel', () => page.keyboard.press('Escape'), { focus: 'end-others' });
+  same(await id(page, 'sign-in-other').count(), others, 'sign-ins that ended by asking');
+  await id(page, 'end-others').click();
+  await saysOnce(page, 'the others signed out', 'Signed out of other devices', () => id(page, 'confirm-yes').click());
+  await page.context().close();
+}
+
+const parts = { sheets, owner: (b, s) => owner(b, s, TABLET, 'tablet'), phone: (b, s) => owner(b, s, { ...PHONE, colorScheme: 'dark' }, 'phone'), kitchen, once, account };
 const only = process.argv[2];
 await run({ name: 'feedback', database: 'relay_test_webfeedback' }, async (browser, out) => {
   OUT = out;

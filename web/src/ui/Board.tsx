@@ -520,7 +520,7 @@ function BoardSkeleton({ pass }: { pass: boolean }) {
                     <span className="count" />
                     <span className="prep-body">
                       <span className="prep-name">
-                        <Bar width={row % 2 === 0 ? '7em' : '5em'} />
+                        <Bar width={row % 2 === 0 ? '6em' : '4.4em'} />
                       </span>
                     </span>
                   </span>

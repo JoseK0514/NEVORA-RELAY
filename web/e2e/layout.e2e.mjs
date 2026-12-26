@@ -223,6 +223,14 @@ export function rounds(browsers, now, out, { only = () => true, misfit, shots = 
         await page.waitForFunction(() => !document.querySelector('dialog[open] .spinner'));
       }
       await everyShape(page, name);
+      if (path === '/today/times' && kind.includes('200%')) {
+        await page.setViewportSize({ width: SHAPES.phone[0], height: SHAPES.phone[1] });
+        const status = await page.evaluate(() => [...document.querySelectorAll('.o-row:has(.d-pair)')].map((row) => {
+          const [ticket, pair] = [row.querySelector('.o-row-title'), row.querySelector('.d-pair')].map((el) => el.getBoundingClientRect());
+          return pair.top >= ticket.bottom - 1;
+        }));
+        check(status.length > 0 && status.every(Boolean), `${name}, phone: how each of ${status.length} tickets ended is on a line below it`);
+      }
     }
   };
 
@@ -297,6 +305,17 @@ export function rounds(browsers, now, out, { only = () => true, misfit, shots = 
       for (const row of await page.locator('[data-testid^="each-"]').all()) await row.click();
       if (mode === 'expediter') await page.getByTestId('handed-off-toggle').click();
       await everyShape(page, `tickets opened, ${kind}`);
+      if (size === 'text 200%') {
+        const beside = await page.evaluate(() => [...document.querySelectorAll('.ticket .row')].flatMap((row) => {
+          const name = row.querySelector('.prep-name')?.getBoundingClientRect();
+          return name ? [...row.querySelectorAll('.badge')].filter((badge) => badge.getBoundingClientRect().top < name.bottom - 1).map((badge) => badge.textContent) : [];
+        }));
+        check(beside.length === 0, `${kind}: every status has a line of its own under the name${beside.length ? `, but not ${beside.join(', ')}` : ''}`);
+      }
+      if (long) {
+        const [station, who] = await Promise.all(['.bar-station', '.bar-who'].map((part) => page.locator(part).evaluate((el) => ({ top: el.getBoundingClientRect().top, bottom: el.getBoundingClientRect().bottom, weight: Number(getComputedStyle(el).fontWeight) }))));
+        check(station.bottom <= who.top + 2 && station.weight > who.weight, `${kind}: the station stands on a line of its own above a long name`);
+      }
       const sheets = mode === 'station' ? ['mistake-82'] : ['remake-82', 'decision-replace', 'replacement-82'];
       for (const which of sheets) {
         await first(page, which).click();

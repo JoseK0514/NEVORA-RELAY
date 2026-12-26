@@ -138,7 +138,7 @@ await run({ name: 'states', database: 'relay_test_webstates', folders: ['loading
   const ingredient = (await api.get('/inventory')).ingredients[0];
   const recipe = (await api.get('/recipes')).recipes[0];
   const NAMED = { [`/orders/${order.id}`]: `#${order.displayReference}`, [`/inventory/${ingredient.id}`]: ingredient.name, [`/recipes/${recipe.id}`]: recipe.name };
-  const SCREENS = ['/today', '/today/completed', '/orders', '/overview', '/days', '/kitchen', '/inventory', '/recipes', '/setup', '/setup/checklist', '/setup/menu', '/setup/categories', '/setup/stations', '/setup/recipes', '/setup/opening-count', '/setup/team', '/setup/devices', '/setup/pos', '/setup/restaurant', '/setup/problems', '/setup/audit', '/setup/export', '/setup/recovery', '/setup/simulated-pos', `/inventory/${ingredient.id}/details`, ...Object.keys(NAMED)];
+  const SCREENS = ['/today', '/today/completed', '/orders', '/overview', '/days', '/kitchen', '/inventory', '/recipes', '/setup', '/setup/checklist', '/setup/menu', '/setup/categories', '/setup/stations', '/setup/recipes', '/setup/opening-count', '/setup/team', '/setup/devices', '/setup/email', '/setup/password', '/setup/recovery-code', '/setup/sign-ins', '/setup/delete-account', '/setup/pos', '/setup/restaurant', '/setup/problems', '/setup/audit', '/setup/export', '/setup/recovery', '/setup/simulated-pos', `/inventory/${ingredient.id}/details`, ...Object.keys(NAMED)];
 
   for (const [name, shape, colorScheme] of [['tablet', TABLET, 'light'], ['phone', PHONE, 'dark']]) {
     say(`== Every owner screen opened with slow answers, on a ${name}`);
@@ -237,6 +237,19 @@ await run({ name: 'states', database: 'relay_test_webstates', folders: ['loading
   await measure(page, 'a long wait, phone');
   await settled(page);
   await answer();
+
+  say('== A person’s own list that cannot be read is not an empty one');
+  for (const [address, from, there] of [['/setup/sign-ins', '**/auth/sessions', 'sign-in-current'], ['/setup/delete-account', '**/auth/account/deletion', 'delete-go']]) {
+    await page.route(from, (route) => route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":{"code":"INTERNAL","message":"Synthetic failure."}}' }));
+    await page.goto(`${OWNER}${address}`);
+    await id(page, 'load-error').waitFor();
+    same(await id(page, there).count(), 0, `${address}: what is shown or offered while nothing could be read`);
+    await measure(page, `${address} that could not be read, phone`);
+    await page.unroute(from);
+    await page.getByRole('button', { name: /Try again/ }).click();
+    await id(page, there).waitFor();
+    check(true, `${address}: “Try again” brings it`);
+  }
 
   say('== The kitchen: tickets come and go without moving what a cook is about to press');
   const line = await kitchenScreen(browser, api, 'station', GRILL);
