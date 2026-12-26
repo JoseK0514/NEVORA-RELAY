@@ -210,6 +210,33 @@ final class AccountTests: RelayUITestCase {
         XCTAssertTrue(element("account-name").exists, "This device stays signed in")
     }
 
+    /// The current password is asked for, and a wrong one keeps the new one that was typed.
+    func testChangingThePasswordEndsTheOtherSignIns() throws {
+        let person = try Person("Chris Change", confirmed: false)
+        launch(reset: true)
+        waitForFirstScreen()
+        signIn(email: person.email, password: person.password)
+        openMyAccountAfterSigningIn()
+        open("my-password", showing: "password-current")
+        type("not-the-password", into: "password-current")
+        type(newPassword, into: "password-new")
+        tap("password-save")
+        waitFor(element("password-problem"), "the wrong password", timeout: 20)
+        XCTAssertFalse(app.alerts.firstMatch.exists)
+        XCTAssertEqual((element("password-new").value as? String)?.count, newPassword.count, "The new password is still there")
+        type(person.password, into: "password-current")
+        tap("password-save")
+        awaitPasswordPrompt()
+        waitFor(element("one-time-code"), "the new recovery code", timeout: 40)
+        tap("code-done")
+        waitFor(element("password-changed"), "that it is changed", timeout: 20)
+        XCTAssertTrue(try Person.signsIn(person.email, newPassword))
+        XCTAssertFalse(try Person.signsIn(person.email, person.password))
+        XCTAssertFalse(try Person.isSignedIn(person.token), "The other sign-ins ended")
+        goBack()
+        XCTAssertTrue(element("account-name").exists, "This device stays signed in")
+    }
+
     func testAPinSaysWhatIsMissing() throws {
         let person = try Person("Pete Pin", confirmed: false)
         launch(reset: true)
