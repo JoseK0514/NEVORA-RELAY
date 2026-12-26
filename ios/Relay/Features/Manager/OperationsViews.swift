@@ -883,12 +883,20 @@ struct DailyReviewScreen: View {
     /// Named, not only arrows: this is where somebody looks for yesterday.
     @ViewBuilder private func dayButtons(_ review: DailyReview) -> some View {
         Button { shift(review.serviceDay, by: -1) } label: {
-            Label("Previous day", systemImage: "chevron.left").frame(maxWidth: .infinity, minHeight: 30)
+            HStack(spacing: 8) {
+                Image(systemName: "chevron.left").accessibilityHidden(true)
+                Text("Previous day")
+            }
+            .frame(maxWidth: .infinity, minHeight: 30)
         }
         .buttonStyle(.bordered)
         .accessibilityIdentifier("day-previous")
         Button { shift(review.serviceDay, by: 1) } label: {
-            Label("Next day", systemImage: "chevron.right").frame(maxWidth: .infinity, minHeight: 30)
+            HStack(spacing: 8) {
+                Text("Next day")
+                Image(systemName: "chevron.right").accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity, minHeight: 30)
         }
         .buttonStyle(.bordered)
         .disabled(review.isToday)

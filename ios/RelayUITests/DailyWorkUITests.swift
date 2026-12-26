@@ -21,6 +21,14 @@ final class DailyWorkUITests: RelayUITestCase {
         app.buttons.matching(identifier: identifier).firstMatch
     }
 
+    /// As a finger does it: down, and held for a moment. A flick only bounces the list. The list is
+    /// brought to its top first, which the pull starts from.
+    private func pullToRefresh() {
+        for _ in 0 ..< 3 { app.swipeDown() }
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.3))
+        from.press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.88)), withVelocity: .slow, thenHoldForDuration: 0.6)
+    }
+
     // MARK: The station
 
     func testAStationOnABadConnection() throws {
@@ -87,9 +95,11 @@ final class DailyWorkUITests: RelayUITestCase {
 
         // The tickets cannot be read again: they stay, and the screen says how old they are.
         try Faults.set(.refuse, "GET .*/board")
-        app.swipeDown()
         let notice = element("refresh-banner")
-        for _ in 0 ..< 3 where !notice.waitForExistence(timeout: 12) { app.swipeDown() }
+        for _ in 0 ..< 4 where !notice.exists {
+            pullToRefresh()
+            _ = notice.waitForExistence(timeout: 10)
+        }
         waitFor(notice, "the notice that the tickets could not be refreshed", timeout: 10)
         XCTAssertTrue(notice.label.contains("couldn’t be refreshed") && notice.label.contains("last updated at"), "saw “\(notice.label)”")
         XCTAssertFalse(element("connection-banner").exists, "The connection itself is not what failed")
@@ -114,13 +124,13 @@ final class DailyWorkUITests: RelayUITestCase {
         XCTAssertEqual(try api.task(orderReference: single, station: "Grill")["state"] as? String, "preparing")
         expectTarget("ready-\(single)-1")
 
-        // One of two went wrong: the words say that it is about one.
-        press(reveal("start-group-\(busy[1])-1", "Start for both of the second ticket"))
-        waitFor(element("ready-group-\(busy[1])-1"), "both cooking", timeout: 40)
-        press(element("each-\(busy[1])-1"))
-        let mistake = reveal("mistake-\(busy[1])-1", "Report a mistake")
+        // One of two went wrong: the words say that it is about one. The ticket beside the last one is in sight.
+        press(element("start-group-\(busy[5])-1"))
+        waitFor(element("ready-group-\(busy[5])-1"), "both cooking", timeout: 40)
+        press(element("each-\(busy[5])-1"))
+        let mistake = reveal("mistake-\(busy[5])-1", "Report a mistake")
         XCTAssertEqual(mistake.label, "Report a mistake with one")
-        expectTarget("mistake-\(busy[1])-1")
+        expectTarget("mistake-\(busy[5])-1")
         capture("work-07-mistake-with-one")
 
         // The same board at the largest text size, then in Spanish.
@@ -139,8 +149,10 @@ final class DailyWorkUITests: RelayUITestCase {
         reveal("start-group-\(busy[0])-1", "the first ticket in Spanish")
         capture("work-10-spanish")
         try Faults.set(.refuse, "GET .*/board")
-        app.swipeDown()
-        for _ in 0 ..< 3 where !notice.waitForExistence(timeout: 12) { app.swipeDown() }
+        for _ in 0 ..< 4 where !notice.exists {
+            pullToRefresh()
+            _ = notice.waitForExistence(timeout: 10)
+        }
         XCTAssertTrue(waitFor(notice, "the notice in Spanish", timeout: 10).label.contains("No se pudieron actualizar"), "saw “\(notice.label)”")
         capture("work-11-spanish-not-refreshed")
         try Faults.clear()
@@ -340,7 +352,8 @@ final class DailyWorkUITests: RelayUITestCase {
 
         // The reasons for taking stock off: all in sight, each big enough.
         openTab("Inventory")
-        tap("ingredient-Soda cans", timeout: 40)
+        scroll(to: element("ingredient-Soda cans"), "the ingredient")
+        tap("ingredient-Soda cans")
         tap("action-spoilage", opening: "quantity-field")
         let reasons = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'reason-choice-'"))
         waitUntil("the reasons show", timeout: 10) { reasons.count > 1 }
