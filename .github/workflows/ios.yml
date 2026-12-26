@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       part:
-        description: What to run (everything, the build and unit tests, or one group of UI tests)
+        description: What to run (everything, the build and unit tests, one group of UI tests, or for "kitchen" every group that shows the kitchen's screens)
         type: choice
-        options: [all, build, acceptance, phone, owner, accessibility, account]
+        options: [all, build, kitchen, acceptance, phone, owner, accessibility, account]
         default: all
   push:
     branches: [development]
@@ -116,7 +116,7 @@ jobs:
           retention-days: 14
 
   ui:
-    # Five groups that do not depend on each other, each on its own machine with its own stack.
+    # Six groups that do not depend on each other, each on its own machine with its own stack.
     name: UI tests (${{ matrix.group }})
     if: inputs.part != 'build'
     runs-on: macos-26
@@ -124,7 +124,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: ${{ fromJSON(contains(fromJSON('["", "all", "build"]'), inputs.part || '') && '["acceptance", "phone", "owner", "accessibility", "account"]' || format('["{0}"]', inputs.part)) }}
+        group: ${{ fromJSON(contains(fromJSON('["", "all", "build"]'), inputs.part || '') && '["account", "owner", "phone", "kitchen", "acceptance", "accessibility"]' || inputs.part == 'kitchen' && '["kitchen", "acceptance", "accessibility"]' || format('["{0}"]', inputs.part)) }}
     steps:
       - uses: actions/checkout@v4
       - name: Toolchain

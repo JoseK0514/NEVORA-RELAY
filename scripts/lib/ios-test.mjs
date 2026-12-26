@@ -6,7 +6,7 @@
 //   ios-test all          both (default)
 //
 // Options: --keep-stack (leave the local stack running afterwards).
-//          --group=<name> (only one group of the UI tests: acceptance, phone, owner, accessibility or account).
+//          --group=<name> (only one group of the UI tests: acceptance, phone, kitchen, owner, accessibility or account).
 //            The groups do not depend on each other, so CI runs them at the same time on separate
 //            machines, each with its own stack and simulators. Without it every group runs in turn.
 // Each test's result bundle includes Xcode's own screen recording, exported with the screenshots.
@@ -35,7 +35,7 @@ const DERIVED = join(IOS, 'build', 'DerivedData');
 const args = process.argv.slice(2);
 const mode = args.find((a) => !a.startsWith('--')) ?? 'all';
 const has = (flag) => args.includes(flag);
-const GROUPS = { acceptance: ['phone', 'pad'], phone: ['phone'], owner: ['phone', 'pad'], accessibility: ['phone', 'pad'], account: ['phone'] };
+const GROUPS = { acceptance: ['phone', 'pad'], phone: ['phone'], kitchen: ['phone'], owner: ['phone', 'pad'], accessibility: ['phone', 'pad'], account: ['phone'] };
 const group = args.find((a) => a.startsWith('--group='))?.slice('--group='.length) ?? null;
 if (group && !GROUPS[group]) throw new Error(`Unknown group "${group}". Use one of: ${Object.keys(GROUPS).join(', ')}.`);
 const inGroup = (name) => !group || group === name;
@@ -434,23 +434,27 @@ async function main() {
       }
 
       // One simulator at a time from here: a small CI machine cannot start two UI test runners reliably.
+      // The tests of the day are in two groups, each well inside the time for one run.
+      const daily = (names) => names.map((name) => `RelayUITests/DailyWorkUITests/${name}`);
       if (inGroup('phone')) {
         say('== Onboarding from a clean install (iPhone)');
         results.push(await runTests('onboarding-iphone', phone, ['RelayUITests/OnboardingTests'], out, env));
         say('== The demo restaurant (iPhone)');
         results.push(await runTests('demo-restaurant-iphone', phone, ['RelayUITests/DemoRestaurantTests'], out, env));
+        say('== An owner who forgot the password (iPhone)');
+        results.push(await runTests('recovery-code-iphone', phone, ['RelayUITests/RecoveryCodeTests'], out, env));
+        say('== The work of a day when something does not go as planned (iPhone)');
+        results.push(await runTests('daily-work-owner-iphone', phone, daily(['testADayWithItsTimesAndWhatAFingerHits', 'testAListThatCouldNotBeReadNeverLosesARecipe', 'testACountAfterARestoreSaysWhatItDoes']), out, env));
+      }
+      if (inGroup('kitchen')) {
         say('== Station screen in Spanish and a cook reporting a mistake (iPhone)');
         results.push(await runTests('kitchen-spanish-iphone', phone, ['RelayUITests/KitchenSpanishTests'], out, env));
         say('== A cook takes back a Start tapped by mistake (iPhone)');
         results.push(await runTests('undo-start-iphone', phone, ['RelayUITests/UndoStartTests'], out, env));
-        say('== An owner who forgot the password (iPhone)');
-        results.push(await runTests('recovery-code-iphone', phone, ['RelayUITests/RecoveryCodeTests'], out, env));
         say('== A station screen left alone (iPhone)');
         results.push(await runTests('left-alone-iphone', phone, ['RelayUITests/LeftAloneTests'], out, env));
-        say('== The work of a day when something does not go as planned (iPhone)');
-        // In two parts, each well inside the time for one run. The station's comes last: it fills the board.
-        const daily = (names) => names.map((name) => `RelayUITests/DailyWorkUITests/${name}`);
-        results.push(await runTests('daily-work-owner-iphone', phone, daily(['testADayWithItsTimesAndWhatAFingerHits', 'testAListThatCouldNotBeReadNeverLosesARecipe', 'testACountAfterARestoreSaysWhatItDoes']), out, env));
+        say('== A station on a bad connection (iPhone)');
+        // Last: it fills the board.
         results.push(await runTests('daily-work-station-iphone', phone, daily(['testAStationOnABadConnection']), out, env));
       }
       if (inGroup('account')) {

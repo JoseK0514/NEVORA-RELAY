@@ -106,7 +106,7 @@ Command (on a Mac), from the repository root:
 
 ```bash
 ./scripts/ios-test ui                    # everything, one stage after another
-./scripts/ios-test ui --group=phone      # one group; CI runs the four groups side by side
+./scripts/ios-test ui --group=phone      # one group; CI runs the groups side by side; for a change to the kitchen's screens alone, start the iOS workflow with part `kitchen`
 ```
 
 It starts the local stack on its own disposable database, boots an iPhone and an iPad simulator,
