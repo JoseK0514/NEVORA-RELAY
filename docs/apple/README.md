@@ -6,7 +6,7 @@ published, and Apple makes the review decision.
 | Item | State | Evidence, or what is missing |
 | --- | --- | --- |
 | Separate acceptance and release builds | Prepared | `ios/Config/Acceptance.xcconfig`, `Release.xcconfig`; schemes "Relay Acceptance" and "Relay" |
-| No placeholder, local or development address can ship | Prepared | The app ignores them (`ServerAddress.swift`, `ServerAddressTests`); `scripts/release-preflight` refuses them (5 tests) |
+| No placeholder, local or development address can ship | Prepared | The app ignores them (`ServerAddress.swift`, `ServerAddressTests`); `scripts/release-preflight` refuses them (6 tests) |
 | Approved server, reached from outside the office | **Blocked** | Needs hosting (Codex, José). Then: sign in, live tickets, Wi-Fi off and on, from another network |
 | Name and bundle ID | Prepared | Relay, `com.nevora.relay`; development is "Relay Dev", `com.nevora.relay.dev`. José confirms the app record: the ID cannot change after the first upload |
 | Development screens are not in the release app | Checked in every iOS build | Workflow step "Acceptance and Release builds may go to Apple" |

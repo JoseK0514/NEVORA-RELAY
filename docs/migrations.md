@@ -30,6 +30,15 @@ cd backend && RELAY_ENV=development node scripts/migrate.ts
 | `004_stock_delivery.sql` | Balances, movements, reservations, counts, provider inbox, jobs, receipts, events, exceptions |
 | `005_security.sql` | Default-deny row-level security for the runtime role, narrow cross-tenant lookups, wake-ups |
 | `006_lookups.sql` | Lookup functions used before a tenant is known (webhook endpoint, session and device tokens) |
+| `007_service_pace.sql` | Target time for a ticket; a Start that can be taken back |
+| `008_setup_in_two_parts.sql` | The POS category of a menu item |
+| `009_demo_restaurant.sql` | A demo restaurant, kept apart from real ones by the database |
+| `010_thirteen_improvements.sql` | Hand off undo, old tickets closed by a manager, password codes for the team |
+| `011_portions_stay_as_cut.sql` | A line keeps the portions it was first cut into |
+| `012_who_looks_after_whom.sql` | Who may set a PIN for somebody who works at several locations |
+| `013_recovery_code.sql` | The owner's recovery code |
+| `014_accounts.sql` | Confirmed addresses, codes by email, remembered devices, the end of an account |
+| `015_what_a_leaver_opened.sql` | Invitations and codes end with the person who made them; the POS key of a closed restaurant can be deleted |
 
 ## Rollback
 
@@ -66,3 +75,6 @@ PostgreSQL under `.local/`. It refuses any other database.
 
 `./scripts/verify` creates fresh test databases, applies every migration from zero and runs the
 whole suite against them, so a migration that does not apply cleanly fails verification.
+
+014 and 015 only add to what the server at `001fcc0` uses. On 26 December 2026 all 186 tests of that server passed on a
+database with both of them, so the code can go back while the database stays.
