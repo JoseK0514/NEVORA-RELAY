@@ -7,7 +7,7 @@ import { ActionRunner } from '../model.ts';
 import { ActionButton, Badge, Banner, Icon, type IconName, Sheet, type Tone, useStore } from '../ui/parts.tsx';
 import { useConfirmations, useMessages } from '../ui/messages.tsx';
 import { Retry, SlowNote, useGlide } from '../ui/wait.tsx';
-import { reasonValid, time } from './day/words.ts';
+import { browserZone, reasonValid, time } from './day/words.ts';
 import type { OwnerModel } from './model.ts';
 import { Link, useGivenName } from './router.tsx';
 import { type Part, Skeleton } from './skeleton.tsx';
@@ -80,15 +80,18 @@ function remember(owner: OwnerModel, key: string, value: unknown): void {
   if (memory.size > REMEMBERED_AT_MOST) memory.delete(memory.keys().next().value as string);
 }
 
+const ofPerson = (path: string | null): boolean => path?.startsWith('/auth/') === true;
+
 /**
- * Reads a path of this restaurant, again after every change. What was loaded stays up meanwhile,
+ * Reads a path of this restaurant, or of the person's own account, again after every change. What was loaded stays up meanwhile,
  * and so does what the same screen showed on an earlier visit. A change made somewhere else is put
  * on screen when nobody is touching it.
  */
 export function useLoad<T>(path: string | null, query?: Record<string, string | null | undefined>): Loaded<T> {
   const owner = useOwner();
   const place = owner.state.place?.location.id;
-  const key = JSON.stringify([place, path, query ?? null]);
+  // What belongs to the person is theirs alone, and no restaurant's.
+  const key = JSON.stringify([ofPerson(path) ? owner.state.session?.user.id : place, path, query ?? null]);
   const recall = (): Held<T> => {
     const kept = memoryOf(owner).get(key) as Kept | undefined;
     return { key, data: (kept?.data as T | undefined) ?? null, error: null, earlier: kept !== undefined, at: kept?.at ?? null, tries: 0 };
@@ -106,7 +109,7 @@ export function useLoad<T>(path: string | null, query?: Record<string, string | 
       let next: (held: Held<T>) => Held<T>;
       let loaded = false;
       try {
-        const data = await owner.get<T>(wanted, params ?? undefined);
+        const data = await (ofPerson(wanted) ? owner.getMine<T>(wanted) : owner.get<T>(wanted, params ?? undefined));
         if (turn !== latest.current) return;
         const at = Date.now();
         remember(owner, key, { data, at } satisfies Kept);
@@ -255,7 +258,7 @@ export function LoadFailed({ load }: { load: Loaded<unknown> }) {
 /** What is on screen stays, and the notice beside the tabs says how old it is. It goes once a read works. */
 function NotRefreshed({ load }: { load: Loaded<unknown> }) {
   const place = useContext(NoticePlace);
-  const zone = useOwner().state.place?.location.timezone ?? 'UTC';
+  const zone = useOwner().state.place?.location.timezone ?? browserZone();
   if (!place) return null;
   const since = load.at === null ? '' : ` Last updated at ${time(new Date(load.at).toISOString(), zone)}.`;
   return createPortal(

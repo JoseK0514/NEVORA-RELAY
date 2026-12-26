@@ -286,3 +286,15 @@ export interface SimState {
   orders: SimOrder[];
   events: { id: string; summary: string; status: string; attempts: number; lastResponse: string | null }[];
 }
+
+/** Where a person is signed in. Kitchen devices are paired with the restaurant and are not among them. */
+export interface SignIns {
+  sessions: { id: string; deviceLabel: string | null; current: boolean; signedInAt: string; lastActiveAt: string; expiresAt: string; trusted: boolean }[];
+}
+
+/** What deleting the account would touch. The demo is not listed: it goes with the account. */
+export interface Deletion {
+  restaurants: { businessId: string; name: string; role: string; openTickets: number; pairedDevices: number; locations: number; canHandTo: { membershipId: string; displayName: string }[] }[];
+  hasPassword: boolean;
+  emailConfirmed: boolean;
+}

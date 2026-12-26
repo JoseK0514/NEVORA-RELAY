@@ -25,7 +25,7 @@ const LONG = [
   'Donaudampfschifffahrtsgesellschaftskapitänsfrühstück',
   'Pechuga de pollo a la plancha con guarnición de verduras de temporada',
 ];
-const NAMES = new Set(['name', 'itemName', 'ingredient', 'displayName', 'label', 'stationLabel', 'title', 'recipeName', 'modifierName', 'actor', 'by', 'createdBy', 'enrolledBy', 'unlockedBy', 'publishedBy', 'finalizedBy', 'startedBy', 'readyBy', 'device', 'category', 'pickupRef', 'summary', 'note', 'externalLocationName', 'businessName', 'locationName', 'fromUnit']);
+const NAMES = new Set(['name', 'itemName', 'ingredient', 'displayName', 'label', 'stationLabel', 'title', 'recipeName', 'modifierName', 'actor', 'by', 'createdBy', 'enrolledBy', 'unlockedBy', 'publishedBy', 'finalizedBy', 'startedBy', 'readyBy', 'device', 'category', 'pickupRef', 'summary', 'note', 'externalLocationName', 'businessName', 'locationName', 'fromUnit', 'deviceLabel']);
 const AMOUNTS = new Set(['onHand', 'reserved', 'available', 'onHandAfter', 'usedToday', 'wastedToday', 'consumed', 'received', 'lowStockThreshold', 'expectedAtCutoff', 'observedQuantity']);
 const pick = (text) => LONG[[...text].reduce((sum, c) => sum + c.charCodeAt(0), 0) % LONG.length];
 
@@ -152,7 +152,7 @@ const ownerScreens = (now) => [
   [`/inventory/${now.buns}/details`],
   ['/recipes'],
   [`/recipes/${now.recipe}`],
-  ...['', '/checklist', '/menu', '/categories', '/stations', '/recipes', '/opening-count', '/test-ticket', '/team', '/devices', '/pin', '/password', '/pos', '/restaurant', '/problems', '/audit', '/export', '/recovery', '/simulated-pos', '/nothing-here'].map((path) => [`/setup${path}`]),
+  ...['', '/checklist', '/menu', '/categories', '/stations', '/recipes', '/opening-count', '/test-ticket', '/team', '/devices', '/pin', '/email', '/password', '/recovery-code', '/sign-ins', '/delete-account', '/pos', '/restaurant', '/problems', '/audit', '/export', '/recovery', '/simulated-pos', '/nothing-here'].map((path) => [`/setup${path}`]),
 ];
 const ownerSheets = (now) => [
   ['/inventory', (page) => page.getByTestId('add-ingredient').click()],
@@ -240,11 +240,20 @@ export function rounds(browsers, now, out, { only = () => true, misfit, shots = 
     /** Nothing on any list yet, and what comes before a restaurant. */
     async beginnings(size) {
       const page = await open(size, `a new owner ${size}`);
-      for (const [path, name] of [['/', 'sign in'], ['/sign-up', 'sign up'], ['/invitation', 'invitation'], ['/password-code', 'password code'], ['/recovery-code', 'recovery code']]) {
+      for (const [path, name] of [['/', 'sign in'], ['/sign-up', 'sign up'], ['/invitation', 'invitation'], ['/password-code', 'password code'], ['/recovery-code', 'recovery code'], ['/forgot-password', 'ways back in'], ['/email-code', 'emailed code'], ['/new-password', 'new password']]) {
         if (!only(name)) continue;
         await page.goto(`${OWNER}${path}`);
-        await page.locator('form').waitFor();
+        await page.locator('.o-access h2').first().waitFor();
         await everyShape(page, `${name}, ${size}`);
+      }
+      // The step with the code itself, with the same address both times so that it is asked for once.
+      for (const [path, field, send] of [['/email-code', 'email-code-address', 'email-code-send'], ['/new-password', 'new-password-address', 'new-password-ask']]) {
+        if (!only('code step')) continue;
+        await page.goto(`${OWNER}${path}`);
+        await page.getByTestId(field).fill(`nobody.with.a.rather.long.address.${size.replaceAll(' ', '-')}@example.test`);
+        await page.getByTestId(send).click();
+        await page.getByTestId('code').waitFor();
+        await everyShape(page, `code step ${path}, ${size}`);
       }
       await signIn(page, now.fresh);
       await page.getByTestId('setup').waitFor();

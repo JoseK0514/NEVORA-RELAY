@@ -8,12 +8,12 @@ import type { LiveStore } from '../live.ts';
 import { ActionButton, Banner, EnvironmentBadge, Icon, type IconName, useStore } from '../ui/parts.tsx';
 import { MessagesHere, useMessages } from '../ui/messages.tsx';
 import { useInterrupted, WaitingRoom } from '../ui/wait.tsx';
+import { ACCOUNT, accountHome, accountRoutes } from './day/account.tsx';
 import { dayRoutes } from './day/routes.tsx';
-import { time, zoneNote } from './day/words.ts';
+import { browserZone, time, zoneNote } from './day/words.ts';
 import { DemoLabel } from './demo.tsx';
 import { Empty, NoticePlace, OwnerContext, Screen } from './kit.tsx';
 import { OwnerModel, placesOf } from './model.ts';
-import { browserZone } from './restaurant.tsx';
 import { lastStep, Link, match, navigate, usePath, useTab } from './router.tsx';
 import { toSetup } from './setup.ts';
 import { SaveRecoveryCode, SignedOut } from './SignIn.tsx';
@@ -33,7 +33,15 @@ const TABS: { path: string; label: string; icon: IconName; needs: string[] | nul
 const NOT_IN_DEMO = new Set(['/setup/checklist', '/setup/test-ticket', '/setup/pos', '/setup/simulated-pos']);
 
 /** Addresses that only mean something before signing in. */
-const BEFORE = new Set(['/', '/sign-up', '/invitation', '/password-code', '/recovery-code']);
+const BEFORE = new Set(['/', '/sign-up', '/invitation', '/password-code', '/recovery-code', '/forgot-password', '/email-code', '/new-password', ACCOUNT]);
+
+const screenAt = (path: string, among: typeof routes) => {
+  for (const route of among) {
+    const params = match(route.path, path);
+    if (params) return route.render(params);
+  }
+  return null;
+};
 
 /** Around everything, signed in or not: what confirms an action outlives the screen it was done on. */
 export default function OwnerApp() {
@@ -86,7 +94,7 @@ function Rooms({ model }: { model: OwnerModel }) {
   const tabs = TABS.filter((tab) => tab.needs === null || model.canAny(tab.needs));
   const home = tabs[0]?.path ?? '/setup';
   useEffect(() => {
-    if (ready && BEFORE.has(path)) navigate(home, { replace: true });
+    if (ready && BEFORE.has(path)) navigate(path === ACCOUNT ? '/setup' : home, { replace: true });
   }, [ready, path, home]);
   // What was open belongs to a restaurant that is no longer there: start at the beginning of the next.
   const { moves } = state;
@@ -96,6 +104,9 @@ function Rooms({ model }: { model: OwnerModel }) {
     moved.current = moves;
     navigate('/', { replace: true });
   }, [moves]);
+  // Someone without a restaurant still has an account to look after.
+  const alone = state.phase === 'noRestaurant' ? screenAt(path, [accountHome, ...accountRoutes]) : null;
+  const inside = ready || alone !== null;
   // A new screen is announced and read from its title, as a new page would be.
   const main = useRef<HTMLElement>(null);
   const shown = useRef<string | null>(null);
@@ -106,21 +117,26 @@ function Rooms({ model }: { model: OwnerModel }) {
       shown.current = '';
       return;
     }
-    if (ready && shown.current !== null && shown.current !== path) main.current?.querySelector('h1')?.focus({ preventScroll: true });
-    shown.current = ready ? path : null;
-  }, [ready, path, saving]);
+    if (inside && shown.current !== null && shown.current !== path) main.current?.querySelector('h1')?.focus({ preventScroll: true });
+    shown.current = inside ? path : null;
+  }, [inside, path, saving]);
 
   if (state.recoveryCode) return <SaveRecoveryCode model={model} state={state} code={state.recoveryCode} />;
+  if (alone) {
+    return (
+      <OwnerContext.Provider value={model}>
+        <main className="o-main o-alone" ref={main} key={path} data-step={lastStep()}>
+          <NoticePlace.Provider value={notices}>{alone}</NoticePlace.Provider>
+          <div className="o-notices" ref={setNotices} />
+          {state.meta ? <EnvironmentBadge label={state.meta.environment.label} /> : null}
+        </main>
+      </OwnerContext.Provider>
+    );
+  }
   if (state.phase !== 'ready' || !state.place) return <SignedOut model={model} state={state} />;
   if (BEFORE.has(path)) return null;
 
-  let screen = null;
-  for (const route of routes) {
-    const params = match(route.path, path);
-    if (!params) continue;
-    screen = route.render(params);
-    break;
-  }
+  let screen = screenAt(path, routes);
   const { demo } = state.place;
   const several = state.session !== null && placesOf(state.session).length > 1;
   // Every time on every screen is the restaurant's own: said once, to someone whose clock shows another.
@@ -166,7 +182,7 @@ function Rooms({ model }: { model: OwnerModel }) {
           {demo ? <DemoLabel place="top" /> : null}
           {/* On a phone the tabs have no room for it, and with two locations each screen says whose it is. */}
           {!demo && several ? (
-            <p className="o-here">
+            <p className="o-here" data-testid="place-note">
               <Icon name="place" size={16} /> {state.place.location.name === state.place.businessName ? state.place.businessName : `${state.place.businessName} · ${state.place.location.name}`}
             </p>
           ) : null}

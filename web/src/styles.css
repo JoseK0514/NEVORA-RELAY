@@ -425,11 +425,15 @@ button {
   padding: 4px 10px 4px 7px;
   border-radius: 999px;
   background: var(--neutral-fill);
-  font-size: 0.94rem;
+  font-size: 0.82rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--quiet);
   white-space: nowrap;
+}
+/* On the board it is read from a few steps away. */
+.ticket .elapsed {
+  font-size: 0.94rem;
 }
 .elapsed.tone-warning {
   background: var(--warning-fill);

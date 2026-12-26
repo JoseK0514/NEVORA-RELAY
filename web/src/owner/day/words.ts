@@ -27,6 +27,9 @@ export const time = clock;
 
 export const dateTime = (iso: string, timeZone?: string): string => format(iso, timeZone, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 
+/** The date alone, for something days away. */
+export const dateAlone = (iso: string, timeZone?: string): string => format(iso, timeZone, { month: 'short', day: 'numeric', year: 'numeric' });
+
 /** The time alone for today, the date and time for any other day: two days never read as the same "5:42 PM". */
 export function dayAwareTime(iso: string, timeZone: string, now = new Date()): string {
   const day = (at: string) => format(at, timeZone, { year: 'numeric', month: 'numeric', day: 'numeric' });
@@ -63,6 +66,19 @@ export function shiftDay(day: string, by: number): string {
 
 /** How long something took: "45 sec", "8 min", "1 hr 5 min". */
 export const duration = (seconds: number): string => elapsed(new Date(0).toISOString(), Math.max(0, seconds) * 1000).text;
+
+export const listed = (names: readonly string[]): string => new Intl.ListFormat(EN, { type: 'conjunction' }).format(names);
+
+const some = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+
+/** What stops when a restaurant is closed for good, with what is going on there now. */
+export function whatCloses({ openTickets, pairedDevices, locations }: { openTickets: number; pairedDevices: number; locations: number }): string {
+  const now = [openTickets > 0 ? some(openTickets, 'open ticket', 'open tickets') : '', pairedDevices > 0 ? some(pairedDevices, 'kitchen device', 'kitchen devices') : ''].filter(Boolean);
+  return `${locations > 1 ? `All ${locations} locations close. ` : ''}Its kitchen screens stop, the team loses access and the POS connection ends.${now.length > 0 ? ` It has ${listed(now)} right now.` : ''}`;
+}
+
+/** This browser's own time zone. */
+export const browserZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
 export const join = (parts: (string | null | undefined | false)[]): string => parts.filter(Boolean).join(' · ');
 
@@ -179,6 +195,13 @@ const AUDIT: Record<string, string> = {
   'access.invitation.redeemed': 'Invitation accepted',
   'access.invitation.revoked': 'Invitation canceled',
   'access.member.revoked': 'Access removed',
+  'access.member.left': 'Left the team',
+  'business.handed_over': 'Restaurant handed over',
+  'business.closed': 'Restaurant closed',
+  'access.email.changed': 'Email changed',
+  'access.password.created': 'Password created',
+  'access.password.reset_by_email': 'New password chosen by email',
+  'access.sessions.ended': 'Signed out other devices',
   'access.password_reset.created': 'Password code created',
   'access.password_reset.used': 'Password changed with a code',
   'access.recovery_code.created': 'Recovery code created',

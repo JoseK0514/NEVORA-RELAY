@@ -50,10 +50,10 @@ test('an order stays in the tab it was opened from', () => {
 });
 
 test('no two of the day screens share an address, and the agreed ones are all there', () => {
-  const source = readFileSync(new URL('../src/owner/day/routes.tsx', import.meta.url), 'utf8');
+  const source = ['routes', 'account'].map((file) => readFileSync(new URL(`../src/owner/day/${file}.tsx`, import.meta.url), 'utf8')).join('\n');
   const paths = [...source.matchAll(/path: '([^']+)'/g)].map((found) => found[1]);
   assert.equal(new Set(paths).size, paths.length);
-  const agreed = '/today /orders /orders/:id /overview /days /kitchen /setup /setup/team /setup/devices /setup/pin /setup/password /setup/pos /setup/restaurant /setup/problems /setup/audit /setup/export /setup/recovery /setup/simulated-pos';
+  const agreed = '/today /orders /orders/:id /overview /days /kitchen /setup /setup/team /setup/devices /setup/pin /setup/email /setup/password /setup/recovery-code /setup/sign-ins /setup/delete-account /setup/pos /setup/restaurant /setup/problems /setup/audit /setup/export /setup/recovery /setup/simulated-pos';
   for (const path of agreed.split(' ')) assert.ok(paths.includes(path), `${path} has no screen`);
   for (const kind of ['old', 'completed', 'times', 'late', 'remakes', 'low', 'waste']) assert.ok(source.includes(`'${kind}'`), `/today/${kind} has no screen`);
 });
@@ -152,6 +152,8 @@ test('small wording', () => {
   assert.equal(words.pinWellFormed('1234'), true);
   for (const pin of ['123', '123456789', '12a4']) assert.equal(words.pinWellFormed(pin), false, pin);
   assert.equal(words.reasonValid('  ok '), false);
+  const account = { 'access.member.left': 'Left the team', 'business.handed_over': 'Restaurant handed over', 'business.closed': 'Restaurant closed', 'access.email.changed': 'Email changed', 'access.password.created': 'Password created', 'access.password.reset_by_email': 'New password chosen by email', 'access.sessions.ended': 'Signed out other devices' };
+  for (const [action, said] of Object.entries(account)) assert.equal(words.auditAction(action), said, 'the same words as the iPhone app');
   assert.equal(words.auditAction('something.new_here'), 'Something · new here', 'an action this build does not know is still readable');
 });
 
@@ -266,7 +268,12 @@ test('what is refused about a password says what to do next', () => {
   assert.equal(passwordWords('code', 'RATE_LIMITED', 'Too many attempts. Try again in 20 seconds.'), 'Too many tries. Wait a minute, then try again.');
   for (const code of ['WRONG_PASSWORD', 'SAME_PASSWORD']) assert.ok(passwordWords('change', code, 'x'), code);
   for (const code of ['NOT_FOUND', 'CODE_USED', 'CODE_EXPIRED', 'ACCOUNT_NOT_YOURS']) assert.ok(passwordWords('code', code, 'x'), code);
-  assert.ok(passwordWords('invitation', 'INVALID_CREDENTIALS', 'x')?.includes('forgot'));
+  assert.ok(passwordWords('invitation', 'INVALID_CREDENTIALS', 'x')?.includes('Yes, but I forgot my password'), 'it names the choice as the page does');
+  assert.ok(passwordWords('code', 'CODE_EXPIRED', 'x')?.includes('Ask the owner'), 'a code the owner made');
+  for (const step of ['email', 'prove', 'make'] as const) {
+    assert.equal(passwordWords(step, 'CODE_EXPIRED', 'x'), 'That code no longer works. Ask for a new one.', 'a code that came by email');
+    assert.ok(passwordWords(step, 'INVALID_CODE', 'x')?.includes('newest message'));
+  }
   assert.equal(passwordWords('invitation', 'ROLE_DIFFERS', 'x'), null, 'the server already says this one plainly');
 });
 
