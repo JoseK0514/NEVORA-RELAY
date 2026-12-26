@@ -42,6 +42,12 @@ function look(end) {
   };
   const meets = (a, b, dx = 1.5, dy = 1.5) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > dx && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > dy;
 
+  // A box to tick gives its room to long words beside it unless it is told not to.
+  for (const box of scope.querySelectorAll('.choice input')) {
+    const { width, height } = box.getBoundingClientRect();
+    if (shown(box) && Math.abs(width - height) > 0.5) out.add(`squeezed to ${Math.round(width)} by ${Math.round(height)}: the box beside ${short(box.closest('.choice').textContent)}`);
+  }
+
   // Every line of text, where it was really drawn.
   const lines = [];
   const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);

@@ -1338,6 +1338,8 @@ button {
   cursor: pointer;
 }
 .choice input {
+  /* Beside words that take two lines, too. */
+  flex: none;
   width: 22px;
   height: 22px;
   accent-color: var(--action);
