@@ -52,28 +52,26 @@ jobs:
             CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=YES 2>&1 | tee build.log | xcbeautify --renderer github-actions --quiet
       - name: Every string on the kitchen screens has Spanish
         run: node scripts/lib/strings.mjs check ios/build/DerivedData/Build/Intermediates.noindex
-      - name: Release configuration compiles without development code
+      # Acceptance is what TestFlight gets, Release what the App Store gets. Same code, other addresses.
+      - name: Acceptance and Release builds may go to Apple, except for what is not approved yet
         working-directory: ios
         run: |
           set -o pipefail
-          xcodebuild build \
-            -project Relay.xcodeproj -scheme Relay -configuration Release \
-            -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build/DerivedDataRelease \
-            CODE_SIGNING_ALLOWED=NO 2>&1 | tee release.log | xcbeautify --renderer github-actions --quiet
-          # Development-only screens and fixtures must not be present in a release binary.
-          app=build/DerivedDataRelease/Build/Products/Release-iphonesimulator/Relay.app
+          python3 ../scripts/lib/release-preflight.test.py
           # Each text is looked for in the Debug app first, so the check cannot pass by finding nothing.
           debug=build/DerivedData/Build/Products/Debug-iphonesimulator/Relay.app
-          for text in "synthetic tickets only" "scripts/dev-up" "RELAY_UI_OWNER_CHECK"; do
+          for text in "synthetic tickets only" "scripts/dev-up" "RELAY_API_BASE_URL" "RELAY_UI_OWNER_CHECK"; do
             LC_ALL=C grep -raqF -- "$text" "$debug" || { echo "::error::'$text' is not in the Debug app, so this check proves nothing"; exit 1; }
-            if LC_ALL=C grep -raqF -- "$text" "$app"; then
-              echo "::error::Development text '$text' found in the release app"; exit 1
-            fi
           done
-          if /usr/libexec/PlistBuddy -c "Print :NSAppTransportSecurity" "$app/Info.plist" 2>/dev/null; then
-            echo "::error::Release build carries a transport security exception"; exit 1
-          fi
+          for configuration in Acceptance Release; do
+            xcodebuild build \
+              -project Relay.xcodeproj -scheme Relay -configuration "$configuration" \
+              -destination 'generic/platform=iOS Simulator' \
+              -derivedDataPath build/DerivedDataRelease \
+              CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$configuration.log" | xcbeautify --renderer github-actions --quiet
+            echo "== $configuration" | tee -a preflight.log
+            ../scripts/release-preflight "build/DerivedDataRelease/Build/Products/$configuration-iphonesimulator/Relay.app" --not-approved-yet | tee -a preflight.log
+          done
       - name: Unit tests on a simulator
         working-directory: ios
         run: |

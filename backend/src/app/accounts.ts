@@ -6,6 +6,7 @@ import { PERMISSIONS } from '../domain/permissions.ts';
 import { conflict, forbidden, notFound, tooMany, unprocessable } from '../errors.ts';
 import {
   type AuthDeps,
+  accountDeleted,
   announceAccess,
   auditForOwner,
   checkPassword,
@@ -21,6 +22,7 @@ import {
   throttleCheck,
   throttleClear,
   throttleFail,
+  throttleTidy,
 } from './auth.ts';
 import { hashSecret, newRecoveryCode, verifySecret } from './crypto.ts';
 import type { Language, MailKind } from './mail.ts';
@@ -62,19 +64,35 @@ const own = (session: SessionInfo) => {
 const secretOf = (deps: AuthDeps, challengeId: string, code: string) =>
   createHmac('sha256', deps.config.secretStoreKey).update(`account-code:${challengeId}:${code}`).digest('hex');
 
+/** The address is not kept in readable form: this count stays when an account goes, so that nobody can start it again. */
+const mailKey = (deps: AuthDeps, purpose: Purpose, email: string) => `mail:${purpose}:${createHmac('sha256', deps.config.secretStoreKey).update(`mail:${email}`).digest('hex')}`;
+
 /** Counts what was asked for, whether or not a message went out: a refusal says nothing about the address. */
-async function allowMail(db: Tx, key: string, freely: number, pauseSeconds: number): Promise<void> {
+async function allowMail(db: Tx, key: string, pauseSeconds: number): Promise<void> {
   const r = await db.maybeOne<{ ok: boolean }>(
-    `INSERT INTO auth_throttle AS t (key, failures, blocked_until) VALUES ($1, 1, now() + make_interval(secs => $3))
+    `INSERT INTO auth_throttle AS t (key, failures, blocked_until) VALUES ($1, 1, now() + make_interval(secs => $2))
      ON CONFLICT (key) DO UPDATE SET (failures, blocked_until, updated_at) = (
-       SELECT n, now() + make_interval(secs => CASE WHEN n <= $2 THEN $3 ELSE least(3600, 60 * power(2, least(n - $2, 12))::int) END), now()
-       FROM (SELECT CASE WHEN t.updated_at < now() - interval '2 hours' THEN 1 ELSE t.failures + 1 END AS n) f)
+       SELECT n, now() + make_interval(secs => CASE WHEN n <= 3 THEN $2 ELSE least(3600, 60 * power(2, least(n - 3, 12))::int) END), now()
+       FROM (SELECT CASE WHEN t.updated_at < now() - interval '1 day' THEN 1 ELSE t.failures + 1 END AS n) f)
      WHERE t.blocked_until IS NULL OR t.blocked_until <= now() RETURNING true AS ok`,
-    [key, freely, pauseSeconds],
+    [key, pauseSeconds],
   );
   if (r) return;
   const wait = await db.maybeOne<{ wait: number }>('SELECT ceil(extract(epoch FROM (blocked_until - now())))::int AS wait FROM auth_throttle WHERE key = $1', [key]);
   throw tooMany(Math.max(1, wait?.wait ?? 1));
+}
+
+const FROM_ONE_PLACE = 60;
+
+/** At most so many messages in an hour for people who are not signed in, from one address on the network. */
+async function allowPlace(db: Tx, clientKey: string): Promise<void> {
+  const r = await db.one<{ n: number; wait: number }>(
+    `INSERT INTO auth_throttle AS t (key, failures) VALUES ('mailfrom:' || $1 || ':' || floor(extract(epoch FROM now()) / 3600)::bigint, 1)
+     ON CONFLICT (key) DO UPDATE SET failures = t.failures + 1, updated_at = now()
+     RETURNING failures AS n, 3600 - (extract(epoch FROM now())::bigint % 3600)::int AS wait`,
+    [clientKey],
+  );
+  if (r.n > FROM_ONE_PLACE) throw tooMany(Math.max(1, r.wait));
 }
 
 interface Ask {
@@ -89,12 +107,14 @@ interface Ask {
   first?: () => Promise<unknown>;
 }
 
-async function ask(deps: AuthDeps, a: Ask, language: Language, clientKey: string): Promise<Challenge> {
+/** `clientKey` is null for somebody signed in, whom other people at the same place must not hold up. */
+async function ask(deps: AuthDeps, a: Ask, language: Language, clientKey: string | null): Promise<Challenge> {
   if (!deps.mail) throw conflict('EMAIL_NOT_AVAILABLE', 'Relay cannot send email here. Use your password or a recovery code.');
   const db = direct(deps.pool);
-  await allowMail(db, `mail:${a.purpose}:${a.email}`, 3, deps.config.mailResendSeconds);
-  await allowMail(db, `mailfrom:${clientKey}`, 60, 0);
+  if (clientKey !== null) await allowPlace(db, clientKey);
+  await allowMail(db, mailKey(deps, a.purpose, a.email), deps.config.mailResendSeconds);
   await a.first?.();
+  await throttleTidy(db);
   await db.query(`DELETE FROM account_codes WHERE expires_at < now() - interval '1 day'`);
   const row = await db.one<{ id: string }>(
     `INSERT INTO account_codes (purpose, email, user_id, display_name, expires_at) VALUES ($1, $2, $3, $4, now() + make_interval(mins => $5)) RETURNING id`,
@@ -216,10 +236,10 @@ export async function signUpWithCode(deps: AuthDeps, input: CodeInput & SignInOn
 
 // ---- Proof that it is still them ----
 
-export async function askProofCode(deps: AuthDeps, session: SessionInfo, language: Language, clientKey: string): Promise<Challenge> {
+export async function askProofCode(deps: AuthDeps, session: SessionInfo, language: Language): Promise<Challenge> {
   own(session);
   if (!session.emailConfirmed) throw conflict('EMAIL_NOT_CONFIRMED', 'Confirm your email first, or use your password.');
-  return ask(deps, { purpose: 'proof', email: session.email, userId: session.userId, allowed: true }, language, clientKey);
+  return ask(deps, { purpose: 'proof', email: session.email, userId: session.userId, allowed: true }, language, null);
 }
 
 /** Checks the proof now and gives what has to hold when the change is made. */
@@ -253,21 +273,21 @@ async function stillSignedIn(tx: Tx, session: SessionInfo): Promise<void> {
 
 // ---- The address ----
 
-export async function askConfirmCode(deps: AuthDeps, session: SessionInfo, language: Language, clientKey: string): Promise<Challenge> {
+export async function askConfirmCode(deps: AuthDeps, session: SessionInfo, language: Language): Promise<Challenge> {
   own(session);
   if (session.emailConfirmed) throw conflict('EMAIL_CONFIRMED', 'Your email is already confirmed.');
-  return ask(deps, { purpose: 'confirm', email: session.email, userId: session.userId, allowed: true }, language, clientKey);
+  return ask(deps, { purpose: 'confirm', email: session.email, userId: session.userId, allowed: true }, language, null);
 }
 
 /** The new address takes over only once a code sent to it has come back. */
-export async function askChangeCode(deps: AuthDeps, session: SessionInfo, input: { email: string; proof: Proof }, language: Language, clientKey: string): Promise<Challenge> {
+export async function askChangeCode(deps: AuthDeps, session: SessionInfo, input: { email: string; proof: Proof }, language: Language): Promise<Challenge> {
   own(session);
   const email = cleanEmail(input.email);
   if (email === session.email) throw unprocessable('SAME_EMAIL', 'That is already your email.');
   const holds = await prove(deps, session, input.proof);
   const first = () => withTx(deps.pool, { businessId: null }, holds);
   const taken = await direct(deps.pool).maybeOne('SELECT 1 FROM users WHERE email = $1', [email]);
-  return ask(deps, { purpose: 'change', email, userId: session.userId, allowed: !taken, instead: 'signup_exists', first }, language, clientKey);
+  return ask(deps, { purpose: 'change', email, userId: session.userId, allowed: !taken, instead: 'signup_exists', first }, language, null);
 }
 
 export async function confirmEmail(deps: AuthDeps, session: SessionInfo, input: CodeInput, language: Language): Promise<{ email: string; emailConfirmed: true }> {
@@ -286,7 +306,10 @@ export async function confirmEmail(deps: AuthDeps, session: SessionInfo, input: 
       return u;
     }
     if (await tx.maybeOne('SELECT 1 FROM users WHERE email = $1 AND id <> $2', [row.email, session.userId])) throw conflict('EMAIL_IN_USE', 'Another account uses this email.');
-    await tx.query('UPDATE users SET email = $2, identity_subject = $2, email_confirmed_at = now() WHERE id = $1', [session.userId, row.email]);
+    await tx.query(
+      'UPDATE users SET email = $2, identity_subject = $2, email_confirmed_at = now(), former_emails = CASE WHEN email_confirmed_at IS NULL THEN former_emails ELSE array_append(array_remove(former_emails, email), email) END WHERE id = $1',
+      [session.userId, row.email],
+    );
     // Codes on their way to the old address open nothing any more.
     await tx.query('UPDATE account_codes SET ended_at = now() WHERE user_id = $1 AND ended_at IS NULL', [session.userId]);
     await auditForOwner(tx, session.userId, session.userName, 'access.email.changed');
@@ -435,13 +458,20 @@ const restaurantsChanged = () => conflict('RESTAURANTS_CHANGED', 'Your restauran
 
 /** Kitchen screens stop, nobody has access any more, and the POS connection ends. The records stay as they were. */
 async function close(tx: Tx, businessId: string): Promise<void> {
+  // In the order in which pairing and a PIN take them: codes, devices, then who is signed in there.
+  await tx.query('UPDATE device_enrollments SET expires_at = least(expires_at, now()) WHERE business_id = $1 AND redeemed_at IS NULL', [businessId]);
+  await tx.query(`UPDATE devices SET status = 'revoked', revoked_at = coalesce(revoked_at, now()) WHERE business_id = $1`, [businessId]);
   await tx.query(
     `UPDATE sessions SET revoked_at = now(), revoked_reason = 'device_revoked' WHERE revoked_at IS NULL AND device_id IN (SELECT id FROM devices WHERE business_id = $1)`,
     [businessId],
   );
-  await tx.query(`UPDATE devices SET status = 'revoked', revoked_at = coalesce(revoked_at, now()) WHERE business_id = $1`, [businessId]);
-  await tx.query(`UPDATE pos_connections SET status = 'disconnected' WHERE business_id = $1`, [businessId]);
   await tx.query('UPDATE invitations SET revoked_at = now() WHERE business_id = $1 AND redeemed_at IS NULL AND revoked_at IS NULL', [businessId]);
+  await tx.query('UPDATE password_resets SET revoked_at = now() WHERE business_id = $1 AND redeemed_at IS NULL AND revoked_at IS NULL', [businessId]);
+  await tx.query('UPDATE location_grants SET revoked_at = now() WHERE business_id = $1 AND revoked_at IS NULL', [businessId]);
+  await tx.query(`UPDATE memberships SET status = 'revoked', revoked_at = now(), pin_hash = NULL, version = version + 1 WHERE business_id = $1 AND status = 'active'`, [
+    businessId,
+  ]);
+  await tx.query(`UPDATE pos_connections SET status = 'disconnected' WHERE business_id = $1`, [businessId]);
   await tx.query(`UPDATE businesses SET status = 'suspended' WHERE id = $1`, [businessId]);
 }
 
@@ -472,7 +502,8 @@ export async function deleteAccount(
   const act = () =>
     withTx(deps.pool, { businessId: null }, async (tx) => {
       // The places first, then the people, in the order in which everything else takes them.
-      const mine = (await restaurantsOf(tx, session.userId)).filter((r) => r.role === 'owner');
+      const all = await restaurantsOf(tx, session.userId);
+      const mine = all.filter((r) => r.role === 'owner');
       const choices = new Map(input.restaurants.map((c) => [c.businessId, c]));
       const real = mine.filter((r) => !r.demo);
       if (choices.size !== real.length || choices.size !== input.restaurants.length || real.some((r) => !choices.has(r.businessId))) throw restaurantsChanged();
@@ -486,7 +517,8 @@ export async function deleteAccount(
       await stillSignedIn(tx, session);
       await holds(tx);
       // What was read before the places were held may have changed since.
-      if ((await restaurantsOf(tx, session.userId)).filter((r) => r.role === 'owner').length !== mine.length) throw restaurantsChanged();
+      const which = (list: typeof all) => JSON.stringify(list.map((r) => [r.businessId, r.role]));
+      if (which(await restaurantsOf(tx, session.userId)) !== which(all)) throw restaurantsChanged();
       const newOwners: Array<{ email: string; restaurant: string }> = [];
       for (const r of mine) {
         await place(tx, r.businessId);
@@ -508,6 +540,17 @@ export async function deleteAccount(
           if (to.confirmed) newOwners.push({ email: to.email, restaurant: r.name });
         } else await close(tx, r.businessId);
       }
+      // Where they only worked, the owner can see why somebody is gone.
+      for (const r of all.filter((x) => x.role !== 'owner')) {
+        await place(tx, r.businessId);
+        const rows = await tx.query<{ location_id: string }>(
+          `INSERT INTO audit_events (business_id, location_id, actor_user_id, actor_label, action, object_type, object_id, detail)
+           SELECT business_id, location_id, $2, $3, 'access.member.left', 'membership', $1::uuid::text, '{}' FROM location_grants WHERE membership_id = $1::uuid AND revoked_at IS NULL
+           RETURNING location_id`,
+          [r.membershipId, session.userId, session.userName],
+        );
+        places.push(...rows.rows.map((l) => ({ businessId: r.businessId, locationId: l.location_id })));
+      }
       await tx.query('SELECT auth_end_person($1)', [session.userId]);
       return { places, newOwners };
     });
@@ -517,7 +560,10 @@ export async function deleteAccount(
       done = await act();
       break;
     } catch (e) {
-      if (!isRetryable(e) || attempt === 3) throw e;
+      if (isRetryable(e) && attempt < 3) continue;
+      // Sent twice at once: the other one did it.
+      if (!(await direct(deps.pool).maybeOne(`SELECT 1 FROM users WHERE id = $1 AND status = 'active'`, [session.userId]))) throw accountDeleted();
+      throw e;
     }
   }
   if (session.emailConfirmed) post(deps, { to: session.email, kind: 'account_deleted', language });
