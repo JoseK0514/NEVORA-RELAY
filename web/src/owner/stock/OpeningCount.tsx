@@ -1,4 +1,5 @@
 import { type KeyboardEvent, useState } from 'react';
+import { t } from '../../i18n.ts';
 import { ActionButton, Icon } from '../../ui/parts.tsx';
 import { Empty, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
 import type { Part } from '../skeleton.tsx';
@@ -25,14 +26,14 @@ export function OpeningCountScreen() {
     lines[lines.indexOf(event.currentTarget) + 1]?.focus();
   };
   return (
-    <Screen title="Opening count" back={back} load={load} waiting={OPENING_COUNT_SHAPE} runner={runner} testId="opening-count">
+    <Screen title={t('Opening count')} back={back} load={load} waiting={OPENING_COUNT_SHAPE} runner={runner} testId="opening-count">
       {({ ingredients }) => {
         if (ingredients.length === 0 || !owner.can('inventory.correct')) {
           const none = ingredients.length === 0;
           return (
             <Section>
-              <Empty title={none ? 'No ingredients yet' : 'No access'} icon={none ? 'package' : 'lock'}>
-                {none ? 'Ingredients are created while you write recipes. Come back here to count them.' : 'Counting sets what is on hand, so it needs someone who may correct stock. Ask an owner or manager.'}
+              <Empty title={none ? t('No ingredients yet') : t('No access')} icon={none ? 'package' : 'lock'}>
+                {none ? t('Ingredients are created while you write recipes. Come back here to count them.') : t('Counting sets what is on hand, so it needs someone who may correct stock. Ask an owner or manager.')}
               </Empty>
             </Section>
           );
@@ -45,34 +46,34 @@ export function OpeningCountScreen() {
           if (!(await runner.run('opening', () => owner.command('inventory.countMany', { opening: true, counts })))) return;
           setTyped({});
           setSearch('');
-          runner.confirm(`${counts.length === 1 ? '1 ingredient counted' : `${counts.length} ingredients counted`}. On hand is now what you typed.`, true);
+          runner.confirm(counts.length === 1 ? t('1 ingredient counted. On hand is now what you typed.') : t('%lld ingredients counted. On hand is now what you typed.', counts.length), true);
         };
         return (
           <>
             {ingredients.length > LONG_LIST ? (
               <label className="o-search">
-                <span className="sr-only">Search ingredients</span>
+                <span className="sr-only">{t('Search ingredients')}</span>
                 <Icon name="search" size={18} />
-                <input type="search" placeholder="Ingredient" autoComplete="off" value={search} onChange={(event) => setSearch(event.target.value)} data-testid="opening-search" />
+                <input type="search" placeholder={t('Ingredient')} autoComplete="off" value={search} onChange={(event) => setSearch(event.target.value)} data-testid="opening-search" />
               </label>
             ) : null}
             <Section
-              title="What is on the shelf"
+              title={t('What is on the shelf')}
               footer={
                 invalid.length > 0 ? (
-                  <span className="error" role="status" data-testid="opening-invalid">One of the amounts isn’t a number. Use digits, for example 5 or 2.5.</span>
+                  <span className="error" role="status" data-testid="opening-invalid">{t('One of the amounts isn’t a number. Use digits, for example 5 or 2.5.')}</span>
                 ) : (
-                  'Fill in what you counted and leave the rest empty. On hand becomes the number you type; stock held for open tickets stays held.'
+                  t('Fill in what you counted and leave the rest empty. On hand becomes the number you type; stock held for open tickets stays held.')
                 )
               }
             >
-              {lines.length === 0 ? <Empty title={`No results for “${search.trim()}”`}>Check the spelling or try a new search.</Empty> : null}
+              {lines.length === 0 ? <Empty title={t('No results for “%@”', search.trim())}>{t('Check the spelling or try a new search.')}</Empty> : null}
               <ul>
                 {lines.map((ingredient) => (
                   <li key={ingredient.id} className="s-count-line">
                     <span className="o-words">
                       <span className="o-row-title">{ingredient.name}</span>
-                      <span className="o-row-detail s-tabular">Books say {display(ingredient.onHand, ingredient.baseUnit)}</span>
+                      <span className="o-row-detail s-tabular">{t('Books say %@', display(ingredient.onHand, ingredient.baseUnit))}</span>
                     </span>
                     <span className="s-count-entry">
                       <input
@@ -80,13 +81,13 @@ export function OpeningCountScreen() {
                         inputMode="decimal"
                         autoComplete="off"
                         enterKeyHint="next"
-                        placeholder="Counted"
+                        placeholder={t('Counted')}
                         value={typed[ingredient.id] ?? ''}
-                        aria-label={`Counted ${ingredient.name}, in ${unitLabel(ingredient.baseUnit)}`}
+                        aria-label={t('Counted %@, in %@', ingredient.name, unitLabel(ingredient.baseUnit))}
                         aria-invalid={invalid.includes(ingredient.id) || undefined}
                         data-testid={`opening-${ingredient.name}`}
                         onKeyDown={next}
-                        onChange={(event) => setTyped((t) => ({ ...t, [ingredient.id]: event.target.value }))}
+                        onChange={(event) => setTyped((all) => ({ ...all, [ingredient.id]: event.target.value }))}
                       />
                       <span className="s-count-unit" aria-hidden="true">{unitLabel(ingredient.baseUnit)}</span>
                     </span>
@@ -95,7 +96,7 @@ export function OpeningCountScreen() {
               </ul>
             </Section>
             <div className="s-save">
-              <ActionButton title={counts.length === 1 ? 'Save 1 count' : `Save ${counts.length} counts`} icon="seal" pending={runner.isPending('opening')} disabled={counts.length === 0 || invalid.length > 0} onClick={() => void save()} testId="opening-save" />
+              <ActionButton title={counts.length === 1 ? t('Save 1 count') : t('Save %lld counts', counts.length)} icon="seal" pending={runner.isPending('opening')} disabled={counts.length === 0 || invalid.length > 0} onClick={() => void save()} testId="opening-save" />
             </div>
           </>
         );

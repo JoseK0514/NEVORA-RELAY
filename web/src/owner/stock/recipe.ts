@@ -1,4 +1,5 @@
 // A recipe while it is being written: the draft, whether it can be published, and what is sent.
+import { t } from '../../i18n.ts';
 import { inputText, magnitude, parseInput, sign } from '../quantity.ts';
 import type { InventoryIngredient, MenuItem, Recipe } from './types.ts';
 
@@ -103,7 +104,7 @@ export class RecipePublisher {
 
   async publish(draft: RecipeDraft, ingredients: Known, locale?: string): Promise<void> {
     const content = recipePayload(draft, ingredients, null, locale);
-    if (!content) throw new Error('A modifier rule has no ingredient or amount. Check the Modifiers section, then publish again.');
+    if (!content) throw new Error(t('A modifier rule has no ingredient or amount. Check the Modifiers section, then publish again.'));
     const written = JSON.stringify(content);
     if (this.published !== written) {
       const receipt = await this.send('config.publishRecipe', { ...content, ...(this.recipeId ? { recipeId: this.recipeId } : {}) });

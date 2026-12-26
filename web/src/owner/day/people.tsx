@@ -1,6 +1,7 @@
 // People with access, invitations, and the kitchen's paired devices. The server decides who may
 // be given what; these screens only offer what it offered.
 import { useEffect, useState } from 'react';
+import { t } from '../../i18n.ts';
 import type { CommandReceipt } from '../../api.ts';
 import { role as roleName } from '../../format.ts';
 import type { ActionRunner } from '../../model.ts';
@@ -67,26 +68,26 @@ export function TeamScreen() {
   useWatchWhile((team?.invitations.length ?? 0) > 0, load.reload);
   return (
     <Screen
-      title="Team"
+      title={t('Team')}
       back={back}
       runner={runner}
       load={load}
       waiting={PEOPLE_SHAPE}
       testId="team"
       // Someone who looks after the kitchen staff only invites nobody, and is not shown a way to.
-      actions={owner.can('team.manage') ? <ActionButton title="Invite" icon="addPerson" small onClick={() => setSheet({ kind: 'invite' })} testId="invite-person" disabled={!team} /> : undefined}
+      actions={owner.can('team.manage') ? <ActionButton title={t('Invite')} icon="addPerson" small onClick={() => setSheet({ kind: 'invite' })} testId="invite-person" disabled={!team} /> : undefined}
     >
       {(team) => (
         <>
-          <Section title={team.canManageAll ? 'People' : 'Kitchen and pass staff'} footer={team.canManageAll ? undefined : 'You can set a new PIN for them, or remove someone who left. The owner invites people and changes what they can do.'}>
-            {team.members.length === 0 ? <Note>Nobody yet. The owner invites kitchen and pass staff.</Note> : null}
+          <Section title={team.canManageAll ? t('People') : t('Kitchen and pass staff')} footer={team.canManageAll ? undefined : t('You can set a new PIN for them, or remove someone who left. The owner invites people and changes what they can do.')}>
+            {team.members.length === 0 ? <Note>{t('Nobody yet. The owner invites kitchen and pass staff.')}</Note> : null}
             {team.members.map((member) => (
               <MemberRow key={member.membershipId} member={member} team={team} open={() => setSheet({ kind: 'member', member })} />
             ))}
           </Section>
           {team.canManageAll ? (
-            <Section title="Invitations" footer="Relay doesn’t send the invitation. Give the code to the person yourself; it works once." testId="invitations">
-              {team.invitations.length === 0 ? <Note>No open invitations.</Note> : null}
+            <Section title={t('Invitations')} footer={t('Relay doesn’t send the invitation. Give the code to the person yourself; it works once.')} testId="invitations">
+              {team.invitations.length === 0 ? <Note>{t('No open invitations.')}</Note> : null}
               {team.invitations.map((invitation) => (
                 <div className="o-row d-wrap" key={invitation.id} data-testid={`invitation-${invitation.displayName}`}>
                   <span className="o-words">
@@ -95,11 +96,11 @@ export function TeamScreen() {
                       {roleName(invitation.role)} · {invitation.email}
                     </span>
                     <span className="o-row-detail">
-                      Code expires {dateTime(invitation.expiresAt, zone)} · invited by {invitation.createdBy}
+                      {t('Code expires %@ · invited by %@', dateTime(invitation.expiresAt, zone), invitation.createdBy)}
                     </span>
-                    {invitation.reason ? <span className="o-row-detail">Reason: {invitation.reason}</span> : null}
+                    {invitation.reason ? <span className="o-row-detail">{t('Reason: %@', invitation.reason)}</span> : null}
                   </span>
-                  <ActionButton title="Cancel invitation" kind="plain" small label={`Cancel the invitation for ${invitation.displayName}`} onClick={() => setSheet({ kind: 'cancel', invitation })} />
+                  <ActionButton title={t('Cancel invitation')} kind="plain" small label={t('Cancel the invitation for %@', invitation.displayName)} onClick={() => setSheet({ kind: 'cancel', invitation })} />
                 </div>
               ))}
             </Section>
@@ -109,7 +110,7 @@ export function TeamScreen() {
               team={team}
               onClose={close}
               done={(code) =>
-                setSheet({ kind: 'code', code: { title: 'Invitation code', explanation: 'Give this code to the person you invited. They enter it in Relay under “I have an invitation code”.', code } })
+                setSheet({ kind: 'code', code: { title: t('Invitation code'), explanation: t('Give this code to the person you invited. They enter it in Relay under “I have an invitation code”.'), code } })
               }
             />
           ) : null}
@@ -122,19 +123,19 @@ export function TeamScreen() {
               onCode={(code) =>
                 setSheet({
                   kind: 'code',
-                  code: { title: 'Password code', explanation: `Give this code to ${sheet.member.displayName} in person. It works once, for one hour. They open Relay, choose “I have a password code” and pick a new password.`, code },
+                  code: { title: t('Password code'), explanation: t('Give this code to %@ in person. It works once, for one hour. They open Relay, choose “I have a password code” and pick a new password.', sheet.member.displayName), code },
                 })
               }
             />
           ) : null}
           {sheet?.kind === 'cancel' ? (
             <ConfirmSheet
-              title="Cancel this invitation?"
-              message={`The code for ${sheet.invitation.displayName} stops working. You can invite them again later.`}
-              confirm="Cancel invitation"
-              cancel="Keep it"
+              title={t('Cancel this invitation?')}
+              message={t('The code for %@ stops working. You can invite them again later.', sheet.invitation.displayName)}
+              confirm={t('Cancel invitation')}
+              cancel={t('Keep it')}
               act={() => owner.command('access.revokeInvitation', { invitationId: sheet.invitation.id })}
-              done={() => runner.confirm(`Invitation for ${sheet.invitation.displayName} canceled. The code no longer works.`)}
+              done={() => runner.confirm(t('Invitation for %@ canceled. The code no longer works.', sheet.invitation.displayName))}
               onClose={close}
             />
           ) : null}
@@ -157,21 +158,21 @@ function MemberRow({ member, team, open }: { member: Member; team: Team; open: (
       <span className="o-words">
         <span className="o-row-title">
           {member.displayName}
-          {member.isYou ? <span className="d-aside"> You</span> : null}
+          {member.isYou ? <span className="d-aside"> {t('You')}</span> : null}
         </span>
         {member.email ? <span className="o-row-detail">{member.email}</span> : null}
-        {stations ? <span className="o-row-detail">Stations: {stations}</span> : null}
+        {stations ? <span className="o-row-detail">{t('Stations: %@', stations)}</span> : null}
         {!member.hasPin && member.role !== 'support' ? (
           <span className="tone-warning small">
-            <Icon name="alert" size={16} /> No PIN yet: can’t unlock kitchen devices
+            <Icon name="alert" size={16} /> {t('No PIN yet: can’t unlock kitchen devices')}
           </span>
         ) : null}
         {member.expiresAt ? (
           <span className={member.expired ? 'tone-critical small' : 'o-row-detail'}>
-            <Icon name="clock" size={16} /> {member.expired ? 'Access ended' : 'Access ends'} {dateTime(member.expiresAt, zone)}
+            <Icon name="clock" size={16} /> {member.expired ? t('Access ended %@', dateTime(member.expiresAt, zone)) : t('Access ends %@', dateTime(member.expiresAt, zone))}
           </span>
         ) : null}
-        {member.reason ? <span className="o-row-detail">Reason: {member.reason}</span> : null}
+        {member.reason ? <span className="o-row-detail">{t('Reason: %@', member.reason)}</span> : null}
       </span>
       <span className="d-role">{roleName(member.role)}</span>
     </>
@@ -186,10 +187,8 @@ function MemberRow({ member, team, open }: { member: Member; team: Team; open: (
   );
 }
 
-const stationsHint = 'Leave all off to allow every station.';
-
 function PermissionChecks({ allowed, value, onChange }: { allowed: readonly string[]; value: readonly string[]; onChange: (next: string[]) => void }) {
-  return <Checks legend="Can do" options={allowed.map((p) => [p, permissionLabel(p)] as const)} value={value} onChange={onChange} testId="permissions" />;
+  return <Checks legend={t('Can do')} options={allowed.map((p) => [p, permissionLabel(p)] as const)} value={value} onChange={onChange} testId="permissions" />;
 }
 
 function InviteSheet({ team, done, onClose }: { team: Team; done: (code: string) => void; onClose: () => void }) {
@@ -215,13 +214,13 @@ function InviteSheet({ team, done, onClose }: { team: Team; done: (code: string)
       }),
     );
   return (
-    <FormSheet title="Invite" confirm="Create code" disabled={!valid} runner={runner} submit={submit} onClose={onClose} testId="invite-sheet">
-      <Field label="Name">{(id) => <input id={id} autoComplete="off" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} data-testid="invite-name" />}</Field>
-      <Field label="Email" hint="The email identifies the account. Relay doesn’t send the invitation to it.">
+    <FormSheet title={t('Invite')} confirm={t('Create code')} disabled={!valid} runner={runner} submit={submit} onClose={onClose} testId="invite-sheet">
+      <Field label={t('Name')}>{(id) => <input id={id} autoComplete="off" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} data-testid="invite-name" />}</Field>
+      <Field label={t('Email')} hint={t('The email identifies the account. Relay doesn’t send the invitation to it.')}>
         {(id, describedBy) => <input id={id} type="email" autoComplete="off" autoCapitalize="none" spellCheck={false} aria-describedby={describedBy} value={email} onChange={(e) => setEmail(e.target.value)} data-testid="invite-email" />}
       </Field>
       <Choices
-        legend="Role"
+        legend={t('Role')}
         options={team.roles.map((r) => [r.role, roleName(r.role)] as const)}
         value={role}
         onChange={(next) => {
@@ -233,10 +232,10 @@ function InviteSheet({ team, done, onClose }: { team: Team; done: (code: string)
       />
       {support ? (
         <>
-          <ReasonField label="Why is this access needed?" hint="Support can see diagnostics only. The access ends on its own and is recorded in the audit log." value={reason} onChange={setReason} />
+          <ReasonField label={t('Why is this access needed?')} hint={t('Support can see diagnostics only. The access ends on its own and is recorded in the audit log.')} value={reason} onChange={setReason} />
           <div className="d-target">
-            <span className="o-row-title">Ends after</span>
-            <Stepper value={hours} min={1} max={72} unit={hours === 1 ? 'hour' : 'hours'} label="Ends after, in hours" onChange={setHours} testId="invite-hours" />
+            <span className="o-row-title">{t('Ends after')}</span>
+            <Stepper value={hours} min={1} max={72} unit={hours === 1 ? t('hour') : t('hours')} label={t('Ends after, in hours')} onChange={setHours} testId="invite-hours" />
           </div>
         </>
       ) : option ? (
@@ -249,7 +248,7 @@ function InviteSheet({ team, done, onClose }: { team: Team; done: (code: string)
   );
 }
 
-function StationChecks({ stations, value, onChange, legend = 'Stations', hint = stationsHint }: { stations: readonly StationRef[]; value: readonly string[]; onChange: (next: string[]) => void; legend?: string; hint?: string }) {
+function StationChecks({ stations, value, onChange, legend = t('Stations'), hint = t('Leave all off to allow every station.') }: { stations: readonly StationRef[]; value: readonly string[]; onChange: (next: string[]) => void; legend?: string; hint?: string }) {
   return (
     <div>
       <Checks legend={legend} options={stations.map((s) => [s.id, s.label] as const)} value={value} onChange={onChange} testId="stations" />
@@ -271,27 +270,27 @@ function MemberSheet({ member, team, done, onCode, onClose }: { member: Member; 
   const kitchen = member.role === 'kitchen';
   const save = async () => {
     const ok = await runner.run('grant', () => owner.command('access.updateGrant', { membershipId: id, permissions: [...permissions].sort(), ...(kitchen ? { stationIds: [...stations].sort() } : {}) }));
-    if (ok) done(`Access updated for ${member.displayName}`);
+    if (ok) done(t('Access updated for %@', member.displayName));
     return ok;
   };
   const setNewPin = async () => {
-    if (await runner.run('pin', () => owner.command('access.setPin', { membershipId: id, pin }), 'PIN set')) setPin('');
+    if (await runner.run('pin', () => owner.command('access.setPin', { membershipId: id, pin }), t('PIN set'))) setPin('');
   };
   // One sheet at a time: asking for the reason takes this one's place.
   if (removing) {
-    const here = owner.state.place?.location.name ?? 'this location';
+    const here = owner.state.place?.location.name ?? t('this location');
     let elsewhere = false;
     return (
       <ReasonSheet
-        title={`Remove ${member.displayName}’s access?`}
-        message={`They lose access to ${here} immediately, on every device. The reason is kept in the audit log.`}
-        confirm="Remove access"
+        title={t('Remove %@’s access?', member.displayName)}
+        message={t('They lose access to %@ immediately, on every device. The reason is kept in the audit log.', here)}
+        confirm={t('Remove access')}
         danger
-        suggestions={['No longer works here', 'Changed role', 'Added by mistake']}
+        suggestions={[t('No longer works here'), t('Changed role'), t('Added by mistake')]}
         submit={async (reason) => {
           elsewhere = (await owner.command('access.revokeMember', { membershipId: id, reason })).result?.stillAtAnotherLocation === true;
         }}
-        done={() => done(elsewhere ? `${member.displayName} removed from ${here}. They keep their access at another location.` : `Access removed for ${member.displayName}`)}
+        done={() => done(elsewhere ? t('%@ removed from %@. They keep their access at another location.', member.displayName, here) : t('Access removed for %@', member.displayName))}
         onClose={onClose}
         testId="remove-sheet"
       />
@@ -299,16 +298,16 @@ function MemberSheet({ member, team, done, onCode, onClose }: { member: Member; 
   }
   const facts = (
     <div className="d-facts">
-      <Fact label="Role" value={roleName(member.role)} />
-      {member.email ? <Fact label="Email" value={member.email} /> : null}
+      <Fact label={t('Role')} value={roleName(member.role)} />
+      {member.email ? <Fact label={t('Email')} value={member.email} /> : null}
     </div>
   );
   const pinPart = member.canSetPin ? (
     <div className="d-block">
-      <Field label="New PIN (4 to 8 digits)" hint="Setting a new PIN signs this person out of any device they’re using.">
+      <Field label={t('New PIN (4 to 8 digits)')} hint={t('Setting a new PIN signs this person out of any device they’re using.')}>
         {(fieldId, describedBy) => <input id={fieldId} type="password" inputMode="numeric" autoComplete="off" maxLength={8} aria-describedby={describedBy} value={pin} onChange={(e) => setPin(e.target.value)} data-testid="member-pin" />}
       </Field>
-      <ActionButton title="Set PIN" kind="plain" small disabled={!pinWellFormed(pin)} pending={runner.isPending('pin')} onClick={() => void setNewPin()} testId="member-pin-save" />
+      <ActionButton title={t('Set PIN')} kind="plain" small disabled={!pinWellFormed(pin)} pending={runner.isPending('pin')} onClick={() => void setNewPin()} testId="member-pin-save" />
       <p role="status">
         {runner.feedback?.kind === 'success' ? (
           <span className="o-good">
@@ -319,15 +318,15 @@ function MemberSheet({ member, team, done, onCode, onClose }: { member: Member; 
     </div>
   ) : member.role !== 'owner' && !member.isYou ? (
     <p className="o-note" data-testid="member-pin-elsewhere">
-      {member.displayName} also works at a location you don’t manage, and their PIN opens the screens there too. Ask the owner to set a new one.
+      {t('%@ also works at a location you don’t manage, and their PIN opens the screens there too. Ask the owner to set a new one.', member.displayName)}
     </p>
   ) : null;
   const removePart = member.canRemove ? (
     <div className="d-block">
       <span className="d-danger">
-        <ActionButton title="Remove access" kind="plain" small onClick={() => setRemoving(true)} testId="remove-access" />
+        <ActionButton title={t('Remove access')} kind="plain" small onClick={() => setRemoving(true)} testId="remove-access" />
       </span>
-      <p className="o-note">Takes effect immediately on every device.</p>
+      <p className="o-note">{t('Takes effect immediately on every device.')}</p>
     </div>
   ) : null;
   // Only a PIN and a way out: there is nothing here to save, so nothing asks to be saved.
@@ -339,21 +338,21 @@ function MemberSheet({ member, team, done, onCode, onClose }: { member: Member; 
         {pinPart}
         {removePart}
         <div className="sheet-actions">
-          <ActionButton title="Done" kind="plain" onClick={onClose} testId="member-done" />
+          <ActionButton title={t('Done')} kind="plain" onClick={onClose} testId="member-done" />
         </div>
       </Sheet>
     );
   }
   return (
-    <FormSheet title={member.displayName} confirm="Save" disabled={permissions.length === 0} runner={runner} submit={save} onClose={onClose} testId="member-sheet">
+    <FormSheet title={member.displayName} confirm={t('Save')} disabled={permissions.length === 0} runner={runner} submit={save} onClose={onClose} testId="member-sheet">
       {facts}
       <PermissionChecks allowed={allowed} value={permissions} onChange={setPermissions} />
       {kitchen && team.stations.length > 0 ? <StationChecks stations={team.stations} value={stations} onChange={setStations} /> : null}
       {pinPart}
       {member.canResetPassword ? (
         <div className="d-block">
-          <ActionButton title="Create password code" kind="plain" small pending={runner.isPending('code')} onClick={() => void codeFrom(runner, onCode, () => owner.command('access.createPasswordReset', { membershipId: id }))} testId="password-code" />
-          <p className="o-note">If {member.displayName} forgot their password. The code works once, for one hour, and you give it to them in person.</p>
+          <ActionButton title={t('Create password code')} kind="plain" small pending={runner.isPending('code')} onClick={() => void codeFrom(runner, onCode, () => owner.command('access.createPasswordReset', { membershipId: id }))} testId="password-code" />
+          <p className="o-note">{t('If %@ forgot their password. The code works once, for one hour, and you give it to them in person.', member.displayName)}</p>
         </div>
       ) : null}
       {removePart}
@@ -381,21 +380,21 @@ export function DevicesScreen() {
   const close = () => setSheet(null);
   return (
     <Screen
-      title="Devices"
+      title={t('Devices')}
       back={back}
       runner={runner}
       load={load}
       waiting={DEVICES_SHAPE}
       testId="devices"
-      actions={<ActionButton title="Pair a device" icon="plus" small onClick={() => setSheet({ kind: 'pair' })} testId="pair-device" disabled={!load.data} />}
+      actions={<ActionButton title={t('Pair a device')} icon="plus" small onClick={() => setSheet({ kind: 'pair' })} testId="pair-device" disabled={!load.data} />}
     >
       {(list) => {
         const active = list.devices.filter((d) => d.status === 'active');
         const removed = list.devices.filter((d) => d.status !== 'active');
         return (
           <>
-            <Section title="Paired devices" footer="Removing a device signs it out immediately; it must be paired again to be used.">
-              {active.length === 0 ? <Note icon="tablet">No devices are paired yet.</Note> : null}
+            <Section title={t('Paired devices')} footer={t('Removing a device signs it out immediately; it must be paired again to be used.')}>
+              {active.length === 0 ? <Note icon="tablet">{t('No devices are paired yet.')}</Note> : null}
               {active.map((device) => (
                 <div className="o-row d-wrap" key={device.id} data-testid={`device-${device.label}`}>
                   <span className="o-icon">
@@ -405,31 +404,31 @@ export function DevicesScreen() {
                     <span className="o-row-title">{device.label}</span>
                     <span className="o-row-detail">{join([deviceMode(device.mode), listStations(device.stationIds, list.stations)])}</span>
                     <span className="o-row-detail">
-                      <Icon name={device.unlockedBy ? 'person' : 'lock'} size={16} /> {device.unlockedBy ? `In use by ${device.unlockedBy}` : 'Locked'}
+                      <Icon name={device.unlockedBy ? 'person' : 'lock'} size={16} /> {device.unlockedBy ? t('In use by %@', device.unlockedBy) : t('Locked')}
                     </span>
-                    {device.lastSeenAt ? <span className="o-row-detail">Last seen {dateTime(device.lastSeenAt, zone)}</span> : null}
+                    {device.lastSeenAt ? <span className="o-row-detail">{t('Last seen %@', dateTime(device.lastSeenAt, zone))}</span> : null}
                     <span className="o-row-detail">
-                      Paired by {device.enrolledBy} on {dateTime(device.enrolledAt, zone)}
+                      {t('Paired by %@ on %@', device.enrolledBy, dateTime(device.enrolledAt, zone))}
                     </span>
                   </span>
-                  <ActionButton title="Remove" kind="plain" small label={`Remove ${device.label}`} onClick={() => setSheet({ kind: 'remove', device })} testId={`device-remove-${device.label}`} />
+                  <ActionButton title={t('Remove')} kind="plain" small label={t('Remove %@', device.label)} onClick={() => setSheet({ kind: 'remove', device })} testId={`device-remove-${device.label}`} />
                 </div>
               ))}
             </Section>
             {list.pendingEnrollments.length > 0 ? (
-              <Section title="Waiting to be paired" testId="devices-waiting">
+              <Section title={t('Waiting to be paired')} testId="devices-waiting">
                 {list.pendingEnrollments.map((pending) => (
                   <Note key={pending.id} icon="hourglass" title={pending.label}>
-                    {deviceMode(pending.mode)} · code expires {time(pending.expiresAt, zone)}
+                    {join([deviceMode(pending.mode), t('code expires %@', time(pending.expiresAt, zone))])}
                   </Note>
                 ))}
               </Section>
             ) : null}
             {removed.length > 0 ? (
-              <Section title="Removed">
+              <Section title={t('Removed')}>
                 {removed.map((device) => (
                   <Note key={device.id} title={device.label}>
-                    {device.revokedAt ? `Removed ${dateTime(device.revokedAt, zone)}` : null}
+                    {device.revokedAt ? t('Removed %@', dateTime(device.revokedAt, zone)) : null}
                   </Note>
                 ))}
               </Section>
@@ -438,16 +437,16 @@ export function DevicesScreen() {
               <PairSheet
                 stations={list.stations}
                 onClose={close}
-                done={(code) => setSheet({ kind: 'code', code: { title: 'Pairing code', explanation: 'On the device to pair, open Relay, choose “Pair this device with a kitchen” and enter this code.', code } })}
+                done={(code) => setSheet({ kind: 'code', code: { title: t('Pairing code'), explanation: t('On the device to pair, open Relay, choose “Pair this device with a kitchen” and enter this code.'), code } })}
               />
             ) : null}
             {sheet?.kind === 'remove' ? (
               <ConfirmSheet
-                title={`Remove ${sheet.device.label}?`}
-                message={`Anyone using ${sheet.device.label} is signed out right away, and it stops showing tickets. To use it again, pair it with a new code.`}
-                confirm={`Remove ${sheet.device.label}`}
+                title={t('Remove %@?', sheet.device.label)}
+                message={t('Anyone using %@ is signed out right away, and it stops showing tickets. To use it again, pair it with a new code.', sheet.device.label)}
+                confirm={t('Remove %@', sheet.device.label)}
                 act={() => owner.command('access.revokeDevice', { deviceId: sheet.device.id })}
-                done={() => runner.confirm(`${sheet.device.label} removed and signed out`)}
+                done={() => runner.confirm(t('%@ removed and signed out', sheet.device.label))}
                 onClose={close}
               />
             ) : null}
@@ -458,12 +457,6 @@ export function DevicesScreen() {
     </Screen>
   );
 }
-
-const MODES = [
-  ['station', 'Station screen'],
-  ['expediter', 'Pass screen'],
-  ['manager', 'Manager device'],
-] as const;
 
 function PairSheet({ stations, done, onClose }: { stations: readonly StationRef[]; done: (code: string) => void; onClose: () => void }) {
   const owner = useOwner();
@@ -476,13 +469,13 @@ function PairSheet({ stations, done, onClose }: { stations: readonly StationRef[
   const submit = () =>
     codeFrom(runner, done, () => owner.command('access.createEnrollment', { label: label.trim(), mode, ...(station ? { stationIds: stations.map((s) => s.id).filter((id) => chosen.includes(id)) } : {}) }));
   return (
-    <FormSheet title="Pair a device" confirm="Create code" disabled={!valid} runner={runner} submit={submit} onClose={onClose} testId="pair-sheet">
-      <Field label="Device name">{(id) => <input id={id} autoComplete="off" maxLength={60} placeholder="e.g. Grill tablet" value={label} onChange={(e) => setLabel(e.target.value)} data-testid="device-label" />}</Field>
+    <FormSheet title={t('Pair a device')} confirm={t('Create code')} disabled={!valid} runner={runner} submit={submit} onClose={onClose} testId="pair-sheet">
+      <Field label={t('Device name')}>{(id) => <input id={id} autoComplete="off" maxLength={60} placeholder={t('e.g. Grill tablet')} value={label} onChange={(e) => setLabel(e.target.value)} data-testid="device-label" />}</Field>
       <div>
-        <Choices legend="Used as" options={MODES} value={mode} onChange={setMode} testId="device-mode" />
-        <p className="o-note">A station or pass screen can only ever do kitchen work, whoever unlocks it.</p>
+        <Choices legend={t('Used as')} options={['station', 'expediter', 'manager'].map((each) => [each, deviceMode(each)] as const)} value={mode} onChange={setMode} testId="device-mode" />
+        <p className="o-note">{t('A station or pass screen can only ever do kitchen work, whoever unlocks it.')}</p>
       </div>
-      {station ? stations.length === 0 ? <Banner tone="warning" text="Add stations first." /> : <StationChecks legend="Shows tickets for" hint="" stations={stations} value={chosen} onChange={setChosen} /> : null}
+      {station ? stations.length === 0 ? <Banner tone="warning" text={t('Add stations first.')} /> : <StationChecks legend={t('Shows tickets for')} hint="" stations={stations} value={chosen} onChange={setChosen} /> : null}
     </FormSheet>
   );
 }

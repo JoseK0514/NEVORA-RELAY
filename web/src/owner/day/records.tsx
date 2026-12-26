@@ -1,5 +1,6 @@
 // The records kept of everything: problems, the audit log, exports, and recovery after a restore.
 import { useEffect, useState } from 'react';
+import { t } from '../../i18n.ts';
 import { ActionButton, Icon, type IconName } from '../../ui/parts.tsx';
 import { Field, FormSheet, LinkButton, LoadGate, ReasonField, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
 import { useOpenedFrom, useQuery } from '../router.tsx';
@@ -13,7 +14,7 @@ import { inOrder, itemTitle } from '../stock/words.ts';
 import { Choices, EmptyCard, Fact, Note, useZone } from './parts.tsx';
 import { fixFor, mayRoute, ordersSentText, problemText, resolvable } from './problems.ts';
 import type { AuditLog, DailyReview, ExceptionItem, IntegrationStatus, RecoveryStatus } from './shapes.ts';
-import { amount, auditAction, dash, dateTime, decisionWords, humanize, join, joinPages, kitchenWords, parseAmount, reasonValid, resolutionName, serviceDay, unitLabel, whyNotDay } from './words.ts';
+import { amount, auditAction, dash, dateTime, decisionWords, join, joinPages, kitchenWords, knownReason, parseAmount, problemName, REVIEWED as reviewed, reasonValid, resolutionName, serviceDay, unitLabel, whyNotDay } from './words.ts';
 
 // MARK: Exceptions
 
@@ -33,26 +34,26 @@ export function ProblemsScreen() {
   const [resolving, setResolving] = useState<ExceptionItem | null>(null);
   const fixes = useFixes(runner);
   return (
-    <Screen title="Exceptions" back={back} runner={runner} testId="problems">
-      <Segments label="Show" value={status} onChange={(value) => setQuery({ show: value === 'resolved' ? value : '' })} options={[{ value: 'open', label: 'Open' }, { value: 'resolved', label: 'Resolved' }]} testId="exceptions" />
+    <Screen title={t('Exceptions')} back={back} runner={runner} testId="problems">
+      <Segments label={t('Show')} value={status} onChange={(value) => setQuery({ show: value === 'resolved' ? value : '' })} options={[{ value: 'open', label: t('Open') }, { value: 'resolved', label: t('Resolved') }]} testId="exceptions" />
       <LoadGate load={load} waiting={PROBLEMS_SHAPE}>
         {({ exceptions }) =>
           exceptions.length === 0 ? (
-            <EmptyCard title={status === 'open' ? 'No open exceptions' : 'Nothing has been resolved yet'} icon="done" testId="exceptions-empty" />
+            <EmptyCard title={status === 'open' ? t('No open exceptions') : t('Nothing has been resolved yet')} icon="done" testId="exceptions-empty" />
           ) : (
             <>
               {exceptions.map((item) => (
-                <Section key={item.id} title={humanize(item.type.toLowerCase())} testId="exception">
+                <Section key={item.id} title={problemName(item.type)} testId="exception">
                   <div className="o-row d-stack">
                     <p>{problemText(item)}</p>
-                    <p className="o-row-detail">Raised {dateTime(item.createdAt, zone)}</p>
+                    <p className="o-row-detail">{t('Raised %@', dateTime(item.createdAt, zone))}</p>
                     <ProblemActions item={item} fixes={fixes} resolve={() => setResolving(item)} />
                   </div>
                   {item.status === 'open' ? null : (
                     <>
-                      <Fact label="Resolution" value={resolutionName(item.resolution ?? item.status)} />
-                      {item.resolutionNote ? <Fact label="Note" value={item.resolutionNote} /> : null}
-                      {item.resolvedBy && item.resolvedAt ? <Fact label="Resolved by" value={`${item.resolvedBy} · ${dateTime(item.resolvedAt, zone)}`} /> : null}
+                      <Fact label={t('Resolution')} value={resolutionName(item.resolution ?? item.status)} />
+                      {item.resolutionNote ? <Fact label={t('Note')} value={knownReason(item.resolutionNote)} /> : null}
+                      {item.resolvedBy && item.resolvedAt ? <Fact label={t('Resolved by')} value={`${item.resolvedBy} · ${dateTime(item.resolvedAt, zone)}`} /> : null}
                     </>
                   )}
                 </Section>
@@ -61,7 +62,7 @@ export function ProblemsScreen() {
           )
         }
       </LoadGate>
-      {resolving ? <ResolveSheet item={resolving} done={() => runner.confirm('Exception resolved')} onClose={() => setResolving(null)} /> : null}
+      {resolving ? <ResolveSheet item={resolving} done={() => runner.confirm(t('Exception resolved'))} onClose={() => setResolving(null)} /> : null}
       {fixes.sheet}
     </Screen>
   );
@@ -87,8 +88,8 @@ function ProblemActions({ item, fixes, resolve }: { item: ExceptionItem; fixes: 
         <div className="d-buttons">
           {fix?.kind === 'open' ? <LinkButton to={fix.to} named={sameOrder ? name : undefined} title={fix.title} kind="action" small testId="fix-problem" /> : null}
           {fix && fix.kind !== 'ask' && fix.kind !== 'open' ? <ActionButton title={fix.title} small pending={fixes.pending(item)} disabled={fixes.busy} onClick={() => void fixes.start(item, fix.kind)} testId="fix-problem" /> : null}
-          {resolves ? <ActionButton title="Resolve…" icon="check" kind={fix ? 'plain' : 'action'} small onClick={resolve} testId="resolve-exception" /> : null}
-          {order && !sameOrder ? <LinkButton to={order} named={name} title={`Open order ${name}`} small /> : null}
+          {resolves ? <ActionButton title={t('Resolve…')} icon="check" kind={fix ? 'plain' : 'action'} small onClick={resolve} testId="resolve-exception" /> : null}
+          {order && !sameOrder ? <LinkButton to={order} named={name} title={t('Open order %@', name ?? '')} small /> : null}
         </div>
       ) : null}
     </>
@@ -112,14 +113,14 @@ function useFixes(runner: ReturnType<typeof useActions>) {
     /** The menu is read from the POS, and the item that was missing goes straight on to its stations. */
     menu: async (item) => {
       const { connection } = await owner.get<IntegrationStatus>('/integration');
-      if (!connection) throw new Error('The POS is not connected. Connect it in Setup first.');
+      if (!connection) throw new Error(t('The POS is not connected. Connect it in Setup first.'));
       await owner.command('pos.importMenu', { connectionId: connection.id });
       const { exceptions } = await owner.get<{ exceptions: ExceptionItem[] }>('/exceptions', { status: 'open' });
       const now = exceptions.find((e) => e.id === item.id);
-      if (!now) return runner.confirm('Menu updated');
-      if (now.menuItemId === null) throw new Error(`The menu is up to date, but the POS does not list ${item.itemName ?? 'this item'}. Add it to the menu in the POS, then try again.`);
+      if (!now) return runner.confirm(t('Menu updated'));
+      if (now.menuItemId === null) throw new Error(item.itemName ? t('The menu is up to date, but the POS does not list %@. Add it to the menu in the POS, then try again.', item.itemName) : t('The menu is up to date, but the POS does not list this item. Add it to the menu in the POS, then try again.'));
       if (owner.canAny(mayRoute)) await route(now);
-      else runner.confirm('Menu updated. An owner or manager can choose its station.');
+      else runner.confirm(t('Menu updated. An owner or manager can choose its station.'));
     },
     recipe: async (item) => {
       const [{ items }, { recipes }] = await Promise.all([owner.get<MenuCatalog>('/menu'), owner.get<RecipeList>('/recipes')]);
@@ -135,7 +136,7 @@ function useFixes(runner: ReturnType<typeof useActions>) {
       sheet?.kind === 'route' ? (
         <RouteSheet {...sheet} done={(sent) => runner.confirm(ordersSentText(sheet.dish.name, sent))} onClose={close} />
       ) : sheet?.kind === 'recipe' ? (
-        <RecipeEditor existing={sheet.recipe} menuItem={sheet.dish} atModifiers={sheet.modifiers} done={() => runner.confirm('Recipe published')} onClose={close} />
+        <RecipeEditor existing={sheet.recipe} menuItem={sheet.dish} atModifiers={sheet.modifiers} done={() => runner.confirm(t('Recipe published'))} onClose={close} />
       ) : null,
   };
 }
@@ -147,8 +148,8 @@ function useFixes(runner: ReturnType<typeof useActions>) {
 function dishOf(item: ExceptionItem, items: MenuCatalog['items']): Dish {
   const listed = items.find((m) => m.id === item.menuItemId);
   if (listed) return { id: listed.id, name: itemTitle(listed) };
-  if (!item.menuItemId) throw new Error('This item is not in the menu yet. Update the menu first.');
-  return { id: item.menuItemId, name: item.itemName ?? 'This item', sold: false };
+  if (!item.menuItemId) throw new Error(t('This item is not in the menu yet. Update the menu first.'));
+  return { id: item.menuItemId, name: item.itemName ?? t('This item'), sold: false };
 }
 
 /** Where an item is prepared, and with the same tap the orders waiting for it. */
@@ -166,17 +167,11 @@ function RouteSheet({ item, dish, stationIds: current, stations, done, onClose }
     return ok;
   };
   return (
-    <FormSheet title={dish.name} confirm="Save and send" disabled={stationIds.length === 0} runner={runner} submit={submit} onClose={onClose} testId="route-sheet">
-      <StationSwitches stations={stations} chosen={chosen} onChange={setChosen} hint={dish.sold === false ? 'The POS no longer sells this item. The orders still waiting for it go to the kitchen now.' : 'Orders waiting for this item go to the kitchen now, and new ones from now on.'} testId="route-station" />
+    <FormSheet title={dish.name} confirm={t('Save and send')} disabled={stationIds.length === 0} runner={runner} submit={submit} onClose={onClose} testId="route-sheet">
+      <StationSwitches stations={stations} chosen={chosen} onChange={setChosen} hint={dish.sold === false ? t('The POS no longer sells this item. The orders still waiting for it go to the kitchen now.') : t('Orders waiting for this item go to the kitchen now, and new ones from now on.')} testId="route-station" />
     </FormSheet>
   );
 }
-
-const OUTCOMES = [
-  ['fixed', 'Fixed the cause'],
-  ['accepted', 'Accepted as is'],
-  ['dismissed', 'Not a problem'],
-] as const;
 
 function ResolveSheet({ item, done, onClose }: { item: ExceptionItem; done: () => void; onClose: () => void }) {
   const owner = useOwner();
@@ -189,10 +184,10 @@ function ResolveSheet({ item, done, onClose }: { item: ExceptionItem; done: () =
     return ok;
   };
   return (
-    <FormSheet title="Resolve" confirm="Resolve" disabled={!reasonValid(note)} runner={runner} submit={submit} onClose={onClose} testId="resolve-sheet">
+    <FormSheet title={t('Resolve')} confirm={t('Resolve')} disabled={!reasonValid(note)} runner={runner} submit={submit} onClose={onClose} testId="resolve-sheet">
       <p>{item.summary}</p>
-      <Choices legend="Outcome" options={OUTCOMES} value={resolution} onChange={setResolution} />
-      <ReasonField label="What was done" hint="Write at least three characters. The outcome and note stay in the resolution history." value={note} onChange={setNote} />
+      <Choices legend={t('Outcome')} options={['fixed', 'accepted', 'dismissed'].map((each) => [each, resolutionName(each)] as const)} value={resolution} onChange={setResolution} />
+      <ReasonField label={t('What was done')} hint={t('Write at least three characters. The outcome and note stay in the resolution history.')} value={note} onChange={setNote} />
     </FormSheet>
   );
 }
@@ -224,9 +219,9 @@ export function AuditScreen() {
     if (log) setOlder((now) => now && { ...now, events: joinPages(log.events, log.nextBefore !== null, now.events, happenedAt) });
   }, [log]);
   return (
-    <Screen title="Audit log" back={toSetup} runner={runner} load={load} waiting={AUDIT_SHAPE} testId="audit">
+    <Screen title={t('Audit log')} back={toSetup} runner={runner} load={load} waiting={AUDIT_SHAPE} testId="audit">
       {(log) => {
-        if (log.events.length === 0) return <EmptyCard title="No activity recorded" icon="records" />;
+        if (log.events.length === 0) return <EmptyCard title={t('No activity recorded')} icon="records" />;
         const next = older ? older.next : log.nextBefore;
         return (
           <>
@@ -238,13 +233,13 @@ export function AuditScreen() {
                   detail={
                     <>
                       {join([event.actor, event.device, dateTime(event.at, zone)])}
-                      {event.reason ? <span className="d-reason">Reason: {event.reason}</span> : null}
+                      {event.reason ? <span className="d-reason">{t('Reason: %@', knownReason(event.reason))}</span> : null}
                     </>
                   }
                 />
               ))}
             </Section>
-            {next ? <ActionButton title="Show older activity" kind="plain" pending={runner.isPending('older')} onClick={() => void showOlder(next)} testId="audit-older" /> : null}
+            {next ? <ActionButton title={t('Show older activity')} kind="plain" pending={runner.isPending('older')} onClick={() => void showOlder(next)} testId="audit-older" /> : null}
           </>
         );
       }}
@@ -254,10 +249,10 @@ export function AuditScreen() {
 
 // MARK: Export
 
-const EXPORTS: { kind: string; title: string; icon: IconName }[] = [
-  { kind: 'orders', title: 'Orders', icon: 'receipt' },
-  { kind: 'stock-movements', title: 'Stock movements', icon: 'package' },
-  { kind: 'audit', title: 'Audit log', icon: 'records' },
+const exportKinds = (): { kind: string; title: string; icon: IconName }[] => [
+  { kind: 'orders', title: t('Orders'), icon: 'receipt' },
+  { kind: 'stock-movements', title: t('Stock movements'), icon: 'package' },
+  { kind: 'audit', title: t('Audit log'), icon: 'records' },
 ];
 
 /** Hands a file to the browser, which saves it where its downloads go. */
@@ -290,9 +285,9 @@ export function ExportScreen() {
   }, [typed, settled]);
   if (!owner.can('export.run')) {
     return (
-      <Screen title="Export" back={toSetup}>
-        <EmptyCard title="No access" icon="lock" testId="refused">
-          Your role doesn’t include exporting records.
+      <Screen title={t('Export')} back={toSetup}>
+        <EmptyCard title={t('No access')} icon="lock" testId="refused">
+          {t('Your role doesn’t include exporting records.')}
         </EmptyCard>
       </Screen>
     );
@@ -304,9 +299,9 @@ export function ExportScreen() {
       setFile(name);
     });
   return (
-    <Screen title="Export" back={toSetup} runner={runner} testId="export">
+    <Screen title={t('Export')} back={toSetup} runner={runner} testId="export">
       <div className="o-card d-form d-export-day">
-        <Field label="Service day" error={settled ? refusal : null} hint={refusal ? 'Finish typing the date.' : today === null && review.error ? 'Today’s date couldn’t be read, so only today can be exported.' : chosen === null ? '\u00a0' : chosen === today ? `Today so far · ${serviceDay(chosen)}` : serviceDay(chosen)}>
+        <Field label={t('Service day')} error={settled ? refusal : null} hint={refusal ? t('Finish typing the date.') : today === null && review.error ? t('Today’s date couldn’t be read, so only today can be exported.') : chosen === null ? '\u00a0' : chosen === today ? t('Today so far · %@', serviceDay(chosen)) : serviceDay(chosen)}>
           {(id, describedBy) => (
             <input
               id={id}
@@ -328,8 +323,8 @@ export function ExportScreen() {
           )}
         </Field>
       </div>
-      <Section footer="Creates a CSV file of that day for this location and saves it with your downloads. Who exported what, and when, is kept in the audit log.">
-        {EXPORTS.map(({ kind, title, icon }) => (
+      <Section footer={t('Creates a CSV file of that day for this location and saves it with your downloads. Who exported what, and when, is kept in the audit log.')}>
+        {exportKinds().map(({ kind, title, icon }) => (
           <Row
             key={kind}
             icon={icon}
@@ -344,7 +339,7 @@ export function ExportScreen() {
       <p role="status" className="d-file">
         {file ? (
           <span className="o-good" key={file} data-testid="export-filename">
-            <Icon name="done" /> {file} is in your downloads
+            <Icon name="done" /> {t('%@ is in your downloads', file)}
           </span>
         ) : null}
       </p>
@@ -355,7 +350,6 @@ export function ExportScreen() {
 // MARK: Recovery
 
 type Balance = RecoveryStatus['balances'][number];
-const reviewed = 'Reviewed after restore';
 
 /** After a restore from backup, each open order and stock balance is reviewed before work resumes. */
 export function RecoveryScreen() {
@@ -369,65 +363,65 @@ export function RecoveryScreen() {
   const decide = (caseId: string, subjectType: 'order' | 'stock', subjectId: string, decision: string, said: string) =>
     void runner.run(`decide-${subjectId}`, () => owner.command('recovery.decide', { caseId, subjectType, subjectId, decision, note: reviewed }), said);
   const resume = async (caseId: string) => {
-    if (await runner.run('resume', () => owner.command('recovery.resume', { caseId, note: reviewed }), 'Service resumed. The kitchen and stock are open again.')) await owner.resume();
+    if (await runner.run('resume', () => owner.command('recovery.resume', { caseId, note: reviewed }), t('Service resumed. The kitchen and stock are open again.'))) await owner.resume();
   };
   return (
-    <Screen title="Recovery" back={back} runner={runner} load={load} testId="recovery">
+    <Screen title={t('Recovery')} back={back} runner={runner} load={load} testId="recovery">
       {(status) => {
         const open = status.case?.status === 'open' ? status.case : null;
         return (
           <>
             {open ? (
               <>
-                <Section footer="Devices that were signed in before the restore sign in again before they can change anything.">
-                  <Note icon="firstAid" tone="critical" title="This location was restored from a backup.">
-                    Anything done after the backup was taken may be missing. Confirm each order and stock balance below, then resume.
+                <Section footer={t('Devices that were signed in before the restore sign in again before they can change anything.')}>
+                  <Note icon="firstAid" tone="critical" title={t('This location was restored from a backup.')}>
+                    {t('Anything done after the backup was taken may be missing. Confirm each order and stock balance below, then resume.')}
                   </Note>
-                  <Fact label="Restored" value={dateTime(open.openedAt, zone)} />
+                  <Fact label={t('Restored')} value={dateTime(open.openedAt, zone)} />
                 </Section>
-                <Section title="Orders to confirm">
-                  {status.orders.length === 0 ? <Row icon="done" title="All confirmed" /> : null}
+                <Section title={t('Orders to confirm')}>
+                  {status.orders.length === 0 ? <Row icon="done" title={t('All confirmed')} /> : null}
                   {status.orders.map((order) => (
                     <div className="o-row d-wrap" key={order.id}>
                       <span className="o-words o-row-title">
                         #{order.displayReference} · {kitchenWords(order.kitchenState)}
                       </span>
-                      <ActionButton title="Confirm this is the real state" kind="plain" small disabled={busy} pending={runner.isPending(`decide-${order.id}`)} onClick={() => decide(open.id, 'order', order.id, 'confirm_state', `Order #${order.displayReference} confirmed`)} />
+                      <ActionButton title={t('Confirm this is the real state')} kind="plain" small disabled={busy} pending={runner.isPending(`decide-${order.id}`)} onClick={() => decide(open.id, 'order', order.id, 'confirm_state', t('Order #%@ confirmed', order.displayReference))} />
                     </div>
                   ))}
                 </Section>
-                <Section title="Stock to confirm">
-                  {status.balances.length === 0 ? <Row icon="done" title="All confirmed" /> : null}
+                <Section title={t('Stock to confirm')}>
+                  {status.balances.length === 0 ? <Row icon="done" title={t('All confirmed')} /> : null}
                   {status.balances.map((balance) => (
                     <div className="o-row d-wrap" key={balance.ingredientId}>
                       <span className="o-words">
                         <span className="o-row-title">{balance.name}</span>
-                        <span className="o-row-detail">Restored balance: {amount(balance.onHand, balance.baseUnit)} on hand</span>
+                        <span className="o-row-detail">{t('Restored balance: %@ on hand', amount(balance.onHand, balance.baseUnit))}</span>
                       </span>
                       <span className="d-buttons">
-                        <ActionButton title="Accept" kind="plain" small disabled={busy} pending={runner.isPending(`decide-${balance.ingredientId}`)} label={`Accept ${balance.name}`} onClick={() => decide(open.id, 'stock', balance.ingredientId, 'accept_balance', `${balance.name} confirmed at ${amount(balance.onHand, balance.baseUnit)} on hand`)} />
-                        <ActionButton title="Enter a count" kind="plain" small disabled={busy} label={`Enter a count for ${balance.name}`} onClick={() => setCounting(balance)} />
+                        <ActionButton title={t('Accept')} kind="plain" small disabled={busy} pending={runner.isPending(`decide-${balance.ingredientId}`)} label={t('Accept %@', balance.name)} onClick={() => decide(open.id, 'stock', balance.ingredientId, 'accept_balance', t('%@ confirmed at %@ on hand', balance.name, amount(balance.onHand, balance.baseUnit)))} />
+                        <ActionButton title={t('Enter a count')} kind="plain" small disabled={busy} label={t('Enter a count for %@', balance.name)} onClick={() => setCounting(balance)} />
                       </span>
                     </div>
                   ))}
                 </Section>
                 {owner.canAny(['business.manage', 'exceptions.manage']) ? (
                   <div className="d-block-action">
-                    <ActionButton title="Resume service" icon="play" disabled={status.orders.length > 0 || status.balances.length > 0} pending={runner.isPending('resume')} onClick={() => void resume(open.id)} />
-                    <p className="o-foot">Kitchen and stock actions stay paused until everything above is confirmed.</p>
+                    <ActionButton title={t('Resume service')} icon="play" disabled={status.orders.length > 0 || status.balances.length > 0} pending={runner.isPending('resume')} onClick={() => void resume(open.id)} />
+                    <p className="o-foot">{t('Kitchen and stock actions stay paused until everything above is confirmed.')}</p>
                   </div>
                 ) : null}
-                {counting ? <CountSheet caseId={open.id} balance={counting} done={(counted) => runner.confirm(`${counting.name} set to ${amount(counted, counting.baseUnit)} on hand`)} onClose={() => setCounting(null)} /> : null}
+                {counting ? <CountSheet caseId={open.id} balance={counting} done={(counted) => runner.confirm(t('%@ set to %@ on hand', counting.name, amount(counted, counting.baseUnit)))} onClose={() => setCounting(null)} /> : null}
               </>
             ) : (
-              <EmptyCard title="No recovery in progress" icon="shield" testId="recovery-none">
-                If this location is ever restored from a backup, the orders and stock to review appear here.
+              <EmptyCard title={t('No recovery in progress')} icon="shield" testId="recovery-none">
+                {t('If this location is ever restored from a backup, the orders and stock to review appear here.')}
               </EmptyCard>
             )}
             {status.decisions && status.decisions.length > 0 ? (
-              <Section title="Decisions recorded">
+              <Section title={t('Decisions recorded')}>
                 {status.decisions.map((decision) => (
-                  <Row key={`${decision.at} ${decision.decision} ${decision.note}`} title={decisionWords(decision.subjectType, decision.decision)} detail={join([decision.actor ?? dash, dateTime(decision.at, zone), decision.note])} />
+                  <Row key={`${decision.at} ${decision.decision} ${decision.note}`} title={decisionWords(decision.subjectType, decision.decision)} detail={join([decision.actor ?? dash, dateTime(decision.at, zone), knownReason(decision.note)])} />
                 ))}
               </Section>
             ) : null}
@@ -449,9 +443,9 @@ function CountSheet({ caseId, balance, done, onClose }: { caseId: string; balanc
     return ok;
   };
   return (
-    <FormSheet title="Record count" confirm="Record count" disabled={counted === null} runner={runner} submit={submit} onClose={onClose}>
-      <p>What is actually on the shelf for {balance.name}.</p>
-      <Field label={`Amount in ${unitLabel(balance.baseUnit)}`} error={text.trim() !== '' && counted === null ? `“${text}” isn’t an amount. Enter a number, such as 4.5, for ${balance.name}.` : null}>
+    <FormSheet title={t('Record count')} confirm={t('Record count')} disabled={counted === null} runner={runner} submit={submit} onClose={onClose}>
+      <p>{t('What is actually on the shelf for %@.', balance.name)}</p>
+      <Field label={t('Amount in %@', unitLabel(balance.baseUnit))} error={text.trim() !== '' && counted === null ? t('“%@” isn’t an amount. Enter a number, such as 4.5, for %@.', text, balance.name) : null}>
         {(id, describedBy) => <input id={id} inputMode="decimal" autoComplete="off" aria-describedby={describedBy} value={text} onChange={(e) => setText(e.target.value)} data-testid="recovery-count" />}
       </Field>
       <Counted name={balance.name} amount={counted === null ? null : amount(counted, balance.baseUnit)} sets />

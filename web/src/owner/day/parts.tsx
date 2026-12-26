@@ -1,5 +1,6 @@
 // Pieces shared by the owner's day, people and records screens.
 import { type ReactNode, useEffect, useState } from 'react';
+import { t } from '../../i18n.ts';
 import { ActionButton, Badge, Icon, type IconName, Sheet, type Tone } from '../../ui/parts.tsx';
 import { Empty, Field, type Loaded, useOwner } from '../kit.tsx';
 import { Retry } from '../../ui/wait.tsx';
@@ -65,15 +66,15 @@ export function LoadNote({ load }: { load: Loaded<unknown> }) {
 export function KitchenStateBadge({ state }: { state: string }) {
   switch (state) {
     case 'held':
-      return <Badge text="Held" tone="neutral" icon="pause" />;
+      return <Badge text={t('Held')} tone="neutral" icon="pause" />;
     case 'active':
-      return <Badge text="In the kitchen" tone="warning" icon="flame" />;
+      return <Badge text={t('In the kitchen')} tone="warning" icon="flame" />;
     case 'ready':
-      return <Badge text="Ready" tone="good" />;
+      return <Badge text={t('Ready')} tone="good" />;
     case 'handed_off':
-      return <Badge text="Handed off" tone="info" icon="seal" />;
+      return <Badge text={t('Handed off')} tone="info" icon="seal" />;
     case 'canceled':
-      return <Badge text="Canceled" tone="critical" icon="wrong" />;
+      return <Badge text={t('Canceled')} tone="critical" icon="wrong" />;
     default:
       return <Badge text={humanize(state)} tone="neutral" />;
   }
@@ -82,15 +83,15 @@ export function KitchenStateBadge({ state }: { state: string }) {
 export function IntegrationBadge({ status }: { status: string }) {
   switch (status) {
     case 'verified':
-      return <Badge text="Verified" tone="good" />;
+      return <Badge text={t('Verified')} tone="good" />;
     case 'mapped':
-      return <Badge text="Mapped · not verified" tone="info" icon="link" />;
+      return <Badge text={t('Mapped · not verified')} tone="info" icon="link" />;
     case 'connected':
-      return <Badge text="Connected · not mapped" tone="info" icon="link" />;
+      return <Badge text={t('Connected · not mapped')} tone="info" icon="link" />;
     case 'degraded':
-      return <Badge text="Degraded" tone="warning" />;
+      return <Badge text={t('Degraded')} tone="warning" />;
     case 'disconnected':
-      return <Badge text="Disconnected" tone="critical" icon="unplugged" />;
+      return <Badge text={t('Disconnected')} tone="critical" icon="unplugged" />;
     default:
       return <Badge text={humanize(status)} tone="neutral" />;
   }
@@ -136,28 +137,28 @@ export function CodeToKeep({ code, note, also }: { code: string; note?: string; 
           ))}
         </span>
         <span className="sr-only" data-secret="">
-          Code {[...code].join(' ')}
+          {t('Code %@', [...code].join(' '))}
         </span>
       </p>
       {note ? <p className="quiet small">{note}</p> : null}
       <div className="sheet-actions">
-        <ActionButton title={copied === 'copied' ? 'Copied' : 'Copy'} icon={copied === 'copied' ? 'check' : 'copy'} kind="plain" onClick={() => void copy()} testId="code-copy" />
+        <ActionButton title={copied === 'copied' ? t('Copied') : t('Copy')} icon={copied === 'copied' ? 'check' : 'copy'} kind="plain" onClick={() => void copy()} testId="code-copy" />
         {also}
       </div>
       <p className="sr-only" role="status">
-        {copied === 'copied' ? 'Code copied' : ''}
+        {copied === 'copied' ? t('Code copied') : ''}
       </p>
-      {copied === 'refused' ? <p className="error">The browser didn’t allow copying. Select the code and copy it.</p> : null}
+      {copied === 'refused' ? <p className="error">{t('The browser didn’t allow copying. Select the code and copy it.')}</p> : null}
     </>
   );
 }
 
 /** A pairing or invitation code the server will not show again, so only Done closes it. */
-export function OneTimeCodeSheet({ title, explanation, code, done = 'Done', onDone }: OneTimeCode & { done?: string; onDone: () => void }) {
+export function OneTimeCodeSheet({ title, explanation, code, done = t('Done'), onDone }: OneTimeCode & { done?: string; onDone: () => void }) {
   return (
     <Sheet title={title} onClose={() => {}} testId="code-sheet">
       <p className="quiet">{explanation}</p>
-      <CodeToKeep code={code} note="This code is shown once. It can’t be recovered after you close this screen." also={<ActionButton title={done} onClick={onDone} testId="code-done" />} />
+      <CodeToKeep code={code} note={t('This code is shown once. It can’t be recovered after you close this screen.')} also={<ActionButton title={done} onClick={onDone} testId="code-done" />} />
     </Sheet>
   );
 }
@@ -186,11 +187,11 @@ export function SearchSheet({ title, placeholder, nothing, options, matching, va
   return (
     <Sheet title={title} onClose={onClose} testId={`${testId}-sheet`}>
       {/* Return only searches here: it must not send the form this field belongs to. */}
-      <Field label="Search">
+      <Field label={t('Search')}>
         {(id) => <input id={id} type="search" autoComplete="off" placeholder={placeholder} value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()} data-testid={`${testId}-search`} />}
       </Field>
       <p className={found.length === 0 ? 'quiet' : 'sr-only'} role="status">
-        {found.length === 0 ? nothing : search.trim() ? `${found.length} found` : ''}
+        {found.length === 0 ? nothing : search.trim() ? t('%lld found', found.length) : ''}
       </p>
       <ul className="d-zones">
         {found.map((option) => (
@@ -215,7 +216,7 @@ export function SearchSheet({ title, placeholder, nothing, options, matching, va
         ))}
       </ul>
       <div className="sheet-actions">
-        <ActionButton title="Cancel" kind="plain" onClick={onClose} />
+        <ActionButton title={t('Cancel')} kind="plain" onClick={onClose} />
       </div>
     </Sheet>
   );
@@ -229,16 +230,16 @@ export function ZoneField({ value, onChange }: { value: string; onChange: (zone:
   const zones = ZONES.includes(value) || !value ? ZONES : [value, ...ZONES];
   return (
     <>
-      <Field label="Time zone">
+      <Field label={t('Time zone')}>
         {(id) => (
-          <button type="button" id={id} className="d-picker" aria-haspopup="dialog" aria-label={`Time zone, ${zoneName(value)}`} onClick={() => setOpen(true)} data-testid="zone">
+          <button type="button" id={id} className="d-picker" aria-haspopup="dialog" aria-label={t('Time zone, %@', zoneName(value))} onClick={() => setOpen(true)} data-testid="zone">
             <span>{zoneName(value)}</span>
             <Icon name="chevron" size={16} />
           </button>
         )}
       </Field>
       {open ? (
-        <SearchSheet title="Time zone" placeholder="City or region" nothing="No time zone matches." options={zones.map(zoneOption)} matching={(search) => zonesMatching(zones, search).map(zoneOption)} value={value} onPick={onChange} onClose={() => setOpen(false)} testId="zone" />
+        <SearchSheet title={t('Time zone')} placeholder={t('City or region')} nothing={t('No time zone matches.')} options={zones.map(zoneOption)} matching={(search) => zonesMatching(zones, search).map(zoneOption)} value={value} onPick={onChange} onClose={() => setOpen(false)} testId="zone" />
       ) : null}
     </>
   );

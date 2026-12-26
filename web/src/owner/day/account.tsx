@@ -1,9 +1,11 @@
 // The person's own account: their email, password and recovery code, where they are signed in, and its
 // end. It belongs to the person and not to a restaurant, so it also opens for someone without one.
 import { useId, useState } from 'react';
+import { t } from '../../i18n.ts';
 import { LegalLinks } from '../../ui/Legal.tsx';
 import { ActionButton, Badge, Icon } from '../../ui/parts.tsx';
 import { useMessages } from '../../ui/messages.tsx';
+import { tx } from '../../ui/words.tsx';
 import { CodeStep, ProofFields, Secret, useProof } from '../code.tsx';
 import { ConfirmSheet, Empty, Field, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
 import type { RestaurantChoice } from '../model.ts';
@@ -14,7 +16,12 @@ import { Choices, OneTimeCodeSheet } from './parts.tsx';
 import type { Deletion, SignIns } from './shapes.ts';
 import { browserZone, dateAlone, dateTime, dayAwareTime, listed, whatCloses } from './words.ts';
 
-const toAccount = { to: '/account', label: 'My account' };
+const toAccount = {
+  to: '/account',
+  get label() {
+    return t('My account');
+  },
+};
 
 /** Back to Setup, or to the page that stands in for it while there is no restaurant. */
 const useWayBack = () => (useOwner().state.place ? toSetup : toAccount);
@@ -28,24 +35,24 @@ export function AccountRows() {
   const { user } = session;
   const mail = meta?.email?.available === true;
   // Without mail an address can neither be confirmed nor changed, so there is nothing to open.
-  const address = mail ? `${user.email} · ${user.emailConfirmed ? 'Confirmed' : 'Not confirmed yet'}` : user.email;
+  const address = mail ? `${user.email} · ${user.emailConfirmed ? t('Confirmed') : t('Not confirmed yet')}` : user.email;
   return (
-    <Section title={place ? 'My account' : undefined}>
+    <Section title={place ? t('My account') : undefined}>
       {/* A PIN is for the kitchen screens of one restaurant. */}
-      {place ? <Row to="/setup/pin" icon="pin" title="My PIN" testId="more-pin" /> : null}
-      {user.email ? <Row to={mail ? '/setup/email' : undefined} icon="envelope" title="Email" detail={address} testId="more-email" /> : null}
-      <Row to="/setup/password" icon="lock" title={user.hasPassword === false ? 'Create a password' : 'Change password'} testId="more-password" />
+      {place ? <Row to="/setup/pin" icon="pin" title={t('My PIN')} testId="more-pin" /> : null}
+      {user.email ? <Row to={mail ? '/setup/email' : undefined} icon="envelope" title={t('Email')} detail={address} testId="more-email" /> : null}
+      <Row to="/setup/password" icon="lock" title={user.hasPassword === false ? t('Create a password') : t('Change password')} testId="more-password" />
       {/* A manager who forgets the password gets a code from the owner. */}
-      {typeof user.recoveryCodeSaved === 'boolean' ? <Row to="/setup/recovery-code" icon="firstAid" title="Recovery code" detail={user.recoveryCodeSaved ? null : 'Not saved yet. You need it if you forget your password.'} testId="more-recovery-code" /> : null}
-      <Row to="/setup/sign-ins" icon="shield" title="Where you’re signed in" testId="more-sign-ins" />
-      <Row to="/setup/delete-account" icon="trash" title="Delete account" testId="more-delete-account" />
+      {typeof user.recoveryCodeSaved === 'boolean' ? <Row to="/setup/recovery-code" icon="firstAid" title={t('Recovery code')} detail={user.recoveryCodeSaved ? null : t('Not saved yet. You need it if you forget your password.')} testId="more-recovery-code" /> : null}
+      <Row to="/setup/sign-ins" icon="shield" title={t('Where you’re signed in')} testId="more-sign-ins" />
+      <Row to="/setup/delete-account" icon="trash" title={t('Delete account')} testId="more-delete-account" />
     </Section>
   );
 }
 
 function AccountScreen() {
   return (
-    <Screen title="My account" back={{ to: '/', label: 'Your restaurant' }} testId="account">
+    <Screen title={t('My account')} back={{ to: '/', label: t('Your restaurant') }} testId="account">
       <AccountRows />
       <LegalLinks />
     </Screen>
@@ -66,10 +73,10 @@ function EmailScreen() {
   if (!user) return null;
   if (owner.state.meta?.email?.available !== true) {
     return (
-      <Screen title="Email" back={back} testId="email">
+      <Screen title={t('Email')} back={back} testId="email">
         <div className="o-card">
-          <Empty title={user.email ?? 'Email'} icon="envelope">
-            Relay can’t send email right now, so it can’t be confirmed or changed.
+          <Empty title={user.email ?? t('Email')} icon="envelope">
+            {t('Relay can’t send email right now, so it can’t be confirmed or changed.')}
           </Empty>
         </div>
       </Screen>
@@ -90,23 +97,23 @@ function EmailScreen() {
     if (!asked) return;
     const changed = asked.asked.email !== user.email;
     await owner.confirmEmail(asked.asked, code);
-    messages?.show(changed ? 'Email changed' : 'Email confirmed');
+    messages?.show(changed ? t('Email changed') : t('Email confirmed'));
     id.clear();
     setEmail('');
     setStep(null);
   };
   return (
-    <Screen title="Email" back={back} runner={runner} testId="email">
+    <Screen title={t('Email')} back={back} runner={runner} testId="email">
       <div className="o-card d-inset d-email">
         <p className="o-address" data-testid="email-address">
           <strong>{user.email}</strong>
         </p>
-        {user.emailConfirmed ? <Badge text="Confirmed" tone="good" testId="email-status" /> : <Badge text="Not confirmed yet" tone="warning" testId="email-status" />}
-        <p className="quiet">{user.emailConfirmed ? 'You can sign in with a code sent here, and choose a new password with one.' : 'Confirm it, and a code sent here gets you back in if you forget your password.'}</p>
+        {user.emailConfirmed ? <Badge text={t('Confirmed')} tone="good" testId="email-status" /> : <Badge text={t('Not confirmed yet')} tone="warning" testId="email-status" />}
+        <p className="quiet">{user.emailConfirmed ? t('You can sign in with a code sent here, and choose a new password with one.') : t('Confirm it, and a code sent here gets you back in if you forget your password.')}</p>
         {step === null ? (
           <div className="d-buttons">
-            {user.emailConfirmed ? null : <ActionButton title="Confirm email" pending={runner.isPending('ask')} onClick={confirm} testId="email-confirm" />}
-            <ActionButton title="Change email" kind="plain" onClick={() => setStep('change')} testId="email-change" />
+            {user.emailConfirmed ? null : <ActionButton title={t('Confirm email')} pending={runner.isPending('ask')} onClick={confirm} testId="email-confirm" />}
+            <ActionButton title={t('Change email')} kind="plain" onClick={() => setStep('change')} testId="email-change" />
           </div>
         ) : null}
       </div>
@@ -118,16 +125,16 @@ function EmailScreen() {
             if (ready) change();
           }}
         >
-          <Field label="New email" hint="We send a code there. Your email changes once you enter it.">
+          <Field label={t('New email')} hint={t('We send a code there. Your email changes once you enter it.')}>
             {(field, describedBy) => <input id={field} type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} maxLength={254} aria-describedby={describedBy} value={email} onChange={(e) => setEmail(e.target.value)} data-testid="email-new" />}
           </Field>
           <ProofFields of={id.fields} testId="email-proof" />
           <div className="d-buttons">
             <button type="submit" className="button button-action" disabled={!ready || runner.isPending('ask')} aria-busy={runner.isPending('ask') || undefined} data-testid="email-send">
               {runner.isPending('ask') ? <span className="spinner" aria-hidden="true" /> : null}
-              <span>Send the code</span>
+              <span>{t('Send the code')}</span>
             </button>
-            <ActionButton title="Cancel" kind="plain" disabled={runner.isPending('ask')} onClick={() => setStep(null)} />
+            <ActionButton title={t('Cancel')} kind="plain" disabled={runner.isPending('ask')} onClick={() => setStep(null)} />
           </div>
         </form>
       ) : null}
@@ -136,9 +143,7 @@ function EmailScreen() {
           <CodeStep
             asked={asked.asked}
             sent={
-              <>
-                We sent a code to <strong className="o-address">{asked.asked.email}</strong>.
-              </>
+              tx('We sent a code to %@.', <strong className="o-address">{asked.asked.email}</strong>)
             }
             again={async () => {
               if (asked.again) return setStep({ asked: await asked.again(), again: asked.again });
@@ -147,7 +152,7 @@ function EmailScreen() {
               setStep('change');
             }}
             use={use}
-            other={{ label: 'Cancel', go: () => setStep(null) }}
+            other={{ label: t('Cancel'), go: () => setStep(null) }}
           />
         </div>
       ) : null}
@@ -189,13 +194,13 @@ function PasswordScreen() {
     set(text);
     setSaved(false);
   };
-  const title = first ? 'Create a password' : 'Change password';
+  const title = first ? t('Create a password') : t('Change password');
   if (first && saved && !code) {
     return (
       <Screen title={title} back={back} testId="password">
         <div className="o-card d-inset">
           <p className="o-good" role="status" data-testid="password-saved">
-            <Icon name="done" /> Password created. You can sign in with it or with an emailed code.
+            <Icon name="done" /> {t('Password created. You can sign in with it or with an emailed code.')}
           </p>
         </div>
       </Screen>
@@ -210,10 +215,10 @@ function PasswordScreen() {
           void save();
         }}
       >
-        {first ? <p className="quiet">You sign in with a code sent to your email. With a password you can sign in without waiting for one.</p> : <Secret label="Current password" complete="current-password" value={current} onChange={typed(setCurrent)} testId="password-current" />}
-        <Secret label={first ? 'Password' : 'New password'} complete="new-password" hint={`At least ${least} characters. ${first ? 'You’ll be signed out everywhere else.' : 'You’ll be signed out everywhere else you used the old one.'}`} value={next} onChange={typed(setNext)} testId="password-new" />
+        {first ? <p className="quiet">{t('You sign in with a code sent to your email. With a password you can sign in without waiting for one.')}</p> : <Secret label={t('Current password')} complete="current-password" value={current} onChange={typed(setCurrent)} testId="password-current" />}
+        <Secret label={first ? t('Password') : t('New password')} complete="new-password" hint={first ? t('At least %lld characters. You’ll be signed out everywhere else.', least) : t('At least %lld characters. You’ll be signed out everywhere else you used the old one.', least)} value={next} onChange={typed(setNext)} testId="password-new" />
         {/* Typed twice, as the PIN is: an owner who mistypes it has nobody to ask for a code. */}
-        <Secret label={first ? 'Password again' : 'New password again'} complete="new-password" error={differs ? 'The two passwords don’t match.' : null} value={again} onChange={typed(setAgain)} testId="password-again" />
+        <Secret label={first ? t('Password again') : t('New password again')} complete="new-password" error={differs ? t('The two passwords don’t match.') : null} value={again} onChange={typed(setAgain)} testId="password-again" />
         {first ? <ProofFields of={id.fields} testId="password-proof" /> : null}
         <div className="d-save">
           <button type="submit" className="button button-action" disabled={!ready || runner.isPending('password')} aria-busy={runner.isPending('password') || undefined} data-testid="password-save">
@@ -223,13 +228,13 @@ function PasswordScreen() {
           <p role="status">
             {saved && !first ? (
               <span className="o-good" data-testid="password-saved">
-                <Icon name="done" /> Password changed. Use the new one from now on.
+                <Icon name="done" /> {t('Password changed. Use the new one from now on.')}
               </span>
             ) : null}
           </p>
         </div>
       </form>
-      {code ? <RecoveryCodeSheet explanation={first ? 'It gets you back in if you forget your password. Write it down and keep it somewhere safe. An earlier one no longer works.' : 'Your password changed, so your old recovery code no longer works. Write this one down and keep it somewhere safe.'} code={code} onDone={() => setCode(null)} /> : null}
+      {code ? <RecoveryCodeSheet explanation={first ? t('It gets you back in if you forget your password. Write it down and keep it somewhere safe. An earlier one no longer works.') : t('Your password changed, so your old recovery code no longer works. Write this one down and keep it somewhere safe.')} code={code} onDone={() => setCode(null)} /> : null}
     </Screen>
   );
 }
@@ -241,7 +246,7 @@ function RecoveryCodeSheet({ explanation, code, onDone }: { explanation: string;
     void owner.confirmCode(code);
     onDone();
   };
-  return <OneTimeCodeSheet title="Save your recovery code" explanation={explanation} code={code} done="I saved it" onDone={done} />;
+  return <OneTimeCodeSheet title={t('Save your recovery code')} explanation={explanation} code={code} done={t('I saved it')} onDone={done} />;
 }
 
 /** The owner's way back in without the password. Making a code asks who is there: an open screen is not enough. */
@@ -258,9 +263,9 @@ function RecoveryCodeScreen() {
   // The person counts, not the restaurant on screen: an owner may also manage somebody else's.
   if (typeof user?.recoveryCodeSaved !== 'boolean') {
     return (
-      <Screen title="Recovery code" back={back}>
+      <Screen title={t('Recovery code')} back={back}>
         <div className="o-card">
-          <Empty title="Recovery codes are for owners" icon="lock">If you forget your password, ask the owner for a password code.</Empty>
+          <Empty title={t('Recovery codes are for owners')} icon="lock">{t('If you forget your password, ask the owner for a password code.')}</Empty>
         </div>
       </Screen>
     );
@@ -272,7 +277,7 @@ function RecoveryCodeScreen() {
       clear();
     });
   return (
-    <Screen title="Recovery code" back={back} runner={runner} testId="recovery-code">
+    <Screen title={t('Recovery code')} back={back} runner={runner} testId="recovery-code">
       <form
         className="o-card d-form"
         onSubmit={(event) => {
@@ -280,17 +285,17 @@ function RecoveryCodeScreen() {
           if (proof) make();
         }}
       >
-        <p data-testid="recovery-code-made">{made ? `You made your recovery code on ${dateTime(made, zone)}.` : 'You don’t have a saved recovery code.'}</p>
-        <p className="quiet">If you forget your password, this code and your email get you back in. {made ? 'If you lost it, make a new one: the old one stops working.' : 'Keep it somewhere safe, away from this device.'}</p>
+        <p data-testid="recovery-code-made">{made ? t('You made your recovery code on %@.', dateTime(made, zone)) : t('You don’t have a saved recovery code.')}</p>
+        <p className="quiet">{made ? t('If you forget your password, this code and your email get you back in. If you lost it, make a new one: the old one stops working.') : t('If you forget your password, this code and your email get you back in. Keep it somewhere safe, away from this device.')}</p>
         <ProofFields of={fields} testId="recovery-code-password" />
         <div className="d-save">
           <button type="submit" className="button button-action" disabled={!proof || runner.isPending('recovery-code')} aria-busy={runner.isPending('recovery-code') || undefined} data-testid="recovery-code-make">
             {runner.isPending('recovery-code') ? <span className="spinner" aria-hidden="true" /> : null}
-            <span>{made ? 'Make a new code' : 'Make a recovery code'}</span>
+            <span>{made ? t('Make a new code') : t('Make a recovery code')}</span>
           </button>
         </div>
       </form>
-      {code ? <RecoveryCodeSheet explanation="Write it down and keep it somewhere safe. It works once, together with your email." code={code} onDone={() => setCode(null)} /> : null}
+      {code ? <RecoveryCodeSheet explanation={t('Write it down and keep it somewhere safe. It works once, together with your email.')} code={code} onDone={() => setCode(null)} /> : null}
     </Screen>
   );
 }
@@ -298,7 +303,12 @@ function RecoveryCodeScreen() {
 // ---- Where they are signed in
 
 type SignIn = SignIns['sessions'][number];
-const nameOf = (one: SignIn): string => one.deviceLabel ?? 'Unnamed device';
+/** What browserName wrote when they signed in, in words for whoever reads it now. */
+const inBrowser = (one: SignIn): readonly string[] | null => (one.deviceLabel ? (/^(\S.*) on (\S+)$/.exec(one.deviceLabel)?.slice(1) ?? null) : null);
+function nameOf(one: SignIn): string {
+  const [browser, device] = inBrowser(one) ?? [];
+  return browser && device ? t('%@ on %@', browser, device) : (one.deviceLabel ?? t('Unnamed device'));
+}
 /** “Chrome on Mac (2)” for two that are called the same. */
 const namesOf = (many: readonly SignIn[]): string => {
   const counts = new Map<string, number>();
@@ -314,54 +324,58 @@ function SignInsScreen() {
   const load = useLoad<SignIns>('/auth/sessions');
   const [ending, setEnding] = useState<SignIn | 'others' | null>(null);
   return (
-    <Screen title="Where you’re signed in" back={back} runner={runner} load={load} waiting={[{ rows: 2, detail: 2 }]} testId="sign-ins">
+    <Screen title={t('Where you’re signed in')} back={back} runner={runner} load={load} waiting={[{ rows: 2, detail: 2 }]} testId="sign-ins">
       {({ sessions }) => {
         const others = sessions.filter((one) => !one.current);
         return (
           <>
-            <Section footer="Kitchen devices are paired with the restaurant, not with you, so they are not listed here.">
+            <Section footer={t('Kitchen devices are paired with the restaurant, not with you, so they are not listed here.')}>
               {sessions.map((one) => (
                 <Row
                   key={one.id}
-                  icon={/ on /.test(nameOf(one)) ? 'globe' : 'tablet'}
+                  icon={inBrowser(one) ? 'globe' : 'tablet'}
                   title={nameOf(one)}
                   detail={
                     <>
-                      {one.current ? 'This browser' : `Last used ${dayAwareTime(one.lastActiveAt, zone)}`}
+                      {one.current ? t('This browser') : t('Last used %@', dayAwareTime(one.lastActiveAt, zone))}
                       <br />
-                      {one.trusted ? `Stays signed in until ${dateAlone(one.expiresAt, zone)}` : `Signed in ${dayAwareTime(one.signedInAt, zone)}`}
+                      {one.trusted ? t('Stays signed in until %@', dateAlone(one.expiresAt, zone)) : t('Signed in %@', dayAwareTime(one.signedInAt, zone))}
                     </>
                   }
-                  trailing={one.current ? undefined : <ActionButton title="Sign out" small kind="plain" label={`Sign out ${nameOf(one)}, last used ${dayAwareTime(one.lastActiveAt, zone)}`} onClick={() => setEnding(one)} testId="end-sign-in" />}
+                  trailing={one.current ? undefined : <ActionButton title={t('Sign out')} small kind="plain" label={t('Sign out %@, last used %@', nameOf(one), dayAwareTime(one.lastActiveAt, zone))} onClick={() => setEnding(one)} testId="end-sign-in" />}
                   testId={one.current ? 'sign-in-current' : 'sign-in-other'}
                 />
               ))}
             </Section>
             {others.length > 0 ? (
               <div className="d-buttons">
-                <ActionButton title="Sign out of other devices" icon="signOut" kind="plain" onClick={() => setEnding('others')} testId="end-others" />
+                <ActionButton title={t('Sign out of other devices')} icon="signOut" kind="plain" onClick={() => setEnding('others')} testId="end-others" />
               </div>
             ) : null}
             {ending === 'others' ? (
               <ConfirmSheet
-                title="Sign out of other devices?"
-                message={`This ends ${others.length} ${others.length === 1 ? 'other sign-in' : 'other sign-ins'}: ${namesOf(others)}. Each needs your password or a code to come back. You stay signed in here, and kitchen devices stay paired.`}
-                confirm="Sign out others"
+                title={t('Sign out of other devices?')}
+                message={
+                  others.length === 1
+                    ? t('This ends 1 other sign-in: %@. Each needs your password or a code to come back. You stay signed in here, and kitchen devices stay paired.', namesOf(others))
+                    : t('This ends %lld other sign-ins: %@. Each needs your password or a code to come back. You stay signed in here, and kitchen devices stay paired.', others.length, namesOf(others))
+                }
+                confirm={t('Sign out others')}
                 act={() => owner.endOtherSignIns()}
                 done={() => {
-                  runner.confirm('Signed out of other devices');
+                  runner.confirm(t('Signed out of other devices'));
                   void load.reload();
                 }}
                 onClose={() => setEnding(null)}
               />
             ) : ending ? (
               <ConfirmSheet
-                title={`Sign out ${nameOf(ending)}?`}
-                message="It needs your password or a code to come back. Kitchen devices stay paired."
-                confirm="Sign out"
+                title={t('Sign out %@?', nameOf(ending))}
+                message={t('It needs your password or a code to come back. Kitchen devices stay paired.')}
+                confirm={t('Sign out')}
                 act={() => owner.endSignIn(ending.id)}
                 done={() => {
-                  runner.confirm(`${nameOf(ending)} is signed out`);
+                  runner.confirm(t('%@ is signed out', nameOf(ending)));
                   void load.reload();
                 }}
                 onClose={() => setEnding(null)}
@@ -387,13 +401,13 @@ function Fate({ of, value, onChange }: { of: Restaurant; value: RestaurantChoice
       <h2 id={id}>{of.name}</h2>
       <div className="o-card d-inset">
         <Choices
-          legend={`What happens to ${of.name}?`}
+          legend={t('What happens to %@?', of.name)}
           titled
-          options={[...of.canHandTo.map((person) => [person.membershipId, `Hand it over to ${person.displayName}`, 'They become the owner. Everything goes on as it is.'] as const), ['close', 'Close it', whatCloses(of)] as const]}
+          options={[...of.canHandTo.map((person) => [person.membershipId, t('Hand it over to %@', person.displayName), t('They become the owner. Everything goes on as it is.')] as const), ['close', t('Close it'), whatCloses(of)] as const]}
           value={chosen}
           onChange={(next) => onChange(next === 'close' ? { businessId: of.businessId, action: 'close' } : { businessId: of.businessId, action: 'hand_over', membershipId: next })}
         />
-        {of.canHandTo.length === 0 ? <p className="quiet small d-below">To hand it over instead, invite a manager under Team first. Once they have joined, you can choose them here.</p> : null}
+        {of.canHandTo.length === 0 ? <p className="quiet small d-below">{t('To hand it over instead, invite a manager under Team first. Once they have joined, you can choose them here.')}</p> : null}
       </div>
     </section>
   );
@@ -407,7 +421,7 @@ function DeleteAccountScreen() {
   const [choices, setChoices] = useState<Record<string, RestaurantChoice>>({});
   const [sure, setSure] = useState(false);
   return (
-    <Screen title="Delete account" back={back} load={load} waiting={[{ title: true, rows: 2, detail: 1 }]} testId="delete-account">
+    <Screen title={t('Delete account')} back={back} load={load} waiting={[{ title: true, rows: 2, detail: 1 }]} testId="delete-account">
       {({ restaurants }) => {
         const own = restaurants.filter((r) => r.role === 'owner');
         const left = restaurants.filter((r) => r.role !== 'owner');
@@ -419,13 +433,13 @@ function DeleteAccountScreen() {
         const ready = decided.length === own.length && proof !== null;
         const closing = own.filter((r) => decided.some((c) => c.businessId === r.businessId && c.action === 'close')).map((r) => r.name);
         const handing = own.filter((r) => decided.some((c) => c.businessId === r.businessId && c.action === 'hand_over')).map((r) => r.name);
-        const consequences = [closing.length > 0 ? `${listed(closing)} ${closing.length === 1 ? 'closes' : 'close'} for good.` : '', handing.length > 0 ? `${listed(handing)} ${handing.length === 1 ? 'goes' : 'go'} to the new owner.` : '', 'You are signed out everywhere. This can’t be undone.'];
+        const consequences = [closing.length > 0 ? (closing.length === 1 ? t('%@ closes for good.', listed(closing)) : t('%@ close for good.', listed(closing))) : '', handing.length > 0 ? (handing.length === 1 ? t('%@ goes to the new owner.', listed(handing)) : t('%@ go to the new owner.', listed(handing))) : '', t('You are signed out everywhere. This can’t be undone.')];
         return (
           <>
             <div className="o-card d-inset d-stack-text">
-              <p>Deleting your account removes your name, email, password, PIN and recovery code, and signs you out everywhere.</p>
-              <p className="quiet">A restaurant keeps its own records: past tickets and stock history then show “Deleted account”, and its audit log keeps the name written at the time.</p>
-              {left.length > 0 ? <p className="quiet" data-testid="deletion-left">You also leave {listed(left.map((r) => r.name))}, which goes on without you.</p> : null}
+              <p>{t('Deleting your account removes your name, email, password, PIN and recovery code, and signs you out everywhere.')}</p>
+              <p className="quiet">{t('A restaurant keeps its own records: past tickets and stock history then show “Deleted account”, and its audit log keeps the name written at the time.')}</p>
+              {left.length > 0 ? <p className="quiet" data-testid="deletion-left">{t('You also leave %@, which goes on without you.', listed(left.map((r) => r.name)))}</p> : null}
             </div>
             {own.map((r) => (
               <Fate key={r.businessId} of={r} value={decided.find((c) => c.businessId === r.businessId)} onChange={(choice) => setChoices((now) => ({ ...now, [r.businessId]: choice }))} />
@@ -440,16 +454,16 @@ function DeleteAccountScreen() {
               <ProofFields of={fields} testId="delete-proof" />
               <div className="d-save">
                 <button type="submit" className="button button-danger" disabled={!ready} data-testid="delete-go">
-                  <span>Delete account…</span>
+                  <span>{t('Delete account…')}</span>
                 </button>
               </div>
             </form>
             {sure && proof ? (
               <ConfirmSheet
-                title="Delete your account?"
+                title={t('Delete your account?')}
                 message={consequences.filter(Boolean).join(' ')}
-                confirm="Delete account"
-                cancel="Keep account"
+                confirm={t('Delete account')}
+                cancel={t('Keep account')}
                 act={async () => {
                   try {
                     await owner.deleteAccount(proof, decided);

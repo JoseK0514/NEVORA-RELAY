@@ -1,5 +1,6 @@
 // What is happening right now: the live kitchen board, and the overview station by station.
 import { type ReactNode, useEffect } from 'react';
+import { t } from '../../i18n.ts';
 import type { LiveStore } from '../../live.ts';
 import type { Workspace } from '../../model.ts';
 import { Board } from '../../ui/Board.tsx';
@@ -20,15 +21,15 @@ export function KitchenScreen() {
   const { place, live, session } = owner.state;
   const runner = useActions();
   useEffect(() => {
-    document.title = 'Kitchen · Relay';
+    document.title = t('Kitchen · Relay');
   }, []);
   if (!place || !live) return null;
   if (!owner.canAny(mayUseKitchen)) {
     return (
-      <Screen title="Kitchen">
+      <Screen title={t('Kitchen')}>
         <div className="o-card">
-          <Empty title="No kitchen access" icon="lock">
-            Your role doesn’t include the kitchen board.
+          <Empty title={t('No kitchen access')} icon="lock">
+            {t('Your role doesn’t include the kitchen board.')}
           </Empty>
         </div>
       </Screen>
@@ -45,7 +46,7 @@ export function KitchenScreen() {
   return (
     <div className="d-kitchen" data-testid="kitchen">
       <header className="o-title">
-        <h1 tabIndex={-1}>Kitchen</h1>
+        <h1 tabIndex={-1}>{t('Kitchen')}</h1>
         <SampleOrderButton runner={runner} />
       </header>
       <Board model={owner} live={live} workspace={workspace} mode="expediter" environment={null} />
@@ -86,40 +87,40 @@ function RightNow() {
   const setup = setupLoad?.data;
   const kitchen = owner.canAny(mayUseKitchen) ? '/kitchen' : undefined;
   return (
-    <Screen title="Right now" back={{ to: '/today', label: 'Today' }} load={together(load, setupLoad)} also={setup} waiting={NOW_SHAPE} testId="overview">
+    <Screen title={t('Right now')} back={{ to: '/today', label: t('Today') }} load={together(load, setupLoad)} also={setup} waiting={NOW_SHAPE} testId="overview">
       {(now) => (
         <TicketTarget value={owner.state.place?.location.targetTicketMinutes ?? 10}>
           {now.authority.status === 'recovery' ? (
             <Section>
-              <Row to="/setup/recovery" icon="firstAid" tone="critical" title={recoveryText} />
+              <Row to="/setup/recovery" icon="firstAid" tone="critical" title={recoveryText()} />
             </Section>
           ) : null}
           {setup && !setup.complete ? (
             <Section>
-              <Row to="/setup/checklist" icon="checklist" title="Finish setting up" detail={`${setup.completedCount} of ${setup.steps.length} steps done`} testId="overview-setup" />
+              <Row to="/setup/checklist" icon="checklist" title={t('Finish setting up')} detail={t('%lld of %lld steps done', setup.completedCount, setup.steps.length)} testId="overview-setup" />
             </Section>
           ) : null}
           {/* What needs someone now, most urgent first. */}
-          <Section title="Tickets right now">
-            {now.kitchen.needsDecision > 0 ? <Count to={kitchen} title="Waiting for a decision" count={now.kitchen.needsDecision} icon="pencil" tone="warning" testId="tile-decisions" /> : null}
-            <Count to={kitchen} title="Ready to hand off" count={now.kitchen.ready} icon="done" tone={now.kitchen.ready > 0 ? 'good' : 'neutral'} testId="tile-ready" />
-            <Count to={kitchen} title="In the kitchen" count={now.kitchen.cooking} icon="flame" testId="tile-cooking" />
-            <Count to={kitchen} title="Held" count={now.kitchen.held} icon="pause" testId="tile-held" />
-            {now.kitchen.oldestOpenAt ? <Row icon="clock" title="Oldest open ticket" trailing={<Elapsed since={now.kitchen.oldestOpenAt} />} /> : null}
+          <Section title={t('Tickets right now')}>
+            {now.kitchen.needsDecision > 0 ? <Count to={kitchen} title={t('Waiting for a decision')} count={now.kitchen.needsDecision} icon="pencil" tone="warning" testId="tile-decisions" /> : null}
+            <Count to={kitchen} title={t('Ready to hand off')} count={now.kitchen.ready} icon="done" tone={now.kitchen.ready > 0 ? 'good' : 'neutral'} testId="tile-ready" />
+            <Count to={kitchen} title={t('In the kitchen')} count={now.kitchen.cooking} icon="flame" testId="tile-cooking" />
+            <Count to={kitchen} title={t('Held')} count={now.kitchen.held} icon="pause" testId="tile-held" />
+            {now.kitchen.oldestOpenAt ? <Row icon="clock" title={t('Oldest open ticket')} trailing={<Elapsed since={now.kitchen.oldestOpenAt} />} /> : null}
           </Section>
           {now.stations.length > 0 ? (
-            <Section title="Portions at each station" testId="overview-stations">
+            <Section title={t('Portions at each station')} testId="overview-stations">
               {now.stations.map((station) => (
                 <Row
                   key={station.id}
                   title={station.label}
                   detail={
                     station.queued === 0 && station.preparing === 0 ? (
-                      'Nothing waiting'
+                      t('Nothing waiting')
                     ) : (
                       <span className="badges d-badges">
-                        {station.queued > 0 ? <Badge text={`${station.queued} to start`} tone="neutral" icon="tray" /> : null}
-                        {station.preparing > 0 ? <Badge text={`${station.preparing} started`} tone="warning" icon="flame" /> : null}
+                        {station.queued > 0 ? <Badge text={t('%lld to start', station.queued)} tone="neutral" icon="tray" /> : null}
+                        {station.preparing > 0 ? <Badge text={t('%lld started', station.preparing)} tone="warning" icon="flame" /> : null}
                       </span>
                     )
                   }
@@ -130,29 +131,29 @@ function RightNow() {
             </Section>
           ) : null}
           {owner.can('orders.view') ? (
-            <Section title={`Today · ${serviceDay(now.serviceDay)}`}>
-              <Count to={`/orders?day=${now.serviceDay}`} title="Orders" count={now.kitchen.ordersToday} icon="receipt" testId="overview-orders" />
-              <Count to={`/orders?day=${now.serviceDay}&state=handed_off`} title="Handed off" count={now.kitchen.handedOffToday} icon="seal" testId="overview-handed-off" />
+            <Section title={t('Today · %@', serviceDay(now.serviceDay))}>
+              <Count to={`/orders?day=${now.serviceDay}`} title={t('Orders')} count={now.kitchen.ordersToday} icon="receipt" testId="overview-orders" />
+              <Count to={`/orders?day=${now.serviceDay}&state=handed_off`} title={t('Handed off')} count={now.kitchen.handedOffToday} icon="seal" testId="overview-handed-off" />
             </Section>
           ) : null}
           {owner.can('inventory.view') ? (
-            <Section title="Stock">
+            <Section title={t('Stock')}>
               {/* Only what needs a look; a row of zeros says nothing. */}
-              {now.inventory.negative + now.inventory.low + now.inventory.incompleteCoverage === 0 ? <Row icon="done" title="No stock warnings" /> : null}
-              {now.inventory.negative > 0 ? <Count to="/inventory" title="Below zero" count={now.inventory.negative} icon="belowZero" tone="critical" testId="tile-negative" /> : null}
-              {now.inventory.low > 0 ? <Count to="/inventory" title="Running low" count={now.inventory.low} icon="alert" tone="warning" testId="tile-low" /> : null}
-              {now.inventory.incompleteCoverage > 0 ? <Count to="/inventory" title="Menu items without stock tracking" count={now.inventory.incompleteCoverage} icon="question" tone="warning" testId="tile-coverage" /> : null}
+              {now.inventory.negative + now.inventory.low + now.inventory.incompleteCoverage === 0 ? <Row icon="done" title={t('No stock warnings')} /> : null}
+              {now.inventory.negative > 0 ? <Count to="/inventory" title={t('Below zero')} count={now.inventory.negative} icon="belowZero" tone="critical" testId="tile-negative" /> : null}
+              {now.inventory.low > 0 ? <Count to="/inventory" title={t('Running low')} count={now.inventory.low} icon="alert" tone="warning" testId="tile-low" /> : null}
+              {now.inventory.incompleteCoverage > 0 ? <Count to="/inventory" title={t('Menu items without stock tracking')} count={now.inventory.incompleteCoverage} icon="question" tone="warning" testId="tile-coverage" /> : null}
             </Section>
           ) : null}
-          <Section title="Exceptions">
-            {now.exceptions.open === 0 ? <Row icon="done" title="No open exceptions" /> : null}
+          <Section title={t('Exceptions')}>
+            {now.exceptions.open === 0 ? <Row icon="done" title={t('No open exceptions')} /> : null}
             {now.exceptions.latest.map((item) => (
               <Row key={item.id} to={owner.canAny(mayReview) ? '/setup/problems' : undefined} title={item.summary} detail={dateTime(item.createdAt, zone)} />
             ))}
-            {now.exceptions.open > now.exceptions.latest.length && owner.canAny(mayReview) ? <Row to="/setup/problems" title={`See all ${now.exceptions.open}`} /> : null}
+            {now.exceptions.open > now.exceptions.latest.length && owner.canAny(mayReview) ? <Row to="/setup/problems" title={t('See all %lld', now.exceptions.open)} /> : null}
           </Section>
           {owner.state.place?.demo ? null : (
-            <Section title="POS">
+            <Section title={t('POS')}>
               {now.integration ? (
                 <Row
                   to={owner.canAny(maySeePos) ? '/setup/pos' : undefined}
@@ -162,12 +163,12 @@ function RightNow() {
                       <span className="d-badges">
                         <IntegrationBadge status={now.integration.status} />
                       </span>
-                      {now.integration.lastAppliedAt ? <span className="d-reason">Last ticket applied {dateTime(now.integration.lastAppliedAt, zone)}</span> : null}
+                      {now.integration.lastAppliedAt ? <span className="d-reason">{t('Last ticket applied %@', dateTime(now.integration.lastAppliedAt, zone))}</span> : null}
                     </>
                   }
                 />
               ) : (
-                <Note icon="unplugged" title="No POS connected" />
+                <Note icon="unplugged" title={t('No POS connected')} />
               )}
             </Section>
           )}

@@ -1,5 +1,6 @@
 // Exact quantities, as in ios/Relay/Core/Support.swift. The server sends decimal strings; they
 // are read, rounded and written as text here and never pass through a floating-point number.
+import { t } from '../i18n.ts';
 
 interface Decimal {
   negative: boolean;
@@ -60,7 +61,8 @@ export function isMeasured(unit: string): boolean {
 }
 
 export function unitLabel(unit: string): string {
-  return unit === 'l' ? 'L' : unit;
+  if (unit === 'l') return 'L';
+  return unit === 'each' ? t('each') : unit;
 }
 
 const WEIGHTS = ['kg', 'g', 'lb', 'oz'];

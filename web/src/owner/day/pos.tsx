@@ -2,6 +2,7 @@
 // degraded. Connecting, choosing a location and bringing in the menu are separate steps on the
 // server, so a failure in one never hides that the one before it succeeded.
 import { useState } from 'react';
+import { t } from '../../i18n.ts';
 import { ApiError } from '../../api.ts';
 import { ActionButton, Badge, Icon } from '../../ui/parts.tsx';
 import { Field, FormSheet, ReasonSheet, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
@@ -13,8 +14,8 @@ import { EmptyCard, Fact, IntegrationBadge, useZone } from './parts.tsx';
 import type { Connection, IntegrationStatus, ProviderLocations } from './shapes.ts';
 import { connectionExplanation, dateTime, dayAwareTime, jobName, join, posEvent, posOutcome, supportLevel } from './words.ts';
 
-const retryMenu = 'The POS location is saved. Use “Update the menu from the POS” to try the menu again.';
-const menuTitle = 'Location chosen. Menu not imported.';
+const retryMenu = () => t('The POS location is saved. Use “Update the menu from the POS” to try the menu again.');
+const menuTitle = () => t('Location chosen. Menu not imported.');
 
 /** Everything the server refused, except the end of the session, which is handled for every screen. */
 const refusedBy = (error: unknown): ApiError => {
@@ -44,8 +45,8 @@ export function PosScreen() {
         failed = refusedBy(error);
       }),
     );
-    if (failed) runner.fail(`${(failed as ApiError).message} ${retryMenu}`, menuTitle);
-    else if (done) runner.confirm('POS location chosen and menu imported');
+    if (failed) runner.fail(`${(failed as ApiError).message} ${retryMenu()}`, menuTitle());
+    else if (done) runner.confirm(t('POS location chosen and menu imported'));
   };
 
   const updateMenu = async (connection: Connection) => {
@@ -53,17 +54,17 @@ export function PosScreen() {
     const ok = await runner.run('import-menu', async () => {
       added = (await owner.command('pos.importMenu', { connectionId: connection.id })).result?.added;
     });
-    if (ok) runner.confirm(added === 0 ? 'Menu updated. No new items.' : added === 1 ? 'Menu updated. 1 new item.' : typeof added === 'number' ? `Menu updated. ${added} new items.` : 'Menu updated');
+    if (ok) runner.confirm(added === 0 ? t('Menu updated. No new items.') : added === 1 ? t('Menu updated. 1 new item.') : typeof added === 'number' ? t('Menu updated. %lld new items.', added) : t('Menu updated'));
   };
 
   const connected = (outcome: Outcome) => {
-    if (outcome === 'ready') runner.confirm('POS connected and menu imported');
-    else if (outcome === 'menuNotImported') runner.fail(retryMenu, menuTitle);
-    else runner.confirm('POS connected. Choose its location.');
+    if (outcome === 'ready') runner.confirm(t('POS connected and menu imported'));
+    else if (outcome === 'menuNotImported') runner.fail(retryMenu(), menuTitle());
+    else runner.confirm(t('POS connected. Choose its location.'));
   };
 
   return (
-    <Screen title="POS connection" back={back} runner={runner} load={load} waiting={POS_SHAPE} testId="pos">
+    <Screen title={t('POS connection')} back={back} runner={runner} load={load} waiting={POS_SHAPE} testId="pos">
       {(status) => {
         const connection = status.connection;
         return (
@@ -83,18 +84,18 @@ export function PosScreen() {
                       </p>
                     ) : null}
                   </div>
-                  {connection.externalLocationName ? <Fact label="POS location" value={connection.externalLocationName} /> : null}
-                  {connection.lastEventAt ? <Fact label="Last event received" value={dateTime(connection.lastEventAt, zone)} /> : null}
-                  {connection.lastAppliedAt ? <Fact label="Last ticket applied" value={dateTime(connection.lastAppliedAt, zone)} /> : null}
-                  {connection.lastReconciledAt ? <Fact label="Last full check" value={dateTime(connection.lastReconciledAt, zone)} /> : null}
+                  {connection.externalLocationName ? <Fact label={t('POS location')} value={connection.externalLocationName} /> : null}
+                  {connection.lastEventAt ? <Fact label={t('Last event received')} value={dateTime(connection.lastEventAt, zone)} /> : null}
+                  {connection.lastAppliedAt ? <Fact label={t('Last ticket applied')} value={dateTime(connection.lastAppliedAt, zone)} /> : null}
+                  {connection.lastReconciledAt ? <Fact label={t('Last full check')} value={dateTime(connection.lastReconciledAt, zone)} /> : null}
                 </Section>
                 {manages && connection.externalLocationId === null ? <LocationChoice busy={runner.pending.size > 0} pendingKey={(id) => runner.isPending(`map-${id}`)} choose={(id) => void choose(connection, id)} /> : null}
                 <div className="d-tools">
                   {owner.canAny(['pos.manage', 'config.manage']) && connection.externalLocationId !== null ? (
                     <Tool
-                      title="Update the menu from the POS"
+                      title={t('Update the menu from the POS')}
                       icon="download"
-                      note="Adds new POS items and keeps the recipes and stations you already set."
+                      note={t('Adds new POS items and keeps the recipes and stations you already set.')}
                       pending={runner.isPending('import-menu')}
                       act={() => void updateMenu(connection)}
                       testId="import-menu"
@@ -102,44 +103,44 @@ export function PosScreen() {
                   ) : null}
                   {owner.canAny(['pos.manage', 'exceptions.manage']) ? (
                     <Tool
-                      title="Check for missed tickets"
+                      title={t('Check for missed tickets')}
                       icon="again"
-                      note="Asks the POS for every order changed since the last check and applies anything that was missed."
+                      note={t('Asks the POS for every order changed since the last check and applies anything that was missed.')}
                       pending={runner.isPending('reconcile')}
-                      act={() => void runner.run('reconcile', () => owner.command('pos.reconcile', { connectionId: connection.id }), 'Check requested')}
+                      act={() => void runner.run('reconcile', () => owner.command('pos.reconcile', { connectionId: connection.id }), t('Check requested'))}
                       testId="reconcile"
                     />
                   ) : null}
                 </div>
                 {status.failedWork.length > 0 ? (
-                  <Section title="Failed work">
+                  <Section title={t('Failed work')}>
                     {status.failedWork.map((job) => (
                       <div className="o-row d-wrap" key={job.id}>
                         <span className="o-words">
                           <span className="o-row-title">{jobName(job.type)}</span>
                           {job.lastError ? <span className="o-row-detail">{job.lastError}</span> : null}
                           <span className="o-row-detail">
-                            Tried {job.attempts} of {job.maxAttempts} times
+                            {t('Tried %lld of %lld times', job.attempts, job.maxAttempts)}
                           </span>
                         </span>
                         {owner.can('exceptions.manage') ? (
-                          <ActionButton title="Try again" kind="plain" small pending={runner.isPending(`retry-${job.id}`)} onClick={() => void runner.run(`retry-${job.id}`, () => owner.command('pos.retryJob', { jobId: job.id }), 'Trying again. If it fails, it comes back to this list.')} />
+                          <ActionButton title={t('Try again')} kind="plain" small pending={runner.isPending(`retry-${job.id}`)} onClick={() => void runner.run(`retry-${job.id}`, () => owner.command('pos.retryJob', { jobId: job.id }), t('Trying again. If it fails, it comes back to this list.'))} />
                         ) : null}
                       </div>
                     ))}
                   </Section>
                 ) : null}
                 {status.intake ? (
-                  <Section title="Events from the POS">
-                    <Fact label="Applied" value={status.intake.applied} testId="intake-applied" />
-                    <Fact label="Repeated deliveries ignored" value={status.intake.duplicate} />
-                    <Fact label="Out-of-date deliveries ignored" value={status.intake.stale} />
-                    <Fact label="Waiting" value={status.intake.pending} />
-                    <Fact label="Failed" value={status.intake.failed} tone={status.intake.failed > 0 ? 'critical' : 'neutral'} />
+                  <Section title={t('Events from the POS')}>
+                    <Fact label={t('Applied')} value={status.intake.applied} testId="intake-applied" />
+                    <Fact label={t('Repeated deliveries ignored')} value={status.intake.duplicate} />
+                    <Fact label={t('Out-of-date deliveries ignored')} value={status.intake.stale} />
+                    <Fact label={t('Waiting')} value={status.intake.pending} />
+                    <Fact label={t('Failed')} value={status.intake.failed} tone={status.intake.failed > 0 ? 'critical' : 'neutral'} />
                   </Section>
                 ) : null}
                 {status.recentEvents.length > 0 ? (
-                  <Section title="Recent events">
+                  <Section title={t('Recent events')}>
                     {status.recentEvents.map((event) => (
                       <Row key={event.id} title={join([posEvent(event.eventType), event.externalOrderId])} detail={`${posOutcome(event.outcome ?? event.state)} · ${dayAwareTime(event.receivedAt, zone)}`} />
                     ))}
@@ -147,16 +148,16 @@ export function PosScreen() {
                 ) : null}
               </>
             ) : (
-              <EmptyCard title="No POS connected" icon="unplugged">
-                <p>Tickets reach the kitchen through a POS connection.</p>
-                {manages ? <ActionButton title="Connect" onClick={() => setSheet('connect')} testId="connect-pos" /> : null}
+              <EmptyCard title={t('No POS connected')} icon="unplugged">
+                <p>{t('Tickets reach the kitchen through a POS connection.')}</p>
+                {manages ? <ActionButton title={t('Connect')} onClick={() => setSheet('connect')} testId="connect-pos" /> : null}
               </EmptyCard>
             )}
             {status.capabilities ? (
-              <Section title="What this connection can do">
-                <Fact label="Provider" value={status.capabilities.displayName} />
-                <Fact label="Support level" value={supportLevel(status.capabilities.supportLevel)} />
-                <Fact label="Sends readiness back to the POS" value={status.capabilities.fulfillmentWriteBack ? 'Yes' : 'No'} />
+              <Section title={t('What this connection can do')}>
+                <Fact label={t('Provider')} value={status.capabilities.displayName} />
+                <Fact label={t('Support level')} value={supportLevel(status.capabilities.supportLevel)} />
+                <Fact label={t('Sends readiness back to the POS')} value={status.capabilities.fulfillmentWriteBack ? t('Yes') : t('No')} />
                 {status.capabilities.limitations.length > 0 ? (
                   <ul className="d-limits">
                     {status.capabilities.limitations.map((limitation) => (
@@ -171,19 +172,19 @@ export function PosScreen() {
             ) : null}
             {connection && manages ? (
               <Section>
-                <Row icon="unplugged" tone="critical" title={<span className="tone-critical">Disconnect</span>} onClick={() => setSheet('disconnect')} testId="disconnect-pos" />
+                <Row icon="unplugged" tone="critical" title={<span className="tone-critical">{t('Disconnect')}</span>} onClick={() => setSheet('disconnect')} testId="disconnect-pos" />
               </Section>
             ) : null}
             {sheet === 'connect' ? <ConnectSheet done={connected} onClose={close} /> : null}
             {sheet === 'disconnect' && connection ? (
               <ReasonSheet
-                title="Disconnect the POS?"
-                message="New tickets stop arriving in this kitchen until a POS is connected again."
-                confirm="Disconnect"
+                title={t('Disconnect the POS?')}
+                message={t('New tickets stop arriving in this kitchen until a POS is connected again.')}
+                confirm={t('Disconnect')}
                 danger
-                suggestions={['Changing POS', 'Connected the wrong account', 'Closing this location']}
+                suggestions={[t('Changing POS'), t('Connected the wrong account'), t('Closing this location')]}
                 submit={(reason) => owner.command('pos.disconnect', { connectionId: connection.id, reason })}
-                done={() => runner.confirm('POS disconnected. New tickets no longer arrive.')}
+                done={() => runner.confirm(t('POS disconnected. New tickets no longer arrive.'))}
                 onClose={close}
                 testId="disconnect-sheet"
               />
@@ -208,10 +209,10 @@ function Tool({ title, icon, note, pending, act, testId }: { title: string; icon
 function LocationChoice({ busy, pendingKey, choose }: { busy: boolean; pendingKey: (id: string) => boolean; choose: (externalLocationId: string) => void }) {
   const load = useLoad<ProviderLocations>('/integration/provider-locations');
   return (
-    <Section title="Choose the POS location" footer="Tickets from the location you choose arrive in this kitchen. Its menu is imported at the same time." testId="pos-locations">
+    <Section title={t('Choose the POS location')} footer={t('Tickets from the location you choose arrive in this kitchen. Its menu is imported at the same time.')} testId="pos-locations">
       {load.data ? (
         <>
-          {load.data.locations.length === 0 ? <p className="quiet d-inset">The POS account has no locations yet.</p> : null}
+          {load.data.locations.length === 0 ? <p className="quiet d-inset">{t('The POS account has no locations yet.')}</p> : null}
           {load.data.locations.map((location) => (
             <Row
               key={location.externalLocationId}
@@ -227,7 +228,7 @@ function LocationChoice({ busy, pendingKey, choose }: { busy: boolean; pendingKe
       ) : load.error ? (
         <div className="d-inset" data-testid="pos-locations-error">
           <p className="tone-warning">
-            <Icon name="alert" size={18} /> The POS didn’t send its locations. {load.error}
+            <Icon name="alert" size={18} /> {t('The POS didn’t send its locations.')} {load.error}
           </p>
           <Retry again={load.reload} small />
         </div>
@@ -280,24 +281,24 @@ function ConnectSheet({ done, onClose }: { done: (outcome: Outcome) => void; onC
     return ok;
   };
   return (
-    <FormSheet title="Connect POS" confirm="Connect" disabled={existing && !(merchantId.trim() && apiKey && signingSecret)} runner={runner} submit={submit} onClose={onClose} testId="connect-sheet">
+    <FormSheet title={t('Connect POS')} confirm={t('Connect')} disabled={existing && !(merchantId.trim() && apiKey && signingSecret)} runner={runner} submit={submit} onClose={onClose} testId="connect-sheet">
       <div className="d-head">
-        <strong>{owner.state.meta?.provider.label ?? 'Simulated POS'}</strong>
-        <Badge text="Testing" tone="neutral" icon="hammer" />
+        <strong>{owner.state.meta?.provider.label ?? t('Simulated POS')}</strong>
+        <Badge text={t('Testing')} tone="neutral" icon="hammer" />
       </div>
-      <p className="quiet">This build connects to the Simulated POS only. It sends synthetic tickets through the same path a real POS would use. No real POS is contacted.</p>
+      <p className="quiet">{t('This build connects to the Simulated POS only. It sends synthetic tickets through the same path a real POS would use. No real POS is contacted.')}</p>
       <div>
         <label className="choice">
           <input type="checkbox" checked={existing} onChange={(e) => setExisting(e.target.checked)} data-testid="connect-existing" />
-          <span>Use an existing simulator merchant</span>
+          <span>{t('Use an existing simulator merchant')}</span>
         </label>
-        <p className="o-note">{existing ? 'Credentials are stored encrypted on the server and never shown again.' : 'A new synthetic merchant with a sample menu is created for this location.'}</p>
+        <p className="o-note">{existing ? t('Credentials are stored encrypted on the server and never shown again.') : t('A new synthetic merchant with a sample menu is created for this location.')}</p>
       </div>
       {existing ? (
         <>
-          <Field label="Merchant ID">{(id) => <input id={id} autoComplete="off" autoCapitalize="none" spellCheck={false} value={merchantId} onChange={(e) => setMerchantId(e.target.value)} />}</Field>
-          <Field label="API key">{(id) => <input id={id} type="password" autoComplete="off" value={apiKey} onChange={(e) => setApiKey(e.target.value)} />}</Field>
-          <Field label="Signing secret">{(id) => <input id={id} type="password" autoComplete="off" value={signingSecret} onChange={(e) => setSigningSecret(e.target.value)} />}</Field>
+          <Field label={t('Merchant ID')}>{(id) => <input id={id} autoComplete="off" autoCapitalize="none" spellCheck={false} value={merchantId} onChange={(e) => setMerchantId(e.target.value)} />}</Field>
+          <Field label={t('API key')}>{(id) => <input id={id} type="password" autoComplete="off" value={apiKey} onChange={(e) => setApiKey(e.target.value)} />}</Field>
+          <Field label={t('Signing secret')}>{(id) => <input id={id} type="password" autoComplete="off" value={signingSecret} onChange={(e) => setSigningSecret(e.target.value)} />}</Field>
         </>
       ) : null}
     </FormSheet>

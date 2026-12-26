@@ -1,8 +1,10 @@
 // The six digits that come by email: one field, asking for another, and the proof that it is still the
 // same person at this screen. Used before signing in and in My account alike.
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { t } from '../i18n.ts';
 import { ApiError } from '../api.ts';
 import { ActionButton, Banner } from '../ui/parts.tsx';
+import { tx } from '../ui/words.tsx';
 import { SlowNote } from '../ui/wait.tsx';
 import { Field, useOwner } from './kit.tsx';
 import type { Proof } from './model.ts';
@@ -20,7 +22,7 @@ const words = (error: unknown): string => (error instanceof Error ? error.messag
  * One field for all six digits, so that pasting, the phone's suggestion from the message and a screen
  * reader all work as in any other field.
  */
-export function CodeField({ value, onChange, error, busy = false, hint = 'Six digits. It works for 10 minutes.', focus = false, testId = 'code' }: {
+export function CodeField({ value, onChange, error, busy = false, hint, focus = false, testId = 'code' }: {
   value: string;
   onChange: (code: string) => void;
   error: string | null;
@@ -41,7 +43,7 @@ export function CodeField({ value, onChange, error, busy = false, hint = 'Six di
   }, [error]);
   return (
     <div className="o-field">
-      <label htmlFor={id}>Code</label>
+      <label htmlFor={id}>{t('Code')}</label>
       <span className="o-digits">
         <input
           ref={field}
@@ -64,7 +66,7 @@ export function CodeField({ value, onChange, error, busy = false, hint = 'Six di
       </span>
       {error ? null : (
         <p id={`${id}-hint`} className="o-note">
-          {hint}
+          {hint ?? t('Six digits. It works for 10 minutes.')}
         </p>
       )}
       {/* Always there, so that what goes into it is read aloud. */}
@@ -104,7 +106,7 @@ export function Resend({ asked, again, disabled = false }: { asked: Asked; again
     setSaid(null);
     try {
       await again();
-      setSaid({ text: 'A new code is on its way. Use the newest one.', good: true });
+      setSaid({ text: t('A new code is on its way. Use the newest one.'), good: true });
     } catch (error) {
       const wait = error instanceof ApiError ? error.retryAfterSeconds : null;
       if (wait) {
@@ -119,8 +121,7 @@ export function Resend({ asked, again, disabled = false }: { asked: Asked; again
   return (
     <div className="o-resend">
       <button type="button" className="link" disabled={disabled || busy || left > 0} onClick={() => void go()} data-testid="code-again">
-        Send a new code
-        {left > 0 ? <span className="o-left"> in {clockOf(left)}</span> : null}
+        {left > 0 ? tx('Send a new code in %@', <span className="o-left">{clockOf(left)}</span>) : t('Send a new code')}
       </button>
       <p role="status" className={said && !said.good ? 'o-note tone-critical' : 'o-note'} data-testid="code-again-note">
         {said?.text}
@@ -178,7 +179,7 @@ export function CodeStep({ asked, sent, again, use, other }: {
         value={code}
         busy={busy}
         error={refusal?.text ?? null}
-        hint="Six digits. They are checked as soon as you enter the last one."
+        hint={t('Six digits. They are checked as soon as you enter the last one.')}
         focus
         onChange={(next) => {
           setCode(next);
@@ -186,7 +187,7 @@ export function CodeStep({ asked, sent, again, use, other }: {
           if (next !== code) void send(next);
         }}
       />
-      {refusal?.retry ? <ActionButton title="Try again" icon="again" kind="plain" onClick={() => void send(code)} testId="code-retry" /> : null}
+      {refusal?.retry ? <ActionButton title={t('Try again')} icon="again" kind="plain" onClick={() => void send(code)} testId="code-retry" /> : null}
       <SlowNote on={busy} />
       <div className="o-code-ways">
         <Resend asked={asked} again={again} disabled={busy} />
@@ -233,7 +234,7 @@ export function useProof() {
 }
 
 /** The password, or a code sent to the confirmed address. The button of the form around it sends it. */
-export function ProofFields({ of, label = 'Your password', testId }: { of: ReturnType<typeof useProof>['fields']; label?: string; testId: string }) {
+export function ProofFields({ of, label, testId }: { of: ReturnType<typeof useProof>['fields']; label?: string; testId: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const ask = async () => {
@@ -255,18 +256,18 @@ export function ProofFields({ of, label = 'Your password', testId }: { of: Retur
   return (
     <div className="o-proof">
       {!of.coded ? (
-        <Secret label={label} complete="current-password" value={of.password} onChange={of.setPassword} testId={testId} />
+        <Secret label={label ?? t('Your password')} complete="current-password" value={of.password} onChange={of.setPassword} testId={testId} />
       ) : !of.mail ? (
-        <Banner tone="warning" text="This needs a code sent to your email, and Relay can’t send email right now." testId="proof-no-mail" />
+        <Banner tone="warning" text={t('This needs a code sent to your email, and Relay can’t send email right now.')} testId="proof-no-mail" />
       ) : of.asked ? (
         <div>
-          <CodeField value={of.code} onChange={of.setCode} error={null} hint={`We sent it to ${of.email}. It works for 10 minutes.`} focus testId={`${testId}-code`} />
+          <CodeField value={of.code} onChange={of.setCode} error={null} hint={t('We sent it to %@. It works for 10 minutes.', of.email)} focus testId={`${testId}-code`} />
           <Resend asked={of.asked} again={ask} />
         </div>
       ) : (
         <div className="o-proof-ask">
-          <p className="quiet">To show that it’s you, enter a code we send to {of.email}.</p>
-          <ActionButton title="Email me a code" icon="envelope" kind="plain" pending={busy} onClick={() => void first()} testId={`${testId}-ask`} />
+          <p className="quiet">{t('To show that it’s you, enter a code we send to %@.', of.email)}</p>
+          <ActionButton title={t('Email me a code')} icon="envelope" kind="plain" pending={busy} onClick={() => void first()} testId={`${testId}-ask`} />
           <p role="alert" className="o-note tone-critical">
             {error}
           </p>
@@ -275,7 +276,7 @@ export function ProofFields({ of, label = 'Your password', testId }: { of: Retur
       {/* The same button either way, so the keyboard stays on it. */}
       {of.withPassword && of.mail ? (
         <button type="button" className="link" onClick={() => of.setByCode(!of.coded)} data-testid={`${testId}-other`}>
-          {of.coded ? 'Use my password instead' : 'Use an emailed code instead'}
+          {of.coded ? t('Use my password instead') : t('Use an emailed code instead')}
         </button>
       ) : null}
     </div>

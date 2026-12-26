@@ -1,5 +1,6 @@
 // The Setup tab: what is arranged once and then left alone, and the person's own way out.
 import { useState } from 'react';
+import { t } from '../../i18n.ts';
 import { role } from '../../format.ts';
 import { defaultTargetMinutes } from '../../kitchen.ts';
 import { TESTING_TOOLS } from '../../tools.ts';
@@ -27,7 +28,7 @@ export function SetupScreen() {
   const several = placesOf(session).length > 1;
   const lead = owner.canAny(mayLeadSetup);
   return (
-    <Screen title="Setup" runner={runner} testId="setup">
+    <Screen title={t('Setup')} runner={runner} testId="setup">
       <Section>
         <div className="o-row d-who">
           <span className="o-words">
@@ -36,58 +37,58 @@ export function SetupScreen() {
             {meta ? <span className="o-row-detail">{meta.environment.label}</span> : null}
           </span>
         </div>
-        {several ? <Row to="/setup/location" icon="swap" title="Switch location" testId="more-switch" /> : null}
-        {lead && real ? <Row to="/setup/checklist" icon="checklist" title="Setup checklist" testId="more-setup" /> : null}
+        {several ? <Row to="/setup/location" icon="swap" title={t('Switch location')} testId="more-switch" /> : null}
+        {lead && real ? <Row to="/setup/checklist" icon="checklist" title={t('Setup checklist')} testId="more-setup" /> : null}
         {/* The demo has one location, and only an owner may add to a real restaurant. */}
-        {real && place.role === 'owner' ? <Row icon="plus" title="Add location" onClick={() => setAdding(true)} testId="add-location" /> : null}
+        {real && place.role === 'owner' ? <Row icon="plus" title={t('Add location')} onClick={() => setAdding(true)} testId="add-location" /> : null}
       </Section>
       <DemoSection runner={runner} full />
       {/* A section is shown only when this person can open something in it. */}
       {owner.canAny(['recipes.manage', 'config.manage', 'pos.manage']) ? (
-        <Section title="Menu and stations">
-          <Row to="/setup/menu" icon="routing" title="Menu and routing" testId="more-menu" />
-          <Row to="/setup/categories" icon="category" title="Routing by category" testId="more-categories" />
-          <Row to="/setup/stations" icon="grid" title="Stations" testId="more-stations" />
+        <Section title={t('Menu and stations')}>
+          <Row to="/setup/menu" icon="routing" title={t('Menu and routing')} testId="more-menu" />
+          <Row to="/setup/categories" icon="category" title={t('Routing by category')} testId="more-categories" />
+          <Row to="/setup/stations" icon="grid" title={t('Stations')} testId="more-stations" />
           {/* Recipes live with the stock they use. They stay here for someone without the Inventory tab. */}
-          {owner.can('inventory.view') ? null : <Row to="/setup/recipes" icon="book" title="Recipes" testId="more-recipes" />}
+          {owner.can('inventory.view') ? null : <Row to="/setup/recipes" icon="book" title={t('Recipes')} testId="more-recipes" />}
         </Section>
       ) : null}
       {owner.canAny(['team.manage', 'team.kitchen', 'devices.manage']) ? (
-        <Section title="Team and devices">
-          {owner.canAny(['team.manage', 'team.kitchen']) ? <Row to="/setup/team" icon="people" title="Team" testId="more-team" /> : null}
-          {owner.can('devices.manage') ? <Row to="/setup/devices" icon="tablet" title="Devices" testId="more-devices" /> : null}
+        <Section title={t('Team and devices')}>
+          {owner.canAny(['team.manage', 'team.kitchen']) ? <Row to="/setup/team" icon="people" title={t('Team')} testId="more-team" /> : null}
+          {owner.can('devices.manage') ? <Row to="/setup/devices" icon="tablet" title={t('Devices')} testId="more-devices" /> : null}
         </Section>
       ) : null}
       <AccountRows />
       {lead || (real && owner.canAny(maySeePos)) ? (
-        <Section title={real ? 'POS and restaurant' : 'Restaurant'}>
-          {real && owner.canAny(maySeePos) ? <Row to="/setup/pos" icon="plug" title="POS connection" testId="more-integration" /> : null}
-          {lead ? <Row to="/setup/restaurant" icon="storefront" title="Restaurant settings" testId="more-settings" /> : null}
+        <Section title={real ? t('POS and restaurant') : t('Restaurant')}>
+          {real && owner.canAny(maySeePos) ? <Row to="/setup/pos" icon="plug" title={t('POS connection')} testId="more-integration" /> : null}
+          {lead ? <Row to="/setup/restaurant" icon="storefront" title={t('Restaurant settings')} testId="more-settings" /> : null}
         </Section>
       ) : null}
       {owner.canAny(['orders.view', 'audit.view', 'export.run', 'business.manage', ...mayReview]) ? (
-        <Section title="Records">
-          {owner.can('orders.view') ? <Row to="/days" icon="calendar" title="Daily review" testId="more-daily" /> : null}
-          {owner.canAny(mayReview) ? <Row to="/setup/problems" icon="alertCircle" title="Exceptions" testId="more-exceptions" /> : null}
-          {owner.can('audit.view') ? <Row to="/setup/audit" icon="records" title="Audit log" testId="more-audit" /> : null}
-          {owner.can('export.run') ? <Row to="/setup/export" icon="export" title="Export" testId="more-export" /> : null}
-          {owner.canAny(['exceptions.manage', 'business.manage', 'diagnostics.view']) ? <Row to="/setup/recovery" icon="firstAid" title="Recovery" testId="more-recovery" /> : null}
+        <Section title={t('Records')}>
+          {owner.can('orders.view') ? <Row to="/days" icon="calendar" title={t('Daily review')} testId="more-daily" /> : null}
+          {owner.canAny(mayReview) ? <Row to="/setup/problems" icon="alertCircle" title={t('Exceptions')} testId="more-exceptions" /> : null}
+          {owner.can('audit.view') ? <Row to="/setup/audit" icon="records" title={t('Audit log')} testId="more-audit" /> : null}
+          {owner.can('export.run') ? <Row to="/setup/export" icon="export" title={t('Export')} testId="more-export" /> : null}
+          {owner.canAny(['exceptions.manage', 'business.manage', 'diagnostics.view']) ? <Row to="/setup/recovery" icon="firstAid" title={t('Recovery')} testId="more-recovery" /> : null}
         </Section>
       ) : null}
       <OpenDemoSection runner={runner} />
       {TESTING_TOOLS && real && owner.can('pos.manage') && meta?.developmentControls ? (
-        <Section title="Testing tools" footer="Sends synthetic tickets through the same intake path a real POS would use.">
-          <Row to="/setup/simulated-pos" icon="hammer" title="Simulated POS" testId="more-simpos" />
+        <Section title={t('Testing tools')} footer={t('Sends synthetic tickets through the same intake path a real POS would use.')}>
+          <Row to="/setup/simulated-pos" icon="hammer" title={t('Simulated POS')} testId="more-simpos" />
         </Section>
       ) : null}
       <Section>
-        <Row icon="signOut" tone="critical" title={<span className="tone-critical">Sign out</span>} onClick={() => setLeaving(true)} testId="sign-out" />
+        <Row icon="signOut" tone="critical" title={<span className="tone-critical">{t('Sign out')}</span>} onClick={() => setLeaving(true)} testId="sign-out" />
       </Section>
       {adding ? <AddLocationSheet onClose={() => setAdding(false)} /> : null}
       {leaving ? (
         <ConfirmSheet
-          title="Sign out of Relay on this device?"
-          confirm="Sign out"
+          title={t('Sign out of Relay on this device?')}
+          confirm={t('Sign out')}
           act={() => {
             navigate('/', { replace: true });
             void owner.signOut();
@@ -112,17 +113,17 @@ function AddLocationSheet({ onClose }: { onClose: () => void }) {
   const submit = async () => {
     const ok = await runner.run('add-location', () => owner.createLocation({ locationName: wanted, timezone, serviceDayCutoff: cutoff }));
     if (ok) {
-      messages?.show(`${wanted} is open and ready to set up`, true);
+      messages?.show(t('%@ is open and ready to set up', wanted), true);
       navigate('/today');
     }
     return ok;
   };
   return (
-    <FormSheet title="Add location" confirm="Add and open" disabled={wanted === '' || !/^\d{2}:\d{2}$/.test(cutoff)} runner={runner} submit={submit} onClose={onClose} testId="location-sheet">
-      <p className="quiet">A new location of {place?.businessName}. It starts empty, with its own menu, stock, stations, team and devices.</p>
-      <Field label="Name">{(id) => <input id={id} autoComplete="off" maxLength={120} placeholder="e.g. Riverside" value={name} onChange={(e) => setName(e.target.value)} data-testid="new-location-name" />}</Field>
+    <FormSheet title={t('Add location')} confirm={t('Add and open')} disabled={wanted === '' || !/^\d{2}:\d{2}$/.test(cutoff)} runner={runner} submit={submit} onClose={onClose} testId="location-sheet">
+      <p className="quiet">{t('A new location of %@. It starts empty, with its own menu, stock, stations, team and devices.', place?.businessName ?? '')}</p>
+      <Field label={t('Name')}>{(id) => <input id={id} autoComplete="off" maxLength={120} placeholder={t('e.g. Riverside')} value={name} onChange={(e) => setName(e.target.value)} data-testid="new-location-name" />}</Field>
       <ZoneField value={timezone} onChange={setTimezone} />
-      <Field label="Service day starts at" hint="Orders placed after midnight but before this time count toward the previous day. You can change this later.">
+      <Field label={t('Service day starts at')} hint={t('Orders placed after midnight but before this time count toward the previous day. You can change this later.')}>
         {(id, describedBy) => <input id={id} type="time" aria-describedby={describedBy} value={cutoff} onChange={(e) => setCutoff(e.target.value.slice(0, 5))} data-testid="new-location-cutoff" />}
       </Field>
     </FormSheet>
@@ -136,7 +137,7 @@ export function LocationScreen() {
   const places = session ? placesOf(session) : [];
   const names = [...new Set(places.map((p) => p.businessId))];
   return (
-    <Screen title="Switch location" back={toSetup} testId="locations">
+    <Screen title={t('Switch location')} back={toSetup} testId="locations">
       {names.map((businessId) => {
         const here = places.filter((p) => p.businessId === businessId);
         return (
@@ -157,7 +158,7 @@ export function LocationScreen() {
                     current ? (
                       <span className="tone-info d-current">
                         <Icon name="check" size={20} />
-                        <span className="sr-only">Current location</span>
+                        <span className="sr-only">{t('Current location')}</span>
                       </span>
                     ) : null
                   }
@@ -190,7 +191,7 @@ export function PinScreen() {
     }
   };
   return (
-    <Screen title="My PIN" back={toSetup} runner={runner} testId="pin">
+    <Screen title={t('My PIN')} back={toSetup} runner={runner} testId="pin">
       <form
         className="o-card d-form"
         onSubmit={(event) => {
@@ -198,7 +199,7 @@ export function PinScreen() {
           void save();
         }}
       >
-        <Field label="New PIN (4 to 8 digits)" hint="Your PIN unlocks shared kitchen devices as you. Don’t share it.">
+        <Field label={t('New PIN (4 to 8 digits)')} hint={t('Your PIN unlocks shared kitchen devices as you. Don’t share it.')}>
           {(id, describedBy) => (
             <input
               id={id}
@@ -217,17 +218,17 @@ export function PinScreen() {
           )}
         </Field>
         {/* Typed twice: a PIN is hidden as it is entered, and a slip would lock its owner out. */}
-        <Field label="New PIN again" error={differs ? 'The two PINs don’t match.' : null}>
+        <Field label={t('New PIN again')} error={differs ? t('The two PINs don’t match.') : null}>
           {(id, describedBy) => <input id={id} type="password" inputMode="numeric" autoComplete="off" maxLength={8} aria-describedby={describedBy} aria-invalid={differs || undefined} value={again} onChange={(e) => setAgain(e.target.value)} data-testid="pin-again" />}
         </Field>
         <div className="d-save">
           <button type="submit" className="button button-action" disabled={!formed || pin !== again || runner.isPending('pin')} aria-busy={runner.isPending('pin') || undefined} data-testid="pin-save">
-            <span>Save PIN</span>
+            <span>{t('Save PIN')}</span>
           </button>
           <p role="status">
             {saved ? (
               <span className="o-good" data-testid="pin-saved">
-                <Icon name="done" /> PIN saved. Use it from now on.
+                <Icon name="done" /> {t('PIN saved. Use it from now on.')}
               </span>
             ) : null}
           </p>
@@ -275,9 +276,9 @@ export function RestaurantScreen() {
     }
   };
   const back = useBackToSetup();
-  if (!owner.canAny(mayLeadSetup)) return <NoAccess title="Restaurant settings" />;
+  if (!owner.canAny(mayLeadSetup)) return <NoAccess title={t('Restaurant settings')} />;
   return (
-    <Screen title="Restaurant settings" back={back} runner={runner} testId="restaurant">
+    <Screen title={t('Restaurant settings')} back={back} runner={runner} testId="restaurant">
       <form
         className="d-form-plain"
         onSubmit={(event) => {
@@ -286,43 +287,43 @@ export function RestaurantScreen() {
         }}
       >
         <div className="o-card d-form">
-          <Field label="Name">{(id) => <input id={id} autoComplete="off" maxLength={80} value={form.name} onChange={(e) => patch({ name: e.target.value })} data-testid="location-name" />}</Field>
+          <Field label={t('Name')}>{(id) => <input id={id} autoComplete="off" maxLength={80} value={form.name} onChange={(e) => patch({ name: e.target.value })} data-testid="location-name" />}</Field>
           <ZoneField value={form.timezone} onChange={(timezone) => patch({ timezone })} />
-          <Field label="Service day starts at" hint="Orders placed after midnight but before this time count toward the previous day.">
+          <Field label={t('Service day starts at')} hint={t('Orders placed after midnight but before this time count toward the previous day.')}>
             {(id, describedBy) => <input id={id} type="time" aria-describedby={describedBy} value={form.serviceDayCutoff} onChange={(e) => patch({ serviceDayCutoff: e.target.value.slice(0, 5) })} data-testid="cutoff" />}
           </Field>
         </div>
         <div className="o-card d-form">
           <div className="d-target">
             <span id="target-label" className="o-row-title">
-              Target time per order
+              {t('Target time per order')}
             </span>
-            <Stepper value={minutes} min={1} max={120} unit="min" label="Target time per order, in minutes" onChange={(targetTicketMinutes) => patch({ targetTicketMinutes })} testId="target" />
+            <Stepper value={minutes} min={1} max={120} unit={t('min')} label={t('Target time per order, in minutes')} onChange={(targetTicketMinutes) => patch({ targetTicketMinutes })} testId="target" />
           </div>
-          <p className="o-note">From when an order reaches the kitchen until it is handed off. An order that takes longer counts as late on Today, and its clock in the kitchen changes colour at this time.</p>
+          <p className="o-note">{t('From when an order reaches the kitchen until it is handed off. An order that takes longer counts as late on Today, and its clock in the kitchen changes colour at this time.')}</p>
         </div>
         <div className="d-save">
           <button type="submit" className="button button-action" disabled={!valid || !changed || runner.isPending('save')} aria-busy={runner.isPending('save') || undefined} data-testid="save-settings">
-            <span>Save</span>
+            <span>{t('Save')}</span>
           </button>
           {/* Gone again as soon as anything is edited, so it never claims unsaved changes are saved. */}
           <p role="status">
             {changed ? (
               <span className="quiet" data-testid="settings-unsaved">
-                <Icon name="pencil" /> Changes not saved yet
+                <Icon name="pencil" /> {t('Changes not saved yet')}
               </span>
             ) : savedOnce ? (
               <span className="o-good" data-testid="settings-saved">
-                <Icon name="done" /> Saved
+                <Icon name="done" /> {t('Saved')}
               </span>
             ) : null}
           </p>
         </div>
       </form>
-      <Section title="About this build">
-        <Fact label="Environment" value={meta?.environment.label ?? dash} />
-        <Fact label="POS provider" value={meta?.provider.label ?? dash} />
-        <Fact label="Data" value={session?.environment.synthetic ? 'Synthetic test data' : 'Live'} />
+      <Section title={t('About this build')}>
+        <Fact label={t('Environment')} value={meta?.environment.label ?? dash} />
+        <Fact label={t('POS provider')} value={meta?.provider.label ?? dash} />
+        <Fact label={t('Data')} value={session?.environment.synthetic ? t('Synthetic test data') : t('Live')} />
       </Section>
     </Screen>
   );
@@ -336,7 +337,7 @@ export function Stepper({ value, min, max, unit, label, onChange, testId }: { va
   return (
     // biome-ignore lint/a11y/useSemanticElements: one number and its two buttons, named together
     <div className="d-stepper" role="group" aria-label={label}>
-      <button type="button" className="d-step" aria-label="Less" disabled={value <= min} onClick={() => onChange(clamp(value - 1))} data-testid={`${testId}-less`}>
+      <button type="button" className="d-step" aria-label={t('Less')} disabled={value <= min} onClick={() => onChange(clamp(value - 1))} data-testid={`${testId}-less`}>
         <Icon name="minus" />
       </button>
       <label>
@@ -357,7 +358,7 @@ export function Stepper({ value, min, max, unit, label, onChange, testId }: { va
         />
         {unit ? <span aria-hidden="true">{unit}</span> : null}
       </label>
-      <button type="button" className="d-step" aria-label="More" disabled={value >= max} onClick={() => onChange(clamp(value + 1))} data-testid={`${testId}-more`}>
+      <button type="button" className="d-step" aria-label={t('More')} disabled={value >= max} onClick={() => onChange(clamp(value + 1))} data-testid={`${testId}-more`}>
         <Icon name="plus" />
       </button>
     </div>
@@ -371,9 +372,9 @@ export function NoAccess({ title }: { title: string }) {
         <span className="empty-mark">
           <Icon name="lock" size={34} />
         </span>
-        <h2>No access</h2>
-        <p>Your role doesn’t include this.</p>
-        <ActionButton title="Go to Setup" kind="plain" onClick={() => navigate('/setup')} />
+        <h2>{t('No access')}</h2>
+        <p>{t('Your role doesn’t include this.')}</p>
+        <ActionButton title={t('Go to Setup')} kind="plain" onClick={() => navigate('/setup')} />
       </div>
     </Screen>
   );

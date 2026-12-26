@@ -2,6 +2,7 @@
 // and Setup, as in the iPad app.
 import { useEffect, useRef, useState } from 'react';
 // First, so what a group of screens adds in its own file comes after it.
+import { t } from '../i18n.ts';
 import './owner.css';
 import './wait.css';
 import type { LiveStore } from '../live.ts';
@@ -22,11 +23,11 @@ import { stockRoutes } from './stock/routes.tsx';
 const routes = [...dayRoutes, ...stockRoutes];
 
 /** The four tabs of the iPad app, each shown to those who can open something in it. */
-const TABS: { path: string; label: string; icon: IconName; needs: string[] | null }[] = [
-  { path: '/today', label: 'Today', icon: 'sun', needs: ['orders.view', 'kitchen.view'] },
-  { path: '/kitchen', label: 'Kitchen', icon: 'flame', needs: ['kitchen.view', 'expedite.view', 'kitchen.work'] },
-  { path: '/inventory', label: 'Inventory', icon: 'package', needs: ['inventory.view'] },
-  { path: '/setup', label: 'Setup', icon: 'gear', needs: null },
+const tabsFor = (): { path: string; label: string; icon: IconName; needs: string[] | null }[] => [
+  { path: '/today', label: t('Today'), icon: 'sun', needs: ['orders.view', 'kitchen.view'] },
+  { path: '/kitchen', label: t('Kitchen'), icon: 'flame', needs: ['kitchen.view', 'expedite.view', 'kitchen.work'] },
+  { path: '/inventory', label: t('Inventory'), icon: 'package', needs: ['inventory.view'] },
+  { path: '/setup', label: t('Setup'), icon: 'gear', needs: null },
 ];
 
 /** The demo arrives set up and has no POS, so these have nothing to say there. */
@@ -60,9 +61,9 @@ function OwnerScreens() {
       <Rooms model={model} />
       {state.openingDemo ? (
         <WaitingRoom
-          title={state.openingDemo === 'over' ? 'Starting the demo over' : 'Getting the demo restaurant ready'}
-          text="A menu, stock on the shelves and two sample orders. This takes a few seconds."
-          slow="This takes longer than usual. It is still being made, so there is nothing to press again."
+          title={state.openingDemo === 'over' ? t('Starting the demo over') : t('Getting the demo restaurant ready')}
+          text={t('A menu, stock on the shelves and two sample orders. This takes a few seconds.')}
+          slow={t('This takes longer than usual. It is still being made, so there is nothing to press again.')}
         />
       ) : null}
     </>
@@ -91,7 +92,7 @@ function Rooms({ model }: { model: OwnerModel }) {
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [model]);
   const ready = state.phase === 'ready' && state.place !== null;
-  const tabs = TABS.filter((tab) => tab.needs === null || model.canAny(tab.needs));
+  const tabs = tabsFor().filter((tab) => tab.needs === null || model.canAny(tab.needs));
   const home = tabs[0]?.path ?? '/setup';
   useEffect(() => {
     if (ready && BEFORE.has(path)) navigate(path === ACCOUNT ? '/setup' : home, { replace: true });
@@ -143,10 +144,10 @@ function Rooms({ model }: { model: OwnerModel }) {
   const otherClock = zoneNote(state.place.location.timezone, browserZone());
   if (demo && NOT_IN_DEMO.has(path)) {
     screen = (
-      <Screen title="Not in the demo" back={toSetup}>
+      <Screen title={t('Not in the demo')} back={toSetup}>
         <div className="o-card">
-          <Empty title="The demo restaurant is already set up" icon="mask" testId="not-in-demo">
-            It has no POS to connect. Send a sample order to see a ticket arrive.
+          <Empty title={t('The demo restaurant is already set up')} icon="mask" testId="not-in-demo">
+            {t('It has no POS to connect. Send a sample order to see a ticket arrive.')}
           </Empty>
         </div>
       </Screen>
@@ -155,7 +156,7 @@ function Rooms({ model }: { model: OwnerModel }) {
   return (
     <OwnerContext.Provider value={model}>
       <div className="o-shell">
-        <nav className="o-nav" aria-label="Main">
+        <nav className="o-nav" aria-label={t('Main')}>
           <p className="o-place">
             <strong>{state.place.businessName}</strong>
             <span>{state.place.location.name}</span>
@@ -193,9 +194,9 @@ function Rooms({ model }: { model: OwnerModel }) {
           ) : null}
           <NoticePlace.Provider value={notices}>
             {screen ?? (
-              <Screen title="Not found">
-                <Empty title="There is nothing at this address" icon="question">
-                  <ActionButton title={`Go to ${tabs[0]?.label ?? 'Setup'}`} onClick={() => navigate(home)} />
+              <Screen title={t('Not found')}>
+                <Empty title={t('There is nothing at this address')} icon="question">
+                  <ActionButton title={t('Go to %@', tabs[0]?.label ?? t('Setup'))} onClick={() => navigate(home)} />
                 </Empty>
               </Screen>
             )}
@@ -210,11 +211,14 @@ function Rooms({ model }: { model: OwnerModel }) {
 function Reconnecting({ live, timeZone, path }: { live: LiveStore; timeZone: string; path: string }) {
   const { lastSyncedAt } = useStore(live, live.getState);
   if (!useInterrupted(live)) return null;
-  const many = path === '/kitchen' ? 'These tickets' : path === '/today' || path === '/overview' ? 'These numbers' : null;
-  const age = lastSyncedAt ? `${many ? 'were' : 'was'} last updated at ${time(new Date(lastSyncedAt).toISOString(), timeZone)}.` : 'may be out of date.';
+  const at = lastSyncedAt ? time(new Date(lastSyncedAt).toISOString(), timeZone) : null;
+  let text: string;
+  if (path === '/kitchen') text = at ? t('Reconnecting. These tickets were last updated at %@.', at) : t('Reconnecting. These tickets may be out of date.');
+  else if (path === '/today' || path === '/overview') text = at ? t('Reconnecting. These numbers were last updated at %@.', at) : t('Reconnecting. These numbers may be out of date.');
+  else text = at ? t('Reconnecting. This screen was last updated at %@.', at) : t('Reconnecting. This screen may be out of date.');
   return (
     <div className="connection">
-      <Banner tone="warning" text={`Reconnecting. ${many ?? 'This screen'} ${age}`} testId="connection-banner" />
+      <Banner tone="warning" text={text} testId="connection-banner" />
     </div>
   );
 }

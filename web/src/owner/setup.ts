@@ -1,9 +1,21 @@
 // Where the way back leads from the screens that set a restaurant up. The same screens are opened
 // from the Setup tab, from the checklist and from a row on Today, so "back" goes where one came from.
+import { t } from '../i18n.ts';
 import { useOpenedFrom } from './router.tsx';
 
-export const toSetup = { to: '/setup', label: 'Setup' };
-export const toChecklist = { to: '/setup/checklist', label: 'Setup checklist' };
+// Read when it is shown: by then the language is known.
+export const toSetup = {
+  to: '/setup',
+  get label() {
+    return t('Setup');
+  },
+};
+export const toChecklist = {
+  to: '/setup/checklist',
+  get label() {
+    return t('Setup checklist');
+  },
+};
 
 const LEADS_HERE = new Set(['/setup', '/setup/checklist', '/setup/categories', '/setup/stations', '/setup/menu', '/setup/recipes', '/today', '/overview', '/inventory']);
 

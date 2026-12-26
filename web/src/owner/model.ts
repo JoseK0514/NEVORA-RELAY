@@ -1,5 +1,6 @@
 // Who is signed in as an owner or manager, which restaurant they are looking at, and how the
 // owner screens talk to the server. Every number and every rule stays on the server.
+import { t } from '../i18n.ts';
 import { ApiClient, ApiError, type CommandReceipt } from '../api.ts';
 import { LiveStore } from '../live.ts';
 import type { Meta, SessionLocation, SessionOverview } from '../types.ts';
@@ -61,8 +62,6 @@ interface TokenAndCode {
   /** For whoever may have one. */
   recoveryCode: string | null;
 }
-
-const DELETED = 'Your account is deleted.';
 
 /** How long to wait before asking again where to go: twice as long each time, up to the longest. */
 const FIRST_PAUSE_MS = 1000;
@@ -421,7 +420,7 @@ export class OwnerModel {
       }
     }
     this.deleting = false;
-    this.leave(DELETED, true);
+    this.leave(t('Your account is deleted.'), true);
   }
 
   private async isGone(error: unknown): Promise<boolean> {
@@ -439,7 +438,7 @@ export class OwnerModel {
         this.accessLost(second);
         return false;
       }
-      throw new ApiError('unreachable', 'Relay didn’t answer, so your account may already be deleted. Once you’re connected, try again: that finishes it or says that it is done.');
+      throw new ApiError('unreachable', t('Relay didn’t answer, so your account may already be deleted. Once you’re connected, try again: that finishes it or says that it is done.'));
     }
   }
 
@@ -450,7 +449,7 @@ export class OwnerModel {
   /** Another location of the restaurant being looked at, which is then opened. Only its owner may add one. */
   async createLocation(names: { locationName: string; timezone: string; serviceDayCutoff: string }): Promise<void> {
     const businessId = this.state.place?.businessId;
-    if (!businessId) throw new ApiError('server', 'Choose a restaurant first.');
+    if (!businessId) throw new ApiError('server', t('Choose a restaurant first.'));
     const name = names.locationName.trim().toLowerCase();
     const wanted = JSON.stringify([businessId, name]);
     const before = this.unanswered?.wanted === wanted ? this.unanswered.before : new Set(this.state.session ? placesOf(this.state.session).map((p) => p.location.id) : []);
@@ -535,13 +534,13 @@ export class OwnerModel {
   private accessLost(error?: ApiError): void {
     // The live updates may notice the end of the sign-in before the answer is here. What it meant is asked with that sign-in.
     if (this.deleting) return;
-    if (error?.code === 'ACCOUNT_DELETED') this.leave(DELETED, true);
-    else this.leave('Your access ended. Sign in again to continue.');
+    if (error?.code === 'ACCOUNT_DELETED') this.leave(t('Your account is deleted.'), true);
+    else this.leave(t('Your access ended. Sign in again to continue.'));
   }
 
   private at(path: string): string {
     const id = this.state.place?.location.id;
-    if (!id) throw new ApiError('server', 'Choose a restaurant first.');
+    if (!id) throw new ApiError('server', t('Choose a restaurant first.'));
     return `/locations/${id}${path}`;
   }
 
@@ -579,7 +578,7 @@ export class OwnerModel {
   /** Sends one command, once, whatever happens to the answer; open screens then reload. */
   async command(type: string, payload: Record<string, unknown>): Promise<CommandReceipt> {
     const id = this.state.place?.location.id;
-    if (!id) throw new ApiError('server', 'Choose a restaurant first.');
+    if (!id) throw new ApiError('server', t('Choose a restaurant first.'));
     const receipt = await this.guarded(() => this.api.command(id, type, payload));
     this.bump();
     return receipt;

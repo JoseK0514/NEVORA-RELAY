@@ -1,6 +1,7 @@
 // The building blocks every owner screen shares: loading, lists, rows and forms.
 import { createContext, type FormEvent, type ReactNode, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { t } from '../i18n.ts';
 import { ApiError } from '../api.ts';
 import { hands } from '../calm.ts';
 import { ActionRunner } from '../model.ts';
@@ -178,7 +179,7 @@ export const NoticePlace = createContext<HTMLElement | null>(null);
 function useTitle(title: string | null, kind: string | undefined): { name: string | null; spoken: string } {
   const given = useGivenName();
   const name = title ?? given;
-  return { name, spoken: name ?? kind ?? 'Loading' };
+  return { name, spoken: name ?? kind ?? t('Loading') };
 }
 
 /** One owner screen: its title, the way back, its actions, and its content once loaded. */
@@ -247,7 +248,7 @@ export function Screen<T>({ title, kind, called, back, actions, runner, load, al
 export function LoadFailed({ load }: { load: Loaded<unknown> }) {
   return (
     <div className="o-card" role="alert" data-testid={load.refused ? 'refused' : 'load-error'}>
-      <Empty title={load.refused ? 'No access' : 'Couldn’t load'} icon={load.refused ? 'lock' : 'alert'}>
+      <Empty title={load.refused ? t('No access') : t('Couldn’t load')} icon={load.refused ? 'lock' : 'alert'}>
         <p>{load.error}</p>
         {load.refused ? null : <Retry again={load.reload} />}
       </Empty>
@@ -260,10 +261,12 @@ function NotRefreshed({ load }: { load: Loaded<unknown> }) {
   const place = useContext(NoticePlace);
   const zone = useOwner().state.place?.location.timezone ?? browserZone();
   if (!place) return null;
-  const since = load.at === null ? '' : ` Last updated at ${time(new Date(load.at).toISOString(), zone)}.`;
+  const said = [t('Couldn’t refresh.')];
+  if (load.at !== null) said.push(t('Last updated at %@.', time(new Date(load.at).toISOString(), zone)));
+  if (!load.trying && load.error) said.push(load.error);
   return createPortal(
     <div className="stale">
-      <Banner tone="warning" text={load.trying ? `Couldn’t refresh.${since}` : `Couldn’t refresh.${since} ${load.error}`} action="Try again" onAction={() => void load.reload()} testId="load-error" />
+      <Banner tone="warning" text={said.join(' ')} action={t('Try again')} onAction={() => void load.reload()} testId="load-error" />
     </div>,
     place,
   );
@@ -290,10 +293,10 @@ export function Feedback({ runner }: { runner: ActionRunner }) {
   useConfirmations(runner, useMessages());
   if (feedback?.kind !== 'error') return null;
   return (
-    <Sheet title={feedback.title ?? 'Couldn’t do that'} alert onClose={() => runner.dismiss()} testId="refusal">
+    <Sheet title={feedback.title ?? t('Couldn’t do that')} alert onClose={() => runner.dismiss()} testId="refusal">
       <p>{feedback.message}</p>
       <div className="sheet-actions">
-        <ActionButton title="OK" onClick={() => runner.dismiss()} />
+        <ActionButton title={t('OK')} onClick={() => runner.dismiss()} />
       </div>
     </Sheet>
   );
@@ -421,7 +424,7 @@ export function FormSheet({ title, confirm, disabled = false, danger = false, su
         {children}
         <div className="sheet-actions">
           <button type="button" className="button button-plain" disabled={busy} onClick={close}>
-            <span>Cancel</span>
+            <span>{t('Cancel')}</span>
           </button>
           <button ref={button} type="submit" className={`button button-${danger ? 'danger' : 'action'}`} disabled={busy || disabled} aria-busy={busy || undefined} data-testid="sheet-confirm">
             {busy ? <span className="spinner" aria-hidden="true" /> : null}
@@ -445,13 +448,13 @@ export function LinkButton({ to, named, title, icon, kind = 'plain', small = fal
 }
 
 export function StockBadge({ status }: { status: string }) {
-  if (status === 'negative') return <Badge text="Below zero" tone="critical" icon="belowZero" testId="stock-status" />;
-  if (status === 'low') return <Badge text="Low" tone="warning" testId="stock-status" />;
-  return <Badge text="In stock" tone="good" testId="stock-status" />;
+  if (status === 'negative') return <Badge text={t('Below zero')} tone="critical" icon="belowZero" testId="stock-status" />;
+  if (status === 'low') return <Badge text={t('Low')} tone="warning" testId="stock-status" />;
+  return <Badge text={t('In stock')} tone="good" testId="stock-status" />;
 }
 
 /** Why something is done: ready-made reasons to tap, or the person's own words. The server wants three characters. */
-export function ReasonField({ value, onChange, label = 'Reason', hint = 'At least three characters. The reason is kept in the history.', suggestions = [] }: {
+export function ReasonField({ value, onChange, label, hint, suggestions = [] }: {
   value: string;
   onChange: (next: string) => void;
   label?: string;
@@ -461,7 +464,7 @@ export function ReasonField({ value, onChange, label = 'Reason', hint = 'At leas
   return (
     <div className="o-reason">
       {suggestions.length > 0 ? (
-        <div className="chips" role="group" aria-label="Suggested reasons">
+        <div className="chips" role="group" aria-label={t('Suggested reasons')}>
           {suggestions.map((suggestion) => (
             <button type="button" key={suggestion} className="chip" aria-pressed={value === suggestion} onClick={() => onChange(suggestion)} data-testid={`reason-choice-${suggestion}`}>
               {suggestion}
@@ -469,7 +472,7 @@ export function ReasonField({ value, onChange, label = 'Reason', hint = 'At leas
           ))}
         </div>
       ) : null}
-      <Field label={label} hint={hint}>
+      <Field label={label ?? t('Reason')} hint={hint}>
         {(id, describedBy) => <textarea id={id} aria-describedby={describedBy} rows={2} maxLength={300} value={value} onChange={(e) => onChange(e.target.value)} data-testid="reason-field" />}
       </Field>
     </div>
@@ -505,7 +508,7 @@ export function ReasonSheet({ title, message, confirm, suggestions, danger = fal
 }
 
 /** A question before something that is not easily taken back. A refusal is said in the sheet, where it was asked. */
-export function ConfirmSheet({ title, message, confirm, cancel = 'Cancel', danger = true, instead = null, act, done, onClose }: {
+export function ConfirmSheet({ title, message, confirm, cancel, danger = true, instead = null, act, done, onClose }: {
   title: string;
   message?: string;
   confirm: string;
@@ -534,7 +537,7 @@ export function ConfirmSheet({ title, message, confirm, cancel = 'Cancel', dange
       {refusal ? <Banner tone="critical" text={refusal} testId="form-refusal" /> : null}
       {message ? <p id={words}>{message}</p> : null}
       <div className="sheet-actions">
-        <ActionButton title={cancel} kind="plain" disabled={busy} onClick={close} />
+        <ActionButton title={cancel ?? t('Cancel')} kind="plain" disabled={busy} onClick={close} />
         {instead && !busy ? (
           <ActionButton title={instead.title} onClick={instead.go} testId={instead.testId} />
         ) : (

@@ -13,9 +13,8 @@ import './ui/wait.css';
 // Addresses under /owner are the owner's screens; everything else is the paired kitchen screen.
 const owner = location.pathname === '/owner' || location.pathname.startsWith('/owner/');
 
-// The kitchen follows the browser's language: Spanish when it is set to Spanish, English otherwise.
-// The owner's screens are in English only, and so is the kitchen board inside them.
-setLanguage(owner ? 'en' : pickLanguage(navigator.languages?.length ? navigator.languages : [navigator.language]));
+// Every screen follows the browser's language: Spanish when it is set to Spanish, English otherwise.
+setLanguage(pickLanguage(navigator.languages?.length ? navigator.languages : [navigator.language]));
 document.documentElement.lang = currentLanguage();
 const OwnerApp = lazy(() => import('./owner/OwnerApp.tsx'));
 

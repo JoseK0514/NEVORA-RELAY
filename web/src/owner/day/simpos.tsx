@@ -2,6 +2,7 @@
 // Everything here goes to the simulator, which owns its own orders and delivers events through the
 // same signed path a real POS would use. Nothing here writes tickets or stock directly.
 import { useState } from 'react';
+import { t } from '../../i18n.ts';
 import { ActionButton, Badge, Banner, Icon, Sheet } from '../../ui/parts.tsx';
 import { Field, FormSheet, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
 import { toSetup } from '../setup.ts';
@@ -20,9 +21,9 @@ export function SimulatedPosScreen() {
   const [sheet, setSheet] = useState<SimSheet | null>(null);
   if (!offered) {
     return (
-      <Screen title="Simulated POS" back={toSetup}>
-        <EmptyCard title="Not available here" icon="lock" testId="refused">
-          The testing tools are only on development servers.
+      <Screen title={t('Simulated POS')} back={toSetup}>
+        <EmptyCard title={t('Not available here')} icon="lock" testId="refused">
+          {t('The testing tools are only on development servers.')}
         </EmptyCard>
       </Screen>
     );
@@ -40,28 +41,28 @@ export function SimulatedPosScreen() {
   const close = () => setSheet(null);
   return (
     <Screen
-      title="Simulated POS"
+      title={t('Simulated POS')}
       back={toSetup}
       runner={runner}
       load={load}
       testId="simpos"
-      actions={<ActionButton title="New ticket" icon="plus" small onClick={() => setSheet({ kind: 'new' })} testId="simpos-new-ticket" disabled={!load.data} />}
+      actions={<ActionButton title={t('New ticket')} icon="plus" small onClick={() => setSheet({ kind: 'new' })} testId="simpos-new-ticket" disabled={!load.data} />}
     >
       {(sim) => (
         <>
           <Section>
-            <Note icon="hammer" tone="warning" title={<span data-testid="simpos-label">Simulated POS · synthetic tickets only</span>}>
-              Tickets sent here travel the real intake path: signed webhook, stored before it is acknowledged, then applied by the worker.
+            <Note icon="hammer" tone="warning" title={<span data-testid="simpos-label">{t('Simulated POS · synthetic tickets only')}</span>}>
+              {t('Tickets sent here travel the real intake path: signed webhook, stored before it is acknowledged, then applied by the worker.')}
             </Note>
           </Section>
-          <Section title="Delivery" footer="Hold events to test missed, repeated or out-of-order deliveries. “Check for missed tickets” under POS connection recovers skipped events.">
+          <Section title={t('Delivery')} footer={t('Hold events to test missed, repeated or out-of-order deliveries. “Check for missed tickets” under POS connection recovers skipped events.')}>
             <div className="o-row d-stack">
               <Choices
-                legend="Delivery"
+                legend={t('Delivery')}
                 titled
                 options={[
-                  ['auto', 'Deliver immediately'],
-                  ['hold', 'Hold events'],
+                  ['auto', t('Deliver immediately')],
+                  ['hold', t('Hold events')],
                 ]}
                 value={sim.deliveryMode}
                 onChange={(deliveryMode) => post('mode', '/settings', { deliveryMode })}
@@ -69,22 +70,22 @@ export function SimulatedPosScreen() {
               />
               <label className="choice">
                 <input type="checkbox" checked={sim.credentialsValid} onChange={(e) => post('credentials', '/settings', { credentialsValid: e.target.checked })} />
-                <span>Credentials valid</span>
+                <span>{t('Credentials valid')}</span>
               </label>
             </div>
-            <Row title="Deliver held events in order" onClick={() => post('flush', '/flush', { order: 'fifo' }, 'Held events delivered in order')} testId="simpos-flush" />
-            <Row title="Deliver held events newest first" onClick={() => post('flush-reverse', '/flush', { order: 'reverse' }, 'Held events delivered newest first')} />
-            <Row title="Release scheduled items that are due" onClick={() => post('tick', '/tick', {}, 'Scheduled items that were due are released')} />
+            <Row title={t('Deliver held events in order')} onClick={() => post('flush', '/flush', { order: 'fifo' }, t('Held events delivered in order'))} testId="simpos-flush" />
+            <Row title={t('Deliver held events newest first')} onClick={() => post('flush-reverse', '/flush', { order: 'reverse' }, t('Held events delivered newest first'))} />
+            <Row title={t('Release scheduled items that are due')} onClick={() => post('tick', '/tick', {}, t('Scheduled items that were due are released'))} />
           </Section>
-          <Section title="Tickets">
-            {sim.orders.length === 0 ? <Note>No tickets yet.</Note> : null}
+          <Section title={t('Tickets')}>
+            {sim.orders.length === 0 ? <Note>{t('No tickets yet.')}</Note> : null}
             {sim.orders.map((order) => (
               <Row
                 key={order.id}
                 title={<span className="d-ref">#{order.ticket}</span>}
                 detail={
                   <>
-                    <span>{`${order.status} · ${order.payment} · rev ${order.rev}`}</span>
+                    <span>{join([order.status, order.payment, t('rev %lld', order.rev)])}</span>
                     {order.items.map((line) => (
                       <span className="d-reason" key={line.uid}>
                         {lineText(line)}
@@ -98,15 +99,15 @@ export function SimulatedPosScreen() {
               />
             ))}
           </Section>
-          <Section title="Events">
-            {sim.events.length === 0 ? <Note>No events yet.</Note> : null}
+          <Section title={t('Events')}>
+            {sim.events.length === 0 ? <Note>{t('No events yet.')}</Note> : null}
             {sim.events.map((event) => (
               <div className="o-row d-stack" key={event.id}>
                 <p className="o-row-title">{event.summary}</p>
-                <p className="o-row-detail">{join([event.id, event.status, `attempts ${event.attempts}`, event.lastResponse])}</p>
+                <p className="o-row-detail">{join([event.id, event.status, t('attempts %lld', event.attempts), event.lastResponse])}</p>
                 <div className="d-buttons">
                   {(['deliver', 'resend', 'skip'] as const).map((step) => (
-                    <ActionButton key={step} title={`${step[0]?.toUpperCase()}${step.slice(1)}`} kind="plain" small pending={runner.isPending(`${step} ${event.id}`)} onClick={() => post(`${step} ${event.id}`, `/events/${event.id}/${step}`, {}, { deliver: 'Event delivered', resend: 'Event sent again', skip: 'Event skipped' }[step])} />
+                    <ActionButton key={step} title={{ deliver: t('Deliver'), resend: t('Resend'), skip: t('Skip') }[step]} kind="plain" small pending={runner.isPending(`${step} ${event.id}`)} onClick={() => post(`${step} ${event.id}`, `/events/${event.id}/${step}`, {}, { deliver: t('Event delivered'), resend: t('Event sent again'), skip: t('Event skipped') }[step])} />
                   ))}
                 </div>
               </div>
@@ -115,7 +116,7 @@ export function SimulatedPosScreen() {
           {sheet?.kind === 'new' ? <TicketSheet
               catalog={sim.catalog}
               done={() => {
-                runner.confirm('Ticket sent from the Simulated POS');
+                runner.confirm(t('Ticket sent from the Simulated POS'));
                 void load.reload();
               }}
               onClose={close}
@@ -135,7 +136,8 @@ export function SimulatedPosScreen() {
   );
 }
 
-const lineText = (line: SimLine) => `${line.qty} × ${line.title}${line.voided ? ' (voided)' : ''} · released ${line.fired_qty} · ${line.hold.type}`;
+const lineText = (line: SimLine) =>
+  join([line.voided ? t('%@ × %@ (voided)', line.qty, line.title) : `${line.qty} × ${line.title}`, t('released %@', line.fired_qty), line.hold.type]);
 
 function TicketSheet({ catalog, done, onClose }: { catalog: SimState['catalog']; done: () => void; onClose: () => void }) {
   const owner = useOwner();
@@ -161,9 +163,9 @@ function TicketSheet({ catalog, done, onClose }: { catalog: SimState['catalog'];
     return ok;
   };
   return (
-    <FormSheet title="New ticket" confirm="Send" disabled={chosen.length === 0} runner={runner} submit={submit} onClose={onClose} testId="simpos-ticket">
+    <FormSheet title={t('New ticket')} confirm={t('Send')} disabled={chosen.length === 0} runner={runner} submit={submit} onClose={onClose} testId="simpos-ticket">
       <div className="d-block">
-        <h3>Items</h3>
+        <h3>{t('Items')}</h3>
         {catalog.items.map((item) => (
           <div className="d-target" key={item.id}>
             <span>{item.title}</span>
@@ -171,20 +173,20 @@ function TicketSheet({ catalog, done, onClose }: { catalog: SimState['catalog'];
           </div>
         ))}
       </div>
-      <Checks legend="Modifiers on every item" options={catalog.modifiers.map((m) => [m.id, m.title] as const)} value={mods} onChange={setMods} />
+      <Checks legend={t('Modifiers on every item')} options={catalog.modifiers.map((m) => [m.id, m.title] as const)} value={mods} onChange={setMods} />
       <Choices
-        legend="Kitchen release"
+        legend={t('Kitchen release')}
         options={[
-          ['NONE', 'Release now'],
-          ['HOLD', 'Hold'],
-          ['SCHEDULED', 'Schedule in 2 minutes'],
+          ['NONE', t('Release now')],
+          ['HOLD', t('Hold')],
+          ['SCHEDULED', t('Schedule in 2 minutes')],
         ]}
         value={hold}
         onChange={setHold}
         testId="sim-hold"
       />
-      <Field label="Table">{(id) => <input id={id} autoComplete="off" maxLength={20} value={table} onChange={(e) => setTable(e.target.value)} data-testid="sim-table" />}</Field>
-      <Field label="Note">{(id) => <input id={id} autoComplete="off" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
+      <Field label={t('Table')}>{(id) => <input id={id} autoComplete="off" maxLength={20} value={table} onChange={(e) => setTable(e.target.value)} data-testid="sim-table" />}</Field>
+      <Field label={t('Note')}>{(id) => <input id={id} autoComplete="off" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
     </FormSheet>
   );
 }
@@ -194,7 +196,7 @@ function OrderSheet({ order, catalog, done, onClose }: { order: SimOrder; catalo
   const runner = useActions();
   const act = async (key: string, title: string, body: Record<string, unknown>) => {
     if (await runner.run(key, () => owner.post(`/dev/simpos/orders/${order.id}/actions`, body))) {
-      done(`Sent for ticket #${order.ticket}: ${title}`);
+      done(t('Sent for ticket #%@: %@', order.ticket, title));
       onClose();
     }
   };
@@ -209,13 +211,13 @@ function OrderSheet({ order, catalog, done, onClose }: { order: SimOrder; catalo
     <Sheet title={`#${order.ticket}`} onClose={onClose} testId="simpos-order">
       {runner.feedback?.kind === 'error' ? <Banner tone="critical" text={runner.feedback.message} /> : null}
       <div className="d-block">
-        <h3>Whole order</h3>
+        <h3>{t('Whole order')}</h3>
         <div className="d-buttons">
-          {button('Release everything', 'sim-fire-all', { action: 'fire_all' })}
-          {button('Mark paid', 'sim-pay', { action: 'pay' })}
-          {button('Refund payment only', 'sim-refund', { action: 'refund' })}
-          {button('Close', 'sim-close', { action: 'close' })}
-          {button('Cancel order', 'sim-cancel', { action: 'cancel' })}
+          {button(t('Release everything'), 'sim-fire-all', { action: 'fire_all' })}
+          {button(t('Mark paid'), 'sim-pay', { action: 'pay' })}
+          {button(t('Refund payment only'), 'sim-refund', { action: 'refund' })}
+          {button(t('Close'), 'sim-close', { action: 'close' })}
+          {button(t('Cancel order'), 'sim-cancel', { action: 'cancel' })}
         </div>
       </div>
       {order.items.map((line) => {
@@ -225,21 +227,21 @@ function OrderSheet({ order, catalog, done, onClose }: { order: SimOrder; catalo
             <h3>
               {line.qty} × {line.title}
             </h3>
-            <Badge text={`released ${line.fired_qty}`} tone="neutral" icon="tray" />
+            <Badge text={t('released %@', line.fired_qty)} tone="neutral" icon="tray" />
             <div className="d-buttons">
-              {button('Release 1', `sim-fire-${line.uid}`, { action: 'fire', uid: line.uid, qty: '1' })}
-              {button('Quantity +1', `sim-inc-${line.uid}`, { action: 'set_qty', uid: line.uid, qty: `${qty + 1}` })}
-              {qty > 1 ? button('Quantity −1', `sim-dec-${line.uid}`, { action: 'set_qty', uid: line.uid, qty: `${qty - 1}` }) : null}
+              {button(t('Release 1'), `sim-fire-${line.uid}`, { action: 'fire', uid: line.uid, qty: '1' })}
+              {button(t('Quantity +1'), `sim-inc-${line.uid}`, { action: 'set_qty', uid: line.uid, qty: `${qty + 1}` })}
+              {qty > 1 ? button(t('Quantity −1'), `sim-dec-${line.uid}`, { action: 'set_qty', uid: line.uid, qty: `${qty - 1}` }) : null}
               {catalog.modifiers.map((m) =>
-                button(line.mods.some((has) => has.id === m.id) ? `Remove “${m.title}”` : `Add “${m.title}”`, `sim-mod-${line.uid}-${m.id}`, { action: 'set_mods', uid: line.uid, mods: toggled(line, m.id) }),
+                button(line.mods.some((has) => has.id === m.id) ? t('Remove “%@”', m.title) : t('Add “%@”', m.title), `sim-mod-${line.uid}-${m.id}`, { action: 'set_mods', uid: line.uid, mods: toggled(line, m.id) }),
               )}
-              {button('Void this item', `sim-void-${line.uid}`, { action: 'void_item', uid: line.uid })}
+              {button(t('Void this item'), `sim-void-${line.uid}`, { action: 'void_item', uid: line.uid })}
             </div>
           </div>
         );
       })}
       <div className="sheet-actions">
-        <ActionButton title="Done" onClick={onClose} />
+        <ActionButton title={t('Done')} onClick={onClose} />
       </div>
     </Sheet>
   );

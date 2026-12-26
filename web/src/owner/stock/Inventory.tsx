@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { t } from '../../i18n.ts';
 import { ActionButton, Badge, Icon } from '../../ui/parts.tsx';
 import { Empty, Field, FormSheet, LinkButton, Row, Screen, Section, StockBadge, useActions, useLoad, useOwner } from '../kit.tsx';
 import { amount, BASE_UNITS, display, parseInput, unitLabel } from '../quantity.ts';
@@ -29,15 +30,15 @@ export function InventoryScreen() {
   });
   return (
     <Screen
-      title="Inventory"
+      title={t('Inventory')}
       load={load}
       waiting={INVENTORY_SHAPE}
       runner={runner}
       testId="inventory"
       actions={
         <>
-          {owner.canAny(['recipes.manage', 'config.manage', 'inventory.view']) ? <LinkButton title="Recipes" icon="book" small to="/recipes" testId="inventory-recipes" /> : null}
-          {owner.can('inventory.manage') ? <ActionButton title="Add ingredient" icon="plus" small onClick={() => setAdding(true)} testId="add-ingredient" /> : null}
+          {owner.canAny(['recipes.manage', 'config.manage', 'inventory.view']) ? <LinkButton title={t('Recipes')} icon="book" small to="/recipes" testId="inventory-recipes" /> : null}
+          {owner.can('inventory.manage') ? <ActionButton title={t('Add ingredient')} icon="plus" small onClick={() => setAdding(true)} testId="add-ingredient" /> : null}
         </>
       }
     >
@@ -48,28 +49,28 @@ export function InventoryScreen() {
           <>
             {inventory.ingredients.length === 0 ? (
               <Section>
-                <Empty title="No ingredients yet" icon="package">
-                  Add the ingredients your recipes use, with what you have on hand today.
+                <Empty title={t('No ingredients yet')} icon="package">
+                  {t('Add the ingredients your recipes use, with what you have on hand today.')}
                 </Empty>
               </Section>
             ) : (
               <>
                 <div className="s-tools">
                   <label className="o-search">
-                    <span className="sr-only">Search ingredients</span>
+                    <span className="sr-only">{t('Search ingredients')}</span>
                     <Icon name="search" size={18} />
-                    <input type="search" placeholder="Ingredient" autoComplete="off" value={search} onChange={(event) => setSearch(event.target.value)} data-testid="inventory-search" />
+                    <input type="search" placeholder={t('Ingredient')} autoComplete="off" value={search} onChange={(event) => setSearch(event.target.value)} data-testid="inventory-search" />
                   </label>
-                  <Segments label="Show" value={filter} onChange={setFilter} options={[{ value: 'all', label: 'All' }, { value: 'attention', label: 'Stock alerts' }]} testId="inventory-filter" />
+                  <Segments label={t('Show')} value={filter} onChange={setFilter} options={[{ value: 'all', label: t('All') }, { value: 'attention', label: t('Stock alerts') }]} testId="inventory-filter" />
                 </div>
-                <Section footer="Balances are estimates worked out from recipes and recorded stock changes. Count to confirm.">
+                <Section footer={t('Balances are estimates worked out from recipes and recorded stock changes. Count to confirm.')}>
                   {shown.length > 0 ? (
                     <div className={long ? 's-stock-list s-stock-long' : 's-stock-list'}>
                       <div className="s-stock s-stock-head" aria-hidden="true">
-                        <span>Ingredient</span>
-                        <span>On hand</span>
-                        <span>Reserved</span>
-                        <span>Available</span>
+                        <span>{t('Ingredient')}</span>
+                        <span>{t('On hand')}</span>
+                        <span>{t('Reserved')}</span>
+                        <span>{t('Available')}</span>
                       </div>
                       <ul>
                         {shown.map((ingredient) => (
@@ -80,31 +81,31 @@ export function InventoryScreen() {
                       </ul>
                     </div>
                   ) : search.trim() ? (
-                    <Empty title={`No results for “${search.trim()}”`}>Check the spelling or try a new search.</Empty>
+                    <Empty title={t('No results for “%@”', search.trim())}>{t('Check the spelling or try a new search.')}</Empty>
                   ) : (
-                    <Remark icon="done" tone="good" testId="no-alerts">No stock alerts</Remark>
+                    <Remark icon="done" tone="good" testId="no-alerts">{t('No stock alerts')}</Remark>
                   )}
                 </Section>
               </>
             )}
             {inventory.missingCoverage.length > 0 ? (
-              <Section title="Menu items not fully set up" testId="missing-coverage">
+              <Section title={t('Menu items not fully set up')} testId="missing-coverage">
                 {inventory.missingCoverage.map((item) => (
                   <Row
                     key={item.menuItemId}
                     title={item.name}
                     detail={
                       <>
-                        {item.missingRecipe ? <span className="s-lack"><Icon name="question" size={16} /> No recipe: selling this doesn’t change stock</span> : null}
-                        {item.unrouted ? <span className="s-lack"><Icon name="routing" size={16} /> No station: tickets for this are blocked</span> : null}
+                        {item.missingRecipe ? <span className="s-lack"><Icon name="question" size={16} /> {t('No recipe: selling this doesn’t change stock')}</span> : null}
+                        {item.unrouted ? <span className="s-lack"><Icon name="routing" size={16} /> {t('No station: tickets for this are blocked')}</span> : null}
                       </>
                     }
                   />
                 ))}
-                {owner.canAny(['recipes.manage', 'config.manage']) ? <Row title="Fix in Menu and routing" to="/setup/menu" testId="fix-coverage" /> : null}
+                {owner.canAny(['recipes.manage', 'config.manage']) ? <Row title={t('Fix in Menu and routing')} to="/setup/menu" testId="fix-coverage" /> : null}
               </Section>
             ) : null}
-            {adding ? <AddIngredientSheet onClose={() => setAdding(false)} done={(name, onHand) => runner.confirm(`Ingredient added: ${name}, ${onHand} on hand`)} /> : null}
+            {adding ? <AddIngredientSheet onClose={() => setAdding(false)} done={(name, onHand) => runner.confirm(t('Ingredient added: %@, %@ on hand', name, onHand))} /> : null}
           </>
         );
       }}
@@ -120,17 +121,17 @@ function IngredientRow({ ingredient }: { ingredient: InventoryIngredient }) {
       <span className="s-stock-name">
         <strong>{ingredient.name}</strong>
         {status === 'negative' || status === 'low' ? <StockBadge status={status} /> : null}
-        {ingredient.openCountId ? <Badge text="Count in progress" tone="info" /> : null}
-        {ingredient.quarantined ? <Badge text="Needs recovery review" tone="critical" /> : null}
+        {ingredient.openCountId ? <Badge text={t('Count in progress')} tone="info" /> : null}
+        {ingredient.quarantined ? <Badge text={t('Needs recovery review')} tone="critical" /> : null}
       </span>
       <span className="s-cell">
-        <span className="s-cell-label">On hand</span> <span><Amount text={ingredient.onHand} unit={unit} /></span>
+        <span className="s-cell-label">{t('On hand')}</span> <span><Amount text={ingredient.onHand} unit={unit} /></span>
       </span>
       <span className="s-cell">
-        <span className="s-cell-label">Reserved</span> <span><Amount text={ingredient.reserved} unit={unit} /></span>
+        <span className="s-cell-label">{t('Reserved')}</span> <span><Amount text={ingredient.reserved} unit={unit} /></span>
       </span>
       <span className={`s-cell s-cell-main${tone}`}>
-        <span className="s-cell-label">Available</span> <span><Amount text={ingredient.available} unit={unit} /></span>
+        <span className="s-cell-label">{t('Available')}</span> <span><Amount text={ingredient.available} unit={unit} /></span>
       </span>
     </Link>
   );
@@ -158,11 +159,11 @@ function AddIngredientSheet({ onClose, done }: { onClose: () => void; done: (nam
     return ok;
   };
   return (
-    <FormSheet title="Add ingredient" confirm="Add" disabled={!name.trim() || wrongAmount(opening) || wrongAmount(threshold)} runner={runner} submit={submit} onClose={onClose} testId="add-ingredient-sheet">
-      <TextField label="Name" value={name} onChange={setName} testId="ingredient-name" />
-      <UnitField value={unit} onChange={setUnit} hint="Stock for this ingredient is always kept in this unit. Pack sizes like “case” can be added afterwards." testId="ingredient-unit" />
-      <AmountField label="On hand now" value={opening} onChange={setOpening} unit={unit} testId="ingredient-opening" />
-      <AmountField label="Warn when below" value={threshold} onChange={setThreshold} unit={unit} testId="ingredient-threshold" />
+    <FormSheet title={t('Add ingredient')} confirm={t('Add')} disabled={!name.trim() || wrongAmount(opening) || wrongAmount(threshold)} runner={runner} submit={submit} onClose={onClose} testId="add-ingredient-sheet">
+      <TextField label={t('Name')} value={name} onChange={setName} testId="ingredient-name" />
+      <UnitField value={unit} onChange={setUnit} hint={t('Stock for this ingredient is always kept in this unit. Pack sizes like “case” can be added afterwards.')} testId="ingredient-unit" />
+      <AmountField label={t('On hand now')} value={opening} onChange={setOpening} unit={unit} testId="ingredient-opening" />
+      <AmountField label={t('Warn when below')} value={threshold} onChange={setThreshold} unit={unit} testId="ingredient-threshold" />
     </FormSheet>
   );
 }
@@ -170,7 +171,7 @@ function AddIngredientSheet({ onClose, done }: { onClose: () => void; done: (nam
 /** The unit an ingredient is tracked in, for good. */
 export function UnitField({ value, onChange, hint, testId }: { value: string; onChange: (unit: string) => void; hint?: string; testId: string }) {
   return (
-    <Field label="Tracked in" hint={hint}>
+    <Field label={t('Tracked in')} hint={hint}>
       {(id, describedBy) => <Select id={id} describedBy={describedBy} value={value} onChange={onChange} options={BASE_UNITS.map((u) => ({ value: u, label: unitLabel(u) }))} testId={testId} />}
     </Field>
   );

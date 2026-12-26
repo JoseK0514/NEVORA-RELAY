@@ -1,6 +1,7 @@
 // What the stock and setup screens say, in the iPad app's words, and the rules behind them.
+import { t } from '../../i18n.ts';
 import { humanize } from '../../format.ts';
-import { dateTime } from '../day/words.ts';
+import { dateTime, remakeName } from '../day/words.ts';
 import { display, parseInput, sign, signed, unitLabel } from '../quantity.ts';
 import type { IngredientDetail, InventoryIngredient, MenuCategory, MenuItem, ModifierRule, Movement, Recipe, SetupProgress, Station } from './types.ts';
 
@@ -17,7 +18,7 @@ export function namesMatching<T>(items: readonly T[], nameOf: (item: T) => strin
   return items.filter((item) => plainly(nameOf(item)).includes(words));
 }
 
-export const NOT_A_NUMBER = 'Enter a number, for example 5 or 2.5.';
+export const notANumber = (): string => t('Enter a number, for example 5 or 2.5.');
 
 // ---- Inventory
 
@@ -28,17 +29,17 @@ export function shownIngredients(ingredients: InventoryIngredient[], alertsOnly:
 export function movementTitle(movement: Movement): string {
   switch (movement.kind) {
     case 'consumption':
-      return 'Used for a ticket';
+      return t('Used for a ticket');
     case 'receipt':
-      return 'Received';
+      return t('Received');
     case 'spoilage':
-      return 'Waste';
+      return t('Waste');
     case 'opening':
-      return 'Opening amount';
+      return t('Opening amount');
     case 'count_adjustment':
-      return 'Count adjustment';
+      return t('Count adjustment');
     case 'correction':
-      return 'Correction';
+      return t('Correction');
     default:
       return humanize(movement.kind);
   }
@@ -48,15 +49,15 @@ export function movementTitle(movement: Movement): string {
 export function movementTrace(movement: Movement, timeZone?: string): string {
   const parts: string[] = [];
   if (movement.orderReference) {
-    let text = `Ticket #${movement.orderReference}`;
+    let text = t('Ticket #%@', movement.orderReference);
     if (movement.itemName) text += ` · ${movement.itemName}`;
-    if (movement.portionNo) text += ` · portion ${movement.portionNo}`;
+    if (movement.portionNo) text += ` · ${t('portion %lld', movement.portionNo)}`;
     const attempt = movement.attemptNumber ?? 1;
-    if (attempt > 1) text += attempt > 2 ? ` · remake ${attempt - 1}` : ' · remake';
+    if (attempt > 1) text += ` · ${remakeName(attempt)}`;
     parts.push(text);
   }
-  if (movement.enteredQuantity && movement.enteredUnit && movement.kind !== 'consumption') parts.push(`Entered as ${display(movement.enteredQuantity)} ${unitLabel(movement.enteredUnit)}`);
-  parts.push(movement.actor ?? 'System');
+  if (movement.enteredQuantity && movement.enteredUnit && movement.kind !== 'consumption') parts.push(t('Entered as %@', `${display(movement.enteredQuantity)} ${unitLabel(movement.enteredUnit)}`));
+  parts.push(movement.actor ?? t('System'));
   if (movement.device) parts.push(movement.device);
   parts.push(dateTime(movement.occurredAt, timeZone));
   return parts.join(' · ');
@@ -100,21 +101,21 @@ function joined(newer: Movement[], older: Movement[]): Movement[] {
 /** What a one-step count did, in the words of the person who counted. */
 export function countSaved(result: Record<string, unknown> | undefined, unit: string): string {
   const adjustment = result?.adjustment;
-  if (typeof adjustment !== 'string' || sign(adjustment) === null) return 'Count saved';
-  if (sign(adjustment) === 0) return 'Count saved. It matched the books.';
-  return `Count saved. On hand changed by ${signed(adjustment, unit)}.`;
+  if (typeof adjustment !== 'string' || sign(adjustment) === null) return t('Count saved');
+  if (sign(adjustment) === 0) return t('Count saved. It matched the books.');
+  return t('Count saved. On hand changed by %@.', signed(adjustment, unit));
 }
 
 /** The figure after a change, as the server answered it: "Stock added. 6.500 kg on hand now." */
 export function withOnHand(said: string, result: Record<string, unknown> | undefined, unit: string): string {
   const onHand = result?.onHand;
-  return typeof onHand === 'string' && sign(onHand) !== null ? `${said.replace(/\.$/, '')}. ${display(onHand, unit)} on hand now.` : said;
+  return typeof onHand === 'string' && sign(onHand) !== null ? `${said.replace(/\.$/, '')}. ${t('%@ on hand now.', display(onHand, unit))}` : said;
 }
 
 /** What finalizing a count in three steps did. */
 export function countFinalized(result: Record<string, unknown> | undefined, unit: string): string {
-  if (result?.status === 'needs_recount') return 'Stock count marked for recount. On hand stays as it was.';
-  return withOnHand('Count finalized', result, unit);
+  if (result?.status === 'needs_recount') return t('Stock count marked for recount. On hand stays as it was.');
+  return withOnHand(t('Count finalized'), result, unit);
 }
 
 // ---- Recipes
@@ -124,27 +125,32 @@ export function componentText(recipe: Pick<Recipe, 'components'>): string {
 }
 
 export function ruleText(rule: ModifierRule): string {
-  if (rule.effect !== 'adjust' || !rule.deltaBaseQuantity || !rule.ingredient) return 'No stock change';
+  if (rule.effect !== 'adjust' || !rule.deltaBaseQuantity || !rule.ingredient) return t('No stock change');
   return `${signed(rule.deltaBaseQuantity, rule.baseUnit)} ${rule.ingredient}`;
 }
 
 // ---- Stations and menu
 
-const PRESETS = ['Grill', 'Fryer', 'Prep', 'Pickup'];
+const presets = (): [english: string, name: string][] => [
+  ['Grill', t('Grill')],
+  ['Fryer', t('Fryer')],
+  ['Prep', t('Prep')],
+  ['Pickup', t('Pickup')],
+];
 
-/** The ready-made stations this restaurant does not have yet. */
+/** The ready-made stations this restaurant does not have yet, under either name: a “Grill” is not offered again as “Parrilla”. */
 export function missingPresets(stations: Station[]): string[] {
   const have = new Set(stations.map((s) => s.label.toLowerCase()));
-  return PRESETS.filter((name) => !have.has(name.toLowerCase()));
+  return presets().flatMap(([english, name]) => (have.has(english.toLowerCase()) || have.has(name.toLowerCase()) ? [] : [name]));
 }
 
 /** What saving a dish or a category also did: orders that were waiting for it went on. */
-export const withOrders = (said: string, updated: unknown): string => (typeof updated === 'number' && updated > 0 ? `${said}. ${updated === 1 ? '1 open order' : `${updated} open orders`} updated.` : said);
+export const withOrders = (said: string, updated: unknown): string => (typeof updated === 'number' && updated > 0 ? `${said}. ${updated === 1 ? t('1 open order updated.') : t('%lld open orders updated.', updated)}` : said);
 
 /** What moving a station's work did. Nothing open is worth saying too: the switch may still have changed. */
 export function movedText(from: string, to: string, portions: number, future: boolean): string {
-  const now = portions === 0 ? `${from} had nothing open.` : `${portions === 1 ? '1 portion' : `${portions} portions`} moved from ${from} to ${to}.`;
-  return future ? `${now} New orders go to ${to} from now on.` : now;
+  const now = portions === 0 ? t('%@ had nothing open.', from) : portions === 1 ? t('1 portion moved from %@ to %@.', from, to) : t('%lld portions moved from %@ to %@.', portions, from, to);
+  return future ? `${now} ${t('New orders go to %@ from now on.', to)}` : now;
 }
 
 export function itemTitle(item: Pick<MenuItem, 'name' | 'variationName'>): string {
@@ -155,14 +161,14 @@ const labels = (ids: string[], stations: Station[]) => ids.flatMap((id) => stati
 
 export function itemStations(item: Pick<MenuItem, 'stationIds'>, stations: Station[]): string {
   const text = labels(item.stationIds, stations);
-  return text ? `Stations: ${text}` : 'No station · tickets will be blocked';
+  return text ? t('Stations: %@', text) : t('No station · tickets will be blocked');
 }
 
 /** Where a category's items go. */
 export function categoryStations(category: MenuCategory, stations: Station[]): string {
-  if (category.routed === 0) return 'No station yet · tickets will be blocked';
-  if (!category.stationIds) return category.routed < category.items ? `${category.routed} of ${category.items} items have a station` : 'Its items go to different stations';
-  return `Goes to ${labels(category.stationIds, stations)}`;
+  if (category.routed === 0) return t('No station yet · tickets will be blocked');
+  if (!category.stationIds) return category.routed < category.items ? t('%lld of %lld items have a station', category.routed, category.items) : t('Its items go to different stations');
+  return t('Goes to %@', labels(category.stationIds, stations));
 }
 
 /** The chosen stations in the restaurant's own order. */
@@ -174,14 +180,14 @@ export function inOrder(chosen: ReadonlySet<string>, stations: Station[]): strin
 
 /** Where setup stands in one line: the kitchen first, then stock. */
 export function setupSummary(setup: SetupProgress): string {
-  if (setup.complete) return 'Setup is complete. The kitchen is live and stock is being tracked.';
-  const count = `${setup.completedCount} of ${setup.steps.length} steps done`;
-  return setup.kitchenLive ? `The kitchen is live. Stock is next: ${count}.` : count;
+  if (setup.complete) return t('Setup is complete. The kitchen is live and stock is being tracked.');
+  const { completedCount: done, steps } = setup;
+  return setup.kitchenLive ? t('The kitchen is live. Stock is next: %lld of %lld steps done.', done, steps.length) : t('%lld of %lld steps done', done, steps.length);
 }
 
 export function partTitle(part: { key: string; title: string }): string {
-  if (part.key === 'kitchen') return 'Part 1 · The kitchen is live';
-  if (part.key === 'stock') return 'Part 2 · Every ingredient accounted for';
+  if (part.key === 'kitchen') return t('Part 1 · The kitchen is live');
+  if (part.key === 'stock') return t('Part 2 · Every ingredient accounted for');
   return part.title;
 }
 
