@@ -16,6 +16,8 @@ struct LegalSheet: View {
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
+            // The words run on under the home indicator instead of being cut off above it.
+            .ignoresSafeArea(.container, edges: .bottom)
             .background(Color(.systemBackground))
             .safeAreaInset(edge: .top, spacing: 0) {
                 Picker("Page", selection: $page.animation(still ? nil : .smooth(duration: 0.35))) {
@@ -50,6 +52,9 @@ private struct LegalPageView: View {
     let page: LegalPage
     @ScaledMetric private var gap = 28
 
+    /// Quieter than the text and still easy to read: the system's secondary gray is too pale for whole sentences.
+    private static let quiet = Color.primary.opacity(0.68)
+
     /// The language the app is shown in, which is not always the first one of the device.
     private var spanish: Bool { Bundle.main.preferredLocalizations.first?.hasPrefix("es") == true }
     private var address: URL? {
@@ -72,10 +77,10 @@ private struct LegalPageView: View {
                             .font(.largeTitle.bold())
                             .accessibilityAddTraits(.isHeader)
                             .accessibilityIdentifier("legal-title-\(page.rawValue)")
-                        Text(text.intro).font(.title3).foregroundStyle(.secondary)
+                        Text(text.intro).font(.title3).foregroundStyle(Self.quiet)
                         if let day = texts.day {
                             Text("Last updated: \(day.formatted(Date.FormatStyle(date: .long, time: .omitted, timeZone: .gmt)))")
-                                .font(.subheadline).foregroundStyle(.secondary)
+                                .font(.subheadline).foregroundStyle(Self.quiet)
                         }
                     }
                     ForEach(text.sections) { section in
@@ -92,7 +97,9 @@ private struct LegalPageView: View {
                 // A line of about 70 letters is easy to follow, also on a wide iPad.
                 .frame(maxWidth: 640, alignment: .leading)
                 .padding(.horizontal, 24)
-                .padding(.vertical, 20)
+                .padding(.top, 20)
+                // Room for the home indicator under the last line.
+                .padding(.bottom, 56)
                 .frame(maxWidth: .infinity)
             }
         }
