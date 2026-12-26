@@ -206,6 +206,11 @@ enum Format {
         return text.prefix(1).uppercased() + text.dropFirst()
     }
 
+    /// Who did something: a person's name as it is, and a word for what the POS sent by itself.
+    static func actor(_ name: String) -> String {
+        name == "POS intake" ? String(localized: "POS intake") : name
+    }
+
     /// How an order stands with the POS.
     static func posState(_ state: String) -> String {
         switch state {

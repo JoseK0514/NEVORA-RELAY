@@ -531,7 +531,7 @@ struct OrderDetailScreen: View {
                                     openDecision(change.id)
                                 }
                                 ForEach(Array(change.decisions.enumerated()), id: \.offset) { _, decision in
-                                    Text("\(DecisionSheet.title(decision.decision)) · \(decision.actor ?? "—") · \(decision.reason)")
+                                    Text("\(DecisionSheet.title(decision.decision)) · \(decision.actor.map(Format.actor) ?? "—") · \(decision.reason)")
                                         .font(.subheadline)
                                         .foregroundStyle(.secondary)
                                 }
@@ -544,7 +544,7 @@ struct OrderDetailScreen: View {
                     ForEach(detail.timeline) { entry in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(entry.text)
-                            Text([Format.time(entry.at, timeZone: workspace.timeZone), entry.actor].compactMap { $0 }.joined(separator: " · "))
+                            Text([Format.time(entry.at, timeZone: workspace.timeZone), entry.actor.map(Format.actor)].compactMap { $0 }.joined(separator: " · "))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
@@ -666,7 +666,7 @@ struct OrderDetailScreen: View {
         // Counted over the runs, as their headings are.
         let name = KitchenWork.tripName(KitchenWork.Trip(generation: handoff.generation, kind: handoff.kind), among: trips)
         let what = name.map { String(localized: "\($0) handed off") } ?? String(localized: "Handed off")
-        return "\(what) · \(Format.time(handoff.committedAt, timeZone: workspace.timeZone)) · \(handoff.actor ?? "—")"
+        return "\(what) · \(Format.time(handoff.committedAt, timeZone: workspace.timeZone)) · \(handoff.actor.map(Format.actor) ?? "—")"
     }
 
     /// How long this trip through the kitchen took, or has taken so far.
@@ -865,7 +865,7 @@ struct AttemptScreen: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("\(movement.ingredient) \(Quantity.signed(movement.quantity, unit: movement.baseUnit))").monospacedDigit()
-                            Text("\(Format.movement(movement.kind)) · \(movement.actor ?? "—") · \(Format.time(movement.occurredAt, timeZone: workspace.timeZone)) · on hand after \(Quantity.display(movement.onHandAfter, unit: movement.baseUnit))")
+                            Text("\(Format.movement(movement.kind)) · \(movement.actor.map(Format.actor) ?? "—") · \(Format.time(movement.occurredAt, timeZone: workspace.timeZone)) · on hand after \(Quantity.display(movement.onHandAfter, unit: movement.baseUnit))")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }

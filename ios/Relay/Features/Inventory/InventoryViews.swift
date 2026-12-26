@@ -671,7 +671,7 @@ struct IngredientDetailScreen: View {
         if let entered = movement.enteredQuantity, let unit = movement.enteredUnit, movement.kind != "consumption" {
             parts.append(String(localized: "Entered as \(Quantity.display(entered)) \(unit)"))
         }
-        parts.append(movement.actor ?? String(localized: "System"))
+        parts.append(movement.actor.map(Format.actor) ?? String(localized: "System"))
         if let device = movement.device { parts.append(device) }
         parts.append(Format.dateTime(movement.occurredAt, timeZone: workspace.timeZone))
         return parts.joined(separator: " · ")
