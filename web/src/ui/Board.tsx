@@ -3,7 +3,7 @@ import { ApiError } from '../api.ts';
 import { arrivals, type Seen } from '../arrivals.ts';
 import { clock, counted, change as changeText, displayName, elapsed, humanize, modifier, oneLine, quantity, remakeReason, serviceType } from '../format.ts';
 import { t } from '../i18n.ts';
-import { closedByManager, contributes, defaultTargetMinutes, isReplacement, missing, owed, passGroups, type PassGroup, shownNote, spansStations, type StationGroup, stationGroups, type Total, totals, tripName, undoable, undoableReady, visibleOrders, wait, type Entry } from '../kitchen.ts';
+import { closedByManager, contributes, defaultTargetMinutes, isReplacement, missing, namesAllergy, owed, passGroups, type PassGroup, shownNote, spansStations, type StationGroup, stationGroups, type Total, totals, tripName, undoable, undoableReady, visibleOrders, wait, type Entry } from '../kitchen.ts';
 import type { LiveState, LiveStore } from '../live.ts';
 import { changed, type Places, since } from '../places.ts';
 import { ActionRunner, changedElsewhere, type Commander, refusalTitle, SKIPPED, type Workspace } from '../model.ts';
@@ -178,7 +178,7 @@ export function Board({ model, live, workspace, mode, environment, lock }: Board
   const waiting = !board && state.boardAvailable && !state.boardError;
   // Nobody is named while the server cannot say who it is.
   const who = workspace.userName;
-  const title = mode === 'expediter' ? (who ? t('Pass · %@', who) : t('Pass')) : [stations, who].filter(Boolean).join(' · ');
+  const station = mode === 'expediter' ? t('Pass') : stations;
   // The page around an embedded board has its own <main>.
   const Tickets = lock ? 'main' : 'div';
   const ctx: SheetContext = { model, live, board: runner, ownRuns, close: () => setSheet(null) };
@@ -226,7 +226,7 @@ export function Board({ model, live, workspace, mode, environment, lock }: Board
       <div className="board">
         <div className="board-top">
           {lock ? (
-            <TopBar live={live} timeZone={workspace.location.timezone} title={title} known={mode === 'expediter' || !waiting} environment={environment} toast={page ? null : <Toast messages={own} rises />}>
+            <TopBar live={live} timeZone={workspace.location.timezone} station={station} who={who} known={mode === 'expediter' || !waiting} environment={environment} toast={page ? null : <Toast messages={own} rises />}>
               <span className="bar-start">
                 <ActionButton title={t('Lock')} icon="lock" kind="plain" small pending={locking} testId="lock-device" onClick={leave} />
                 <SoundSwitch />
@@ -371,10 +371,11 @@ interface StatusBarProps {
  * is down it says how old the tickets are, on a screen that was left alone, that acting takes a PIN, and
  * on a page that was just opened, that the browser waits for a tap before it makes a sound.
  */
-function TopBar({ live, timeZone, title, known, environment, toast, children }: { live: LiveStore; timeZone: string; title: string; known: boolean; environment: string | null; toast: ReactNode; children: ReactNode }) {
+function TopBar({ live, timeZone, station, who, known, environment, toast, children }: { live: LiveStore; timeZone: string; station: string; who: string; known: boolean; environment: string | null; toast: ReactNode; children: ReactNode }) {
   const { board, lastSyncedAt, serverClockOffset, pinRequired } = useStore(live, live.getState);
   const asleep = useStore(soundStore, soundSleeps) && soundIsOn();
   const old = useInterrupted(live);
+  const title = [station, who].filter(Boolean).join(' · ');
   // “12:50 a. m.” brings its own full stop.
   const text = !board ? t('Connecting to the kitchen…') : lastSyncedAt ? t('Reconnecting. Last updated at %@.', clock(new Date(lastSyncedAt + serverClockOffset).toISOString(), timeZone)).replace(/\.\.$/, '.') : t('Reconnecting…');
   return (
@@ -383,7 +384,12 @@ function TopBar({ live, timeZone, title, known, environment, toast, children }: 
       <div className="bar-title">
         <h1 data-testid="board-title">
           {known ? (
-            title
+            // The station stands out from the name, and has a line of its own above a long one.
+            <>
+              {station ? <span className="bar-station">{station}</span> : null}
+              {station && who ? <span className="bar-dot"> · </span> : null}
+              {who ? <span className="bar-who">{who}</span> : null}
+            </>
           ) : (
             <>
               <span className="sr-only">{title}</span>
@@ -540,7 +546,7 @@ function NewMark({ until }: { until: number }) {
 }
 
 function TicketHeader({ order, isNewUntil }: { order: BoardOrder; isNewUntil?: number }) {
-  const parts = [serviceType(order.serviceType)];
+  const parts = [];
   if (order.tableRef) parts.push(t('Table %@', order.tableRef));
   if (order.pickupRef) parts.push(t('Pickup %@', order.pickupRef));
   return (
@@ -553,10 +559,27 @@ function TicketHeader({ order, isNewUntil }: { order: BoardOrder; isNewUntil?: n
           </h3>
           {isNewUntil ? <NewMark until={isNewUntil} /> : null}
         </div>
-        <p className="quiet">{parts.join(' · ')}</p>
+        {/* To the table, to go or to a door: it decides how the food leaves, so it is not a side note. */}
+        <p className="ticket-goes">
+          <strong>{serviceType(order.serviceType)}</strong>
+          {parts.map((part) => ` · ${part}`).join('')}
+        </p>
       </div>
       {order.firstReleasedAt && order.readiness !== 'handed_off' ? <Elapsed since={order.firstReleasedAt} /> : null}
     </div>
+  );
+}
+
+/**
+ * A modifier or a note, as the POS sent it. One that speaks of an allergy is marked, and nothing is
+ * added to it: without a mark, nobody said anything about allergies here, which is not the same as safe.
+ */
+function Detail({ icon, text }: { icon: IconName; text: string }) {
+  const marked = namesAllergy(text);
+  return (
+    <span className={marked ? 'prep-detail prep-allergy' : 'prep-detail'}>
+      <Icon name={marked ? 'alert' : icon} size={18} /> <span>{text}</span>
+    </span>
   );
 }
 
@@ -571,15 +594,9 @@ function Preparation({ portion, count, station, atPass = false, progress }: { po
         <span className="prep-name">{displayName(portion)}</span>
         {portion.modifiers.map((m, index) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: modifiers have no identity of their own and never reorder
-          <span className="prep-detail" key={index}>
-            <Icon name="modifier" size={15} /> {modifier(m)}
-          </span>
+          <Detail icon="modifier" key={index} text={modifier(m)} />
         ))}
-        {note ? (
-          <span className="prep-detail">
-            <Icon name="note" size={15} /> {note}
-          </span>
-        ) : null}
+        {note ? <Detail icon="note" text={note} /> : null}
         {portion.isRemake ? <Badge text={portion.remakeReason ? t('Remake · %@', remakeReason(portion.remakeReason)) : t('Remake')} tone="warning" icon="undo" /> : null}
         {portion.hasOpenChange ? <Badge text={atPass ? t('Changed · needs a decision') : t('Changed · waiting for the pass')} tone="warning" icon="pencil" /> : null}
         {progress}

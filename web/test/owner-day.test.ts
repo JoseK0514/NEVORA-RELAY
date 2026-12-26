@@ -356,3 +356,12 @@ test('problems, the audit log, recovery and the testing tools', () => {
   every(sim.orders, 'id rev ticket status payment items', 'simulated ticket');
   every(sim.catalog.items, 'id title', 'simulated item');
 });
+
+test('the restaurant’s clock is named to someone whose own shows another time, and to nobody else', () => {
+  const winter = new Date('2026-01-15T12:00:00Z');
+  assert.equal(words.zoneNote('America/New_York', 'Europe/Madrid', winter), 'Times are New York time');
+  assert.equal(words.zoneNote('America/New_York', 'America/New_York', winter), null);
+  assert.equal(words.zoneNote('America/New_York', 'America/Toronto', winter), null, 'another name for the same clock');
+  assert.equal(words.zoneNote('America/Phoenix', 'America/Denver', winter), 'Times are Phoenix time', 'the same today, and not in summer');
+  assert.equal(words.zoneNote('UTC', 'America/Chicago', winter), 'Times are UTC time');
+});

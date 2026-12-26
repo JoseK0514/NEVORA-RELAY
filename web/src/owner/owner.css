@@ -4,6 +4,7 @@
 .o-place { display: grid; padding: 0 12px; }
 .o-place strong { font-size: 1.05rem; letter-spacing: -0.015em; }
 .o-place span { color: var(--quiet); font-size: 0.88rem; }
+.o-place .o-clock { margin-top: 6px; font-weight: 600; }
 /* The demo says so beside the tabs, always in view; on a phone, above the title of each screen.
    A small tag, as the others that say what something is: not a field, not a button, not a tab. */
 .o-demo { justify-self: start; align-self: flex-start; display: flex; align-items: center; gap: 6px; width: fit-content; padding: 4px 11px 4px 8px; border-radius: 14px; background: var(--neutral-fill); color: var(--quiet); font-size: 0.82rem; font-weight: 600; line-height: 1.3; }

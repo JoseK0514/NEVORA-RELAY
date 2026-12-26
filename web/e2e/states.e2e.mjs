@@ -211,9 +211,14 @@ await run({ name: 'states', database: 'relay_test_webstates', folders: ['loading
   await api.send('805', '5', BURGER);
   await id(page, 'load-error').waitFor();
   check((await id(page, 'today').locator('.o-row').count()) > 3, 'a refresh that fails leaves the numbers on screen and says they are old');
+  check(/^Couldn’t refresh\. Last updated at \d{1,2}:\d\d [AP]M\./.test(await text(page, 'load-error')), `it says when they were right: ${await text(page, 'load-error')}`);
   await still(page, 'when a refresh fails');
   await shot(page, 'refresh-failed-phone');
   await measure(page, 'a refresh that failed, phone');
+  await page.unroute('**/today');
+  await id(page, 'load-error').waitFor({ state: 'detached', timeout: 20_000 });
+  check(true, 'and once the server answers again, the notice goes by itself');
+  await page.route('**/today', (route) => (route.request().resourceType() === 'document' ? route.continue() : route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":{"code":"INTERNAL","message":"Synthetic failure."}}' })));
   await page.goto(`${OWNER}/today`);
   await id(page, 'load-error').waitFor();
   await shot(page, 'failed-phone');

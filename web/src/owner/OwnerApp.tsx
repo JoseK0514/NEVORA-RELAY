@@ -9,10 +9,11 @@ import { ActionButton, Banner, EnvironmentBadge, Icon, type IconName, useStore }
 import { MessagesHere, useMessages } from '../ui/messages.tsx';
 import { useInterrupted, WaitingRoom } from '../ui/wait.tsx';
 import { dayRoutes } from './day/routes.tsx';
-import { time } from './day/words.ts';
+import { time, zoneNote } from './day/words.ts';
 import { DemoLabel } from './demo.tsx';
 import { Empty, NoticePlace, OwnerContext, Screen } from './kit.tsx';
 import { OwnerModel, placesOf } from './model.ts';
+import { browserZone } from './restaurant.tsx';
 import { lastStep, Link, match, navigate, usePath, useTab } from './router.tsx';
 import { toSetup } from './setup.ts';
 import { SaveRecoveryCode, SignedOut } from './SignIn.tsx';
@@ -122,6 +123,8 @@ function Rooms({ model }: { model: OwnerModel }) {
   }
   const { demo } = state.place;
   const several = state.session !== null && placesOf(state.session).length > 1;
+  // Every time on every screen is the restaurant's own: said once, to someone whose clock shows another.
+  const otherClock = zoneNote(state.place.location.timezone, browserZone());
   if (demo && NOT_IN_DEMO.has(path)) {
     screen = (
       <Screen title="Not in the demo" back={toSetup}>
@@ -140,6 +143,7 @@ function Rooms({ model }: { model: OwnerModel }) {
           <p className="o-place">
             <strong>{state.place.businessName}</strong>
             <span>{state.place.location.name}</span>
+            {otherClock ? <span className="o-clock" data-testid="zone-note">{otherClock}</span> : null}
           </p>
           {demo ? <DemoLabel place="nav" /> : null}
           <ul>
@@ -164,6 +168,11 @@ function Rooms({ model }: { model: OwnerModel }) {
           {!demo && several ? (
             <p className="o-here">
               <Icon name="place" size={16} /> {state.place.location.name === state.place.businessName ? state.place.businessName : `${state.place.businessName} · ${state.place.location.name}`}
+            </p>
+          ) : null}
+          {otherClock ? (
+            <p className="o-here">
+              <Icon name="clock" size={16} /> {otherClock}
             </p>
           ) : null}
           <NoticePlace.Provider value={notices}>

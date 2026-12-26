@@ -6,13 +6,23 @@ import type { IngredientDetail, InventoryIngredient, MenuCategory, MenuItem, Mod
 
 export { dateTime };
 
+/** From this many on, a list of ingredients is searched instead of scrolled. */
+export const LONG_LIST = 12;
+
+/** Without capitals and accents, so “jalapeno” finds “Jalapeño”. */
+const plainly = (text: string): string => text.trim().normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
+
+export function namesMatching<T>(items: readonly T[], nameOf: (item: T) => string, search: string): T[] {
+  const words = plainly(search);
+  return items.filter((item) => plainly(nameOf(item)).includes(words));
+}
+
 export const NOT_A_NUMBER = 'Enter a number, for example 5 or 2.5.';
 
 // ---- Inventory
 
 export function shownIngredients(ingredients: InventoryIngredient[], alertsOnly: boolean, search: string): InventoryIngredient[] {
-  const words = search.trim().toLocaleLowerCase();
-  return ingredients.filter((i) => (!alertsOnly || i.status !== 'ok' || i.quarantined || i.openCountId !== null) && (!words || i.name.toLocaleLowerCase().includes(words)));
+  return namesMatching(ingredients, (i) => i.name, search).filter((i) => !alertsOnly || i.status !== 'ok' || i.quarantined || i.openCountId !== null);
 }
 
 export function movementTitle(movement: Movement): string {

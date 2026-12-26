@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from 'react';
 import { Badge, Banner, Icon, type IconName } from '../../ui/parts.tsx';
-import { Empty, Field, FormSheet, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
+import { Empty, Field, FormSheet, type Loaded, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
 import type { Part } from '../skeleton.tsx';
 import { useBackToSetup } from '../setup.ts';
 import { Remark, Segments, Select, StationSwitches } from './parts.tsx';
@@ -73,6 +73,13 @@ export function MenuScreen() {
   );
 }
 
+/** What the choice means, and why it cannot be made yet: a list that could not be read is not an empty one. */
+function recipeHint(recipes: Loaded<RecipeList>, published: number, item: MenuItem): string {
+  if (!recipes.data) return `${recipes.error ? '' : 'Loading the recipes. '}${item.recipeId ? 'The item keeps the recipe it has.' : 'The item stays without a recipe.'} You can change the rest now.`;
+  if (published === 0) return 'There are no recipes yet. Without one, selling this item doesn’t reserve or use stock.';
+  return 'Without a recipe, selling this item doesn’t reserve or use stock.';
+}
+
 function MenuItemSheet({ item, stations, onClose, done }: { item: MenuItem; stations: Station[]; onClose: () => void; done: (ordersUpdated: unknown) => void }) {
   const owner = useOwner();
   const runner = useActions();
@@ -82,7 +89,7 @@ function MenuItemSheet({ item, stations, onClose, done }: { item: MenuItem; stat
   const [quantityKind, setQuantityKind] = useState(item.quantityKind);
   const published = (recipes.data?.recipes ?? []).filter((r) => r.currentVersionId !== null).map((r) => ({ value: r.id, label: r.name }));
   const options = [{ value: '', label: 'None' }, ...published];
-  // While the list loads, the choice still names the recipe the item has now.
+  // Until the list is here, the choice names the recipe the item has now, and cannot be changed.
   if (item.recipeId && !published.some((o) => o.value === item.recipeId)) options.push({ value: item.recipeId, label: item.recipeName ?? 'Recipe' });
   const submit = async () => {
     let updated: unknown;
@@ -94,9 +101,9 @@ function MenuItemSheet({ item, stations, onClose, done }: { item: MenuItem; stat
   };
   return (
     <FormSheet title={itemTitle(item)} confirm="Save" runner={runner} submit={submit} onClose={onClose} testId="menu-item-sheet">
-      {recipes.error ? <Banner tone="critical" text={recipes.error} action="Try again" onAction={() => void recipes.reload()} /> : null}
-      <Field label="Recipe" hint="Without a recipe, selling this item doesn’t reserve or use stock.">
-        {(id, describedBy) => <Select id={id} describedBy={describedBy} value={recipeId} onChange={setRecipeId} options={options} testId="menu-recipe" />}
+      {recipes.error && !recipes.data ? <Banner tone="critical" text={`Couldn’t load the recipes. ${recipes.error}`} action="Try again" onAction={() => void recipes.reload()} testId="menu-recipes-error" /> : null}
+      <Field label="Recipe" hint={recipeHint(recipes, published.length, item)}>
+        {(id, describedBy) => <Select id={id} describedBy={describedBy} value={recipeId} onChange={setRecipeId} options={options} disabled={!recipes.data} testId="menu-recipe" />}
       </Field>
       <StationSwitches stations={stations} chosen={chosen} onChange={setChosen} testId="menu-station" />
       <div className="s-group">

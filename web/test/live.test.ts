@@ -248,3 +248,38 @@ test('a locked or ended session is still told apart from a closed place', async 
     assert.equal(lost[0]?.placeClosed, false, event);
   }
 });
+
+test('a refresh that fails keeps the tickets, says that they may be old, and makes it good by itself', async () => {
+  const server = fakeServer();
+  const live = follow(server);
+  live.start();
+  await wait(100);
+  const read = live.getState().lastSyncedAt;
+  server.setBoardDown(true);
+  // After a tap, or on coming back to the page: nothing was reported on the stream.
+  await live.refresh();
+  assert.deepEqual(shown(live), ['101'], 'the tickets stay');
+  assert.equal(live.getState().connection, 'reconnecting', 'the screen does not pass for up to date');
+  assert.equal(live.getState().lastSyncedAt, read, 'and says when it was last read');
+  server.setBoardDown(false);
+  await wait(900);
+  const { connection, lastSyncedAt } = live.getState();
+  live.stop();
+  assert.equal(connection, 'live', 'the next read that works takes the notice away');
+  assert.ok((lastSyncedAt ?? 0) > (read ?? 0));
+});
+
+test('a refresh that fails after a newer one worked changes nothing', async () => {
+  const server = fakeServer();
+  const live = follow(server);
+  live.start();
+  await wait(100);
+  server.setBoardDown(true);
+  const failing = live.refresh();
+  server.setBoardDown(false);
+  await Promise.all([failing, live.refresh()]);
+  const { connection } = live.getState();
+  await wait(700);
+  live.stop();
+  assert.equal(connection, 'live');
+});

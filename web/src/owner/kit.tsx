@@ -7,7 +7,7 @@ import { ActionRunner } from '../model.ts';
 import { ActionButton, Badge, Banner, Icon, type IconName, Sheet, type Tone, useStore } from '../ui/parts.tsx';
 import { useConfirmations, useMessages } from '../ui/messages.tsx';
 import { Retry, SlowNote, useGlide } from '../ui/wait.tsx';
-import { reasonValid } from './day/words.ts';
+import { reasonValid, time } from './day/words.ts';
 import type { OwnerModel } from './model.ts';
 import { Link, useGivenName } from './router.tsx';
 import { type Part, Skeleton } from './skeleton.tsx';
@@ -29,6 +29,10 @@ export interface Loaded<T> {
   refused?: boolean;
   /** What is shown is from an earlier visit, and the server's answer to this one is still to come. */
   earlier: boolean;
+  /** When the server last answered with what is shown, by this device's clock. */
+  at: number | null;
+  /** The last read did not get through, and is tried again by itself. */
+  trying: boolean;
   reload: () => Promise<void>;
 }
 
@@ -38,7 +42,21 @@ interface Held<T> {
   error: string | null;
   refused?: boolean;
   earlier: boolean;
+  at: number | null;
+  /** Reads that failed in a row, where another may work. */
+  tries: number;
 }
+
+interface Kept {
+  data: unknown;
+  at: number;
+}
+
+/** What failed on the way, or inside the server, may work a moment later. A refusal stays one. */
+const mayWorkLater = (error: unknown): boolean => error instanceof ApiError && (error.kind !== 'server' || error.status >= 500 || error.status === 429);
+/** How long to wait before reading again: twice as long each time, up to the longest. */
+const FIRST_PAUSE_MS = 4000;
+const LONGEST_PAUSE_MS = 30_000;
 
 /**
  * What each screen showed last. Coming back to one shows that at once, where it was left, and the
@@ -72,8 +90,8 @@ export function useLoad<T>(path: string | null, query?: Record<string, string | 
   const place = owner.state.place?.location.id;
   const key = JSON.stringify([place, path, query ?? null]);
   const recall = (): Held<T> => {
-    const data = (memoryOf(owner).get(key) as T | undefined) ?? null;
-    return { key, data, error: null, earlier: data !== null };
+    const kept = memoryOf(owner).get(key) as Kept | undefined;
+    return { key, data: (kept?.data as T | undefined) ?? null, error: null, earlier: kept !== undefined, at: kept?.at ?? null, tries: 0 };
   };
   const [held, setHeld] = useState<Held<T>>(recall);
   // Another address on the same screen (a filter, another day): what that one showed last.
@@ -90,15 +108,20 @@ export function useLoad<T>(path: string | null, query?: Record<string, string | 
       try {
         const data = await owner.get<T>(wanted, params ?? undefined);
         if (turn !== latest.current) return;
-        remember(owner, key, data);
+        const at = Date.now();
+        remember(owner, key, { data, at } satisfies Kept);
         loaded = true;
-        next = () => ({ key, data, error: null, earlier: false });
+        next = () => ({ key, data, error: null, earlier: false, at, tries: 0 });
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         const refused = error instanceof ApiError && error.status === 403;
         if (turn !== latest.current) return;
         if (refused) memoryOf(owner).delete(key);
-        next = (h) => ({ key, data: h.key === key && !refused ? h.data : null, error: message, refused, earlier: false });
+        const again = mayWorkLater(error);
+        next = (h) => {
+          const same = h.key === key;
+          return { key, data: same && !refused ? h.data : null, error: message, refused, earlier: false, at: same ? h.at : null, tries: again ? (same ? h.tries : 0) + 1 : 0 };
+        };
       }
       putOff.current();
       // Going ahead at last even under a moving hand: numbers must not stay old for long.
@@ -122,8 +145,14 @@ export function useLoad<T>(path: string | null, query?: Record<string, string | 
     void read(seen.current !== changes && owner.state.elsewhere);
     seen.current = changes;
   }, [read, changes]);
+  // What could not be brought up to date is read again until it can, and then the notice goes by itself.
+  useEffect(() => {
+    if (held.key !== key || held.tries === 0 || held.data === null) return;
+    const timer = setTimeout(() => void read(true), Math.min(FIRST_PAUSE_MS * 2 ** (held.tries - 1), LONGEST_PAUSE_MS));
+    return () => clearTimeout(timer);
+  }, [held, key, read]);
   const current = held.key === key ? held : recall();
-  return { data: current.data, error: current.error, refused: current.refused, earlier: current.earlier, reload };
+  return { data: current.data, error: current.error, refused: current.refused, earlier: current.earlier, at: current.at, trying: current.tries > 0, reload };
 }
 
 /** Holds a screen back until a second thing it shows is known too, so that thing does not push the rest down. */
@@ -223,13 +252,15 @@ export function LoadFailed({ load }: { load: Loaded<unknown> }) {
   );
 }
 
-/** What is on screen stays, and the notice beside the tabs says that it could not be brought up to date. */
+/** What is on screen stays, and the notice beside the tabs says how old it is. It goes once a read works. */
 function NotRefreshed({ load }: { load: Loaded<unknown> }) {
   const place = useContext(NoticePlace);
+  const zone = useOwner().state.place?.location.timezone ?? 'UTC';
   if (!place) return null;
+  const since = load.at === null ? '' : ` Last updated at ${time(new Date(load.at).toISOString(), zone)}.`;
   return createPortal(
     <div className="stale">
-      <Banner tone="warning" text={`Not up to date. ${load.error}`} action="Try again" onAction={() => void load.reload()} testId="load-error" />
+      <Banner tone="warning" text={load.trying ? `Couldn’t refresh.${since}` : `Couldn’t refresh.${since} ${load.error}`} action="Try again" onAction={() => void load.reload()} testId="load-error" />
     </div>,
     place,
   );

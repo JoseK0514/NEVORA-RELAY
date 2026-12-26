@@ -314,6 +314,24 @@ export const deviceMode = (mode: string): string => (mode === 'station' ? 'Stati
 
 export const zoneName = (zone: string): string => zone.replaceAll('_', ' ');
 
+/** “New York”, from “America/New_York”. */
+const zoneCity = (zone: string): string => zoneName(zone.split('/').at(-1) ?? zone);
+
+/**
+ * Whose clock the times on screen are by, for someone looking from somewhere else; null where both
+ * clocks show the same, now and in half a year (summer time does not begin everywhere on one day).
+ */
+export function zoneNote(zone: string, here: string, now = new Date()): string | null {
+  const HALF_A_YEAR = 182 * 86_400_000;
+  const reads = (at: Date, timeZone: string) => new Intl.DateTimeFormat(EN, { timeZone, dateStyle: 'short', timeStyle: 'short' }).format(at);
+  try {
+    if ([now, new Date(now.getTime() + HALF_A_YEAR)].every((at) => reads(at, zone) === reads(at, here))) return null;
+  } catch {
+    // A zone this browser does not know: say which one it is.
+  }
+  return `Times are ${zoneCity(zone)} time`;
+}
+
 /** Several hundred time zones are only usable with a search. */
 export function zonesMatching(zones: readonly string[], search: string): string[] {
   const words = search.trim().toLowerCase();
