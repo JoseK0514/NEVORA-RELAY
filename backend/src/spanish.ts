@@ -210,7 +210,7 @@ const SENTENCES: Record<string, string> = {
   'An ingredient named “%@” already exists at this location.': 'Ya existe un ingrediente llamado “%@” en este local.',
   '%@ is reserved for open tickets and cannot be archived yet.': '%@ está apartado para órdenes abiertas y todavía no se puede archivar.',
   'An ingredient referenced by this action no longer exists.': 'Uno de los ingredientes ya no existe.',
-  'An adjusting modifier needs an ingredient, amount, unit and direction.': 'Un cambio que ajusta el inventario necesita ingrediente, cantidad, unidad y si suma o resta.',
+  'An adjusting modifier needs an ingredient, amount, unit and direction.': 'Un modificador que ajusta el inventario necesita ingrediente, cantidad, unidad y si suma o resta.',
   'That quantity is too small to record in this ingredient’s base unit.': 'Esa cantidad es demasiado pequeña para la unidad de este ingrediente.',
   '%@: that amount is too small to track in %@.': '%1$@: esa cantidad es demasiado pequeña para llevarla en %2$@.',
   'A conversion from the base unit to itself is not needed.': 'No hace falta convertir una unidad en sí misma.',
@@ -244,6 +244,11 @@ const SENTENCES: Record<string, string> = {
   'No adapter is installed for “%@”.': 'Relay no tiene conexión para “%@”.',
   'The POS could not be reached. Try again.': 'No se pudo conectar con el punto de venta. Intenta de nuevo.',
   'The Simulated POS is not running: %@': 'El punto de venta simulado no está encendido: %@',
+  'Synthetic provider for development and verification only.': 'Proveedor de prueba, solo para desarrollo y verificación.',
+  'Proves RELAY intake, kitchen and stock behavior; says nothing about a real POS.':
+    'Comprueba cómo Relay recibe órdenes y maneja la cocina y el inventario; no dice nada de un punto de venta real.',
+  'No payments, taxes, discounts, customer data or write-back.': 'Sin pagos, impuestos, descuentos ni datos de clientes, y no escribe nada en el punto de venta.',
+  'Sample orders for the demo restaurant only. No POS is connected.': 'Solo órdenes de muestra para el restaurante de prueba. No hay ningún punto de venta conectado.',
   'The Simulated POS rejected that.': 'El punto de venta simulado rechazó eso.',
   'Connect the Simulated POS to this location first.': 'Primero conecta el punto de venta simulado con este local.',
   'Choose the POS location before sending a ticket.': 'Elige el local del punto de venta antes de mandar una orden.',
@@ -328,7 +333,7 @@ const SENTENCES: Record<string, string> = {
   '%@ has no published recipe. Kitchen work continues; its stock estimate is incomplete.':
     '%@ no tiene receta publicada. La cocina sigue igual, pero su inventario queda incompleto.',
   '%@ has a modifier with no recipe rule. Kitchen work continues; its stock estimate is incomplete.':
-    '%@ tiene un cambio sin regla en la receta. La cocina sigue igual, pero su inventario queda incompleto.',
+    '%@ tiene un modificador sin regla en la receta. La cocina sigue igual, pero su inventario queda incompleto.',
   '%@ on-hand is below zero (%@). Count or receive stock.': '%1$@ está por debajo de cero (%2$@). Cuéntalo o registra una entrega.',
   '%@ is over-committed: reserved demand exceeds on-hand by %@.': 'No alcanza %1$@: las órdenes abiertas necesitan %2$@ más de lo que hay.',
   'The POS sent two different versions of order %@. Check it in the POS before acting on it.':
@@ -461,13 +466,14 @@ export function inSpanish(sentence: string): string {
 }
 
 /** The fields of an answer that hold the server's own sentences. Names, reasons and notes are never touched. */
-const FIELDS = new Set(['title', 'detail', 'summary', 'text', 'lastError']);
+const FIELDS = new Set(['title', 'detail', 'summary', 'text', 'lastError', 'limitations']);
+
+const sentences = (value: unknown): unknown =>
+  typeof value === 'string' ? inSpanish(value) : Array.isArray(value) && value.every((item) => typeof item === 'string') ? value.map(inSpanish) : answerInSpanish(value);
 
 /** A copy of an answer with the server's own sentences in Spanish. */
 export function answerInSpanish<T>(answer: T): T {
   if (Array.isArray(answer)) return answer.map(answerInSpanish) as T;
   if (answer === null || typeof answer !== 'object' || Object.getPrototypeOf(answer) !== Object.prototype) return answer;
-  return Object.fromEntries(
-    Object.entries(answer).map(([field, value]) => [field, typeof value === 'string' && FIELDS.has(field) ? inSpanish(value) : answerInSpanish(value)]),
-  ) as T;
+  return Object.fromEntries(Object.entries(answer).map(([field, value]) => [field, FIELDS.has(field) ? sentences(value) : answerInSpanish(value)])) as T;
 }

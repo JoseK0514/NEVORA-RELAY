@@ -1228,7 +1228,7 @@ struct RecoveryScreen: View {
                                          disabled: !status.orders.isEmpty || !status.balances.isEmpty) {
                                 Task {
                                     await runner.run("resume", success: String(localized: "Service resumed")) {
-                                        try await model.command("recovery.resume", ["caseId": .string(recovery.id), "note": "Reviewed after restore"])
+                                        try await model.command("recovery.resume", ["caseId": .string(recovery.id), "note": .string(String(localized: "Reviewed after restore"))])
                                     }
                                     await load()
                                     await model.reloadSession()
@@ -1292,7 +1292,7 @@ struct RecoveryScreen: View {
 
     private static func decision(_ caseId: String, _ type: String, _ id: String, _ decision: String, _ counted: String? = nil) -> JSONValue {
         var payload: [String: JSONValue] = [
-            "caseId": .string(caseId), "subjectType": .string(type), "subjectId": .string(id), "decision": .string(decision), "note": "Reviewed after restore",
+            "caseId": .string(caseId), "subjectType": .string(type), "subjectId": .string(id), "decision": .string(decision), "note": .string(String(localized: "Reviewed after restore")),
         ]
         if let counted { payload["countedQuantity"] = .string(counted) }
         return .object(payload)

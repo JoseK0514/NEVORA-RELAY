@@ -121,6 +121,16 @@
         }
       }
     },
+    "%@ · version %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ · versión %2$lld"
+          }
+        }
+      }
+    },
     "%@, you’re set up as %@. Your work happens on a kitchen device: open Relay there, choose your name and enter your PIN." : {
       "localizations" : {
         "es" : {
@@ -187,6 +197,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld s"
+          }
+        }
+      }
+    },
+    "%lld started" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld empezadas"
           }
         }
       }
@@ -871,6 +891,16 @@
         }
       }
     },
+    "Discarded before finalizing" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descartado antes de terminar"
+          }
+        }
+      }
+    },
     "Done" : {
       "localizations" : {
         "es" : {
@@ -1186,7 +1216,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Para gerentes. El dueño lo crea en Setup (configuración) y luego Team (equipo)."
+            "value" : "Para gerentes. El dueño lo crea en Ajustes y luego Equipo."
           }
         }
       }
@@ -1486,7 +1516,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si Relay sigue abierto con tu cuenta en otro dispositivo y sabes tu contraseña, entra ahí a Setup (configuración) y luego Mi cuenta, y crea un código nuevo."
+            "value" : "Si Relay sigue abierto con tu cuenta en otro dispositivo y sabes tu contraseña, entra ahí a Ajustes y luego Mi cuenta, y crea un código nuevo."
           }
         }
       }
@@ -1496,7 +1526,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Si Relay sigue abierto con tu cuenta en otro dispositivo, entra ahí a Setup (configuración) y luego Mi cuenta, y confirma tu correo. Después, un código por correo funciona aquí."
+            "value" : "Si Relay sigue abierto con tu cuenta en otro dispositivo, entra ahí a Ajustes y luego Mi cuenta, y confirma tu correo. Después, un código por correo funciona aquí."
           }
         }
       }
@@ -1606,7 +1636,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Solo se muestra ahora. Puedes crear uno nuevo en Setup (configuración) y luego Mi cuenta."
+            "value" : "Solo se muestra ahora. Puedes crear uno nuevo en Ajustes y luego Mi cuenta."
           }
         }
       }
@@ -2056,7 +2086,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ningún dueño o gerente tiene PIN todavía, así que la vinculación no se puede quitar aquí. Un dueño o gerente puede quitar este dispositivo desde su propio teléfono, en Setup (configuración) y luego Devices (dispositivos)."
+            "value" : "Ningún dueño o gerente tiene PIN todavía, así que la vinculación no se puede quitar aquí. Un dueño o gerente puede quitar este dispositivo desde su propio teléfono, en Ajustes y luego Dispositivos."
           }
         }
       }
@@ -2941,6 +2971,16 @@
         }
       }
     },
+    "Reviewed after restore" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisado después de la restauración"
+          }
+        }
+      }
+    },
     "Save PIN" : {
       "localizations" : {
         "es" : {
@@ -3686,7 +3726,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El dueño del restaurante crea el código en Setup (configuración) y luego Team (equipo), y te lo da en persona. Sirve una sola vez, durante una hora."
+            "value" : "El dueño del restaurante crea el código en Ajustes y luego Equipo, y te lo da en persona. Sirve una sola vez, durante una hora."
           }
         }
       }

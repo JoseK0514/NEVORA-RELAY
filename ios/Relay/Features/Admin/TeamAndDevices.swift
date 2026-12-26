@@ -251,13 +251,13 @@ struct InviteSheet: View {
                 }
                 .accessibilityIdentifier("invite-role")
             } footer: {
-                Text("The email identifies the account. Relay doesn’t send anything to it.")
+                Text("The email identifies the account. Relay doesn’t send the invitation to it.")
             }
             if isSupport {
                 Section {
                     TextField("Why is this access needed?", text: $reason, axis: .vertical)
                         .accessibilityIdentifier("invite-reason")
-                    Stepper("Ends after \(hours) hours", value: $hours, in: 1 ... 72)
+                    Stepper(hours == 1 ? "Ends after 1 hour" : "Ends after \(hours) hours", value: $hours, in: 1 ... 72)
                 } header: {
                     Text("Temporary diagnostic access")
                 } footer: {
