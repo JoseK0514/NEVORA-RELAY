@@ -1,6 +1,6 @@
 # Return record: the improvement cycle
 
-**State: the last checks are running on code commit `2abdd1c`. Not yet labelled ready for Codex.** Commits after it on `relay-readiness`
+**State: iPhone and iPad READY FOR CODEX RAMS, at code commit `2abdd1c`.** Commits after it on `relay-readiness`
 change documents only. It answers Codex's review of `802d112`: `codex-review-802d112.csv`, with before and after in
 `screens/`. Rams has not looked at `2abdd1c`; Codex runs it. This is not the final engineering sign-off: that comes when
 the findings are cleared.
@@ -60,7 +60,7 @@ done: a mail service for A02, A03, A04 and A06 (messages reach a local test mail
 | Web, browser runs | 1,193 of 1,193 checks passed in Chromium, the release check and the kitchen on both builds included | `2abdd1c` |
 | Mac build, Acceptance and Release check | Passed: run 52007424884 | `2abdd1c` |
 | Unit tests on a Mac | 168 of 168 passed, and the 6 that draw the large text again in Spanish: run 52007424884 | `2abdd1c` |
-| Simulators: kitchen, acceptance on iPhone and iPad at once, accessibility | Kitchen passed, every test: run 52007427344. Acceptance and accessibility passed on `d78d1b7` (run 52000284002) and are running again | `2abdd1c` |
+| Simulators: kitchen, acceptance on iPhone and iPad at once, accessibility | Passed: run 52007427344. Acceptance passed on its second try, from fresh data: on the first, the simulators' own system stopped answering on both ("Failed to get list of active applications") while the devices were still being set up. No check of the app had failed. It also passed in run 52000284002 | `2abdd1c` |
 | Simulators: account, owner, phone (setting up, demo, the owner's day) | Passed, every test: run 52000284002 | `d78d1b7`. After it the app changed in one thing: the height of "Report a mistake with one" on the kitchen's ticket |
 | Independent review | Ten findings at `349639c`, none that blocks, answered in `e53fe6c`. A second look found ways round two of them and a clash between pairing and deleting, answered in `4656a7e`. A third look at `3a6ba1e` confirmed all of them and found that a pushed database step had been edited; `b606142` puts it back and adds step 016. The upgrade was tried here; the reviewer has not looked at `b606142` or at anything after it, the corrections for `802d112` and step 017 included | |
 
