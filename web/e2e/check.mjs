@@ -21,7 +21,7 @@ import { ensureDependencies, ensurePostgresBinaries } from '../../scripts/lib/st
 const WEB = join(dirname(fileURLToPath(import.meta.url)), '..');
 const LOGS = join(LOCAL, 'web-check');
 // The longest first, so the short ones fill the gaps.
-const RUNS = ['layout', 'owner-day', 'owner-stock', 'states', 'feedback', 'kitchen', 'demo', 'joined', 'account', 'legal', 'smoke', 'kitchen-release'];
+const RUNS = ['layout', 'spanish', 'owner-day', 'owner-stock', 'states', 'feedback', 'kitchen', 'demo', 'joined', 'account', 'legal', 'smoke', 'kitchen-release'];
 /** The same run on the release build, which is what a restaurant would get. The others need the testing tools. */
 const ON_RELEASE = '-release';
 const FIRST_PORT = Number(process.env.RELAY_CHECK_PORT ?? 4400);

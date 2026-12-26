@@ -2,7 +2,9 @@
 
 The kitchen and pass screens of RELAY at `/`, and the owner's and manager's screens at `/owner`,
 for any tablet, phone or computer with a browser. They talk to the same server as the iOS app, with the
-same commands, and show the same words (English and Spanish from one shared table, `scripts/lib/spanish.mjs`).
+same commands, and show the same words. Someone whose browser asks for Spanish first reads all of it in Spanish,
+everybody else in English. The Spanish comes from one shared table, `scripts/lib/spanish.mjs`; what only the
+browser says is in `src/spanish-web.ts`, and the server answers with its own sentences in Spanish.
 
 **What is here:** pairing a screen with a code, unlocking with a PIN, the station ticket (grouped
 rows, per-portion controls, totals strip, report a mistake), the pass ticket (what each station
@@ -15,8 +17,7 @@ review; the live kitchen; and Setup with the team, devices, own PIN, POS connect
 settings, exceptions, audit log, exports and recovery. Inventory with counts, waste, pack sizes and
 stock history; recipes; the menu, stations and routing; and the setup checklist in two parts, up to
 the first ticket and the opening count. Each person sees what the server lets them see. Open
-screens reload by themselves when something changes, and leave what someone is typing alone. These
-screens are in English only.
+screens reload by themselves when something changes, and leave what someone is typing alone.
 
 **Accounts:** "Forgot password?" leads to one page with every way back in: a code by email, the owner's
 recovery code, a code from the owner, and what to do when a recovery code is lost. *My account* in Setup has the email
@@ -51,7 +52,7 @@ http://127.0.0.1:4320/owner with their email and password.
 npm run check             # everything below; about seventeen minutes with two runs at a time
 ```
 
-It runs the type check, the unit tests and the build, then the eleven browser runs side by side, and
+It runs the type check, the unit tests and the build, then the twelve browser runs side by side, and
 prints one line for each. The kitchen runs twice, the second time on the release build
 (`kitchen-release`), which has no testing tools. It uses the project's own PostgreSQL (`RELAY_PG_PORT`, 54329 unless set),
 starts it if needed and stops it only if it started it. A port that belongs to another PostgreSQL is
@@ -75,6 +76,7 @@ running and leaves it stopped:
 | `npm run e2e:account` | `relay_test_webaccount` | A person's own account: signing in with an emailed code, staying signed in, the ways back in, a new password, the email, a first password, where one is signed in, an invitation for somebody who was here before, and deleting an account whose answer gets lost. Codes are read from the server's test mailbox (the API's port + 3) by the run, never by a page. |
 | `npm run e2e:smoke` | `relay_test_websmoke` | The shortest way through the kitchen and the owner's side, for other browsers. See below. |
 | `npm run e2e:layout` | `relay_test_weblayout` | Whether everything fits: every screen and sheet on tablet and phone, both ways round, with text at 100% and 200%, with ordinary and very long names, the kitchen in English and Spanish. Also what is there only for a moment: placeholders, long waits, failures, messages, the reconnect notice. No text cut off, nothing on top of something else, nothing left behind a bar, nothing wider than the screen. |
+| `npm run e2e:spanish` | `relay_test_webspanish` | The owner's and the manager's side in Spanish: every screen and sheet, the pages before signing in, the demo, placeholders and messages, on tablet, phone and small phone. Fails for any sentence in English and for anything that does not fit. |
 | `npm run e2e:demo` | `relay_test_webdemo` | The demo restaurant: opening it, sample orders, training, starting over, on to a real restaurant and back. |
 | `npm run e2e:states` | `relay_test_webstates` | Waiting and moving, with answers held back: nothing on any screen jumps while it loads, while tickets come and go or while the connection is down; titles are right from the start; one tap sends once; back finds the list where it was. |
 | `npm run e2e:feedback` | `relay_test_webfeedback` | Every kind of confirmation appears once, in a live region, says what changed, covers no control and leaves with a fade; every kind of sheet leaves with a fade and gives the keyboard back; tablet and phone, light and dark, reduced motion. |
@@ -131,7 +133,7 @@ origin and the server needs no cross-origin setting.
   and what hosting needs: `docs/review/web-session-storage.md`.
 - The server does not announce a redeemed invitation or a newly paired device. Team and Devices
   read their list again every five seconds while a code is waiting.
-- Sentences the server writes (refusals) and names a restaurant typed (items, stations) are shown
-  as they are stored, in English, also in Spanish mode.
+- In Spanish too, names, notes and reasons are shown as somebody typed them, and exports have their English
+  column names. A suggested reason is kept in the language it was chosen in.
 - The long runs use Chromium. Firefox and WebKit have had the short run only, and no run has used Safari itself or a
   real tablet.

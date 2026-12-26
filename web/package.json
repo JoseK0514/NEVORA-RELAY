@@ -25,7 +25,8 @@
     "e2e:demo": "node e2e/demo.e2e.mjs",
     "e2e:states": "node e2e/states.e2e.mjs",
     "e2e:feedback": "node e2e/feedback.e2e.mjs",
-    "e2e:layout": "node e2e/layout.e2e.mjs"
+    "e2e:layout": "node e2e/layout.e2e.mjs",
+    "e2e:spanish": "node e2e/spanish.e2e.mjs"
   },
   "dependencies": {
     "@phosphor-icons/react": "2.1.10",

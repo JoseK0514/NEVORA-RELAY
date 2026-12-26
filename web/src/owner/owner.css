@@ -143,6 +143,8 @@
   .o-row > :is(.o-value, .d-pair, .d-time, .d-number, .s-invite) { max-width: 100%; margin-inline-start: auto; }
   .o-row:has(> .icon:last-child:not(:first-child)) { padding-inline-end: 38px; }
   .o-row > .icon:last-child:not(:first-child) { position: absolute; right: 14px; top: 50%; translate: 0 -50%; }
+  /* The picture beside each way back in only decorates: the words need its room. */
+  .o-ways .o-icon { display: none; }
   .o-search input::placeholder { font-size: min(1em, 7vw); }
   .o-field input::placeholder { font-size: min(1em, 7vw); }
 }

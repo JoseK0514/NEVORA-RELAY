@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Whether every screen fits (relay_test_weblayout): each one at every size and shape, with the
 // browser's text at 100% and at 200%, with ordinary names and with very long ones, and the kitchen
-// in English and in Spanish, half of it in dark. No text cut off or shortened, nothing on top of something else,
+// in English and in Spanish, half of it in dark. The owner's side in Spanish is in spanish.e2e.mjs. No text cut off or shortened, nothing on top of something else,
 // nothing left behind a bar, nothing wider than the screen.
 //
 //   npm run build:development && npm run e2e:layout
@@ -15,7 +15,7 @@ import { API, check, http, OWNER, run, say, sleep, WEB, watch } from './lib.mjs'
 const HARBOR = { email: 'owner@harbor.example.test', password: 'relay-demo-2026' };
 
 /** A tablet both ways, a phone both ways, and the narrowest screen there is, which is also a computer at 400%. */
-const SHAPES = { tablet: [1180, 820], 'tablet upright': [820, 1180], phone: [390, 844], 'phone sideways': [844, 390], 'small phone': [320, 568] };
+export const SHAPES = { tablet: [1180, 820], 'tablet upright': [820, 1180], phone: [390, 844], 'phone sideways': [844, 390], 'small phone': [320, 568] };
 
 // MARK: Long names and large numbers
 
@@ -181,23 +181,25 @@ const ownerSheets = (now) => [
   [`/orders/${now.orders['8202']}`, (page) => first(page, 'order-decision-').click()],
 ];
 
-export function rounds(browsers, now, out, { only = () => true, misfit, shots = false }) {
+/** `language` is the owner's: a paired screen says its own. `look` is called with every screen at every size. */
+export function rounds(browsers, now, out, { only = () => true, misfit, shots = false, shapes = SHAPES, language = 'en-US', look = async () => {} }) {
   let looked = 0;
   const oneShape = async (page, name, shape) => {
     for (const what of await misfits(page)) misfit(`${name}, ${shape}`, what);
     if (shots) await page.screenshot({ path: join(out, `${`${name}-${shape}`.replace(/[^\w%]+/g, '-')}.png`) });
+    await look(page, `${name}, ${shape}`);
     looked += 1;
   };
   /** One screen as it is open now, at every size. */
   const everyShape = async (page, name) => {
-    for (const [shape, [width, height]] of Object.entries(SHAPES)) {
+    for (const [shape, [width, height]] of Object.entries(shapes)) {
       // 320 wide is a phone at 200% already, or a computer at 400%: nobody has both.
       if (shape === 'small phone' && name.includes('200%')) continue;
       await page.setViewportSize({ width, height });
       await oneShape(page, name, shape);
     }
   };
-  const open = async (size, who, { long = false, locale = 'en-US' } = {}) => {
+  const open = async (size, who, { long = false, locale = language } = {}) => {
     const page = await (await browsers[size].newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true, locale, reducedMotion: 'reduce', colorScheme: long ? 'dark' : 'light' })).newPage();
     watch(page, who);
     if (long) await stretch(page);
@@ -243,6 +245,14 @@ export function rounds(browsers, now, out, { only = () => true, misfit, shots = 
       await page.getByTestId('setup').waitFor();
       await visit(page, kind, ownerScreens(now));
       await visit(page, kind, ownerSheets(now));
+      await page.context().close();
+    },
+    /** The same screens as a manager has them, who may do less. */
+    async manager(size) {
+      const page = await open(size, `manager ${size}`);
+      await signIn(page, { ...HARBOR, email: 'manager@harbor.example.test' });
+      await page.getByTestId('setup').waitFor();
+      await visit(page, `${size}, manager`, ownerScreens(now));
       await page.context().close();
     },
     /** Nothing on any list yet, and what comes before a restaurant. */
@@ -435,7 +445,7 @@ export function rounds(browsers, now, out, { only = () => true, misfit, shots = 
         await page.goto(`${OWNER}/setup/pos`);
         await settled(page);
         if (down) await page.locator('.o-notices > *').first().waitFor({ timeout: 45_000 });
-        for (const [shape, view] of Object.entries(SHAPES)) {
+        for (const [shape, view] of Object.entries(shapes)) {
           if (shape === 'small phone' && size.includes('200%')) continue;
           await page.locator('.toast').waitFor({ state: 'detached' });
           await page.setViewportSize({ width: view[0], height: view[1] });
@@ -457,7 +467,7 @@ export function rounds(browsers, now, out, { only = () => true, misfit, shots = 
           return run;
         };
       });
-      for (const [shape, view] of Object.entries(SHAPES)) {
+      for (const [shape, view] of Object.entries(shapes)) {
         if (shape === 'small phone' && size.includes('200%')) continue;
         await page.setViewportSize({ width: view[0], height: view[1] });
         await page.getByTestId('action-receive').click();

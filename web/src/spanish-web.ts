@@ -218,7 +218,7 @@ export const WEB_SPANISH: Record<string, string> = {
   'Anyone using %@ is signed out right away, and it stops showing tickets. To use it again, pair it with a new code.': 'Quien esté usando %@ sale de la sesión de inmediato, y deja de mostrar órdenes. Para usarlo otra vez, vincúlalo con un código nuevo.',
   '%@ removed and signed out': 'Se quitó %@ y se cerró su sesión',
   'Device name': 'Nombre del dispositivo',
-  'e.g. Grill tablet': 'p. ej. Tableta de la parrilla',
+  'e.g. Grill tablet': 'p. ej. Tableta 1',
   'Menu updated. No new items.': 'Menú actualizado. No hay platos nuevos.',
   'Menu updated. 1 new item.': 'Menú actualizado. 1 plato nuevo.',
   'Menu updated. %lld new items.': 'Menú actualizado. %lld platos nuevos.',
