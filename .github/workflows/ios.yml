@@ -91,8 +91,9 @@ jobs:
           set -o pipefail
           ./scripts/demo --no-open 2>&1 | tee ios/demo.log
           sleep 20
+          # Not grep -q: that stops at the first match, and pipefail then calls the cut-off list a failure.
           for name in "RELAY iPhone" "RELAY iPad"; do
-            xcrun simctl spawn "$name" launchctl list | grep -q com.nevora.relay.dev || { echo "::error::The app is not running on $name"; exit 1; }
+            xcrun simctl spawn "$name" launchctl list | grep com.nevora.relay.dev || { echo "::error::The app is not running on $name"; exit 1; }
             xcrun simctl io "$name" screenshot "ios/demo-${name#RELAY }.png"
           done
           ./scripts/doctor
