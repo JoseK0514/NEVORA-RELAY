@@ -10,7 +10,7 @@ import type { Part } from '../skeleton.tsx';
 import { mayReview, maySeePos, type Need, needsYou, recoveryText } from './attention.ts';
 import { EmptyCard, useZone } from './parts.tsx';
 import type { SetupProgress, Today } from './shapes.ts';
-import { amount, completedOrders, coverageText, dash, dateTime, duration, join, lateOrders, placeOf, serviceDay, time } from './words.ts';
+import { amount, completedOrders, coverageText, dash, dateTime, duration, join, lateOrders, placeOf, recipesLeft, serviceDay, time } from './words.ts';
 
 export { mayReview, maySeePos, recoveryText };
 export const mayLeadSetup = ['config.manage', 'business.manage'];
@@ -112,7 +112,7 @@ export function TodayScreen() {
                   to="/setup/recipes"
                   icon="book"
                   title={coverageText(today.coverage)}
-                  detail={today.coverage.tracked === 0 ? t('Start with your ten best sellers') : t('Add recipes for your next ten')}
+                  detail={today.coverage.tracked === 0 ? t('Start with your ten best sellers') : recipesLeft(today.coverage.total - today.coverage.tracked)}
                   testId="today-coverage"
                 />
               </Section>

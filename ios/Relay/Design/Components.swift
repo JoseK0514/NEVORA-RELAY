@@ -541,6 +541,30 @@ struct NameAndMore<Name: View, More: View>: View {
     }
 }
 
+/// A row that opens a sheet for whoever may, and is the same row to read for everybody else. A
+/// disabled row is faint all over, which makes it hard to read without saying why.
+/// Inside it, quiet text takes `Color.secondary`: `.secondary` would be a paler accent colour.
+struct RowButton<Row: View>: View {
+    let allowed: Bool
+    let action: () -> Void
+    @ViewBuilder let label: () -> Row
+
+    var body: some View {
+        if allowed { Button(action: action, label: label) } else { label() }
+    }
+}
+
+/// A row that opens a screen for whoever may see it, and is the same row to read for everybody else.
+struct RowLink<Destination: View, Row: View>: View {
+    let allowed: Bool
+    @ViewBuilder let destination: () -> Destination
+    @ViewBuilder let label: () -> Row
+
+    var body: some View {
+        if allowed { NavigationLink(destination: destination, label: label) } else { label() }
+    }
+}
+
 /// A label and value on one row that stacks vertically at large text sizes.
 struct ValueRow: View {
     let label: String

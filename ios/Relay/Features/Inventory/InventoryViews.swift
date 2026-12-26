@@ -396,13 +396,13 @@ struct IngredientDetailScreen: View {
                 if mode == .records, !detail.reservations.isEmpty {
                     Section("Reserved for tickets") {
                         ForEach(detail.reservations) { reservation in
-                            NavigationLink {
+                            RowLink(allowed: workspace.can("orders.view")) {
                                 OrderDetailScreen(workspace: workspace, orderId: reservation.orderId)
                             } label: {
-                                ValueRow(label: "#\(reservation.orderReference) · \(reservation.itemName ?? "") · portion \(reservation.portionNo)",
+                                ValueRow(label: ["#\(reservation.orderReference)", reservation.itemName, String(localized: "portion \(reservation.portionNo)")]
+                                             .compactMap { $0 }.joined(separator: " · "),
                                          value: Quantity.display(reservation.quantity, unit: ingredient.baseUnit))
                             }
-                            .disabled(!workspace.can("orders.view"))
                         }
                     }
                 }
@@ -560,7 +560,10 @@ struct IngredientDetailScreen: View {
         Button(action: action) {
             VStack(spacing: 4) {
                 Image(systemName: symbol).font(.title3).accessibilityHidden(true)
+                // One word stays in one piece: it gets a little smaller before it would be divided.
                 Text(title).font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : title.contains(" ") ? 2 : 1)
+                    .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.7)
             }
             .frame(maxWidth: .infinity, minHeight: 52)
         }

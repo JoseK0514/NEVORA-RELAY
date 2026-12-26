@@ -126,6 +126,10 @@ export function joinPages<T extends { id: string }>(first: readonly T[], more: b
 export const coverageText = (coverage: { tracked: number; total: number }): string =>
   coverage.tracked === 1 ? t('1 of %lld items tracks stock', coverage.total) : t('%lld of %lld items track stock', coverage.tracked, coverage.total);
 
+/** What to do next about recipes: ten at a time, and the number itself once it is small. */
+export const recipesLeft = (count: number): string =>
+  count > 10 ? t('Add recipes for your next ten') : count === 1 ? t('1 item has no recipe yet') : t('%lld items have no recipe yet', count);
+
 /** The same words the kitchen screens use, so an order reads the same everywhere. */
 export function kitchenWords(state: string): string {
   switch (state) {
@@ -422,7 +426,7 @@ export const deviceMode = (mode: string): string => (mode === 'station' ? t('Sta
 export const zoneName = (zone: string): string => zone.replaceAll('_', ' ');
 
 /** “New York”, from “America/New_York”. */
-const zoneCity = (zone: string): string => zoneName(zone.split('/').at(-1) ?? zone);
+export const zoneCity = (zone: string): string => zoneName(zone.split('/').at(-1) ?? zone);
 
 /**
  * Whose clock the times on screen are by, for someone looking from somewhere else; null where both

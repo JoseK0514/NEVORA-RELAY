@@ -55,7 +55,7 @@ struct TodayScreen: View {
                                     Text(Self.coverageText(today.coverage))
                                     Text(today.coverage.tracked == 0
                                         ? String(localized: "Start with your ten best sellers")
-                                        : String(localized: "Add recipes for your next ten"))
+                                        : Self.recipesLeft(today.coverage.total - today.coverage.tracked))
                                         .font(.footnote)
                                         .foregroundStyle(.secondary)
                                 }
@@ -119,6 +119,12 @@ struct TodayScreen: View {
         coverage.tracked == 1
             ? String(localized: "1 of \(coverage.total) items tracks stock")
             : String(localized: "\(coverage.tracked) of \(coverage.total) items track stock")
+    }
+
+    /// What to do next about recipes: ten at a time, and the number itself once it is small.
+    static func recipesLeft(_ count: Int) -> String {
+        if count > 10 { return String(localized: "Add recipes for your next ten") }
+        return count == 1 ? String(localized: "1 item has no recipe yet") : String(localized: "\(count) items have no recipe yet")
     }
 
     /// The sentence at the top of Today: the most urgent thing, opening where it is handled, or that
@@ -356,7 +362,7 @@ private struct OldTicketRow: View {
     let workspace: Workspace
 
     var body: some View {
-        NavigationLink {
+        RowLink(allowed: workspace.can("orders.view")) {
             OrderDetailScreen(workspace: workspace, orderId: ticket.orderId)
         } label: {
             NameAndMore {
@@ -369,7 +375,6 @@ private struct OldTicketRow: View {
             }
             .accessibilityElement(children: .combine)
         }
-        .disabled(!workspace.can("orders.view"))
         .accessibilityIdentifier("old-\(ticket.displayReference)")
     }
 }

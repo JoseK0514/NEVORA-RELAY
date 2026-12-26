@@ -635,7 +635,7 @@ struct MenuRoutingScreen: View {
                 } else {
                     Section {
                         ForEach(menu.items) { item in
-                            Button {
+                            RowButton(allowed: workspace.canAny(["config.manage", "recipes.manage"])) {
                                 editing = item
                             } label: {
                                 VStack(alignment: .leading, spacing: 4) {
@@ -651,17 +651,16 @@ struct MenuRoutingScreen: View {
                                     }
                                     Text(item.recipeName.map { String(localized: "Recipe: \($0)") } ?? String(localized: "No recipe · stock not tracked"))
                                         .font(.subheadline)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(Color.secondary)
                                     Text(stationText(item, menu))
                                         .font(.subheadline)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(Color.secondary)
                                     if item.quantityKind == "weighed" {
-                                        Text("Sold by weight").font(.caption).foregroundStyle(.secondary)
+                                        Text("Sold by weight").font(.caption).foregroundStyle(Color.secondary)
                                     }
                                 }
                                 .contentShape(Rectangle())
                             }
-                            .disabled(!workspace.canAny(["config.manage", "recipes.manage"]))
                             .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("menu-\(item.name)")
                         }

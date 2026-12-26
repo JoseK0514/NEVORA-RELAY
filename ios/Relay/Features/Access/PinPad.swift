@@ -139,7 +139,7 @@ struct PersonButton: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(person.displayName).font(.headline).foregroundStyle(.primary)
-                    Text(Format.role(person.role)).font(.subheadline).foregroundStyle(.secondary)
+                    Text(Format.role(person.role)).font(.subheadline).foregroundStyle(Color.secondary)
                 }
                 Spacer()
                 Image(systemName: "chevron.right").foregroundStyle(.tertiary).accessibilityHidden(true)
@@ -228,7 +228,7 @@ struct PinEntry: View {
                 .font(.title3.weight(.semibold))
             // Two people here have this name: the role says which one it is.
             if model.deviceContext?.sharesName(person) == true {
-                Text(Format.role(person.role)).font(.subheadline).foregroundStyle(.secondary)
+                Text(Format.role(person.role)).font(.subheadline).foregroundStyle(Color.secondary)
             }
         }
         .multilineTextAlignment(.center)

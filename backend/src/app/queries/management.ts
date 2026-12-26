@@ -38,6 +38,9 @@ const ESTIMATED = `EXISTS (SELECT 1 FROM stock_movements m WHERE m.location_id =
   AND m.location_sequence > coalesce((SELECT max(c.cutoff_sequence) FROM stock_counts c WHERE c.ingredient_id = i.id AND c.status = 'finalized'), 0)
   GROUP BY m.attempt_id HAVING sum(m.signed_qty) <> 0)`;
 
+/** “New York”, from “America/New_York”: how a person says it. */
+const zoneCity = (zone: string): string => (zone.split('/').at(-1) ?? zone).replaceAll('_', ' ');
+
 /** The service day a timestamp belongs to, using the location's time zone and cutoff. */
 const SERVICE_DAY_NOW = `((now() AT TIME ZONE l.timezone) - l.service_day_cutoff::interval)::date`;
 
@@ -68,7 +71,7 @@ export async function setupProgress(tx: Tx, scope: Scope): Promise<Record<string
   // Part 1 gets the kitchen screens working the same day. Part 2 is stock, and grows item by item
   // afterwards: an item without a recipe still flows through the kitchen and moves no stock.
   const kitchen = [
-    { key: 'location', title: 'Restaurant and location', done: true, detail: `${r.name} · ${r.timezone} · day ends ${r.cutoff}` },
+    { key: 'location', title: 'Restaurant and location', done: true, detail: `${r.name} · ${zoneCity(r.timezone)} time · day ends ${r.cutoff}` },
     { key: 'pos_connect', title: 'Connect the POS', done: r.connection_status != null, detail: r.connection_status ? `${r.connection_name ?? 'POS'} connected` : 'Not connected' },
     {
       key: 'pos_map',

@@ -833,7 +833,7 @@ struct RemovePairingSheet: View {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(person.displayName).font(.headline).foregroundStyle(.primary)
-                                    Text(Format.role(person.role)).font(.subheadline).foregroundStyle(.secondary)
+                                    Text(Format.role(person.role)).font(.subheadline).foregroundStyle(Color.secondary)
                                 }
                                 Spacer()
                                 if chosen {

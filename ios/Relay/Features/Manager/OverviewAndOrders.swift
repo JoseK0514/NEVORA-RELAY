@@ -152,7 +152,7 @@ struct OverviewScreen: View {
                 }
                 Section("POS") {
                     if let integration = overview.integration {
-                        NavigationLink {
+                        RowLink(allowed: workspace.canAny(["pos.manage", "diagnostics.view"])) {
                             IntegrationScreen(workspace: workspace)
                         } label: {
                             NameAndMore {
@@ -168,7 +168,6 @@ struct OverviewScreen: View {
                                 IntegrationBadge(status: integration.status)
                             }
                         }
-                        .disabled(!workspace.canAny(["pos.manage", "diagnostics.view"]))
                     } else {
                         Label("No POS connected", systemImage: "bolt.slash").foregroundStyle(.secondary)
                     }
@@ -819,7 +818,7 @@ struct AttemptScreen: View {
             Section {
                 ValueRow(label: String(localized: "State"), value: OrderDetailScreen.kitchenWords(attempt.state))
                 if let recipe = attempt.recipe, let name = recipe.name {
-                    ValueRow(label: String(localized: "Recipe"), value: recipe.versionNumber.map { "\(name) · version \($0)" } ?? name)
+                    ValueRow(label: String(localized: "Recipe"), value: recipe.versionNumber.map { "\(name) · " + String(localized: "version \($0)") } ?? name)
                 } else {
                     ValueRow(label: String(localized: "Recipe"), value: String(localized: "None · stock not tracked"), tone: .warning)
                 }
@@ -860,7 +859,7 @@ struct AttemptScreen: View {
                     Text("No stock has moved for this portion.").foregroundStyle(.secondary)
                 }
                 ForEach(attempt.movements) { movement in
-                    NavigationLink {
+                    RowLink(allowed: workspace.can("inventory.view")) {
                         IngredientDetailScreen(workspace: workspace, ingredientId: movement.ingredientId)
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
@@ -870,7 +869,6 @@ struct AttemptScreen: View {
                                 .foregroundStyle(.secondary)
                         }
                     }
-                    .disabled(!workspace.can("inventory.view"))
                     .accessibilityIdentifier("attempt-movement-\(movement.ingredient)")
                 }
             } header: {

@@ -104,6 +104,8 @@ final class OwnerSpanishTests: RelayUITestCase {
             app.swipeUp()
             if page == 0 { capture("es-owner-\(screen)-2") }
         }
+        // An amount is a number with its unit, so it is no sentence of the catalog: "29 each".
+        for word in seen.sorted() where word.range(of: #"\d each\b"#, options: .regularExpression) != nil { leftInEnglish.append("\(screen): \(word)") }
         for word in seen.sorted() where english.says(word) { leftInEnglish.append("\(screen): \(word)") }
         for _ in 0 ..< 5 { app.swipeDown(velocity: .fast) }
     }
@@ -128,8 +130,8 @@ final class OwnerSpanishTests: RelayUITestCase {
         let catalog = URL(fileURLWithPath: file).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Relay/Resources/Localizable.xcstrings")
         guard let data = try? Data(contentsOf: catalog), let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               let strings = json["strings"] as? [String: [String: Any]] else { return English() }
-        // The names of the sample restaurant's stations and dishes are the same words as some keys.
-        let names: Set = ["Grill", "Fryer", "Prep", "Pickup", "Salads", "Assembly"]
+        // The names of the sample restaurant's stations and dishes, and of the sample POS, are the same words as some keys.
+        let names: Set = ["Simulated POS", "Grill", "Fryer", "Prep", "Pickup", "Salads", "Assembly"]
         var english = English()
         for (key, entry) in strings where !names.contains(key) {
             let es = ((entry["localizations"] as? [String: Any])?["es"] as? [String: Any])?["stringUnit"] as? [String: Any]

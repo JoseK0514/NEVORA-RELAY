@@ -103,7 +103,6 @@ export const WEB_SPANISH: Record<string, string> = {
   'You have a Relay account with this email, without a password. Sign in with an emailed code, create a password under Setup, then come back with this invitation.': 'Tienes una cuenta de Relay con este correo, sin contraseña. Entra con un código por correo, crea una contraseña en Ajustes y regresa con esta invitación.',
   'You already have a Relay account with this email, so enter the password you use for it. If you forgot it, choose “Yes, but I forgot my password” above.': 'Ya tienes una cuenta de Relay con este correo, así que escribe su contraseña. Si la olvidaste, elige arriba “Sí, pero olvidé mi contraseña”.',
   'This account is also used at another restaurant, so a code from here can’t change its password.': 'Esta cuenta también se usa en otro restaurante, así que un código de aquí no puede cambiar su contraseña.',
-  'each': 'unid.',
   'First location': 'Primer local',
   'e.g. Main kitchen': 'p. ej. Cocina principal',
   'Confirmed': 'Confirmado',

@@ -388,6 +388,7 @@ export const MANAGE = {
   'A recipe lists the ingredients one portion uses, so selling it reserves and uses the right stock.':
     'Una receta dice qué ingredientes lleva una porción, para que al venderla se descuente el inventario correcto.',
   'Version %lld': 'Versión %lld',
+  'version %lld': 'versión %lld',
   'not on the menu yet': 'todavía no está en el menú',
   'New recipe': 'Receta nueva',
   'One portion uses': 'Una porción lleva',
@@ -444,7 +445,7 @@ export const MANAGE = {
   'An item with more than one station is ready only when every station has marked it ready.':
     'Un plato con más de una estación está listo solo cuando todas lo marcan como listo.',
   '%@ saved': '%@: guardado',
-  'Menu and routing': 'Menú y a dónde va cada plato',
+  'Menu and routing': 'Platos y estaciones',
   'No station · tickets will be blocked': 'Sin estación · sus órdenes no llegarán a la cocina',
   'Recipe': 'Receta',
   'None': 'Ninguna',
@@ -483,7 +484,7 @@ export const MANAGE = {
     'Las porciones abiertas pasan como están: lo empezado sigue empezado, y el inventario no cambia.',
   'Send new orders there too': 'Mandar también ahí las órdenes nuevas',
   'The items made at %@ go to the other station from now on, until you change them in Menu and routing.':
-    'Los platos de %@ van a la otra estación desde ahora, hasta que los cambies en Menú y a dónde va cada plato.',
+    'Los platos de %@ van a la otra estación desde ahora, hasta que los cambies en Platos y estaciones.',
   'Only the open work moves. New orders keep coming to %@.': 'Solo pasa el trabajo abierto. Las órdenes nuevas siguen llegando a %@.',
   'Only the open work moves. New orders keep coming to %@, so it stays.':
     'Solo pasa el trabajo abierto. Las órdenes nuevas siguen llegando a %@, así que la estación se queda.',
@@ -497,7 +498,7 @@ export const MANAGE = {
   'Team and devices': 'Equipo y dispositivos',
   'Your recovery code isn’t saved yet.': 'Todavía no guardaste tu código de recuperación.',
   'POS and restaurant': 'Punto de venta y restaurante',
-  'POS connection': 'Conexión con el punto de venta',
+  'POS connection': 'Punto de venta',
   'Restaurant settings': 'Ajustes del restaurante',
   'Records': 'Registros',
   'Daily review': 'Resumen del día',
@@ -596,7 +597,7 @@ export const MANAGE = {
   'Count its ingredients': 'Contar sus ingredientes',
   'The POS is not connected': 'El punto de venta no está conectado',
   'Connect it under Setup, then POS connection. The menu comes from there.':
-    'Conéctalo en Ajustes, luego Conexión con el punto de venta. El menú viene de ahí.',
+    'Conéctalo en Ajustes, luego Punto de venta. El menú viene de ahí.',
   'Still not in the menu': 'Todavía no está en el menú',
   'The menu is up to date, and the POS doesn’t list this item in it. Check the item in the POS, then refresh again.':
     'El menú está al día, y el punto de venta no incluye este plato. Revísalo ahí y actualiza otra vez.',
@@ -681,7 +682,7 @@ export const MANAGE = {
   'Resume service': 'Seguir con el servicio',
   'Service resumed': 'El servicio sigue',
   'Kitchen and stock actions stay paused until everything above is confirmed.': 'La cocina y el inventario siguen en pausa hasta confirmar todo lo de arriba.',
-  'No recovery in progress': 'No hay ninguna recuperación en curso',
+  'No recovery in progress': 'Nada que recuperar',
   'If this location is ever restored from a backup, the orders and stock to review appear here.':
     'Si algún día este local se restaura desde una copia de seguridad, aquí aparecen las órdenes y el inventario por revisar.',
   'Decisions recorded': 'Decisiones tomadas',
@@ -793,6 +794,8 @@ export const MANAGE = {
   'Wasted': 'Desperdicio',
   'Start with your ten best sellers': 'Empieza con los diez platos que más vendes',
   'Add recipes for your next ten': 'Agrega recetas para los diez siguientes',
+  '1 item has no recipe yet': 'Falta la receta de 1 plato',
+  '%lld items have no recipe yet': 'Falta la receta de %lld platos',
   'Search every ticket by number, table or item': 'Busca cualquier orden por número, mesa o plato',
   'Right now, station by station': 'Ahora mismo, estación por estación',
   'Earlier days': 'Días anteriores',
@@ -880,7 +883,7 @@ export const MANAGE = {
   'For an item that goes somewhere different from the rest of its category.': 'Para un plato que va a otro lugar que el resto de su categoría.',
   '1 item sent to its stations': '1 plato enviado a sus estaciones',
   '%lld items sent to their stations': '%lld platos enviados a sus estaciones',
-  'Send the menu to stations': 'Mandar el menú a las estaciones',
+  'Send the menu to stations': 'Mandar menú a estaciones',
   'No category': 'Sin categoría',
   '1 item': '1 plato',
   '%lld items': '%lld platos',
@@ -897,7 +900,7 @@ export const MANAGE = {
   'No ticket has arrived yet': 'Todavía no llega ninguna orden',
   'Ring up one order on your POS, the way you would for a guest. It should appear on the Kitchen tab within a few seconds.':
     'Haz una orden en tu punto de venta, como la harías para un cliente. Debe aparecer en Cocina en unos segundos.',
-  'Send a test ticket': 'Mandar una orden de prueba',
+  'Send a test ticket': 'Mandar orden de prueba',
   'Sends one synthetic ticket from the Simulated POS through the same intake path a real POS uses. Not part of release builds.':
     'Manda una orden de prueba desde el punto de venta simulado por el mismo camino que usa uno real. No está en la versión final.',
   'Test ticket sent to the kitchen': 'Orden de prueba enviada a la cocina',
@@ -907,7 +910,7 @@ export const MANAGE = {
   'Write recipe': 'Escribir receta',
   'Tracks stock': 'Descuenta inventario',
   'All recipes': 'Todas las recetas',
-  'Recipes for your best sellers': 'Recetas de lo que más vendes',
+  'Recipes for your best sellers': 'Recetas de más venta',
   '%@ now tracks stock': '%@ ya descuenta inventario',
   'Ingredients are created while you write recipes. Come back here to count them.':
     'Los ingredientes se crean al escribir las recetas. Vuelve aquí para contarlos.',
@@ -950,7 +953,7 @@ export const MANAGE = {
   'Ends after %lld hours': 'Termina después de %lld horas',
   'Ends after 1 hour': 'Termina después de 1 hora',
   'Remove this device?': '¿Quitar este dispositivo?',
-  'Fix in Menu and routing': 'Arreglar en Menú',
+  'Fix in Menu and routing': 'Arreglar en Platos y estaciones',
   'Discard this count?': '¿Descartar este conteo?',
   'New station': 'Estación nueva',
   'Remove this station?': '¿Quitar esta estación?',
@@ -965,7 +968,7 @@ export const MANAGE = {
   'Fryer': 'Freidora',
   'Prep': 'Preparación',
   'Pickup': 'Para llevar',
-  '%lld started': '%lld empezadas',
+  '%lld started': '%lld en preparación',
   'Reviewed after restore': 'Revisado después de la restauración',
   'Discarded before finalizing': 'Descartado antes de terminar',
   // An order, its sale and its stock

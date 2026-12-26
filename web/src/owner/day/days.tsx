@@ -7,7 +7,7 @@ import { useOpenedFrom, useQuery } from '../router.tsx';
 import { Fact, Note } from './parts.tsx';
 import type { Part } from '../skeleton.tsx';
 import type { DailyReview } from './shapes.ts';
-import { amount, clockTime, dispositionName, duration, serviceDay, shiftDay, zoneName } from './words.ts';
+import { amount, clockTime, dispositionName, duration, serviceDay, shiftDay, zoneCity } from './words.ts';
 
 const REVIEW_SHAPE: Part[] = [{ as: 'facts', title: true, rows: 6, foot: true }, { title: true, rows: 3, detail: 1 }];
 
@@ -48,7 +48,7 @@ function Review({ review }: { review: DailyReview }) {
   const start = clockTime(window.cutoff);
   return (
     <>
-      <Section title={t('Kitchen')} footer={t('A service day runs from %@ until %@ the next day, %@ time.', start, start, zoneName(window.timezone))} testId="days-kitchen">
+      <Section title={t('Kitchen')} footer={t('A service day runs from %@ until %@ the next day, %@ time.', start, start, zoneCity(window.timezone))} testId="days-kitchen">
         <Fact label={t('Orders')} value={kitchen.orders} testId="days-orders" />
         <Fact label={t('Handoffs')} value={kitchen.handoffs} />
         <Fact label={t('Portions started')} value={kitchen.portionsStarted} />

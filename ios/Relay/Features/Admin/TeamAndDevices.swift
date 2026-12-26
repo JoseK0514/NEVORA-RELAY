@@ -51,12 +51,11 @@ struct TeamScreen: View {
                         Text("No kitchen or pass staff yet.").foregroundStyle(.secondary)
                     }
                     ForEach(team.members) { member in
-                        Button {
+                        RowButton(allowed: member.role != "owner" && !member.isYou && (member.canSetPin != false || member.canRemove != false)) {
                             editing = member
                         } label: {
                             memberRow(member, team)
                         }
-                        .disabled(member.role == "owner" || member.isYou || (member.canSetPin == false && member.canRemove == false))
                         .accessibilityIdentifier("member-\(member.displayName)")
                     }
                 } header: {
@@ -154,16 +153,16 @@ struct TeamScreen: View {
             NameAndMore {
                 HStack(alignment: .firstTextBaseline) {
                     Text(member.displayName).font(.headline).foregroundStyle(.primary)
-                    if member.isYou { Text("You").font(.caption).foregroundStyle(.secondary) }
+                    if member.isYou { Text("You").font(.caption).foregroundStyle(Color.secondary) }
                 }
             } more: {
                 StatusBadge(text: Format.role(member.role), tone: .neutral, symbol: "person.fill")
             }
-            if let email = member.email { Text(email).font(.subheadline).foregroundStyle(.secondary) }
+            if let email = member.email { Text(email).font(.subheadline).foregroundStyle(Color.secondary) }
             if let stationIds = member.stationIds, !stationIds.isEmpty {
                 Text("Stations: \(stationIds.compactMap { id in team.stations.first { $0.id == id }?.label }.joined(separator: ", "))")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.secondary)
             }
             if !member.hasPin, member.role != "support" {
                 Label("No PIN yet: can’t unlock kitchen devices", systemImage: "number").font(.caption).foregroundStyle(Color.statusWarning)
@@ -174,7 +173,7 @@ struct TeamScreen: View {
                     .font(.caption)
                     .foregroundStyle(member.expired ? Color.statusCritical : Color.secondary)
             }
-            if let reason = member.reason { Text("Reason: \(reason)").font(.caption).foregroundStyle(.secondary) }
+            if let reason = member.reason { Text("Reason: \(reason)").font(.caption).foregroundStyle(Color.secondary) }
         }
         .accessibilityElement(children: .combine)
     }

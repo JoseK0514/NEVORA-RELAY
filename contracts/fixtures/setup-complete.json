@@ -8,7 +8,7 @@
           "key": "location",
           "title": "Restaurant and location",
           "done": true,
-          "detail": "Main · America/New_York · day ends 04:00"
+          "detail": "Main · New York time · day ends 04:00"
         },
         {
           "key": "pos_connect",
@@ -86,7 +86,7 @@
       "key": "location",
       "title": "Restaurant and location",
       "done": true,
-      "detail": "Main · America/New_York · day ends 04:00"
+      "detail": "Main · New York time · day ends 04:00"
     },
     {
       "key": "pos_connect",

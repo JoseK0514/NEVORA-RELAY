@@ -45,12 +45,11 @@ struct CategoryRoutingScreen: View {
                 } else {
                     Section {
                         ForEach(menu.categories) { category in
-                            Button {
+                            RowButton(allowed: canEdit) {
                                 editing = category
                             } label: {
                                 categoryRow(category, menu)
                             }
-                            .disabled(!canEdit)
                             .accessibilityIdentifier("category-\(category.name ?? "none")")
                         }
                     } header: {
@@ -91,7 +90,7 @@ struct CategoryRoutingScreen: View {
                 Text(category.name ?? String(localized: "No category")).font(.headline).foregroundStyle(.primary)
                 Text(category.items == 1 ? String(localized: "1 item") : String(localized: "\(category.items) items"))
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.secondary)
                 Text(Self.stationText(category, menu.stations))
                     .font(.subheadline)
                     .foregroundStyle(category.routed == category.items ? Color.secondary : Color.statusWarning)
@@ -290,7 +289,7 @@ struct BestSellersScreen: View {
                     if !without.isEmpty {
                         Section("No recipe yet") {
                             ForEach(without) { item in
-                                Button {
+                                RowButton(allowed: workspace.can("recipes.manage")) {
                                     writing = item
                                 } label: {
                                     NameAndMore {
@@ -302,7 +301,6 @@ struct BestSellersScreen: View {
                                     .frame(minHeight: 44)
                                     .contentShape(Rectangle())
                                 }
-                                .disabled(!workspace.can("recipes.manage"))
                                 .accessibilityIdentifier("bestseller-\(item.name)")
                             }
                         }

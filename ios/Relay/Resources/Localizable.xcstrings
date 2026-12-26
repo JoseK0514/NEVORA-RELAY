@@ -451,6 +451,16 @@
         }
       }
     },
+    "%lld items have no recipe yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falta la receta de %lld platos"
+          }
+        }
+      }
+    },
     "%lld items sent to their stations" : {
       "localizations" : {
         "es" : {
@@ -596,7 +606,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld empezadas"
+            "value" : "%lld en preparación"
           }
         }
       }
@@ -657,6 +667,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 plato"
+          }
+        }
+      }
+    },
+    "1 item has no recipe yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falta la receta de 1 plato"
           }
         }
       }
@@ -2336,7 +2356,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Conéctalo en Ajustes, luego Conexión con el punto de venta. El menú viene de ahí."
+            "value" : "Conéctalo en Ajustes, luego Punto de venta. El menú viene de ahí."
           }
         }
       }
@@ -3786,7 +3806,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Arreglar en Menú"
+            "value" : "Arreglar en Platos y estaciones"
           }
         }
       }
@@ -5356,7 +5376,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Menú y a dónde va cada plato"
+            "value" : "Platos y estaciones"
           }
         }
       }
@@ -6166,7 +6186,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No hay ninguna recuperación en curso"
+            "value" : "Nada que recuperar"
           }
         }
       }
@@ -7486,7 +7506,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Conexión con el punto de venta"
+            "value" : "Punto de venta"
           }
         }
       }
@@ -8386,7 +8406,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recetas de lo que más vendes"
+            "value" : "Recetas de más venta"
           }
         }
       }
@@ -9596,7 +9616,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mandar una orden de prueba"
+            "value" : "Mandar orden de prueba"
           }
         }
       }
@@ -9636,7 +9656,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mandar el menú a las estaciones"
+            "value" : "Mandar menú a estaciones"
           }
         }
       }
@@ -9826,7 +9846,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dar de alta un restaurante"
+            "value" : "Crear un restaurante"
           }
         }
       }
@@ -11356,7 +11376,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los platos de %@ van a la otra estación desde ahora, hasta que los cambies en Menú y a dónde va cada plato."
+            "value" : "Los platos de %@ van a la otra estación desde ahora, hasta que los cambies en Platos y estaciones."
           }
         }
       }
@@ -13146,7 +13166,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dónde tienes sesión abierta"
+            "value" : "Sesiones abiertas"
           }
         }
       }
@@ -13631,6 +13651,16 @@
         }
       }
     },
+    "each" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "unid."
+          }
+        }
+      }
+    },
     "getting long" : {
       "localizations" : {
         "es" : {
@@ -13697,6 +13727,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "alguien"
+          }
+        }
+      }
+    },
+    "version %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "versión %lld"
           }
         }
       }

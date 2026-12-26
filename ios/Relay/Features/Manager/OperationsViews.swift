@@ -905,7 +905,7 @@ struct DailyReviewScreen: View {
 
     private func windowText(_ window: DailyReview.Window) -> String {
         let start = Format.clockTime(window.cutoff)
-        let zone = window.timezone.replacingOccurrences(of: "_", with: " ")
+        let zone = Format.zoneCity(window.timezone)
         return String(localized: "A service day runs from \(start) until \(start) the next day, \(zone) time.")
     }
 

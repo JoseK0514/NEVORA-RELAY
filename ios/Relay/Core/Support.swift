@@ -37,7 +37,11 @@ enum Quantity {
     }
 
     static func unitLabel(_ unit: String) -> String {
-        unit == "l" ? "L" : unit
+        switch unit {
+        case "l": "L"
+        case "each": String(localized: "each")
+        default: unit
+        }
     }
 
     /// The units an ingredient can be tracked in.
@@ -145,6 +149,11 @@ enum Format {
     /// "Eastern Time", or the place when the zone has no such name.
     static func zoneName(_ timeZone: TimeZone, locale: Locale = .current) -> String {
         timeZone.localizedName(for: .generic, locale: locale) ?? timeZone.identifier.replacingOccurrences(of: "_", with: " ")
+    }
+
+    /// “New York”, from “America/New_York”: how a person says it.
+    static func zoneCity(_ identifier: String) -> String {
+        (identifier.split(separator: "/").last.map(String.init) ?? identifier).replacingOccurrences(of: "_", with: " ")
     }
 
     /// "06:00" as a clock time in the reader's own format, e.g. "6:00 AM".
