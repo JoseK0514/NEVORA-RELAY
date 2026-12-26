@@ -253,19 +253,21 @@ async function whatThePartsShare(browser, page, server) {
   await measure(phone, 'message on a phone');
   await phone.context().close();
 
-  say('== In a Spanish browser: the owner’s side says it is English, the kitchen’s is Spanish');
+  say('== In a Spanish browser: the owner’s side is Spanish and says so, like the kitchen’s');
   const spanish = await browser.newContext({ ...TABLET, locale: 'es-MX' });
   const es = await spanish.newPage();
   watch(es, 'spanish');
   await es.goto(OWNER);
   await id(es, 'signin-email').waitFor();
-  same(await es.evaluate(() => document.documentElement.lang), 'en', 'the language of an owner’s page');
+  same(await es.evaluate(() => document.documentElement.lang), 'es', 'the language of an owner’s page');
+  same(await text(es, 'signin-submit'), 'Iniciar sesión', 'the button to sign in');
   await id(es, 'signin-email').fill(PERSON.email);
   await id(es, 'signin-password').fill(PERSON.password);
   await id(es, 'signin-submit').click();
   await id(es, 'tab-inventory').click();
   await id(es, 'ingredient-Ground beef').waitFor();
-  same(await es.evaluate(() => document.documentElement.lang), 'en', 'and once signed in');
+  same(await es.evaluate(() => document.documentElement.lang), 'es', 'and once signed in');
+  same(await text(es, 'tab-inventory'), 'Inventario', 'the tab of the stock');
   await es.goto(WEB);
   await id(es, 'pairing-code').waitFor();
   same(await es.evaluate(() => document.documentElement.lang), 'es', 'the language of the kitchen’s page');

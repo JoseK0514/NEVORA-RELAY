@@ -74,6 +74,8 @@
 .s-select { position: relative; display: flex; align-items: center; min-width: 0; min-height: 48px; padding: 8px 38px 8px 14px; border: 1px solid var(--field-line); border-radius: var(--r-control); background: var(--surface); font-weight: 400; line-height: 1.3; }
 .s-select:has(select:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
 .s-select select { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.s-select:has(select:disabled) { border-color: var(--line); background: var(--inset); color: var(--quiet); }
+.s-select select:disabled { cursor: default; }
 .s-select > .icon { position: absolute; right: 14px; top: 50%; translate: 0 -50%; color: var(--quiet); pointer-events: none; }
 .s-amount { display: flex; align-items: center; gap: 10px; }
 .s-amount input { flex: 1 1 0; min-width: 0; }
@@ -85,6 +87,7 @@
 .s-pair .s-amount > .s-select { padding-inline-end: 32px; }
 .s-pair .s-amount > .s-select > .icon { right: 11px; }
 .o-field input[aria-invalid="true"], .s-count-line input[aria-invalid="true"] { border-color: var(--critical); box-shadow: 0 0 0 1px var(--critical); }
+.s-counted { min-height: 3em; padding: 12px 14px; border-radius: var(--r-control); background: var(--inset); text-wrap: pretty; }
 .s-about { margin-top: -8px; color: var(--quiet); font-weight: 500; }
 .s-group { min-width: 0; border: 0; display: grid; gap: 8px; }
 .s-group legend, .s-label { padding: 0 0 8px; font-weight: 600; }
@@ -232,4 +235,18 @@
   .s-pair .s-amount > .s-select { padding-inline-end: 24px; }
   .s-pair .s-amount > .s-select > .icon { right: 7px; }
   .s-pair .s-amount input { padding-inline: 10px; }
+}
+/* Spanish says some of it with longer words. A ready-made station gets the room of its padding, not a broken word. */
+.s-presets .button:lang(es) { gap: 6px; padding-inline: 8px 10px; }
+/* What can be done with an ingredient: as wide as each other where the words fit, and on a second line where they do not. */
+@media (min-width: 18.01em) {
+  .s-record:lang(es) { display: flex; flex-wrap: wrap; }
+  .s-record:lang(es) > * { flex: 1 1 0; min-width: max-content; }
+}
+@media (min-width: 18.01em) and (max-width: 40em) {
+  .s-record .button.button:lang(es) { padding-inline: 6px; }
+}
+/* The names over the amounts are longer: a little less room between the columns, so that all of them fit. */
+@media (min-width: 40.01em) and (max-width: 62em) {
+  .s-stock-head span:lang(es):not(:first-child), .s-cell:lang(es) { padding-inline-start: 0.5rem; }
 }

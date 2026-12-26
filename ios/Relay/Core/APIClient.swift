@@ -3,8 +3,8 @@ import Foundation
 import FoundationNetworking
 #endif
 
-/// Where the app's server lives. Debug builds default to the local development stack; a release
-/// build has no environment until a hosted one is approved and configured.
+/// Where the app's server lives. Debug builds default to the local development stack. Acceptance
+/// and Release builds have none until a hosted one is approved and written into ios/Config.
 enum AppConfig {
     static var apiBaseURL: URL? {
         #if DEBUG
@@ -14,10 +14,10 @@ enum AppConfig {
         if let value = UserDefaults.standard.string(forKey: "debug.apiBaseURL"), !value.isEmpty, let url = URL(string: value) {
             return url
         }
+        return (Bundle.main.object(forInfoDictionaryKey: "RelayAPIBaseURL") as? String).flatMap { URL(string: $0) }
+        #else
+        return ServerAddress.published(Bundle.main.object(forInfoDictionaryKey: "RelayAPIBaseURL") as? String)
         #endif
-        guard let value = Bundle.main.object(forInfoDictionaryKey: "RelayAPIBaseURL") as? String,
-              let url = URL(string: value), url.host != "relay.invalid" else { return nil }
-        return url
     }
 
     static var isUITesting: Bool {
@@ -82,7 +82,9 @@ enum APIError: Error, Equatable {
     }
     /// A wrong password or PIN. It shares its status with an ended session, but it is a refusal of
     /// what was typed: the person must be told, or the field just empties with no explanation.
-    var isWrongSecret: Bool { code == "INVALID_PIN" || code == "INVALID_CREDENTIALS" }
+    var isWrongSecret: Bool { status == 401 && (code == "INVALID_PIN" || code == "INVALID_CREDENTIALS") }
+    /// This person's account is gone. Asked again after a lost answer, it means that deleting it worked.
+    var isAccountDeleted: Bool { status == 401 && code == "ACCOUNT_DELETED" }
     /// The device was locked: the session is over and the tickets are put away.
     var isLocked: Bool { status == 423 && !needsPin }
     /// The kitchen screen was left alone. The session goes on and the tickets stay; this one action
@@ -285,6 +287,8 @@ final class APIClient: @unchecked Sendable {
         var request = URLRequest(url: url(path, query: query))
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
+        // The sentences the server writes come in the language the app is shown in, whatever the device lists first.
+        request.setValue(Bundle.main.preferredLocalizations.first ?? "en", forHTTPHeaderField: "Accept-Language")
         if let body {
             request.httpBody = body
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")

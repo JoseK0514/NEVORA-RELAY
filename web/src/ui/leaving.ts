@@ -6,6 +6,8 @@ import { endInTime } from './motion.ts';
 
 const LEAVE_MS = 160;
 const LEAVE_REDUCED_MS = 120;
+const LEAVE_DOWN_MS = 240;
+const SCROLLS = '.legal-strip, .legal-page';
 const EASE_IN = 'cubic-bezier(0.4, 0, 1, 1)';
 
 /** Counts the sheets opened, to tell one that closes from one whose place another sheet takes. */
@@ -64,6 +66,8 @@ export function closeSheet(dialog: HTMLDialogElement): void {
 interface Picture {
   element: HTMLElement;
   scrolled: number;
+  /** The same for the parts of a sheet that scroll by themselves. */
+  within: [left: number, top: number][];
   opacity: number;
   dim: number;
 }
@@ -93,19 +97,23 @@ function pictureOf(dialog: HTMLDialogElement): Picture | null {
     if (field instanceof HTMLInputElement && from instanceof HTMLInputElement) field.checked = from.checked;
   });
   const dim = Number.parseFloat(getComputedStyle(dialog, '::backdrop').opacity);
-  return { element, scrolled: dialog.scrollTop, opacity: Number(now.opacity), dim: Number.isNaN(dim) ? 1 : dim };
+  return { element, scrolled: dialog.scrollTop, within: [...dialog.querySelectorAll(SCROLLS)].map((part) => [part.scrollLeft, part.scrollTop]), opacity: Number(now.opacity), dim: Number.isNaN(dim) ? 1 : dim };
 }
 
-function fade({ element, scrolled, opacity, dim }: Picture): void {
+function fade({ element, scrolled, within, opacity, dim }: Picture): void {
   document.body.append(element);
   element.showPopover();
   element.scrollTop = scrolled;
+  within.forEach(([left, top], index) => element.querySelectorAll(SCROLLS)[index]?.scrollTo({ left, top, behavior: 'instant' }));
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const timing: KeyframeAnimationOptions = { duration: reduced ? LEAVE_REDUCED_MS : LEAVE_MS, easing: EASE_IN, fill: 'forwards' };
-  const away = reduced ? { opacity: 0 } : { opacity: 0, translate: '0 8px', scale: '0.99' };
+  // The one that rises from the bottom edge goes back there.
+  const down = !reduced && element.classList.contains('legal');
+  if (down) timing.duration = LEAVE_DOWN_MS;
+  const away = reduced ? { opacity: 0 } : down ? { opacity: 1, translate: '0 100%', scale: '1' } : { opacity: 0, translate: '0 8px', scale: '0.99' };
   const from = reduced ? { opacity } : { opacity, translate: '0 0', scale: '1' };
   element.animate([{ opacity: dim }, { opacity: 0 }], { ...timing, pseudoElement: '::backdrop' });
-  const leaving = endInTime(element.animate([from, away], timing), reduced ? LEAVE_REDUCED_MS : LEAVE_MS);
+  const leaving = endInTime(element.animate([from, away], timing), Number(timing.duration));
   const remove = () => element.remove();
   leaving.finished.then(remove, remove);
 }

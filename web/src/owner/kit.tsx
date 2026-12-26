@@ -1,13 +1,14 @@
 // The building blocks every owner screen shares: loading, lists, rows and forms.
 import { createContext, type FormEvent, type ReactNode, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { t } from '../i18n.ts';
 import { ApiError } from '../api.ts';
 import { hands } from '../calm.ts';
 import { ActionRunner } from '../model.ts';
 import { ActionButton, Badge, Banner, Icon, type IconName, Sheet, type Tone, useStore } from '../ui/parts.tsx';
 import { useConfirmations, useMessages } from '../ui/messages.tsx';
 import { Retry, SlowNote, useGlide } from '../ui/wait.tsx';
-import { reasonValid } from './day/words.ts';
+import { browserZone, reasonValid, time } from './day/words.ts';
 import type { OwnerModel } from './model.ts';
 import { Link, useGivenName } from './router.tsx';
 import { type Part, Skeleton } from './skeleton.tsx';
@@ -29,6 +30,10 @@ export interface Loaded<T> {
   refused?: boolean;
   /** What is shown is from an earlier visit, and the server's answer to this one is still to come. */
   earlier: boolean;
+  /** When the server last answered with what is shown, by this device's clock. */
+  at: number | null;
+  /** The last read did not get through, and is tried again by itself. */
+  trying: boolean;
   reload: () => Promise<void>;
 }
 
@@ -38,7 +43,21 @@ interface Held<T> {
   error: string | null;
   refused?: boolean;
   earlier: boolean;
+  at: number | null;
+  /** Reads that failed in a row, where another may work. */
+  tries: number;
 }
+
+interface Kept {
+  data: unknown;
+  at: number;
+}
+
+/** What failed on the way, or inside the server, may work a moment later. A refusal stays one. */
+const mayWorkLater = (error: unknown): boolean => error instanceof ApiError && (error.kind !== 'server' || error.status >= 500 || error.status === 429);
+/** How long to wait before reading again: twice as long each time, up to the longest. */
+const FIRST_PAUSE_MS = 4000;
+const LONGEST_PAUSE_MS = 30_000;
 
 /**
  * What each screen showed last. Coming back to one shows that at once, where it was left, and the
@@ -62,18 +81,21 @@ function remember(owner: OwnerModel, key: string, value: unknown): void {
   if (memory.size > REMEMBERED_AT_MOST) memory.delete(memory.keys().next().value as string);
 }
 
+const ofPerson = (path: string | null): boolean => path?.startsWith('/auth/') === true;
+
 /**
- * Reads a path of this restaurant, again after every change. What was loaded stays up meanwhile,
+ * Reads a path of this restaurant, or of the person's own account, again after every change. What was loaded stays up meanwhile,
  * and so does what the same screen showed on an earlier visit. A change made somewhere else is put
  * on screen when nobody is touching it.
  */
 export function useLoad<T>(path: string | null, query?: Record<string, string | null | undefined>): Loaded<T> {
   const owner = useOwner();
   const place = owner.state.place?.location.id;
-  const key = JSON.stringify([place, path, query ?? null]);
+  // What belongs to the person is theirs alone, and no restaurant's.
+  const key = JSON.stringify([ofPerson(path) ? owner.state.session?.user.id : place, path, query ?? null]);
   const recall = (): Held<T> => {
-    const data = (memoryOf(owner).get(key) as T | undefined) ?? null;
-    return { key, data, error: null, earlier: data !== null };
+    const kept = memoryOf(owner).get(key) as Kept | undefined;
+    return { key, data: (kept?.data as T | undefined) ?? null, error: null, earlier: kept !== undefined, at: kept?.at ?? null, tries: 0 };
   };
   const [held, setHeld] = useState<Held<T>>(recall);
   // Another address on the same screen (a filter, another day): what that one showed last.
@@ -88,17 +110,22 @@ export function useLoad<T>(path: string | null, query?: Record<string, string | 
       let next: (held: Held<T>) => Held<T>;
       let loaded = false;
       try {
-        const data = await owner.get<T>(wanted, params ?? undefined);
+        const data = await (ofPerson(wanted) ? owner.getMine<T>(wanted) : owner.get<T>(wanted, params ?? undefined));
         if (turn !== latest.current) return;
-        remember(owner, key, data);
+        const at = Date.now();
+        remember(owner, key, { data, at } satisfies Kept);
         loaded = true;
-        next = () => ({ key, data, error: null, earlier: false });
+        next = () => ({ key, data, error: null, earlier: false, at, tries: 0 });
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         const refused = error instanceof ApiError && error.status === 403;
         if (turn !== latest.current) return;
         if (refused) memoryOf(owner).delete(key);
-        next = (h) => ({ key, data: h.key === key && !refused ? h.data : null, error: message, refused, earlier: false });
+        const again = mayWorkLater(error);
+        next = (h) => {
+          const same = h.key === key;
+          return { key, data: same && !refused ? h.data : null, error: message, refused, earlier: false, at: same ? h.at : null, tries: again ? (same ? h.tries : 0) + 1 : 0 };
+        };
       }
       putOff.current();
       // Going ahead at last even under a moving hand: numbers must not stay old for long.
@@ -122,8 +149,14 @@ export function useLoad<T>(path: string | null, query?: Record<string, string | 
     void read(seen.current !== changes && owner.state.elsewhere);
     seen.current = changes;
   }, [read, changes]);
+  // What could not be brought up to date is read again until it can, and then the notice goes by itself.
+  useEffect(() => {
+    if (held.key !== key || held.tries === 0 || held.data === null) return;
+    const timer = setTimeout(() => void read(true), Math.min(FIRST_PAUSE_MS * 2 ** (held.tries - 1), LONGEST_PAUSE_MS));
+    return () => clearTimeout(timer);
+  }, [held, key, read]);
   const current = held.key === key ? held : recall();
-  return { data: current.data, error: current.error, refused: current.refused, earlier: current.earlier, reload };
+  return { data: current.data, error: current.error, refused: current.refused, earlier: current.earlier, at: current.at, trying: current.tries > 0, reload };
 }
 
 /** Holds a screen back until a second thing it shows is known too, so that thing does not push the rest down. */
@@ -146,7 +179,7 @@ export const NoticePlace = createContext<HTMLElement | null>(null);
 function useTitle(title: string | null, kind: string | undefined): { name: string | null; spoken: string } {
   const given = useGivenName();
   const name = title ?? given;
-  return { name, spoken: name ?? kind ?? 'Loading' };
+  return { name, spoken: name ?? kind ?? t('Loading') };
 }
 
 /** One owner screen: its title, the way back, its actions, and its content once loaded. */
@@ -215,7 +248,7 @@ export function Screen<T>({ title, kind, called, back, actions, runner, load, al
 export function LoadFailed({ load }: { load: Loaded<unknown> }) {
   return (
     <div className="o-card" role="alert" data-testid={load.refused ? 'refused' : 'load-error'}>
-      <Empty title={load.refused ? 'No access' : 'Couldn’t load'} icon={load.refused ? 'lock' : 'alert'}>
+      <Empty title={load.refused ? t('No access') : t('Couldn’t load')} icon={load.refused ? 'lock' : 'alert'}>
         <p>{load.error}</p>
         {load.refused ? null : <Retry again={load.reload} />}
       </Empty>
@@ -223,13 +256,17 @@ export function LoadFailed({ load }: { load: Loaded<unknown> }) {
   );
 }
 
-/** What is on screen stays, and the notice beside the tabs says that it could not be brought up to date. */
+/** What is on screen stays, and the notice beside the tabs says how old it is. It goes once a read works. */
 function NotRefreshed({ load }: { load: Loaded<unknown> }) {
   const place = useContext(NoticePlace);
+  const zone = useOwner().state.place?.location.timezone ?? browserZone();
   if (!place) return null;
+  const said = [t('Couldn’t refresh.')];
+  if (load.at !== null) said.push(t('Last updated at %@.', time(new Date(load.at).toISOString(), zone)));
+  if (!load.trying && load.error) said.push(load.error);
   return createPortal(
     <div className="stale">
-      <Banner tone="warning" text={`Not up to date. ${load.error}`} action="Try again" onAction={() => void load.reload()} testId="load-error" />
+      <Banner tone="warning" text={said.join(' ')} action={t('Try again')} onAction={() => void load.reload()} testId="load-error" />
     </div>,
     place,
   );
@@ -256,10 +293,10 @@ export function Feedback({ runner }: { runner: ActionRunner }) {
   useConfirmations(runner, useMessages());
   if (feedback?.kind !== 'error') return null;
   return (
-    <Sheet title={feedback.title ?? 'Couldn’t do that'} alert onClose={() => runner.dismiss()} testId="refusal">
+    <Sheet title={feedback.title ?? t('Couldn’t do that')} alert onClose={() => runner.dismiss()} testId="refusal">
       <p>{feedback.message}</p>
       <div className="sheet-actions">
-        <ActionButton title="OK" onClick={() => runner.dismiss()} />
+        <ActionButton title={t('OK')} onClick={() => runner.dismiss()} />
       </div>
     </Sheet>
   );
@@ -387,7 +424,7 @@ export function FormSheet({ title, confirm, disabled = false, danger = false, su
         {children}
         <div className="sheet-actions">
           <button type="button" className="button button-plain" disabled={busy} onClick={close}>
-            <span>Cancel</span>
+            <span>{t('Cancel')}</span>
           </button>
           <button ref={button} type="submit" className={`button button-${danger ? 'danger' : 'action'}`} disabled={busy || disabled} aria-busy={busy || undefined} data-testid="sheet-confirm">
             {busy ? <span className="spinner" aria-hidden="true" /> : null}
@@ -411,13 +448,13 @@ export function LinkButton({ to, named, title, icon, kind = 'plain', small = fal
 }
 
 export function StockBadge({ status }: { status: string }) {
-  if (status === 'negative') return <Badge text="Below zero" tone="critical" icon="belowZero" testId="stock-status" />;
-  if (status === 'low') return <Badge text="Low" tone="warning" testId="stock-status" />;
-  return <Badge text="In stock" tone="good" testId="stock-status" />;
+  if (status === 'negative') return <Badge text={t('Below zero')} tone="critical" icon="belowZero" testId="stock-status" />;
+  if (status === 'low') return <Badge text={t('Low')} tone="warning" testId="stock-status" />;
+  return <Badge text={t('In stock')} tone="good" testId="stock-status" />;
 }
 
 /** Why something is done: ready-made reasons to tap, or the person's own words. The server wants three characters. */
-export function ReasonField({ value, onChange, label = 'Reason', hint = 'At least three characters. The reason is kept in the history.', suggestions = [] }: {
+export function ReasonField({ value, onChange, label, hint, suggestions = [] }: {
   value: string;
   onChange: (next: string) => void;
   label?: string;
@@ -427,7 +464,7 @@ export function ReasonField({ value, onChange, label = 'Reason', hint = 'At leas
   return (
     <div className="o-reason">
       {suggestions.length > 0 ? (
-        <div className="chips" role="group" aria-label="Suggested reasons">
+        <div className="chips" role="group" aria-label={t('Suggested reasons')}>
           {suggestions.map((suggestion) => (
             <button type="button" key={suggestion} className="chip" aria-pressed={value === suggestion} onClick={() => onChange(suggestion)} data-testid={`reason-choice-${suggestion}`}>
               {suggestion}
@@ -435,7 +472,7 @@ export function ReasonField({ value, onChange, label = 'Reason', hint = 'At leas
           ))}
         </div>
       ) : null}
-      <Field label={label} hint={hint}>
+      <Field label={label ?? t('Reason')} hint={hint ?? t('At least three characters. The reason is kept in the history.')}>
         {(id, describedBy) => <textarea id={id} aria-describedby={describedBy} rows={2} maxLength={300} value={value} onChange={(e) => onChange(e.target.value)} data-testid="reason-field" />}
       </Field>
     </div>
@@ -471,7 +508,7 @@ export function ReasonSheet({ title, message, confirm, suggestions, danger = fal
 }
 
 /** A question before something that is not easily taken back. A refusal is said in the sheet, where it was asked. */
-export function ConfirmSheet({ title, message, confirm, cancel = 'Cancel', danger = true, instead = null, act, done, onClose }: {
+export function ConfirmSheet({ title, message, confirm, cancel, danger = true, instead = null, act, done, onClose }: {
   title: string;
   message?: string;
   confirm: string;
@@ -500,7 +537,7 @@ export function ConfirmSheet({ title, message, confirm, cancel = 'Cancel', dange
       {refusal ? <Banner tone="critical" text={refusal} testId="form-refusal" /> : null}
       {message ? <p id={words}>{message}</p> : null}
       <div className="sheet-actions">
-        <ActionButton title={cancel} kind="plain" disabled={busy} onClick={close} />
+        <ActionButton title={cancel ?? t('Cancel')} kind="plain" disabled={busy} onClick={close} />
         {instead && !busy ? (
           <ActionButton title={instead.title} onClick={instead.go} testId={instead.testId} />
         ) : (

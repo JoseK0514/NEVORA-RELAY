@@ -12,7 +12,7 @@ import { dropDatabase, ensureCluster, ROOT, urls } from '../../scripts/lib/pg.mj
 import { API_PORT, down, farDayCutoff, up } from '../../scripts/lib/stack.mjs';
 import { misfits } from './fit.mjs';
 
-const { chromium } = createRequire(import.meta.url)('playwright');
+const playwright = createRequire(import.meta.url)('playwright');
 const { Client } = createRequire(join(ROOT, 'backend', 'package.json'))('pg');
 const HERE = dirname(fileURLToPath(import.meta.url));
 const WEB_PORT = Number(process.env.RELAY_WEB_PORT ?? 4320);
@@ -55,6 +55,19 @@ export async function http(method, url, { token, body } = {}) {
   const text = await response.text();
   if (!response.ok) throw new Error(`${method} ${url} -> ${response.status}: ${text.slice(0, 300)}`);
   return text ? JSON.parse(text) : {};
+}
+
+/** Everything the server mailed to an address, newest first. It is read here and never from a page. */
+export const mailTo = async (email) => (await http('GET', `http://127.0.0.1:${API_PORT + 3}/messages?to=${encodeURIComponent(email)}`)).messages;
+
+/** The code of the newest message, once there are more messages than `before`. */
+export async function codeFor(email, before = 0) {
+  for (let i = 0; i < 100; i++) {
+    const messages = await mailTo(email);
+    if (messages.length > before) return messages[0].code;
+    await sleep(100);
+  }
+  throw new Error(`No message came for ${email.split('@')[0]}`);
 }
 
 /** Collects what goes wrong inside a page. What the network does is not an error of the page. */
@@ -182,6 +195,19 @@ function startWeb() {
     env: { ...process.env, RELAY_API_BASE_URL: `http://127.0.0.1:${API_PORT}`, RELAY_WEB_PORT: String(WEB_PORT) },
     stdio: 'ignore',
   });
+}
+
+/**
+ * Chromium, or the engine named in RELAY_BROWSER: `firefox` and `webkit` are Playwright's own builds
+ * and have to be installed. RELAY_BROWSER_PATH is a Firefox as anybody has it, driven over WebDriver BiDi.
+ */
+const ENGINE = process.env.RELAY_BROWSER || 'chromium';
+const STOCK = process.env.RELAY_BROWSER_PATH;
+
+function launch() {
+  if (!['chromium', 'firefox', 'webkit'].includes(ENGINE)) throw new Error(`RELAY_BROWSER is chromium, firefox or webkit, not ${ENGINE}.`);
+  if (STOCK && ENGINE !== 'firefox') throw new Error('RELAY_BROWSER_PATH goes with RELAY_BROWSER=firefox.');
+  return playwright[ENGINE].launch(STOCK ? { channel: 'moz-firefox', executablePath: STOCK } : {});
 }
 
 async function waitForWeb(child) {
@@ -319,6 +345,23 @@ async function clickLikeAPerson(browser) {
   }
 }
 
+/**
+ * Over WebDriver BiDi a field is not filled as a person fills it: its value is set from a script, which
+ * React does not take for typing. So it is typed, key by key.
+ */
+async function typeLikeAPerson(browser) {
+  const page = await browser.newPage();
+  const locator = Object.getPrototypeOf(page.locator('html'));
+  await page.close();
+  locator.fill = async function (words) {
+    await this.click();
+    await this.selectText();
+    const { keyboard } = this.page();
+    await keyboard.press('Delete');
+    await keyboard.type(words);
+  };
+}
+
 /** Where the keyboard is. */
 export const focusOf = (page) => page.evaluate(() => document.activeElement?.dataset.testid ?? document.activeElement?.tagName);
 
@@ -327,7 +370,7 @@ export const focusOf = (page) => page.evaluate(() => document.activeElement?.dat
  * pictures. A development stack on the same ports is stopped first and is not started again.
  */
 export async function run({ name: given, database: base, seed = true, folders = [] }, work) {
-  const name = RELEASE ? `${given}-release` : given;
+  const name = `${given}${RELEASE ? '-release' : ''}${ENGINE === 'chromium' ? '' : `-${ENGINE}`}`;
   const database = RELEASE ? `${base}_release` : base;
   running = database;
   const out = join(HERE, 'out', name);
@@ -354,8 +397,10 @@ export async function run({ name: given, database: base, seed = true, folders = 
     web = startWeb();
     await waitForWeb(web);
     say(`== Browser build: ${RELEASE ? 'release' : 'development, with the testing tools'}`);
-    browser = await chromium.launch();
+    browser = await launch();
+    say(`== ${ENGINE} ${browser.version()}`);
     await clickLikeAPerson(browser);
+    if (STOCK) await typeLikeAPerson(browser);
     await work(browser, out);
     check(findings.length === 0, `on ${measured.length} screens and states every control is at least 44 by 44 and named, all text meets WCAG AA contrast, and nothing overflows${findings.length ? `: ${findings.join(' | ')}` : ''}`);
     check(errors.length === 0, `no errors in any browser console${errors.length ? `: ${errors.join(' | ')}` : ''}`);

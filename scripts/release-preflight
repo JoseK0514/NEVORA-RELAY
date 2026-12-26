@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""Looks at a built Relay.app and says whether it may go to Apple.
+
+  scripts/release-preflight APP --host HOST --privacy PAGE --support PAGE [--build N]
+  scripts/release-preflight APP --not-approved-yet
+
+APP is the .app inside an archive or a build folder (Acceptance or Release). HOST, PAGE and N are what was
+approved, typed by whoever approved it and not copied from the build: they must be what the app carries.
+
+With --not-approved-yet the addresses may still be missing. Everything else is checked, what is missing is
+listed as pending, and the answer is never "ready". It uploads nothing, signs nothing and changes nothing.
+"""
+import argparse, json, plistlib, re, sys
+from pathlib import Path
+
+TYPES = {"Name", "EmailAddress", "UserID", "DeviceID", "OtherUserContent", "OtherDataTypes"}
+# Texts and settings of the development build. The iOS workflow proves that they are in the Debug app.
+DEVELOPMENT = [b"synthetic tickets only", b"scripts/dev-up", b"RELAY_API_BASE_URL", b"debug.apiBaseURL", b"RELAY_UI_TESTING", b"RELAY_UI_OWNER_CHECK",
+               b"127.0.0.1", b"relay.invalid"]
+RESERVED = {"invalid", "local", "localhost", "test", "example", "internal", "lan", "home"}
+EXAMPLES = ("example.com", "example.org", "example.net")
+
+
+def why_not_public(address):
+    """Why an address in the app cannot be a real public one, or None. The same rule as ServerAddress.swift."""
+    m = re.fullmatch(r"https://([^/:@\s]+)(:\d+)?(/\S*)?", address or "")
+    if not m or "$(" in (address or ""):
+        return "is not a public https address"
+    host = m[1].lower()
+    labels = host.split(".")
+    if len(labels) < 2 or "" in labels or not re.search("[a-z]", labels[-1]):
+        return "is not a public host name"
+    if labels[-1] in RESERVED or host in EXAMPLES or host.endswith(tuple("." + e for e in EXAMPLES)):
+        return "is a placeholder or a private name"
+    return None
+
+
+def number(text):
+    m = re.match(r"\d+(\.\d+)?", str(text or ""))
+    return float(m[0]) if m else 0.0
+
+
+def check(app, args):
+    wrong, pending, facts = [], [], {}
+
+    def need(ok, text):
+        if not ok:
+            wrong.append(text)
+
+    info = plistlib.loads((app / "Info.plist").read_bytes())
+    facts = {k: info.get(k) for k in ("CFBundleIdentifier", "CFBundleDisplayName", "CFBundleShortVersionString", "CFBundleVersion", "MinimumOSVersion",
+                                      "DTXcode", "DTSDKName", "DTPlatformName", "UIDeviceFamily", "CFBundleLocalizations")}
+    binary = (app / info["CFBundleExecutable"]).read_bytes()
+
+    # Who it is
+    need(info.get("CFBundleIdentifier") == "com.nevora.relay", f"The bundle ID is {info.get('CFBundleIdentifier')}, not com.nevora.relay.")
+    need(info.get("CFBundleDisplayName") == "Relay", f"The name under the icon is {info.get('CFBundleDisplayName')}, not Relay.")
+    need(re.fullmatch(r"\d+(\.\d+){1,2}", info.get("CFBundleShortVersionString", "")), "The version is not like 1.0 or 1.0.0.")
+    need(re.fullmatch(r"\d+(\.\d+){0,2}", info.get("CFBundleVersion", "")), "The build number is not a number.")
+    if args.build:
+        need(info.get("CFBundleVersion") == args.build, f"The build number is {info.get('CFBundleVersion')}, not {args.build}.")
+    need(sorted(info.get("UIDeviceFamily", [])) == [1, 2], "It is not for both iPhone and iPad.")
+    need((app / "Assets.car").exists() and any(app.glob("AppIcon*.png")), "The app icon is missing.")
+    need((app / "es.lproj/Localizable.strings").exists(), "The Spanish texts are missing.")
+
+    # The privacy policy, the terms and support, inside the app
+    try:
+        legal = json.loads((app / "Legal.json").read_text(encoding="utf-8"))
+        still_open = sorted({p["id"] for p in legal["pages"] for lang in ("en", "es") for s in p[lang]["sections"] for b in s["blocks"] for r in b["runs"] if r.get("open")})
+        need([p["id"] for p in legal["pages"]] == ["privacy", "terms", "support"], "The privacy policy, the terms and support are not all in the app.")
+        if legal.get("approved"):
+            need(not still_open, f"These texts are marked as approved and still have open decisions: {', '.join(still_open)}")
+        else:
+            pending.append("The privacy policy, the terms and the support text are a draft, so the app does not show them.")
+        facts["LegalApproved"] = legal.get("approved")
+    except (OSError, ValueError, KeyError):
+        wrong.append("The privacy policy, the terms and support are not in the app (Legal.json).")
+
+    # Where it talks to
+    for key, what, approved in (("RelayAPIBaseURL", "server", args.host), ("RelayPrivacyURL", "privacy policy", args.privacy), ("RelaySupportURL", "support page", args.support)):
+        value = info.get(key)
+        facts[key] = value
+        if value in (None, "", "https://"):
+            pending.append(f"No {what} address is in this build.")
+        elif why_not_public(value):
+            wrong.append(f"The {what} address {value} {why_not_public(value)}.")
+        elif approved is None:
+            pending.append(f"The {what} address {value} was not confirmed on the command line.")
+        else:
+            need(value == "https://" + re.sub(r"^https://", "", approved), f"The {what} address is {value}, not the approved {approved}.")
+    need("NSAppTransportSecurity" not in info, "It allows connections without encryption (NSAppTransportSecurity).")
+    for text in DEVELOPMENT:
+        need(text not in binary, f"The app contains development text: {text.decode()}")
+    need(not list(app.glob("*.debug.dylib")) and not (app / "__preview.dylib").exists(), "It was built for debugging.")
+
+    # What Apple asks
+    need(info.get("ITSAppUsesNonExemptEncryption") is False, "The answer about encryption (ITSAppUsesNonExemptEncryption) is missing.")
+    if b"LocalAuthentication.framework" in binary:
+        need(info.get("NSFaceIDUsageDescription"), "It uses Face ID and does not say why (NSFaceIDUsageDescription).")
+        need((app / "es.lproj/InfoPlist.strings").exists(), "The reason for Face ID is not in Spanish.")
+    for key in info:
+        if key.endswith("UsageDescription"):
+            need(key == "NSFaceIDUsageDescription", f"It asks for something the data map does not know: {key}")
+    manifest = app / "PrivacyInfo.xcprivacy"
+    if manifest.exists():
+        m = plistlib.loads(manifest.read_bytes())
+        need(m.get("NSPrivacyTracking") is False and not m.get("NSPrivacyTrackingDomains"), "The privacy manifest says that the app tracks people.")
+        used = {a["NSPrivacyAccessedAPIType"]: a["NSPrivacyAccessedAPITypeReasons"] for a in m.get("NSPrivacyAccessedAPITypes", [])}
+        need(used == {"NSPrivacyAccessedAPICategoryUserDefaults": ["CA92.1"]}, f"The privacy manifest gives other reasons than the data map: {used}")
+        kinds = {t["NSPrivacyCollectedDataType"].removeprefix("NSPrivacyCollectedDataType") for t in m.get("NSPrivacyCollectedDataTypes", [])}
+        need(kinds == TYPES, f"The privacy manifest and the data map differ: {sorted(kinds ^ TYPES)}")
+    else:
+        wrong.append("The privacy manifest is not in the app.")
+    libraries = [p.name for p in (app / "Frameworks").glob("*")] if (app / "Frameworks").exists() else []
+    need(not libraries, f"It contains libraries the data map does not know: {libraries}")
+    # Since 28 April 2026 Apple takes builds made with Xcode 26 and the iOS 26 SDK or later.
+    need(number(info.get("DTXcode")) >= 2600, f"It was built with Xcode {info.get('DTXcode')}; Apple needs 26 or later.")
+    need(number(re.sub(r"^[a-z]+", "", info.get("DTSDKName", ""))) >= 26, f"It was built with {info.get('DTSDKName')}; Apple needs the iOS 26 SDK or later.")
+    if info.get("DTPlatformName") != "iphoneos":
+        pending.append("This is a simulator build. An archive for devices needs the signing team.")
+    elif not (app / "embedded.mobileprovision").exists():
+        pending.append("It is not signed for distribution.")
+    return wrong, pending, facts
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("app", type=Path)
+    p.add_argument("--host")
+    p.add_argument("--privacy")
+    p.add_argument("--support")
+    p.add_argument("--build")
+    p.add_argument("--not-approved-yet", action="store_true")
+    args = p.parse_args()
+    wrong, pending, facts = check(args.app, args)
+    for k, v in facts.items():
+        print(f"  {k}: {json.dumps(v)}")
+    for text in wrong:
+        print(f"WRONG    {text}")
+    for text in pending:
+        print(f"PENDING  {text}")
+    if wrong:
+        return 1
+    if pending:
+        print("Not ready to send. What is pending above needs an approval or a signing team." if args.not_approved_yet else "Not ready to send.")
+        return 0 if args.not_approved_yet else 1
+    print("Ready to send: everything this can check is right. A person still checks it on a device.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

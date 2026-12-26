@@ -20,6 +20,12 @@ export interface Config {
   simControlToken: string;
   secretStoreKey: string;
   sessionTtlHours: number;
+  /** How long a sign-in lasts on a device its owner asked to be remembered on. */
+  trustedDeviceDays: number;
+  /** Where the test mailbox answers, on loopback. */
+  mailPort: number;
+  /** How long to wait before the next code for the same address and purpose. */
+  mailResendSeconds: number;
   idleLockMinutes: number;
   heartbeatMs: number;
   eventRetention: number;
@@ -80,6 +86,9 @@ export function loadConfig(overrides: Partial<Record<string, string>> = {}): Con
     simControlToken: need('RELAY_SIM_CONTROL_TOKEN'),
     secretStoreKey: need('RELAY_SECRET_STORE_KEY'),
     sessionTtlHours: Number(e.RELAY_SESSION_TTL_HOURS ?? 12),
+    trustedDeviceDays: Number(e.RELAY_TRUSTED_DEVICE_DAYS ?? 30),
+    mailPort: Number(e.RELAY_MAIL_PORT ?? apiPort + 3),
+    mailResendSeconds: Number(e.RELAY_MAIL_RESEND_SECONDS ?? 30),
     idleLockMinutes: Number(e.RELAY_IDLE_LOCK_MINUTES ?? 15),
     heartbeatMs: Number(e.RELAY_HEARTBEAT_MS ?? 10000),
     eventRetention: Number(e.RELAY_EVENT_RETENTION ?? 5000),

@@ -8,7 +8,7 @@ import { SAMPLE_LOCATION, sampleOrder } from '../adapters/sample.ts';
 import { direct, withTx } from '../db/pool.ts';
 import { PERMISSIONS, type Scope } from '../domain/permissions.ts';
 import { conflict, forbidden, RelayError } from '../errors.ts';
-import { type AuthDeps, announceAccess, insertRestaurant, type SessionInfo } from './auth.ts';
+import { type AuthDeps, accountDeleted, announceAccess, insertRestaurant, type SessionInfo } from './auth.ts';
 import { sealSecret } from './crypto.ts';
 import { type AppDeps, defineHandler, executeCommand } from './executor.ts';
 import { enqueueJob } from './integration.ts';
@@ -162,11 +162,13 @@ async function retire(deps: AppDeps, session: SessionInfo, place: { businessId: 
   const actor = { userId: session.userId, deviceId: null, label: session.userName, requestId: null };
   await runLocationTx(deps, { ...place, actor, allowInRecovery: true }, async (ctx) => {
     if (!(await isDemo(ctx))) throw forbidden('PERMISSION_DENIED', 'Only a demo restaurant can be started over.');
+    // In the order in which pairing and a PIN take them: codes, devices, then who is signed in there.
+    await ctx.tx.query('UPDATE device_enrollments SET expires_at = least(expires_at, now()) WHERE location_id = $1 AND redeemed_at IS NULL', [ctx.locationId]);
+    await ctx.tx.query(`UPDATE devices SET status = 'revoked', revoked_at = coalesce(revoked_at, now()) WHERE location_id = $1`, [ctx.locationId]);
     await ctx.tx.query(
       `UPDATE sessions SET revoked_at = now(), revoked_reason = 'device_revoked' WHERE revoked_at IS NULL AND device_id IN (SELECT id FROM devices WHERE location_id = $1)`,
       [ctx.locationId],
     );
-    await ctx.tx.query(`UPDATE devices SET status = 'revoked', revoked_at = coalesce(revoked_at, now()) WHERE location_id = $1`, [ctx.locationId]);
     await ctx.tx.query(`UPDATE pos_connections SET status = 'disconnected' WHERE location_id = $1`, [ctx.locationId]);
     await ctx.tx.query(`UPDATE businesses SET status = 'suspended' WHERE id = $1`, [ctx.businessId]);
     ctx.audit('demo.ended', 'business', ctx.businessId);
@@ -210,7 +212,10 @@ export async function openDemo(
   await furnish(deps, scope);
   if (existing) await retire(deps, session, existing);
   try {
-    await withTx(deps.pool, { businessId: made.businessId }, (tx) => tx.query(`UPDATE businesses SET status = 'active' WHERE id = $1`, [made.businessId]));
+    await withTx(deps.pool, { businessId: made.businessId }, async (tx) => {
+      if (!(await tx.maybeOne(`SELECT 1 FROM users WHERE id = $1 AND status = 'active' FOR KEY SHARE`, [session.userId]))) throw accountDeleted();
+      await tx.query(`UPDATE businesses SET status = 'active' WHERE id = $1`, [made.businessId]);
+    });
   } catch (e) {
     if ((e as { code?: string }).code !== '23505') throw e;
     // Two taps at once: the other one finished first, so both open the same demo restaurant.

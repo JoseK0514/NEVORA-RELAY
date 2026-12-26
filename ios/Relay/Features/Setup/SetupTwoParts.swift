@@ -6,7 +6,7 @@ import SwiftUI
 
 /// Ready-made station names, so the first stations are one tap each.
 enum StationPresets {
-    static let names = ["Grill", "Fryer", "Prep", "Pickup"]
+    static let names = [String(localized: "Grill"), String(localized: "Fryer"), String(localized: "Prep"), String(localized: "Pickup")]
 
     /// The presets this restaurant does not have yet.
     static func missing(from stations: [StationRef]) -> [String] {

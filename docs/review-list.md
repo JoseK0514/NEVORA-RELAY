@@ -50,4 +50,4 @@ tests on real devices.
 
 ## New ideas, outside the current scope
 
-Sold-out signal, costs and suppliers, a closing checklist, co-owners, Spanish for the owner screens.
+Sold-out signal, costs and suppliers, a closing checklist, co-owners. (Spanish for the owner screens was on this list and is done.)

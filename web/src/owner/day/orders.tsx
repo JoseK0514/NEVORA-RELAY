@@ -1,5 +1,6 @@
 // Orders: every ticket, found by number, table or item, and one ticket from the POS to handoff.
 import { useEffect, useState } from 'react';
+import { t } from '../../i18n.ts';
 import type { BoardOrder, Change } from '../../types.ts';
 import { remakeReason } from '../../format.ts';
 import { tripName } from '../../kitchen.ts';
@@ -9,18 +10,20 @@ import { FormSheet, type Loaded, LoadFailed, memoryOf, Row, Screen, Section, use
 import { useOpenedFrom, useQuery } from '../router.tsx';
 import { type Part, Skeleton } from '../skeleton.tsx';
 import { Segments } from '../stock/parts.tsx';
+import { movementTitle } from '../stock/words.ts';
 import { Choices, EmptyCard, Fact, KitchenStateBadge, Note, useZone } from './parts.tsx';
 import type { Attempt, OrderDetail, OrderList, OrderRun } from './shapes.ts';
-import { amount, blockedReason, closedHow, closedTicket, closing, dash, dateTime, dayAwareTime, DISPOSITIONS, dispositionName, duration, humanize, join, joinPages, kitchenTime, kitchenWords, placeOf, remakeName, serviceDay, signed, time } from './words.ts';
+import { actorName, amount, blockedReason, closedHow, closedTicket, closing, dash, dateTime, dayAwareTime, DISPOSITIONS, dispositionName, duration, join, joinPages, kitchenTime, kitchenWords, knownReason, orderWords, placeOf, remakeName, reservationWords, saleWords, serviceDay, signed, time } from './words.ts';
 
-const STATES = [
-  ['all', 'All'],
-  ['held', 'Held'],
-  ['active', 'In the kitchen'],
-  ['ready', 'Ready'],
-  ['handed_off', 'Handed off'],
-  ['canceled', 'Canceled'],
-] as const;
+const states = () =>
+  [
+    ['all', t('All')],
+    ['held', t('Held')],
+    ['active', t('In the kitchen')],
+    ['ready', t('Ready')],
+    ['handed_off', t('Handed off')],
+    ['canceled', t('Canceled')],
+  ] as const;
 
 const LIST_SHAPE: Part[] = [{ rows: 6, detail: 1, end: true }];
 const ORDER_SHAPE: Part[] = [{ as: 'facts', rows: 4 }, { title: true, rows: 3, detail: 1 }, { title: true, rows: 4 }];
@@ -74,24 +77,24 @@ export function OrdersScreen() {
       return { key, older: next };
     });
   }, [list, key, owner]);
-  const back = day ? { to: '/overview', label: 'Right now' } : { to: '/today', label: 'Today' };
+  const back = day ? { to: '/overview', label: t('Right now') } : { to: '/today', label: t('Today') };
   const from = useOpenedFrom((path) => ['/today', '/overview', '/days'].includes(path), back);
 
   return (
-    <Screen title="Orders" back={from} runner={runner} testId="orders">
+    <Screen title={t('Orders')} back={from} runner={runner} testId="orders">
       <div className="d-filters">
         <label className="o-search">
           <Icon name="search" size={18} />
-          <span className="sr-only">Search orders</span>
-          <input type="search" placeholder="Ticket, table or item" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} data-testid="orders-search" />
+          <span className="sr-only">{t('Search orders')}</span>
+          <input type="search" placeholder={t('Ticket, table or item')} autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} data-testid="orders-search" />
         </label>
-        <Segments label="Kitchen state" value={state || 'all'} onChange={(value) => setQuery({ state: value === 'all' ? '' : value })} options={STATES.map(([value, label]) => ({ value, label }))} testId="orders-state" />
+        <Segments label={t('Kitchen state')} value={state || 'all'} onChange={(value) => setQuery({ state: value === 'all' ? '' : value })} options={states().map(([value, label]) => ({ value, label }))} testId="orders-state" />
         {day ? (
           <p className="d-day">
             <span>
-              <span className="quiet">Service day</span> <strong>{serviceDay(day)}</strong>
+              <span className="quiet">{t('Service day')}</span> <strong>{serviceDay(day)}</strong>
             </span>
-            <ActionButton title="Show every day" kind="plain" small onClick={() => setQuery({ day: '' })} testId="orders-every-day" />
+            <ActionButton title={t('Show every day')} kind="plain" small onClick={() => setQuery({ day: '' })} testId="orders-every-day" />
           </p>
         ) : null}
       </div>
@@ -107,8 +110,8 @@ function OrderResults({ load, older, searching, pending, showOlder }: { load: Lo
   }
   if (list.orders.length === 0) {
     return (
-      <EmptyCard title={searching ? 'No matching orders' : 'No orders'} icon="receipt" testId="orders-empty">
-        {searching ? 'Check the ticket number, table or item name.' : 'Orders appear here when the POS sends them.'}
+      <EmptyCard title={searching ? t('No matching orders') : t('No orders')} icon="receipt" testId="orders-empty">
+        {searching ? t('Check the ticket number, table or item name.') : t('Orders appear here when the POS sends them.')}
       </EmptyCard>
     );
   }
@@ -120,7 +123,7 @@ function OrderResults({ load, older, searching, pending, showOlder }: { load: Lo
           <OrderRow key={order.id} order={order} />
         ))}
       </Section>
-      {next ? <ActionButton title="Show older orders" kind="plain" pending={pending} onClick={() => showOlder(next)} testId="orders-older" /> : null}
+      {next ? <ActionButton title={t('Show older orders')} kind="plain" pending={pending} onClick={() => showOlder(next)} testId="orders-older" /> : null}
     </>
   );
 }
@@ -143,9 +146,9 @@ function OrderRow({ order }: { order: Rows[number] }) {
           <span className="d-summary">{order.summary.replace(/ × /g, '\u00a0×\u00a0')}</span>
           <span className="badges d-badges">
             <KitchenStateBadge state={order.kitchenState} />
-            {replacements > 0 ? <Badge text={replacements === 1 ? 'Replacement sent' : `${replacements} replacements sent`} tone="info" icon="again" /> : null}
-            {order.openChanges > 0 ? <Badge text="Needs decision" tone="warning" icon="pencil" /> : null}
-            {order.commercialState !== 'open' ? <Badge text={humanize(order.commercialState)} tone="neutral" /> : null}
+            {replacements > 0 ? <Badge text={replacements === 1 ? t('Replacement sent') : t('%lld replacements sent', replacements)} tone="info" icon="again" /> : null}
+            {order.openChanges > 0 ? <Badge text={t('Needs decision')} tone="warning" icon="pencil" /> : null}
+            {order.commercialState !== 'open' ? <Badge text={orderWords(order.commercialState)} tone="neutral" /> : null}
           </span>
         </>
       }
@@ -171,28 +174,28 @@ export function OrderDetailScreen({ id }: { id: string }) {
   const load = useLoad<OrderDetail>(`/orders/${id}`);
   const [deciding, setDeciding] = useState<Deciding | null>(null);
   const [closingRun, setClosingRun] = useState<string | null>(null);
-  const back = useOpenedFrom((path) => !path.startsWith('/orders/') && path !== '/', { to: '/orders', label: 'Orders' });
+  const back = useOpenedFrom((path) => !path.startsWith('/orders/') && path !== '/', { to: '/orders', label: t('Orders') });
   const live = owner.state.live;
   const order = load.data?.order;
   const closed = load.data && closedTicket(load.data);
   const open = load.data?.runs.find((run) => run.canClose);
   const toClose = load.data?.runs.find((run) => run.id === closingRun);
   return (
-    <Screen title={order ? `#${order.displayReference}` : null} kind="Order" back={back} load={load} waiting={ORDER_SHAPE} runner={runner} testId="order">
+    <Screen title={order ? `#${order.displayReference}` : null} kind={t('Order')} back={back} load={load} waiting={ORDER_SHAPE} runner={runner} testId="order">
       {(detail) => (
         <>
           <Section testId="order-facts">
             <div className="d-inset badges">
-              {closed ? <Badge text="Closed" tone="info" icon="seal" /> : <KitchenStateBadge state={detail.order.kitchenState} />}
-              {detail.order.recoveryRequired ? <Badge text="Needs recovery review" tone="critical" /> : null}
+              {closed ? <Badge text={t('Closed')} tone="info" icon="seal" /> : <KitchenStateBadge state={detail.order.kitchenState} />}
+              {detail.order.recoveryRequired ? <Badge text={t('Needs recovery review')} tone="critical" /> : null}
             </div>
-            <Fact label="Service" value={placeOf(detail.order)} />
-            <Fact label="Placed" value={dateTime(detail.order.placedAt, zone)} />
-            <Fact label="Sale" value={`${humanize(detail.order.commercialState)} · ${humanize(detail.order.paymentState)}`} />
+            <Fact label={t('Service')} value={placeOf(detail.order)} />
+            <Fact label={t('Placed')} value={dateTime(detail.order.placedAt, zone)} />
+            <Fact label={t('Sale')} value={saleWords(detail.order.commercialState, detail.order.paymentState)} />
             {closed ? (
               <>
-                <Fact label="Closed by" value={join([closed.by ?? dash, closed.at && dayAwareTime(closed.at, zone)])} testId="closed-by" />
-                <Fact label="How" value={closedHow(closed.outcome)} testId="closed-how" />
+                <Fact label={t('Closed by')} value={join([closed.by ?? dash, closed.at && dayAwareTime(closed.at, zone)])} testId="closed-by" />
+                <Fact label={t('How')} value={closedHow(closed.outcome)} testId="closed-how" />
               </>
             ) : null}
           </Section>
@@ -204,32 +207,32 @@ export function OrderDetailScreen({ id }: { id: string }) {
                   <Icon name="hourglass" />
                 </span>
                 <span className="o-words">
-                  <span className="o-row-title">{open.seconds === null ? 'Still open' : `Still open after ${duration(open.seconds)}`}</span>
-                  <span className="o-row-detail">If nobody will finish it on a kitchen screen, close it here.</span>
+                  <span className="o-row-title">{open.seconds === null ? t('Still open') : t('Still open after %@', duration(open.seconds))}</span>
+                  <span className="o-row-detail">{t('If nobody will finish it on a kitchen screen, close it here.')}</span>
                 </span>
-                <ActionButton title="Close ticket" kind="plain" small onClick={() => setClosingRun(open.id)} testId="close-ticket" />
+                <ActionButton title={t('Close ticket')} kind="plain" small onClick={() => setClosingRun(open.id)} testId="close-ticket" />
               </div>
             </Section>
           ) : null}
-          <Section title="Items" testId="order-items">
+          <Section title={t('Items')} testId="order-items">
             {detail.lines.map((line) => (
               <Line key={line.id} line={line} />
             ))}
           </Section>
           {detail.changes.length > 0 ? (
-            <Section title="Changes after cooking started" testId="order-changes">
+            <Section title={t('Changes after cooking started')} testId="order-changes">
               {detail.changes.map((change) => (
                 <div className="o-row d-stack" key={change.id}>
                   <p className="o-row-title">{change.summary}</p>
                   {change.decisions.length === 0 ? (
                     <>
-                      <Badge text="Waiting for a decision" tone="warning" icon="pencil" />
+                      <Badge text={t('Waiting for a decision')} tone="warning" icon="pencil" />
                       <OpenDecision orderId={id} changeId={change.id} decide={setDeciding} />
                     </>
                   ) : null}
                   {change.decisions.map((decision) => (
                     <p className="o-row-detail" key={`${decision.decision} ${decision.reason}`}>
-                      {decisionTitle(decision.decision)} · {decision.actor ?? dash} · {decision.reason}
+                      {decisionTitle(decision.decision)} · {decision.actor ?? dash} · {knownReason(decision.reason)}
                     </p>
                   ))}
                 </div>
@@ -237,20 +240,21 @@ export function OrderDetailScreen({ id }: { id: string }) {
             </Section>
           ) : null}
           {detail.runs.map((run) => (
-            <Run key={run.id} orderId={id} reference={detail.order.displayReference} run={run} name={tripName(run, detail.runs) ?? 'Original order'} />
+            <Run key={run.id} orderId={id} reference={detail.order.displayReference} run={run} name={tripName(run, detail.runs) ?? t('Original order')} />
           ))}
           {detail.handoffs.length > 0 ? (
-            <Section title="Handoffs" testId="order-handoffs">
+            <Section title={t('Handoffs')} testId="order-handoffs">
               {detail.handoffs.map((handoff) => {
                 // Counted over the runs, as their headings are.
                 const name = tripName(handoff, detail.runs);
                 // Closing is not a handoff: nobody at the pass tapped anything.
-                const how = detail.runs.find((run) => run.generation === handoff.generation)?.closedOutcome ? 'closed by a manager' : 'handed off';
-                return <Row key={handoff.id} icon="seal" title={name ? `${name} ${how}` : capital(how)} detail={`${time(handoff.committedAt, zone)} · ${handoff.actor ?? dash}`} />;
+                const byManager = detail.runs.find((run) => run.generation === handoff.generation)?.closedOutcome;
+                const title = byManager ? (name ? t('%@ closed by a manager', name) : t('Closed by a manager')) : name ? t('%@ handed off', name) : t('Handed off');
+                return <Row key={handoff.id} icon="seal" title={title} detail={`${time(handoff.committedAt, zone)} · ${handoff.actor ?? dash}`} />;
               })}
             </Section>
           ) : null}
-          <Section title="Timeline" testId="order-timeline">
+          <Section title={t('Timeline')} testId="order-timeline">
             <ol className="d-timeline">
               {detail.timeline.map((entry, index) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: two entries can share a time and a text
@@ -258,39 +262,37 @@ export function OrderDetailScreen({ id }: { id: string }) {
                   <span className="d-timeline-at">{time(entry.at, zone)}</span>
                   <span className="o-words">
                     <span>{entry.text}</span>
-                    {entry.actor ? <span className="o-row-detail">{entry.actor}</span> : null}
+                    {entry.actor ? <span className="o-row-detail">{actorName(entry.actor)}</span> : null}
                   </span>
                 </li>
               ))}
             </ol>
           </Section>
           {/* Kept for tracing an order back to the POS; not needed to read the order. */}
-          <Section title="POS record">
-            <Fact label="POS reference" value={detail.order.externalOrderId} />
-            <Fact label="POS revision" value={`${detail.order.revisionNo}`} />
+          <Section title={t('POS record')}>
+            <Fact label={t('POS reference')} value={detail.order.externalOrderId} />
+            <Fact label={t('POS revision')} value={`${detail.order.revisionNo}`} />
           </Section>
           {owner.can('exceptions.manage') && detail.lines.some((line) => line.blockedReason !== null) ? (
             <div className="d-block-action">
               <ActionButton
-                title="Try this order again"
+                title={t('Try this order again')}
                 icon="again"
                 kind="plain"
                 pending={runner.isPending('reprocess')}
-                onClick={() => void runner.run('reprocess', () => owner.command('orders.reprocess', { orderId: id }), 'Order checked again with the recipes and stations as they are now')}
+                onClick={() => void runner.run('reprocess', () => owner.command('orders.reprocess', { orderId: id }), t('Order checked again with the recipes and stations as they are now'))}
                 testId="reprocess"
               />
-              <p className="o-foot">Use this after fixing the recipe or routing that blocked an item.</p>
+              <p className="o-foot">{t('Use this after fixing the recipe or routing that blocked an item.')}</p>
             </div>
           ) : null}
           {deciding && live ? <DecisionSheet {...deciding} ctx={{ model: owner, live, board: runner, close: () => setDeciding(null) }} /> : null}
-          {toClose ? <CloseTicketSheet detail={detail} run={toClose} done={(outcome) => runner.confirm(`#${detail.order.displayReference} closed. ${closedHow(outcome)}.`)} onClose={() => setClosingRun(null)} /> : null}
+          {toClose ? <CloseTicketSheet detail={detail} run={toClose} done={(outcome) => runner.confirm(outcome === 'cooked' ? t('#%@ closed. It was cooked.', detail.order.displayReference) : t('#%@ closed. It was not cooked.', detail.order.displayReference))} onClose={() => setClosingRun(null)} /> : null}
         </>
       )}
     </Screen>
   );
 }
-
-const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 type Outcome = 'cooked' | 'not_cooked';
 
@@ -316,12 +318,12 @@ function CloseTicketSheet({ detail, run, done, onClose }: { detail: OrderDetail;
     return ok;
   };
   return (
-    <FormSheet title={`Close ticket #${detail.order.displayReference}`} confirm="Close ticket" disabled={outcome === ''} runner={runner} submit={submit} onClose={onClose} testId="close-ticket-sheet">
+    <FormSheet title={t('Close ticket #%@', detail.order.displayReference)} confirm={t('Close ticket')} disabled={outcome === ''} runner={runner} submit={submit} onClose={onClose} testId="close-ticket-sheet">
       <Choices
-        legend="Was it cooked?"
+        legend={t('Was it cooked?')}
         options={[
-          ['cooked', 'It was cooked', `${effect.cooked} The order counts as sent out.`],
-          ['not_cooked', 'It was not cooked', effect.notCooked],
+          ['cooked', t('It was cooked'), `${effect.cooked} ${t('The order counts as sent out.')}`],
+          ['not_cooked', t('It was not cooked'), effect.notCooked],
         ]}
         value={outcome}
         onChange={(next) => setOutcome(next as Outcome)}
@@ -330,9 +332,9 @@ function CloseTicketSheet({ detail, run, done, onClose }: { detail: OrderDetail;
       <p className="quiet" data-testid="close-kept">
         {effect.kept}
       </p>
-      {withoutStation.length > 0 ? <p className="quiet">{`${withoutStation.join(', ')} never reached the kitchen, so nothing is deducted for ${withoutStation.length === 1 ? 'it' : 'them'}.`}</p> : null}
-      {undecided ? <p className="quiet">The change waiting for a decision is closed with the ticket.</p> : null}
-      {asksFood ? <Choices legend="What happened to the food that was started?" options={DISPOSITIONS.map((d) => [d, dispositionName(d)] as const)} value={disposition} onChange={setDisposition} testId="close-food" /> : null}
+      {withoutStation.length > 0 ? <p className="quiet">{withoutStation.length === 1 ? t('%@ never reached the kitchen, so nothing is deducted for it.', withoutStation.join(', ')) : t('%@ never reached the kitchen, so nothing is deducted for them.', withoutStation.join(', '))}</p> : null}
+      {undecided ? <p className="quiet">{t('The change waiting for a decision is closed with the ticket.')}</p> : null}
+      {asksFood ? <Choices legend={t('What happened to the food that was started?')} options={DISPOSITIONS.map((d) => [d, dispositionName(d)] as const)} value={disposition} onChange={setDisposition} testId="close-food" /> : null}
     </FormSheet>
   );
 }
@@ -344,7 +346,7 @@ function Line({ line }: { line: OrderDetail['lines'][number] }) {
       <span className="d-count">{amount(line.orderedQuantity)}</span>
       <span className="o-words">
         <span className={line.canceled ? 'o-row-title d-struck' : 'o-row-title'}>
-          <span className="sr-only">times </span>
+          <span className="sr-only">{t('times')} </span>
           {line.name}
         </span>
         {names.length > 0 ? <span className="o-row-detail">{names.join(', ')}</span> : null}
@@ -355,11 +357,11 @@ function Line({ line }: { line: OrderDetail['lines'][number] }) {
         ) : null}
         {line.canceled ? (
           <span className="d-badges">
-            <Badge text="Canceled" tone="critical" icon="wrong" />
+            <Badge text={t('Canceled')} tone="critical" icon="wrong" />
           </span>
         ) : line.releasedQuantity !== line.orderedQuantity ? (
           <span className="d-badges">
-            <Badge text={`${amount(line.releasedQuantity)} released to the kitchen`} tone="neutral" icon="pause" />
+            <Badge text={t('%@ released to the kitchen', amount(line.releasedQuantity))} tone="neutral" icon="pause" />
           </span>
         ) : null}
         {line.blockedReason ? (
@@ -376,7 +378,7 @@ function Line({ line }: { line: OrderDetail['lines'][number] }) {
 function OpenDecision({ orderId, changeId, decide }: { orderId: string; changeId: string; decide: (deciding: Deciding) => void }) {
   const owner = useOwner();
   const live = owner.state.live;
-  if (!owner.can('kitchen.resolve')) return <p className="o-row-detail">Someone at the pass or a manager decides what happens to this item.</p>;
+  if (!owner.can('kitchen.resolve')) return <p className="o-row-detail">{t('Someone at the pass or a manager decides what happens to this item.')}</p>;
   if (!live) return null;
   return <LiveDecision {...{ live, orderId, changeId, decide }} />;
 }
@@ -385,7 +387,7 @@ function LiveDecision({ live, orderId, changeId, decide }: { live: NonNullable<R
   const { board } = useStore(live, live.getState);
   const order = board?.orders.find((o) => o.id === orderId);
   const change = order?.changes.find((c) => c.id === changeId);
-  if (!order || !change) return <p className="o-row-detail">Decide this on the Kitchen tab.</p>;
+  if (!order || !change) return <p className="o-row-detail">{t('Decide this on the Kitchen tab.')}</p>;
   return (
     <div className="d-buttons">
       {change.allowedDecisions.map((decision) => (
@@ -399,15 +401,18 @@ function Run({ orderId, reference, run, name }: { orderId: string; reference: st
   const took = kitchenTime(run);
   return (
     <Section
-      title={`${name} · ${run.closedOutcome ? 'Closed' : kitchenWords(run.state)}`}
+      title={`${name} · ${run.closedOutcome ? t('Closed') : kitchenWords(run.state)}`}
       footer={
         run.closedOutcome ? (
-          `Closed by ${run.closedBy ?? 'a manager'}. ${closedHow(run.closedOutcome)}. How long it took is not known.`
+          [
+            run.closedBy ? t('Closed by %@.', run.closedBy) : t('Closed by a manager.'),
+            run.closedOutcome === 'cooked' ? t('It was cooked. How long it took is not known.') : t('It was not cooked. How long it took is not known.'),
+          ].join(' ')
         ) : took || run.reason ? (
           <>
             {took ? <span data-testid={`run-time-${run.generation}`}>{took}</span> : null}
             {took && run.reason ? <br /> : null}
-            {run.reason ? `Reason: ${run.reason}` : null}
+            {run.reason ? t('Reason: %@', knownReason(run.reason)) : null}
           </>
         ) : null
       }
@@ -418,15 +423,15 @@ function Run({ orderId, reference, run, name }: { orderId: string; reference: st
           key={attempt.id}
           to={`/orders/${orderId}/portions/${attempt.id}`}
           named={`#${reference} · ${attempt.itemName}`}
-          title={join([attempt.itemName, `portion ${attempt.portionNo}`, attempt.attemptNumber > 1 && remakeName(attempt.attemptNumber)])}
+          title={join([attempt.itemName, t('portion %lld', attempt.portionNo), attempt.attemptNumber > 1 && remakeName(attempt.attemptNumber)])}
           detail={
             <>
               <span className="badges d-badges">
-                {run.closedOutcome === 'cooked' && attempt.state === 'handed_off' ? <Badge text="Closed as cooked" tone="neutral" icon="done" /> : <AttemptState state={attempt.state} />}
-                {attempt.consumed ? <Badge text="Stock used" tone="info" icon="package" /> : null}
-                {attempt.current ? null : <Badge text="Replaced" tone="neutral" icon="undo" />}
+                {run.closedOutcome === 'cooked' && attempt.state === 'handed_off' ? <Badge text={t('Closed as cooked')} tone="neutral" icon="done" /> : <AttemptState state={attempt.state} />}
+                {attempt.consumed ? <Badge text={t('Stock used')} tone="info" icon="package" /> : null}
+                {attempt.current ? null : <Badge text={t('Replaced')} tone="neutral" icon="undo" />}
               </span>
-              {attempt.dispositionRecord ? <span className="d-reason">{join([`Prepared food: ${dispositionName(attempt.dispositionRecord.classification)}`, attempt.dispositionRecord.reason])}</span> : null}
+              {attempt.dispositionRecord ? <span className="d-reason">{join([t('Prepared food: %@', dispositionName(attempt.dispositionRecord.classification)), attempt.dispositionRecord.reason && knownReason(attempt.dispositionRecord.reason)])}</span> : null}
             </>
           }
           testId={`attempt-${run.generation}-${attempt.portionNo}-${attempt.attemptNumber}`}
@@ -451,11 +456,11 @@ export function PortionScreen({ orderId, attemptId }: { orderId: string; attempt
   const load = useLoad<OrderDetail>(`/orders/${orderId}`);
   const attempt = load.data?.runs.flatMap((run) => run.attempts).find((a) => a.id === attemptId);
   // The way back is called what this screen was opened from, until the order says its number.
-  const from = useOpenedFrom((path) => path === `/orders/${orderId}`, { to: `/orders/${orderId}`, label: 'Order' });
+  const from = useOpenedFrom((path) => path === `/orders/${orderId}`, { to: `/orders/${orderId}`, label: t('Order') });
   const reference = load.data ? `#${load.data.order.displayReference}` : null;
   return (
-    <Screen title={attempt ? `${reference} · ${attempt.itemName}` : reference} kind="Portion" back={{ to: `/orders/${orderId}`, label: reference ?? from.label }} load={load} waiting={PORTION_SHAPE} testId="portion">
-      {() => (attempt ? <Portion attempt={attempt} /> : <EmptyCard title="This portion is not part of the order" icon="question" />)}
+    <Screen title={attempt ? `${reference} · ${attempt.itemName}` : reference} kind={t('Portion')} back={{ to: `/orders/${orderId}`, label: reference ?? from.label }} load={load} waiting={PORTION_SHAPE} testId="portion">
+      {() => (attempt ? <Portion attempt={attempt} /> : <EmptyCard title={t('This portion is not part of the order')} icon="question" />)}
     </Screen>
   );
 }
@@ -467,17 +472,17 @@ function Portion({ attempt }: { attempt: Attempt }) {
   return (
     <>
       <Section>
-        <Fact label="State" value={kitchenWords(attempt.state)} />
+        <Fact label={t('State')} value={kitchenWords(attempt.state)} />
         {recipe?.name ? (
-          <Fact label="Recipe" value={recipe.versionNumber ? `${recipe.name} · version ${recipe.versionNumber}` : recipe.name} />
+          <Fact label={t('Recipe')} value={recipe.versionNumber ? t('%@ · version %lld', recipe.name, recipe.versionNumber) : recipe.name} />
         ) : (
-          <Fact label="Recipe" value="None · stock not tracked" tone="warning" />
+          <Fact label={t('Recipe')} value={t('None · stock not tracked')} tone="warning" />
         )}
-        {attempt.remakeReason ? <Fact label="Remake reason" value={remakeReason(attempt.remakeReason)} /> : null}
-        {attempt.canceledReason ? <Fact label="Stopped because" value={attempt.canceledReason} /> : null}
-        {attempt.dispositionRecord ? <Fact label="Prepared food" value={dispositionName(attempt.dispositionRecord.classification)} /> : null}
+        {attempt.remakeReason ? <Fact label={t('Remake reason')} value={remakeReason(attempt.remakeReason)} /> : null}
+        {attempt.canceledReason ? <Fact label={t('Stopped because')} value={knownReason(attempt.canceledReason)} /> : null}
+        {attempt.dispositionRecord ? <Fact label={t('Prepared food')} value={dispositionName(attempt.dispositionRecord.classification)} /> : null}
       </Section>
-      <Section title="Stations">
+      <Section title={t('Stations')}>
         {attempt.tasks.map((task) => (
           <Row
             key={task.id}
@@ -485,17 +490,9 @@ function Portion({ attempt }: { attempt: Attempt }) {
             detail={
               task.startedAt || task.readyAt ? (
                 <>
-                  {task.startedAt ? (
-                    <>
-                      Started {time(task.startedAt, zone)} by {task.startedBy ?? dash}
-                    </>
-                  ) : null}
+                  {task.startedAt ? t('Started %@ by %@', time(task.startedAt, zone), task.startedBy ?? dash) : null}
                   {task.startedAt && task.readyAt ? <br /> : null}
-                  {task.readyAt ? (
-                    <>
-                      Ready {time(task.readyAt, zone)} by {task.readyBy ?? dash}
-                    </>
-                  ) : null}
+                  {task.readyAt ? t('Ready %@ by %@', time(task.readyAt, zone), task.readyBy ?? dash) : null}
                 </>
               ) : undefined
             }
@@ -503,20 +500,20 @@ function Portion({ attempt }: { attempt: Attempt }) {
         ))}
       </Section>
       {attempt.reservations.length > 0 ? (
-        <Section title="Reserved stock">
+        <Section title={t('Reserved stock')}>
           {attempt.reservations.map((reservation) => (
-            <Fact key={reservation.ingredient} label={reservation.ingredient} value={`${amount(reservation.initialQuantity, reservation.baseUnit)} · ${humanize(reservation.state)}`} />
+            <Fact key={reservation.ingredient} label={reservation.ingredient} value={`${amount(reservation.initialQuantity, reservation.baseUnit)} · ${reservationWords(reservation.state)}`} />
           ))}
         </Section>
       ) : null}
-      <Section title="Stock movements" footer="Stock is used once, when the first station starts this portion.">
-        {attempt.movements.length === 0 ? <Note>No stock has moved for this portion.</Note> : null}
+      <Section title={t('Stock movements')} footer={t('Stock is used once, when the first station starts this portion.')}>
+        {attempt.movements.length === 0 ? <Note>{t('No stock has moved for this portion.')}</Note> : null}
         {attempt.movements.map((movement) => (
           <Row
               key={movement.id}
               to={owner.can('inventory.view') ? `/inventory/${movement.ingredientId}` : undefined}
               title={movement.ingredient}
-              detail={`${join([humanize(movement.kind), movement.actor ?? dash, time(movement.occurredAt, zone)])} · on hand after ${amount(movement.onHandAfter, movement.baseUnit)}`}
+              detail={join([movementTitle(movement), movement.actor ?? dash, time(movement.occurredAt, zone), t('on hand after %@', amount(movement.onHandAfter, movement.baseUnit))])}
               value={signed(movement.quantity, movement.baseUnit)}
               testId={`attempt-movement-${movement.ingredient}`}
             />

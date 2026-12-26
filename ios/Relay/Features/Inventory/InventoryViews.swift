@@ -450,7 +450,7 @@ struct IngredientDetailScreen: View {
                                         Text(Format.dateTime(at, timeZone: workspace.timeZone)).font(.caption).foregroundStyle(.secondary)
                                     }
                                 }
-                                Text("Expected \(Quantity.display(count.expectedAtCutoff, unit: ingredient.baseUnit)) · counted \(Quantity.display(count.observedQuantity, unit: ingredient.baseUnit))" + (count.adjustment.map { " · adjusted \(Quantity.signed($0, unit: ingredient.baseUnit))" } ?? ""))
+                                Text(String(localized: "Expected \(Quantity.display(count.expectedAtCutoff, unit: ingredient.baseUnit)) · counted \(Quantity.display(count.observedQuantity, unit: ingredient.baseUnit))") + (count.adjustment.map { " · " + String(localized: "adjusted \(Quantity.signed($0, unit: ingredient.baseUnit))") } ?? ""))
                                     .font(.subheadline)
                                     .monospacedDigit()
                                 if let reason = count.statusReason { Text(reason).font(.subheadline).foregroundStyle(.secondary) }
@@ -512,7 +512,7 @@ struct IngredientDetailScreen: View {
         .actionFeedback(runner)
         .sheet(item: $correcting) { movement in
             ReasonSheet(title: String(localized: "Reverse this entry?"),
-                        message: OwnerWords.reversal(of: movementTitle(movement), quantity: movement.quantity, unit: loader.value?.ingredient.baseUnit ?? ""),
+                        message: OwnerWords.reversal(of: Format.movement(movement.kind), quantity: movement.quantity, unit: loader.value?.ingredient.baseUnit ?? ""),
                         confirmTitle: String(localized: "Reverse"),
                         suggestions: [String(localized: "Entered twice"), String(localized: "Wrong amount"), String(localized: "Wrong ingredient")],
                         submit: { reason in
@@ -523,7 +523,7 @@ struct IngredientDetailScreen: View {
             Button("Discard count", role: .destructive) {
                 Task {
                     await runner.run("void", success: String(localized: "Count discarded. On hand stays as it was.")) {
-                        try await model.command("inventory.voidCount", ["countId": .string(count.id), "reason": "Discarded before finalizing"])
+                        try await model.command("inventory.voidCount", ["countId": .string(count.id), "reason": .string(String(localized: "Discarded before finalizing"))])
                     }
                     await load()
                 }
@@ -616,7 +616,7 @@ struct IngredientDetailScreen: View {
     @ViewBuilder private func movementRow(_ movement: IngredientDetail.Movement, unit: String) -> some View {
         let content = VStack(alignment: .leading, spacing: 3) {
             NameAndMore {
-                Text(movementTitle(movement)).font(.headline)
+                Text(Format.movement(movement.kind)).font(.headline)
             } more: {
                 Text(Quantity.signed(movement.quantity, unit: unit)).monospacedDigit().font(.headline)
             }
@@ -659,18 +659,6 @@ struct IngredientDetailScreen: View {
             && movement.correctedByMovementId == nil && movement.correctsMovementId == nil
     }
 
-    private func movementTitle(_ movement: IngredientDetail.Movement) -> String {
-        switch movement.kind {
-        case "consumption": return String(localized: "Used for a ticket")
-        case "receipt": return String(localized: "Received")
-        case "spoilage": return String(localized: "Waste")
-        case "opening": return String(localized: "Opening amount")
-        case "count_adjustment": return String(localized: "Count adjustment")
-        case "correction": return String(localized: "Correction")
-        default: return Format.humanize(movement.kind)
-        }
-    }
-
     private func trace(_ movement: IngredientDetail.Movement) -> String {
         var parts: [String] = []
         if let reference = movement.orderReference {
@@ -683,7 +671,7 @@ struct IngredientDetailScreen: View {
         if let entered = movement.enteredQuantity, let unit = movement.enteredUnit, movement.kind != "consumption" {
             parts.append(String(localized: "Entered as \(Quantity.display(entered)) \(unit)"))
         }
-        parts.append(movement.actor ?? String(localized: "System"))
+        parts.append(movement.actor.map(Format.actor) ?? String(localized: "System"))
         if let device = movement.device { parts.append(device) }
         parts.append(Format.dateTime(movement.occurredAt, timeZone: workspace.timeZone))
         return parts.joined(separator: " · ")

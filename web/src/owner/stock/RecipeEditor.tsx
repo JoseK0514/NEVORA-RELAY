@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { t } from '../../i18n.ts';
 import { ActionButton, Banner, Icon } from '../../ui/parts.tsx';
 import { Field, FormSheet, useActions, useOwner } from '../kit.tsx';
 import { entryUnits } from '../quantity.ts';
 import { UnitField } from './Inventory.tsx';
-import { AmountField, Remark, Select, TextField } from './parts.tsx';
+import { AmountField, LongSelect, Remark, Select, TextField } from './parts.tsx';
 import { type ComponentDraft, draftOf, emptyComponent, NO_RULE, publishable, type RecipeDraft, RecipePublisher, type RuleDraft, type RuleEffect } from './recipe.ts';
 import type { InventoryIngredient, InventoryList, MenuCatalog, Recipe } from './types.ts';
 
-const EFFECTS: { value: RuleEffect; label: string }[] = [
-  { value: 'unset', label: 'Not decided' },
-  { value: 'none', label: 'No stock change' },
-  { value: 'add', label: 'Adds an ingredient' },
-  { value: 'remove', label: 'Removes an ingredient' },
+const effects = (): { value: RuleEffect; label: string }[] => [
+  { value: 'unset', label: t('Not decided') },
+  { value: 'none', label: t('No stock change') },
+  { value: 'add', label: t('Adds an ingredient') },
+  { value: 'remove', label: t('Removes an ingredient') },
 ];
 
 interface Lookups {
@@ -94,19 +95,19 @@ export function RecipeEditor({ existing, menuItem = null, atModifiers = false, o
     return ok;
   };
 
-  const options = [{ value: '', label: 'Choose…' }, ...ingredients.map((i) => ({ value: i.id, label: i.name }))];
+  const options = [{ value: '', label: t('Choose…') }, ...ingredients.map((i) => ({ value: i.id, label: i.name }))];
   const nameHint = existing
-    ? 'Publishing creates a new version. Tickets already released keep the version they started with.'
+    ? t('Publishing creates a new version. Tickets already released keep the version they started with.')
     : menuItem
       ? menuItem.sold === false
-        ? `The POS no longer sells ${menuItem.name}. This recipe counts the stock of its orders that nobody has started.`
-        : `Publishing links this recipe to ${menuItem.name}, so selling it reserves and uses the stock below.`
+        ? t('The POS no longer sells %@. This recipe counts the stock of its orders that nobody has started.', menuItem.name)
+        : t('Publishing links this recipe to %@, so selling it reserves and uses the stock below.', menuItem.name)
       : undefined;
 
   return (
     <FormSheet
-      title={menuItem?.name ?? (existing ? 'New version' : 'New recipe')}
-      confirm="Publish"
+      title={menuItem?.name ?? (existing ? t('New version') : t('New recipe'))}
+      confirm={t('Publish')}
       disabled={!lookups || !publishable(draft, ingredients)}
       runner={runner}
       submit={submit}
@@ -116,42 +117,43 @@ export function RecipeEditor({ existing, menuItem = null, atModifiers = false, o
       <div className="s-editor" ref={top}>
         {loadError ? (
           <div className="s-blocked">
-            <Banner tone="critical" text={loadError} action="Try again" onAction={() => void loadLookups()} testId="recipe-lookups-error" />
-            <p className="o-note">Publishing is off until the ingredients and modifiers load, so nothing is left out of the new version.</p>
+            <Banner tone="critical" text={loadError} action={t('Try again')} onAction={() => void loadLookups()} testId="recipe-lookups-error" />
+            <p className="o-note">{t('Publishing is off until the ingredients and modifiers load, so nothing is left out of the new version.')}</p>
           </div>
         ) : null}
 
-        <TextField label="Recipe name" value={draft.name} onChange={(name) => setDraft((d) => ({ ...d, name }))} hint={nameHint} testId="recipe-name" />
+        <TextField label={t('Recipe name')} value={draft.name} onChange={(name) => setDraft((d) => ({ ...d, name }))} hint={nameHint} testId="recipe-name" />
 
         <section className="s-part" aria-labelledby="editor-uses">
-          <h3 id="editor-uses">One portion uses</h3>
+          <h3 id="editor-uses">{t('One portion uses')}</h3>
           {/* Beside the heading, so the fields stay where they are when it leaves. */}
           {!lookups && !loadError ? (
             <p className="quiet small s-lookups" role="status">
-              <span className="spinner" aria-hidden="true" /> Loading ingredients…
+              <span className="spinner" aria-hidden="true" /> {t('Loading ingredients and modifiers…')}
             </p>
           ) : null}
           <div className="s-panel">
             {draft.components.map((component, i) => {
               const chosen = ingredients.find((x) => x.id === component.ingredientId);
               return (
-                <div key={component.key} className="s-component" role="group" aria-label={chosen?.name ?? `Ingredient ${i + 1}`} data-testid="component">
+                <div key={component.key} className="s-component" role="group" aria-label={chosen?.name ?? t('Ingredient %lld', i + 1)} data-testid="component">
                   <div className="s-pair">
-                    <Field label="Ingredient">
+                    <Field label={t('Ingredient')}>
                       {(id) => (
-                        <Select
+                        <LongSelect
                           id={id}
+                          name={t('Ingredient')}
                           value={component.ingredientId}
                           onChange={(ingredientId) => change(component.key, { ingredientId, unit: ingredients.find((x) => x.id === ingredientId)?.baseUnit ?? '' })}
                           // Before the list is here, or if it has left the list, the line keeps the name it came with.
-                          options={component.ingredientId && !chosen ? [...options, { value: component.ingredientId, label: existing?.components.find((c) => c.ingredientId === component.ingredientId)?.ingredient ?? 'Ingredient' }] : options}
+                          options={component.ingredientId && !chosen ? [...options, { value: component.ingredientId, label: existing?.components.find((c) => c.ingredientId === component.ingredientId)?.ingredient ?? t('Ingredient') }] : options}
                           testId="component-ingredient"
                         />
                       )}
                     </Field>
-                    <AmountField label="Amount" value={component.quantity} onChange={(quantity) => change(component.key, { quantity })} unit={component.unit} units={unitsWith(component.unit, chosen?.baseUnit)} onUnit={(unit) => change(component.key, { unit })} unitTestId="component-unit" testId="component-amount" />
+                    <AmountField label={t('Amount')} value={component.quantity} onChange={(quantity) => change(component.key, { quantity })} unit={component.unit} units={unitsWith(component.unit, chosen?.baseUnit)} onUnit={(unit) => change(component.key, { unit })} unitTestId="component-unit" testId="component-amount" />
                     {draft.components.length > 1 ? (
-                      <button type="button" className="s-remove" aria-label={`Remove ${chosen?.name ?? `ingredient ${i + 1}`}`} title="Remove" data-testid="component-remove" onClick={() => setDraft((d) => ({ ...d, components: d.components.filter((c) => c.key !== component.key) }))}>
+                      <button type="button" className="s-remove" aria-label={chosen ? t('Remove %@', chosen.name) : t('Remove ingredient %lld', i + 1)} title={t('Remove')} data-testid="component-remove" onClick={() => setDraft((d) => ({ ...d, components: d.components.filter((c) => c.key !== component.key) }))}>
                         <Icon name="close" size={18} />
                       </button>
                     ) : null}
@@ -166,7 +168,7 @@ export function RecipeEditor({ existing, menuItem = null, atModifiers = false, o
                   ) : !component.ingredientId && lookups && owner.can('inventory.manage') ? (
                     // An ingredient that is not in Inventory yet is created here, with its unit.
                     <div>
-                      <ActionButton title="Not in the list? Create it" icon="plus" kind="plain" small onClick={() => setCreatingFor(component.key)} testId="component-new" />
+                      <ActionButton title={t('Not in the list? Create it')} icon="plus" kind="plain" small onClick={() => setCreatingFor(component.key)} testId="component-new" />
                     </div>
                   ) : null}
                 </div>
@@ -174,14 +176,14 @@ export function RecipeEditor({ existing, menuItem = null, atModifiers = false, o
             })}
           </div>
           <div>
-            <ActionButton title="Add ingredient" icon="plus" kind="plain" small onClick={() => setDraft((d) => ({ ...d, components: [...d.components, emptyComponent()] }))} testId="add-component" />
+            <ActionButton title={t('Add ingredient')} icon="plus" kind="plain" small onClick={() => setDraft((d) => ({ ...d, components: [...d.components, emptyComponent()] }))} testId="add-component" />
           </div>
         </section>
 
         {modifiers.length > 0 ? (
           <section className="s-part s-rules" ref={rules} aria-labelledby="editor-modifiers">
-            <h3 id="editor-modifiers">Modifiers</h3>
-            <p className="o-note">A modifier left as “Not decided” doesn’t stop a ticket. Its stock isn’t counted, and it stays under Exceptions until someone decides.</p>
+            <h3 id="editor-modifiers">{t('Modifiers')}</h3>
+            <p className="o-note">{t('A modifier left as “Not decided” doesn’t stop a ticket. Its stock isn’t counted, and it stays under Exceptions until someone decides.')}</p>
             <div className="s-panel">
               {modifiers.map((modifier) => (
                 <RuleEditor key={modifier.externalModifierId} modifier={modifier} rule={draft.rules[modifier.externalModifierId] ?? NO_RULE} ingredients={ingredients} options={options} onChange={(patch) => setRule(modifier.externalModifierId, patch)} />
@@ -213,17 +215,17 @@ function RuleEditor({ modifier, rule, ingredients, options, onChange }: {
   return (
     <div className="s-component" role="group" aria-label={modifier.name}>
       <Field label={modifier.name}>
-        {(id) => <Select id={id} value={rule.effect} onChange={(effect) => onChange({ effect: effect as RuleEffect })} options={EFFECTS} testId={`rule-${modifier.externalModifierId}`} />}
+        {(id) => <Select id={id} value={rule.effect} onChange={(effect) => onChange({ effect: effect as RuleEffect })} options={effects()} testId={`rule-${modifier.externalModifierId}`} />}
       </Field>
       {adjusts ? (
         <div className="s-pair">
-          <Field label="Ingredient">
-            {(id) => <Select id={id} value={missing ? '' : rule.ingredientId} onChange={(ingredientId) => onChange({ ingredientId, unit: ingredients.find((i) => i.id === ingredientId)?.baseUnit })} options={options} testId={`rule-ingredient-${modifier.externalModifierId}`} />}
+          <Field label={t('Ingredient')}>
+            {(id) => <LongSelect id={id} name={t('Ingredient')} value={missing ? '' : rule.ingredientId} onChange={(ingredientId) => onChange({ ingredientId, unit: ingredients.find((i) => i.id === ingredientId)?.baseUnit })} options={options} testId={`rule-ingredient-${modifier.externalModifierId}`} />}
           </Field>
-          <AmountField label="Amount" value={rule.quantity} onChange={(quantity) => onChange({ quantity })} unit={rule.unit || ingredient?.baseUnit || ''} units={unitsWith(rule.unit ?? '', ingredient?.baseUnit)} onUnit={(unit) => onChange({ unit })} unitTestId={`rule-unit-${modifier.externalModifierId}`} testId={`rule-amount-${modifier.externalModifierId}`} />
+          <AmountField label={t('Amount')} value={rule.quantity} onChange={(quantity) => onChange({ quantity })} unit={rule.unit || ingredient?.baseUnit || ''} units={unitsWith(rule.unit ?? '', ingredient?.baseUnit)} onUnit={(unit) => onChange({ unit })} unitTestId={`rule-unit-${modifier.externalModifierId}`} testId={`rule-amount-${modifier.externalModifierId}`} />
         </div>
       ) : null}
-      {missing ? <Remark icon="question" tone="warning">The ingredient this rule used is no longer in Inventory. Choose another one, or change what this modifier does.</Remark> : null}
+      {missing ? <Remark icon="question" tone="warning">{t('The ingredient this rule used is no longer in Inventory. Choose another one, or change what this modifier does.')}</Remark> : null}
     </div>
   );
 }
@@ -252,12 +254,12 @@ function NewIngredient({ taken, pending, onCreate, onCancel }: { taken: string[]
       }}
     >
       <div className="s-pair">
-        <TextField label="New ingredient name" value={name} onChange={setName} error={exists ? `${wanted} is already in the list. Choose it above.` : null} testId="new-ingredient-name" />
+        <TextField label={t('New ingredient name')} value={name} onChange={setName} error={exists ? t('%@ is already in the list. Choose it above.', wanted) : null} testId="new-ingredient-name" />
         <UnitField value={unit} onChange={setUnit} testId="new-ingredient-unit" />
       </div>
       <div className="s-inset-row">
-        <ActionButton title="Create ingredient" small pending={pending} disabled={!ready} onClick={() => onCreate(wanted, unit)} testId="new-ingredient-create" />
-        <ActionButton title="Cancel" kind="plain" small onClick={onCancel} />
+        <ActionButton title={t('Create ingredient')} small pending={pending} disabled={!ready} onClick={() => onCreate(wanted, unit)} testId="new-ingredient-create" />
+        <ActionButton title={t('Cancel')} kind="plain" small onClick={onCancel} />
       </div>
     </div>
   );

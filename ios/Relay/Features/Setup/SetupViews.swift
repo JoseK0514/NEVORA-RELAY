@@ -55,6 +55,8 @@ struct CreateRestaurantView: View {
                 if offersDemo {
                     OpenDemoSection(runner: runner)
                     Section {
+                        NavigationLink("My account") { MyAccountScreen() }
+                            .accessibilityIdentifier("my-account")
                         Button("Sign out") {
                             // Nothing typed is kept after signing out, so ask first once there is something to lose.
                             if businessName.isEmpty, locationName.isEmpty {

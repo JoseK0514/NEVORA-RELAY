@@ -12,16 +12,19 @@ export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
   readonly reasons: string[];
+  /** Asked too often: how long until the server listens again. */
+  readonly retryAfterSeconds: number | null;
   /** The PIN was typed in between, so the ticket had time to change after the tap. */
   afterPin = false;
 
-  constructor(kind: ApiErrorKind, message: string, status = 0, code = '', reasons: string[] = []) {
+  constructor(kind: ApiErrorKind, message: string, status = 0, code = '', reasons: string[] = [], retryAfterSeconds: number | null = null) {
     super(message);
     this.name = 'ApiError';
     this.kind = kind;
     this.status = status;
     this.code = code;
     this.reasons = reasons;
+    this.retryAfterSeconds = retryAfterSeconds;
   }
 
   get sessionEnded(): boolean {
@@ -219,11 +222,11 @@ export class ApiClient {
 
   private refuse(status: number, text: string, command?: string): never {
     try {
-      const envelope = JSON.parse(text) as { error?: { code?: string; message?: string; reasons?: string[] } };
+      const envelope = JSON.parse(text) as { error?: { code?: string; message?: string; reasons?: string[]; retryAfterSeconds?: number } };
       if (envelope.error?.code) {
         const code = envelope.error.code;
         const message = kitchenWording(code, status, command) ?? envelope.error.message ?? t('The server couldn’t complete that. Try again.');
-        throw new ApiError('server', message, status, code, envelope.error.reasons ?? []);
+        throw new ApiError('server', message, status, code, envelope.error.reasons ?? [], envelope.error.retryAfterSeconds ?? null);
       }
     } catch (error) {
       if (error instanceof ApiError) throw error;

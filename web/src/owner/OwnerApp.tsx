@@ -2,14 +2,16 @@
 // and Setup, as in the iPad app.
 import { useEffect, useRef, useState } from 'react';
 // First, so what a group of screens adds in its own file comes after it.
+import { t } from '../i18n.ts';
 import './owner.css';
 import './wait.css';
 import type { LiveStore } from '../live.ts';
 import { ActionButton, Banner, EnvironmentBadge, Icon, type IconName, useStore } from '../ui/parts.tsx';
 import { MessagesHere, useMessages } from '../ui/messages.tsx';
 import { useInterrupted, WaitingRoom } from '../ui/wait.tsx';
+import { ACCOUNT, accountHome, accountRoutes } from './day/account.tsx';
 import { dayRoutes } from './day/routes.tsx';
-import { time } from './day/words.ts';
+import { browserZone, time, zoneNote } from './day/words.ts';
 import { DemoLabel } from './demo.tsx';
 import { Empty, NoticePlace, OwnerContext, Screen } from './kit.tsx';
 import { OwnerModel, placesOf } from './model.ts';
@@ -21,18 +23,26 @@ import { stockRoutes } from './stock/routes.tsx';
 const routes = [...dayRoutes, ...stockRoutes];
 
 /** The four tabs of the iPad app, each shown to those who can open something in it. */
-const TABS: { path: string; label: string; icon: IconName; needs: string[] | null }[] = [
-  { path: '/today', label: 'Today', icon: 'sun', needs: ['orders.view', 'kitchen.view'] },
-  { path: '/kitchen', label: 'Kitchen', icon: 'flame', needs: ['kitchen.view', 'expedite.view', 'kitchen.work'] },
-  { path: '/inventory', label: 'Inventory', icon: 'package', needs: ['inventory.view'] },
-  { path: '/setup', label: 'Setup', icon: 'gear', needs: null },
+const tabsFor = (): { path: string; label: string; icon: IconName; needs: string[] | null }[] => [
+  { path: '/today', label: t('Today'), icon: 'sun', needs: ['orders.view', 'kitchen.view'] },
+  { path: '/kitchen', label: t('Kitchen'), icon: 'flame', needs: ['kitchen.view', 'expedite.view', 'kitchen.work'] },
+  { path: '/inventory', label: t('Inventory'), icon: 'package', needs: ['inventory.view'] },
+  { path: '/setup', label: t('Setup'), icon: 'gear', needs: null },
 ];
 
 /** The demo arrives set up and has no POS, so these have nothing to say there. */
 const NOT_IN_DEMO = new Set(['/setup/checklist', '/setup/test-ticket', '/setup/pos', '/setup/simulated-pos']);
 
 /** Addresses that only mean something before signing in. */
-const BEFORE = new Set(['/', '/sign-up', '/invitation', '/password-code', '/recovery-code']);
+const BEFORE = new Set(['/', '/sign-up', '/invitation', '/password-code', '/recovery-code', '/forgot-password', '/email-code', '/new-password', ACCOUNT]);
+
+const screenAt = (path: string, among: typeof routes) => {
+  for (const route of among) {
+    const params = match(route.path, path);
+    if (params) return route.render(params);
+  }
+  return null;
+};
 
 /** Around everything, signed in or not: what confirms an action outlives the screen it was done on. */
 export default function OwnerApp() {
@@ -51,9 +61,9 @@ function OwnerScreens() {
       <Rooms model={model} />
       {state.openingDemo ? (
         <WaitingRoom
-          title={state.openingDemo === 'over' ? 'Starting the demo over' : 'Getting the demo restaurant ready'}
-          text="A menu, stock on the shelves and two sample orders. This takes a few seconds."
-          slow="This takes longer than usual. It is still being made, so there is nothing to press again."
+          title={state.openingDemo === 'over' ? t('Starting the demo over') : t('Getting the demo restaurant ready')}
+          text={t('A menu, stock on the shelves and two sample orders. This takes a few seconds.')}
+          slow={t('This takes longer than usual. It is still being made, so there is nothing to press again.')}
         />
       ) : null}
     </>
@@ -82,10 +92,10 @@ function Rooms({ model }: { model: OwnerModel }) {
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [model]);
   const ready = state.phase === 'ready' && state.place !== null;
-  const tabs = TABS.filter((tab) => tab.needs === null || model.canAny(tab.needs));
+  const tabs = tabsFor().filter((tab) => tab.needs === null || model.canAny(tab.needs));
   const home = tabs[0]?.path ?? '/setup';
   useEffect(() => {
-    if (ready && BEFORE.has(path)) navigate(home, { replace: true });
+    if (ready && BEFORE.has(path)) navigate(path === ACCOUNT ? '/setup' : home, { replace: true });
   }, [ready, path, home]);
   // What was open belongs to a restaurant that is no longer there: start at the beginning of the next.
   const { moves } = state;
@@ -95,6 +105,9 @@ function Rooms({ model }: { model: OwnerModel }) {
     moved.current = moves;
     navigate('/', { replace: true });
   }, [moves]);
+  // Someone without a restaurant still has an account to look after.
+  const alone = state.phase === 'noRestaurant' ? screenAt(path, [accountHome, ...accountRoutes]) : null;
+  const inside = ready || alone !== null;
   // A new screen is announced and read from its title, as a new page would be.
   const main = useRef<HTMLElement>(null);
   const shown = useRef<string | null>(null);
@@ -105,29 +118,36 @@ function Rooms({ model }: { model: OwnerModel }) {
       shown.current = '';
       return;
     }
-    if (ready && shown.current !== null && shown.current !== path) main.current?.querySelector('h1')?.focus({ preventScroll: true });
-    shown.current = ready ? path : null;
-  }, [ready, path, saving]);
+    if (inside && shown.current !== null && shown.current !== path) main.current?.querySelector('h1')?.focus({ preventScroll: true });
+    shown.current = inside ? path : null;
+  }, [inside, path, saving]);
 
   if (state.recoveryCode) return <SaveRecoveryCode model={model} state={state} code={state.recoveryCode} />;
+  if (alone) {
+    return (
+      <OwnerContext.Provider value={model}>
+        <main className="o-main o-alone" ref={main} key={path} data-step={lastStep()}>
+          <NoticePlace.Provider value={notices}>{alone}</NoticePlace.Provider>
+          <div className="o-notices" ref={setNotices} />
+          {state.meta ? <EnvironmentBadge label={state.meta.environment.label} /> : null}
+        </main>
+      </OwnerContext.Provider>
+    );
+  }
   if (state.phase !== 'ready' || !state.place) return <SignedOut model={model} state={state} />;
   if (BEFORE.has(path)) return null;
 
-  let screen = null;
-  for (const route of routes) {
-    const params = match(route.path, path);
-    if (!params) continue;
-    screen = route.render(params);
-    break;
-  }
+  let screen = screenAt(path, routes);
   const { demo } = state.place;
   const several = state.session !== null && placesOf(state.session).length > 1;
+  // Every time on every screen is the restaurant's own: said once, to someone whose clock shows another.
+  const otherClock = zoneNote(state.place.location.timezone, browserZone());
   if (demo && NOT_IN_DEMO.has(path)) {
     screen = (
-      <Screen title="Not in the demo" back={toSetup}>
+      <Screen title={t('Not in the demo')} back={toSetup}>
         <div className="o-card">
-          <Empty title="The demo restaurant is already set up" icon="mask" testId="not-in-demo">
-            It has no POS to connect. Send a sample order to see a ticket arrive.
+          <Empty title={t('The demo restaurant is already set up')} icon="mask" testId="not-in-demo">
+            {t('It has no POS to connect. Send a sample order to see a ticket arrive.')}
           </Empty>
         </div>
       </Screen>
@@ -136,10 +156,11 @@ function Rooms({ model }: { model: OwnerModel }) {
   return (
     <OwnerContext.Provider value={model}>
       <div className="o-shell">
-        <nav className="o-nav" aria-label="Main">
+        <nav className="o-nav" aria-label={t('Main')}>
           <p className="o-place">
             <strong>{state.place.businessName}</strong>
             <span>{state.place.location.name}</span>
+            {otherClock ? <span className="o-clock" data-testid="zone-note">{otherClock}</span> : null}
           </p>
           {demo ? <DemoLabel place="nav" /> : null}
           <ul>
@@ -162,15 +183,20 @@ function Rooms({ model }: { model: OwnerModel }) {
           {demo ? <DemoLabel place="top" /> : null}
           {/* On a phone the tabs have no room for it, and with two locations each screen says whose it is. */}
           {!demo && several ? (
-            <p className="o-here">
+            <p className="o-here" data-testid="place-note">
               <Icon name="place" size={16} /> {state.place.location.name === state.place.businessName ? state.place.businessName : `${state.place.businessName} · ${state.place.location.name}`}
+            </p>
+          ) : null}
+          {otherClock ? (
+            <p className="o-here">
+              <Icon name="clock" size={16} /> {otherClock}
             </p>
           ) : null}
           <NoticePlace.Provider value={notices}>
             {screen ?? (
-              <Screen title="Not found">
-                <Empty title="There is nothing at this address" icon="question">
-                  <ActionButton title={`Go to ${tabs[0]?.label ?? 'Setup'}`} onClick={() => navigate(home)} />
+              <Screen title={t('Not found')}>
+                <Empty title={t('There is nothing at this address')} icon="question">
+                  <ActionButton title={t('Go to %@', tabs[0]?.label ?? t('Setup'))} onClick={() => navigate(home)} />
                 </Empty>
               </Screen>
             )}
@@ -185,11 +211,14 @@ function Rooms({ model }: { model: OwnerModel }) {
 function Reconnecting({ live, timeZone, path }: { live: LiveStore; timeZone: string; path: string }) {
   const { lastSyncedAt } = useStore(live, live.getState);
   if (!useInterrupted(live)) return null;
-  const many = path === '/kitchen' ? 'These tickets' : path === '/today' || path === '/overview' ? 'These numbers' : null;
-  const age = lastSyncedAt ? `${many ? 'were' : 'was'} last updated at ${time(new Date(lastSyncedAt).toISOString(), timeZone)}.` : 'may be out of date.';
+  const at = lastSyncedAt ? time(new Date(lastSyncedAt).toISOString(), timeZone) : null;
+  let text: string;
+  if (path === '/kitchen') text = at ? t('Reconnecting. These tickets were last updated at %@.', at) : t('Reconnecting. These tickets may be out of date.');
+  else if (path === '/today' || path === '/overview') text = at ? t('Reconnecting. These numbers were last updated at %@.', at) : t('Reconnecting. These numbers may be out of date.');
+  else text = at ? t('Reconnecting. This screen was last updated at %@.', at) : t('Reconnecting. This screen may be out of date.');
   return (
     <div className="connection">
-      <Banner tone="warning" text={`Reconnecting. ${many ?? 'This screen'} ${age}`} testId="connection-banner" />
+      <Banner tone="warning" text={text} testId="connection-banner" />
     </div>
   );
 }

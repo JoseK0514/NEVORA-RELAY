@@ -158,7 +158,8 @@ final class OwnerWordsTests: XCTestCase {
         XCTAssertTrue(refused("INVALID_RECOVERY_CODE", status: 422).worded(for: .recovery).message.contains("Check both"))
         // The code stays, so the app still knows what kind of refusal it is.
         XCTAssertEqual(refused("CODE_USED").worded(for: .passwordCode).code, "CODE_USED")
-        XCTAssertEqual(refused("CODE_EXPIRED").worded(for: .passwordCode).message, "The server's words", "already plain")
+        XCTAssertTrue(refused("CODE_EXPIRED").worded(for: .passwordCode).message.contains("Ask the owner"), "the app's words, so that they are in the reader's language")
+        XCTAssertEqual(refused("SOMETHING_NEW").worded(for: .passwordCode).message, "The server's words", "what this build does not know is shown as it came")
         XCTAssertEqual(refused("NOT_FOUND", status: 404).worded(for: .password).message, "The server's words", "not a code")
     }
 }

@@ -4,6 +4,7 @@
 .o-place { display: grid; padding: 0 12px; }
 .o-place strong { font-size: 1.05rem; letter-spacing: -0.015em; }
 .o-place span { color: var(--quiet); font-size: 0.88rem; }
+.o-place .o-clock { margin-top: 6px; font-weight: 600; }
 /* The demo says so beside the tabs, always in view; on a phone, above the title of each screen.
    A small tag, as the others that say what something is: not a field, not a button, not a tab. */
 .o-demo { justify-self: start; align-self: flex-start; display: flex; align-items: center; gap: 6px; width: fit-content; padding: 4px 11px 4px 8px; border-radius: 14px; background: var(--neutral-fill); color: var(--quiet); font-size: 0.82rem; font-weight: 600; line-height: 1.3; }
@@ -42,6 +43,12 @@
 .o-row-detail { color: var(--quiet); font-size: 0.9rem; }
 .o-value { max-width: 55%; font-weight: 700; font-variant-numeric: tabular-nums; text-align: end; overflow-wrap: break-word; }
 /* A value that does not fit beside its name goes under it, whole. */
+.o-row:has(> .button:last-child) { flex-wrap: wrap; row-gap: 8px; }
+.o-row:has(> .button:last-child) > .o-words { flex: 1 1 11rem; min-width: 0; }
+.o-row > .button:last-child { margin-inline-start: auto; }
+/* The longer words of Spanish need that for a mark and for what a row offers, too. */
+.o-row:lang(es):has(> :is(.badge, .s-invite):last-child) { flex-wrap: wrap; row-gap: 8px; }
+.o-row:lang(es) > :is(.badge, .s-invite):last-child { margin-inline-start: auto; }
 .o-row:has(> .o-value:last-child) { flex-wrap: wrap; row-gap: 4px; }
 .o-row:has(> .o-value:last-child) > .o-words:not(:has(> .o-row-detail)) { flex-basis: auto; min-width: 0; }
 .o-row > .o-value:last-child { min-width: 0; max-width: 100%; margin-inline-start: auto; }
@@ -78,6 +85,37 @@
 .o-access .o-back { margin: -8px 0; }
 .o-forgot { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 8px; color: var(--quiet); }
 .o-forgot > span { flex-basis: 100%; text-align: center; }
+.o-stay { align-items: flex-start; }
+.o-stay input { flex: none; margin-top: 1px; }
+.o-stay .o-row-title { font-weight: 550; }
+.o-stay .o-row-detail { text-wrap: pretty; }
+.o-address { overflow-wrap: anywhere; }
+
+/* The six digits of an emailed code: large and evenly spaced, to check against the message at a glance. */
+.o-digits { position: relative; display: block; }
+.o-digits input { width: 100%; min-height: 60px; padding: 8px 14px; font-size: 1.7rem; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: 0.32em; text-indent: 0.32em; text-align: center; }
+.o-digits input:read-only { color: var(--quiet); }
+.o-digits .spinner { position: absolute; right: 18px; top: calc(50% - 9px); }
+.o-code-error:empty { display: none; }
+.o-code-ways { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0 16px; }
+.o-code-ways .link, .o-proof > .link { margin-inline: -4px; }
+.o-resend > p:empty { display: none; }
+.o-left { font-variant-numeric: tabular-nums; }
+.link:disabled { color: var(--quiet); text-decoration: none; cursor: default; }
+.o-proof { display: grid; gap: 6px; justify-items: start; }
+.o-proof > :not(.link) { width: 100%; }
+.o-proof-ask { display: grid; gap: 10px; justify-items: start; }
+.o-proof-ask > p:empty { display: none; }
+
+/* The ways back in: each a row on its own, with whom it is for. */
+.o-ways { display: grid; border-radius: var(--r-control); background: var(--inset); overflow: hidden; }
+.o-lost { display: grid; gap: 8px; }
+.o-lost h2 { font-size: 0.95rem; }
+.o-lost ul { display: grid; gap: 8px; margin: 0; padding-left: 1.2em; color: var(--quiet); font-size: 0.94rem; list-style: disc; }
+/* My account for someone without a restaurant: the same screens, without the tabs. */
+.o-alone { min-height: 100dvh; display: flex; flex-direction: column; gap: 24px; }
+.o-alone > .o-screen { width: 100%; }
+.o-alone > .environment { margin-top: auto; align-self: center; }
 .o-more { display: grid; margin-top: 4px; padding-top: 14px; border-top: 1px solid var(--line); }
 .o-more > h2 { padding: 0 0 4px; font-size: 0.95rem; color: var(--quiet); }
 .o-more .o-row { padding-inline: 0; border-radius: var(--r-control); }
@@ -108,6 +146,8 @@
   .o-row > :is(.o-value, .d-pair, .d-time, .d-number, .s-invite) { max-width: 100%; margin-inline-start: auto; }
   .o-row:has(> .icon:last-child:not(:first-child)) { padding-inline-end: 38px; }
   .o-row > .icon:last-child:not(:first-child) { position: absolute; right: 14px; top: 50%; translate: 0 -50%; }
+  /* The picture beside each way back in only decorates: the words need its room. */
+  .o-ways .o-icon:lang(es) { display: none; }
   .o-search input::placeholder { font-size: min(1em, 7vw); }
   .o-field input::placeholder { font-size: min(1em, 7vw); }
 }

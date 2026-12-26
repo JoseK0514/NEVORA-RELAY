@@ -118,7 +118,13 @@ export async function createStack(opts: StackOptions = {}): Promise<Stack> {
   let api: Api;
   const startApi = async () => {
     runtime = buildRuntime(config, { faultHook });
-    api = await buildApi({ ...runtime.deps, simulatorClient: runtime.simulatorClient, logger: false, onInternalError: (err) => console.error('API 500:', err) });
+    api = await buildApi({
+      ...runtime.deps,
+      simulatorClient: runtime.simulatorClient,
+      logger: false,
+      mail: runtime.mailbox,
+      onInternalError: (err) => console.error('API 500:', err),
+    });
     await api.hub.start();
     await api.app.listen({ port: apiPort, host: '127.0.0.1' });
   };

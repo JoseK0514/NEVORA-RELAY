@@ -6,65 +6,61 @@ struct WelcomeView: View {
     @StateObject private var runner = ActionRunner()
     @State private var email = ""
     @State private var password = ""
-    @State private var path: [Route] = []
+    @State private var problem: String?
+    @FocusState private var focus: Field?
+
+    private enum Field { case email, password }
 
     enum Route: Hashable {
-        case signUp, invitation, pair, passwordCode, recoveryCode
+        case signUp, invitation, pair, emailCode, forgotPassword
     }
 
     var body: some View {
-        NavigationStack(path: $path) {
+        NavigationStack {
             Form {
-                if let notice = model.notice {
-                    Section {
-                        Banner(text: notice, tone: .warning)
-                            .listRowInsets(EdgeInsets())
-                            .accessibilityIdentifier("access-notice")
-                    }
-                }
+                NoticeSection()
                 Section {
                     RelayMark(size: 72)
                         .frame(maxWidth: .infinity)
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
+                        .formButton()
                 }
                 Section {
-                    TextField("Email", text: $email)
-                        .credentialType(.username)
-                        .keyboardType(.emailAddress)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .accessibilityIdentifier("signin-email")
+                    EmailField(text: $email, identifier: "signin-email")
+                        .focused($focus, equals: .email)
+                        .submitLabel(.next)
+                        .onSubmit { focus = .password }
                     SecureField("Password", text: $password)
                         .credentialType(.password)
+                        .focused($focus, equals: .password)
+                        .submitLabel(.go)
+                        .onSubmit { signIn() }
                         .accessibilityIdentifier("signin-password")
                 } header: {
                     Text("Sign in")
                 } footer: {
-                    Text("For owners and managers. Kitchen staff unlock a paired device with a PIN.")
+                    if let problem {
+                        FieldProblem(text: problem, identifier: "signin-problem")
+                    } else {
+                        Text("For owners and managers. Kitchen staff unlock a paired device with a PIN.")
+                    }
+                }
+                KeepSignedInSection()
+                Section {
+                    ActionButton(title: String(localized: "Sign in"), pending: runner.isPending("signin"), action: signIn)
+                        .formButton()
+                        .accessibilityIdentifier("signin-submit")
                 }
                 Section {
-                    ActionButton(title: String(localized: "Sign in"), pending: runner.isPending("signin"),
-                                 disabled: email.isEmpty || password.isEmpty) {
-                        Task {
-                            await runner.run("signin") {
-                                try await model.signIn(email: email.trimmingCharacters(in: .whitespaces), password: password)
-                            }
+                    if model.sendsEmail {
+                        NavigationLink(value: Route.emailCode) {
+                            Label("Email me a code", systemImage: "envelope")
                         }
+                        .accessibilityIdentifier("go-email-code")
                     }
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                    .accessibilityIdentifier("signin-submit")
-                }
-                Section {
-                    NavigationLink(value: Route.recoveryCode) {
-                        Label("I’m the owner and forgot my password", systemImage: "lifepreserver")
+                    NavigationLink(value: Route.forgotPassword) {
+                        Label("Forgot password?", systemImage: "key")
                     }
-                    .accessibilityIdentifier("go-recovery-code")
-                    NavigationLink(value: Route.passwordCode) {
-                        Label("Forgot your password? I have a code", systemImage: "key")
-                    }
-                    .accessibilityIdentifier("go-password-code")
+                    .accessibilityIdentifier("go-forgot-password")
                 }
                 Section("New here?") {
                     NavigationLink(value: Route.signUp) {
@@ -80,7 +76,10 @@ struct WelcomeView: View {
                     }
                     .accessibilityIdentifier("go-pair")
                 }
+                AboutSection()
             }
+            .onChange(of: email) { _, _ in problem = nil }
+            .onChange(of: password) { _, now in if !now.isEmpty { problem = nil } }
             .navigationTitle("Relay")
             .toolbar {
                 if let label = model.environmentLabel {
@@ -92,11 +91,96 @@ struct WelcomeView: View {
                 case .signUp: SignUpView()
                 case .invitation: RedeemInvitationView()
                 case .pair: PairDeviceView()
-                case .passwordCode: ResetPasswordView()
-                case .recoveryCode: UseRecoveryCodeView(email: email.trimmingCharacters(in: .whitespaces))
+                case .emailCode: AskForCodeView(purpose: .signIn, email: email)
+                case .forgotPassword: ForgotPasswordView(email: email)
                 }
             }
             .actionFeedback(runner)
+        }
+    }
+
+    /// The button always answers: with the sign-in, or with what is still missing.
+    private func signIn() {
+        guard !runner.busy else { return }
+        if !Typed.isEmail(email) { return refuse(Typed.emailProblem(email), .email) }
+        if password.isEmpty { return refuse(String(localized: "Enter your password."), .password) }
+        // The keyboard is gone before Today comes in.
+        focus = nil
+        problem = nil
+        Task {
+            await runner.run("signin") {
+                do {
+                    try await model.signIn(email: email, password: password)
+                } catch let error as APIError where error.isWrongSecret {
+                    password = ""
+                    refuse(error.message, .password)
+                    throw CancellationError()
+                }
+            }
+        }
+    }
+
+    private func refuse(_ words: String, _ field: Field) {
+        problem = words
+        focus = field
+        announce(words)
+    }
+}
+
+/// Every way back in, in plain words, on one screen. Each one says who it is for.
+struct ForgotPasswordView: View {
+    @EnvironmentObject private var model: AppModel
+    let email: String
+
+    enum Way: Hashable {
+        case email, recoveryCode, ownersCode
+    }
+
+    var body: some View {
+        List {
+            Section {
+                if model.sendsEmail {
+                    NavigationLink(value: Way.email) {
+                        ExplainedRow(title: String(localized: "Get a code by email"), about: String(localized: "If you confirmed your email in Relay."))
+                    }
+                    .accessibilityIdentifier("go-password-email")
+                }
+                NavigationLink(value: Way.recoveryCode) {
+                    ExplainedRow(title: String(localized: "Use my recovery code"), about: String(localized: "For owners. The code you saved when you made your account."))
+                }
+                .accessibilityIdentifier("go-recovery-code")
+                NavigationLink(value: Way.ownersCode) {
+                    ExplainedRow(title: String(localized: "I have a code from the owner"), about: String(localized: "For managers. The owner makes it under Setup, then Team."))
+                }
+                .accessibilityIdentifier("go-password-code")
+            } header: {
+                Text("How do you want to choose a new password?").formIntroduction()
+            }
+            Section("Lost your recovery code?") {
+                VStack(alignment: .leading, spacing: 10) {
+                    if model.sendsEmail {
+                        Text("If you confirmed your email, get a code by email instead.")
+                        Text("If Relay is still signed in on another device, open Setup there, then My account, and confirm your email. Then a code by email works here.")
+                    } else {
+                        Text("If Relay is still signed in on another device and you know your password, open Setup there, then My account, and make a new code.")
+                    }
+                    Text("Otherwise nobody can look the code up or open the account for you.")
+                }
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("recovery-code-lost")
+            }
+        }
+        .navigationTitle("Forgot password")
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(for: Way.self) { way in
+            switch way {
+            case .email: AskForCodeView(purpose: .newPassword, email: email)
+            case .recoveryCode: UseRecoveryCodeView(email: email)
+            case .ownersCode: ResetPasswordView()
+            }
         }
     }
 }
@@ -107,64 +191,136 @@ struct SignUpView: View {
     @State private var name = ""
     @State private var email = ""
     @State private var password = ""
+    @State private var problem: String?
+    @State private var step: CodeStep?
+    @FocusState private var focus: Field?
 
-    private var minimumLength: Int { model.meta?.minimumPasswordLength ?? 10 }
-    private var valid: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty && email.contains("@") && password.count >= minimumLength }
+    private enum Field { case name, email, password }
+    private var cleanName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         Form {
             Section {
                 TextField("Your name", text: $name)
                     .credentialType(.name)
+                    .focused($focus, equals: .name)
+                    .submitLabel(.next)
+                    .onSubmit { focus = .email }
                     .accessibilityIdentifier("signup-name")
-                TextField("Email", text: $email)
-                    .credentialType(.username)
-                    .keyboardType(.emailAddress)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .accessibilityIdentifier("signup-email")
+                EmailField(text: $email, identifier: "signup-email")
+                    .focused($focus, equals: .email)
+                    .submitLabel(.next)
+                    .onSubmit { focus = .password }
                 SecureField("Password", text: $password)
                     .credentialType(.newPassword)
+                    .focused($focus, equals: .password)
+                    .submitLabel(.done)
+                    .onSubmit { signUp() }
                     .accessibilityIdentifier("signup-password")
             } header: {
                 Text("Owner account")
             } footer: {
-                Text("Use at least \(minimumLength) characters. Next you’ll name the restaurant and its first location.")
+                if let problem {
+                    FieldProblem(text: problem, identifier: "signup-problem")
+                } else {
+                    Text("Use at least \(model.minimumPasswordLength) characters. Next you’ll name the restaurant and its first location.")
+                }
             }
             Section {
-                ActionButton(title: String(localized: "Create account"), pending: runner.isPending("signup"), disabled: !valid) {
-                    Task {
-                        await runner.run("signup") {
-                            try await model.signUp(name: name.trimmingCharacters(in: .whitespaces), email: email.trimmingCharacters(in: .whitespaces), password: password)
-                        }
-                    }
-                }
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-                .accessibilityIdentifier("signup-submit")
+                ActionButton(title: String(localized: "Create account"), pending: runner.isPending("signup"), disabled: runner.busy, action: signUp)
+                    .formButton()
+                    .accessibilityIdentifier("signup-submit")
             }
+            if model.sendsEmail {
+                Section {
+                    Button(action: signUpByEmail) { Text("Sign up without a password").tapRow() }
+                        .disabled(runner.busy)
+                        .accessibilityIdentifier("signup-by-email")
+                } footer: {
+                    Text("Relay emails you a code each time you sign in. You can create a password later.")
+                }
+            }
+            AcceptingTerms()
         }
         .navigationTitle("Set up a restaurant")
         .navigationBarTitleDisplayMode(.inline)
         .actionFeedback(runner)
+        .onChange(of: name + email + password) { _, _ in problem = nil }
+        .navigationDestination(item: $step) { step in
+            EmailCodeView(step: step, purpose: .signUp, button: String(localized: "Create account"), otherEmail: { self.step = nil },
+                          again: { try await model.askForSignUpCode(name: cleanName, email: step.email) },
+                          send: { challenge, code, _ in try await model.signUp(challenge: challenge, code: code) })
+        }
+    }
+
+    /// The name and the address are needed either way. Says what is missing, and answers whether nothing is.
+    private func hasNameAndEmail() -> Bool {
+        if cleanName.isEmpty {
+            refuse(String(localized: "Enter your name."), .name)
+        } else if !Typed.isEmail(email) {
+            refuse(Typed.emailProblem(email), .email)
+        } else {
+            return true
+        }
+        return false
+    }
+
+    private func signUp() {
+        guard !runner.busy, hasNameAndEmail() else { return }
+        guard password.count >= model.minimumPasswordLength else {
+            return refuse(String(localized: "Use at least \(model.minimumPasswordLength) characters for the password."), .password)
+        }
+        focus = nil
+        Task {
+            await runner.run("signup") {
+                do {
+                    try await model.signUp(name: cleanName, email: email, password: password)
+                } catch let error as APIError where error.code == "EMAIL_IN_USE" || error.code == "INVALID_EMAIL" {
+                    refuse(error.message, .email)
+                    throw CancellationError()
+                }
+            }
+        }
+    }
+
+    private func signUpByEmail() {
+        guard !runner.busy, hasNameAndEmail() else { return }
+        focus = nil
+        let email = email
+        Task {
+            await runner.run("signup-code") { step = CodeStep(email: email, challenge: try await model.askForSignUpCode(name: cleanName, email: email)) }
+        }
+    }
+
+    private func refuse(_ words: String, _ field: Field) {
+        problem = words
+        focus = field
+        announce(words)
     }
 }
 
-/// Accepting an invitation sets the person's own password and PIN. No message is sent: the code
-/// is handed over by whoever created the invitation.
+/// Accepting an invitation. Whoever has no account yet chooses a password; whoever worked here before
+/// uses the one they have. That choice comes first, because it changes what the password means.
+/// No message is sent: the code is handed over by whoever created the invitation.
 struct RedeemInvitationView: View {
     @EnvironmentObject private var model: AppModel
     @StateObject private var runner = ActionRunner()
     @State private var code = ""
+    @State private var workedBefore = false
+    @State private var forgotOld = false
     @State private var password = ""
     @State private var pin = ""
-    @State private var forgotOld = false
     @State private var accepted: RedeemResponse?
-    @FocusState private var pinFocused: Bool
+    @State private var problem: Problem?
+    @FocusState private var focus: Field?
 
-    private var minimumLength: Int { model.meta?.minimumPasswordLength ?? 10 }
-    private var pinValid: Bool { pin.isEmpty || (pin.count >= 4 && pin.count <= 8 && pin.allSatisfy(\.isNumber)) }
-    private var valid: Bool { !code.trimmingCharacters(in: .whitespaces).isEmpty && password.count >= minimumLength && pinValid }
+    private enum Field { case code, password, pin }
+    private struct Problem: Equatable {
+        let field: Field
+        let words: String
+    }
+
+    private var choosesPassword: Bool { !workedBefore || forgotOld }
 
     var body: some View {
         Form {
@@ -181,62 +337,134 @@ struct RedeemInvitationView: View {
                         .textInputAutocapitalization(.characters)
                         .autocorrectionDisabled()
                         .font(.body.monospaced())
+                        .focused($focus, equals: .code)
                         .accessibilityIdentifier("invite-code")
                 } footer: {
-                    Text("Ask the person who invited you for the code. It works once and expires.")
+                    help(.code, "invite-code-problem", String(localized: "Ask the person who invited you for the code. It works once and expires."))
                 }
                 Section {
-                    SecureField("Choose a password", text: $password)
-                        .credentialType(.newPassword)
+                    Toggle("I worked here before", isOn: $workedBefore)
+                        .accessibilityIdentifier("invite-worked-before")
+                    if workedBefore {
+                        Toggle("I forgot my password", isOn: $forgotOld)
+                            .accessibilityIdentifier("invite-new-password")
+                    }
+                } footer: {
+                    Text("Also turn it on if you use Relay at another restaurant.")
+                }
+                Section {
+                    // One field, so that what is typed stays when the choice above changes.
+                    SecureField(passwordLabel, text: $password)
+                        .credentialType(choosesPassword ? .newPassword : .password)
+                        .focused($focus, equals: .password)
                         .accessibilityIdentifier("invite-password")
-                    SecureField("Choose a PIN (4 to 8 digits)", text: $pin)
+                } footer: {
+                    help(.password, "invite-password-problem", passwordHelp)
+                }
+                Section {
+                    SecureField("PIN (4 to 8 digits)", text: $pin)
                         .keyboardType(.numberPad)
-                        .focused($pinFocused)
+                        .focused($focus, equals: .pin)
                         .accessibilityIdentifier("invite-pin")
                 } footer: {
-                    Text("At least \(minimumLength) characters for the password. The PIN unlocks shared kitchen devices as you: kitchen and pass staff must choose one.")
+                    help(.pin, "invite-pin-problem",
+                         String(localized: "Kitchen and pass staff need a PIN: it unlocks the shared kitchen devices as you. Managers can leave it empty."))
                 }
                 Section {
-                    Toggle("I worked here before and forgot my password", isOn: $forgotOld)
-                        .accessibilityIdentifier("invite-new-password")
-                } footer: {
-                    Text(forgotOld
-                        ? "The password you choose above replaces the old one. This works only if you no longer have access at any restaurant."
-                        : "If this email already has a Relay account, enter the password you already use.")
-                }
-                Section {
-                    ActionButton(title: String(localized: "Accept invitation"), pending: runner.isPending("redeem"), disabled: !valid) {
-                        Task {
-                            await runner.run("redeem") {
-                                let response = try await model.redeemInvitation(code: code.trimmingCharacters(in: .whitespaces), password: password, pin: pin.isEmpty ? nil : pin, newPassword: forgotOld)
-                                if response.token == nil { accepted = response }
-                            }
-                            // The role is only known to the server; when it says this role needs a PIN, go straight to it.
-                            if runner.failure?.code == "PIN_REQUIRED" { pinFocused = true }
-                        }
-                    }
-                    .listRowInsets(EdgeInsets())
-                    .listRowBackground(Color.clear)
-                    .accessibilityIdentifier("invite-submit")
+                    ActionButton(title: String(localized: "Accept invitation"), pending: runner.isPending("redeem"), action: accept)
+                        .formButton()
+                        .accessibilityIdentifier("invite-submit")
                 }
             }
         }
         .navigationTitle("Invitation")
         .navigationBarTitleDisplayMode(.inline)
         .actionFeedback(runner)
+        .onChange(of: code) { _, _ in solved(.code) }
+        .onChange(of: password) { _, _ in solved(.password) }
+        .onChange(of: workedBefore) { _, now in if !now { forgotOld = false } }
+        .onChange(of: pin) { _, now in
+            // A pasted PIN with letters or spaces says so at once, and not only after sending it.
+            guard let words = Typed.pinProblem(now) else { return solved(.pin) }
+            if problem?.words != words { announce(words) }
+            problem = Problem(field: .pin, words: words)
+        }
+    }
+
+    private var passwordLabel: String {
+        guard workedBefore else { return String(localized: "Choose a password") }
+        return forgotOld ? String(localized: "New password") : String(localized: "Password you already use")
+    }
+
+    private var passwordHelp: String {
+        guard workedBefore else { return String(localized: "At least \(model.minimumPasswordLength) characters.") }
+        return forgotOld
+            ? String(localized: "At least \(model.minimumPasswordLength) characters. It replaces the old one. This works only if you no longer have access at any restaurant.")
+            : String(localized: "The one you sign in to Relay with.")
+    }
+
+    @ViewBuilder private func help(_ field: Field, _ identifier: String, _ text: String) -> some View {
+        if let problem, problem.field == field {
+            FieldProblem(text: problem.words, identifier: identifier)
+        } else {
+            Text(text)
+        }
+    }
+
+    private func solved(_ field: Field) { if problem?.field == field { problem = nil } }
+
+    private func refuse(_ words: String, _ field: Field) {
+        problem = Problem(field: field, words: words)
+        focus = field
+        announce(words)
+    }
+
+    private func accept() {
+        guard !runner.busy else { return }
+        let code = code.trimmingCharacters(in: .whitespacesAndNewlines)
+        if code.count < 6 { return refuse(String(localized: "Enter the invitation code."), .code) }
+        if choosesPassword, password.count < model.minimumPasswordLength {
+            return refuse(String(localized: "Use at least \(model.minimumPasswordLength) characters for the password."), .password)
+        }
+        if password.isEmpty { return refuse(String(localized: "Enter your password."), .password) }
+        if !pin.isEmpty, !Typed.isPin(pin) { return refuse(Typed.pinProblem(pin) ?? String(localized: "A PIN has 4 to 8 digits."), .pin) }
+        focus = nil
+        problem = nil
+        Task {
+            await runner.run("redeem") {
+                do {
+                    let response = try await model.redeemInvitation(code: code, password: password, pin: pin.isEmpty ? nil : pin, newPassword: workedBefore && forgotOld)
+                    if response.token == nil { accepted = response }
+                } catch let error as APIError {
+                    // Said where it is put right. Everything typed stays.
+                    switch error.code {
+                    case "PIN_REQUIRED", "INVALID_PIN": refuse(error.message, .pin)
+                    case "WEAK_PASSWORD", "ACCOUNT_IN_USE": refuse(error.message, .password)
+                    case "INVALID_CREDENTIALS":
+                        workedBefore = true
+                        refuse(error.message, .password)
+                    case "NOT_FOUND", "INVITATION_USED", "INVITATION_EXPIRED", "INVITATION_REVOKED": refuse(error.message, .code)
+                    default: throw error
+                    }
+                    throw CancellationError()
+                }
+            }
+        }
     }
 }
 
-/// The way back in for someone who forgot their password. The owner makes the code in Team and gives
-/// it to them in person; nothing is sent.
+/// The team's way back in. The owner makes the code in Team and gives it to them in person; nothing is sent.
 struct ResetPasswordView: View {
     @EnvironmentObject private var model: AppModel
     @StateObject private var runner = ActionRunner()
     @State private var code = ""
     @State private var password = ""
+    @State private var problem: String?
+    @State private var passwordProblem: String?
+    @FocusState private var focus: Field?
 
-    private var minimumLength: Int { model.meta?.minimumPasswordLength ?? 10 }
-    private var cleanCode: String { code.trimmingCharacters(in: .whitespaces) }
+    private enum Field { case code, password }
+    private var cleanCode: String { code.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         Form {
@@ -245,32 +473,77 @@ struct ResetPasswordView: View {
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
                     .font(.body.monospaced())
+                    .focused($focus, equals: .code)
                     .accessibilityIdentifier("reset-code")
             } footer: {
-                Text("The owner of the restaurant makes the code under Setup, then Team, and gives it to you in person. It works once, for one hour.")
+                if let problem {
+                    FieldProblem(text: problem, identifier: "reset-problem")
+                } else {
+                    Text("The owner of the restaurant makes the code under Setup, then Team, and gives it to you in person. It works once, for one hour.")
+                }
             }
             Section {
                 SecureField("New password", text: $password)
                     .credentialType(.newPassword)
+                    .focused($focus, equals: .password)
                     .accessibilityIdentifier("reset-password")
             } footer: {
-                Text("At least \(minimumLength) characters. You are signed out everywhere else you signed in with your password.")
+                NewPasswordHelp(problem: passwordProblem, identifier: "reset-password-problem")
             }
             Section {
-                ActionButton(title: String(localized: "Save and sign in"), pending: runner.isPending("reset"),
-                             disabled: cleanCode.count < 6 || password.count < minimumLength) {
-                    Task {
-                        await runner.run("reset") { try await model.resetPassword(code: cleanCode, password: password) }
-                    }
-                }
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-                .accessibilityIdentifier("reset-submit")
+                ActionButton(title: String(localized: "Save and sign in"), pending: runner.isPending("reset"), action: save)
+                    .formButton()
+                    .accessibilityIdentifier("reset-submit")
             }
         }
         .navigationTitle("New password")
         .navigationBarTitleDisplayMode(.inline)
         .actionFeedback(runner)
+        .onChange(of: code) { _, _ in problem = nil }
+        .onChange(of: password) { _, _ in passwordProblem = nil }
+    }
+
+    private func save() {
+        guard !runner.busy else { return }
+        if cleanCode.count < 6 { return refuse(String(localized: "Enter the code from the owner.")) }
+        if password.count < model.minimumPasswordLength {
+            let words = String(localized: "Use at least \(model.minimumPasswordLength) characters for the password.")
+            passwordProblem = words
+            focus = .password
+            return announce(words)
+        }
+        focus = nil
+        Task {
+            await runner.run("reset") {
+                do {
+                    try await model.resetPassword(code: cleanCode, password: password)
+                } catch let error as APIError where ["NOT_FOUND", "CODE_USED", "CODE_EXPIRED"].contains(error.code) {
+                    refuse(error.message)
+                    throw CancellationError()
+                }
+            }
+        }
+    }
+
+    private func refuse(_ words: String) {
+        problem = words
+        focus = .code
+        announce(words)
+    }
+}
+
+/// What a new password needs and does, or what is wrong with the one typed.
+struct NewPasswordHelp: View {
+    @EnvironmentObject private var model: AppModel
+    let problem: String?
+    let identifier: String
+
+    var body: some View {
+        if let problem {
+            FieldProblem(text: problem, identifier: identifier)
+        } else {
+            Text("At least \(model.minimumPasswordLength) characters. You are signed out on your other devices.")
+        }
     }
 }
 
@@ -281,51 +554,79 @@ struct UseRecoveryCodeView: View {
     @State var email: String
     @State private var code = ""
     @State private var password = ""
+    @State private var problem: String?
+    @State private var passwordProblem: String?
+    @FocusState private var focus: Field?
 
-    private var minimumLength: Int { model.meta?.minimumPasswordLength ?? 10 }
-    private var cleanCode: String { code.trimmingCharacters(in: .whitespaces) }
-    private var valid: Bool { email.contains("@") && cleanCode.count >= 6 && password.count >= minimumLength }
+    private enum Field { case email, code, password }
+    private var cleanCode: String { code.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         Form {
             Section {
-                TextField("Email", text: $email)
-                    .credentialType(.username)
-                    .keyboardType(.emailAddress)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .accessibilityIdentifier("recover-email")
+                EmailField(text: $email, identifier: "recover-email")
+                    .focused($focus, equals: .email)
                 TextField("Recovery code", text: $code)
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
                     .font(.body.monospaced())
+                    .focused($focus, equals: .code)
                     .accessibilityIdentifier("recover-code")
             } footer: {
-                Text("Use the newest code Relay gave you. Earlier ones no longer work. It works once, and you’ll get a new one to save.")
+                if let problem {
+                    FieldProblem(text: problem, identifier: "recover-problem")
+                } else {
+                    Text("Use the newest code Relay gave you. Earlier ones no longer work. It works once, and you’ll get a new one to save.")
+                }
             }
             Section {
                 SecureField("New password", text: $password)
                     .credentialType(.newPassword)
+                    .focused($focus, equals: .password)
                     .accessibilityIdentifier("recover-password")
             } footer: {
-                Text("At least \(minimumLength) characters. You are signed out everywhere else you signed in with your password.")
+                NewPasswordHelp(problem: passwordProblem, identifier: "recover-password-problem")
             }
             Section {
-                ActionButton(title: String(localized: "Save and sign in"), pending: runner.isPending("recover"), disabled: !valid) {
-                    Task {
-                        await runner.run("recover") {
-                            try await model.recover(email: email.trimmingCharacters(in: .whitespaces), code: cleanCode, password: password)
-                        }
-                    }
-                }
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-                .accessibilityIdentifier("recover-submit")
+                ActionButton(title: String(localized: "Save and sign in"), pending: runner.isPending("recover"), action: save)
+                    .formButton()
+                    .accessibilityIdentifier("recover-submit")
             }
         }
         .navigationTitle("Recovery code")
         .navigationBarTitleDisplayMode(.inline)
         .actionFeedback(runner)
+        .onChange(of: email + code) { _, _ in problem = nil }
+        .onChange(of: password) { _, _ in passwordProblem = nil }
+    }
+
+    private func save() {
+        guard !runner.busy else { return }
+        if !Typed.isEmail(email) { return refuse(Typed.emailProblem(email), .email) }
+        if cleanCode.count < 6 { return refuse(String(localized: "Enter your recovery code."), .code) }
+        if password.count < model.minimumPasswordLength {
+            let words = String(localized: "Use at least \(model.minimumPasswordLength) characters for the password.")
+            passwordProblem = words
+            focus = .password
+            return announce(words)
+        }
+        focus = nil
+        Task {
+            await runner.run("recover") {
+                do {
+                    try await model.recover(email: email, code: cleanCode, password: password)
+                } catch let error as APIError where error.code == "INVALID_RECOVERY_CODE" || error.code == "OWNERS_ONLY" {
+                    refuse(error.message, .code)
+                    throw CancellationError()
+                }
+            }
+        }
+    }
+
+    private func refuse(_ words: String, _ field: Field) {
+        problem = words
+        focus = field
+        announce(words)
     }
 }
 
@@ -348,7 +649,7 @@ struct SaveRecoveryCodeView: View {
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.large)
-                    Text("It’s shown only now. You can make a new one under Setup.")
+                    Text("It’s shown only now. You can make a new one under Setup, then My account.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -371,6 +672,8 @@ struct PairDeviceView: View {
     @EnvironmentObject private var model: AppModel
     @StateObject private var runner = ActionRunner()
     @State private var code = ""
+    @State private var problem: String?
+    @FocusState private var typing: Bool
 
     var body: some View {
         Form {
@@ -379,25 +682,48 @@ struct PairDeviceView: View {
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
                     .font(.body.monospaced())
+                    .focused($typing)
                     .accessibilityIdentifier("pair-code")
             } footer: {
-                Text("A manager creates a pairing code under Devices. It works once and expires after a few minutes.")
+                if let problem {
+                    FieldProblem(text: problem, identifier: "pair-problem")
+                } else {
+                    Text("A manager creates a pairing code under Devices. It works once and expires after a few minutes.")
+                }
             }
             Section {
-                ActionButton(title: String(localized: "Pair this device"), pending: runner.isPending("pair"),
-                             disabled: code.trimmingCharacters(in: .whitespaces).isEmpty) {
-                    Task {
-                        await runner.run("pair") { try await model.pairDevice(code: code.trimmingCharacters(in: .whitespaces)) }
-                    }
-                }
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-                .accessibilityIdentifier("pair-submit")
+                ActionButton(title: String(localized: "Pair this device"), pending: runner.isPending("pair"), action: pair)
+                    .formButton()
+                    .accessibilityIdentifier("pair-submit")
             }
         }
         .navigationTitle("Pair device")
         .navigationBarTitleDisplayMode(.inline)
         .actionFeedback(runner)
+        .onChange(of: code) { _, _ in problem = nil }
+    }
+
+    private func pair() {
+        guard !runner.busy else { return }
+        let code = code.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard code.count >= 6 else { return refuse(String(localized: "Enter the pairing code.")) }
+        typing = false
+        Task {
+            await runner.run("pair") {
+                do {
+                    try await model.pairDevice(code: code)
+                } catch let error as APIError where ["NOT_FOUND", "PAIRING_CODE_USED", "PAIRING_CODE_EXPIRED"].contains(error.code) {
+                    refuse(error.message)
+                    throw CancellationError()
+                }
+            }
+        }
+    }
+
+    private func refuse(_ words: String) {
+        problem = words
+        typing = true
+        announce(words)
     }
 }
 
@@ -433,13 +759,7 @@ struct DeviceUnlockView: View {
 
     private var people: some View {
         List {
-            if let notice = model.notice {
-                Section {
-                    Banner(text: notice, tone: .warning)
-                        .listRowInsets(EdgeInsets())
-                        .accessibilityIdentifier("access-notice")
-                }
-            }
+            NoticeSection()
             if let context = model.deviceContext {
                 Section {
                     ValueRow(label: String(localized: "Restaurant"), value: context.businessName)

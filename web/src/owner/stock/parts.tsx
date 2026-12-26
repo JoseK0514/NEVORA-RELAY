@@ -1,10 +1,12 @@
 // Small pieces the stock and setup screens share, on top of the owner kit.
-import { type ReactNode, useId } from 'react';
+import { type ReactNode, useId, useState } from 'react';
+import { t } from '../../i18n.ts';
 import { Icon, type IconName, type Tone } from '../../ui/parts.tsx';
+import { SearchSheet } from '../day/parts.tsx';
 import { Field } from '../kit.tsx';
 import { amount, parseInput, unitLabel } from '../quantity.ts';
 import type { Station } from './types.ts';
-import { NOT_A_NUMBER } from './words.ts';
+import { LONG_LIST, namesMatching, notANumber } from './words.ts';
 
 /** A quantity whose unit steps back, so columns of numbers can be compared. */
 export function Amount({ text, unit }: { text: string; unit: string }) {
@@ -26,7 +28,7 @@ export function Remark({ icon, tone = 'neutral', children, testId }: { icon: Ico
 }
 
 /** A native select drawn like the other fields. */
-export function Select({ id, value, onChange, options, label, describedBy, testId }: {
+export function Select({ id, value, onChange, options, label, describedBy, disabled = false, testId }: {
   id?: string;
   value: string;
   onChange: (value: string) => void;
@@ -34,12 +36,13 @@ export function Select({ id, value, onChange, options, label, describedBy, testI
   /** For a select without a visible label of its own. */
   label?: string;
   describedBy?: string;
+  disabled?: boolean;
   testId?: string;
 }) {
   return (
     <span className="s-select">
       <span aria-hidden="true">{options.find((o) => o.value === value)?.label}</span>
-      <select id={id} value={value} aria-label={label} aria-describedby={describedBy} data-testid={testId} onChange={(event) => onChange(event.target.value)}>
+      <select id={id} value={value} aria-label={label} aria-describedby={describedBy} disabled={disabled} data-testid={testId} onChange={(event) => onChange(event.target.value)}>
         {options.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
@@ -48,6 +51,32 @@ export function Select({ id, value, onChange, options, label, describedBy, testI
       </select>
       <Icon name="caret" size={16} />
     </span>
+  );
+}
+
+/** One of a list that grows with the restaurant: a plain choice while it is short, and one with a search once it is long. */
+export function LongSelect({ id, name, value, onChange, options, testId }: {
+  id: string;
+  /** What is chosen, such as “Ingredient”. */
+  name: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: { value: string; label: string }[];
+  testId: string;
+}) {
+  const [open, setOpen] = useState(false);
+  if (options.length <= LONG_LIST) return <Select id={id} value={value} onChange={onChange} options={options} testId={testId} />;
+  const label = options.find((o) => o.value === value)?.label ?? '';
+  // “Choose…” is what the button says while nothing is chosen, and not something to choose.
+  const real = options.filter((o) => o.value !== '');
+  return (
+    <>
+      <button type="button" id={id} className="d-picker" aria-haspopup="dialog" aria-label={`${name}, ${label}`} onClick={() => setOpen(true)} data-testid={testId}>
+        <span>{label}</span>
+        <Icon name="caret" size={16} />
+      </button>
+      {open ? <SearchSheet title={name} placeholder={t('Part of a name')} nothing={t('No ingredient matches.')} options={real} matching={(search) => namesMatching(real, (o) => o.label, search)} value={value} onPick={onChange} onClose={() => setOpen(false)} testId={testId} /> : null}
+    </>
   );
 }
 
@@ -66,14 +95,14 @@ export function AmountField({ label, value, onChange, unit, units, onUnit, unitT
   hint?: string;
   testId?: string;
 }) {
-  const error = wrongAmount(value) ? NOT_A_NUMBER : null;
+  const error = wrongAmount(value) ? notANumber() : null;
   return (
     <Field label={label} hint={hint} error={error}>
       {(id, describedBy) => (
         <span className="s-amount">
           <input id={id} type="text" inputMode="decimal" autoComplete="off" value={value} aria-invalid={error ? true : undefined} aria-describedby={describedBy} data-testid={testId} onChange={(event) => onChange(event.target.value)} />
           {units && units.length > 1 && onUnit ? (
-            <Select label="Unit" value={unit} onChange={onUnit} options={units.map((u) => ({ value: u, label: unitLabel(u) }))} testId={unitTestId} />
+            <Select label={t('Unit')} value={unit} onChange={onUnit} options={units.map((u) => ({ value: u, label: unitLabel(u) }))} testId={unitTestId} />
           ) : unit ? (
             <span className="s-suffix">{unitLabel(unit)}</span>
           ) : null}
@@ -115,8 +144,8 @@ export function StationSwitches({ stations, chosen, onChange, hint, testId }: { 
   const hintId = useId();
   return (
     <fieldset className="s-group" aria-describedby={hint ? hintId : undefined}>
-      <legend>Stations that prepare it</legend>
-      {stations.length === 0 ? <p className="quiet">Add stations first.</p> : null}
+      <legend>{t('Stations that prepare it')}</legend>
+      {stations.length === 0 ? <p className="quiet">{t('Add stations first.')}</p> : null}
       <div className="s-switches">
         {stations.map((station) => (
           <Switch

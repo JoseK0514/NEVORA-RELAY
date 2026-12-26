@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Whether every screen fits (relay_test_weblayout): each one at every size and shape, with the
 // browser's text at 100% and at 200%, with ordinary names and with very long ones, and the kitchen
-// in English and in Spanish, half of it in dark. No text cut off or shortened, nothing on top of something else,
+// in English and in Spanish, half of it in dark. The owner's side in Spanish is in spanish.e2e.mjs. No text cut off or shortened, nothing on top of something else,
 // nothing left behind a bar, nothing wider than the screen.
 //
 //   npm run build:development && npm run e2e:layout
@@ -15,7 +15,7 @@ import { API, check, http, OWNER, run, say, sleep, WEB, watch } from './lib.mjs'
 const HARBOR = { email: 'owner@harbor.example.test', password: 'relay-demo-2026' };
 
 /** A tablet both ways, a phone both ways, and the narrowest screen there is, which is also a computer at 400%. */
-const SHAPES = { tablet: [1180, 820], 'tablet upright': [820, 1180], phone: [390, 844], 'phone sideways': [844, 390], 'small phone': [320, 568] };
+export const SHAPES = { tablet: [1180, 820], 'tablet upright': [820, 1180], phone: [390, 844], 'phone sideways': [844, 390], 'small phone': [320, 568] };
 
 // MARK: Long names and large numbers
 
@@ -25,7 +25,7 @@ const LONG = [
   'Donaudampfschifffahrtsgesellschaftskapitänsfrühstück',
   'Pechuga de pollo a la plancha con guarnición de verduras de temporada',
 ];
-const NAMES = new Set(['name', 'itemName', 'ingredient', 'displayName', 'label', 'stationLabel', 'title', 'recipeName', 'modifierName', 'actor', 'by', 'createdBy', 'enrolledBy', 'unlockedBy', 'publishedBy', 'finalizedBy', 'startedBy', 'readyBy', 'device', 'category', 'pickupRef', 'summary', 'note', 'externalLocationName', 'businessName', 'locationName', 'fromUnit']);
+const NAMES = new Set(['name', 'itemName', 'ingredient', 'displayName', 'label', 'stationLabel', 'title', 'recipeName', 'modifierName', 'actor', 'by', 'createdBy', 'enrolledBy', 'unlockedBy', 'publishedBy', 'finalizedBy', 'startedBy', 'readyBy', 'device', 'category', 'pickupRef', 'summary', 'note', 'externalLocationName', 'businessName', 'locationName', 'fromUnit', 'deviceLabel']);
 const AMOUNTS = new Set(['onHand', 'reserved', 'available', 'onHandAfter', 'usedToday', 'wastedToday', 'consumed', 'received', 'lowStockThreshold', 'expectedAtCutoff', 'observedQuantity']);
 const pick = (text) => LONG[[...text].reduce((sum, c) => sum + c.charCodeAt(0), 0) % LONG.length];
 
@@ -135,7 +135,7 @@ async function prepare() {
 
 // MARK: Going round
 
-const settled = (page) => page.waitForFunction(() => document.querySelector('h1') && !document.querySelector('.o-loading, .spinner'));
+const settled = (page) => page.waitForFunction(() => document.querySelector('h1') && !document.querySelector('.o-loading, .spinner, .access-wait'));
 const first = (page, prefix) => page.locator(`[data-testid^="${prefix}"]`).first();
 const sheet = (page) => page.locator('dialog[open]').last();
 
@@ -152,7 +152,7 @@ const ownerScreens = (now) => [
   [`/inventory/${now.buns}/details`],
   ['/recipes'],
   [`/recipes/${now.recipe}`],
-  ...['', '/checklist', '/menu', '/categories', '/stations', '/recipes', '/opening-count', '/test-ticket', '/team', '/devices', '/pin', '/password', '/pos', '/restaurant', '/problems', '/audit', '/export', '/recovery', '/simulated-pos', '/nothing-here'].map((path) => [`/setup${path}`]),
+  ...['', '/checklist', '/menu', '/categories', '/stations', '/recipes', '/opening-count', '/test-ticket', '/team', '/devices', '/pin', '/email', '/password', '/recovery-code', '/sign-ins', '/delete-account', '/pos', '/restaurant', '/problems', '/audit', '/export', '/recovery', '/simulated-pos', '/nothing-here'].map((path) => [`/setup${path}`]),
 ];
 const ownerSheets = (now) => [
   ['/inventory', (page) => page.getByTestId('add-ingredient').click()],
@@ -181,23 +181,25 @@ const ownerSheets = (now) => [
   [`/orders/${now.orders['8202']}`, (page) => first(page, 'order-decision-').click()],
 ];
 
-export function rounds(browsers, now, out, { only = () => true, misfit, shots = false }) {
+/** `language` is the owner's: a paired screen says its own. `look` is called with every screen at every size. */
+export function rounds(browsers, now, out, { only = () => true, misfit, shots = false, shapes = SHAPES, language = 'en-US', look = async () => {} }) {
   let looked = 0;
   const oneShape = async (page, name, shape) => {
     for (const what of await misfits(page)) misfit(`${name}, ${shape}`, what);
     if (shots) await page.screenshot({ path: join(out, `${`${name}-${shape}`.replace(/[^\w%]+/g, '-')}.png`) });
+    await look(page, `${name}, ${shape}`);
     looked += 1;
   };
   /** One screen as it is open now, at every size. */
   const everyShape = async (page, name) => {
-    for (const [shape, [width, height]] of Object.entries(SHAPES)) {
+    for (const [shape, [width, height]] of Object.entries(shapes)) {
       // 320 wide is a phone at 200% already, or a computer at 400%: nobody has both.
       if (shape === 'small phone' && name.includes('200%')) continue;
       await page.setViewportSize({ width, height });
       await oneShape(page, name, shape);
     }
   };
-  const open = async (size, who, { long = false, locale = 'en-US' } = {}) => {
+  const open = async (size, who, { long = false, locale = language } = {}) => {
     const page = await (await browsers[size].newContext({ viewport: { width: 1180, height: 820 }, hasTouch: true, locale, reducedMotion: 'reduce', colorScheme: long ? 'dark' : 'light' })).newPage();
     watch(page, who);
     if (long) await stretch(page);
@@ -223,6 +225,14 @@ export function rounds(browsers, now, out, { only = () => true, misfit, shots = 
         await page.waitForFunction(() => !document.querySelector('dialog[open] .spinner'));
       }
       await everyShape(page, name);
+      if (path === '/today/times' && kind.includes('200%')) {
+        await page.setViewportSize({ width: SHAPES.phone[0], height: SHAPES.phone[1] });
+        const status = await page.evaluate(() => [...document.querySelectorAll('.o-row:has(.d-pair)')].map((row) => {
+          const [ticket, pair] = [row.querySelector('.o-row-title'), row.querySelector('.d-pair')].map((el) => el.getBoundingClientRect());
+          return pair.top >= ticket.bottom - 1;
+        }));
+        check(status.length > 0 && status.every(Boolean), `${name}, phone: how each of ${status.length} tickets ended is on a line below it`);
+      }
     }
   };
 
@@ -237,14 +247,31 @@ export function rounds(browsers, now, out, { only = () => true, misfit, shots = 
       await visit(page, kind, ownerSheets(now));
       await page.context().close();
     },
+    /** The same screens as a manager has them, who may do less. */
+    async manager(size) {
+      const page = await open(size, `manager ${size}`);
+      await signIn(page, { ...HARBOR, email: 'manager@harbor.example.test' });
+      await page.getByTestId('setup').waitFor();
+      await visit(page, `${size}, manager`, ownerScreens(now));
+      await page.context().close();
+    },
     /** Nothing on any list yet, and what comes before a restaurant. */
     async beginnings(size) {
       const page = await open(size, `a new owner ${size}`);
-      for (const [path, name] of [['/', 'sign in'], ['/sign-up', 'sign up'], ['/invitation', 'invitation'], ['/password-code', 'password code'], ['/recovery-code', 'recovery code']]) {
+      for (const [path, name] of [['/', 'sign in'], ['/sign-up', 'sign up'], ['/invitation', 'invitation'], ['/password-code', 'password code'], ['/recovery-code', 'recovery code'], ['/forgot-password', 'ways back in'], ['/email-code', 'emailed code'], ['/new-password', 'new password']]) {
         if (!only(name)) continue;
         await page.goto(`${OWNER}${path}`);
-        await page.locator('form').waitFor();
+        await page.locator('.o-access h2').first().waitFor();
         await everyShape(page, `${name}, ${size}`);
+      }
+      // The step with the code itself, with the same address both times so that it is asked for once.
+      for (const [path, field, send] of [['/email-code', 'email-code-address', 'email-code-send'], ['/new-password', 'new-password-address', 'new-password-ask']]) {
+        if (!only('code step')) continue;
+        await page.goto(`${OWNER}${path}`);
+        await page.getByTestId(field).fill(`nobody.with.a.rather.long.address.${size.replaceAll(' ', '-')}@example.test`);
+        await page.getByTestId(send).click();
+        await page.getByTestId('code').waitFor();
+        await everyShape(page, `code step ${path}, ${size}`);
       }
       await signIn(page, now.fresh);
       await page.getByTestId('setup').waitFor();
@@ -288,6 +315,33 @@ export function rounds(browsers, now, out, { only = () => true, misfit, shots = 
       for (const row of await page.locator('[data-testid^="each-"]').all()) await row.click();
       if (mode === 'expediter') await page.getByTestId('handed-off-toggle').click();
       await everyShape(page, `tickets opened, ${kind}`);
+      if (size === 'text 200%') {
+        await page.setViewportSize({ width: SHAPES.phone[0], height: SHAPES.phone[1] });
+        const squeezed = await page.evaluate(() => [...document.querySelectorAll('.ticket .row')].flatMap((row) => {
+          const name = row.querySelector('.prep-name')?.getBoundingClientRect();
+          return [...row.querySelectorAll('.badge')].filter((badge) => {
+            const words = document.createRange();
+            words.selectNode([...badge.childNodes].findLast((node) => node.nodeType === Node.TEXT_NODE));
+            const height = words.getBoundingClientRect().height;
+            const letters = parseFloat(getComputedStyle(badge).fontSize);
+            // One line is less than twice as high as its letters.
+            return name && badge.getBoundingClientRect().top < name.bottom - 1 && height > letters * 2;
+          }).map((badge) => badge.textContent);
+        }));
+        check(squeezed.length === 0, `${kind}, phone: a status stands whole beside a short name, or on a line of its own${squeezed.length ? `, but not ${squeezed.join(', ')}` : ''}`);
+      }
+      if (mode === 'station') {
+        const below = await page.evaluate(() => [...document.querySelectorAll('.ticket .row-main')].flatMap((row) => {
+          const detail = [...row.querySelectorAll('.prep-detail')].find((el) => el.textContent.trim().length > 20);
+          const button = row.querySelector('.button');
+          return detail && button ? [button.getBoundingClientRect().top >= detail.getBoundingClientRect().bottom - 1] : [];
+        }));
+        check(below.length > 0 && below.every(Boolean), `${kind}: a long note has the width of the ticket, with the buttons below it (${below.length})`);
+      }
+      if (long) {
+        const [station, who] = await Promise.all(['.bar-station', '.bar-who'].map((part) => page.locator(part).evaluate((el) => ({ top: el.getBoundingClientRect().top, bottom: el.getBoundingClientRect().bottom, weight: Number(getComputedStyle(el).fontWeight) }))));
+        check(station.bottom <= who.top + 2 && station.weight > who.weight, `${kind}: the station stands on a line of its own above a long name`);
+      }
       const sheets = mode === 'station' ? ['mistake-82'] : ['remake-82', 'decision-replace', 'replacement-82'];
       for (const which of sheets) {
         await first(page, which).click();
@@ -391,7 +445,7 @@ export function rounds(browsers, now, out, { only = () => true, misfit, shots = 
         await page.goto(`${OWNER}/setup/pos`);
         await settled(page);
         if (down) await page.locator('.o-notices > *').first().waitFor({ timeout: 45_000 });
-        for (const [shape, view] of Object.entries(SHAPES)) {
+        for (const [shape, view] of Object.entries(shapes)) {
           if (shape === 'small phone' && size.includes('200%')) continue;
           await page.locator('.toast').waitFor({ state: 'detached' });
           await page.setViewportSize({ width: view[0], height: view[1] });
@@ -413,7 +467,7 @@ export function rounds(browsers, now, out, { only = () => true, misfit, shots = 
           return run;
         };
       });
-      for (const [shape, view] of Object.entries(SHAPES)) {
+      for (const [shape, view] of Object.entries(shapes)) {
         if (shape === 'small phone' && size.includes('200%')) continue;
         await page.setViewportSize({ width: view[0], height: view[1] });
         await page.getByTestId('action-receive').click();

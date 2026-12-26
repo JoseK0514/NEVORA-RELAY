@@ -36,7 +36,11 @@ and using it sends `challengeId` with `code` (six digits; spaces and dashes are 
 - A code works once, for ten minutes, and allows five wrong tries. Asking again makes a new challenge;
   the earlier one keeps working until it is used, expires or runs out of tries.
 - The answer is the same whether or not the address has an account, is confirmed, or got a message.
-- Asking too often answers `429 RATE_LIMITED` with `retryAfterSeconds`, for known and unknown addresses alike.
+- Asking too often answers `429 RATE_LIMITED` with `retryAfterSeconds`, for known and unknown addresses alike: for one
+  address and purpose 30 seconds after each of the first three, then 2 minutes, doubling to an hour, forgotten after a
+  day without asking. Also in an hour: people who are not signed in share 60 requests for one
+  address on the network; one signed-in person has 20; and signed-in people share 60 for one address on the network
+  where the message goes to an address nobody has confirmed yet.
 - `422 INVALID_CODE`: wrong. `409 CODE_EXPIRED`: expired, used, or out of tries; ask for a new one.
 - The message is in Spanish when `Accept-Language` starts with `es`, otherwise in English.
 
@@ -60,7 +64,7 @@ and using it sends `challengeId` with `code` (six digits; spaces and dashes are 
 | `POST /auth/proof-code` (signed in) | `{}` | challenge, sent to the account's confirmed address; `409 EMAIL_NOT_CONFIRMED` otherwise |
 | `POST /auth/password/create` (signed in, no password yet) | `newPassword, proof` | `changed: true, recoveryCode` |
 | `POST /auth/password` (signed in) | `currentPassword, newPassword` | `changed: true, recoveryCode` |
-| `POST /auth/recovery-code` (signed in) | `password` or `proof` | `recoveryCode, createdAt` |
+| `POST /auth/recovery-code` (signed in) | `password`, or `proof` | `recoveryCode, createdAt` |
 | `GET /auth/sessions` (signed in) | | `sessions: [...]` |
 | `POST /auth/sessions/end` (signed in) | `sessionId` | `ended: 1` |
 | `POST /auth/sessions/end-others` (signed in) | `{}` | `ended: n` |
@@ -81,6 +85,9 @@ the top level `trustedUntil` (null unless this device is remembered).
 `/auth/signup/code` makes an account from a confirmed address, without a password; it signs in with email
 codes. `/auth/password/create` gives it one, on the same account: no new account and no new restaurant.
 When the address already has an account, the message says so and holds no code.
+
+`409 NO_PASSWORD` answers whoever changes, or proves themselves with, a password that is not there yet;
+`409 HAS_PASSWORD` whoever creates one where there is one.
 
 ## New passwords
 
@@ -126,11 +133,34 @@ request says what happens to it: `restaurants: [{ "businessId": "uuid", "action"
 `{ "businessId": "uuid", "action": "hand_over", "membershipId": "uuid" }`. One missing or changed since is
 `409 RESTAURANTS_CHANGED`: read again and ask again. Their own demo restaurant is not listed and ends with the account.
 
-- **Handing over** makes an active manager the owner, at every location. The restaurant goes on.
-- **Closing** ends it: its kitchen screens stop and are unpaired, its team loses access, its POS connection stops.
+- **Handing over** makes an active manager the owner, at every location. The restaurant goes on. Their PIN stops
+  working and shared screens they had open lock, because another manager may have set that PIN; they choose a new one.
+- **Closing** ends it: its kitchen screens stop and are unpaired, its team loses access, open invitations and pairing
+  codes stop working, its POS connection stops and the stored key to the POS is deleted.
+- Invitations, pairing codes and password codes that the person made stop working, so that nobody comes back in through
+  one. The same happens when a manager is removed from the team. A restaurant they only worked at keeps a line in its
+  audit log saying that they left.
 - **Removed:** name, email, password, PINs, recovery code, every sign-in, and pending codes. The address is free for a new account.
-- **Kept:** the restaurant's own records (orders, stock history, audit log), with the name that was on them
-  when they were written. How long a closed restaurant's records are kept is a decision for the owner of
-  NEVORA before launch; nothing erases them today.
+- **Kept:** the restaurant's own records. Past tickets and stock history show "Deleted account" in place of the
+  name; the audit log, which cannot be changed, keeps the name that was written at the time. How long a closed
+  restaurant's records are kept is a decision for the owner of NEVORA before launch; nothing erases them today.
 
 A client that never got the answer can ask again: the ended session then answers `401 ACCOUNT_DELETED`, which means that it is done.
+
+## Known limits
+
+- **Nothing is mailed yet.** A real service is one more `Mailer`, a sending domain and a hosted server. All three
+  need an approval and an account from NEVORA. Until then `GET /meta` must say `available: false` on any server
+  that is not a development one, which `buildApi` does when it is given no `Mailer`.
+- **An address can be taken before it is confirmed.** Whoever signs up with a password and somebody else's address
+  blocks it for a new account. They get nothing with it: no code reaches them, and an unconfirmed address neither
+  signs in by code nor resets a password. The person who owns the address needs help to free it.
+- **Asking is limited per address, so somebody can use up another person's turns.** The wait is 30 seconds for the
+  first three and grows to an hour. The password and the recovery code keep working meanwhile.
+- **Guessing.** Five tries per code, and at most about sixty codes a day for one address over signing in and
+  choosing a new password, leave a chance of about one in three thousand for each day of constant guessing at one
+  account. Its owner gets a message for every one of those codes. A real service should add an alarm for that.
+- **One address on the network.** A hosted server behind a proxy has to be told to trust that proxy, or everybody
+  shares the 60 requests an hour. Part of the hosting work.
+- The message to an address that has no code in it (`not_confirmed`, `signup_exists`) is the only place that says
+  whether there is an account, and only the owner of the mailbox reads it.

@@ -11,5 +11,9 @@
     "real": false
   },
   "developmentControls": true,
-  "minimumPasswordLength": 10
+  "minimumPasswordLength": 10,
+  "email": {
+    "available": true
+  },
+  "trustedDeviceDays": 30
 }

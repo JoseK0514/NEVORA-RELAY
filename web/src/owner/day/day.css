@@ -136,3 +136,9 @@
   .d-member { display: flex; }
   .d-timeline li { flex-direction: column; gap: 0; }
 }
+
+/* My account. */
+.d-email { display: grid; gap: 10px; justify-items: start; }
+.d-email .o-address { font-size: 1.12rem; }
+.d-below { margin-top: 10px; }
+.d-stack-text { display: grid; gap: 10px; text-wrap: pretty; }

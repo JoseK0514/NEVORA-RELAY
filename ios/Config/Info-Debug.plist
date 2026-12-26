@@ -5,6 +5,9 @@
 	<!-- Development builds talk to the local stack started by ./scripts/dev-up. -->
 	<key>RelayAPIBaseURL</key>
 	<string>http://127.0.0.1:4310</string>
+	<!-- In Spanish in Relay/Resources/InfoPlist.xcstrings. -->
+	<key>NSFaceIDUsageDescription</key>
+	<string>Relay asks for Face ID before it opens, if you turn that on.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsLocalNetworking</key>

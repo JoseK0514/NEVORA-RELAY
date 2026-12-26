@@ -6,6 +6,7 @@ import type { AppDeps } from './app/executor.ts';
 import { registerHandlers } from './app/executor.ts';
 import { registerAllHandlers } from './app/handlers/index.ts';
 import type { IntegrationDeps } from './app/integration.ts';
+import { TestMailbox } from './app/mail.ts';
 import { openRegistry, type Registry, recoveryHandlers } from './app/recovery.ts';
 import { makeSimulatorClient, type SimulatorClient } from './app/simulator-client.ts';
 import type { Config } from './config.ts';
@@ -18,6 +19,8 @@ export interface Runtime {
   simulatorClient: SimulatorClient;
   deps: AppDeps;
   integration: IntegrationDeps;
+  /** Mail stays here: config refuses every environment but development and test. */
+  mailbox: TestMailbox;
   close(): Promise<void>;
 }
 
@@ -48,6 +51,7 @@ export function buildRuntime(config: Config, opts: { poolSize?: number; faultHoo
     simulatorClient,
     deps,
     integration,
+    mailbox: new TestMailbox(),
     async close() {
       await pool.end();
       await registry.close();

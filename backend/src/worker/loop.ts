@@ -1,6 +1,7 @@
 // Background worker: runs leased jobs, schedules periodic reconciliation and trims old events.
 // All state is in PostgreSQL, so the process can stop at any point and resume without loss.
 import pg from 'pg';
+import { throttleTidy } from '../app/auth.ts';
 import { type IntegrationDeps, runNextJob, scheduleReconciliations } from '../app/integration.ts';
 import { direct, withTx } from '../db/pool.ts';
 
@@ -22,6 +23,12 @@ export async function pruneEvents(deps: IntegrationDeps, retain: number): Promis
     });
   }
   return pruned;
+}
+
+/** Codes sent by email, with the address and name they were for, go a day after they stopped working; so do counted tries. */
+export async function pruneCodes(deps: IntegrationDeps): Promise<number> {
+  await throttleTidy(direct(deps.pool));
+  return (await direct(deps.pool).query(`DELETE FROM account_codes WHERE expires_at < now() - interval '1 day'`)).rowCount ?? 0;
 }
 
 export function startWorker(
@@ -72,6 +79,7 @@ export function startWorker(
           lastPrune = Date.now();
           const n = await pruneEvents(deps, deps.config.eventRetention);
           if (n > 0) log('events pruned', { rows: n });
+          await pruneCodes(deps);
         }
         const r = await runNextJob(deps);
         if (r) {

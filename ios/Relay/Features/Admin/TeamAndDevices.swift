@@ -251,13 +251,13 @@ struct InviteSheet: View {
                 }
                 .accessibilityIdentifier("invite-role")
             } footer: {
-                Text("The email identifies the account. Relay doesn’t send anything to it.")
+                Text("The email identifies the account. Relay doesn’t send the invitation to it.")
             }
             if isSupport {
                 Section {
                     TextField("Why is this access needed?", text: $reason, axis: .vertical)
                         .accessibilityIdentifier("invite-reason")
-                    Stepper("Ends after \(hours) hours", value: $hours, in: 1 ... 72)
+                    Stepper(hours == 1 ? "Ends after 1 hour" : "Ends after \(hours) hours", value: $hours, in: 1 ... 72)
                 } header: {
                     Text("Temporary diagnostic access")
                 } footer: {
@@ -337,7 +337,7 @@ struct MemberSheet: View {
             }
             .sheet(item: $code) { code in
                 OneTimeCodeView(title: String(localized: "Password code"),
-                                explanation: String(localized: "Give this code to \(member.displayName) in person. On the sign-in screen they choose “Forgot your password? I have a code”, enter it and choose a new password. It works once, for one hour."),
+                                explanation: String(localized: "Give this code to \(member.displayName) in person. On the sign-in screen they choose “Forgot password?”, then “I have a code from the owner”, enter it and choose a new password. It works once, for one hour."),
                                 code: code.text)
             }
             .sheet(isPresented: $confirmRemove, onDismiss: {

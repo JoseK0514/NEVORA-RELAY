@@ -1,7 +1,9 @@
 import { useState } from 'react';
+import { t } from '../../i18n.ts';
+import { tx } from '../../ui/words.tsx';
 import { reasonValid } from '../day/words.ts';
 import { FormSheet, ReasonField, useActions, useOwner } from '../kit.tsx';
-import { entryUnits, inputText, parseInput, unitLabel } from '../quantity.ts';
+import { display, entryUnits, inputText, parseInput, unitLabel } from '../quantity.ts';
 import { AmountField, Switch, TextField, wrongAmount } from './parts.tsx';
 import type { Conversion, IngredientInfo } from './types.ts';
 
@@ -13,7 +15,8 @@ export type StockEntry =
   /** A count recorded and applied in one step. */
   | { kind: 'countNow' };
 
-const TITLES = { receive: 'Add stock', spoilage: 'Record waste', count: 'Counted amount', countNow: 'Count' };
+const titles = () => ({ receive: t('Add stock'), spoilage: t('Record waste'), count: t('Record count'), countNow: t('Record count') });
+const confirms = () => ({ receive: t('Save'), spoilage: t('Save'), count: t('Record count'), countNow: t('Record count') });
 
 /** Entering an amount for a delivery, waste or a count, in the base unit or a pack size. */
 export function StockEntrySheet({ entry, ingredient, conversions, onClose, done }: {
@@ -60,34 +63,50 @@ export function StockEntrySheet({ entry, ingredient, conversions, onClose, done 
   };
 
   return (
-    <FormSheet title={TITLES[entry.kind]} confirm="Save" disabled={amount === null || (entry.kind === 'spoilage' && !reasonValid(note))} runner={runner} submit={submit} onClose={onClose} testId="stock-sheet">
+    <FormSheet title={titles()[entry.kind]} confirm={confirms()[entry.kind]} disabled={amount === null || (entry.kind === 'spoilage' && !reasonValid(note))} runner={runner} submit={submit} onClose={onClose} testId="stock-sheet">
       <p className="s-about">{ingredient.name}</p>
       <AmountField
-        label="Quantity"
+        label={t('Quantity')}
         value={quantity}
         onChange={setQuantity}
         unit={unit}
         units={units}
         onUnit={setUnit}
-        hint={entry.kind === 'countNow' ? 'Enter what is on the shelf right now. On hand becomes this number, and the difference is recorded in the history. Stock held for open tickets stays held.' : undefined}
+        hint={entry.kind === 'countNow' ? t('Enter what is on the shelf right now. On hand becomes this number, and the difference is recorded in the history. Stock held for open tickets stays held.') : undefined}
         testId="quantity-field"
       />
-      {entry.kind === 'receive' ? <TextField label="Note (optional)" value={note} onChange={setNote} maxLength={300} testId="note-field" /> : null}
+      {entry.kind === 'receive' ? <TextField label={t('Note (optional)')} value={note} onChange={setNote} maxLength={300} testId="note-field" /> : null}
       {entry.kind === 'spoilage' ? (
         <ReasonField
           value={note}
           onChange={setNote}
-          suggestions={['Out of date', 'Dropped', 'Damaged on delivery', 'Left out too long']}
-          hint="For raw ingredients that were thrown away. Cooked food that was wasted is recorded on the ticket instead, so stock isn’t taken twice."
+          suggestions={[t('Out of date'), t('Dropped'), t('Damaged on delivery'), t('Left out too long')]}
+          hint={t('For raw ingredients that were thrown away. Cooked food that was wasted is recorded on the ticket instead, so stock isn’t taken twice.')}
         />
       ) : null}
       {entry.kind === 'count' ? (
         <div>
-          <Switch label="Stock moved while I was counting and I’m not sure it’s included" checked={ambiguous} onChange={setAmbiguous} testId="count-ambiguous" />
-          <p className="o-note">If you’re not sure, the count is marked “Needs recount” instead of guessing.</p>
+          <Switch label={t('Stock moved while I was counting and I’m not sure it’s included')} checked={ambiguous} onChange={setAmbiguous} testId="count-ambiguous" />
+          <p className="o-note">{t('If you’re not sure, the count is marked “Needs recount” instead of guessing.')}</p>
         </div>
       ) : null}
+      {entry.kind === 'count' || entry.kind === 'countNow' ? <Counted name={ingredient.name} amount={amount === null ? null : display(amount, unit)} sets={entry.kind === 'countNow'} /> : null}
     </FormSheet>
+  );
+}
+
+/** Right above the button that records it: which ingredient, how much, in which unit. Its line is there from the start. */
+export function Counted({ name, amount, sets }: { name: string; amount: string | null; sets: boolean }) {
+  return (
+    <p className="s-counted" role="status" data-testid="counted">
+      {amount === null ? (
+        <span className="quiet">{t('Enter what you counted.')}</span>
+      ) : sets ? (
+        tx('Sets %@ to %@ on hand.', <strong>{name}</strong>, <strong>{amount.replaceAll(' ', '\u00a0')}</strong>)
+      ) : (
+        tx('Records %@ of %@.', <strong>{amount.replaceAll(' ', '\u00a0')}</strong>, <strong>{name}</strong>)
+      )}
+    </p>
   );
 }
 
@@ -103,14 +122,14 @@ export function ConversionSheet({ ingredient, onClose, done }: { ingredient: Ing
     return ok;
   };
   return (
-    <FormSheet title="Pack size" confirm="Save" disabled={!name.trim() || basePerUnit === null} runner={runner} submit={submit} onClose={onClose} testId="conversion-sheet">
-      <TextField label="Pack name, e.g. case" value={name} onChange={setName} maxLength={40} testId="pack-name" />
+    <FormSheet title={t('Pack size')} confirm={t('Save')} disabled={!name.trim() || basePerUnit === null} runner={runner} submit={submit} onClose={onClose} testId="conversion-sheet">
+      <TextField label={t('Pack name, e.g. case')} value={name} onChange={setName} maxLength={40} testId="pack-name" />
       <AmountField
-        label="In one pack"
+        label={t('In one pack')}
         value={size}
         onChange={setSize}
         unit={ingredient.baseUnit}
-        hint={`Lets you receive and count ${ingredient.name} by the pack. Stock is still kept in ${unitLabel(ingredient.baseUnit)}.`}
+        hint={t('Lets you receive and count %@ by the pack. Stock is still kept in %@.', ingredient.name, unitLabel(ingredient.baseUnit))}
         testId="pack-amount"
       />
     </FormSheet>
@@ -127,8 +146,8 @@ export function ThresholdSheet({ ingredient, onClose, done }: { ingredient: Ingr
     return ok;
   };
   return (
-    <FormSheet title="Low-stock warning" confirm="Save" disabled={wrongAmount(level)} runner={runner} submit={submit} onClose={onClose} testId="threshold-sheet">
-      <AmountField label="Warn when available is below" value={level} onChange={setLevel} unit={ingredient.baseUnit} hint="Leave empty to turn the warning off." testId="threshold-field" />
+    <FormSheet title={t('Low-stock warning')} confirm={t('Save')} disabled={wrongAmount(level)} runner={runner} submit={submit} onClose={onClose} testId="threshold-sheet">
+      <AmountField label={t('Warn when available is below')} value={level} onChange={setLevel} unit={ingredient.baseUnit} hint={t('Leave empty to turn the warning off.')} testId="threshold-field" />
     </FormSheet>
   );
 }

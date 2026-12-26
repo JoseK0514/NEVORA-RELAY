@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { displayName } from '../src/format.ts';
-import { closedByManager, contributes, decisionCheck, handoffUndoable, missing, owed, passGroups, replacementCheck, shownNote, spansStations, stationGroups, totals, tripName, undoable, undoableReady, visibleOrders, wait } from '../src/kitchen.ts';
+import { closedByManager, contributes, decisionCheck, handoffUndoable, missing, namesAllergy, owed, passGroups, replacementCheck, shownNote, spansStations, stationGroups, totals, tripName, undoable, undoableReady, visibleOrders, wait } from '../src/kitchen.ts';
 import type { Board, BoardOrder, Change } from '../src/types.ts';
 
 interface Spec {
@@ -311,4 +311,9 @@ test('only a replacement is called one, and replacements are counted', () => {
   // An older server sends no kind: every run after the first was a replacement.
   const old = [1, 2, 3].map((generation) => ({ generation }));
   assert.deepEqual(old.map((trip) => tripName(trip, old)), [null, 'Replacement', 'Replacement 2']);
+});
+
+test('words that speak of an allergy are marked, in both languages; nothing else is taken for one', () => {
+  for (const text of ['Peanut allergy', 'ALLERGIC to shellfish', 'allergen: sesame', 'Alergia al cacahuate', 'alérgico a la nuez', 'NUT_ALLERGY', 'PeanutAllergy', '2ALLERGY']) assert.ok(namesAllergy(text), text);
+  for (const text of ['Gluten free', 'No peanuts', 'Energy drink', 'Galleria sauce', '']) assert.ok(!namesAllergy(text), text);
 });

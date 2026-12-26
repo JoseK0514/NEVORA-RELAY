@@ -748,7 +748,7 @@ struct AuditScreen: View {
                 ForEach(older.isEmpty ? log.events : Self.join(log, older)) { event in
                     VStack(alignment: .leading, spacing: 3) {
                         Text(Format.auditAction(event.action)).font(.headline)
-                        Text([event.actor, event.device, Format.dateTime(event.at, timeZone: workspace.timeZone)].compactMap { $0 }.joined(separator: " · "))
+                        Text([Format.actor(event.actor), event.device, Format.dateTime(event.at, timeZone: workspace.timeZone)].compactMap { $0 }.joined(separator: " · "))
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                         if let reason = event.reason { Text("Reason: \(reason)").font(.subheadline) }
@@ -1236,7 +1236,7 @@ struct RecoveryScreen: View {
                                          disabled: !status.orders.isEmpty || !status.balances.isEmpty) {
                                 Task {
                                     await runner.run("resume", success: String(localized: "Service resumed")) {
-                                        try await model.command("recovery.resume", ["caseId": .string(recovery.id), "note": "Reviewed after restore"])
+                                        try await model.command("recovery.resume", ["caseId": .string(recovery.id), "note": .string(String(localized: "Reviewed after restore"))])
                                     }
                                     await load()
                                     await model.reloadSession()
@@ -1260,7 +1260,7 @@ struct RecoveryScreen: View {
                         ForEach(Array(decisions.enumerated()), id: \.offset) { _, decision in
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(Self.decisionWords(decision.subjectType, decision.decision))
-                                Text("\(decision.actor ?? "—") · \(Format.dateTime(decision.at, timeZone: workspace.timeZone)) · \(decision.note)")
+                                Text("\(decision.actor.map(Format.actor) ?? "—") · \(Format.dateTime(decision.at, timeZone: workspace.timeZone)) · \(decision.note)")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
@@ -1300,7 +1300,7 @@ struct RecoveryScreen: View {
 
     private static func decision(_ caseId: String, _ type: String, _ id: String, _ decision: String, _ counted: String? = nil) -> JSONValue {
         var payload: [String: JSONValue] = [
-            "caseId": .string(caseId), "subjectType": .string(type), "subjectId": .string(id), "decision": .string(decision), "note": "Reviewed after restore",
+            "caseId": .string(caseId), "subjectType": .string(type), "subjectId": .string(id), "decision": .string(decision), "note": .string(String(localized: "Reviewed after restore")),
         ]
         if let counted { payload["countedQuantity"] = .string(counted) }
         return .object(payload)

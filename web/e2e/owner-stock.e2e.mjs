@@ -316,7 +316,12 @@ async function stockPart(browser) {
         reached: row.contains(hit),
         sheets: document.querySelectorAll('.sheet-leaving').length,
         // What to read when it is not reached.
-        seen: { hit: hit?.className, movements: window.stalled.map(({ name, at, movement }) => `${name}, ${Math.round(now - at)} ms ago: ${movement.playState}`) },
+        seen: {
+          hit: hit?.className,
+          row: [x, y, width, height].map(Math.round).join(' '),
+          holds: [row, row.parentElement, row.closest('.o-section')].map((el) => `${el.className}: ${getComputedStyle(el).pointerEvents}, ${getComputedStyle(el).translate}, ${el.getAnimations().map((a) => a.playState).join() || 'no movement'}`),
+          movements: window.stalled.map(({ name, at, movement }) => `${name}, ${Math.round(now - at)} ms ago: ${movement.playState}`),
+        },
       };
     });
   // Each is ended 0.6 seconds after it began. A busy machine is given more, a dead row never recovers.
@@ -329,6 +334,12 @@ async function stockPart(browser) {
   await page.evaluate(() => window.moveAgain());
   check(held.stalled.includes('o-section') && held.stalled.some((name) => name.includes('sheet-leaving')), 'a row and a closed sheet were both left waiting to move');
   check(held.reached, 'the row can be pressed all the same');
+  // A browser may keep what an ended movement said about taps, now and then: so no movement says anything about them.
+  same(
+    await page.evaluate(() => [window.stalled.filter(({ movement }) => movement.effect.getKeyframes().some((frame) => 'pointerEvents' in frame)).length, document.querySelectorAll('[data-gliding]').length]),
+    [0, 0],
+    'movements that hold taps back themselves, and parts still held back',
+  );
   check(held.sheets === 0, 'and nothing of the closed sheet is left on the screen');
 
   say('== Counting while stock is moving, in three steps');
@@ -543,6 +554,57 @@ async function stockPart(browser) {
   await id(page, 'load-error').getByRole('button').click();
   await id(page, 'ingredient-Ground beef').waitFor();
   check((await id(page, 'load-error').count()) === 0, '“Try again” brings the list back');
+
+  say('== A count names what it sets, and a list that did not load is not an empty one');
+  await go(page, `/inventory/${(await server.ingredient('Potatoes')).id}`);
+  await id(page, 'action-count').click();
+  same(await text(page, 'counted'), 'Enter what you counted.', 'before a number is typed');
+  const room = await id(page, 'counted').evaluate((el) => el.offsetHeight);
+  await id(page, 'quantity-field').fill('11.6');
+  same(await text(page, 'counted'), 'Sets Potatoes to 11.600 kg on hand.', 'the ingredient, the amount and the unit, right above the button');
+  same(await text(page, 'sheet-confirm'), 'Record count', 'and the button says what it does');
+  same(await id(page, 'counted').evaluate((el) => el.offsetHeight), room, 'nothing moved when the number came');
+  await look(page, 'count-sheet');
+  await page.keyboard.press('Escape');
+  await page.route('**/recipes', (route) => (route.request().resourceType() === 'document' ? route.continue() : route.abort()));
+  await go(page, '/setup/menu');
+  await id(page, 'menu-Burger').click();
+  await id(page, 'menu-recipes-error').waitFor();
+  check((await text(page, 'menu-recipes-error')).startsWith('Couldn’t load the recipes.'), 'recipes that did not load are not shown as none');
+  check(await id(page, 'menu-recipe').isDisabled(), 'and nothing can be chosen from a list that is not there');
+  same(await id(page, 'menu-recipe').evaluate((el) => el.selectedOptions[0].textContent), 'Burger', 'the recipe the item has is still named');
+  await look(page, 'menu-item-not-loaded');
+  await page.unroute('**/recipes');
+  await id(page, 'menu-recipes-error').getByRole('button').click();
+  await id(page, 'menu-recipes-error').waitFor({ state: 'detached' });
+  check(await id(page, 'menu-recipe').isEnabled(), '“Try again” brings the choice back');
+  await page.keyboard.press('Escape');
+  const burgerId = (await server.get('/recipes')).recipes.find((r) => r.name === 'Burger').id;
+  await page.route('**/versions', (route) => route.abort());
+  await go(page, `/recipes/${burgerId}`);
+  await id(page, 'versions-error').waitFor();
+  check((await text(page, 'versions-error')).startsWith('Couldn’t load the versions.') && (await id(page, 'edit-recipe').count()) === 1, 'a history that did not load says so, next to the recipe that did');
+  await look(page, 'versions-not-loaded');
+  await page.unroute('**/versions');
+  await id(page, 'versions-error').getByRole('button').click();
+  await id(page, 'version-1').waitFor();
+  check((await id(page, 'versions-error').count()) === 0, 'and “Try again” brings it back');
+
+  say('== A long list of ingredients is searched, not scrolled');
+  for (const name of ['Jalapeño', 'Avocado', 'Red onion', 'Romaine', 'Cheddar', 'Mustard', 'Mayonnaise', 'Oat milk', 'Black beans']) await server.command('inventory.createIngredient', { name, baseUnit: 'kg' });
+  await go(page, `/recipes/${burgerId}`);
+  await id(page, 'edit-recipe').click();
+  await id(page, 'component-ingredient').nth(1).click();
+  await id(page, 'component-ingredient-search').fill('jalapeno');
+  same(await id(page, 'component-ingredient-sheet').locator('li').allInnerTexts(), ['Jalapeño'], 'found without its accent');
+  await look(page, 'ingredient-search');
+  await id(page, 'component-ingredient-search').fill('zzz');
+  check((await text(page, 'component-ingredient-sheet')).includes('No ingredient matches.'), 'a search that finds nothing says so');
+  await id(page, 'component-ingredient-search').fill('avo');
+  await id(page, 'component-ingredient-sheet').locator('li button').click();
+  same((await id(page, 'component-ingredient').nth(1).innerText()).trim(), 'Avocado', 'the one that was chosen');
+  check((await id(page, 'recipe-editor').count()) === 1, 'and the recipe is still open under it');
+  await page.keyboard.press('Escape');
 
   say('== Someone who may manage stock but not correct it');
   const person = { email: 'morgan.shift@example.test', password: 'synthetic-shift-lead' };
