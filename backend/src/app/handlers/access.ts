@@ -147,15 +147,18 @@ export const updateGrant = defineHandler({
     if (permissions.length === 0) throw unprocessable('NO_PERMISSIONS', 'Choose at least one permission, or remove the person’s access.');
     checkGrant(ctx, m.role, permissions);
     await checkStations(ctx, p.stationIds);
-    const prior = await ctx.tx.maybeOne('SELECT id, reason, expires_at FROM location_grants WHERE membership_id = $1 AND location_id = $2 AND revoked_at IS NULL FOR UPDATE', [
-      p.membershipId,
-      ctx.locationId,
-    ]);
+    const prior = await ctx.tx.maybeOne(
+      'SELECT id, reason, expires_at, permissions FROM location_grants WHERE membership_id = $1 AND location_id = $2 AND revoked_at IS NULL FOR UPDATE',
+      [p.membershipId, ctx.locationId],
+    );
     if (prior) await ctx.tx.query('UPDATE location_grants SET revoked_at = now() WHERE id = $1', [prior.id]);
     await ctx.tx.query(
       `INSERT INTO location_grants (business_id, membership_id, location_id, permissions, station_ids, reason, expires_at, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
       [ctx.businessId, p.membershipId, ctx.locationId, permissions, p.stationIds ?? null, prior?.reason ?? null, prior?.expires_at ?? null, ctx.scope.userId],
     );
+    // Invitations and codes made with more than they have now could hand it on.
+    const less = ((prior?.permissions ?? []) as Permission[]).some((had) => !permissions.includes(had));
+    if (less) await ctx.tx.query('SELECT auth_end_openings($1, $2, $3)', [m.user_id, ctx.businessId, ctx.locationId]);
     // Connected clients re-read their session; the new scope applies to their very next request.
     ctx.emit({ type: 'access.changed', payload: { area: 'grants', userId: m.user_id } });
     ctx.audit('access.grant.updated', 'membership', p.membershipId, { permissions, stationIds: p.stationIds ?? null, member: m.display_name });

@@ -138,7 +138,6 @@ export const WEB_SPANISH: Record<string, string> = {
   'It needs your password or a code to come back. Kitchen devices stay paired.': 'Para volver a entrar ahí hace falta tu contraseña o un código. Los dispositivos de cocina siguen vinculados.',
   '%@ is signed out': 'Sesión cerrada en %@',
   'Hand it over to %@': 'Pasarlo a %@',
-  'They become the owner. Everything goes on as it is.': 'Esa persona pasa a ser el dueño. Todo sigue como está.',
   'Close it': 'Cerrarlo',
   'To hand it over instead, invite a manager under Team first. Once they have joined, you can choose them here.': 'Para pasarlo a otra persona, primero invita a un gerente en Equipo. Cuando haya entrado, podrás elegirlo aquí.',
   '%@ closes for good.': '%@ cierra para siempre.',

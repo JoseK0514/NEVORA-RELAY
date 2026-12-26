@@ -31,9 +31,11 @@ export interface StoredCredentials {
   signingSecret: string;
 }
 
+export class CredentialsGone extends Error {}
+
 export async function loadCredentials(tx: Tx, config: Config, secretRef: string): Promise<StoredCredentials> {
   const row = await tx.maybeOne('SELECT ciphertext FROM provider_secrets WHERE ref = $1', [secretRef]);
-  if (!row) throw new Error('provider credentials are missing');
+  if (!row) throw new CredentialsGone('provider credentials are missing');
   return JSON.parse(openSecret(config.secretStoreKey, row.ciphertext)) as StoredCredentials;
 }
 
@@ -66,7 +68,10 @@ export async function acceptWebhook(
   const adapter = deps.adapters[ep.provider];
   if (!adapter) throw reject();
   return withTx(deps.pool, { businessId: ep.business_id, locationId: ep.location_id }, async (tx) => {
-    const creds = await loadCredentials(tx, deps.config, ep.secret_ref);
+    // The restaurant was closed a moment ago, and its key to the POS went with it.
+    const creds = await loadCredentials(tx, deps.config, ep.secret_ref).catch((e) => {
+      throw e instanceof CredentialsGone ? reject() : e;
+    });
     let event: ReturnType<PosAdapter['verifyWebhook']>;
     try {
       event = adapter.verifyWebhook({ rawBody, headers }, creds.signingSecret);
@@ -95,15 +100,17 @@ export async function acceptWebhook(
   });
 }
 
+/** Nothing for a connection that was ended: there is nobody to ask, and its key may be gone. */
 async function connectionFor(
   deps: IntegrationDeps,
   businessId: string,
   locationId: string,
   connectionId: string,
-): Promise<{ row: Record<string, any>; conn: ScopedConnection; adapter: PosAdapter }> {
+): Promise<{ row: Record<string, any>; conn: ScopedConnection; adapter: PosAdapter } | null> {
   return withTx(deps.pool, { businessId, locationId }, async (tx) => {
     const row = await tx.maybeOne('SELECT * FROM pos_connections WHERE id = $1', [connectionId]);
     if (!row) throw new Error('connection no longer exists');
+    if (row.status === 'disconnected') return null;
     const adapter = deps.adapters[row.provider];
     if (!adapter) throw new Error(`no adapter for provider ${row.provider}`);
     const creds = await loadCredentials(tx, deps.config, row.secret_ref);
@@ -179,8 +186,9 @@ export async function reconcileConnection(
   deps: IntegrationDeps,
   c: { businessId: string; locationId: string; connectionId: string },
 ): Promise<{ seen: number; applied: number; cursor: string }> {
-  const { row, conn, adapter } = await connectionFor(deps, c.businessId, c.locationId, c.connectionId);
-  if (!row.external_location_id || row.status === 'disconnected' || row.status === 'invalid') return { seen: 0, applied: 0, cursor: '0' };
+  const connection = await connectionFor(deps, c.businessId, c.locationId, c.connectionId);
+  if (!connection?.row.external_location_id || connection.row.status === 'invalid') return { seen: 0, applied: 0, cursor: '0' };
+  const { conn, adapter } = connection;
   let cursor: string = await withTx(deps.pool, c, async (tx) => {
     const r = await tx.maybeOne(`SELECT committed_cursor FROM reconciliation_cursors WHERE connection_id = $1 AND resource_type = 'orders'`, [c.connectionId]);
     return r?.committed_cursor ?? '0';

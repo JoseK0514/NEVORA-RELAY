@@ -11661,12 +11661,12 @@
         }
       }
     },
-    "They become the owner at every location. The restaurant goes on." : {
+    "They become the owner at every location. The restaurant goes on. Their PIN stops working, and they choose a new one." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esa persona pasa a ser el dueño en todos los locales. El restaurante sigue."
+            "value" : "Esa persona pasa a ser el dueño en todos los locales. El restaurante sigue. Su PIN deja de servir y elige uno nuevo."
           }
         }
       }

@@ -403,7 +403,7 @@ function Fate({ of, value, onChange }: { of: Restaurant; value: RestaurantChoice
         <Choices
           legend={t('What happens to %@?', of.name)}
           titled
-          options={[...of.canHandTo.map((person) => [person.membershipId, t('Hand it over to %@', person.displayName), t('They become the owner. Everything goes on as it is.')] as const), ['close', t('Close it'), whatCloses(of)] as const]}
+          options={[...of.canHandTo.map((person) => [person.membershipId, t('Hand it over to %@', person.displayName), t('They become the owner at every location. The restaurant goes on. Their PIN stops working, and they choose a new one.')] as const), ['close', t('Close it'), whatCloses(of)] as const]}
           value={chosen}
           onChange={(next) => onChange(next === 'close' ? { businessId: of.businessId, action: 'close' } : { businessId: of.businessId, action: 'hand_over', membershipId: next })}
         />

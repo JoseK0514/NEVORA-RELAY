@@ -89,7 +89,7 @@ struct DeleteAccountScreen: View {
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
                 switch plan[restaurant.businessId] {
-                case .handOver: Text("They become the owner at every location. The restaurant goes on.")
+                case .handOver: Text("They become the owner at every location. The restaurant goes on. Their PIN stops working, and they choose a new one.")
                 default:
                     Text("Closing stops its kitchen screens and its POS connection, and its team loses access.")
                     if restaurant.canHandTo.isEmpty { Text("To hand it over instead, invite a manager first.") }

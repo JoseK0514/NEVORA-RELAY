@@ -43,7 +43,7 @@ candidate commit. Rams has not looked at any of this; Codex runs it.
 | Web, browser runs | waiting | |
 | Mac build, unit tests, Acceptance and Release check | waiting | |
 | iPhone and iPad simulators, all groups | waiting | |
-| Independent review | Ten findings at `349639c`, none that blocks; all answered in `e53fe6c`; second look waiting | |
+| Independent review | Ten findings at `349639c`, none that blocks, answered in `e53fe6c`. A second look found ways round two of them and a clash between pairing and deleting; answered after that. Third look waiting | |
 
 ## Not verified
 

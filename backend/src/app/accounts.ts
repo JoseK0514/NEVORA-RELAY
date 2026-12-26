@@ -116,7 +116,7 @@ interface Ask {
 async function ask(deps: AuthDeps, a: Ask, language: Language, from: string | null): Promise<Challenge> {
   if (!deps.mail) throw conflict('EMAIL_NOT_AVAILABLE', 'Relay cannot send email here. Use your password or a recovery code.');
   const db = direct(deps.pool);
-  const person = a.purpose === 'confirm' || a.purpose === 'change' || a.purpose === 'proof' ? a.userId : null;
+  const person = a.purpose === 'confirm' || a.purpose === 'change' ? a.userId : null;
   if (person !== null) await allowPlace(db, `person:${person}`, FOR_ONE_PERSON);
   if (from !== null) await allowPlace(db, person === null ? from : `new:${from}`);
   await allowMail(db, mailKey(deps, a.purpose, a.email), deps.config.mailResendSeconds);

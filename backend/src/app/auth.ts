@@ -3,7 +3,7 @@
 // Effective scope = (staff grant at the location) ∩ (device ceiling), computed here for every request.
 import { randomUUID } from 'node:crypto';
 import type { Config } from '../config.ts';
-import { direct, type Pool, type Tx, withTx } from '../db/pool.ts';
+import { direct, type Pool, retrying, type Tx, withTx } from '../db/pool.ts';
 import { type DeviceMode, effectivePermissions, intersectStations, PERMISSIONS, type Permission, type Role, type Scope } from '../domain/permissions.ts';
 import { isTimeZone } from '../domain/timezone.ts';
 import { conflict, forbidden, locked, notFound, pinRequired, tooMany, unauthorized, unprocessable } from '../errors.ts';
@@ -520,28 +520,31 @@ export async function resetPassword(deps: AuthDeps, input: { code: string; passw
   }
   checkPassword(input.password);
   const passwordHash = await hashSecret(input.password);
-  const s = await withTx(deps.pool, { businessId: ref.business_id, locationId: ref.location_id }, async (tx) => {
-    // The person first and then the code, in the order in which a new password takes them.
-    await tx.query('SELECT 1 FROM users WHERE id = (SELECT user_id FROM password_resets WHERE id = $1) FOR NO KEY UPDATE', [ref.id]);
-    const r = await tx.one(
-      `SELECT r.*, r.expires_at < now() AS expired, m.status AS member_status, u.email, u.display_name FROM password_resets r JOIN memberships m ON m.id = r.membership_id JOIN users u ON u.id = r.user_id
+  const s = await retrying(() =>
+    withTx(deps.pool, { businessId: ref.business_id, locationId: ref.location_id }, async (tx) => {
+      // The person first and then the code, in the order in which a new password takes them.
+      await tx.query('SELECT 1 FROM users WHERE id = (SELECT user_id FROM password_resets WHERE id = $1) FOR NO KEY UPDATE', [ref.id]);
+      const r = await tx.one(
+        `SELECT r.*, r.expires_at < now() AS expired, m.status AS member_status, u.email, u.display_name FROM password_resets r JOIN memberships m ON m.id = r.membership_id JOIN users u ON u.id = r.user_id
        WHERE r.id = $1 FOR UPDATE OF r`,
-      [ref.id],
-    );
-    if (r.redeemed_at) throw conflict('CODE_USED', 'This code was already used. Ask the owner for a new one.');
-    if (r.revoked_at || r.expired || r.member_status !== 'active') throw conflict('CODE_EXPIRED', 'This code no longer works. Ask the owner for a new one.');
-    // Checked again: they may have joined another restaurant since the code was made.
-    if ((await tx.one('SELECT auth_account_elsewhere($1, $2) AS elsewhere', [r.user_id, r.business_id])).elsewhere)
-      throw conflict('ACCOUNT_NOT_YOURS', 'This account is not used only here, so this code cannot change its password.');
-    await tx.query('UPDATE password_resets SET redeemed_at = now() WHERE id = $1', [r.id]);
-    await storePassword(tx, r.user_id, passwordHash, null);
-    await throttleClear(tx, passwordKey(r.email));
-    await tx.query(
-      `INSERT INTO audit_events (business_id, location_id, actor_user_id, actor_label, action, object_type, object_id, detail) VALUES ($1,$2,$3,$4,'access.password_reset.used','membership',$5,'{}')`,
-      [r.business_id, r.location_id, r.user_id, r.display_name, r.membership_id],
-    );
-    return createSession(tx, deps.config, r.user_id, 'password', null, input);
-  });
+        [ref.id],
+      );
+      if (r.redeemed_at) throw conflict('CODE_USED', 'This code was already used. Ask the owner for a new one.');
+      if (r.revoked_at || r.expired || r.member_status !== 'active' || !(await makerStillMay(tx, r.created_by, r.location_id, 'business.manage')))
+        throw conflict('CODE_EXPIRED', 'This code no longer works. Ask the owner for a new one.');
+      // Checked again: they may have joined another restaurant since the code was made.
+      if ((await tx.one('SELECT auth_account_elsewhere($1, $2) AS elsewhere', [r.user_id, r.business_id])).elsewhere)
+        throw conflict('ACCOUNT_NOT_YOURS', 'This account is not used only here, so this code cannot change its password.');
+      await tx.query('UPDATE password_resets SET redeemed_at = now() WHERE id = $1', [r.id]);
+      await storePassword(tx, r.user_id, passwordHash, null);
+      await throttleClear(tx, passwordKey(r.email));
+      await tx.query(
+        `INSERT INTO audit_events (business_id, location_id, actor_user_id, actor_label, action, object_type, object_id, detail) VALUES ($1,$2,$3,$4,'access.password_reset.used','membership',$5,'{}')`,
+        [r.business_id, r.location_id, r.user_id, r.display_name, r.membership_id],
+      );
+      return createSession(tx, deps.config, r.user_id, 'password', null, input);
+    }),
+  );
   await throttleClear(db, throttle);
   return { token: s.token, expiresAt: s.expiresAt };
 }
@@ -656,99 +659,102 @@ export async function redeemInvitation(
   if (input.pin !== undefined) checkPin(input.pin);
   const passwordHash = await hashSecret(input.password);
   const pinHash = input.pin !== undefined ? await hashSecret(input.pin) : null;
-  const out = await withTx(deps.pool, { businessId: ref.business_id, locationId: ref.location_id }, async (tx) => {
-    const inv = await tx.one('SELECT * FROM invitations WHERE id = $1 FOR UPDATE', [ref.id]);
-    if (inv.redeemed_at) throw conflict('INVITATION_USED', 'This invitation was already used.');
-    if (inv.revoked_at) throw conflict('INVITATION_REVOKED', 'This invitation was withdrawn. Ask for a new one.');
-    if (new Date(inv.expires_at).getTime() < Date.now()) throw conflict('INVITATION_EXPIRED', 'This invitation expired. Ask for a new one.');
-    const role = inv.role as Role;
-    if ((role === 'kitchen' || role === 'expediter') && !pinHash) throw unprocessable('PIN_REQUIRED', 'Choose a PIN to unlock kitchen devices.');
-    // Kept until the sign-in below is stored, so that a password changed meanwhile ends that sign-in too.
-    let user = await tx.maybeOne('SELECT id, password_hash FROM users WHERE email = $1 FOR NO KEY UPDATE', [inv.email]);
-    if (user) {
-      // An existing account joins with its own password. A guess here is a guess at that account, so
-      // it counts together with the guesses at sign-in.
-      const key = passwordKey(inv.email);
-      if (input.newPassword) {
-        // Only for someone this restaurant knows: an invitation from a stranger never touches an account.
-        if (!(await tx.maybeOne('SELECT 1 FROM memberships WHERE user_id = $1', [user.id])))
-          throw conflict('ACCOUNT_IN_USE', 'This email already has a RELAY account, so it needs its current password.');
-        // Someone who worked here before and no longer has access anywhere may choose a new one: the
-        // account opens nothing. So may kitchen and pass staff, who only ever type a PIN, when whoever
-        // invited them manages the team everywhere they work. Otherwise a manager of one location
-        // could give themselves another location's PIN with an invitation.
-        const open = await tx.one<{ open: boolean }>(
-          `SELECT auth_account_elsewhere($1, $2) OR EXISTS (SELECT 1 FROM memberships WHERE user_id = $1 AND status = 'active'
+  const out = await retrying(() =>
+    withTx(deps.pool, { businessId: ref.business_id, locationId: ref.location_id }, async (tx) => {
+      const inv = await tx.one('SELECT * FROM invitations WHERE id = $1 FOR UPDATE', [ref.id]);
+      if (inv.redeemed_at) throw conflict('INVITATION_USED', 'This invitation was already used.');
+      if (inv.revoked_at) throw conflict('INVITATION_REVOKED', 'This invitation was withdrawn. Ask for a new one.');
+      if (new Date(inv.expires_at).getTime() < Date.now()) throw conflict('INVITATION_EXPIRED', 'This invitation expired. Ask for a new one.');
+      if (!(await makerStillMay(tx, inv.created_by, inv.location_id, 'team.manage'))) throw conflict('INVITATION_REVOKED', 'This invitation was withdrawn. Ask for a new one.');
+      const role = inv.role as Role;
+      if ((role === 'kitchen' || role === 'expediter') && !pinHash) throw unprocessable('PIN_REQUIRED', 'Choose a PIN to unlock kitchen devices.');
+      // Kept until the sign-in below is stored, so that a password changed meanwhile ends that sign-in too.
+      let user = await tx.maybeOne('SELECT id, password_hash FROM users WHERE email = $1 FOR NO KEY UPDATE', [inv.email]);
+      if (user) {
+        // An existing account joins with its own password. A guess here is a guess at that account, so
+        // it counts together with the guesses at sign-in.
+        const key = passwordKey(inv.email);
+        if (input.newPassword) {
+          // Only for someone this restaurant knows: an invitation from a stranger never touches an account.
+          if (!(await tx.maybeOne('SELECT 1 FROM memberships WHERE user_id = $1', [user.id])))
+            throw conflict('ACCOUNT_IN_USE', 'This email already has a RELAY account, so it needs its current password.');
+          // Someone who worked here before and no longer has access anywhere may choose a new one: the
+          // account opens nothing. So may kitchen and pass staff, who only ever type a PIN, when whoever
+          // invited them manages the team everywhere they work. Otherwise a manager of one location
+          // could give themselves another location's PIN with an invitation.
+          const open = await tx.one<{ open: boolean }>(
+            `SELECT auth_account_elsewhere($1, $2) OR EXISTS (SELECT 1 FROM memberships WHERE user_id = $1 AND status = 'active'
              AND (role NOT IN ('kitchen', 'expediter') OR NOT auth_manages_everywhere($3, id))) AS open`,
-          [user.id, inv.business_id, inv.created_by],
-        );
-        if (open.open) throw conflict('ACCOUNT_IN_USE', 'This account is still in use, so it needs its current password. If you forgot it, ask the owner for a password code.');
-        await storePassword(tx, user.id, passwordHash, null);
-        // Joining somebody else's restaurant: no recovery code, and nobody is shown one.
-        await tx.query('UPDATE users SET recovery_code_hash = NULL, recovery_code_created_at = NULL, recovery_code_saved_at = NULL WHERE id = $1', [user.id]);
-      } else {
-        await throttleCheck(tx, key);
-        if (user.password_hash === null)
-          throw conflict(
-            'NO_PASSWORD',
-            'This email has a RELAY account without a password. Sign in with a code sent to it, create a password under My account, then accept the invitation.',
+            [user.id, inv.business_id, inv.created_by],
           );
-        if (!(await verifySecret(input.password, user.password_hash))) {
-          // Returned, not thrown: the failure must be saved. The invitation stays locked until it is,
-          // so guesses sent at the same moment are counted one by one.
-          await throttleFail(tx, key);
-          return null;
+          if (open.open) throw conflict('ACCOUNT_IN_USE', 'This account is still in use, so it needs its current password. If you forgot it, ask the owner for a password code.');
+          await storePassword(tx, user.id, passwordHash, null);
+          // Joining somebody else's restaurant: no recovery code, and nobody is shown one.
+          await tx.query('UPDATE users SET recovery_code_hash = NULL, recovery_code_created_at = NULL, recovery_code_saved_at = NULL WHERE id = $1', [user.id]);
+        } else {
+          await throttleCheck(tx, key);
+          if (user.password_hash === null)
+            throw conflict(
+              'NO_PASSWORD',
+              'This email has a RELAY account without a password. Sign in with a code sent to it, create a password under My account, then accept the invitation.',
+            );
+          if (!(await verifySecret(input.password, user.password_hash))) {
+            // Returned, not thrown: the failure must be saved. The invitation stays locked until it is,
+            // so guesses sent at the same moment are counted one by one.
+            await throttleFail(tx, key);
+            return null;
+          }
         }
+        await throttleClear(tx, key);
+      } else {
+        user = await tx.one('INSERT INTO users (identity_subject, email, display_name, password_hash) VALUES ($1, $1, $2, $3) RETURNING id', [
+          inv.email,
+          inv.display_name,
+          passwordHash,
+        ]);
       }
-      await throttleClear(tx, key);
-    } else {
-      user = await tx.one('INSERT INTO users (identity_subject, email, display_name, password_hash) VALUES ($1, $1, $2, $3) RETURNING id', [
-        inv.email,
-        inv.display_name,
-        passwordHash,
-      ]);
-    }
-    const existing = await tx.maybeOne('SELECT id, role, status FROM memberships WHERE user_id = $1', [user.id]);
-    // One person has one role in a restaurant, whichever of its locations they work at.
-    if (
-      existing &&
-      existing.status === 'active' &&
-      existing.role !== role &&
-      (await tx.one('SELECT auth_works_elsewhere($1, $2) AS elsewhere', [existing.id, inv.location_id])).elsewhere
-    )
-      throw conflict('ROLE_DIFFERS', 'This person has a different role at another location. Ask for an invitation with the same role.');
-    let membershipId: string;
-    if (existing) {
-      if (existing.status === 'active' && existing.role === 'owner') throw conflict('ALREADY_MEMBER', 'This account already owns this restaurant.');
-      await tx.query(`UPDATE memberships SET role = $2, status = 'active', revoked_at = NULL, pin_hash = coalesce($3, pin_hash), version = version + 1 WHERE id = $1`, [
-        existing.id,
-        role,
-        pinHash,
-      ]);
-      await tx.query('UPDATE location_grants SET revoked_at = now() WHERE membership_id = $1 AND location_id = $2 AND revoked_at IS NULL', [existing.id, inv.location_id]);
-      membershipId = existing.id;
-    } else {
-      const m = await tx.one<{ id: string }>('INSERT INTO memberships (business_id, user_id, role, pin_hash) VALUES ($1, $2, $3, $4) RETURNING id', [
-        inv.business_id,
-        user.id,
-        role,
-        pinHash,
-      ]);
-      membershipId = m.id;
-    }
-    await tx.query(
-      `INSERT INTO location_grants (business_id, membership_id, location_id, permissions, station_ids, reason, expires_at, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
-      [inv.business_id, membershipId, inv.location_id, inv.permissions, inv.station_ids, inv.grant_reason, inv.grant_expires_at, inv.created_by],
-    );
-    await tx.query('UPDATE invitations SET redeemed_at = now(), redeemed_by = $2 WHERE id = $1', [inv.id, user.id]);
-    await tx.query(
-      `INSERT INTO audit_events (business_id, location_id, actor_user_id, actor_label, action, object_type, object_id, detail) VALUES ($1,$2,$3,$4,'access.invitation.redeemed','invitation',$5,$6)`,
-      [inv.business_id, inv.location_id, user.id, inv.display_name, inv.id, JSON.stringify({ role, membershipId })],
-    );
-    // Kitchen and pass staff work on a paired device, with their PIN.
-    const s = role === 'kitchen' || role === 'expediter' ? null : await createSession(tx, deps.config, user.id, 'password', null, input);
-    return { userId: user.id as string, role, displayName: inv.display_name as string, businessId: inv.business_id as string, locationId: inv.location_id as string, s };
-  });
+      const existing = await tx.maybeOne('SELECT id, role, status FROM memberships WHERE user_id = $1', [user.id]);
+      // One person has one role in a restaurant, whichever of its locations they work at.
+      if (
+        existing &&
+        existing.status === 'active' &&
+        existing.role !== role &&
+        (await tx.one('SELECT auth_works_elsewhere($1, $2) AS elsewhere', [existing.id, inv.location_id])).elsewhere
+      )
+        throw conflict('ROLE_DIFFERS', 'This person has a different role at another location. Ask for an invitation with the same role.');
+      let membershipId: string;
+      if (existing) {
+        if (existing.status === 'active' && existing.role === 'owner') throw conflict('ALREADY_MEMBER', 'This account already owns this restaurant.');
+        await tx.query(`UPDATE memberships SET role = $2, status = 'active', revoked_at = NULL, pin_hash = coalesce($3, pin_hash), version = version + 1 WHERE id = $1`, [
+          existing.id,
+          role,
+          pinHash,
+        ]);
+        await tx.query('UPDATE location_grants SET revoked_at = now() WHERE membership_id = $1 AND location_id = $2 AND revoked_at IS NULL', [existing.id, inv.location_id]);
+        membershipId = existing.id;
+      } else {
+        const m = await tx.one<{ id: string }>('INSERT INTO memberships (business_id, user_id, role, pin_hash) VALUES ($1, $2, $3, $4) RETURNING id', [
+          inv.business_id,
+          user.id,
+          role,
+          pinHash,
+        ]);
+        membershipId = m.id;
+      }
+      await tx.query(
+        `INSERT INTO location_grants (business_id, membership_id, location_id, permissions, station_ids, reason, expires_at, created_by) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+        [inv.business_id, membershipId, inv.location_id, inv.permissions, inv.station_ids, inv.grant_reason, inv.grant_expires_at, inv.created_by],
+      );
+      await tx.query('UPDATE invitations SET redeemed_at = now(), redeemed_by = $2 WHERE id = $1', [inv.id, user.id]);
+      await tx.query(
+        `INSERT INTO audit_events (business_id, location_id, actor_user_id, actor_label, action, object_type, object_id, detail) VALUES ($1,$2,$3,$4,'access.invitation.redeemed','invitation',$5,$6)`,
+        [inv.business_id, inv.location_id, user.id, inv.display_name, inv.id, JSON.stringify({ role, membershipId })],
+      );
+      // Kitchen and pass staff work on a paired device, with their PIN.
+      const s = role === 'kitchen' || role === 'expediter' ? null : await createSession(tx, deps.config, user.id, 'password', null, input);
+      return { userId: user.id as string, role, displayName: inv.display_name as string, businessId: inv.business_id as string, locationId: inv.location_id as string, s };
+    }),
+  );
   if (!out) throw unauthorized('INVALID_CREDENTIALS', 'This email already has an account. Enter its current password to accept.');
   await announceAccess(deps, out.businessId, out.locationId, { area: 'grants', userId: out.userId });
   await throttleClear(direct(deps.pool), throttle);
@@ -770,29 +776,43 @@ export async function enrollDevice(
     throw notFound('Pairing code');
   }
   const deviceToken = newToken('rld');
-  const out = await withTx(deps.pool, { businessId: ref.business_id, locationId: ref.location_id }, async (tx) => {
-    const e = await tx.one('SELECT * FROM device_enrollments WHERE id = $1 FOR UPDATE', [ref.id]);
-    // Single use and short-lived: a second redemption of the same code is refused.
-    if (e.redeemed_at) throw conflict('PAIRING_CODE_USED', 'This pairing code was already used. Create a new one.');
-    if (new Date(e.expires_at).getTime() < Date.now()) throw conflict('PAIRING_CODE_EXPIRED', 'This pairing code expired. Create a new one.');
-    const d = await tx.one<{ id: string }>(
-      `INSERT INTO devices (business_id, location_id, label, mode, station_ids, credential_hash, enrolled_by) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
-      [e.business_id, e.location_id, e.label, e.mode, e.station_ids, hashToken(deviceToken), e.created_by],
-    );
-    await tx.query('UPDATE device_enrollments SET redeemed_at = now(), device_id = $2 WHERE id = $1', [e.id, d.id]);
-    await tx.query(
-      `INSERT INTO audit_events (business_id, location_id, actor_device_id, actor_label, action, object_type, object_id, detail) VALUES ($1,$2,$3::uuid,$4,'access.device.enrolled','device',$3::text,$5)`,
-      [e.business_id, e.location_id, d.id, e.label, JSON.stringify({ mode: e.mode, stationIds: e.station_ids })],
-    );
-    const names = await tx.one('SELECT l.name AS location_name, b.display_name AS business_name FROM locations l JOIN businesses b ON b.id = l.business_id WHERE l.id = $1', [
-      e.location_id,
-    ]);
-    const device: DeviceInfo = { id: d.id, businessId: e.business_id, locationId: e.location_id, label: e.label, mode: e.mode, stationIds: e.station_ids ?? [] };
-    return { device, locationName: names.location_name as string, businessName: names.business_name as string };
-  });
+  const out = await retrying(() =>
+    withTx(deps.pool, { businessId: ref.business_id, locationId: ref.location_id }, async (tx) => {
+      const e = await tx.one('SELECT * FROM device_enrollments WHERE id = $1 FOR UPDATE', [ref.id]);
+      // Single use and short-lived: a second redemption of the same code is refused.
+      if (e.redeemed_at) throw conflict('PAIRING_CODE_USED', 'This pairing code was already used. Create a new one.');
+      if (new Date(e.expires_at).getTime() < Date.now() || !(await makerStillMay(tx, e.created_by, e.location_id, 'devices.manage')))
+        throw conflict('PAIRING_CODE_EXPIRED', 'This pairing code expired. Create a new one.');
+      const d = await tx.one<{ id: string }>(
+        `INSERT INTO devices (business_id, location_id, label, mode, station_ids, credential_hash, enrolled_by) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+        [e.business_id, e.location_id, e.label, e.mode, e.station_ids, hashToken(deviceToken), e.created_by],
+      );
+      await tx.query('UPDATE device_enrollments SET redeemed_at = now(), device_id = $2 WHERE id = $1', [e.id, d.id]);
+      await tx.query(
+        `INSERT INTO audit_events (business_id, location_id, actor_device_id, actor_label, action, object_type, object_id, detail) VALUES ($1,$2,$3::uuid,$4,'access.device.enrolled','device',$3::text,$5)`,
+        [e.business_id, e.location_id, d.id, e.label, JSON.stringify({ mode: e.mode, stationIds: e.station_ids })],
+      );
+      const names = await tx.one('SELECT l.name AS location_name, b.display_name AS business_name FROM locations l JOIN businesses b ON b.id = l.business_id WHERE l.id = $1', [
+        e.location_id,
+      ]);
+      const device: DeviceInfo = { id: d.id, businessId: e.business_id, locationId: e.location_id, label: e.label, mode: e.mode, stationIds: e.station_ids ?? [] };
+      return { device, locationName: names.location_name as string, businessName: names.business_name as string };
+    }),
+  );
   await announceAccess(deps, out.device.businessId, out.device.locationId, { area: 'devices', deviceId: out.device.id });
   await throttleClear(direct(deps.pool), throttle);
   return { deviceToken, ...out };
+}
+
+/** An invitation or a code is worth what its maker may do now, and not what they could do when they made it. */
+async function makerStillMay(tx: Tx, userId: string, locationId: string, permission: Permission): Promise<boolean> {
+  const r = await tx.one<{ may: boolean }>(
+    `SELECT EXISTS (SELECT 1 FROM memberships m
+       LEFT JOIN location_grants g ON g.membership_id = m.id AND g.location_id = $2 AND g.revoked_at IS NULL AND (g.expires_at IS NULL OR g.expires_at > now())
+       WHERE m.user_id = $1 AND m.status = 'active' AND (m.role = 'owner' OR $3 = ANY (g.permissions))) AS may`,
+    [userId, locationId, permission],
+  );
+  return r.may;
 }
 
 async function deviceFromToken(deps: AuthDeps, deviceToken: string | null): Promise<DeviceInfo> {
@@ -948,12 +968,21 @@ export async function unlockDevice(deps: AuthDeps, deviceToken: string | null, i
   if (!usableOnDevice(m as never, device)) throw forbidden('NOT_ON_THIS_DEVICE', 'You are not assigned to this device. Ask a manager to update your stations.');
   // One unlocked person per shared device: switching staff ends the previous session. The device's row
   // is taken first, so that two PINs at the same moment come one after the other.
-  const s = await withTx(deps.pool, { businessId: device.businessId, locationId: device.locationId }, async (tx) => {
-    const paired = await tx.query(`UPDATE devices SET last_seen_at = now() WHERE id = $1 AND status = 'active'`, [device.id]);
-    if (paired.rowCount === 0) throw unauthorized('DEVICE_REVOKED', 'This device is no longer paired with the restaurant.');
-    await tx.query(`UPDATE sessions SET revoked_at = now(), revoked_reason = 'locked' WHERE device_id = $1 AND revoked_at IS NULL`, [device.id]);
-    return createSession(tx, deps.config, m.user_id, 'pin', device.id);
-  });
+  const s = await retrying(() =>
+    withTx(deps.pool, { businessId: device.businessId, locationId: device.locationId }, async (tx) => {
+      const paired = await tx.query(`UPDATE devices SET last_seen_at = now() WHERE id = $1 AND status = 'active'`, [device.id]);
+      if (paired.rowCount === 0) throw unauthorized('DEVICE_REVOKED', 'This device is no longer paired with the restaurant.');
+      // The PIN or the access may have changed since it was compared. From here on it cannot, until this is stored.
+      const same = await tx.maybeOne(
+        `SELECT m.pin_hash FROM memberships m WHERE m.id = $1 AND m.status = 'active' AND (m.role = 'owner' OR EXISTS (SELECT 1 FROM location_grants g
+         WHERE g.membership_id = m.id AND g.location_id = $2 AND g.revoked_at IS NULL AND (g.expires_at IS NULL OR g.expires_at > now()))) FOR SHARE OF m`,
+        [m.id, device.locationId],
+      );
+      if (!same || same.pin_hash !== m.pin_hash) throw unauthorized('INVALID_PIN', 'That PIN is not right.');
+      await tx.query(`UPDATE sessions SET revoked_at = now(), revoked_reason = 'locked' WHERE device_id = $1 AND revoked_at IS NULL`, [device.id]);
+      return createSession(tx, deps.config, m.user_id, 'pin', device.id);
+    }),
+  );
   return { token: s.token, expiresAt: s.expiresAt };
 }
 

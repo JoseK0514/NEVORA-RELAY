@@ -492,6 +492,83 @@ describe('Accounts', () => {
     assert.deepEqual(await owners(), ['INVITATION_REVOKED', true], 'an owner who handed the restaurant over');
   });
 
+  it('an invitation or a code is worth no more than its maker may do when it is used', async () => {
+    const r = await burgerRestaurant(s, 'Less Bistro');
+    const made = async (who: { token: string }) => ({
+      invitation: (await s.cmd(who, r.locationId, 'access.invite', { displayName: 'Second Self', email: address('less'), role: 'expediter' })).result.shownOnce.code as string,
+      pairing: (await s.cmd(who, r.locationId, 'access.createEnrollment', { label: 'Pocket tablet', mode: 'expediter' })).result.shownOnce.code as string,
+    });
+    const used = async (x: { invitation: string; pairing: string }) => [
+      code(await post('invitations/redeem', { code: x.invitation, password: 'a-second-password', pin: '739264' })),
+      code(await post('devices/enroll', { code: x.pairing })),
+    ];
+    const boss = await manager(r);
+    const has = (await s.get(r.owner, `/api/v1/locations/${r.locationId}/team`)).members.find((x: any) => x.membershipId === boss.membershipId).permissions as string[];
+    const full = [...new Set([...has, 'team.manage', 'devices.manage'])];
+    const allow = (permissions: string[]) => s.cmd(r.owner, r.locationId, 'access.updateGrant', { membershipId: boss.membershipId, permissions });
+    await allow(full);
+    const before = await made(boss);
+    await allow(['orders.view']);
+    assert.deepEqual(await used(before), ['INVITATION_REVOKED', 'PAIRING_CODE_EXPIRED'], 'allowed less than before');
+    await allow(full);
+    assert.deepEqual(await used(before), ['INVITATION_REVOKED', 'PAIRING_CODE_EXPIRED'], 'and what ended stays ended');
+    const late = await made(boss);
+    await s.sql(`UPDATE location_grants SET expires_at = now() - interval '1 minute' WHERE membership_id = $1 AND revoked_at IS NULL`, [boss.membershipId]);
+    assert.deepEqual(await used(late), ['INVITATION_REVOKED', 'PAIRING_CODE_EXPIRED'], 'access that ran out');
+  });
+
+  it('an invitation made while its maker deletes their account opens nothing', async () => {
+    const r = await burgerRestaurant(s, 'Hurried Bistro');
+    const boss = await manager(r);
+    const all = (await s.get(r.owner, `/api/v1/locations/${r.locationId}/team`)).members.find((x: any) => x.membershipId === boss.membershipId).permissions as string[];
+    await s.cmd(r.owner, r.locationId, 'access.updateGrant', { membershipId: boss.membershipId, permissions: [...new Set([...all, 'team.manage'])] });
+    const [gone, ...sent] = await Promise.all([
+      post('account/delete', { proof: { password: 'managers-password' }, restaurants: [] }, boss),
+      ...Array.from({ length: 12 }, () => s.tryCmd(boss, r.locationId, 'access.invite', { displayName: 'Second Self', email: address('hurry'), role: 'expediter' })),
+    ]);
+    ok(gone);
+    for (const made of sent.filter((x) => x.status === 200))
+      assert.equal(code(await post('invitations/redeem', { code: made.body.result.shownOnce.code, password: 'a-second-password', pin: '739264' })), 'INVITATION_REVOKED');
+  });
+
+  it('screens can be paired while the person who made their codes deletes their account', async () => {
+    const r = await burgerRestaurant(s, 'Pairing Bistro');
+    const next = await manager(r);
+    const codes: string[] = [];
+    for (let i = 0; i < 10; i++) codes.push((await s.cmd(r.owner, r.locationId, 'access.createEnrollment', { label: `Tablet ${i}`, mode: 'expediter' })).result.shownOnce.code);
+    const [gone, ...paired] = await Promise.all([
+      post('account/delete', { proof: { password: r.password }, restaurants: [{ businessId: r.businessId, action: 'hand_over', membershipId: next.membershipId }] }, r.owner),
+      ...codes.map((c) => post('devices/enroll', { code: c })),
+    ]);
+    ok(gone);
+    assert.deepEqual(
+      paired.filter((x) => x.status !== 200 && code(x) !== 'PAIRING_CODE_EXPIRED').map((x) => x.body),
+      [],
+    );
+  });
+
+  it('a PIN typed at the moment of a hand-over never opens a screen as the owner', async () => {
+    for (const wait of [0, 15, 30, 45]) {
+      const r = await burgerRestaurant(s, `Moment Bistro ${wait}`);
+      const mia = await staffOnDevice(s, r, { name: 'Mia Next', role: 'manager', pin: '739264' }, { label: 'Office tablet', mode: 'manager' });
+      const unlocks = Array.from({ length: 4 }, async (_, i) => {
+        await new Promise((resolve) => setTimeout(resolve, wait + i * 4));
+        return post('device/unlock', { membershipId: mia.membershipId, pin: '739264' }, { device: mia.deviceToken });
+      });
+      ok(
+        await post(
+          'account/delete',
+          { proof: { password: r.password }, restaurants: [{ businessId: r.businessId, action: 'hand_over', membershipId: mia.membershipId }] },
+          r.owner,
+        ),
+      );
+      for (const x of await Promise.all(unlocks)) {
+        assert.ok(x.status < 500, JSON.stringify(x.body));
+        if (x.status === 200) assert.notEqual((await session(x.body.token)).status, 200);
+      }
+    }
+  });
+
   it('a new owner’s old PIN opens no shared screen, and what it had opened ends', async () => {
     const r = await burgerRestaurant(s, 'New Owner Bistro');
     const mia = await staffOnDevice(s, r, { name: 'Mia Next', role: 'manager', pin: '739264' }, { label: 'Office tablet', mode: 'manager' });

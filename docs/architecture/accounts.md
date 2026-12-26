@@ -138,7 +138,8 @@ request says what happens to it: `restaurants: [{ "businessId": "uuid", "action"
 - **Closing** ends it: its kitchen screens stop and are unpaired, its team loses access, open invitations and pairing
   codes stop working, its POS connection stops and the stored key to the POS is deleted.
 - Invitations, pairing codes and password codes that the person made stop working, so that nobody comes back in through
-  one. The same happens when a manager is removed from the team. A restaurant they only worked at keeps a line in its
+  one. The same happens when a manager is removed from the team or is
+  allowed less than before. An invitation or code also works only while its maker may still make one, whatever ended that. A restaurant they only worked at keeps a line in its
   audit log saying that they left.
 - **Removed:** name, email, password, PINs, recovery code, every sign-in, and pending codes. The address is free for a new account.
 - **Kept:** the restaurant's own records. Past tickets and stock history show "Deleted account" in place of the
