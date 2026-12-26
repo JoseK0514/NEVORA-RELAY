@@ -259,9 +259,18 @@ const audit = (): Record<string, string> => ({
   'recovery.resumed': t('Service resumed after recovery'),
 });
 
-/** How an order stands with the POS: the sale and its payment. */
-export const saleWords = (state: string): string =>
-  ({ open: t('Open'), completed: t('Completed'), canceled: t('Canceled'), unpaid: t('Unpaid'), paid: t('Paid'), partially_refunded: t('Partially refunded'), refunded: t('Refunded') })[state] ?? humanize(state);
+/** How an order stands with the POS. */
+export const orderWords = (state: string): string => ({ completed: t('Completed'), canceled: t('Canceled') })[state] ?? humanize(state);
+
+const paymentWords = (state: string): string =>
+  ({ unpaid: t('Unpaid'), paid: t('Paid'), partially_refunded: t('Partially refunded'), refunded: t('Refunded') })[state] ?? humanize(state);
+
+/** The sale and its payment. "Open" alone is said of an exception elsewhere, and Spanish needs to know of what. */
+export function saleWords(state: string, payment: string): string {
+  const paid = paymentWords(payment);
+  if (state === 'open') return t('Open · %@', paid);
+  return `${orderWords(state)} · ${paid}`;
+}
 
 /** Stock held for a portion: still held, used, or let go. */
 export const reservationWords = (state: string): string => ({ active: t('Active'), consumed: t('Consumed'), released: t('Released') })[state] ?? humanize(state);

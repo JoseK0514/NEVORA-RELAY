@@ -12,7 +12,7 @@ import { type Part, Skeleton } from '../skeleton.tsx';
 import { Segments } from '../stock/parts.tsx';
 import { Choices, EmptyCard, Fact, KitchenStateBadge, Note, useZone } from './parts.tsx';
 import type { Attempt, OrderDetail, OrderList, OrderRun } from './shapes.ts';
-import { amount, blockedReason, closedHow, closedTicket, closing, dash, dateTime, dayAwareTime, DISPOSITIONS, dispositionName, duration, join, joinPages, kitchenTime, kitchenWords, knownReason, movementWords, placeOf, remakeName, reservationWords, saleWords, serviceDay, signed, time } from './words.ts';
+import { amount, blockedReason, closedHow, closedTicket, closing, dash, dateTime, dayAwareTime, DISPOSITIONS, dispositionName, duration, join, joinPages, kitchenTime, kitchenWords, knownReason, movementWords, orderWords, placeOf, remakeName, reservationWords, saleWords, serviceDay, signed, time } from './words.ts';
 
 const states = () =>
   [
@@ -147,7 +147,7 @@ function OrderRow({ order }: { order: Rows[number] }) {
             <KitchenStateBadge state={order.kitchenState} />
             {replacements > 0 ? <Badge text={replacements === 1 ? t('Replacement sent') : t('%lld replacements sent', replacements)} tone="info" icon="again" /> : null}
             {order.openChanges > 0 ? <Badge text={t('Needs decision')} tone="warning" icon="pencil" /> : null}
-            {order.commercialState !== 'open' ? <Badge text={saleWords(order.commercialState)} tone="neutral" /> : null}
+            {order.commercialState !== 'open' ? <Badge text={orderWords(order.commercialState)} tone="neutral" /> : null}
           </span>
         </>
       }
@@ -190,7 +190,7 @@ export function OrderDetailScreen({ id }: { id: string }) {
             </div>
             <Fact label={t('Service')} value={placeOf(detail.order)} />
             <Fact label={t('Placed')} value={dateTime(detail.order.placedAt, zone)} />
-            <Fact label={t('Sale')} value={`${saleWords(detail.order.commercialState)} · ${saleWords(detail.order.paymentState)}`} />
+            <Fact label={t('Sale')} value={saleWords(detail.order.commercialState, detail.order.paymentState)} />
             {closed ? (
               <>
                 <Fact label={t('Closed by')} value={join([closed.by ?? dash, closed.at && dayAwareTime(closed.at, zone)])} testId="closed-by" />

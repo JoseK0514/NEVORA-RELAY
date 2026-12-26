@@ -23,15 +23,15 @@ export function fixFor(item: Pick<ExceptionItem, 'type' | 'menuItemId' | 'recipe
   switch (item.type) {
     case 'UNROUTED_ITEM':
       if (item.menuItemId === null) return mayRefreshMenu(canAny) ? { kind: 'menu', title: t('Update the menu') } : { kind: 'ask', text: t('Ask an owner or manager to update the menu. Then its station can be chosen.') };
-      return canAny(mayRoute) ? { kind: 'route', title: t('Choose stations') } : { kind: 'ask', text: t('An owner or manager can choose its station.') };
+      return canAny(mayRoute) ? { kind: 'route', title: t('Choose stations') } : { kind: 'ask', text: t('The owner or a manager can choose its station.') };
     case 'MISSING_RECIPE':
-      return canAny(['recipes.manage']) ? { kind: 'recipe', title: item.recipeId ? t('Open the recipe') : t('Add the recipe') } : { kind: 'ask', text: t('An owner or manager can add its recipe.') };
+      return canAny(['recipes.manage']) ? { kind: 'recipe', title: item.recipeId ? t('Open the recipe') : t('Add the recipe') } : { kind: 'ask', text: t('The owner or a manager can change the recipe.') };
     case 'UNMAPPED_MODIFIER':
       return canAny(['recipes.manage']) ? { kind: 'recipe', title: t('Open the recipe') } : { kind: 'ask', text: t('An owner or manager can decide what the modifier uses, in the recipe.') };
     case 'NEGATIVE_STOCK':
       return item.sourceId && canAny(['inventory.view']) ? { kind: 'open', title: t('Count or receive it'), to: `/inventory/${item.sourceId}` } : { kind: 'ask', text: t('An owner or manager can count it or receive more.') };
     case 'INCOMPLETE_STOCK_ESTIMATE':
-      return canAny(['inventory.view']) ? { kind: 'open', title: t('Go to Inventory'), to: '/inventory' } : { kind: 'ask', text: t('An owner or manager can count the ingredients.') };
+      return canAny(['inventory.view']) ? { kind: 'open', title: t('Go to Inventory'), to: '/inventory' } : { kind: 'ask', text: t('The owner or a manager can count the stock.') };
     case 'LATE_CHANGE_AFTER_HANDOFF':
       if (!canAny(['kitchen.resolve']) || !item.orderId) return { kind: 'ask', text: t('Someone at the pass or a manager can decide this on the order.') };
       return canAny(['orders.view']) ? { kind: 'open', title: t('Decide on the order'), to: `/orders/${item.orderId}` } : { kind: 'open', title: t('Decide in the kitchen'), to: '/kitchen' };

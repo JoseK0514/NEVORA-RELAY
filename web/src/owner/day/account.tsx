@@ -132,7 +132,7 @@ function EmailScreen() {
           <div className="d-buttons">
             <button type="submit" className="button button-action" disabled={!ready || runner.isPending('ask')} aria-busy={runner.isPending('ask') || undefined} data-testid="email-send">
               {runner.isPending('ask') ? <span className="spinner" aria-hidden="true" /> : null}
-              <span>{t('Send the code')}</span>
+              <span>{t('Send code')}</span>
             </button>
             <ActionButton title={t('Cancel')} kind="plain" disabled={runner.isPending('ask')} onClick={() => setStep(null)} />
           </div>

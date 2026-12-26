@@ -301,10 +301,10 @@ function WaysIn({ state }: Page) {
           </Link>
         ) : null}
         <Link to="/recovery-code" className="o-row o-row-link" data-testid="go-recovery-code">
-          <Way icon="firstAid" text={t('My recovery code')} detail={t('For owners. You saved it when you made your account.')} />
+          <Way icon="firstAid" text={t('My recovery code')} detail={t('For owners. The code you saved when you made your account.')} />
         </Link>
         <Link to="/password-code" className="o-row o-row-link" data-testid="go-password-code">
-          <Way icon="people" text={t('A code from the owner')} detail={t('For managers. The owner makes it in Relay, under Team.')} />
+          <Way icon="people" text={t('I have a code from the owner')} detail={t('For managers. The owner makes it in Relay, under Team.')} />
         </Link>
       </nav>
       <section className="o-lost" aria-labelledby="lost-code">
@@ -560,7 +560,7 @@ function Invitation({ model, state, typed, put }: Page) {
         <Field label={asks.label} hint={asks.hint}>
           {(id, describedBy) => <input id={id} type="password" autoComplete={asks.fill} maxLength={200} aria-describedby={describedBy} value={password} onChange={(e) => set({ password: e.target.value })} data-testid="invite-password" />}
         </Field>
-        <Field label={t('Your PIN (4 to 8 digits)')} hint={t('Kitchen and pass staff need one: it unlocks the shared screens as you. Managers can leave it empty and set it later.')} error={pinOk || pin.length < 4 ? null : t('A PIN is 4 to 8 digits.')}>
+        <Field label={t('Your PIN (4 to 8 digits)')} hint={t('Kitchen and pass staff need one: it unlocks the shared screens as you. Managers can leave it empty and set it later.')} error={pinOk || pin.length < 4 ? null : t('A PIN has 4 to 8 digits.')}>
           {(id, describedBy) => <input ref={pinField} id={id} type="password" inputMode="numeric" autoComplete="off" maxLength={8} aria-describedby={describedBy} value={pin} onChange={(e) => set({ pin: e.target.value })} data-testid="invite-pin" />}
         </Field>
         <Refused text={refusal?.message} />

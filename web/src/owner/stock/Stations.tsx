@@ -153,7 +153,7 @@ function MoveSheet({ station, stations, hides, done, onClose }: { station: Stati
     <FormSheet title={t('Move the work of %@', station.label)} confirm={hides ? t('Move and remove') : t('Move work')} disabled={!target} runner={runner} submit={submit} onClose={onClose} testId="move-station-sheet">
       <p className="quiet">{t('Everything %@ still has to do goes to the other station. Portions already started stay started, and stock doesn’t change.', station.label)}</p>
       <Field label={t('Move it to')}>
-        {(id) => <Select id={id} value={to} onChange={setTo} options={[...(others.length === 1 ? [] : [{ value: '', label: t('Choose a station') }]), ...others.map((s) => ({ value: s.id, label: s.label }))]} testId="move-to" />}
+        {(id) => <Select id={id} value={to} onChange={setTo} options={[...(others.length === 1 ? [] : [{ value: '', label: t('Choose station') }]), ...others.map((s) => ({ value: s.id, label: s.label }))]} testId="move-to" />}
       </Field>
       {hides ? (
         <p>{t('New orders go there too, because %@ is removed.', station.label)}</p>

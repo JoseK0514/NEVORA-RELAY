@@ -199,7 +199,7 @@ function OldTickets({ today, atMost = Number.POSITIVE_INFINITY }: { today: Today
   const closes = owner.can('exceptions.manage');
   return (
     <Section
-      title={Number.isFinite(atMost) ? t('Still open from earlier days') : undefined}
+      title={Number.isFinite(atMost) ? t('Still open from an earlier day') : undefined}
       footer={closes ? t('Not counted in today’s numbers. Open a ticket to close it.') : t('Not counted in today’s numbers. An owner or manager can close them.')}
       testId="old-tickets"
     >
@@ -234,7 +234,7 @@ function Old({ today }: { today: Today }) {
 export type TodayList = 'old' | 'completed' | 'times' | 'late' | 'remakes' | 'low' | 'waste';
 
 const LISTS: Record<TodayList, { title: () => string; body: (props: { today: Today }) => ReactNode }> = {
-  old: { title: () => t('Still open from earlier days'), body: Old },
+  old: { title: () => t('Still open from an earlier day'), body: Old },
   completed: { title: () => t('Orders completed'), body: Completed },
   times: { title: () => t('Time per order'), body: ({ today }) => <Times today={today} rows={today.tickets} /> },
   late: { title: () => t('Late orders'), body: ({ today }) => <Times today={today} rows={lateOrders(today.tickets)} lateOnly /> },

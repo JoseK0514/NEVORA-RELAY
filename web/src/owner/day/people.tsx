@@ -123,7 +123,7 @@ export function TeamScreen() {
               onCode={(code) =>
                 setSheet({
                   kind: 'code',
-                  code: { title: t('Password code'), explanation: t('Give this code to %@ in person. It works once, for one hour. They open Relay, choose “I have a password code” and pick a new password.', sheet.member.displayName), code },
+                  code: { title: t('Password code'), explanation: t('Give this code to %@ in person. On the sign-in screen they choose “Forgot password?”, then “I have a code from the owner”, enter it and choose a new password. It works once, for one hour.', sheet.member.displayName), code },
                 })
               }
             />
@@ -216,7 +216,7 @@ function InviteSheet({ team, done, onClose }: { team: Team; done: (code: string)
   return (
     <FormSheet title={t('Invite')} confirm={t('Create code')} disabled={!valid} runner={runner} submit={submit} onClose={onClose} testId="invite-sheet">
       <Field label={t('Name')}>{(id) => <input id={id} autoComplete="off" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} data-testid="invite-name" />}</Field>
-      <Field label={t('Email')} hint={t('The email identifies the account. Relay doesn’t send the invitation to it.')}>
+      <Field label={t('Email')} hint={t('The email identifies the account. Relay doesn’t send anything to it.')}>
         {(id, describedBy) => <input id={id} type="email" autoComplete="off" autoCapitalize="none" spellCheck={false} aria-describedby={describedBy} value={email} onChange={(e) => setEmail(e.target.value)} data-testid="invite-email" />}
       </Field>
       <Choices

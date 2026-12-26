@@ -129,7 +129,7 @@ export function RecipeEditor({ existing, menuItem = null, atModifiers = false, o
           {/* Beside the heading, so the fields stay where they are when it leaves. */}
           {!lookups && !loadError ? (
             <p className="quiet small s-lookups" role="status">
-              <span className="spinner" aria-hidden="true" /> {t('Loading ingredients…')}
+              <span className="spinner" aria-hidden="true" /> {t('Loading ingredients and modifiers…')}
             </p>
           ) : null}
           <div className="s-panel">
