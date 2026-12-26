@@ -1069,7 +1069,7 @@ button {
   display: flex;
   align-items: flex-start;
   gap: 7px;
-  font-size: 1.12rem;
+  font-size: 1.2rem;
   font-weight: 650;
   line-height: 1.3;
   overflow-wrap: anywhere;
@@ -1082,6 +1082,7 @@ button {
   border-radius: 10px;
   background: var(--critical-fill);
   color: var(--critical);
+  font-size: 1.35rem;
   font-weight: 750;
 }
 .prep-detail:not(.prep-allergy) > .icon {

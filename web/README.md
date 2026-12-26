@@ -133,4 +133,5 @@ origin and the server needs no cross-origin setting.
   read their list again every five seconds while a code is waiting.
 - Sentences the server writes (refusals) and names a restaurant typed (items, stations) are shown
   as they are stored, in English, also in Spanish mode.
-- Tested in Chromium only. Safari and Firefox are untested.
+- The long runs use Chromium. Firefox and WebKit have had the short run only, and no run has used Safari itself or a
+  real tablet.
