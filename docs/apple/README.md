@@ -14,7 +14,7 @@ published, and Apple makes the review decision.
 | Delete account in the app | See the account tracker | `docs/architecture/accounts.md`, A-list in `docs/review/` |
 | Privacy manifest inside the built app | Checked in every iOS build | `PrivacyInfo.xcprivacy`; same step |
 | Data map | Done | `docs/apple/data-map.md` |
-| Privacy policy and support pages | **Blocked** | José supplies approved pages, in English and Spanish. The app shows the links as soon as `ios/Config` has them, and no dead link before that |
+| Privacy policy and support pages | Drafted, **waiting for José** | `docs/apple/privacy-policy.md`, `docs/apple/support-page.md`, English and Spanish. Open: legal name, contact emails, how long records are kept, a lawyer's reading, and a place online. The app shows the links as soon as `ios/Config` has them, and no dead link before that |
 | Encryption | Prepared | `docs/apple/export-compliance.md`; José confirms |
 | Reviewer walkthrough, Spanish walkthrough, What to Test | Draft | `docs/apple/review-notes.md`; needs the hosted server, an account and a short video of two devices |
 | Signed archive, devices, TestFlight | **Blocked** | Needs the Apple Developer team. Not started, on purpose |
