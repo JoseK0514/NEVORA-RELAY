@@ -681,6 +681,8 @@ async function account(browser) {
   await id(page, 'end-others').click();
   await leaves(page, 'the question before the others end, answered with Cancel', () => page.keyboard.press('Escape'), { focus: 'end-others' });
   same(await id(page, 'sign-in-other').count(), others, 'sign-ins that ended by asking');
+  // Escape is not a click, so nothing here waits as a person would before the same button again.
+  await sleep(500);
   await id(page, 'end-others').click();
   await saysOnce(page, 'the others signed out', 'Signed out of other devices', () => id(page, 'confirm-yes').click());
   await page.context().close();

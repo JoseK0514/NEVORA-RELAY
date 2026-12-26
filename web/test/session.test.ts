@@ -66,7 +66,7 @@ test('a browser is named the way its owner would', () => {
 });
 
 /** A server with one person and no restaurant. `answers` replaces what a path answers; an error is thrown. */
-function fakeServer(answers: Record<string, () => Response>) {
+function fakeServer(answers: Record<string, () => Response | Promise<Response>>) {
   const { tab, browser, open } = stores();
   const sent: { path: string; body: unknown }[] = [];
   const fetcher = (async (url: string, init?: RequestInit) => {
@@ -110,7 +110,7 @@ test('a code that worked is not asked for again when the connection drops right 
 });
 
 const PROOF = { password: 'long-enough-1' };
-async function deleting(answers: Record<string, () => Response>) {
+async function deleting(answers: Record<string, () => Response | Promise<Response>>) {
   const server = fakeServer({ '/auth/signin': () => Response.json({ token: 't1' }) });
   await server.model.signIn('nico@example.test', 'long-enough-1', true);
   Object.assign(server.answers, answers);
@@ -129,6 +129,21 @@ test('when the answer to deleting got lost, the ended sign-in says that it is do
   const server = await deleting({ '/session': refusal(401, 'ACCOUNT_DELETED') });
   await server.model.deleteAccount(PROOF, []);
   assert.deepEqual([server.model.state.phase, server.model.state.notice], ['signedOut', 'Your account is deleted.']);
+});
+
+test('live updates that notice the end first do not take the sign-in away before it is known what happened', async () => {
+  const server = await deleting({ '/auth/sessions': refusal(401, 'SESSION_REVOKED') });
+  Object.assign(server.answers, {
+    // The account goes, another read is refused for it, and only then the connection drops.
+    '/auth/account/delete': async () => {
+      await server.model.getMine('/auth/sessions').catch(() => {});
+      throw new TypeError('Failed to fetch');
+    },
+    '/session': () => refusal(401, server.browser.getItem('relay.owner') ? 'ACCOUNT_DELETED' : 'SESSION_INVALID')(),
+  });
+  await server.model.deleteAccount(PROOF, []);
+  assert.deepEqual([server.model.state.phase, server.model.state.notice], ['signedOut', 'Your account is deleted.']);
+  assert.equal(server.browser.kept.size, 0);
 });
 
 test('nobody is told that their account is gone before the server says so', async () => {
