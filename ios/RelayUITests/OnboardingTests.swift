@@ -174,7 +174,7 @@ final class OnboardingTests: RelayUITestCase {
         XCTAssertFalse(element("opening-problem-Ground beef").exists, "The good amount is not marked")
         XCTAssertTrue(waitFor(element("opening-problems"), "which amount is wrong, under the list").label.contains("Salt"))
         reveal("opening-save", "Save")
-        XCTAssertFalse(button("opening-save").isEnabled, "Nothing is saved while an amount cannot be read")
+        XCTAssertFalse(app.buttons["opening-save"].firstMatch.isEnabled, "Nothing is saved while an amount cannot be read")
         capture("11-opening-count-problem")
         reveal("opening-go", "the way to it")
         tap("opening-go")
