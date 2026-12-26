@@ -29,9 +29,9 @@ PostgreSQL database created for the run and dropped afterwards.
 | --- | --- |
 | Type check | Passed |
 | Lint and format | Passed |
-| Backend tests | 181 passed, 0 failed |
+| Backend tests | 186 passed, 0 failed |
 
-The 181 tests:
+The 186 tests:
 
 | File | Tests | What it proves |
 | --- | --- | --- |
@@ -145,7 +145,11 @@ Other runs since the first complete one:
 | 51822302095 | ead97c5 | Failed: the owner tour on iPhone stopped before it opened a screen. The test asks the Simulated POS for a ticket, and the server answered 503 after 13 seconds, on a machine with a load of about 250. Everything else passed, the owner tour on iPad included |
 | 51827069950 | 315b261 | First join of the 13 improvements. Failed: the owner tour on both devices, because the test closed the export sheet but stayed on the export screen, so it did not find Add location. Everything else passed. Corrected in the test |
 | 51837111333 | 89d96dc | Failed: the screen left alone. The recording shows the line about the PIN; the test read the lock beside it instead of the words. Everything else passed. The line is one element now |
+| 51854043235 | 1c0b62c | Passed: all 13 improvements, on the join branch. First run in which the screen left alone passed |
 | 51850097058 | 87f2c7f | Failed: the same test, and the owner tour on iPhone, where the test tapped a row that lay under the title bar. Everything else passed. The test now scrolls the row clear |
+| 51859030713 | 1cc5a92 | Passed, on `development` |
+| 51862323827 | 36a1142 | Build and `./scripts/demo` only. Passed |
+| 51863310954 | 512715e | Build and `./scripts/demo` only. The build and unit tests passed. The step that checks that the demo app runs failed although it found the app: `grep -q` stopped reading early and the cut-off list counted as an error. Corrected in the step |
 
 #### The slow PIN unlock
 
@@ -216,7 +220,7 @@ against the real local server.
 | --- | --- |
 | Unit tests | 156 |
 | Owner: stock, recipes, menu | 135 |
-| Owner: today, orders, records, settings | 241 |
+| Owner: today, orders, records, settings | 252 |
 | Layout: nothing cut off or overlapping, phone to desktop, up to 200% text | 29 |
 | Loading, waiting and confirmation states | 136 |
 | Kitchen and pass | 154 |

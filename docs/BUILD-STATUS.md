@@ -373,7 +373,8 @@ step.
 - [x] The same review's fixes on the web kitchen screens.
 - [x] Simulator run 51827069950 (`315b261`, first join): everything passed on iPhone and iPad except the
       owner tour, whose test stayed on the export screen. Corrected in the test.
-- [ ] Simulator run on the join with every fix, then on `development`.
+- [x] Simulator run on the join with every fix (51854043235, `1c0b62c`), then on `development`
+      (51859030713, `1cc5a92`): every part passed.
 - [x] Certificate for the 13 items at `1c00ef0`, by a separate reviewer: certified with exceptions.
       Changed since, each with a test unless noted:
       - A manager of one location could set the PIN of a cook who also works at another.
