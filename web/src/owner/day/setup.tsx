@@ -5,14 +5,15 @@ import { defaultTargetMinutes } from '../../kitchen.ts';
 import { TESTING_TOOLS } from '../../tools.ts';
 import { ActionButton, Icon } from '../../ui/parts.tsx';
 import { DemoSection, OpenDemoSection } from '../demo.tsx';
+import { AccountRows } from './account.tsx';
 import { useMessages } from '../../ui/messages.tsx';
-import { ConfirmSheet, Empty, Field, FormSheet, Row, Screen, Section, useActions, useOwner } from '../kit.tsx';
+import { ConfirmSheet, Field, FormSheet, Row, Screen, Section, useActions, useOwner } from '../kit.tsx';
 import { placesOf } from '../model.ts';
 import { navigate } from '../router.tsx';
 import { toSetup, useBackToSetup } from '../setup.ts';
-import { Fact, OneTimeCodeSheet, ZoneField } from './parts.tsx';
+import { Fact, ZoneField } from './parts.tsx';
 import { mayLeadSetup, mayReview, maySeePos } from './today.tsx';
-import { dash, dateTime, join, pinWellFormed } from './words.ts';
+import { dash, join, pinWellFormed } from './words.ts';
 
 export function SetupScreen() {
   const owner = useOwner();
@@ -57,12 +58,7 @@ export function SetupScreen() {
           {owner.can('devices.manage') ? <Row to="/setup/devices" icon="tablet" title="Devices" testId="more-devices" /> : null}
         </Section>
       ) : null}
-      <Section title="My account">
-        <Row to="/setup/pin" icon="pin" title="My PIN" testId="more-pin" />
-        <Row to="/setup/password" icon="lock" title="Change password" testId="more-password" />
-        {/* A manager who forgets the password gets a code from the owner. */}
-        {typeof session.user.recoveryCodeSaved === 'boolean' ? <Row to="/setup/recovery-code" icon="firstAid" title="Recovery code" detail={session.user.recoveryCodeSaved ? null : 'Not saved yet. You need it if you forget your password.'} testId="more-recovery-code" /> : null}
-      </Section>
+      <AccountRows />
       {lead || (real && owner.canAny(maySeePos)) ? (
         <Section title={real ? 'POS and restaurant' : 'Restaurant'}>
           {real && owner.canAny(maySeePos) ? <Row to="/setup/pos" icon="plug" title="POS connection" testId="more-integration" /> : null}
@@ -238,133 +234,6 @@ export function PinScreen() {
         </div>
       </form>
     </Screen>
-  );
-}
-
-/** Changes the password this person signs in with. Their other sign-ins end; this one stays. */
-export function PasswordScreen() {
-  const owner = useOwner();
-  const runner = useActions();
-  const [current, setCurrent] = useState('');
-  const [next, setNext] = useState('');
-  const [again, setAgain] = useState('');
-  const [saved, setSaved] = useState(false);
-  const [code, setCode] = useState<string | null>(null);
-  const least = owner.state.meta?.minimumPasswordLength ?? 10;
-  const differs = again !== '' && next.length >= least && next !== again;
-  const ready = current !== '' && next.length >= least && next === again;
-  const save = async () => {
-    if (!ready) return;
-    const changed = await runner.run('password', async () => {
-      setCode(await owner.changePassword(current, next));
-    });
-    if (changed) {
-      setCurrent('');
-      setNext('');
-      setAgain('');
-      setSaved(true);
-    }
-  };
-  const typed = (set: (text: string) => void) => (text: string) => {
-    set(text);
-    setSaved(false);
-  };
-  return (
-    <Screen title="Change password" back={toSetup} runner={runner} testId="password">
-      <form
-        className="o-card d-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void save();
-        }}
-      >
-        <Secret label="Current password" complete="current-password" value={current} onChange={typed(setCurrent)} testId="password-current" />
-        <Secret label="New password" complete="new-password" hint={`At least ${least} characters. You’ll be signed out everywhere else you used the old one.`} value={next} onChange={typed(setNext)} testId="password-new" />
-        {/* Typed twice, as the PIN is: an owner who mistypes it has nobody to ask for a code. */}
-        <Secret label="New password again" complete="new-password" error={differs ? 'The two passwords don’t match.' : null} value={again} onChange={typed(setAgain)} testId="password-again" />
-        <div className="d-save">
-          <button type="submit" className="button button-action" disabled={!ready || runner.isPending('password')} aria-busy={runner.isPending('password') || undefined} data-testid="password-save">
-            {runner.isPending('password') ? <span className="spinner" aria-hidden="true" /> : null}
-            <span>Change password</span>
-          </button>
-          <p role="status">
-            {saved ? (
-              <span className="o-good" data-testid="password-saved">
-                <Icon name="done" /> Password changed. Use the new one from now on.
-              </span>
-            ) : null}
-          </p>
-        </div>
-      </form>
-      {code ? <RecoveryCodeSheet explanation="Your password changed, so your old recovery code no longer works. Write this one down and keep it somewhere safe." code={code} onDone={() => setCode(null)} /> : null}
-    </Screen>
-  );
-}
-
-/** Done says that it is written down, which ends the reminder under Setup. */
-function RecoveryCodeSheet({ explanation, code, onDone }: { explanation: string; code: string; onDone: () => void }) {
-  const owner = useOwner();
-  const done = () => {
-    void owner.confirmCode(code);
-    onDone();
-  };
-  return <OneTimeCodeSheet title="Save your recovery code" explanation={explanation} code={code} done="I saved it" onDone={done} />;
-}
-
-/** The owner's way back in without the password. Making a code takes the password: an open screen is not enough. */
-export function RecoveryCodeScreen() {
-  const owner = useOwner();
-  const runner = useActions();
-  const [password, setPassword] = useState('');
-  const [code, setCode] = useState<string | null>(null);
-  const user = owner.state.session?.user;
-  // One that nobody said was written down may never have been seen.
-  const made = user?.recoveryCodeSaved ? (user.recoveryCodeCreatedAt ?? null) : null;
-  // The person counts, not the restaurant on screen: an owner may also manage somebody else's.
-  const { place } = owner.state;
-  if (!place || typeof user?.recoveryCodeSaved !== 'boolean') {
-    return (
-      <Screen title="Recovery code" back={toSetup}>
-        <div className="o-card">
-          <Empty title="Recovery codes are for owners" icon="lock">If you forget your password, ask the owner for a password code.</Empty>
-        </div>
-      </Screen>
-    );
-  }
-  const make = () =>
-    void runner.run('recovery-code', async () => {
-      setCode(await owner.createRecoveryCode(password));
-      setPassword('');
-    });
-  return (
-    <Screen title="Recovery code" back={toSetup} runner={runner} testId="recovery-code">
-      <form
-        className="o-card d-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (password) make();
-        }}
-      >
-        <p data-testid="recovery-code-made">{made ? `You made your recovery code on ${dateTime(made, place.location.timezone)}.` : 'You don’t have a saved recovery code.'}</p>
-        <p className="quiet">If you forget your password, this code and your email get you back in. {made ? 'If you lost it, make a new one: the old one stops working.' : 'Keep it somewhere safe, away from this device.'}</p>
-        <Secret label="Your password" complete="current-password" value={password} onChange={setPassword} testId="recovery-code-password" />
-        <div className="d-save">
-          <button type="submit" className="button button-action" disabled={!password || runner.isPending('recovery-code')} aria-busy={runner.isPending('recovery-code') || undefined} data-testid="recovery-code-make">
-            {runner.isPending('recovery-code') ? <span className="spinner" aria-hidden="true" /> : null}
-            <span>{made ? 'Make a new code' : 'Make a recovery code'}</span>
-          </button>
-        </div>
-      </form>
-      {code ? <RecoveryCodeSheet explanation="Write it down and keep it somewhere safe. It works once, together with your email." code={code} onDone={() => setCode(null)} /> : null}
-    </Screen>
-  );
-}
-
-function Secret({ label, complete, hint, error = null, value, onChange, testId }: { label: string; complete: 'current-password' | 'new-password'; hint?: string; error?: string | null; value: string; onChange: (text: string) => void; testId: string }) {
-  return (
-    <Field label={label} hint={hint} error={error}>
-      {(id, describedBy) => <input id={id} type="password" autoComplete={complete} maxLength={200} aria-describedby={describedBy} aria-invalid={error ? true : undefined} value={value} onChange={(e) => onChange(e.target.value)} data-testid={testId} />}
-    </Field>
   );
 }
 

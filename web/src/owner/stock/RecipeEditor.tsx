@@ -3,7 +3,7 @@ import { ActionButton, Banner, Icon } from '../../ui/parts.tsx';
 import { Field, FormSheet, useActions, useOwner } from '../kit.tsx';
 import { entryUnits } from '../quantity.ts';
 import { UnitField } from './Inventory.tsx';
-import { AmountField, Remark, Select, TextField } from './parts.tsx';
+import { AmountField, LongSelect, Remark, Select, TextField } from './parts.tsx';
 import { type ComponentDraft, draftOf, emptyComponent, NO_RULE, publishable, type RecipeDraft, RecipePublisher, type RuleDraft, type RuleEffect } from './recipe.ts';
 import type { InventoryIngredient, InventoryList, MenuCatalog, Recipe } from './types.ts';
 
@@ -139,8 +139,9 @@ export function RecipeEditor({ existing, menuItem = null, atModifiers = false, o
                   <div className="s-pair">
                     <Field label="Ingredient">
                       {(id) => (
-                        <Select
+                        <LongSelect
                           id={id}
+                          name="Ingredient"
                           value={component.ingredientId}
                           onChange={(ingredientId) => change(component.key, { ingredientId, unit: ingredients.find((x) => x.id === ingredientId)?.baseUnit ?? '' })}
                           // Before the list is here, or if it has left the list, the line keeps the name it came with.
@@ -218,7 +219,7 @@ function RuleEditor({ modifier, rule, ingredients, options, onChange }: {
       {adjusts ? (
         <div className="s-pair">
           <Field label="Ingredient">
-            {(id) => <Select id={id} value={missing ? '' : rule.ingredientId} onChange={(ingredientId) => onChange({ ingredientId, unit: ingredients.find((i) => i.id === ingredientId)?.baseUnit })} options={options} testId={`rule-ingredient-${modifier.externalModifierId}`} />}
+            {(id) => <LongSelect id={id} name="Ingredient" value={missing ? '' : rule.ingredientId} onChange={(ingredientId) => onChange({ ingredientId, unit: ingredients.find((i) => i.id === ingredientId)?.baseUnit })} options={options} testId={`rule-ingredient-${modifier.externalModifierId}`} />}
           </Field>
           <AmountField label="Amount" value={rule.quantity} onChange={(quantity) => onChange({ quantity })} unit={rule.unit || ingredient?.baseUnit || ''} units={unitsWith(rule.unit ?? '', ingredient?.baseUnit)} onUnit={(unit) => onChange({ unit })} unitTestId={`rule-unit-${modifier.externalModifierId}`} testId={`rule-amount-${modifier.externalModifierId}`} />
         </div>

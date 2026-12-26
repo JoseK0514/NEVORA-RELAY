@@ -28,9 +28,10 @@ export interface SessionOverview {
   /**
    * `recoveryCodeCreatedAt`: when the owner's way back in without the password was made, and whether they
    * said that it is written down. Both are null on a shared device; the second one also for somebody who
-   * cannot have a code, such as a manager.
+   * cannot have a code, such as a manager. `emailConfirmed` (a code sent there has come back) and
+   * `hasPassword` are null on a shared device too.
    */
-  user: { id: string; displayName: string; recoveryCodeCreatedAt?: string | null; recoveryCodeSaved?: boolean | null };
+  user: { id: string; displayName: string; email?: string; recoveryCodeCreatedAt?: string | null; recoveryCodeSaved?: boolean | null; emailConfirmed?: boolean | null; hasPassword?: boolean | null };
   sessionKind: string;
   device: { id: string; label: string; mode: string; locationId: string; stationIds: string[] } | null;
   businesses: { id: string; name: string; role: string; demo?: boolean; locations: SessionLocation[] }[];

@@ -451,6 +451,16 @@
         }
       }
     },
+    "By creating an account you accept the terms. The privacy policy says what we keep about you." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al crear una cuenta aceptas los términos. La política de privacidad dice qué guardamos sobre ti."
+          }
+        }
+      }
+    },
     "Cancel" : {
       "localizations" : {
         "es" : {
@@ -867,6 +877,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Listo"
+          }
+        }
+      }
+    },
+    "Draft. Not approved and not in effect. The marked parts are still being decided." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borrador. No está aprobado ni en vigor. Las partes marcadas todavía se están decidiendo."
           }
         }
       }
@@ -1641,6 +1661,16 @@
         }
       }
     },
+    "Last updated: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Última actualización: %@"
+          }
+        }
+      }
+    },
     "Last used %@" : {
       "localizations" : {
         "es" : {
@@ -2271,6 +2301,16 @@
         }
       }
     },
+    "Open in the browser" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir en el navegador"
+          }
+        }
+      }
+    },
     "Open replacement" : {
       "localizations" : {
         "es" : {
@@ -2377,6 +2417,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "PIN guardado"
+          }
+        }
+      }
+    },
+    "Page" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Página"
           }
         }
       }
@@ -2517,6 +2567,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Porción %lld"
+          }
+        }
+      }
+    },
+    "Privacy" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacidad"
           }
         }
       }
@@ -3377,6 +3437,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Para llevar"
+          }
+        }
+      }
+    },
+    "Terms" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Términos"
+          }
+        }
+      }
+    },
+    "Terms and conditions" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Términos y condiciones"
           }
         }
       }

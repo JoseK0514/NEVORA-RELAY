@@ -21,6 +21,9 @@ export function shownNote(portion: Portion): string | null {
   return text === '' ? null : text;
 }
 
+/** Whether these words themselves speak of an allergy, in English or Spanish. Nothing is concluded where they don't. */
+export const namesAllergy = (text: string): boolean => /\ball?erg/i.test(text.normalize('NFD').replace(/\p{M}/gu, ''));
+
 const flags = (portion: Portion) => [portion.isRemake ? `remake:${portion.remakeReason ?? ''}` : '', portion.hasOpenChange ? 'changed' : ''];
 
 export const pendingStates = new Set(['queued', 'preparing']);

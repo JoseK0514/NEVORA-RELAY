@@ -124,6 +124,39 @@ final class AccountTests: RelayUITestCase {
         XCTAssertTrue(try Person.signsIn(email, newPassword))
     }
 
+    // MARK: Privacy, terms and support
+
+    /// Before anybody signs in: the sheet comes up at the page asked for, a name or a swipe turns it.
+    func testThePrivacyPolicyTheTermsAndSupport() throws {
+        launch(reset: true)
+        waitForFirstScreen()
+        readLegal(from: "legal-terms", title: "Terms and conditions", names: ["Privacy", "Terms", "Support"], picture: "legal-en")
+        waitFor(element("signin-submit"), "the sign-in screen, after closing the sheet")
+
+        launch(reset: true, extraArguments: ["-AppleLanguages", "(es)", "-AppleLocale", "es_PR", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
+        waitForFirstScreen()
+        readLegal(from: "legal-terms", title: "Términos y condiciones", names: ["Privacidad", "Términos", "Soporte"], picture: "legal-es-large")
+    }
+
+    private func readLegal(from row: String, title: String, names: [String], picture: String) {
+        open(row, showing: "legal-title-terms")
+        XCTAssertEqual(element("legal-title-terms").label, title)
+        capture("\(picture)-terms")
+        let pages = element("legal-pages")
+        pages.buttons[names[2]].tap()
+        waitUntil("a tap on the name turns to support") { self.element("legal-title-support").isHittable }
+        XCTAssertTrue(pages.buttons[names[2]].isSelected)
+        capture("\(picture)-support")
+        // Back like a page of a book, twice.
+        app.swipeRight()
+        waitUntil("a swipe turns back to the terms") { self.element("legal-title-terms").isHittable && pages.buttons[names[1]].isSelected }
+        app.swipeRight()
+        waitUntil("and to the privacy policy") { self.element("legal-title-privacy").isHittable && pages.buttons[names[0]].isSelected }
+        capture("\(picture)-privacy")
+        tap("legal-done")
+        waitUntil("the sheet is gone") { !self.element("legal-pages").exists }
+    }
+
     // MARK: My account
 
     func testLookingAfterTheAccount() throws {

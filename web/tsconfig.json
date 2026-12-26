@@ -17,5 +17,5 @@
     "skipLibCheck": true,
     "types": ["vite/client", "node"]
   },
-  "include": ["src", "test", "vite.config.ts", "../scripts/lib/spanish.d.mts"]
+  "include": ["src", "test", "vite.config.ts", "../scripts/lib/spanish.d.mts", "../legal/*.d.mts"]
 }

@@ -15,6 +15,7 @@ on:
       - "contracts/**"
       - "backend/**"
       - "scripts/**"
+      - "legal/**"
       - ".github/workflows/ios.yml"
 
 concurrency:
@@ -57,6 +58,7 @@ jobs:
         working-directory: ios
         run: |
           set -o pipefail
+          node ../legal/build.mjs check
           python3 ../scripts/lib/release-preflight.test.py
           # Each text is looked for in the Debug app first, so the check cannot pass by finding nothing.
           debug=build/DerivedData/Build/Products/Debug-iphonesimulator/Relay.app

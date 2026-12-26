@@ -1,11 +1,11 @@
 import { type KeyboardEvent, useState } from 'react';
-import { ActionButton } from '../../ui/parts.tsx';
+import { ActionButton, Icon } from '../../ui/parts.tsx';
 import { Empty, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
 import type { Part } from '../skeleton.tsx';
 import { display, unitLabel } from '../quantity.ts';
 import { toChecklist, useBackToSetup } from '../setup.ts';
 import type { InventoryList } from './types.ts';
-import { countLines } from './words.ts';
+import { countLines, LONG_LIST, namesMatching } from './words.ts';
 
 const OPENING_COUNT_SHAPE: Part[] = [{ title: true, rows: 6, detail: 1, end: true }];
 /** One list of every ingredient: type what is on the shelf, save once. */
@@ -15,6 +15,7 @@ export function OpeningCountScreen() {
   const runner = useActions();
   // What has been typed, by ingredient. A line left empty is not counted.
   const [typed, setTyped] = useState<Record<string, string>>({});
+  const [search, setSearch] = useState('');
   const back = useBackToSetup(toChecklist);
   /** Return goes to the next line, as in a list on paper; it never saves. */
   const next = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -37,13 +38,24 @@ export function OpeningCountScreen() {
           );
         }
         const { counts, invalid } = countLines(ingredients, typed);
+        // What was typed is counted whether or not the search shows its line, and one that is wrong is always shown.
+        const found = new Set(namesMatching(ingredients, (i) => i.name, search));
+        const lines = ingredients.filter((i) => found.has(i) || invalid.includes(i.id));
         const save = async () => {
           if (!(await runner.run('opening', () => owner.command('inventory.countMany', { opening: true, counts })))) return;
           setTyped({});
+          setSearch('');
           runner.confirm(`${counts.length === 1 ? '1 ingredient counted' : `${counts.length} ingredients counted`}. On hand is now what you typed.`, true);
         };
         return (
           <>
+            {ingredients.length > LONG_LIST ? (
+              <label className="o-search">
+                <span className="sr-only">Search ingredients</span>
+                <Icon name="search" size={18} />
+                <input type="search" placeholder="Ingredient" autoComplete="off" value={search} onChange={(event) => setSearch(event.target.value)} data-testid="opening-search" />
+              </label>
+            ) : null}
             <Section
               title="What is on the shelf"
               footer={
@@ -54,8 +66,9 @@ export function OpeningCountScreen() {
                 )
               }
             >
+              {lines.length === 0 ? <Empty title={`No results for “${search.trim()}”`}>Check the spelling or try a new search.</Empty> : null}
               <ul>
-                {ingredients.map((ingredient) => (
+                {lines.map((ingredient) => (
                   <li key={ingredient.id} className="s-count-line">
                     <span className="o-words">
                       <span className="o-row-title">{ingredient.name}</span>

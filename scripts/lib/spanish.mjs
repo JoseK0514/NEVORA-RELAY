@@ -457,6 +457,16 @@ export const SPANISH = {
   'A PIN has only digits, no spaces or letters.': 'Un PIN solo tiene números, sin espacios ni letras.',
   'A PIN has at most 8 digits.': 'Un PIN tiene 8 números como máximo.',
   'Privacy policy': 'Política de privacidad',
+  // The privacy policy, the terms and support (their own words are in legal/content.mjs)
+  'Terms and conditions': 'Términos y condiciones',
+  'Page': 'Página',
+  'Privacy': 'Privacidad',
+  'Terms': 'Términos',
+  'Draft. Not approved and not in effect. The marked parts are still being decided.': 'Borrador. No está aprobado ni en vigor. Las partes marcadas todavía se están decidiendo.',
+  'Last updated: %@': 'Última actualización: %@',
+  'Open in the browser': 'Abrir en el navegador',
+  'By creating an account you accept the terms. The privacy policy says what we keep about you.':
+    'Al crear una cuenta aceptas los términos. La política de privacidad dice qué guardamos sobre ti.',
   'Unknown device': 'Dispositivo desconocido',
   'passcode': 'código de acceso',
   'Name': 'Nombre',
@@ -573,4 +583,4 @@ export const SPANISH = {
 
 /// Swift sources whose every string must have a translation above. The rest of the app (owner and
 /// manager screens) stays in English for now and is not checked.
-export const REQUIRED_SOURCES = ['KitchenViews.swift', 'NewTicketSound.swift', 'PinPad.swift', 'Pin.swift', 'KitchenWork.swift', 'Components.swift', 'AccessViews.swift', 'AccessWords.swift', 'APIClient.swift', 'LiveStore.swift', 'AppModel.swift', 'RelayApp.swift', 'Account.swift', 'AppLock.swift', 'DeviceOwner.swift', 'AccessParts.swift', 'EmailCodeViews.swift', 'ProofViews.swift', 'AccountViews.swift', 'DeleteAccountView.swift'];
+export const REQUIRED_SOURCES = ['KitchenViews.swift', 'NewTicketSound.swift', 'PinPad.swift', 'Pin.swift', 'KitchenWork.swift', 'Components.swift', 'AccessViews.swift', 'AccessWords.swift', 'APIClient.swift', 'LiveStore.swift', 'AppModel.swift', 'RelayApp.swift', 'Account.swift', 'AppLock.swift', 'DeviceOwner.swift', 'AccessParts.swift', 'LegalViews.swift', 'EmailCodeViews.swift', 'ProofViews.swift', 'AccountViews.swift', 'DeleteAccountView.swift'];

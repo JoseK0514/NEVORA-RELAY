@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { reasonValid } from '../day/words.ts';
 import { FormSheet, ReasonField, useActions, useOwner } from '../kit.tsx';
-import { entryUnits, inputText, parseInput, unitLabel } from '../quantity.ts';
+import { display, entryUnits, inputText, parseInput, unitLabel } from '../quantity.ts';
 import { AmountField, Switch, TextField, wrongAmount } from './parts.tsx';
 import type { Conversion, IngredientInfo } from './types.ts';
 
@@ -13,7 +13,8 @@ export type StockEntry =
   /** A count recorded and applied in one step. */
   | { kind: 'countNow' };
 
-const TITLES = { receive: 'Add stock', spoilage: 'Record waste', count: 'Counted amount', countNow: 'Count' };
+const TITLES = { receive: 'Add stock', spoilage: 'Record waste', count: 'Record count', countNow: 'Record count' };
+const CONFIRMS = { receive: 'Save', spoilage: 'Save', count: 'Record count', countNow: 'Record count' };
 
 /** Entering an amount for a delivery, waste or a count, in the base unit or a pack size. */
 export function StockEntrySheet({ entry, ingredient, conversions, onClose, done }: {
@@ -60,7 +61,7 @@ export function StockEntrySheet({ entry, ingredient, conversions, onClose, done 
   };
 
   return (
-    <FormSheet title={TITLES[entry.kind]} confirm="Save" disabled={amount === null || (entry.kind === 'spoilage' && !reasonValid(note))} runner={runner} submit={submit} onClose={onClose} testId="stock-sheet">
+    <FormSheet title={TITLES[entry.kind]} confirm={CONFIRMS[entry.kind]} disabled={amount === null || (entry.kind === 'spoilage' && !reasonValid(note))} runner={runner} submit={submit} onClose={onClose} testId="stock-sheet">
       <p className="s-about">{ingredient.name}</p>
       <AmountField
         label="Quantity"
@@ -87,7 +88,27 @@ export function StockEntrySheet({ entry, ingredient, conversions, onClose, done 
           <p className="o-note">If you’re not sure, the count is marked “Needs recount” instead of guessing.</p>
         </div>
       ) : null}
+      {entry.kind === 'count' || entry.kind === 'countNow' ? <Counted name={ingredient.name} amount={amount === null ? null : display(amount, unit)} sets={entry.kind === 'countNow'} /> : null}
     </FormSheet>
+  );
+}
+
+/** Right above the button that records it: which ingredient, how much, in which unit. Its line is there from the start. */
+export function Counted({ name, amount, sets }: { name: string; amount: string | null; sets: boolean }) {
+  return (
+    <p className="s-counted" role="status" data-testid="counted">
+      {amount === null ? (
+        <span className="quiet">Enter what you counted.</span>
+      ) : sets ? (
+        <>
+          Sets <strong>{name}</strong> to <strong>{amount.replaceAll(' ', '\u00a0')}</strong> on hand.
+        </>
+      ) : (
+        <>
+          Records <strong>{amount.replaceAll(' ', '\u00a0')}</strong> of <strong>{name}</strong>.
+        </>
+      )}
+    </p>
   );
 }
 

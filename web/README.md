@@ -9,7 +9,7 @@ rows, per-portion controls, totals strip, report a mistake), the pass ticket (wh
 still owes, changes, remakes, hand off, replacement), live updates, and catching up after the
 connection drops.
 
-**At `/owner`:** sign in, set up a restaurant, or accept an invitation; Today and the list behind
+**At `/owner`:** sign in with a password or an emailed code, set up a restaurant, or accept an invitation; Today and the list behind
 each of its numbers; orders and one order in full; right now, station by station; the daily
 review; the live kitchen; and Setup with the team, devices, own PIN, POS connection, restaurant
 settings, exceptions, audit log, exports and recovery. Inventory with counts, waste, pack sizes and
@@ -18,11 +18,19 @@ the first ticket and the opening count. Each person sees what the server lets th
 screens reload by themselves when something changes, and leave what someone is typing alone. These
 screens are in English only.
 
+**Accounts:** "Forgot password?" leads to one page with every way back in: a code by email, the owner's
+recovery code, a code from the owner, and what to do when a recovery code is lost. *My account* in Setup has the email
+(confirm or change it), the password (create or change it), the recovery code, where one is signed in, and deleting the
+account, with a choice for each restaurant to hand it over or close it. Somebody without a restaurant reaches the same
+page. Whatever needs email is left out when the server says it cannot send any (`meta.email.available`).
+A sign-in ends with the tab, or stays for 30 days when that is chosen. Face ID does not apply to the
+browser. The kitchen's PINs and pairing are separate from all of this. The contract is `docs/architecture/accounts.md`.
+
 **The demo restaurant:** a ready kitchen with sample orders, for showing Relay and training staff,
 the same as in the iOS app. It is offered to someone without a restaurant and in Setup. Every owner
 screen of it says it is a demo.
 
-**What is not here:** hosting, deployment, and hardened browser sign-in. This runs on a
+**What is not here:** signing up with an emailed code (the server offers it, this client asks for a password), hosting, deployment, and hardened browser sign-in. This runs on a
 development machine against synthetic data only.
 
 ## Run it
@@ -40,10 +48,10 @@ http://127.0.0.1:4320/owner with their email and password.
 ## Check it
 
 ```bash
-npm run check             # everything below; six to seven minutes on four processors
+npm run check             # everything below; about twelve minutes on four processors
 ```
 
-It runs the type check, the unit tests and the build, then the nine browser runs side by side, and
+It runs the type check, the unit tests and the build, then the eleven browser runs side by side, and
 prints one line for each. The kitchen runs twice, the second time on the release build
 (`kitchen-release`), which has no testing tools. It uses the project's own PostgreSQL (`RELAY_PG_PORT`, 54329 unless set),
 starts it if needed and stops it only if it started it. A port that belongs to another PostgreSQL is
@@ -64,6 +72,8 @@ running and leaves it stopped:
 | `npm run e2e:owner-day` | `relay_test_webday` | The day, orders, people, devices, POS and records, compared with the server's answers; a new restaurant; an outage; every screen on tablet and phone, light and dark. |
 | `npm run e2e:owner-stock` | `relay_test_webstock` | Inventory, counts, waste, recipes, menu and stations; setting a restaurant up on a phone. |
 | `npm run e2e:joined` | `relay_test_webjoined` | One owner from signing up to the first ticket, stock numbers, and from stock history to the order; typing left alone by live updates; focus; the page's language. |
+| `npm run e2e:account` | `relay_test_webaccount` | A person's own account: signing in with an emailed code, staying signed in, the ways back in, a new password, the email, a first password, where one is signed in, an invitation for somebody who was here before, and deleting an account whose answer gets lost. Codes are read from the server's test mailbox (the API's port + 3) by the run, never by a page. |
+| `npm run e2e:smoke` | `relay_test_websmoke` | The shortest way through the kitchen and the owner's side, for other browsers. See below. |
 | `npm run e2e:layout` | `relay_test_weblayout` | Whether everything fits: every screen and sheet on tablet and phone, both ways round, with text at 100% and 200%, with ordinary and very long names, the kitchen in English and Spanish. Also what is there only for a moment: placeholders, long waits, failures, messages, the reconnect notice. No text cut off, nothing on top of something else, nothing left behind a bar, nothing wider than the screen. |
 | `npm run e2e:demo` | `relay_test_webdemo` | The demo restaurant: opening it, sample orders, training, starting over, on to a real restaurant and back. |
 | `npm run e2e:states` | `relay_test_webstates` | Waiting and moving, with answers held back: nothing on any screen jumps while it loads, while tickets come and go or while the connection is down; titles are right from the start; one tap sends once; back finds the list where it was. |
@@ -73,6 +83,21 @@ running and leaves it stopped:
 check with the server that three portions are used, never four. All of them measure screens: every
 control at least 44 by 44 CSS pixels, text in WCAG AA contrast, nothing cut off, covered or wider than the screen (`e2e/fit.mjs`).
 Screenshots and the list of checks go to `web/e2e/out/` (not committed).
+
+## Browsers
+
+The long runs use Chromium. `e2e:smoke` goes once through both sides in another engine:
+
+```bash
+playwright install firefox webkit                                # once, on your own machine
+npm run build:development
+RELAY_BROWSER=firefox npm run e2e:smoke                          # or webkit
+RELAY_BROWSER=firefox RELAY_BROWSER_PATH=/usr/bin/firefox npm run e2e:smoke
+```
+
+The last line uses a Firefox as anybody has it, over WebDriver BiDi, where Playwright's own cannot be installed. On
+GitHub, start the workflow *Web* by hand with "Only the short run in Firefox and WebKit" ticked; the pictures
+are kept with the run. Playwright's WebKit is the engine of Safari, not Safari on an iPad.
 
 ## How it is put together
 
@@ -87,7 +112,8 @@ Screenshots and the list of checks go to `web/e2e/out/` (not committed).
   `wait.tsx` holds what is shown while something loads or is sent, and how things move.
 - `src/calm.ts` and `src/slots.ts`: when the page may move. A ticket that leaves keeps its place, and
   a change from another device waits, until no finger is on the screen.
-- `src/owner/`: the owner's side. `model.ts` is the session and the open restaurant, `router.tsx`
+- `src/owner/`: the owner's side. `model.ts` is the session and the open restaurant, `session.ts` what a sign-in
+  leaves in the browser, `SignIn.tsx` the pages before it, `code.tsx` the one step that asks for a code, `router.tsx`
   the addresses, `kit.tsx` what every screen is built from, `skeleton.tsx` its shape while it loads,
   `demo.tsx` the demo restaurant. `day/` holds the day, people, POS and
   records, with its wording in `day/words.ts`; `stock/` holds inventory, recipes and the menu.
@@ -100,10 +126,12 @@ origin and the server needs no cross-origin setting.
 - The device token is kept in the browser's local storage and the PIN session in session
   storage. That is acceptable on a development machine and is not the final design for a
   restaurant's tablets.
-- The owner's session is kept in the browser's session storage, so it ends with the tab. It is a
-  development-only limit too: a hosted version needs a cookie the page's scripts cannot read.
+- The owner's session is kept in the browser's session storage, or in local storage when it is to stay for 30 days. It is a
+  development-only limit too: a hosted version needs a cookie the page's scripts cannot read. What is stored
+  and what hosting needs: `docs/review/web-session-storage.md`.
 - The server does not announce a redeemed invitation or a newly paired device. Team and Devices
   read their list again every five seconds while a code is waiting.
 - Sentences the server writes (refusals) and names a restaurant typed (items, stations) are shown
   as they are stored, in English, also in Spanish mode.
-- Tested in Chromium only. Safari and Firefox are untested.
+- The long runs use Chromium. Firefox and WebKit have had the short run only, and no run has used Safari itself or a
+  real tablet.

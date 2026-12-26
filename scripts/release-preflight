@@ -63,6 +63,19 @@ def check(app, args):
     need((app / "Assets.car").exists() and any(app.glob("AppIcon*.png")), "The app icon is missing.")
     need((app / "es.lproj/Localizable.strings").exists(), "The Spanish texts are missing.")
 
+    # The privacy policy, the terms and support, inside the app
+    try:
+        legal = json.loads((app / "Legal.json").read_text(encoding="utf-8"))
+        still_open = sorted({p["id"] for p in legal["pages"] for lang in ("en", "es") for s in p[lang]["sections"] for b in s["blocks"] for r in b["runs"] if r.get("open")})
+        need([p["id"] for p in legal["pages"]] == ["privacy", "terms", "support"], "The privacy policy, the terms and support are not all in the app.")
+        if legal.get("approved"):
+            need(not still_open, f"These texts are marked as approved and still have open decisions: {', '.join(still_open)}")
+        else:
+            pending.append("The privacy policy, the terms and the support text are a draft, so the app does not show them.")
+        facts["LegalApproved"] = legal.get("approved")
+    except (OSError, ValueError, KeyError):
+        wrong.append("The privacy policy, the terms and support are not in the app (Legal.json).")
+
     # Where it talks to
     for key, what, approved in (("RelayAPIBaseURL", "server", args.host), ("RelayPrivacyURL", "privacy policy", args.privacy), ("RelaySupportURL", "support page", args.support)):
         value = info.get(key)

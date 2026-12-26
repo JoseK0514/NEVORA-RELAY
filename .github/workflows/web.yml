@@ -2,6 +2,11 @@ name: Web
 
 on:
   workflow_dispatch:
+    inputs:
+      browsers:
+        description: "Only the short run in Firefox and WebKit"
+        type: boolean
+        default: false
   push:
     branches: [development]
     paths:
@@ -9,6 +14,7 @@ on:
       - "backend/src/**"
       - "backend/migrations/**"
       - "scripts/lib/**"
+      - "legal/**"
       - "contracts/fixtures/**"
       - ".github/workflows/web.yml"
 
@@ -41,6 +47,7 @@ jobs:
   browser:
     name: Browser runs against the real server
     needs: check
+    if: ${{ !inputs.browsers }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -67,4 +74,42 @@ jobs:
             .local/web-check
             .local/logs-check-*
             web/e2e/out
+          retention-days: 14
+
+  # The long runs use Chromium. This is the shortest way through both sides of Relay in the engines of
+  # Firefox and Safari, on Playwright's own builds of them. Started by hand, with the box ticked.
+  other-browsers:
+    name: Short run in ${{ matrix.browser }}
+    needs: check
+    if: ${{ inputs.browsers }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22.x"
+      - name: Install
+        run: |
+          (cd backend && npm ci)
+          (cd web && npm ci)
+          npm install --global playwright@1.63.0
+          playwright install --with-deps ${{ matrix.browser }}
+          echo "NODE_PATH=$(npm root --global)" >> "$GITHUB_ENV"
+      - name: Build with the testing tools
+        run: cd web && npm run build:development
+      - name: Kitchen and owner, once through
+        run: cd web && npm run e2e:smoke
+        env:
+          RELAY_BROWSER: ${{ matrix.browser }}
+      - name: Keep the pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-${{ matrix.browser }}
+          path: web/e2e/out
           retention-days: 14

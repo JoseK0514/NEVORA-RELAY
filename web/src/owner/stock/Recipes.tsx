@@ -7,6 +7,7 @@ import type { Part } from '../skeleton.tsx';
 import { SkeletonRows } from '../skeleton.tsx';
 import { RecipeEditor } from './RecipeEditor.tsx';
 import type { RecipeList, RecipeVersions } from './types.ts';
+import { time } from '../day/words.ts';
 import { componentText, dateTime, ruleText } from './words.ts';
 
 const LIST_SHAPE: Part[] = [{ rows: 6, detail: 2 }];
@@ -104,7 +105,15 @@ export function RecipeScreen({ recipeId }: { recipeId: string }) {
             <Section title="On the menu as" testId="recipe-menu">
               {recipe.menuItems.length === 0 ? <p className="s-inset quiet">Not linked to a menu item yet.</p> : recipe.menuItems.map((item) => <Row key={item.menuItemId} title={item.name} />)}
             </Section>
-            {versions.error ? <Banner tone="critical" text={versions.error} action="Try again" onAction={() => void versions.reload()} testId="versions-error" /> : null}
+            {versions.error ? (
+              <Banner
+                tone={versions.data ? 'warning' : 'critical'}
+                text={versions.data && versions.at !== null && zone ? `Couldn’t refresh the versions. Last updated at ${time(new Date(versions.at).toISOString(), zone)}.` : `Couldn’t load the versions. ${versions.error}`}
+                action="Try again"
+                onAction={() => void versions.reload()}
+                testId="versions-error"
+              />
+            ) : null}
             {versions.data ? (
               <Section title="Versions" testId="recipe-versions" footer="A ticket keeps the version it was released with. A new version applies to tickets released after it is published.">
                 {versions.data.versions.map((version) => (

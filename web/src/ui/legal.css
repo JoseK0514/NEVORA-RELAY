@@ -1,0 +1,188 @@
+/* The privacy policy, the terms and support: a sheet that rises from the bottom edge, with three
+   pages side by side. */
+.sheet.legal {
+  width: min(100%, 47rem);
+  height: calc(100dvh - max(20px, env(safe-area-inset-top)));
+  max-height: 62rem;
+  margin: auto auto 0;
+  padding: 0;
+  text-align: start;
+  border-bottom: 0;
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+  overflow: hidden;
+}
+.sheet.legal[open],
+.sheet-leaving.legal {
+  gap: 0;
+}
+.sheet.legal > h2 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.legal-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px 12px 20px;
+  border-bottom: 1px solid var(--line);
+}
+.legal-tabs {
+  flex: 1;
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px;
+  border-radius: 18px;
+  background: var(--neutral-fill);
+}
+.legal-tabs button {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--quiet);
+  font: inherit;
+  font-weight: 600;
+  overflow-wrap: break-word;
+  cursor: pointer;
+  transition: background-color 200ms ease-out, color 200ms ease-out;
+}
+.legal-tabs button[aria-selected="true"] {
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: var(--shadow-control);
+}
+@media (prefers-color-scheme: dark) {
+  .legal-tabs button[aria-selected="true"] {
+    background: #48484d;
+  }
+}
+.legal-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--neutral-fill);
+  color: var(--text);
+  cursor: pointer;
+}
+.legal-strip {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.legal-strip::-webkit-scrollbar {
+  display: none;
+}
+.legal-page {
+  flex: 0 0 100%;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  outline-offset: -3px;
+}
+.legal-page article {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 26px 24px max(40px, env(safe-area-inset-bottom));
+  line-height: 1.55;
+}
+.legal-page :is(p, ul, ol) {
+  margin: 0 0 14px;
+  text-wrap: pretty;
+}
+.legal-page :is(ul, ol) {
+  padding-left: 1.3em;
+}
+.legal-page ul {
+  list-style: disc;
+}
+.legal-page ol {
+  list-style: decimal;
+}
+.legal-page li {
+  margin-bottom: 10px;
+  padding-left: 3px;
+}
+.legal-page li::marker {
+  color: var(--accent);
+  font-weight: 700;
+}
+.sheet .legal-title {
+  margin: 0 0 12px;
+  font-size: min(2rem, 9vw);
+  font-weight: 750;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.legal-intro {
+  font-size: 1.1rem;
+  color: var(--quiet);
+}
+.legal-page section {
+  margin-top: 24px;
+  padding-top: 22px;
+  border-top: 1px solid var(--line);
+}
+.legal-page h4 {
+  margin: 0 0 8px;
+  font-size: 1.18rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+.legal-write {
+  margin-top: 28px;
+  text-decoration: none;
+}
+.legal-page mark {
+  padding: 0.08em 0.25em;
+  border-radius: 6px;
+  background: var(--warning-fill);
+  color: var(--warning);
+  font-weight: 600;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+.legal-draft {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--warning-fill);
+  color: var(--warning);
+  font-weight: 600;
+  line-height: 1.4;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sheet.legal[open] {
+    transition-duration: 420ms;
+    @starting-style {
+      opacity: 1;
+      translate: 0 100%;
+      scale: 1;
+    }
+  }
+}
+@media (forced-colors: active) {
+  .legal-tabs button[aria-selected="true"] {
+    outline: 2px solid;
+  }
+}

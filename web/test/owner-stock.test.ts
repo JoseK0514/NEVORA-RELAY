@@ -20,6 +20,7 @@ import {
   itemStations,
   missingPresets,
   movedText,
+  namesMatching,
   withOrders,
   movementTitle,
   movementTrace,
@@ -375,4 +376,14 @@ test('what moving work and saving a dish did is said in full', () => {
   assert.equal(withOrders('Burger saved', 0), 'Burger saved');
   assert.equal(withOrders('Burger saved', undefined), 'Burger saved');
   assert.equal(withOrders('Burger saved', 2), 'Burger saved. 2 open orders updated.');
+});
+
+test('an ingredient is found by a part of its name, with or without its accents', () => {
+  const names = ['Jalapeño', 'Ground beef', 'Beef stock', 'Crème fraîche'];
+  const find = (search: string) => namesMatching(names, (name) => name, search);
+  assert.deepEqual(find('jalapeno'), ['Jalapeño']);
+  assert.deepEqual(find(' BEEF '), ['Ground beef', 'Beef stock']);
+  assert.deepEqual(find('fraiche'), ['Crème fraîche']);
+  assert.deepEqual(find(''), names);
+  assert.deepEqual(find('zzz'), []);
 });

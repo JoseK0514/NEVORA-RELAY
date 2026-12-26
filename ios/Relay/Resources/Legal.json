@@ -1,0 +1,2531 @@
+{
+ "approved": null,
+ "written": "2026-12-26",
+ "pages": [
+  {
+   "id": "privacy",
+   "en": {
+    "title": "Privacy policy",
+    "intro": "Relay helps restaurant kitchens follow their orders and their stock. This page says what we keep about you, why, and what you can decide.",
+    "sections": [
+     {
+      "id": "short",
+      "heading": "In short",
+      "blocks": [
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "We use your information to make Relay work for your restaurant."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "We don’t sell it, we don’t show ads, and we don’t follow you on other apps or websites."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "You can delete your account in the app whenever you want."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "who",
+      "heading": "Who we are",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Relay is made by "
+         },
+         {
+          "text": "VELANI LLC",
+          "bold": true
+         },
+         {
+          "text": ", 1654 Calle Tulipan, Suite 100, San Juan, PR 00927. In this policy, “we” means VELANI LLC. For anything about privacy, write to "
+         },
+         {
+          "text": "support@thevelani.com",
+          "mail": "support@thevelani.com"
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "what",
+      "heading": "What we keep, and why",
+      "blocks": [
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Your account.",
+          "bold": true
+         },
+         {
+          "text": " Your name, your email address and your role in each restaurant, so that you can sign in and your team knows who you are."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "How you sign in.",
+          "bold": true
+         },
+         {
+          "text": " Your password, PIN and codes. We store them scrambled, in a form that can’t be turned back into the original."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Your devices.",
+          "bold": true
+         },
+         {
+          "text": " The kitchen devices your restaurant paired, where you are signed in, and since when, so that you can end a sign-in you don’t recognize."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Work in Relay.",
+          "bold": true
+         },
+         {
+          "text": " Who started, finished, corrected or changed something, and when. Also what your team types: recipes, ingredients, counts, deliveries, notes and reasons."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Orders.",
+          "bold": true
+         },
+         {
+          "text": " Dishes, quantities, table and notes, as they arrive from the point of sale. A note can say something about a guest, such as an allergy. We use it only to show it to the restaurant."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Technical records.",
+          "bold": true
+         },
+         {
+          "text": " Network address, time and result of each request, to keep Relay safe and to find faults."
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Relay doesn’t ask for your location, camera, microphone, photos or contacts. If you lock Relay with Face ID or Touch ID, your device does the check. We never receive your face or your fingerprint."
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "In a web browser, Relay keeps your sign-in and a few screen settings on that device. It uses no advertising cookies."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "source",
+      "heading": "Where it comes from",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "From you, from the owner or manager who invites you, from the devices you use Relay on, and from the point of sale your restaurant connects."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "share",
+      "heading": "Who can see it",
+      "blocks": [
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Your restaurant.",
+          "bold": true
+         },
+         {
+          "text": " People see what their role allows. Owners and managers can see the team and who did what."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Companies that work for us.",
+          "bold": true
+         },
+         {
+          "text": " "
+         },
+         {
+          "text": "Hosting company and region",
+          "open": true
+         },
+         {
+          "text": " stores the information and "
+         },
+         {
+          "text": "email company",
+          "open": true
+         },
+         {
+          "text": " delivers codes and notices. They may use it only for that, and have to protect it at least as well as this policy says."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Our own staff.",
+          "bold": true
+         },
+         {
+          "text": " "
+         },
+         {
+          "text": "Who at VELANI may reach stored information, and when",
+          "open": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Authorities,",
+          "bold": true
+         },
+         {
+          "text": " when the law requires it."
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Nobody else can collect information about you through Relay. When you get the app from Apple, Apple’s own privacy policy covers that part."
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "If you use Relay at work, your restaurant decides who is on the team and what is entered. You can also ask your restaurant about your information."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "time",
+      "heading": "How long we keep it",
+      "blocks": [
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Your account:",
+          "bold": true
+         },
+         {
+          "text": " until you delete it."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "A restaurant’s orders, stock history and record of changes:",
+          "bold": true
+         },
+         {
+          "text": " "
+         },
+         {
+          "text": "proposed: 3 years, then erased. Not built yet",
+          "open": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "A restaurant that was closed in Relay:",
+          "bold": true
+         },
+         {
+          "text": " "
+         },
+         {
+          "text": "proposed: erased 90 days after closing. Not built yet",
+          "open": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Technical and security records:",
+          "bold": true
+         },
+         {
+          "text": " "
+         },
+         {
+          "text": "proposed: 90 days. Not built yet",
+          "open": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Backups:",
+          "bold": true
+         },
+         {
+          "text": " "
+         },
+         {
+          "text": "proposed: at most 30 days. Not built yet",
+          "open": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "delete",
+      "heading": "Delete your account",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "In Relay, open "
+         },
+         {
+          "text": "Setup",
+          "bold": true
+         },
+         {
+          "text": ", then "
+         },
+         {
+          "text": "My account",
+          "bold": true
+         },
+         {
+          "text": ", then "
+         },
+         {
+          "text": "Delete account",
+          "bold": true
+         },
+         {
+          "text": ". It happens right away, and it can’t be undone. We remove your name, email address, password, PIN, codes and sign-ins from your account. If you own a restaurant, you first hand it over to a manager or close it."
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "The restaurant’s orders and stock history stay, because they belong to the restaurant. Its record of changes still shows the name that was written at the time. "
+         },
+         {
+          "text": "Proposed: replace that name with “Deleted account” too",
+          "open": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "If you can’t sign in, write to "
+         },
+         {
+          "text": "support@thevelani.com",
+          "mail": "support@thevelani.com"
+         },
+         {
+          "text": " from the email address of your account."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "rights",
+      "heading": "Your choices",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "You can ask us for a copy of your information, ask us to correct it, or ask us to delete it. Write to "
+         },
+         {
+          "text": "support@thevelani.com",
+          "mail": "support@thevelani.com"
+         },
+         {
+          "text": ". We answer within two business days, and finish the request within "
+         },
+         {
+          "text": "30 days, to confirm",
+          "open": true
+         },
+         {
+          "text": ". We may ask you to show that the account is yours."
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "If you think we didn’t treat your information properly, please tell us first. You can also go to the Puerto Rico Department of Consumer Affairs (DACO)."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "dnt",
+      "heading": "“Do Not Track”",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Some browsers can send a “Do Not Track” signal. Relay works the same with and without it, because we don’t follow anybody across websites, and we let nobody else do it."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "safety",
+      "heading": "How we protect it",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Information travels encrypted between your device and our server "
+         },
+         {
+          "text": "true once the server is hosted; Codex confirms",
+          "open": true
+         },
+         {
+          "text": ". On iPhone and iPad, your sign-in is kept in the device’s protected storage. Each restaurant’s information is kept apart from every other restaurant’s."
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "No system is perfectly safe. If something happens that puts your personal information at risk, we tell you and the authorities, as the law requires."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "children",
+      "heading": "Children",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Relay is a work tool for restaurants. It isn’t meant for children under "
+         },
+         {
+          "text": "13, to confirm",
+          "open": true
+         },
+         {
+          "text": ", and we don’t knowingly keep information about them."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "changes",
+      "heading": "When this policy changes",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "The date at the top always tells you which version you are reading. If we change something that matters to you, we write to the email address of your account at least "
+         },
+         {
+          "text": "30 days, to confirm",
+          "open": true
+         },
+         {
+          "text": " before it takes effect."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "es": {
+    "title": "Política de privacidad",
+    "intro": "Relay ayuda a las cocinas de los restaurantes a llevar sus órdenes y su inventario. Aquí te decimos qué guardamos sobre ti, para qué, y qué puedes decidir.",
+    "sections": [
+     {
+      "id": "short",
+      "heading": "En breve",
+      "blocks": [
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Usamos tu información para que Relay funcione en tu restaurante."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "No la vendemos, no mostramos anuncios y no te seguimos en otras apps ni páginas web."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Puedes eliminar tu cuenta en la app cuando quieras."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "who",
+      "heading": "Quiénes somos",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Relay es un producto de "
+         },
+         {
+          "text": "VELANI LLC",
+          "bold": true
+         },
+         {
+          "text": ", 1654 Calle Tulipan, Suite 100, San Juan, PR 00927. En esta política, “nosotros” es VELANI LLC. Para cualquier asunto de privacidad, escribe a "
+         },
+         {
+          "text": "support@thevelani.com",
+          "mail": "support@thevelani.com"
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "what",
+      "heading": "Qué guardamos y para qué",
+      "blocks": [
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Tu cuenta.",
+          "bold": true
+         },
+         {
+          "text": " Tu nombre, tu correo y tu función en cada restaurante, para que puedas entrar y tu equipo sepa quién eres."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Cómo entras.",
+          "bold": true
+         },
+         {
+          "text": " Tu contraseña, tu PIN y tus códigos. Los guardamos transformados, de manera que no se puede recuperar el original."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Tus dispositivos.",
+          "bold": true
+         },
+         {
+          "text": " Los dispositivos de cocina que vinculó tu restaurante, dónde tienes la sesión abierta y desde cuándo, para que puedas cerrar una que no reconozcas."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "El trabajo en Relay.",
+          "bold": true
+         },
+         {
+          "text": " Quién empezó, terminó, corrigió o cambió algo, y cuándo. También lo que escribe tu equipo: recetas, ingredientes, conteos, entregas, notas y motivos."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Las órdenes.",
+          "bold": true
+         },
+         {
+          "text": " Platos, cantidades, mesa y notas, como llegan del punto de venta. Una nota puede decir algo de un cliente, por ejemplo una alergia. Solo la usamos para mostrarla al restaurante."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Registros técnicos.",
+          "bold": true
+         },
+         {
+          "text": " Dirección de red, hora y resultado de cada solicitud, para mantener Relay seguro y encontrar fallas."
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Relay no te pide la ubicación, la cámara, el micrófono, las fotos ni los contactos. Si bloqueas Relay con Face ID o Touch ID, la comprobación la hace tu dispositivo. Nunca recibimos tu cara ni tu huella."
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "En un navegador web, Relay guarda tu sesión y algunos ajustes de pantalla en ese dispositivo. No usa cookies de publicidad."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "source",
+      "heading": "De dónde viene",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "De ti, del dueño o gerente que te invita, de los dispositivos en que usas Relay y del punto de venta que conecta tu restaurante."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "share",
+      "heading": "Quién puede verla",
+      "blocks": [
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Tu restaurante.",
+          "bold": true
+         },
+         {
+          "text": " Cada persona ve lo que permite su función. Los dueños y gerentes pueden ver al equipo y quién hizo qué."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Empresas que trabajan para nosotros.",
+          "bold": true
+         },
+         {
+          "text": " "
+         },
+         {
+          "text": "Empresa de alojamiento y región",
+          "open": true
+         },
+         {
+          "text": " guarda la información y "
+         },
+         {
+          "text": "empresa de correo",
+          "open": true
+         },
+         {
+          "text": " entrega los códigos y avisos. Solo pueden usarla para eso, y tienen que protegerla al menos tan bien como dice esta política."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Nuestro personal.",
+          "bold": true
+         },
+         {
+          "text": " "
+         },
+         {
+          "text": "Quién en VELANI puede ver la información guardada, y cuándo",
+          "open": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Las autoridades,",
+          "bold": true
+         },
+         {
+          "text": " cuando la ley lo exige."
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Nadie más puede recopilar información sobre ti por medio de Relay. Cuando obtienes la app de Apple, esa parte la cubre la política de privacidad de Apple."
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Si usas Relay en tu trabajo, tu restaurante decide quién está en el equipo y qué se escribe. También puedes preguntarle a tu restaurante por tu información."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "time",
+      "heading": "Cuánto tiempo la guardamos",
+      "blocks": [
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Tu cuenta:",
+          "bold": true
+         },
+         {
+          "text": " hasta que la elimines."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Las órdenes, el historial de inventario y el registro de cambios de un restaurante:",
+          "bold": true
+         },
+         {
+          "text": " "
+         },
+         {
+          "text": "propuesta: 3 años y luego se borran. Todavía no está hecho",
+          "open": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Un restaurante que se cerró en Relay:",
+          "bold": true
+         },
+         {
+          "text": " "
+         },
+         {
+          "text": "propuesta: se borra 90 días después del cierre. Todavía no está hecho",
+          "open": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Registros técnicos y de seguridad:",
+          "bold": true
+         },
+         {
+          "text": " "
+         },
+         {
+          "text": "propuesta: 90 días. Todavía no está hecho",
+          "open": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Copias de seguridad:",
+          "bold": true
+         },
+         {
+          "text": " "
+         },
+         {
+          "text": "propuesta: 30 días como máximo. Todavía no está hecho",
+          "open": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "delete",
+      "heading": "Eliminar tu cuenta",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "En Relay, abre "
+         },
+         {
+          "text": "Ajustes",
+          "bold": true
+         },
+         {
+          "text": ", luego "
+         },
+         {
+          "text": "Mi cuenta",
+          "bold": true
+         },
+         {
+          "text": " y luego "
+         },
+         {
+          "text": "Eliminar cuenta",
+          "bold": true
+         },
+         {
+          "text": ". Se hace al momento y no se puede deshacer. Borramos de tu cuenta tu nombre, correo, contraseña, PIN, códigos y sesiones. Si eres dueño de un restaurante, primero lo entregas a un gerente o lo cierras."
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Las órdenes y el historial de inventario se quedan, porque son del restaurante. Su registro de cambios sigue mostrando el nombre que se escribió en su momento. "
+         },
+         {
+          "text": "Propuesta: cambiar también ese nombre por “Cuenta eliminada”",
+          "open": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Si no puedes entrar, escribe a "
+         },
+         {
+          "text": "support@thevelani.com",
+          "mail": "support@thevelani.com"
+         },
+         {
+          "text": " desde el correo de tu cuenta."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "rights",
+      "heading": "Lo que puedes pedir",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Puedes pedirnos una copia de tu información, que la corrijamos o que la borremos. Escribe a "
+         },
+         {
+          "text": "support@thevelani.com",
+          "mail": "support@thevelani.com"
+         },
+         {
+          "text": ". Respondemos en dos días laborables y completamos la solicitud en "
+         },
+         {
+          "text": "30 días, por confirmar",
+          "open": true
+         },
+         {
+          "text": ". Es posible que te pidamos demostrar que la cuenta es tuya."
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Si crees que no tratamos bien tu información, dínoslo primero, por favor. También puedes acudir al Departamento de Asuntos del Consumidor de Puerto Rico (DACO)."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "dnt",
+      "heading": "“No rastrear” (Do Not Track)",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Algunos navegadores pueden enviar una señal de “No rastrear”. Relay funciona igual con ella o sin ella, porque no seguimos a nadie por otras páginas ni permitimos que otros lo hagan."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "safety",
+      "heading": "Cómo la protegemos",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "La información viaja cifrada entre tu dispositivo y nuestro servidor "
+         },
+         {
+          "text": "cierto cuando el servidor esté alojado; Codex lo confirma",
+          "open": true
+         },
+         {
+          "text": ". En iPhone y iPad, tu sesión queda en el almacenamiento protegido del dispositivo. La información de cada restaurante está separada de la de los demás."
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Ningún sistema es completamente seguro. Si pasa algo que ponga en riesgo tu información personal, te avisamos a ti y a las autoridades, como exige la ley."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "children",
+      "heading": "Menores",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Relay es una herramienta de trabajo para restaurantes. No es para menores de "
+         },
+         {
+          "text": "13 años, por confirmar",
+          "open": true
+         },
+         {
+          "text": ", y no guardamos a sabiendas información sobre ellos."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "changes",
+      "heading": "Cuando cambie esta política",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "La fecha de arriba siempre te dice qué versión estás leyendo. Si cambiamos algo que te importa, escribimos al correo de tu cuenta al menos "
+         },
+         {
+          "text": "30 días, por confirmar",
+          "open": true
+         },
+         {
+          "text": " antes de que empiece a valer."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "terms",
+   "en": {
+    "title": "Terms and conditions",
+    "intro": "These are the rules for using Relay. We wrote them to be read. If something isn’t clear, ask us before you accept them.",
+    "sections": [
+     {
+      "id": "agreement",
+      "heading": "The agreement",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "This is an agreement between you and "
+         },
+         {
+          "text": "VELANI LLC",
+          "bold": true
+         },
+         {
+          "text": ", 1654 Calle Tulipan, Suite 100, San Juan, PR 00927 (“we”). You accept it when you create an account or use Relay. If you accept it for a restaurant, you confirm that you are allowed to do that. Our "
+         },
+         {
+          "text": "privacy policy",
+          "bold": true
+         },
+         {
+          "text": " explains what happens to your information."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "service",
+      "heading": "What Relay does",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Relay shows a restaurant’s orders in its kitchen, and keeps count of ingredients using the recipes the restaurant enters. It is a tool for the people who cook and manage. It doesn’t replace their judgment."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "account",
+      "heading": "Your account",
+      "blocks": [
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Give your real name and an email address that you can open."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Keep your password, PIN and codes to yourself. Don’t work under another person’s PIN."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "If you think someone else is using your account, sign out of your other devices, change your password and write to "
+         },
+         {
+          "text": "support@thevelani.com",
+          "mail": "support@thevelani.com"
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "owner",
+      "heading": "If you run the restaurant",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "You decide who joins the team and what each person may do. Remove people who leave. Make sure that recipes, units and stations are right, that you may enter the information you enter, and that your team knows how Relay is used."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "food",
+      "heading": "Allergies and food safety",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Never rely on Relay alone for an allergy.",
+          "bold": true
+         },
+         {
+          "text": " Relay shows the notes that arrive with an order. A note can be missing, late or wrong. Always check with the guest and with your kitchen’s own procedure. The restaurant is responsible for the food it serves and for following health rules."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "stock",
+      "heading": "Stock numbers",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Stock in Relay is worked out from orders, recipes, deliveries and counts. It is an estimate, and only as good as what was entered. Count regularly, and check before you buy or promise something that depends on it."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "others",
+      "heading": "Point of sale and other services",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Relay can receive orders from a point of sale that your restaurant connects. That service has its own terms, and you have to follow them, as well as those of your internet or phone company. We don’t control those services, and can’t promise that they always work."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "breaks",
+      "heading": "When something stops working",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Relay needs the internet. It tells you when what you see may be out of date. Have another way to work ready, such as printed tickets, for the time when a device, the internet, a point of sale or Relay stops working."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "heading": "What isn’t allowed",
+      "blocks": [
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Using Relay for something illegal, or to harm or watch people beyond what their work needs."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Getting into accounts, restaurants or systems that aren’t yours, or testing their protection without our written permission."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Disturbing the service, copying it to sell it, or taking it apart, except where the law says you may."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "yours",
+      "heading": "What is yours, and what is ours",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Your restaurant’s information belongs to your restaurant. You allow us to store and use it only to run, protect and support Relay for you."
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Relay itself, its name and its design belong to us or to those who let us use them. You receive a personal permission to use it while these terms apply. You can’t sell it or pass it on."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "price",
+      "heading": "Price",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Not decided: free or paid, how it is billed, and refunds. If Relay is going to cost money, this section is written before anyone is charged",
+          "open": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "end",
+      "heading": "Ending",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "You can stop whenever you want by deleting your account under "
+         },
+         {
+          "text": "Setup",
+          "bold": true
+         },
+         {
+          "text": ", then "
+         },
+         {
+          "text": "My account",
+          "bold": true
+         },
+         {
+          "text": ". Closing a restaurant ends access for its whole team, and can’t be undone."
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "We may pause or end an account that breaks these terms or puts others at risk. Where we can, we tell you first and give you the chance to fix it. If we ever stop offering Relay, we tell you at least "
+         },
+         {
+          "text": "60 days, to confirm",
+          "open": true
+         },
+         {
+          "text": " before."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "liability",
+      "heading": "What we promise, and what we can’t",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "We work with care to keep Relay correct and available, but we can’t promise that it is always free of errors or interruptions. As far as the law allows, Relay is provided as it is."
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "As far as the law allows, we aren’t responsible for indirect losses, such as lost sales or spoiled food. "
+         },
+         {
+          "text": "A lawyer decides on a limit for the total amount and the exact wording",
+          "open": true
+         },
+         {
+          "text": ". Nothing here takes away rights that the law doesn’t let you give up."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "apple",
+      "heading": "If you got Relay from Apple",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "This agreement is between you and us, not with Apple. Apple isn’t responsible for Relay or what is in it."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "You may use the app on Apple devices that you own or control, as the Apple Media Services Terms and Conditions allow."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "We, not Apple, look after support and maintenance. Apple has no duty to do so."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "If the app doesn’t meet a warranty that applies, you can tell Apple, and Apple refunds the price you paid for it, if any. As far as the law allows, Apple has no other warranty duty. Everything else is up to us."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "We, not Apple, answer claims about the app: that it caused harm, that it doesn’t follow a law, or claims under consumer or privacy laws. The same is true if someone says that the app violates their intellectual property."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "You confirm that you aren’t in a country under a United States embargo or named by the United States as supporting terrorism, and that you aren’t on a United States list of prohibited or restricted parties."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Apple and its subsidiaries are third-party beneficiaries of this agreement. Once you accept it, Apple may enforce it against you."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "law",
+      "heading": "Law and disputes",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Write to us first. Most things can be solved that way. "
+         },
+         {
+          "text": "Proposed: the laws of Puerto Rico apply, and its courts decide. A lawyer confirms",
+          "open": true
+         },
+         {
+          "text": ". Consumer rights that the law gives you stay as they are."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "changes",
+      "heading": "When these terms change",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "The date at the top tells you which version you are reading. If a change matters to you, we write to the email address of your account at least "
+         },
+         {
+          "text": "30 days, to confirm",
+          "open": true
+         },
+         {
+          "text": " before it takes effect. If you don’t agree, you can delete your account before that day."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "contact",
+      "heading": "Contact",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "VELANI LLC, 1654 Calle Tulipan, Suite 100, San Juan, PR 00927. Email: "
+         },
+         {
+          "text": "support@thevelani.com",
+          "mail": "support@thevelani.com"
+         },
+         {
+          "text": ". Phone: "
+         },
+         {
+          "text": "number to publish",
+          "open": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "es": {
+    "title": "Términos y condiciones",
+    "intro": "Estas son las reglas para usar Relay. Las escribimos para que se lean. Si algo no está claro, pregúntanos antes de aceptarlas.",
+    "sections": [
+     {
+      "id": "agreement",
+      "heading": "El acuerdo",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Este es un acuerdo entre tú y "
+         },
+         {
+          "text": "VELANI LLC",
+          "bold": true
+         },
+         {
+          "text": ", 1654 Calle Tulipan, Suite 100, San Juan, PR 00927 (“nosotros”). Lo aceptas cuando creas una cuenta o usas Relay. Si lo aceptas en nombre de un restaurante, confirmas que puedes hacerlo. Nuestra "
+         },
+         {
+          "text": "política de privacidad",
+          "bold": true
+         },
+         {
+          "text": " explica qué pasa con tu información."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "service",
+      "heading": "Qué hace Relay",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Relay muestra las órdenes de un restaurante en su cocina y lleva la cuenta de los ingredientes con las recetas que escribe el restaurante. Es una herramienta para quienes cocinan y administran. No sustituye su criterio."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "account",
+      "heading": "Tu cuenta",
+      "blocks": [
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Usa tu nombre verdadero y un correo que puedas abrir."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "No compartas tu contraseña, tu PIN ni tus códigos. No trabajes con el PIN de otra persona."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Si crees que alguien más usa tu cuenta, cierra la sesión en tus otros dispositivos, cambia la contraseña y escribe a "
+         },
+         {
+          "text": "support@thevelani.com",
+          "mail": "support@thevelani.com"
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "owner",
+      "heading": "Si diriges el restaurante",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Tú decides quién entra al equipo y qué puede hacer cada persona. Quita a quienes se van. Asegúrate de que las recetas, las unidades y las estaciones estén bien, de que puedes escribir la información que escribes y de que tu equipo sabe cómo se usa Relay."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "food",
+      "heading": "Alergias y seguridad de los alimentos",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Nunca dependas solo de Relay para una alergia.",
+          "bold": true
+         },
+         {
+          "text": " Relay muestra las notas que llegan con una orden. Una nota puede faltar, llegar tarde o estar mal. Confirma siempre con el cliente y con el procedimiento de tu cocina. El restaurante es responsable de la comida que sirve y de cumplir las reglas de salud."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "stock",
+      "heading": "Los números del inventario",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "El inventario en Relay se calcula con las órdenes, las recetas, las entregas y los conteos. Es un estimado, y solo es tan bueno como lo que se escribió. Cuenta con regularidad, y revisa antes de comprar o prometer algo que dependa de él."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "others",
+      "heading": "Punto de venta y otros servicios",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Relay puede recibir órdenes de un punto de venta que conecte tu restaurante. Ese servicio tiene sus propios términos, y tienes que cumplirlos, igual que los de tu compañía de internet o teléfono. No controlamos esos servicios y no podemos prometer que siempre funcionen."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "breaks",
+      "heading": "Cuando algo deja de funcionar",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Relay necesita internet. Te avisa cuando lo que ves puede no estar al día. Ten lista otra manera de trabajar, como tickets impresos, para cuando falle un dispositivo, el internet, el punto de venta o Relay."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "use",
+      "heading": "Lo que no se permite",
+      "blocks": [
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Usar Relay para algo ilegal, o para hacer daño o vigilar a las personas más allá de lo que pide su trabajo."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Entrar en cuentas, restaurantes o sistemas que no son tuyos, o probar su protección sin nuestro permiso por escrito."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Interrumpir el servicio, copiarlo para venderlo o desarmarlo, salvo donde la ley lo permita."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "yours",
+      "heading": "Qué es tuyo y qué es nuestro",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "La información de tu restaurante es de tu restaurante. Nos permites guardarla y usarla solo para operar, proteger y dar soporte a Relay para ti."
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Relay, su nombre y su diseño son nuestros o de quienes nos permiten usarlos. Recibes un permiso personal para usarlo mientras valgan estos términos. No puedes venderlo ni pasarlo a otra persona."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "price",
+      "heading": "Precio",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Sin decidir: gratis o de pago, cómo se cobra y los reembolsos. Si Relay va a costar dinero, esta parte se escribe antes de cobrarle a nadie",
+          "open": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "end",
+      "heading": "Terminar",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Puedes dejar de usar Relay cuando quieras: elimina tu cuenta en "
+         },
+         {
+          "text": "Ajustes",
+          "bold": true
+         },
+         {
+          "text": ", luego "
+         },
+         {
+          "text": "Mi cuenta",
+          "bold": true
+         },
+         {
+          "text": ". Cerrar un restaurante termina el acceso de todo su equipo y no se puede deshacer."
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Podemos pausar o terminar una cuenta que incumpla estos términos o ponga en riesgo a otros. Cuando podamos, te avisamos antes y te damos la oportunidad de corregirlo. Si algún día dejamos de ofrecer Relay, te avisamos al menos "
+         },
+         {
+          "text": "60 días, por confirmar",
+          "open": true
+         },
+         {
+          "text": " antes."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "liability",
+      "heading": "Qué prometemos y qué no podemos prometer",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Trabajamos con cuidado para que Relay sea correcto y esté disponible, pero no podemos prometer que nunca tenga errores o interrupciones. Hasta donde la ley lo permite, Relay se ofrece tal como es."
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Hasta donde la ley lo permite, no respondemos por pérdidas indirectas, como ventas perdidas o comida dañada. "
+         },
+         {
+          "text": "Un abogado decide el límite de la cantidad total y el texto exacto",
+          "open": true
+         },
+         {
+          "text": ". Nada de esto te quita derechos a los que la ley no te deja renunciar."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "apple",
+      "heading": "Si obtuviste Relay de Apple",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Este acuerdo es entre tú y nosotros, no con Apple. Apple no es responsable de Relay ni de su contenido."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Puedes usar la app en dispositivos Apple que sean tuyos o que controles, como lo permiten los Términos y Condiciones de los Servicios Multimedia de Apple."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "El soporte y el mantenimiento nos tocan a nosotros, no a Apple. Apple no tiene obligación de darlos."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Si la app no cumple una garantía que corresponda, puedes avisar a Apple, y Apple te devuelve el precio que pagaste por ella, si lo hubo. Hasta donde la ley lo permite, Apple no tiene otra obligación de garantía. Lo demás nos toca a nosotros."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Nosotros, no Apple, respondemos a los reclamos sobre la app: que causó un daño, que no cumple una ley, o reclamos por leyes del consumidor o de privacidad. Lo mismo vale si alguien dice que la app viola su propiedad intelectual."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Confirmas que no estás en un país bajo embargo de Estados Unidos o señalado por Estados Unidos como país que apoya el terrorismo, y que no estás en una lista de Estados Unidos de personas prohibidas o restringidas."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Apple y sus subsidiarias son terceros beneficiarios de este acuerdo. Cuando lo aceptas, Apple puede hacerlo cumplir frente a ti."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "law",
+      "heading": "Ley y desacuerdos",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Escríbenos primero. Casi todo se puede resolver así. "
+         },
+         {
+          "text": "Propuesta: aplican las leyes de Puerto Rico y deciden sus tribunales. Un abogado lo confirma",
+          "open": true
+         },
+         {
+          "text": ". Los derechos que la ley te da como consumidor se quedan como están."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "changes",
+      "heading": "Cuando cambien estos términos",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "La fecha de arriba te dice qué versión estás leyendo. Si un cambio te importa, escribimos al correo de tu cuenta al menos "
+         },
+         {
+          "text": "30 días, por confirmar",
+          "open": true
+         },
+         {
+          "text": " antes de que empiece a valer. Si no estás de acuerdo, puedes eliminar tu cuenta antes de ese día."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "contact",
+      "heading": "Contacto",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "VELANI LLC, 1654 Calle Tulipan, Suite 100, San Juan, PR 00927. Correo: "
+         },
+         {
+          "text": "support@thevelani.com",
+          "mail": "support@thevelani.com"
+         },
+         {
+          "text": ". Teléfono: "
+         },
+         {
+          "text": "número por publicar",
+          "open": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "support",
+   "en": {
+    "title": "Support",
+    "intro": "Something isn’t working, or you have a question? A person reads every message.",
+    "sections": [
+     {
+      "id": "write",
+      "heading": "Write to us",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Email "
+         },
+         {
+          "text": "support@thevelani.com",
+          "mail": "support@thevelani.com"
+         },
+         {
+          "text": ". We aim to answer within two business days, Monday to Friday, except public holidays observed in Puerto Rico."
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Tell us which screen you were on, which device you use, and what happened. "
+         },
+         {
+          "text": "Never send a password, a PIN, a code or a guest’s details.",
+          "bold": true
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "signin",
+      "heading": "I can’t sign in",
+      "blocks": [
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Owners:",
+          "bold": true
+         },
+         {
+          "text": " choose "
+         },
+         {
+          "text": "Forgot password?",
+          "bold": true
+         },
+         {
+          "text": ". Use the recovery code you saved. If you confirmed your email in Relay, you can get a code by email instead."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Managers:",
+          "bold": true
+         },
+         {
+          "text": " choose "
+         },
+         {
+          "text": "Forgot password?",
+          "bold": true
+         },
+         {
+          "text": " and get a code by email, if you confirmed your email in Relay. Or ask the owner for a password code: it is made under "
+         },
+         {
+          "text": "Setup",
+          "bold": true
+         },
+         {
+          "text": ", then "
+         },
+         {
+          "text": "Team",
+          "bold": true
+         },
+         {
+          "text": ", and works once, for one hour."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Kitchen staff:",
+          "bold": true
+         },
+         {
+          "text": " you unlock the kitchen device with a PIN. If you forgot it, ask your manager for a new one."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "code",
+      "heading": "The code by email doesn’t arrive",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Look in the spam folder first. A code works for 10 minutes, and then you can send a new one. Codes only go to an email address that was confirmed in Relay, under "
+         },
+         {
+          "text": "Setup",
+          "bold": true
+         },
+         {
+          "text": ", then "
+         },
+         {
+          "text": "My account",
+          "bold": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "pair",
+      "heading": "Connect a kitchen screen",
+      "blocks": [
+       {
+        "kind": "step",
+        "number": 1,
+        "runs": [
+         {
+          "text": "On your own device, open "
+         },
+         {
+          "text": "Setup",
+          "bold": true
+         },
+         {
+          "text": ", then "
+         },
+         {
+          "text": "Devices",
+          "bold": true
+         },
+         {
+          "text": ", then "
+         },
+         {
+          "text": "Pair a device",
+          "bold": true
+         },
+         {
+          "text": ". You get a code."
+         }
+        ]
+       },
+       {
+        "kind": "step",
+        "number": 2,
+        "runs": [
+         {
+          "text": "On the kitchen device, open Relay, choose "
+         },
+         {
+          "text": "Pair this device with a kitchen",
+          "bold": true
+         },
+         {
+          "text": " and enter the code."
+         }
+        ]
+       },
+       {
+        "kind": "step",
+        "number": 3,
+        "runs": [
+         {
+          "text": "From then on, each person unlocks it with their own PIN."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "old",
+      "heading": "Tickets don’t appear, or look old",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Check the Wi-Fi of that device. Relay connects again by itself, and tells you while what you see may be out of date. Until then, work from the printed ticket or the point of sale."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "mistake",
+      "heading": "A dish was dropped or made wrong",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Open the ticket and choose "
+         },
+         {
+          "text": "Report a mistake",
+          "bold": true
+         },
+         {
+          "text": ". The kitchen gets that dish to make one more time, and only one more time. Stock goes down for the new one too, because it uses ingredients again."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "delete",
+      "heading": "Delete my account",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Open "
+         },
+         {
+          "text": "Setup",
+          "bold": true
+         },
+         {
+          "text": ", then "
+         },
+         {
+          "text": "My account",
+          "bold": true
+         },
+         {
+          "text": ", then "
+         },
+         {
+          "text": "Delete account",
+          "bold": true
+         },
+         {
+          "text": ". It happens right away and can’t be undone. If you own a restaurant, you first hand it over to a manager or close it."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "who",
+      "heading": "Who is behind Relay",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "VELANI LLC, 1654 Calle Tulipan, Suite 100, San Juan, PR 00927."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "es": {
+    "title": "Soporte",
+    "intro": "¿Algo no funciona o tienes una pregunta? Una persona lee cada mensaje.",
+    "sections": [
+     {
+      "id": "write",
+      "heading": "Escríbenos",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Correo: "
+         },
+         {
+          "text": "support@thevelani.com",
+          "mail": "support@thevelani.com"
+         },
+         {
+          "text": ". Nuestra meta es responder en dos días laborables, de lunes a viernes, excepto los días feriados que se observan en Puerto Rico."
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Dinos en qué pantalla estabas, qué dispositivo usas y qué pasó. "
+         },
+         {
+          "text": "Nunca envíes una contraseña, un PIN, un código ni datos de un cliente.",
+          "bold": true
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "signin",
+      "heading": "No puedo entrar",
+      "blocks": [
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Dueños:",
+          "bold": true
+         },
+         {
+          "text": " elige "
+         },
+         {
+          "text": "¿Olvidaste tu contraseña?",
+          "bold": true
+         },
+         {
+          "text": ". Usa el código de recuperación que guardaste. Si confirmaste tu correo en Relay, también puedes recibir un código por correo."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Gerentes:",
+          "bold": true
+         },
+         {
+          "text": " elige "
+         },
+         {
+          "text": "¿Olvidaste tu contraseña?",
+          "bold": true
+         },
+         {
+          "text": " y recibe un código por correo, si confirmaste tu correo en Relay. O pídele al dueño un código para la contraseña: se crea en "
+         },
+         {
+          "text": "Ajustes",
+          "bold": true
+         },
+         {
+          "text": ", luego "
+         },
+         {
+          "text": "Equipo",
+          "bold": true
+         },
+         {
+          "text": ", y sirve una vez, durante una hora."
+         }
+        ]
+       },
+       {
+        "kind": "item",
+        "runs": [
+         {
+          "text": "Personal de cocina:",
+          "bold": true
+         },
+         {
+          "text": " desbloqueas el dispositivo de cocina con un PIN. Si lo olvidaste, pídele uno nuevo a tu gerente."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "code",
+      "heading": "El código por correo no llega",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Mira primero en el correo no deseado. Un código sirve durante 10 minutos, y después puedes enviar uno nuevo. Los códigos solo llegan a un correo que se confirmó en Relay, en "
+         },
+         {
+          "text": "Ajustes",
+          "bold": true
+         },
+         {
+          "text": ", luego "
+         },
+         {
+          "text": "Mi cuenta",
+          "bold": true
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "pair",
+      "heading": "Conectar una pantalla de cocina",
+      "blocks": [
+       {
+        "kind": "step",
+        "number": 1,
+        "runs": [
+         {
+          "text": "En tu dispositivo, abre "
+         },
+         {
+          "text": "Ajustes",
+          "bold": true
+         },
+         {
+          "text": ", luego "
+         },
+         {
+          "text": "Dispositivos",
+          "bold": true
+         },
+         {
+          "text": " y luego "
+         },
+         {
+          "text": "Vincular un dispositivo",
+          "bold": true
+         },
+         {
+          "text": ". Recibes un código."
+         }
+        ]
+       },
+       {
+        "kind": "step",
+        "number": 2,
+        "runs": [
+         {
+          "text": "En el dispositivo de cocina, abre Relay, elige "
+         },
+         {
+          "text": "Vincular este dispositivo con una cocina",
+          "bold": true
+         },
+         {
+          "text": " y escribe el código."
+         }
+        ]
+       },
+       {
+        "kind": "step",
+        "number": 3,
+        "runs": [
+         {
+          "text": "Desde ese momento, cada persona lo desbloquea con su propio PIN."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "old",
+      "heading": "Las órdenes no aparecen o se ven viejas",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Revisa el Wi-Fi de ese dispositivo. Relay se conecta de nuevo solo, y te avisa mientras lo que ves puede no estar al día. Hasta entonces, trabaja con el ticket impreso o el punto de venta."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "mistake",
+      "heading": "Un plato se cayó o salió mal",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Abre la orden y elige "
+         },
+         {
+          "text": "Avisar de un error",
+          "bold": true
+         },
+         {
+          "text": ". La cocina recibe ese plato para hacerlo una vez más, y solo una vez más. El inventario también baja por el nuevo, porque vuelve a usar ingredientes."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "delete",
+      "heading": "Eliminar mi cuenta",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Abre "
+         },
+         {
+          "text": "Ajustes",
+          "bold": true
+         },
+         {
+          "text": ", luego "
+         },
+         {
+          "text": "Mi cuenta",
+          "bold": true
+         },
+         {
+          "text": " y luego "
+         },
+         {
+          "text": "Eliminar cuenta",
+          "bold": true
+         },
+         {
+          "text": ". Se hace al momento y no se puede deshacer. Si eres dueño de un restaurante, primero lo entregas a un gerente o lo cierras."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "who",
+      "heading": "Quién está detrás de Relay",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "VELANI LLC, 1654 Calle Tulipan, Suite 100, San Juan, PR 00927."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

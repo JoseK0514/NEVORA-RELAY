@@ -3,8 +3,10 @@
 // Hosts and pages are written without "https://" (in this kind of file "//" starts a comment).
 
 // The approved production server, for example a name like api.example.com
+// Proposed for production, not live and not approved yet: api.relay.nevora.team
 RELAY_API_HOST =
 
 // The public privacy policy and support pages, for example www.example.com/privacy
+// Proposed, not live yet: relay.nevora.team/privacy and relay.nevora.team/support
 RELAY_PRIVACY_PAGE =
 RELAY_SUPPORT_PAGE =

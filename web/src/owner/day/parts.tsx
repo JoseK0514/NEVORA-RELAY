@@ -167,16 +167,66 @@ const ZONES: string[] = (() => {
   return known.includes('UTC') ? known : [...known, 'UTC'];
 })();
 
+/** A long list to choose one from, found by typing a part of its name. */
+export function SearchSheet({ title, placeholder, nothing, options, matching, value, onPick, onClose, testId }: {
+  title: string;
+  placeholder: string;
+  /** Said when nothing matches. */
+  nothing: string;
+  options: readonly { value: string; label: string }[];
+  /** The ones a search finds. */
+  matching: (search: string) => readonly { value: string; label: string }[];
+  value: string;
+  onPick: (value: string) => void;
+  onClose: () => void;
+  testId: string;
+}) {
+  const [search, setSearch] = useState('');
+  const found = search.trim() ? matching(search) : options;
+  return (
+    <Sheet title={title} onClose={onClose} testId={`${testId}-sheet`}>
+      {/* Return only searches here: it must not send the form this field belongs to. */}
+      <Field label="Search">
+        {(id) => <input id={id} type="search" autoComplete="off" placeholder={placeholder} value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()} data-testid={`${testId}-search`} />}
+      </Field>
+      <p className={found.length === 0 ? 'quiet' : 'sr-only'} role="status">
+        {found.length === 0 ? nothing : search.trim() ? `${found.length} found` : ''}
+      </p>
+      <ul className="d-zones">
+        {found.map((option) => (
+          <li key={option.value}>
+            <button
+              type="button"
+              className="o-row o-row-link"
+              aria-pressed={option.value === value}
+              onClick={() => {
+                onPick(option.value);
+                onClose();
+              }}
+            >
+              <span className="o-words">{option.label}</span>
+              {option.value === value ? (
+                <span className="tone-info">
+                  <Icon name="check" size={18} />
+                </span>
+              ) : null}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <div className="sheet-actions">
+        <ActionButton title="Cancel" kind="plain" onClick={onClose} />
+      </div>
+    </Sheet>
+  );
+}
+
+const zoneOption = (zone: string) => ({ value: zone, label: zoneName(zone) });
+
 /** The time zone, chosen from a list that can be searched: there are several hundred. */
 export function ZoneField({ value, onChange }: { value: string; onChange: (zone: string) => void }) {
   const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState('');
   const zones = ZONES.includes(value) || !value ? ZONES : [value, ...ZONES];
-  const found = zonesMatching(zones, search);
-  const close = () => {
-    setOpen(false);
-    setSearch('');
-  };
   return (
     <>
       <Field label="Time zone">
@@ -188,38 +238,7 @@ export function ZoneField({ value, onChange }: { value: string; onChange: (zone:
         )}
       </Field>
       {open ? (
-        <Sheet title="Time zone" onClose={close} testId="zone-sheet">
-          {/* Return only searches here: it must not send the form this field belongs to. */}
-          <Field label="Search">
-            {(id) => <input id={id} type="search" autoComplete="off" placeholder="City or region" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.preventDefault()} data-testid="zone-search" />}
-          </Field>
-          {found.length === 0 ? <p className="quiet">No time zone matches.</p> : null}
-          <ul className="d-zones">
-            {found.map((zone) => (
-              <li key={zone}>
-                <button
-                  type="button"
-                  className="o-row o-row-link"
-                  aria-pressed={zone === value}
-                  onClick={() => {
-                    onChange(zone);
-                    close();
-                  }}
-                >
-                  <span className="o-words">{zoneName(zone)}</span>
-                  {zone === value ? (
-                    <span className="tone-info">
-                      <Icon name="check" size={18} />
-                    </span>
-                  ) : null}
-                </button>
-              </li>
-            ))}
-          </ul>
-          <div className="sheet-actions">
-            <ActionButton title="Cancel" kind="plain" onClick={close} />
-          </div>
-        </Sheet>
+        <SearchSheet title="Time zone" placeholder="City or region" nothing="No time zone matches." options={zones.map(zoneOption)} matching={(search) => zonesMatching(zones, search).map(zoneOption)} value={value} onPick={onChange} onClose={() => setOpen(false)} testId="zone" />
       ) : null}
     </>
   );

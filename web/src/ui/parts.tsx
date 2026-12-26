@@ -321,7 +321,7 @@ export function Banner({ text, tone, action, onAction, testId }: { text: string;
  * A sheet over the board. It closes by its Cancel button, by Escape, or by finishing; a stray tap
  * outside never throws away what was typed.
  */
-export function Sheet({ title, onClose, children, testId, alert = false, describedBy }: { title: string; onClose: () => void; children: ReactNode; testId?: string; alert?: boolean; describedBy?: string }) {
+export function Sheet({ title, onClose, children, testId, alert = false, describedBy, className }: { title: string; onClose: () => void; children: ReactNode; testId?: string; alert?: boolean; describedBy?: string; className?: string }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   // A layout effect: the sheet is closed while it is still in the page. Only then does the browser
@@ -340,7 +340,7 @@ export function Sheet({ title, onClose, children, testId, alert = false, describ
   return (
     <dialog
       ref={ref}
-      className="sheet"
+      className={className ? `sheet ${className}` : 'sheet'}
       role={alert ? 'alertdialog' : undefined}
       aria-labelledby={titleId}
       aria-describedby={describedBy}

@@ -217,7 +217,7 @@ function InviteSheet({ team, done, onClose }: { team: Team; done: (code: string)
   return (
     <FormSheet title="Invite" confirm="Create code" disabled={!valid} runner={runner} submit={submit} onClose={onClose} testId="invite-sheet">
       <Field label="Name">{(id) => <input id={id} autoComplete="off" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} data-testid="invite-name" />}</Field>
-      <Field label="Email" hint="The email identifies the account. Relay doesn’t send anything to it.">
+      <Field label="Email" hint="The email identifies the account. Relay doesn’t send the invitation to it.">
         {(id, describedBy) => <input id={id} type="email" autoComplete="off" autoCapitalize="none" spellCheck={false} aria-describedby={describedBy} value={email} onChange={(e) => setEmail(e.target.value)} data-testid="invite-email" />}
       </Field>
       <Choices
