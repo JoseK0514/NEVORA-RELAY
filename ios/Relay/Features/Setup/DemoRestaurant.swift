@@ -12,7 +12,7 @@ struct OpenDemoSection: View {
     private var hasDemo: Bool { model.session?.businesses.contains { $0.isDemo } ?? false }
 
     var body: some View {
-        Section {
+        FormSection {
             Button {
                 Task { await runner.run("open-demo") { try await model.openDemo() } }
             } label: {
@@ -46,7 +46,7 @@ struct DemoSection: View {
     private var ownRestaurant: SessionOverview.Business? { model.session?.businesses.first { !$0.isDemo && !$0.locations.isEmpty } }
 
     var body: some View {
-        Section {
+        FormSection {
             SampleOrderButton(runner: runner) { sending in
                 HStack(spacing: 12) {
                     Label("Send a sample order", systemImage: "paperplane")

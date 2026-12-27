@@ -26,7 +26,7 @@ struct InventoryScreen: View {
     var body: some View {
         LoadedContent(loader: loader, retry: load) { inventory in
             List {
-                Section {
+                FormSection {
                     Picker("Show", selection: $filter) {
                         Text("All").tag("all")
                         Text("Stock alerts").tag("attention")
@@ -48,7 +48,7 @@ struct InventoryScreen: View {
                         && (words.isEmpty || ingredient.name.localizedStandardContains(words))
                 }
                 if inventory.ingredients.isEmpty {
-                    Section {
+                    FormSection {
                         ContentUnavailableView {
                             Label("No ingredients yet", systemImage: "shippingbox")
                         } description: {
@@ -56,14 +56,14 @@ struct InventoryScreen: View {
                         }
                     }
                 } else if shown.isEmpty, !words.isEmpty {
-                    Section { ContentUnavailableView.search(text: words) }
+                    FormSection { ContentUnavailableView.search(text: words) }
                 } else if shown.isEmpty {
-                    Section {
+                    FormSection {
                         // About ingredients only: menu items that still need setting up are listed below.
-                        Label("No stock alerts", systemImage: "checkmark.circle").foregroundStyle(.secondary)
+                        Label("No stock alerts", systemImage: "checkmark.circle").foregroundStyle(Color.quiet)
                     }
                 } else {
-                    Section {
+                    FormSection {
                         ForEach(shown) { ingredient in
                             NavigationLink {
                                 IngredientDetailScreen(workspace: workspace, ingredientId: ingredient.id)
@@ -77,7 +77,7 @@ struct InventoryScreen: View {
                     }
                 }
                 if !inventory.missingCoverage.isEmpty {
-                    Section {
+                    FormSection {
                         ForEach(inventory.missingCoverage) { item in
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(item.name).font(.headline)
@@ -149,7 +149,7 @@ struct IngredientRow: View {
             Text("\(Quantity.display(ingredient.onHand, unit: ingredient.baseUnit)) on hand · \(Quantity.display(ingredient.reserved, unit: ingredient.baseUnit)) reserved")
                 .font(.subheadline)
                 .monospacedDigit()
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.quiet)
             if ingredient.openCountId != nil {
                 StatusBadge(text: String(localized: "Count in progress"), tone: .info, symbol: "number.circle.fill")
             }
@@ -180,7 +180,7 @@ struct AddIngredientSheet: View {
 
     var body: some View {
         FormSheet(title: String(localized: "Add ingredient"), confirmTitle: String(localized: "Add"), confirmDisabled: !valid, staysPut: true, runner: runner, confirm: submit) {
-            Section {
+            FormSection {
                 TextField("Name", text: $name).accessibilityIdentifier("ingredient-name")
                 UnitButtons(label: String(localized: "Tracked in"), units: units, unit: $unit)
             } footer: {
@@ -191,7 +191,7 @@ struct AddIngredientSheet: View {
                     Text("Stock for this ingredient is always kept in this unit. Pack sizes like “case” can be added afterwards.")
                 }
             }
-            Section {
+            FormSection {
                 amountField(String(localized: "On hand now (\(Quantity.unitLabel(unit)))"), text: $opening, identifier: "ingredient-opening")
                 amountField(String(localized: "Warn when below (\(Quantity.unitLabel(unit)))"), text: $threshold, identifier: "ingredient-threshold")
             } footer: {
@@ -208,7 +208,7 @@ struct AddIngredientSheet: View {
         VStack(alignment: .leading, spacing: 0) {
             Text(label)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.quiet)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityHidden(true)
             TextField(label, text: text, prompt: Text(verbatim: "0"))
@@ -272,7 +272,7 @@ struct IngredientDetailScreen: View {
             let ingredient = detail.ingredient
             List {
                 if mode == .summary {
-                    Section {
+                    FormSection {
                         StockFigures(onHand: ingredient.onHand, reserved: ingredient.reserved, available: ingredient.available, unit: ingredient.baseUnit)
                         SideBySide(spacing: 8) {
                             StockStatusBadge(status: ingredient.status)
@@ -295,7 +295,7 @@ struct IngredientDetailScreen: View {
                             }
                             .font(.subheadline)
                             .monospacedDigit()
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.quiet)
                             .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("stock-today")
                         }
@@ -305,7 +305,7 @@ struct IngredientDetailScreen: View {
                         }
                     }
                 } else {
-                    Section {
+                    FormSection {
                         if let threshold = ingredient.lowStockThreshold {
                             ValueRow(label: String(localized: "Low-stock warning"), value: String(localized: "Below \(Quantity.display(threshold, unit: ingredient.baseUnit))"))
                         }
@@ -316,13 +316,13 @@ struct IngredientDetailScreen: View {
                             .frame(minHeight: 44)
                             .accessibilityIdentifier("action-threshold")
                         } else if ingredient.lowStockThreshold == nil {
-                            Text("No warning level set").foregroundStyle(.secondary)
+                            Text("No warning level set").foregroundStyle(Color.quiet)
                         }
                     } header: {
                         Text("Warning level")
                     }
                     if workspace.can("inventory.manage") {
-                        Section("Name") {
+                        FormSection("Name") {
                             Text(ingredient.name)
                             Button { sheet = .rename } label: { Label("Rename", systemImage: "pencil") }
                                 .frame(minHeight: 44)
@@ -330,7 +330,7 @@ struct IngredientDetailScreen: View {
                         }
                     }
                     if workspace.can("inventory.manage"), !detail.counts.contains(where: { $0.status == "open" }) {
-                        Section {
+                        FormSection {
                             Button {
                                 startLongCount()
                             } label: {
@@ -346,7 +346,7 @@ struct IngredientDetailScreen: View {
                 }
 
                 ForEach(detail.counts.filter { $0.status == "open" }) { count in
-                    Section {
+                    FormSection {
                         ValueRow(label: String(localized: "Expected when the count started"), value: Quantity.display(count.expectedAtCutoff, unit: ingredient.baseUnit))
                         if let observed = count.observedQuantity {
                             ValueRow(label: String(localized: "Counted"), value: Quantity.display(observed, unit: ingredient.baseUnit))
@@ -390,7 +390,7 @@ struct IngredientDetailScreen: View {
                 }
 
                 if mode == .summary {
-                    Section {
+                    FormSection {
                         NavigationLink {
                             IngredientDetailScreen(workspace: workspace, ingredientId: ingredientId, mode: .records)
                         } label: {
@@ -398,7 +398,7 @@ struct IngredientDetailScreen: View {
                                 Text("Details")
                                 Text("History, reserved for tickets, pack sizes, warning level, name, recipes")
                                     .font(.footnote)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Color.quiet)
                             }
                         }
                         .accessibilityIdentifier("ingredient-details")
@@ -406,7 +406,7 @@ struct IngredientDetailScreen: View {
                 }
 
                 if mode == .records, !detail.reservations.isEmpty {
-                    Section("Reserved for tickets") {
+                    FormSection("Reserved for tickets") {
                         ForEach(detail.reservations) { reservation in
                             RowLink(allowed: workspace.can("orders.view")) {
                                 OrderDetailScreen(workspace: workspace, orderId: reservation.orderId)
@@ -420,9 +420,9 @@ struct IngredientDetailScreen: View {
                 }
 
                 if mode == .records {
-                Section {
+                FormSection {
                     if detail.movements.isEmpty {
-                        Text("No stock changes recorded yet.").foregroundStyle(.secondary)
+                        Text("No stock changes recorded yet.").foregroundStyle(Color.quiet)
                     }
                     let firstPage = Set(detail.movements.map(\.id))
                     ForEach(detail.movements + older.filter { !firstPage.contains($0.id) }) { movement in
@@ -452,28 +452,28 @@ struct IngredientDetailScreen: View {
 
                 let closed = detail.counts.filter { $0.status != "open" }
                 if !closed.isEmpty {
-                    Section("Past counts") {
+                    FormSection("Past counts") {
                         ForEach(closed) { count in
                             VStack(alignment: .leading, spacing: 4) {
                                 NameAndMore {
                                     countBadge(count)
                                 } more: {
                                     if let at = count.finalizedAt {
-                                        Text(Format.dateTime(at, timeZone: workspace.timeZone)).font(.caption).foregroundStyle(.secondary)
+                                        Text(Format.dateTime(at, timeZone: workspace.timeZone)).font(.caption).foregroundStyle(Color.quiet)
                                     }
                                 }
                                 Text(String(localized: "Expected \(Quantity.display(count.expectedAtCutoff, unit: ingredient.baseUnit)) · counted \(Quantity.display(count.observedQuantity, unit: ingredient.baseUnit))") + (count.adjustment.map { " · " + String(localized: "adjusted \(Quantity.signed($0, unit: ingredient.baseUnit))") } ?? ""))
                                     .font(.subheadline)
                                     .monospacedDigit()
-                                if let reason = count.statusReason { Text(reason).font(.subheadline).foregroundStyle(.secondary) }
-                                if let by = count.finalizedBy { Text("By \(by)").font(.caption).foregroundStyle(.secondary) }
+                                if let reason = count.statusReason { Text(reason).font(.subheadline).foregroundStyle(Color.quiet) }
+                                if let by = count.finalizedBy { Text("By \(by)").font(.caption).foregroundStyle(Color.quiet) }
                             }
                             .accessibilityElement(children: .combine)
                         }
                     }
                 }
 
-                Section {
+                FormSection {
                     ForEach(detail.conversions) { conversion in
                         ValueRow(label: "1 \(conversion.fromUnit)", value: Quantity.display(conversion.basePerUnit, unit: ingredient.baseUnit))
                     }
@@ -487,7 +487,7 @@ struct IngredientDetailScreen: View {
                 }
 
                 if !detail.usedByRecipes.isEmpty {
-                    Section("Used in") {
+                    FormSection("Used in") {
                         ForEach(detail.usedByRecipes) { recipe in Text(recipe.name) }
                     }
                 }
@@ -635,11 +635,11 @@ struct IngredientDetailScreen: View {
             } more: {
                 Text(Quantity.signed(movement.quantity, unit: unit)).monospacedDigit().font(.headline)
             }
-            Text(trace(movement)).font(.subheadline).foregroundStyle(.secondary)
+            Text(trace(movement)).font(.subheadline).foregroundStyle(Color.quiet)
             if let reason = movement.reason, !reason.isEmpty {
-                Text("Reason: \(reason)").font(.subheadline).foregroundStyle(.secondary)
+                Text("Reason: \(reason)").font(.subheadline).foregroundStyle(Color.quiet)
             }
-            Text("On hand after: \(Quantity.display(movement.onHandAfter, unit: unit))").font(.caption).monospacedDigit().foregroundStyle(.secondary)
+            Text("On hand after: \(Quantity.display(movement.onHandAfter, unit: unit))").font(.caption).monospacedDigit().foregroundStyle(Color.quiet)
             if movement.correctedByMovementId != nil {
                 StatusBadge(text: String(localized: "Reversed by a later entry"), tone: .neutral, symbol: "arrow.uturn.backward")
             }
@@ -763,14 +763,14 @@ struct StockEntrySheet: View {
 
     var body: some View {
         FormSheet(title: title, confirmTitle: String(localized: "Save"), confirmDisabled: !valid, staysPut: true, runner: runner, confirm: submit) {
-            Section {
+            FormSection {
                 TextField("Quantity", text: $quantity)
                     .keyboardType(.decimalPad)
                     .accessibilityIdentifier("quantity-field")
                 if units.count > 1 {
                     UnitButtons(units: units, unit: $unit)
                 } else {
-                    LabeledContent("Unit", value: Quantity.unitLabel(unit))
+                    ValueRow(label: String(localized: "Unit"), value: Quantity.unitLabel(unit))
                 }
             } header: {
                 Text(ingredient.name)
@@ -781,13 +781,13 @@ struct StockEntrySheet: View {
             }
             switch kind {
             case .receive:
-                Section {
+                FormSection {
                     TextField("Note (optional)", text: $note).accessibilityIdentifier("note-field")
                 } footer: {
                     Text("Added to what is on hand now: \(onHand).").accessibilityIdentifier("stock-effect")
                 }
             case .spoilage:
-                Section {
+                FormSection {
                     ReasonField(text: $note, suggestions: [
                         String(localized: "Out of date"), String(localized: "Dropped"), String(localized: "Damaged on delivery"),
                         String(localized: "Left out too long"),
@@ -796,14 +796,14 @@ struct StockEntrySheet: View {
                     Text("Taken off what is on hand now: \(onHand). For raw ingredients that were thrown away. Cooked food that was wasted is recorded on the ticket instead, so stock isn’t taken twice.")
                 }
             case .count:
-                Section {
+                FormSection {
                     Toggle("Stock moved while I was counting and I’m not sure it’s included", isOn: $ambiguous)
                         .accessibilityIdentifier("count-ambiguous")
                 } footer: {
                     Text("If you’re not sure, the count is marked “Needs recount” instead of guessing.")
                 }
             case .countNow:
-                Section {} footer: {
+                FormSection {} footer: {
                     Text("Enter what is on the shelf right now. On hand is \(onHand) and becomes this number. The difference is recorded in the history. Stock held for open tickets stays held.")
                 }
             }
@@ -852,7 +852,7 @@ struct ConversionSheet: View {
     var body: some View {
         FormSheet(title: String(localized: "Pack size"), confirmTitle: String(localized: "Save"),
                   confirmDisabled: name.trimmingCharacters(in: .whitespaces).isEmpty || Quantity.parseInput(amount) == nil, runner: runner, confirm: submit) {
-            Section {
+            FormSection {
                 TextField("Pack name, e.g. case", text: $name)
                     .textInputAutocapitalization(.never)
                     .accessibilityIdentifier("pack-name")
@@ -891,7 +891,7 @@ struct ThresholdSheet: View {
     var body: some View {
         FormSheet(title: String(localized: "Low-stock warning"), confirmTitle: String(localized: "Save"),
                   confirmDisabled: !amount.isEmpty && Quantity.parseInput(amount) == nil, runner: runner, confirm: submit) {
-            Section {
+            FormSection {
                 TextField("Warn when available is below (\(Quantity.unitLabel(ingredient.baseUnit)))", text: $amount)
                     .keyboardType(.decimalPad)
             } footer: {
@@ -937,7 +937,7 @@ struct RenameIngredientSheet: View {
     var body: some View {
         FormSheet(title: String(localized: "Rename"), confirmTitle: String(localized: "Save"),
                   confirmDisabled: typed.isEmpty || typed == ingredient.name, runner: runner, confirm: submit) {
-            Section {
+            FormSection {
                 TextField("Name", text: $name).accessibilityIdentifier("rename-ingredient")
             } footer: {
                 Text("Recipes and history show the new name. The stock doesn’t change.")

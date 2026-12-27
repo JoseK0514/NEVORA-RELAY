@@ -186,7 +186,7 @@ private struct ShieldView: View {
                 .accessibilityAddTraits(.isHeader)
             if lock.cannotAsk {
                 Text("This device has no passcode any more, so Relay can’t check that it’s you. Sign out, then sign in again.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
                     .multilineTextAlignment(.center)
                     .accessibilityIdentifier("lock-unavailable")
             } else {

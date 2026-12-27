@@ -12,7 +12,7 @@ struct MyAccountScreen: View {
     var body: some View {
         List {
             if let user = model.session?.user {
-                Section {
+                FormSection {
                     ValueRow(label: String(localized: "Name"), value: user.displayName)
                         .accessibilityIdentifier("account-name")
                     if let email = user.email {
@@ -48,7 +48,7 @@ struct MyAccountScreen: View {
                         Text("Once it’s confirmed, you can get back in with a code by email.")
                     }
                 }
-                Section {
+                FormSection {
                     if model.hasPassword {
                         NavigationLink("Change password") { ChangePasswordScreen() }
                             .accessibilityIdentifier("my-password")
@@ -64,7 +64,7 @@ struct MyAccountScreen: View {
                                 if model.savedRecoveryCode == nil {
                                     Text("Not saved yet. You need it if you forget your password.")
                                         .font(.footnote)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(Color.quiet)
                                 }
                             }
                             .fixedSize(horizontal: false, vertical: true)
@@ -74,12 +74,12 @@ struct MyAccountScreen: View {
                 } header: {
                     Text("Getting in")
                 }
-                Section {
+                FormSection {
                     NavigationLink("Where you’re signed in") { SignInsScreen() }
                         .accessibilityIdentifier("my-sign-ins")
                 }
                 if !model.isPaired { AppLockSection(lock: model.appLock, account: user.id) }
-                Section {
+                FormSection {
                     NavigationLink { DeleteAccountScreen() } label: {
                         Text("Delete account").foregroundStyle(Color.statusCritical)
                     }
@@ -130,7 +130,7 @@ private struct AppLockSection: View {
 
     var body: some View {
         let kind = lock.kind
-        Section {
+        FormSection {
             if kind != .none || lock.isOn {
                 Toggle(isOn: Binding(get: { lock.isOn }, set: { change(to: $0) })) {
                     Text(kind == .passcode || kind == .none ? String(localized: "Ask for the passcode") : String(localized: "Ask for \(kind.name)"))
@@ -139,7 +139,7 @@ private struct AppLockSection: View {
                 .disabled(lock.isAsking)
                 .accessibilityIdentifier("app-lock")
             } else {
-                Text("Set a passcode on this device to lock Relay with it.").foregroundStyle(.secondary)
+                Text("Set a passcode on this device to lock Relay with it.").foregroundStyle(Color.quiet)
             }
         } footer: {
             if let problem {
@@ -186,7 +186,7 @@ struct ChangeEmailScreen: View {
 
     var body: some View {
         Form {
-            Section {
+            FormSection {
                 EmailField(title: String(localized: "New email"), text: $email, identifier: "new-email")
                     .focused($typing)
             } footer: {
@@ -199,7 +199,7 @@ struct ChangeEmailScreen: View {
             ProofSection(password: $password, problem: passwordProblem, identifier: "new-email-password", codePending: runner.busy,
                          askForCode: { Task { await prove() } })
             if model.hasPassword {
-                Section {
+                FormSection {
                     ActionButton(title: String(localized: "Send code"), pending: runner.isPending("email")) { Task { await send() } }
                         .formButton()
                         .accessibilityIdentifier("new-email-send")
@@ -292,7 +292,7 @@ struct CreatePasswordScreen: View {
 
     var body: some View {
         Form {
-            Section {
+            FormSection {
                 ActionButton(title: String(localized: "Send code"), pending: runner.isPending("proof")) { Task { await ask() } }
                     .formButton()
                     .accessibilityIdentifier("create-password-send")
@@ -341,13 +341,13 @@ struct SignInsScreen: View {
     var body: some View {
         LoadedContent(loader: loader, retry: load) { list in
             List {
-                Section {
+                FormSection {
                     ForEach(list.ordered) { one in row(one) }
                 } footer: {
                     if list.others == 0 { Text("You aren’t signed in anywhere else.").accessibilityIdentifier("no-other-sign-ins") }
                 }
                 if list.others > 0 {
-                    Section {
+                    FormSection {
                         Button(role: .destructive) { endingOthers = true } label: { Text("Sign out of other devices").tapRow() }
                             .disabled(runner.busy)
                             .accessibilityIdentifier("end-other-sign-ins")
@@ -387,9 +387,9 @@ struct SignInsScreen: View {
                 Text(one.name)
                 Text(one.current ? String(localized: "This device") : String(localized: "Last used \(Format.dateTime(one.lastActiveAt))"))
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
                 if one.trusted {
-                    Text("Stays signed in until \(Format.dateTime(one.expiresAt))").font(.footnote).foregroundStyle(.secondary)
+                    Text("Stays signed in until \(Format.dateTime(one.expiresAt))").font(.footnote).foregroundStyle(Color.quiet)
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
@@ -440,7 +440,7 @@ struct ChangePinScreen: View {
 
     var body: some View {
         Form {
-            Section {
+            FormSection {
                 SecureField("New PIN (4 to 8 digits)", text: $pin)
                     // Its name once something is typed, when the words in the field are gone.
                     .accessibilityLabel(Text("New PIN (4 to 8 digits)"))
@@ -459,7 +459,7 @@ struct ChangePinScreen: View {
                     Text("Your PIN unlocks shared kitchen devices as you. Don’t share it.")
                 }
             }
-            Section {
+            FormSection {
                 ActionButton(title: String(localized: "Save PIN"), pending: runner.isPending("pin")) { save() }
                     .formButton()
                     .accessibilityIdentifier("pin-save")
@@ -537,7 +537,7 @@ struct RecoveryCodeScreen: View {
 
     var body: some View {
         Form {
-            Section {
+            FormSection {
                 if let made {
                     ValueRow(label: String(localized: "Made"), value: Format.dateTime(made, timeZone: model.workspace?.timeZone))
                         .accessibilityIdentifier("recovery-code-made")
@@ -552,7 +552,7 @@ struct RecoveryCodeScreen: View {
                     .accessibilityIdentifier("recovery-code-hint")
             }
             if unsure {
-                Section {
+                FormSection {
                     Banner(text: String(localized: "Relay didn’t answer, so the code you had may no longer work. Make a new one once you’re connected."), tone: .warning)
                         .listRowInsets(EdgeInsets())
                         .accessibilityIdentifier("recovery-code-unsure")
@@ -562,7 +562,7 @@ struct RecoveryCodeScreen: View {
                          askForCode: { Task { await askForCode() } })
                 .focused($typing)
             if model.hasPassword {
-                Section {
+                FormSection {
                     ActionButton(title: made == nil ? String(localized: "Make a recovery code") : String(localized: "Make a new code"),
                                  pending: runner.isPending("recovery-code")) { Task { await makeByPassword() } }
                         .formButton()
@@ -649,12 +649,12 @@ struct ChangePasswordScreen: View {
 
     var body: some View {
         Form {
-            Section {
+            FormSection {
                 // Shown, and there for a password manager: it saves the new password under this name.
                 if let email = model.session?.user.email {
                     TextField("Email", text: .constant(email))
                         .credentialType(.username)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                         .disabled(true)
                 }
                 SecureField("Current password", text: $current)
@@ -672,7 +672,7 @@ struct ChangePasswordScreen: View {
                     Text("At least \(model.minimumPasswordLength) characters. You are signed out on your other devices.")
                 }
             }
-            Section {
+            FormSection {
                 ActionButton(title: String(localized: "Change password"), pending: runner.isPending("password")) { save() }
                     .formButton()
                     .accessibilityIdentifier("password-save")

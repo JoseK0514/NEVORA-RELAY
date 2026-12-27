@@ -22,18 +22,18 @@ struct AddLocationScreen: View {
 
     var body: some View {
         Form {
-            Section {
+            FormSection {
                 TextField("Name, e.g. Harbor branch", text: $name)
                     .properName()
                     .accessibilityIdentifier("new-location-name")
             } footer: {
                 Text("The new location starts empty, with its own menu, stations, stock, devices and team. Nothing changes at the others.")
             }
-            Section {
+            FormSection {
                 NavigationLink {
                     TimeZonePicker(selection: $timezone)
                 } label: {
-                    LabeledContent("Time zone", value: timezone.replacingOccurrences(of: "_", with: " "))
+                    ValueRow(label: String(localized: "Time zone"), value: timezone.replacingOccurrences(of: "_", with: " "))
                 }
                 .accessibilityIdentifier("new-location-timezone")
                 DatePicker("Service day starts at", selection: $cutoff, displayedComponents: .hourAndMinute)
@@ -41,7 +41,7 @@ struct AddLocationScreen: View {
             } footer: {
                 Text("Orders placed after midnight but before this time count toward the previous day. You can change both later.")
             }
-            Section {
+            FormSection {
                 ActionButton(title: String(localized: "Add location"), symbol: "plus", pending: runner.isPending("add-location"), disabled: cleanName.isEmpty) {
                     Task {
                         await runner.run("add-location") {

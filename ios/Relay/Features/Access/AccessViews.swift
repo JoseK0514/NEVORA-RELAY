@@ -20,12 +20,12 @@ struct WelcomeView: View {
         NavigationStack {
             Form {
                 NoticeSection()
-                Section {
+                FormSection {
                     RelayMark(size: 72)
                         .frame(maxWidth: .infinity)
                         .formButton()
                 }
-                Section {
+                FormSection {
                     EmailField(text: $email, identifier: "signin-email")
                         .focused($focus, equals: .email)
                         .submitLabel(.next)
@@ -46,12 +46,12 @@ struct WelcomeView: View {
                     }
                 }
                 KeepSignedInSection()
-                Section {
+                FormSection {
                     ActionButton(title: String(localized: "Sign in"), pending: runner.isPending("signin"), action: signIn)
                         .formButton()
                         .accessibilityIdentifier("signin-submit")
                 }
-                Section {
+                FormSection {
                     if model.sendsEmail {
                         NavigationLink(value: Route.emailCode) {
                             Label("Email me a code", systemImage: "envelope")
@@ -63,7 +63,7 @@ struct WelcomeView: View {
                     }
                     .accessibilityIdentifier("go-forgot-password")
                 }
-                Section("New here?") {
+                FormSection("New here?") {
                     NavigationLink(value: Route.signUp) {
                         Label("Set up a restaurant", systemImage: "building.2")
                     }
@@ -140,7 +140,7 @@ struct ForgotPasswordView: View {
 
     var body: some View {
         List {
-            Section {
+            FormSection {
                 if model.sendsEmail {
                     NavigationLink(value: Way.email) {
                         ExplainedRow(title: String(localized: "Get a code by email"), about: String(localized: "If you confirmed your email in Relay."))
@@ -158,7 +158,7 @@ struct ForgotPasswordView: View {
             } header: {
                 Text("How do you want to choose a new password?").formIntroduction()
             }
-            Section("Lost your recovery code?") {
+            FormSection("Lost your recovery code?") {
                 VStack(alignment: .leading, spacing: 10) {
                     if model.sendsEmail {
                         Text("If you confirmed your email, get a code by email instead.")
@@ -169,7 +169,7 @@ struct ForgotPasswordView: View {
                     Text("Otherwise nobody can look the code up or open the account for you.")
                 }
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.quiet)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("recovery-code-lost")
@@ -203,7 +203,7 @@ struct SignUpView: View {
 
     var body: some View {
         Form {
-            Section {
+            FormSection {
                 TextField("Your name", text: $name)
                     .credentialType(.name)
                     .focused($focus, equals: .name)
@@ -229,13 +229,13 @@ struct SignUpView: View {
                     Text("Use at least \(model.minimumPasswordLength) characters. Next you’ll name the restaurant and its first location.")
                 }
             }
-            Section {
+            FormSection {
                 ActionButton(title: String(localized: "Create account"), pending: runner.isPending("signup"), disabled: runner.busy, action: signUp)
                     .formButton()
                     .accessibilityIdentifier("signup-submit")
             }
             if model.sendsEmail {
-                Section {
+                FormSection {
                     Button(action: signUpByEmail) { Text("Sign up without a password").tapRow() }
                         .disabled(runner.busy)
                         .accessibilityIdentifier("signup-by-email")
@@ -329,14 +329,14 @@ struct RedeemInvitationView: View {
     var body: some View {
         Form {
             if let accepted {
-                Section {
+                FormSection {
                     Label("Invitation accepted", systemImage: "checkmark.circle.fill")
                         .foregroundStyle(Color.statusGood)
                         .accessibilityIdentifier("invitation-accepted")
                     Text("\(accepted.displayName), you’re set up as \(Format.role(accepted.role)). Your work happens on a kitchen device: open Relay there, choose your name and enter your PIN.")
                 }
             } else {
-                Section {
+                FormSection {
                     TextField("Invitation code", text: $code)
                         .textInputAutocapitalization(.characters)
                         .autocorrectionDisabled()
@@ -346,7 +346,7 @@ struct RedeemInvitationView: View {
                 } footer: {
                     help(.code, "invite-code-problem", String(localized: "Ask the person who invited you for the code. It works once and expires."))
                 }
-                Section {
+                FormSection {
                     Toggle("I worked here before", isOn: $workedBefore)
                         .accessibilityIdentifier("invite-worked-before")
                     if workedBefore {
@@ -356,7 +356,7 @@ struct RedeemInvitationView: View {
                 } footer: {
                     Text("Also turn it on if you use Relay at another restaurant.")
                 }
-                Section {
+                FormSection {
                     // One field, so that what is typed stays when the choice above changes.
                     SecureField(passwordLabel, text: $password)
                         .credentialType(choosesPassword ? .newPassword : .password)
@@ -365,7 +365,7 @@ struct RedeemInvitationView: View {
                 } footer: {
                     help(.password, "invite-password-problem", passwordHelp)
                 }
-                Section {
+                FormSection {
                     SecureField("PIN (4 to 8 digits)", text: $pin)
                         .keyboardType(.numberPad)
                         .focused($focus, equals: .pin)
@@ -374,7 +374,7 @@ struct RedeemInvitationView: View {
                     help(.pin, "invite-pin-problem",
                          String(localized: "Kitchen and pass staff need a PIN: it unlocks the shared kitchen devices as you. Managers can leave it empty."))
                 }
-                Section {
+                FormSection {
                     ActionButton(title: String(localized: "Accept invitation"), pending: runner.isPending("redeem"), action: accept)
                         .formButton()
                         .accessibilityIdentifier("invite-submit")
@@ -472,7 +472,7 @@ struct ResetPasswordView: View {
 
     var body: some View {
         Form {
-            Section {
+            FormSection {
                 TextField("Password code", text: $code)
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
@@ -486,7 +486,7 @@ struct ResetPasswordView: View {
                     Text("The owner of the restaurant makes the code under Setup, then Team, and gives it to you in person. It works once, for one hour.")
                 }
             }
-            Section {
+            FormSection {
                 SecureField("New password", text: $password)
                     .credentialType(.newPassword)
                     .focused($focus, equals: .password)
@@ -494,7 +494,7 @@ struct ResetPasswordView: View {
             } footer: {
                 NewPasswordHelp(problem: passwordProblem, identifier: "reset-password-problem")
             }
-            Section {
+            FormSection {
                 ActionButton(title: String(localized: "Save and sign in"), pending: runner.isPending("reset"), action: save)
                     .formButton()
                     .accessibilityIdentifier("reset-submit")
@@ -567,7 +567,7 @@ struct UseRecoveryCodeView: View {
 
     var body: some View {
         Form {
-            Section {
+            FormSection {
                 EmailField(text: $email, identifier: "recover-email")
                     .focused($focus, equals: .email)
                 TextField("Recovery code", text: $code)
@@ -583,7 +583,7 @@ struct UseRecoveryCodeView: View {
                     Text("Use the newest code Relay gave you. Earlier ones no longer work. It works once, and you’ll get a new one to save.")
                 }
             }
-            Section {
+            FormSection {
                 SecureField("New password", text: $password)
                     .credentialType(.newPassword)
                     .focused($focus, equals: .password)
@@ -591,7 +591,7 @@ struct UseRecoveryCodeView: View {
             } footer: {
                 NewPasswordHelp(problem: passwordProblem, identifier: "recover-password-problem")
             }
-            Section {
+            FormSection {
                 ActionButton(title: String(localized: "Save and sign in"), pending: runner.isPending("recover"), action: save)
                     .formButton()
                     .accessibilityIdentifier("recover-submit")
@@ -644,7 +644,7 @@ struct SaveRecoveryCodeView: View {
             ScrollView {
                 VStack(spacing: 20) {
                     Text("If you forget your password, this code gets you back in. Nobody can look it up for you, so write it down and keep it somewhere safe, away from this device.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     CodeCard(code: code)
                     ShareLink(item: code) {
@@ -655,7 +655,7 @@ struct SaveRecoveryCodeView: View {
                     .controlSize(.large)
                     Text("It’s shown only now. You can make a new one under Setup, then My account.")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     ActionButton(title: String(localized: "I saved it"), pending: false, disabled: false) { model.recoveryCodeSaved() }
                         .accessibilityIdentifier("recovery-saved")
@@ -681,7 +681,7 @@ struct PairDeviceView: View {
 
     var body: some View {
         Form {
-            Section {
+            FormSection {
                 TextField("Pairing code", text: $code)
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
@@ -695,7 +695,7 @@ struct PairDeviceView: View {
                     Text("A manager creates a pairing code under Devices. It works once and expires after a few minutes.")
                 }
             }
-            Section {
+            FormSection {
                 ActionButton(title: String(localized: "Pair this device"), pending: runner.isPending("pair"), action: pair)
                     .formButton()
                     .accessibilityIdentifier("pair-submit")
@@ -765,18 +765,18 @@ struct DeviceUnlockView: View {
         List {
             NoticeSection()
             if let context = model.deviceContext {
-                Section {
+                FormSection {
                     ValueRow(label: String(localized: "Restaurant"), value: context.businessName)
                     ValueRow(label: String(localized: "Location"), value: context.locationName)
                     ValueRow(label: String(localized: "This device"), value: deviceSummary(context))
                 }
                 if context.staff.isEmpty {
-                    Section {
+                    FormSection {
                         Text("No one can unlock this device yet. A manager needs to invite staff and give them access to this station.")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.quiet)
                     }
                 } else {
-                    Section("Who’s working?") {
+                    FormSection("Who’s working?") {
                         ForEach(context.staff) { person in
                             PersonButton(person: person) { selected = person }
                         }
@@ -785,7 +785,7 @@ struct DeviceUnlockView: View {
             } else {
                 LoadingState()
             }
-            Section {
+            FormSection {
                 Button("Remove pairing from this device…", role: .destructive) { removingPairing = true }
                     .frame(minHeight: 44)
                     .disabled(model.deviceContext == nil)
@@ -823,12 +823,12 @@ struct RemovePairingSheet: View {
         FormSheet(title: String(localized: "Remove pairing"), confirmTitle: String(localized: "Remove"),
                   confirmDisabled: membershipId.isEmpty || !pin.canSend, runner: runner, confirm: submit) {
             if people.isEmpty {
-                Section {
+                FormSection {
                     Text("No owner or manager has a PIN yet, so the pairing can’t be removed here. An owner or manager can remove this device from their own phone, under Setup, then Devices.")
                         .accessibilityIdentifier("unpair-unavailable")
                 }
             } else {
-                Section("Who is removing it?") {
+                FormSection("Who is removing it?") {
                     ForEach(people) { person in
                         let chosen = person.membershipId == membershipId
                         Button {
@@ -837,7 +837,7 @@ struct RemovePairingSheet: View {
                             HStack {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(person.displayName).font(.headline).foregroundStyle(.primary)
-                                    Text(Format.role(person.role)).font(.subheadline).foregroundStyle(Color.secondary)
+                                    Text(Format.role(person.role)).font(.subheadline).foregroundStyle(Color.quiet)
                                 }
                                 Spacer()
                                 if chosen {
@@ -851,7 +851,7 @@ struct RemovePairingSheet: View {
                         .accessibilityIdentifier("unpair-person-\(person.displayName)")
                     }
                 }
-                Section {
+                FormSection {
                     VStack(spacing: 18) {
                         PinDots(pin: pin, identifier: "unpair-pin")
                         PinPad(pin: $pin, paused: runner.busy)

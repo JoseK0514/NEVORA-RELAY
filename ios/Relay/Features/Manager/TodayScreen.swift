@@ -16,7 +16,7 @@ struct TodayScreen: View {
         LoadedContent(loader: loader, retry: load) { today in
             List {
                 if live.interrupted {
-                    Section {
+                    FormSection {
                         Banner(text: connectionText, tone: .warning)
                             .listRowInsets(EdgeInsets())
                             .accessibilityIdentifier("connection-banner")
@@ -24,7 +24,7 @@ struct TodayScreen: View {
                 }
                 attention(today)
                 if workspace.isDemo, workspace.canAny(["config.manage", "pos.manage"]) { DemoSection(runner: demoRunner) }
-                Section {
+                FormSection {
                     number(.completed, id: "today-completed", title: String(localized: "Orders completed"), value: "\(today.numbers.ordersCompleted)",
                            symbol: "checkmark.seal", quiet: today.numbers.ordersCompleted == 0)
                     number(.times, id: "today-average", title: String(localized: "Average time"), caption: String(localized: "From the kitchen to handoff"),
@@ -46,7 +46,7 @@ struct TodayScreen: View {
                 // Stock grows item by item: while some of the menu has no recipe, say how far it
                 // has come and offer the next items.
                 if today.coverage.total > 0, today.coverage.tracked < today.coverage.total, workspace.can("recipes.manage") {
-                    Section {
+                    FormSection {
                         NavigationLink {
                             BestSellersScreen(workspace: workspace)
                         } label: {
@@ -57,7 +57,7 @@ struct TodayScreen: View {
                                         ? String(localized: "Start with your ten best sellers")
                                         : Self.recipesLeft(today.coverage.total - today.coverage.tracked))
                                         .font(.footnote)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(Color.quiet)
                                 }
                             } icon: {
                                 Image(systemName: "book")
@@ -66,7 +66,7 @@ struct TodayScreen: View {
                         .accessibilityIdentifier("today-coverage")
                     }
                 }
-                Section {
+                FormSection {
                     if workspace.can("orders.view") {
                         NavigationLink {
                             OrdersScreen(workspace: workspace)
@@ -74,7 +74,7 @@ struct TodayScreen: View {
                             Label {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("Orders")
-                                    Text("Search every ticket by number, table or item").font(.footnote).foregroundStyle(.secondary)
+                                    Text("Search every ticket by number, table or item").font(.footnote).foregroundStyle(Color.quiet)
                                 }
                             } icon: {
                                 Image(systemName: "list.bullet.rectangle")
@@ -97,7 +97,7 @@ struct TodayScreen: View {
                             Label {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("Earlier days")
-                                    Text("Yesterday and before, one day at a time").font(.footnote).foregroundStyle(.secondary)
+                                    Text("Yesterday and before, one day at a time").font(.footnote).foregroundStyle(Color.quiet)
                                 }
                             } icon: {
                                 Image(systemName: "calendar")
@@ -137,7 +137,7 @@ struct TodayScreen: View {
                                       seesProblems: workspace.canAny(["exceptions.manage", "expedite.view", "diagnostics.view"]))
         // While the kitchen is being set up, connecting the POS is one of its steps and not an alarm.
         let first = all.first { !(settingUp && $0.kind == .posOff) }
-        Section {
+        FormSection {
             if let first {
                 attentionRow(first, id: "today-attention", leads: true)
             } else if !settingUp {
@@ -160,7 +160,7 @@ struct TodayScreen: View {
                               systemImage: "checklist").font(.headline)
                         Text("\(unfinished.completedCount) of \(unfinished.steps.count) steps done")
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.quiet)
                     }
                 }
                 .accessibilityIdentifier("overview-setup")
@@ -245,7 +245,7 @@ struct TodayScreen: View {
     @ViewBuilder private func oldTickets(_ today: Today) -> some View {
         let old = today.oldTickets ?? []
         if !old.isEmpty {
-            Section {
+            FormSection {
                 ForEach(old.prefix(3)) { OldTicketRow(ticket: $0, workspace: workspace) }
                 if old.count > 3 {
                     NavigationLink {
@@ -340,7 +340,7 @@ private struct TodayNumber: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                 if let caption {
-                    Text(caption).font(.footnote).foregroundStyle(.secondary)
+                    Text(caption).font(.footnote).foregroundStyle(Color.quiet)
                 }
             }
         } icon: {
@@ -352,7 +352,7 @@ private struct TodayNumber: View {
         Text(value)
             .font(.title3.weight(quiet ? .regular : .semibold))
             .monospacedDigit()
-            .foregroundStyle(quiet ? Color.secondary : tone.textColor)
+            .foregroundStyle(quiet ? Color.quiet : tone.textColor)
     }
 }
 
@@ -368,10 +368,10 @@ private struct OldTicketRow: View {
             NameAndMore {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(verbatim: "#\(ticket.displayReference)").font(.headline).monospacedDigit()
-                    Text(TodayListScreen.place(ticket.serviceType, table: ticket.tableRef, pickup: ticket.pickupRef)).font(.subheadline).foregroundStyle(.secondary)
+                    Text(TodayListScreen.place(ticket.serviceType, table: ticket.tableRef, pickup: ticket.pickupRef)).font(.subheadline).foregroundStyle(Color.quiet)
                 }
             } more: {
-                Text(Format.dayAwareTime(ticket.openedAt, timeZone: workspace.timeZone)).font(.subheadline).foregroundStyle(.secondary)
+                Text(Format.dayAwareTime(ticket.openedAt, timeZone: workspace.timeZone)).font(.subheadline).foregroundStyle(Color.quiet)
             }
             .accessibilityElement(children: .combine)
         }
@@ -430,12 +430,12 @@ struct TodayListScreen: View {
     @ViewBuilder private func completed(_ today: Today) -> some View {
         let rows = Self.completedOrders(today.tickets)
         if rows.isEmpty {
-            Section {
+            FormSection {
                 ContentUnavailableView("No orders completed yet", systemImage: "checkmark.seal",
                                        description: Text("An order appears here when it is handed off at the pass."))
             }
         } else {
-            Section {
+            FormSection {
                 ForEach(rows) { ticket in
                     NavigationLink {
                         OrderDetailScreen(workspace: workspace, orderId: ticket.orderId)
@@ -474,7 +474,7 @@ struct TodayListScreen: View {
 
     @ViewBuilder private func tickets(_ rows: [Today.Ticket], _ today: Today, lateOnly: Bool) -> some View {
         if rows.isEmpty {
-            Section {
+            FormSection {
                 ContentUnavailableView {
                     Label(lateOnly ? "No late orders" : "No orders yet", systemImage: lateOnly ? "checkmark.circle" : "clock")
                 } description: {
@@ -482,7 +482,7 @@ struct TodayListScreen: View {
                 }
             }
         } else {
-            Section {
+            FormSection {
                 ForEach(rows) { ticket in
                     NavigationLink {
                         OrderDetailScreen(workspace: workspace, orderId: ticket.orderId)
@@ -519,11 +519,11 @@ struct TodayListScreen: View {
                     .accessibilityLabel(Text(ticket.seconds.map { Format.duration(seconds: $0) } ?? String(localized: "No time")))
             }
             NameAndMore {
-                Text(place(ticket)).font(.subheadline).foregroundStyle(.secondary)
+                Text(place(ticket)).font(.subheadline).foregroundStyle(Color.quiet)
             } more: {
                 Text(ticket.handedOffAt == nil ? String(localized: "Still in the kitchen") : Format.time(ticket.openedAt, timeZone: workspace.timeZone))
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
             }
             if ticket.replacement || ticket.late || ticket.closedByManager == true {
                 SideBySide {
@@ -552,11 +552,11 @@ struct TodayListScreen: View {
     @ViewBuilder private func old(_ today: Today) -> some View {
         let rows = today.oldTickets ?? []
         if rows.isEmpty {
-            Section {
+            FormSection {
                 ContentUnavailableView("No old tickets", systemImage: "checkmark.circle", description: Text("Every ticket from an earlier day is finished or closed."))
             }
         } else {
-            Section {
+            FormSection {
                 ForEach(rows) { OldTicketRow(ticket: $0, workspace: workspace) }
             } footer: {
                 Text("Nobody finished these on the kitchen screens. Open one and choose Close ticket to say whether it was cooked.")
@@ -568,11 +568,11 @@ struct TodayListScreen: View {
 
     @ViewBuilder private func remakes(_ today: Today) -> some View {
         if today.remakes.isEmpty {
-            Section {
+            FormSection {
                 ContentUnavailableView("No remakes today", systemImage: "checkmark.circle", description: Text("A remake appears here when a cook or the pass reports a mistake."))
             }
         } else {
-            Section {
+            FormSection {
                 ForEach(today.remakes) { remake in
                     NavigationLink {
                         OrderDetailScreen(workspace: workspace, orderId: remake.orderId)
@@ -581,7 +581,7 @@ struct TodayListScreen: View {
                             Text(remake.itemName ?? String(localized: "Item")).font(.headline)
                             Text(verbatim: line([remake.reason.map(KitchenWords.remakeReason), "#\(remake.displayReference)", Format.time(remake.at, timeZone: workspace.timeZone)]))
                                 .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.quiet)
                         }
                         .accessibilityElement(children: .combine)
                     }
@@ -596,7 +596,7 @@ struct TodayListScreen: View {
 
     @ViewBuilder private func low(_ today: Today) -> some View {
         if today.low.isEmpty {
-            Section {
+            FormSection {
                 if today.numbers.runningLow > 0 {
                     // The count is visible to everyone who sees Today; the stock itself is not.
                     ContentUnavailableView("No access to stock", systemImage: "lock.fill",
@@ -607,7 +607,7 @@ struct TodayListScreen: View {
                 }
             }
         } else {
-            Section {
+            FormSection {
                 ForEach(today.low) { item in
                     NavigationLink {
                         IngredientDetailScreen(workspace: workspace, ingredientId: item.ingredientId)
@@ -622,7 +622,7 @@ struct TodayListScreen: View {
                                 // Available is what the server compares with the warning level.
                                 Text("\(Quantity.display(item.available, unit: item.baseUnit)) available").font(.body.weight(.semibold)).monospacedDigit()
                                 if let level = item.lowStockThreshold {
-                                    Text("Warning at \(Quantity.display(level, unit: item.baseUnit))").font(.footnote).foregroundStyle(.secondary)
+                                    Text("Warning at \(Quantity.display(level, unit: item.baseUnit))").font(.footnote).foregroundStyle(Color.quiet)
                                 }
                             }
                         }
@@ -638,12 +638,12 @@ struct TodayListScreen: View {
 
     @ViewBuilder private func waste(_ today: Today) -> some View {
         if today.waste.isEmpty {
-            Section {
+            FormSection {
                 ContentUnavailableView("Nothing wasted today", systemImage: "checkmark.circle",
                                        description: Text("Food reported as dropped or made wrong appears here, and so does stock recorded as waste."))
             }
         } else {
-            Section {
+            FormSection {
                 ForEach(today.waste) { item in
                     wasteRow(item)
                 }
@@ -658,11 +658,11 @@ struct TodayListScreen: View {
             NameAndMore {
                 Text(item.name ?? String(localized: "Item")).font(.headline)
             } more: {
-                Text(Quantity.display(item.quantity, unit: item.unit)).monospacedDigit().foregroundStyle(.secondary)
+                Text(Quantity.display(item.quantity, unit: item.unit)).monospacedDigit().foregroundStyle(Color.quiet)
             }
             Text(verbatim: line([item.kind == "prepared" ? item.reason.map(KitchenWords.remakeReason) : item.reason, item.displayReference.map { "#\($0)" }, item.by, Format.time(item.at, timeZone: workspace.timeZone)]))
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.quiet)
         }
         .accessibilityElement(children: .combine)
         if let orderId = item.orderId, workspace.can("orders.view") {

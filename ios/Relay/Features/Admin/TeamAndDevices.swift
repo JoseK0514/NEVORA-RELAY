@@ -46,9 +46,9 @@ struct TeamScreen: View {
         LoadedContent(loader: loader, retry: load) { team in
             List {
                 let managesAll = team.canManageAll ?? true
-                Section {
+                FormSection {
                     if team.members.isEmpty {
-                        Text("No kitchen or pass staff yet.").foregroundStyle(.secondary)
+                        Text("No kitchen or pass staff yet.").foregroundStyle(Color.quiet)
                     }
                     ForEach(team.members) { member in
                         RowButton(allowed: member.role != "owner" && !member.isYou && (member.canSetPin != false || member.canRemove != false)) {
@@ -116,19 +116,19 @@ struct TeamScreen: View {
     }
 
     private func invitations(_ team: Team) -> some View {
-        Section {
+        FormSection {
             if team.invitations.isEmpty {
-                Text("No open invitations.").foregroundStyle(.secondary)
+                Text("No open invitations.").foregroundStyle(Color.quiet)
             }
             ForEach(team.invitations) { invitation in
                 VStack(alignment: .leading, spacing: 4) {
                     Text(invitation.displayName).font(.headline)
-                    Text("\(Format.role(invitation.role)) · \(Format.email(invitation.email))").font(.subheadline).foregroundStyle(.secondary)
+                    Text("\(Format.role(invitation.role)) · \(Format.email(invitation.email))").font(.subheadline).foregroundStyle(Color.quiet)
                         .accessibilityLabel(Text("\(Format.role(invitation.role)) · \(invitation.email)"))
                     Text("Code expires \(Format.dateTime(invitation.expiresAt, timeZone: workspace.timeZone)) · invited by \(invitation.createdBy)")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
-                    if let reason = invitation.reason { Text("Reason: \(reason)").font(.caption).foregroundStyle(.secondary) }
+                        .foregroundStyle(Color.quiet)
+                    if let reason = invitation.reason { Text("Reason: \(reason)").font(.caption).foregroundStyle(Color.quiet) }
                 }
                 .accessibilityElement(children: .combine)
                 // A swipe never cancels on its own: the code would stop working with no way back.
@@ -154,16 +154,16 @@ struct TeamScreen: View {
             NameAndMore {
                 HStack(alignment: .firstTextBaseline) {
                     Text(member.displayName).font(.headline).foregroundStyle(.primary)
-                    if member.isYou { Text("You").font(.caption).foregroundStyle(Color.secondary) }
+                    if member.isYou { Text("You").font(.caption).foregroundStyle(Color.quiet) }
                 }
             } more: {
                 StatusBadge(text: Format.role(member.role), tone: .neutral, symbol: "person.fill")
             }
-            if let email = member.email { Text(Format.email(email)).font(.subheadline).foregroundStyle(Color.secondary).accessibilityLabel(Text(verbatim: email)) }
+            if let email = member.email { Text(Format.email(email)).font(.subheadline).foregroundStyle(Color.quiet).accessibilityLabel(Text(verbatim: email)) }
             if let stationIds = member.stationIds, !stationIds.isEmpty {
                 Text("Stations: \(stationIds.compactMap { id in team.stations.first { $0.id == id }?.label }.joined(separator: ", "))")
                     .font(.caption)
-                    .foregroundStyle(Color.secondary)
+                    .foregroundStyle(Color.quiet)
             }
             if !member.hasPin, member.role != "support" {
                 Label("No PIN yet: can’t unlock kitchen devices", systemImage: "number").font(.caption).foregroundStyle(Color.statusWarning)
@@ -172,9 +172,9 @@ struct TeamScreen: View {
                 Label(member.expired ? String(localized: "Access ended \(Format.dateTime(expires, timeZone: workspace.timeZone))") : String(localized: "Access ends \(Format.dateTime(expires, timeZone: workspace.timeZone))"),
                       systemImage: "clock")
                     .font(.caption)
-                    .foregroundStyle(member.expired ? Color.statusCritical : Color.secondary)
+                    .foregroundStyle(member.expired ? Color.statusCritical : Color.quiet)
             }
-            if let reason = member.reason { Text("Reason: \(reason)").font(.caption).foregroundStyle(Color.secondary) }
+            if let reason = member.reason { Text("Reason: \(reason)").font(.caption).foregroundStyle(Color.quiet) }
         }
         .accessibilityElement(children: .combine)
     }
@@ -239,7 +239,7 @@ struct InviteSheet: View {
 
     var body: some View {
         FormSheet(title: String(localized: "Invite"), confirmTitle: String(localized: "Create code"), confirmDisabled: !valid, staysPut: true, runner: runner, confirm: submit) {
-            Section {
+            FormSection {
                 TextField("Name", text: $name).accessibilityIdentifier("invite-name")
                 TextField("Email", text: $email)
                     .keyboardType(.emailAddress)
@@ -254,7 +254,7 @@ struct InviteSheet: View {
                 Text("The email identifies the account. Relay doesn’t send the invitation to it.")
             }
             if isSupport {
-                Section {
+                FormSection {
                     TextField("Why is this access needed?", text: $reason, axis: .vertical)
                         .accessibilityIdentifier("invite-reason")
                     Stepper(hours == 1 ? "Ends after 1 hour" : "Ends after \(hours) hours", value: $hours, in: 1 ... 72)
@@ -264,11 +264,11 @@ struct InviteSheet: View {
                     Text("Support can see diagnostics only. The access ends on its own and is recorded in the audit log.")
                 }
             } else if let option {
-                Section("Can do") {
+                FormSection("Can do") {
                     PermissionToggles(allowed: option.allowed, selection: $permissions)
                 }
                 if role == "kitchen", !team.stations.isEmpty {
-                    Section {
+                    FormSection {
                         StationToggles(stations: team.stations, selection: $stations)
                     } header: {
                         Text("Stations")
@@ -360,17 +360,17 @@ struct MemberSheet: View {
     @ViewBuilder private var form: some View {
         if managesAll {
             FormSheet(title: member.displayName, confirmTitle: String(localized: "Save"), confirmDisabled: permissions.isEmpty, runner: runner, confirm: save) {
-                Section {
+                FormSection {
                     ValueRow(label: String(localized: "Role"), value: Format.role(member.role))
                     if let email = member.email { ValueRow(label: String(localized: "Email"), value: Format.email(email), spoken: email) }
                 }
                 if let option {
-                    Section("Can do") {
+                    FormSection("Can do") {
                         PermissionToggles(allowed: Array(Set(option.allowed).union(member.permissions ?? [])).sorted(), selection: $permissions)
                     }
                 }
                 if member.role == "kitchen", !team.stations.isEmpty {
-                    Section {
+                    FormSection {
                         StationToggles(stations: team.stations, selection: $stations)
                     } header: {
                         Text("Stations")
@@ -379,7 +379,7 @@ struct MemberSheet: View {
                     }
                 }
                 if member.canSetPin ?? true {
-                    Section {
+                    FormSection {
                         pinField
                         Button("Set PIN") {
                             Task { if await setPin() { pin = ""; done(nil) } }
@@ -403,11 +403,11 @@ struct MemberSheet: View {
                 if ok { done(String(localized: "New PIN set for \(member.displayName)")) }
                 return ok
             }) {
-                Section {
+                FormSection {
                     ValueRow(label: String(localized: "Role"), value: Format.role(member.role))
                 }
                 if member.canSetPin ?? true {
-                    Section {
+                    FormSection {
                         pinField
                     } header: {
                         Text("New PIN")
@@ -430,9 +430,9 @@ struct MemberSheet: View {
 
     /// Their PIN is the same everywhere, so only somebody who looks after them everywhere may choose it.
     private var pinElsewhere: some View {
-        Section("PIN") {
+        FormSection("PIN") {
             Text("\(member.displayName) also works at a location you don’t manage, and their PIN opens the screens there too. Ask the owner to set a new one.")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.quiet)
                 .accessibilityIdentifier("member-pin-elsewhere")
         }
     }
@@ -443,7 +443,7 @@ struct MemberSheet: View {
 
     /// For someone who signs in with a password and forgot it. Making a code changes nothing until it is used.
     private var passwordSection: some View {
-        Section {
+        FormSection {
             Button {
                 Task {
                     var shown: String?
@@ -476,7 +476,7 @@ struct MemberSheet: View {
     }
 
     private var removeSection: some View {
-        Section {
+        FormSection {
             Button("Remove access", role: .destructive) { confirmRemove = true }
                 .frame(minHeight: 44)
                 .disabled(runner.busy)
@@ -518,10 +518,10 @@ struct DevicesScreen: View {
     var body: some View {
         LoadedContent(loader: loader, retry: load) { list in
             List {
-                Section {
+                FormSection {
                     let active = list.devices.filter { $0.status == "active" }
                     if active.isEmpty {
-                        Text("No devices are paired yet.").foregroundStyle(.secondary)
+                        Text("No devices are paired yet.").foregroundStyle(Color.quiet)
                     }
                     ForEach(active) { device in
                         HStack(alignment: .top) {
@@ -547,13 +547,13 @@ struct DevicesScreen: View {
                     Text("Removing a device signs it out immediately; it must be paired again to be used.")
                 }
                 if !list.pendingEnrollments.isEmpty {
-                    Section("Waiting to be paired") {
+                    FormSection("Waiting to be paired") {
                         ForEach(list.pendingEnrollments) { pending in
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(pending.label).font(.headline)
                                 Text("\(modeText(pending.mode)) · code expires \(Format.time(pending.expiresAt, timeZone: workspace.timeZone))")
                                     .font(.subheadline)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Color.quiet)
                             }
                             .accessibilityElement(children: .combine)
                         }
@@ -561,12 +561,12 @@ struct DevicesScreen: View {
                 }
                 let removed = list.devices.filter { $0.status != "active" }
                 if !removed.isEmpty {
-                    Section("Removed") {
+                    FormSection("Removed") {
                         ForEach(removed) { device in
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(device.label)
                                 if let at = device.revokedAt {
-                                    Text("Removed \(Format.dateTime(at, timeZone: workspace.timeZone))").font(.caption).foregroundStyle(.secondary)
+                                    Text("Removed \(Format.dateTime(at, timeZone: workspace.timeZone))").font(.caption).foregroundStyle(Color.quiet)
                                 }
                             }
                             .accessibilityElement(children: .combine)
@@ -627,20 +627,20 @@ struct DevicesScreen: View {
             let stations = device.stationIds.compactMap { id in list.stations.first { $0.id == id }?.label }
             Text(stations.isEmpty ? modeText(device.mode) : "\(modeText(device.mode)) · \(stations.joined(separator: ", "))")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.quiet)
             if let who = device.unlockedBy {
                 Label("In use by \(who)", systemImage: "person.fill").font(.caption)
             } else {
-                Label("Locked", systemImage: "lock.fill").font(.caption).foregroundStyle(.secondary)
+                Label("Locked", systemImage: "lock.fill").font(.caption).foregroundStyle(Color.quiet)
             }
             if let seen = device.lastSeenAt {
                 Text("Last seen \(Format.dateTime(seen, timeZone: workspace.timeZone))")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
             }
             Text("Paired by \(device.enrolledBy) on \(Format.dateTime(device.enrolledAt, timeZone: workspace.timeZone))")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.quiet)
         }
         .accessibilityElement(children: .combine)
     }
@@ -665,7 +665,7 @@ struct EnrollmentSheet: View {
 
     var body: some View {
         FormSheet(title: String(localized: "Pair a device"), confirmTitle: String(localized: "Create code"), confirmDisabled: !valid, staysPut: true, runner: runner, confirm: submit) {
-            Section {
+            FormSection {
                 TextField("Device name, e.g. Grill tablet", text: $label).accessibilityIdentifier("device-label")
                 Picker("Used as", selection: $mode) {
                     Text("Station screen").tag("station")
@@ -677,9 +677,9 @@ struct EnrollmentSheet: View {
                 Text("A station or pass screen can only ever do kitchen work, whoever unlocks it.")
             }
             if mode == "station" {
-                Section("Shows tickets for") {
+                FormSection("Shows tickets for") {
                     if stations.isEmpty {
-                        Text("Add stations first.").foregroundStyle(.secondary)
+                        Text("Add stations first.").foregroundStyle(Color.quiet)
                     }
                     StationToggles(stations: stations, selection: $selected)
                 }

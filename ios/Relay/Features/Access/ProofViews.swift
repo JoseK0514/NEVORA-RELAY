@@ -57,7 +57,7 @@ struct ProofSection: View {
     var help: String?
 
     var body: some View {
-        Section {
+        FormSection {
             if model.hasPassword {
                 SecureField("Your password", text: $password)
                     // Its name once something is typed, when the words in the field are gone.

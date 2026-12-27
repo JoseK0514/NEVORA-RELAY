@@ -153,7 +153,7 @@ struct AboutSection: View {
 
     var body: some View {
         if LegalTexts.shown != nil {
-            Section {
+            FormSection {
                 row("Privacy policy", "hand.raised", .privacy)
                 row("Terms and conditions", "doc.text", .terms)
                 row("Support", "questionmark.circle", .support)
@@ -173,7 +173,7 @@ struct AcceptingTerms: View {
 
     var body: some View {
         if LegalTexts.shown != nil {
-            Section {
+            FormSection {
                 Button("Terms and conditions") { page = .terms }.accessibilityIdentifier("signup-terms")
                 Button("Privacy policy") { page = .privacy }.accessibilityIdentifier("signup-privacy")
             } header: {

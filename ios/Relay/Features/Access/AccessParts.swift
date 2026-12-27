@@ -70,7 +70,7 @@ struct NoticeSection: View {
 
     var body: some View {
         if let notice = model.notice {
-            Section {
+            FormSection {
                 Banner(text: notice, tone: model.noticeIsGood ? .good : .warning)
                     .listRowInsets(EdgeInsets())
                     .accessibilityIdentifier("access-notice")
@@ -87,7 +87,7 @@ struct ExplainedRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title)
-            Text(about).font(.footnote).foregroundStyle(.secondary)
+            Text(about).font(.footnote).foregroundStyle(Color.quiet)
         }
         .fixedSize(horizontal: false, vertical: true)
         .tapRow()

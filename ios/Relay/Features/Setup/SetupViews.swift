@@ -21,24 +21,24 @@ struct CreateRestaurantView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section {
+                FormSection {
                     TextField("Business name", text: $businessName).properName().accessibilityIdentifier("business-name")
                     TextField("First location, e.g. Main kitchen", text: $locationName).properName().accessibilityIdentifier("location-name")
                 } header: {
                     Text("Your restaurant")
                 }
-                Section {
+                FormSection {
                     NavigationLink {
                         TimeZonePicker(selection: $timezone)
                     } label: {
-                        LabeledContent("Time zone", value: timezone.replacingOccurrences(of: "_", with: " "))
+                        ValueRow(label: String(localized: "Time zone"), value: timezone.replacingOccurrences(of: "_", with: " "))
                     }
                     DatePicker("Service day starts at", selection: $cutoff, displayedComponents: .hourAndMinute)
                         .environment(\.timeZone, ServiceDay.utc)
                 } footer: {
                     Text("Orders placed after midnight but before this time count toward the previous day. You can change both later.")
                 }
-                Section {
+                FormSection {
                     ActionButton(title: String(localized: "Create restaurant"), pending: runner.isPending("create"), disabled: !valid) {
                         Task {
                             await runner.run("create") {
@@ -54,7 +54,7 @@ struct CreateRestaurantView: View {
                 }
                 if offersDemo {
                     OpenDemoSection(runner: runner)
-                    Section {
+                    FormSection {
                         NavigationLink("My account") { MyAccountScreen() }
                             .accessibilityIdentifier("my-account")
                         Button("Sign out") {
@@ -110,19 +110,19 @@ struct SetupScreen: View {
     var body: some View {
         LoadedContent(loader: loader, retry: load) { setup in
             List {
-                Section {
+                FormSection {
                     VStack(alignment: .leading, spacing: 8) {
                         ProgressView(value: Double(setup.completedCount), total: Double(max(setup.steps.count, 1)))
                             .accessibilityLabel(Text("Setup progress"))
                             .accessibilityValue(Text("\(setup.completedCount) of \(setup.steps.count) steps done"))
                         Text(Self.summary(setup))
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.quiet)
                             .accessibilityIdentifier("setup-progress")
                     }
                 }
                 ForEach(setup.parts) { part in
-                    Section {
+                    FormSection {
                         ForEach(part.steps) { step in
                             stepRow(step, isNext: step.key == setup.nextStep)
                         }
@@ -142,7 +142,7 @@ struct SetupScreen: View {
                             : String(localized: "Grows item by item. An item without a recipe still goes through the kitchen; it just doesn’t change stock."))
                     }
                 }
-                Section {
+                FormSection {
                 } footer: {
                     Text("You can leave at any point. Progress is saved as you go.")
                 }
@@ -175,12 +175,12 @@ struct SetupScreen: View {
     @ViewBuilder private func stepRow(_ step: SetupProgress.Step, isNext: Bool) -> some View {
         let label = HStack(alignment: .top, spacing: 12) {
             Image(systemName: step.done ? "checkmark.circle.fill" : (isNext ? "arrow.right.circle.fill" : "circle"))
-                .foregroundStyle(step.done ? Color.statusGood : (isNext ? Color.accentColor : Color.secondary))
+                .foregroundStyle(step.done ? Color.statusGood : (isNext ? Color.accentColor : Color.quiet))
                 .font(.title3)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(step.title).font(.headline).foregroundStyle(.primary)
-                Text(step.detail).font(.subheadline).foregroundStyle(.secondary)
+                Text(step.detail).font(.subheadline).foregroundStyle(Color.quiet)
             }
         }
         .accessibilityElement(children: .combine)

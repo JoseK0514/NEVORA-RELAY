@@ -139,7 +139,7 @@ struct PersonButton: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(person.displayName).font(.headline).foregroundStyle(.primary)
-                    Text(Format.role(person.role)).font(.subheadline).foregroundStyle(Color.secondary)
+                    Text(Format.role(person.role)).font(.subheadline).foregroundStyle(Color.quiet)
                 }
                 Spacer()
                 Image(systemName: "chevron.right").foregroundStyle(.tertiary).accessibilityHidden(true)
@@ -228,7 +228,7 @@ struct PinEntry: View {
                 .font(.title3.weight(.semibold))
             // Two people here have this name: the role says which one it is.
             if model.deviceContext?.sharesName(person) == true {
-                Text(Format.role(person.role)).font(.subheadline).foregroundStyle(Color.secondary)
+                Text(Format.role(person.role)).font(.subheadline).foregroundStyle(Color.quiet)
             }
         }
         .multilineTextAlignment(.center)
@@ -362,10 +362,10 @@ private struct PinSheet: View {
                     PinEntry(person: person, busy: $busy, chooseOther: { self.person = nil }, unlocked: { gate.accept() })
                 } else if let context = model.deviceContext {
                     List {
-                        Section {
+                        FormSection {
                             if context.staff.isEmpty {
                                 Text("No one can unlock this device yet. A manager needs to invite staff and give them access to this station.")
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Color.quiet)
                             }
                             ForEach(context.staff) { one in PersonButton(person: one) { person = one } }
                         } header: {

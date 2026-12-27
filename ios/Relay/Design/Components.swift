@@ -43,6 +43,13 @@ extension Color {
     static let statusGood = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 0.45, green: 0.87, blue: 0.55, alpha: 1) : UIColor(red: 0.07, green: 0.40, blue: 0.16, alpha: 1) })
     static let statusWarning = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 1.00, green: 0.72, blue: 0.30, alpha: 1) : UIColor(red: 0.55, green: 0.29, blue: 0.00, alpha: 1) })
     static let statusCritical = Color(UIColor { $0.userInterfaceStyle == .dark ? UIColor(red: 1.00, green: 0.50, blue: 0.46, alpha: 1) : UIColor(red: 0.70, green: 0.11, blue: 0.09, alpha: 1) })
+    /// Quiet words and their symbols. The system's own grey is 3.4:1 on white; this one is 5.5:1 there and at
+    /// least 4.5:1 on the grey page and on a grey button. In dark appearance the system's is light enough.
+    /// Lines, fills, placeholders and what is switched off keep the system's greys.
+    static let quiet = Color(UIColor { traits in
+        guard traits.userInterfaceStyle != .dark else { return .secondaryLabel.resolvedColor(with: traits) }
+        return traits.accessibilityContrast == .high ? UIColor(red: 0.30, green: 0.30, blue: 0.32, alpha: 1) : UIColor(red: 0.408, green: 0.408, blue: 0.424, alpha: 1)
+    })
     /// A green dark enough to carry white button text (5:1).
     static let readyFill = Color(red: 0.10, green: 0.46, blue: 0.21)
     /// Fill of a main action button. The same deep teal in light and dark appearance, so its
@@ -51,6 +58,64 @@ extension Color {
     /// Fill of a main button that destroys something. The system's red carries white at only 3.6:1; this
     /// one, the red of our critical words, at 6.9:1, in light and dark appearance.
     static let destructiveFill = Color(red: 0.70, green: 0.11, blue: 0.09)
+}
+
+/// A section of a list or form whose title and note are in our own quiet colour. The system draws them in
+/// a grey that is too light, and says so nowhere it could be changed for all of them.
+struct FormSection<Header: View, Content: View, Footer: View>: View {
+    // Nil, not an empty view: a section leaves room for a title that is there and empty.
+    private let header: Header?
+    private let footer: Footer?
+    private let content: Content
+
+    init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header, @ViewBuilder footer: () -> Footer) {
+        self.content = content()
+        self.header = header()
+        self.footer = footer()
+    }
+
+    var body: some View {
+        if let header, let footer {
+            Section { content } header: { header.foregroundStyle(Color.quiet) } footer: { footer.foregroundStyle(Color.quiet) }
+        } else if let header {
+            Section { content } header: { header.foregroundStyle(Color.quiet) }
+        } else if let footer {
+            Section { content } footer: { footer.foregroundStyle(Color.quiet) }
+        } else {
+            Section { content }
+        }
+    }
+}
+
+extension FormSection where Header == EmptyView {
+    init(@ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer) {
+        self.content = content()
+        self.header = nil
+        self.footer = footer()
+    }
+}
+
+extension FormSection where Footer == EmptyView {
+    init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header) {
+        self.content = content()
+        self.header = header()
+        self.footer = nil
+    }
+}
+
+extension FormSection where Header == EmptyView, Footer == EmptyView {
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+        self.header = nil
+        self.footer = nil
+    }
+}
+
+extension FormSection where Header == Text, Footer == EmptyView {
+    init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) { self.init(content: content, header: { Text(title) }) }
+
+    /// For a name that is not ours to translate.
+    init(verbatim title: String, @ViewBuilder content: () -> Content) { self.init(content: content, header: { Text(verbatim: title) }) }
 }
 
 /// A short status with a symbol and text.
@@ -233,7 +298,7 @@ struct LoadingState: View {
     var body: some View {
         VStack(spacing: 12) {
             ProgressView()
-            Text(label).font(.subheadline).foregroundStyle(.secondary)
+            Text(label).font(.subheadline).foregroundStyle(Color.quiet)
             // Its line is there from the start, so the spinner stays where it is when words come.
             Text("Still loading. The connection may be slow.")
                 .font(.subheadline)
@@ -256,7 +321,7 @@ struct LoadingRows: View {
 
     var body: some View {
         List {
-            Section {
+            FormSection {
                 ForEach(widths, id: \.self) { width in
                     VStack(alignment: .leading, spacing: 8) {
                         RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color.primary.opacity(0.1)).frame(width: width, height: 13)
@@ -287,7 +352,7 @@ struct ErrorState: View {
         ContentUnavailableView {
             Label("Couldn’t load", systemImage: "exclamationmark.triangle")
         } description: {
-            Text(message)
+            Text(message).foregroundStyle(Color.quiet)
         } actions: {
             Button("Try again", action: retry)
                 .buttonStyle(.borderedProminent)
@@ -358,6 +423,7 @@ struct LoadedContent<Value, Content: View>: View {
                 Label("No access", systemImage: "lock.fill")
             } description: {
                 Text(loader.error ?? String(localized: "Your role doesn’t include this. Ask an owner or manager."))
+                    .foregroundStyle(Color.quiet)
             }
         } else if let error = loader.error {
             ErrorState(message: error) { Task { await retry() } }
@@ -651,7 +717,7 @@ struct NameAndMore<Name: View, More: View>: View {
 
 /// A row that opens a sheet for whoever may, and is the same row to read for everybody else. A
 /// disabled row is faint all over, which makes it hard to read without saying why.
-/// Inside it, quiet text takes `Color.secondary`: `.secondary` would be a paler accent colour.
+/// Inside it, quiet text takes `Color.quiet`: `.secondary` would be a paler accent colour.
 struct RowButton<Row: View>: View {
     let allowed: Bool
     let action: () -> Void
@@ -686,7 +752,7 @@ struct ValueRow: View {
         Group {
             if typeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(label).foregroundStyle(.secondary)
+                    Text(label).foregroundStyle(Color.quiet)
                     valueText
                 }
             } else {
@@ -702,7 +768,7 @@ struct ValueRow: View {
 
     private var valueText: some View {
         Text(value)
-            .foregroundStyle(tone == .neutral ? Color.secondary : tone.textColor)
+            .foregroundStyle(tone == .neutral ? Color.quiet : tone.textColor)
             .monospacedDigit()
             .accessibilityLabel(Text(verbatim: spoken ?? value))
     }
@@ -718,7 +784,7 @@ struct ZoneNote: View {
             Text(note)
                 .font(.footnote)
                 // The color itself: the style would dim what the header of a section dims already.
-                .foregroundStyle(Color.secondary)
+                .foregroundStyle(Color.quiet)
                 .textCase(nil)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("zone-note")
@@ -749,7 +815,7 @@ struct StockFigures: View {
 
     private func figure(_ label: String, _ value: String, id: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(label).font(.caption).foregroundStyle(Color.quiet)
             Text(Quantity.display(value, unit: unit))
                 .font(.title3.weight(.semibold))
                 .monospacedDigit()
@@ -871,7 +937,7 @@ struct ElapsedLabel: View {
             }
             .font((large ? Font.headline : .subheadline).weight(tone != .neutral || large ? .semibold : .regular))
             .monospacedDigit()
-            .foregroundStyle(tone == .neutral ? Color.secondary : tone.textColor)
+            .foregroundStyle(tone == .neutral ? Color.quiet : tone.textColor)
             .accessibilityLabel(Text(label(elapsed, tone)))
         }
     }
@@ -955,7 +1021,7 @@ struct UnitButtons: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let label { Text(label).font(.subheadline).foregroundStyle(.secondary) }
+            if let label { Text(label).font(.subheadline).foregroundStyle(Color.quiet) }
             WrappingRow(spacing: 6) {
                 ForEach(units, id: \.self) { option in
                     let chosen = option == unit
@@ -1065,8 +1131,8 @@ struct ReasonSheet: View {
 
     var body: some View {
         FormSheet(title: title, confirmTitle: confirmTitle, confirmDisabled: !ReasonField.valid(reason), runner: runner, confirm: confirm) {
-            Section { Text(message) }
-            Section {
+            FormSection { Text(message) }
+            FormSection {
                 ReasonField(text: $reason, suggestions: suggestions)
             } footer: {
                 Text("At least three characters. The reason is kept in the history.")
@@ -1097,11 +1163,11 @@ struct OneTimeCodeView: View {
             VStack(spacing: 20) {
                 Text(explanation)
                     .multilineTextAlignment(.center)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
                 CodeCard(code: code)
                 Text("This code is shown once. It can’t be recovered after you close this screen.")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
                     .multilineTextAlignment(.center)
                 ShareLink(item: code) {
                     Label("Share code", systemImage: "square.and.arrow.up")

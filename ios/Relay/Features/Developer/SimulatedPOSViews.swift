@@ -76,7 +76,7 @@ struct SimulatedPOSScreen: View {
     var body: some View {
         LoadedContent(loader: loader, retry: load) { state in
             List {
-                Section {
+                FormSection {
                     Label("Simulated POS · synthetic tickets only", systemImage: "hammer.fill")
                         .font(.headline)
                         .foregroundStyle(Color.statusWarning)
@@ -84,9 +84,9 @@ struct SimulatedPOSScreen: View {
                         .accessibilityIdentifier("simpos-label")
                     Text("Tickets sent here travel the real intake path: signed webhook, stored before it is acknowledged, then applied by the worker.")
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                 }
-                Section {
+                FormSection {
                     Picker("Delivery", selection: Binding(get: { state.deliveryMode }, set: { mode in
                         Task { await post("/settings", ["deliveryMode": .string(mode)], key: "mode") }
                     })) {
@@ -109,7 +109,7 @@ struct SimulatedPOSScreen: View {
                 } footer: {
                     Text("Hold events to test missed, repeated or out-of-order deliveries. “Check for missed tickets” under POS connection recovers skipped events.")
                 }
-                Section("Tickets") {
+                FormSection("Tickets") {
                     Button {
                         composing = true
                     } label: {
@@ -126,21 +126,21 @@ struct SimulatedPOSScreen: View {
                                 ForEach(order.items) { line in
                                     Text(verbatim: "\(line.qty) × \(line.title)\(line.voided ? " (voided)" : "") · released \(line.fired_qty) · \(line.hold.type)")
                                         .font(.subheadline)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(Color.quiet)
                                 }
                             }
                         }
                         .accessibilityIdentifier("simpos-order-\(order.ticket)")
                     }
                 }
-                Section("Events") {
-                    if state.events.isEmpty { Text("No events yet.").foregroundStyle(.secondary) }
+                FormSection("Events") {
+                    if state.events.isEmpty { Text("No events yet.").foregroundStyle(Color.quiet) }
                     ForEach(state.events) { event in
                         VStack(alignment: .leading, spacing: 6) {
                             Text(verbatim: "\(event.id) · \(event.summary)")
                             Text(verbatim: "\(event.status) · attempts \(event.attempts)" + (event.lastResponse.map { " · \($0)" } ?? ""))
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.quiet)
                             SideBySide(spacing: 8) {
                                 eventButton("Deliver", event.id, "deliver")
                                 eventButton("Resend", event.id, "resend")
@@ -197,7 +197,7 @@ struct SimTicketSheet: View {
     var body: some View {
         FormSheet(title: String(localized: "New ticket"), confirmTitle: String(localized: "Send"),
                   confirmDisabled: quantities.values.reduce(0, +) == 0, staysPut: true, runner: runner, confirm: submit) {
-            Section("Items") {
+            FormSection("Items") {
                 ForEach(catalog.items) { item in
                     Stepper(value: Binding(get: { quantities[item.id] ?? 0 }, set: { quantities[item.id] = $0 }), in: 0 ... 20) {
                         Text(verbatim: "\(quantities[item.id] ?? 0) × \(item.title)")
@@ -205,7 +205,7 @@ struct SimTicketSheet: View {
                     .accessibilityIdentifier("sim-qty-\(item.id)")
                 }
             }
-            Section("Modifiers on every item") {
+            FormSection("Modifiers on every item") {
                 ForEach(catalog.modifiers) { modifier in
                     Toggle(modifier.title, isOn: Binding(
                         get: { mods.contains(modifier.id) },
@@ -213,7 +213,7 @@ struct SimTicketSheet: View {
                     ))
                 }
             }
-            Section {
+            FormSection {
                 Picker("Kitchen release", selection: $hold) {
                     Text("Release now").tag("NONE")
                     Text("Hold").tag("HOLD")
@@ -259,7 +259,7 @@ struct SimOrderSheet: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Whole order") {
+                FormSection("Whole order") {
                     actionButton("Release everything", ["action": "fire_all"], id: "sim-fire-all")
                     actionButton("Mark paid", ["action": "pay"], id: "sim-pay")
                     actionButton("Refund payment only", ["action": "refund"], id: "sim-refund")
@@ -267,7 +267,7 @@ struct SimOrderSheet: View {
                     actionButton("Cancel order", ["action": "cancel"], id: "sim-cancel")
                 }
                 ForEach(order.items) { line in
-                    Section {
+                    FormSection {
                         actionButton("Release 1", ["action": "fire", "uid": .string(line.uid), "qty": "1"], id: "sim-fire-\(line.uid)")
                         actionButton("Quantity +1", ["action": "set_qty", "uid": .string(line.uid), "qty": .string(String((Int(line.qty) ?? 1) + 1))], id: "sim-inc-\(line.uid)")
                         if (Int(line.qty) ?? 1) > 1 {

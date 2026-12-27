@@ -14,14 +14,14 @@ struct OverviewScreen: View {
         LoadedContent(loader: loader, retry: load) { overview in
             List {
                 if live.interrupted {
-                    Section {
+                    FormSection {
                         Banner(text: connectionText, tone: .warning)
                             .listRowInsets(EdgeInsets())
                             .accessibilityIdentifier("connection-banner")
                     }
                 }
                 if overview.authority.status == "recovery" {
-                    Section {
+                    FormSection {
                         NavigationLink {
                             RecoveryScreen(workspace: workspace)
                         } label: {
@@ -31,7 +31,7 @@ struct OverviewScreen: View {
                     }
                 }
                 if let setup, !setup.complete {
-                    Section {
+                    FormSection {
                         NavigationLink {
                             SetupScreen(workspace: workspace)
                         } label: {
@@ -39,14 +39,14 @@ struct OverviewScreen: View {
                                 Label("Finish setting up", systemImage: "checklist").font(.headline)
                                 Text("\(setup.completedCount) of \(setup.steps.count) steps done")
                                     .font(.subheadline)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Color.quiet)
                             }
                         }
                         .accessibilityIdentifier("overview-setup")
                     }
                 }
                 // What needs someone now, most urgent first.
-                Section("Tickets right now") {
+                FormSection("Tickets right now") {
                     if overview.kitchen.needsDecision > 0 {
                         drill(String(localized: "Waiting for a decision"), overview.kitchen.needsDecision, symbol: "pencil.circle.fill",
                               tone: .warning, id: "tile-decisions") { tab = .kitchen }
@@ -64,12 +64,12 @@ struct OverviewScreen: View {
                     }
                 }
                 if workspace.can("orders.view") {
-                    Section {
+                    FormSection {
                         NavigationLink {
                             OrdersScreen(workspace: workspace, serviceDay: overview.serviceDay)
                         } label: {
                             LabeledContent {
-                                Text("\(overview.kitchen.ordersToday)").monospacedDigit()
+                                Text("\(overview.kitchen.ordersToday)").monospacedDigit().foregroundStyle(Color.quiet)
                             } label: {
                                 Label("Orders", systemImage: "list.bullet.rectangle")
                             }
@@ -79,7 +79,7 @@ struct OverviewScreen: View {
                             OrdersScreen(workspace: workspace, initialState: "handed_off", serviceDay: overview.serviceDay)
                         } label: {
                             LabeledContent {
-                                Text("\(overview.kitchen.handedOffToday)").monospacedDigit()
+                                Text("\(overview.kitchen.handedOffToday)").monospacedDigit().foregroundStyle(Color.quiet)
                             } label: {
                                 Label("Handed off", systemImage: "checkmark.seal")
                             }
@@ -89,12 +89,12 @@ struct OverviewScreen: View {
                     }
                 }
                 if !overview.stations.isEmpty {
-                    Section("Portions at each station") {
+                    FormSection("Portions at each station") {
                         ForEach(overview.stations) { station in
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(station.label).font(.headline)
                                 if station.queued == 0, station.preparing == 0 {
-                                    Text("Nothing waiting").font(.subheadline).foregroundStyle(.secondary)
+                                    Text("Nothing waiting").font(.subheadline).foregroundStyle(Color.quiet)
                                 } else {
                                     SideBySide(spacing: 8) {
                                         if station.queued > 0 {
@@ -112,10 +112,10 @@ struct OverviewScreen: View {
                     }
                 }
                 if workspace.can("inventory.view") {
-                    Section("Stock") {
+                    FormSection("Stock") {
                         // Only what needs a look; a row of zeros says nothing.
                         if overview.inventory.negative == 0, overview.inventory.low == 0, overview.inventory.incompleteCoverage == 0 {
-                            Label("No stock warnings", systemImage: "checkmark.circle").foregroundStyle(.secondary)
+                            Label("No stock warnings", systemImage: "checkmark.circle").foregroundStyle(Color.quiet)
                         }
                         if overview.inventory.negative > 0 {
                             drill(String(localized: "Below zero"), overview.inventory.negative, symbol: "minus.circle.fill",
@@ -131,9 +131,9 @@ struct OverviewScreen: View {
                         }
                     }
                 }
-                Section("Exceptions") {
+                FormSection("Exceptions") {
                     if overview.exceptions.open == 0 {
-                        Label("No open exceptions", systemImage: "checkmark.circle").foregroundStyle(.secondary)
+                        Label("No open exceptions", systemImage: "checkmark.circle").foregroundStyle(Color.quiet)
                     } else {
                         ForEach(overview.exceptions.latest) { item in
                             NavigationLink {
@@ -141,7 +141,7 @@ struct OverviewScreen: View {
                             } label: {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(item.summary)
-                                    Text(Format.dateTime(item.createdAt, timeZone: workspace.timeZone)).font(.caption).foregroundStyle(.secondary)
+                                    Text(Format.dateTime(item.createdAt, timeZone: workspace.timeZone)).font(.caption).foregroundStyle(Color.quiet)
                                 }
                             }
                         }
@@ -150,7 +150,7 @@ struct OverviewScreen: View {
                         }
                     }
                 }
-                Section("POS") {
+                FormSection("POS") {
                     if let integration = overview.integration {
                         RowLink(allowed: workspace.canAny(["pos.manage", "diagnostics.view"])) {
                             IntegrationScreen(workspace: workspace)
@@ -161,7 +161,7 @@ struct OverviewScreen: View {
                                     if let last = integration.lastAppliedAt {
                                         Text("Last ticket applied \(Format.dateTime(last, timeZone: workspace.timeZone))")
                                             .font(.caption)
-                                            .foregroundStyle(.secondary)
+                                            .foregroundStyle(Color.quiet)
                                     }
                                 }
                             } more: {
@@ -169,7 +169,7 @@ struct OverviewScreen: View {
                             }
                         }
                     } else {
-                        Label("No POS connected", systemImage: "bolt.slash").foregroundStyle(.secondary)
+                        Label("No POS connected", systemImage: "bolt.slash").foregroundStyle(Color.quiet)
                     }
                 }
             }
@@ -198,7 +198,7 @@ struct OverviewScreen: View {
                 Text("\(value)")
                     .monospacedDigit()
                     .fontWeight(value > 0 ? .semibold : .regular)
-                    .foregroundStyle(value > 0 ? Color.primary : Color.secondary)
+                    .foregroundStyle(value > 0 ? Color.primary : Color.quiet)
                 Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Color(.tertiaryLabel)).accessibilityHidden(true)
             }
             .frame(minHeight: 32)
@@ -269,7 +269,7 @@ struct OrdersScreen: View {
     var body: some View {
         LoadedContent(loader: loader, retry: load) { list in
             List {
-                Section {
+                FormSection {
                     Picker("Kitchen state", selection: $state) {
                         ForEach(states, id: \.0) { Text($0.1).tag($0.0) }
                     }
@@ -279,7 +279,7 @@ struct OrdersScreen: View {
                     }
                 }
                 if list.orders.isEmpty {
-                    Section {
+                    FormSection {
                         ContentUnavailableView {
                             Label(search.isEmpty ? "No orders" : "No matching orders", systemImage: "list.bullet.rectangle")
                         } description: {
@@ -289,7 +289,7 @@ struct OrdersScreen: View {
                 } else {
                     let hasOlder = olderFor == loadedFor && !older.isEmpty && list.nextBefore != nil
                     let cursor = hasOlder ? olderCursor : list.nextBefore
-                    Section {
+                    FormSection {
                         ForEach(hasOlder ? Self.join(list, older) : list.orders) { order in
                             NavigationLink {
                                 OrderDetailScreen(workspace: workspace, orderId: order.id)
@@ -381,13 +381,13 @@ struct OrderRow: View {
                 // At the largest text sizes each fact gets its own line, so a ticket number or a
                 // time is never broken in the middle.
                 ticket
-                Text("\(place) · \(time)").font(.subheadline).foregroundStyle(.secondary)
+                Text("\(place) · \(time)").font(.subheadline).foregroundStyle(Color.quiet)
             } else {
                 HStack(alignment: .firstTextBaseline) {
                     ticket
-                    Text(place).font(.subheadline).foregroundStyle(.secondary)
+                    Text(place).font(.subheadline).foregroundStyle(Color.quiet)
                     Spacer()
-                    Text(time).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.trailing)
+                    Text(time).font(.subheadline).foregroundStyle(Color.quiet).multilineTextAlignment(.trailing)
                 }
             }
             Text(order.summary).font(.subheadline)
@@ -466,7 +466,7 @@ struct OrderDetailScreen: View {
     var body: some View {
         LoadedContent(loader: loader, retry: load) { detail in
             List {
-                Section {
+                FormSection {
                     SideBySide(spacing: 8) {
                         KitchenStateBadge(state: detail.order.kitchenState)
                         if detail.order.recoveryRequired { StatusBadge(text: String(localized: "Needs recovery review"), tone: .critical) }
@@ -476,7 +476,7 @@ struct OrderDetailScreen: View {
                     ValueRow(label: String(localized: "Sale"), value: Format.sale(detail.order.commercialState, payment: detail.order.paymentState))
                 }
                 closeSection(detail)
-                Section("Items") {
+                FormSection("Items") {
                     ForEach(detail.lines) { line in
                         VStack(alignment: .leading, spacing: 4) {
                             Text("\(Quantity.display(line.orderedQuantity)) × \(line.name)")
@@ -504,7 +504,7 @@ struct OrderDetailScreen: View {
                     }
                 }
                 ForEach(detail.runs) { run in
-                    Section {
+                    FormSection {
                         ForEach(run.attempts) { attempt in
                             NavigationLink {
                                 AttemptScreen(workspace: workspace, attempt: attempt, orderReference: detail.order.displayReference)
@@ -524,7 +524,7 @@ struct OrderDetailScreen: View {
                     }
                 }
                 if !detail.changes.isEmpty {
-                    Section("Changes after cooking started") {
+                    FormSection("Changes after cooking started") {
                         ForEach(detail.changes) { change in
                             VStack(alignment: .leading, spacing: 4) {
                                 if let open = live.board?.orders.first(where: { $0.id == orderId })?.changes.first(where: { $0.id == change.id }) {
@@ -539,20 +539,20 @@ struct OrderDetailScreen: View {
                                 ForEach(Array(change.decisions.enumerated()), id: \.offset) { _, decision in
                                     Text("\(DecisionSheet.title(decision.decision)) · \(decision.actor.map(Format.actor) ?? "—") · \(decision.reason)")
                                         .font(.subheadline)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(Color.quiet)
                                 }
                             }
                         }
                     }
                 }
                 handoffSection(detail)
-                Section {
+                FormSection {
                     ForEach(detail.timeline) { entry in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(entry.text)
                             Text([Format.time(entry.at, timeZone: workspace.timeZone), entry.actor.map(Format.actor)].compactMap { $0 }.joined(separator: " · "))
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.quiet)
                         }
                         .accessibilityElement(children: .combine)
                     }
@@ -563,12 +563,12 @@ struct OrderDetailScreen: View {
                     }
                 }
                 // Kept for tracing an order back to the POS; not needed to read the order.
-                Section("POS record") {
+                FormSection("POS record") {
                     ValueRow(label: String(localized: "POS reference"), value: detail.order.externalOrderId)
                     ValueRow(label: String(localized: "POS revision"), value: "\(detail.order.revisionNo)")
                 }
                 if workspace.can("exceptions.manage"), detail.lines.contains(where: { $0.blockedReason != nil }) {
-                    Section {
+                    FormSection {
                         ActionButton(title: String(localized: "Try this order again"), symbol: "arrow.clockwise", prominent: false, pending: runner.isPending("reprocess")) {
                             Task {
                                 await runner.run("reprocess", success: String(localized: "Order reprocessed")) {
@@ -612,7 +612,7 @@ struct OrderDetailScreen: View {
     /// Offered by the server: only for a late ticket that is still open, to someone who may close it.
     private func closeSection(_ detail: OrderDetail) -> some View {
         ForEach(detail.runs.filter { $0.canClose == true }) { run in
-            Section {
+            FormSection {
                 ActionButton(title: String(localized: "Close ticket"), symbol: "checkmark.seal", prominent: false) {
                     closing = IdentifiedText(text: run.id)
                 }
@@ -630,7 +630,7 @@ struct OrderDetailScreen: View {
         let closed = Set(detail.runs.filter { $0.closedOutcome != nil }.map(\.generation))
         let handoffs = detail.handoffs.filter { !closed.contains($0.generation) }
         if !handoffs.isEmpty {
-            Section("Handoffs") {
+            FormSection("Handoffs") {
                 ForEach(handoffs) { handoff in
                     Label(handoffLine(handoff), systemImage: "checkmark.seal.fill")
                 }
@@ -649,10 +649,10 @@ struct OrderDetailScreen: View {
                     VStack(alignment: .leading) { decisionButtons(order, change) }
                 }
             } else {
-                Text("Decide this on the Kitchen tab.").font(.footnote).foregroundStyle(.secondary)
+                Text("Decide this on the Kitchen tab.").font(.footnote).foregroundStyle(Color.quiet)
             }
         } else {
-            Text("Someone at the pass or a manager decides what happens to this item.").font(.footnote).foregroundStyle(.secondary)
+            Text("Someone at the pass or a manager decides what happens to this item.").font(.footnote).foregroundStyle(Color.quiet)
         }
     }
 
@@ -728,7 +728,7 @@ struct OrderDetailScreen: View {
             if let disposition = attempt.dispositionRecord {
                 Text(String(localized: "Prepared food: \(DispositionPicker.name(disposition.classification))") + (disposition.reason.map { " · \($0)" } ?? ""))
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
             }
         }
         .accessibilityElement(children: .combine)
@@ -756,7 +756,7 @@ struct CloseTicketSheet: View {
     var body: some View {
         FormSheet(title: "#\(detail.order.displayReference)", confirmTitle: String(localized: "Close ticket"),
                   confirmDisabled: cooked == nil, runner: runner, confirm: submit) {
-            Section {
+            FormSection {
                 choice(true, title: String(localized: "It was cooked"), text: effect.effect(cooked: true))
                 choice(false, title: String(localized: "It was not cooked"), text: effect.effect(cooked: false))
             } header: {
@@ -770,7 +770,7 @@ struct CloseTicketSheet: View {
                 }
             }
             if let cooked, effect.needsDisposition(cooked: cooked) {
-                Section {
+                FormSection {
                     DispositionPicker(selection: $disposition)
                 } footer: {
                     Text(effect.started == 1 ? "1 portion was started, so its ingredients are already deducted." : "\(effect.started) portions were started, so their ingredients are already deducted.")
@@ -787,11 +787,11 @@ struct CloseTicketSheet: View {
             HStack(spacing: 12) {
                 Image(systemName: chosen ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(chosen ? Color.accentColor : Color.secondary)
+                    .foregroundStyle(chosen ? Color.accentColor : Color.quiet)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.headline).foregroundStyle(Color.primary)
-                    Text(text).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(text).font(.subheadline).foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -826,7 +826,7 @@ struct AttemptScreen: View {
 
     var body: some View {
         List {
-            Section {
+            FormSection {
                 ValueRow(label: String(localized: "State"), value: OrderDetailScreen.kitchenWords(attempt.state))
                 if let recipe = attempt.recipe, let name = recipe.name {
                     ValueRow(label: String(localized: "Recipe"), value: recipe.versionNumber.map { "\(name) · " + String(localized: "version \($0)") } ?? name)
@@ -839,15 +839,15 @@ struct AttemptScreen: View {
                     ValueRow(label: String(localized: "Prepared food"), value: DispositionPicker.name(record.classification))
                 }
             }
-            Section {
+            FormSection {
                 ForEach(attempt.tasks) { task in
                     VStack(alignment: .leading, spacing: 2) {
                         Text("\(task.stationLabel) · \(OrderDetailScreen.kitchenWords(task.state))").font(.headline)
                         if let at = task.startedAt {
-                            Text("Started \(Format.time(at, timeZone: workspace.timeZone)) by \(task.startedBy ?? "—")").font(.subheadline).foregroundStyle(.secondary)
+                            Text("Started \(Format.time(at, timeZone: workspace.timeZone)) by \(task.startedBy ?? "—")").font(.subheadline).foregroundStyle(Color.quiet)
                         }
                         if let at = task.readyAt {
-                            Text("Ready \(Format.time(at, timeZone: workspace.timeZone)) by \(task.readyBy ?? "—")").font(.subheadline).foregroundStyle(.secondary)
+                            Text("Ready \(Format.time(at, timeZone: workspace.timeZone)) by \(task.readyBy ?? "—")").font(.subheadline).foregroundStyle(Color.quiet)
                         }
                     }
                     .accessibilityElement(children: .combine)
@@ -858,16 +858,16 @@ struct AttemptScreen: View {
                 ZoneNote(timeZone: workspace.timeZone)
             }
             if !attempt.reservations.isEmpty {
-                Section("Reserved stock") {
+                FormSection("Reserved stock") {
                     ForEach(Array(attempt.reservations.enumerated()), id: \.offset) { _, reservation in
                         ValueRow(label: reservation.ingredient,
                                  value: "\(Quantity.display(reservation.initialQuantity, unit: reservation.baseUnit)) · \(Format.reservation(reservation.state))")
                     }
                 }
             }
-            Section {
+            FormSection {
                 if attempt.movements.isEmpty {
-                    Text("No stock has moved for this portion.").foregroundStyle(.secondary)
+                    Text("No stock has moved for this portion.").foregroundStyle(Color.quiet)
                 }
                 ForEach(attempt.movements) { movement in
                     RowLink(allowed: workspace.can("inventory.view")) {
@@ -877,7 +877,7 @@ struct AttemptScreen: View {
                             Text("\(movement.ingredient) \(Quantity.signed(movement.quantity, unit: movement.baseUnit))").monospacedDigit()
                             Text("\(Format.movement(movement.kind)) · \(movement.actor.map(Format.actor) ?? "—") · \(Format.time(movement.occurredAt, timeZone: workspace.timeZone)) · on hand after \(Quantity.display(movement.onHandAfter, unit: movement.baseUnit))")
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.quiet)
                         }
                     }
                     .accessibilityIdentifier("attempt-movement-\(movement.ingredient)")

@@ -21,13 +21,13 @@ struct IntegrationScreen: View {
         LoadedContent(loader: loader, retry: load) { status in
             List {
                 if let connection = status.connection {
-                    Section {
+                    FormSection {
                         NameAndMore {
                             Text(connection.displayName).font(.headline)
                         } more: {
                             IntegrationBadge(status: connection.status)
                         }
-                        Text(statusExplanation(connection.status)).font(.subheadline).foregroundStyle(.secondary)
+                        Text(statusExplanation(connection.status)).font(.subheadline).foregroundStyle(Color.quiet)
                         if let name = connection.externalLocationName {
                             ValueRow(label: String(localized: "POS location"), value: name)
                         }
@@ -54,7 +54,7 @@ struct IntegrationScreen: View {
                         }
                     }
                     if let intake = status.intake {
-                        Section("Events from the POS") {
+                        FormSection("Events from the POS") {
                             ValueRow(label: String(localized: "Applied"), value: "\(intake.applied)")
                             ValueRow(label: String(localized: "Repeated deliveries ignored"), value: "\(intake.duplicate)")
                             ValueRow(label: String(localized: "Out-of-date deliveries ignored"), value: "\(intake.stale)")
@@ -63,7 +63,7 @@ struct IntegrationScreen: View {
                         }
                     }
                     if workspace.canAny(["pos.manage", "exceptions.manage"]) {
-                        Section {
+                        FormSection {
                             ActionButton(title: String(localized: "Check for missed tickets"), symbol: "arrow.triangle.2.circlepath", prominent: false, pending: runner.isPending("reconcile")) {
                                 Task {
                                     await runner.run("reconcile", success: String(localized: "Check requested")) {
@@ -80,12 +80,12 @@ struct IntegrationScreen: View {
                         }
                     }
                     if !status.failedWork.isEmpty {
-                        Section("Failed work") {
+                        FormSection("Failed work") {
                             ForEach(status.failedWork) { job in
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(Self.jobName(job.type)).font(.headline)
                                     if let error = job.lastError { Text(error).font(.subheadline) }
-                                    Text("Tried \(job.attempts) of \(job.maxAttempts) times").font(.caption).foregroundStyle(.secondary)
+                                    Text("Tried \(job.attempts) of \(job.maxAttempts) times").font(.caption).foregroundStyle(Color.quiet)
                                     if workspace.can("exceptions.manage") {
                                         Button {
                                             Task {
@@ -102,25 +102,25 @@ struct IntegrationScreen: View {
                         }
                     }
                     if !status.recentEvents.isEmpty {
-                        Section("Recent events") {
+                        FormSection("Recent events") {
                             ForEach(status.recentEvents) { event in
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("\(Format.posEvent(event.eventType))" + (event.externalOrderId.map { " · \($0)" } ?? ""))
                                     Text("\(Format.posOutcome(event.outcome ?? event.state)) · \(Format.dayAwareTime(event.receivedAt, timeZone: workspace.timeZone))")
                                         .font(.caption)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(Color.quiet)
                                 }
                                 .accessibilityElement(children: .combine)
                             }
                         }
                     }
                     if workspace.can("pos.manage") {
-                        Section {
+                        FormSection {
                             Button("Disconnect", role: .destructive) { confirmDisconnect = true }.frame(minHeight: 44)
                         }
                     }
                 } else {
-                    Section {
+                    FormSection {
                         ContentUnavailableView {
                             Label("No POS connected", systemImage: "bolt.slash")
                         } description: {
@@ -137,7 +137,7 @@ struct IntegrationScreen: View {
                     }
                 }
                 if let capabilities = status.capabilities {
-                    Section {
+                    FormSection {
                         ValueRow(label: String(localized: "Provider"), value: capabilities.displayName)
                         ValueRow(label: String(localized: "Support level"), value: Self.supportLevel(capabilities.supportLevel))
                         ValueRow(label: String(localized: "Sends readiness back to the POS"), value: capabilities.fulfillmentWriteBack ? String(localized: "Yes") : String(localized: "No"))
@@ -240,10 +240,10 @@ struct IntegrationScreen: View {
 
     /// Shown until a POS location is chosen: tickets only arrive for the location picked here.
     @ViewBuilder private func locationChoice(_ connection: IntegrationStatus.Connection) -> some View {
-        Section {
+        FormSection {
             if choicesFor == connection.id, let choices {
                 if choices.locations.isEmpty {
-                    Text("The POS account has no locations yet.").foregroundStyle(.secondary)
+                    Text("The POS account has no locations yet.").foregroundStyle(Color.quiet)
                 }
                 ForEach(choices.locations) { location in
                     Button {
@@ -270,7 +270,7 @@ struct IntegrationScreen: View {
             } else {
                 HStack(spacing: 10) {
                     ProgressView()
-                    Text("Asking the POS for its locations…").foregroundStyle(.secondary)
+                    Text("Asking the POS for its locations…").foregroundStyle(Color.quiet)
                 }
             }
         } header: {
@@ -281,7 +281,7 @@ struct IntegrationScreen: View {
     }
 
     @ViewBuilder private func menuSection(_ connection: IntegrationStatus.Connection) -> some View {
-        Section {
+        FormSection {
             ActionButton(title: String(localized: "Update the menu from the POS"), symbol: "arrow.down.circle", prominent: false, pending: runner.isPending("import-menu")) {
                 Task {
                     await runner.run("import-menu", success: String(localized: "Menu updated")) {
@@ -359,12 +359,12 @@ struct ConnectPOSSheet: View {
     var body: some View {
         FormSheet(title: String(localized: "Connect POS"), confirmTitle: String(localized: "Connect"),
                   confirmDisabled: useExisting && (merchantId.isEmpty || apiKey.isEmpty || signingSecret.isEmpty), runner: runner, confirm: submit) {
-            Section {
+            FormSection {
                 ValueRow(label: String(localized: "Provider"), value: model.meta?.provider.label ?? String(localized: "Simulated POS"))
             } footer: {
                 Text("This build connects to the Simulated POS only. It sends synthetic tickets through the same path a real POS would use. No real POS is contacted.")
             }
-            Section {
+            FormSection {
                 Toggle("Use an existing simulator merchant", isOn: $useExisting)
                 if useExisting {
                     TextField("Merchant ID", text: $merchantId).textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -462,7 +462,7 @@ struct ExceptionsScreen: View {
     var body: some View {
         LoadedContent(loader: loader, retry: load) { list in
             List {
-                Section {
+                FormSection {
                     Picker("Show", selection: $status) {
                         Text("Open").tag("open")
                         Text("Resolved").tag("resolved")
@@ -471,9 +471,9 @@ struct ExceptionsScreen: View {
                     .accessibilityIdentifier("exceptions-filter")
                 }
                 if list.exceptions.isEmpty {
-                    Section {
+                    FormSection {
                         Label(status == "open" ? "No open exceptions" : "Nothing has been resolved yet", systemImage: "checkmark.circle")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.quiet)
                     }
                 }
                 ForEach(list.exceptions) { item in
@@ -492,17 +492,17 @@ struct ExceptionsScreen: View {
     }
 
     private func problem(_ item: ExceptionList.Item) -> some View {
-        Section {
+        FormSection {
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.title).font(.headline)
-                Text(item.explanation).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(item.explanation).font(.subheadline).foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .combine)
             if item.status == "open", let fix = ProblemFix(item) {
                 if fix.allowed(workspace.can) {
                     fixRow(item, fix)
                 } else {
-                    Label(fix.whoCan, systemImage: "person.fill.questionmark").font(.subheadline).foregroundStyle(.secondary)
+                    Label(fix.whoCan, systemImage: "person.fill.questionmark").font(.subheadline).foregroundStyle(Color.quiet)
                 }
             }
             ValueRow(label: String(localized: "Raised"), value: Format.dateTime(item.createdAt, timeZone: workspace.timeZone))
@@ -655,9 +655,9 @@ struct RouteItemSheet: View {
 
     var body: some View {
         FormSheet(title: String(localized: "Choose station"), confirmTitle: String(localized: "Send"), confirmDisabled: chosen.isEmpty, runner: runner, confirm: submit) {
-            Section {
+            FormSection {
                 if stations.isEmpty {
-                    Text("There are no stations yet. Add one under Setup, then Stations.").foregroundStyle(.secondary)
+                    Text("There are no stations yet. Add one under Setup, then Stations.").foregroundStyle(Color.quiet)
                 }
                 StationToggles(stations: stations, selection: $chosen)
             } header: {
@@ -698,8 +698,8 @@ struct ResolveExceptionSheet: View {
     var body: some View {
         FormSheet(title: String(localized: "Resolve"), confirmTitle: String(localized: "Resolve"),
                   confirmDisabled: !ReasonField.valid(note), runner: runner, confirm: submit) {
-            Section { Text(item.closingEffect == nil ? item.summary : item.title) }
-            Section {
+            FormSection { Text(item.closingEffect == nil ? item.summary : item.title) }
+            FormSection {
                 Picker("Outcome", selection: $resolution) {
                     ForEach(item.outcomes, id: \.self) { Text(Self.outcomeName($0)).tag($0) }
                 }
@@ -707,7 +707,7 @@ struct ResolveExceptionSheet: View {
             } footer: {
                 if let effect = item.closingEffect { Text(effect).accessibilityIdentifier("resolution-effect") }
             }
-            Section {
+            FormSection {
                 TextField("What was done", text: $note, axis: .vertical)
                     .lineLimit(2 ... 4)
                     .accessibilityIdentifier("resolution-note")
@@ -758,7 +758,7 @@ struct AuditScreen: View {
                         Text(Format.auditAction(event.action)).font(.headline)
                         Text([Format.actor(event.actor), event.device, Format.dateTime(event.at, timeZone: workspace.timeZone)].compactMap { $0 }.joined(separator: " · "))
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.quiet)
                         if let reason = event.reason { Text("Reason: \(reason)").font(.subheadline) }
                     }
                     .accessibilityElement(children: .combine)
@@ -820,11 +820,11 @@ struct DailyReviewScreen: View {
     var body: some View {
         LoadedContent(loader: loader, retry: load) { review in
             List {
-                Section {
+                FormSection {
                     VStack(alignment: .leading, spacing: 10) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(Format.serviceDay(review.serviceDay)).font(.headline)
-                            if review.isToday { Text("Today so far").font(.subheadline).foregroundStyle(.secondary) }
+                            if review.isToday { Text("Today so far").font(.subheadline).foregroundStyle(Color.quiet) }
                         }
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("review-day")
@@ -836,7 +836,7 @@ struct DailyReviewScreen: View {
                 } footer: {
                     Text(windowText(review.window))
                 }
-                Section("Kitchen") {
+                FormSection("Kitchen") {
                     ValueRow(label: String(localized: "Orders"), value: "\(review.kitchen.orders)")
                     ValueRow(label: String(localized: "Handoffs"), value: "\(review.kitchen.handoffs)")
                     ValueRow(label: String(localized: "Portions started"), value: "\(review.kitchen.portionsStarted)")
@@ -847,24 +847,24 @@ struct DailyReviewScreen: View {
                         ValueRow(label: String(localized: "Average start to ready"), value: Format.elapsed(since: Date(timeIntervalSinceNow: -Double(seconds))))
                     }
                 }
-                Section {
-                    if review.usage.isEmpty { Text("No stock moved.").foregroundStyle(.secondary) }
+                FormSection {
+                    if review.usage.isEmpty { Text("No stock moved.").foregroundStyle(Color.quiet) }
                     ForEach(review.usage) { usage in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(usage.name).font(.headline)
                             Text("Used \(Quantity.display(usage.consumed, unit: usage.baseUnit)) · received \(Quantity.display(usage.received, unit: usage.baseUnit)) · spoiled \(Quantity.display(usage.spoiled, unit: usage.baseUnit)) · adjusted \(Quantity.display(usage.adjusted, unit: usage.baseUnit))")
                                 .font(.subheadline)
                                 .monospacedDigit()
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.quiet)
                         }
                         .accessibilityElement(children: .combine)
                     }
                 } header: {
                     Text("Stock")
                 }
-                Section("Prepared food not served") {
+                FormSection("Prepared food not served") {
                     if review.preparedFood.dispositions.isEmpty, review.preparedFood.unclassified == 0 {
-                        Text("None.").foregroundStyle(.secondary)
+                        Text("None.").foregroundStyle(Color.quiet)
                     }
                     ForEach(review.preparedFood.dispositions, id: \.classification) { entry in
                         ValueRow(label: DispositionPicker.name(entry.classification), value: "\(entry.portions)")
@@ -873,11 +873,11 @@ struct DailyReviewScreen: View {
                         ValueRow(label: String(localized: "Not classified yet"), value: "\(review.preparedFood.unclassified)", tone: .warning)
                     }
                 }
-                Section("Exceptions") {
+                FormSection("Exceptions") {
                     ValueRow(label: String(localized: "Raised"), value: "\(review.exceptions.opened)")
                     ValueRow(label: String(localized: "Still open"), value: "\(review.exceptions.stillOpen)", tone: review.exceptions.stillOpen > 0 ? .warning : .neutral)
                 }
-                Section {
+                FormSection {
                     NavigationLink("Orders for this day") { OrdersScreen(workspace: workspace, serviceDay: review.serviceDay) }
                 }
             }
@@ -955,7 +955,7 @@ struct ExportScreen: View {
 
     var body: some View {
         List {
-            Section {
+            FormSection {
                 DatePicker("Day", selection: picked, in: ...(ServiceDay.date(today) ?? Date()), displayedComponents: .date)
                     .environment(\.timeZone, ServiceDay.utc)
                     .frame(minHeight: 44)
@@ -964,7 +964,7 @@ struct ExportScreen: View {
             } footer: {
                 Text(day == nil ? "Today so far. A service day starts at \(Format.clockTime(workspace.location.serviceDayCutoff))." : "The whole of that day. A service day starts at \(Format.clockTime(workspace.location.serviceDayCutoff)).")
             }
-            Section {
+            FormSection {
                 ForEach(kinds, id: \.0) { kind in
                     Button {
                         Task {
@@ -1052,22 +1052,22 @@ struct LocationSettingsScreen: View {
 
     var body: some View {
         Form {
-            Section("Restaurant") {
+            FormSection("Restaurant") {
                 TextField("Name", text: $name).properName().accessibilityIdentifier("location-name")
                 NavigationLink {
                     TimeZonePicker(selection: $timezone)
                 } label: {
-                    LabeledContent("Time zone", value: timezone.replacingOccurrences(of: "_", with: " "))
+                    ValueRow(label: String(localized: "Time zone"), value: timezone.replacingOccurrences(of: "_", with: " "))
                 }
                 .accessibilityIdentifier("location-timezone")
             }
-            Section {
+            FormSection {
                 DatePicker("Service day starts at", selection: $cutoff, displayedComponents: .hourAndMinute)
                     .environment(\.timeZone, ServiceDay.utc)
             } footer: {
                 Text("Orders placed after midnight but before this time count toward the previous day.")
             }
-            Section {
+            FormSection {
                 Stepper(value: $targetMinutes, in: 1...120) {
                     LabeledContent("Target time per order") {
                         Text("\(targetMinutes) min").monospacedDigit()
@@ -1077,7 +1077,7 @@ struct LocationSettingsScreen: View {
             } footer: {
                 Text("From when an order reaches the kitchen until it is handed off. An order that takes longer counts as late on Today, and its clock in the kitchen changes colour at this time.")
             }
-            Section {
+            FormSection {
                 ActionButton(title: String(localized: "Save"), pending: runner.isPending("save"), disabled: draft.name.isEmpty || !changed) {
                     let sending = draft
                     Task {
@@ -1101,10 +1101,10 @@ struct LocationSettingsScreen: View {
                 if savedOnce, !changed {
                     Label("Saved", systemImage: "checkmark.circle.fill").foregroundStyle(Color.statusGood).accessibilityIdentifier("settings-saved")
                 } else if changed {
-                    Label("Changes not saved yet", systemImage: "pencil.circle").foregroundStyle(.secondary).accessibilityIdentifier("settings-unsaved")
+                    Label("Changes not saved yet", systemImage: "pencil.circle").foregroundStyle(Color.quiet).accessibilityIdentifier("settings-unsaved")
                 }
             }
-            Section("About this build") {
+            FormSection("About this build") {
                 ValueRow(label: String(localized: "Environment"), value: model.environmentLabel ?? "—")
                 ValueRow(label: String(localized: "POS provider"), value: model.meta?.provider.label ?? "—")
                 ValueRow(label: String(localized: "Data"), value: model.session?.environment.synthetic == true ? String(localized: "Synthetic test data") : String(localized: "Live"))
@@ -1198,7 +1198,7 @@ struct RecoveryScreen: View {
         LoadedContent(loader: loader, retry: load) { status in
             List {
                 if let recovery = status.recoveryCase, recovery.status == "open" {
-                    Section {
+                    FormSection {
                         Label("This location was restored from a backup.", systemImage: "cross.case.fill").foregroundStyle(Color.statusCritical)
                         Text("Anything done after the backup was taken may be missing. Confirm each order and stock balance below, then resume.")
                             .font(.subheadline)
@@ -1206,8 +1206,8 @@ struct RecoveryScreen: View {
                     } footer: {
                         Text("Devices that were signed in before the restore sign in again before they can change anything.")
                     }
-                    Section("Orders to confirm") {
-                        if status.orders.isEmpty { Label("All confirmed", systemImage: "checkmark.circle").foregroundStyle(.secondary) }
+                    FormSection("Orders to confirm") {
+                        if status.orders.isEmpty { Label("All confirmed", systemImage: "checkmark.circle").foregroundStyle(Color.quiet) }
                         ForEach(status.orders) { order in
                             VStack(alignment: .leading, spacing: 6) {
                                 Text("#\(order.displayReference) · \(OrderDetailScreen.kitchenWords(order.kitchenState))").font(.headline)
@@ -1221,8 +1221,8 @@ struct RecoveryScreen: View {
                             }
                         }
                     }
-                    Section("Stock to confirm") {
-                        if status.balances.isEmpty { Label("All confirmed", systemImage: "checkmark.circle").foregroundStyle(.secondary) }
+                    FormSection("Stock to confirm") {
+                        if status.balances.isEmpty { Label("All confirmed", systemImage: "checkmark.circle").foregroundStyle(Color.quiet) }
                         ForEach(status.balances) { balance in
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(balance.name).font(.headline)
@@ -1239,7 +1239,7 @@ struct RecoveryScreen: View {
                         }
                     }
                     if workspace.canAny(["business.manage", "exceptions.manage"]) {
-                        Section {
+                        FormSection {
                             ActionButton(title: String(localized: "Resume service"), symbol: "play.fill", pending: runner.isPending("resume"),
                                          disabled: !status.orders.isEmpty || !status.balances.isEmpty) {
                                 Task {
@@ -1264,13 +1264,13 @@ struct RecoveryScreen: View {
                     }
                 }
                 if let decisions = status.decisions, !decisions.isEmpty {
-                    Section("Decisions recorded") {
+                    FormSection("Decisions recorded") {
                         ForEach(Array(decisions.enumerated()), id: \.offset) { _, decision in
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(Self.decisionWords(decision.subjectType, decision.decision))
                                 Text("\(decision.actor.map(Format.actor) ?? "—") · \(Format.dateTime(decision.at, timeZone: workspace.timeZone)) · \(decision.note)")
                                     .font(.caption)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Color.quiet)
                             }
                         }
                     }
@@ -1331,13 +1331,13 @@ private struct RecoveryCountSheet: View {
     var body: some View {
         FormSheet(title: String(localized: "Count"), confirmTitle: String(localized: "Record count"), confirmDisabled: Quantity.parseInput(amount) == nil,
                   staysPut: true, runner: runner, confirm: submit) {
-            Section {
+            FormSection {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     TextField("Amount", text: $amount)
                         .keyboardType(.decimalPad)
                         .accessibilityLabel(Text("Amount in \(Quantity.unitLabel(balance.baseUnit))"))
                         .accessibilityIdentifier("recovery-amount")
-                    Text(Quantity.unitLabel(balance.baseUnit)).foregroundStyle(.secondary).accessibilityHidden(true)
+                    Text(Quantity.unitLabel(balance.baseUnit)).foregroundStyle(Color.quiet).accessibilityHidden(true)
                 }
             } header: {
                 // In the title a long name would be cut between the two buttons.
@@ -1349,7 +1349,7 @@ private struct RecoveryCountSheet: View {
                 .accessibilityIdentifier("recovery-ingredient")
             } footer: {
                 Text(OwnerWords.recoveryCount(typed: amount, restored: balance.onHand, unit: balance.baseUnit))
-                    .foregroundStyle(!amount.isEmpty && Quantity.parseInput(amount) == nil ? Color.statusCritical : Color.secondary)
+                    .foregroundStyle(!amount.isEmpty && Quantity.parseInput(amount) == nil ? Color.statusCritical : Color.quiet)
                     .accessibilityIdentifier("recovery-effect")
             }
         }

@@ -62,7 +62,7 @@ struct EmailCodeView: View {
 
     var body: some View {
         Form {
-            Section {
+            FormSection {
                 TextField("6-digit code", text: $code)
                     .keyboardType(.numberPad)
                     .textContentType(.oneTimeCode)
@@ -86,7 +86,7 @@ struct EmailCodeView: View {
                 }
             }
             if let minimumPassword {
-                Section {
+                FormSection {
                     SecureField("New password", text: $password)
                         .credentialType(.newPassword)
                         .focused($focus, equals: .password)
@@ -101,12 +101,12 @@ struct EmailCodeView: View {
                     }
                 }
             }
-            Section {
+            FormSection {
                 ActionButton(title: button, role: destructive ? .destructive : nil, pending: sending) { Task { await submit() } }
                     .formButton()
                     .accessibilityIdentifier("code-submit")
             }
-            Section {
+            FormSection {
                 if let again {
                     let left = wait.secondsLeft(now: now)
                     Button { Task { await sendAgain(again) } } label: {
@@ -242,7 +242,7 @@ struct AskForCodeView: View {
 
     var body: some View {
         Form {
-            Section {
+            FormSection {
                 EmailField(text: $email, identifier: "code-email")
                     .focused($typing)
                     .submitLabel(.continue)
@@ -257,7 +257,7 @@ struct AskForCodeView: View {
                 }
             }
             if isSignIn { KeepSignedInSection() }
-            Section {
+            FormSection {
                 ActionButton(title: String(localized: "Send code"), pending: runner.isPending("ask")) { Task { await ask() } }
                     .formButton()
                     .accessibilityIdentifier("code-send")
@@ -318,7 +318,7 @@ struct KeepSignedInSection: View {
 
     var body: some View {
         if let days = model.meta?.trustedDeviceDays, !model.isPaired {
-            Section {
+            FormSection {
                 Toggle(isOn: $model.keepSignedIn) {
                     Text(UIDevice.current.userInterfaceIdiom == .pad ? String(localized: "Keep me signed in on this iPad") : String(localized: "Keep me signed in on this iPhone"))
                         .fixedSize(horizontal: false, vertical: true)

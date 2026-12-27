@@ -43,7 +43,7 @@ struct CategoryRoutingScreen: View {
                         Text("Choose your stations first, then come back to send the menu to them.")
                     }
                 } else {
-                    Section {
+                    FormSection {
                         ForEach(menu.categories) { category in
                             RowButton(allowed: canEdit) {
                                 editing = category
@@ -57,7 +57,7 @@ struct CategoryRoutingScreen: View {
                     } footer: {
                         Text("Every item in a category goes to the stations you choose. An item with more than one station is ready only when each has marked it ready.")
                     }
-                    Section {
+                    FormSection {
                         NavigationLink {
                             MenuRoutingScreen(workspace: workspace)
                         } label: {
@@ -90,10 +90,10 @@ struct CategoryRoutingScreen: View {
                 Text(category.name ?? String(localized: "No category")).font(.headline).foregroundStyle(.primary)
                 Text(category.items == 1 ? String(localized: "1 item") : String(localized: "\(category.items) items"))
                     .font(.subheadline)
-                    .foregroundStyle(Color.secondary)
+                    .foregroundStyle(Color.quiet)
                 Text(Self.stationText(category, menu.stations))
                     .font(.subheadline)
-                    .foregroundStyle(category.routed == category.items ? Color.secondary : Color.statusWarning)
+                    .foregroundStyle(category.routed == category.items ? Color.quiet : Color.statusWarning)
             }
             Spacer(minLength: 8)
             if category.routed == category.items {
@@ -135,7 +135,7 @@ struct CategoryStationsSheet: View {
     var body: some View {
         FormSheet(title: category.name ?? String(localized: "No category"), confirmTitle: String(localized: "Save"),
                   confirmDisabled: stationIds.isEmpty, runner: runner, confirm: submit) {
-            Section {
+            FormSection {
                 ForEach(stations) { station in
                     Toggle(station.label, isOn: Binding(
                         get: { stationIds.contains(station.id) },
@@ -181,25 +181,25 @@ struct TestTicketScreen: View {
         LoadedContent(loader: loader, retry: load) { setup in
             let arrived = setup.steps.first { $0.key == "test_ticket" }?.done ?? false
             List {
-                Section {
+                FormSection {
                     if arrived {
                         Label("A ticket has reached the kitchen", systemImage: "checkmark.circle.fill")
                             .foregroundStyle(Color.statusGood)
                             .accessibilityIdentifier("test-ticket-arrived")
                         Text("Open the Kitchen tab to see it the way your staff will. It also appears on every paired kitchen screen whose station prepares it.")
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.quiet)
                     } else {
                         Label("No ticket has arrived yet", systemImage: "clock")
                             .accessibilityIdentifier("test-ticket-waiting")
                         Text("Ring up one order on your POS, the way you would for a guest. It should appear on the Kitchen tab within a few seconds.")
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.quiet)
                     }
                 }
                 #if DEBUG
                 if workspace.can("pos.manage"), model.meta?.developmentControls == true {
-                    Section {
+                    FormSection {
                         ActionButton(title: String(localized: "Send a test ticket"), symbol: "paperplane", pending: runner.isPending("test-ticket")) {
                             Task { await sendFromSimulatedPOS() }
                         }
@@ -278,16 +278,16 @@ struct BestSellersScreen: View {
                         Text("Connect the POS and import its menu first.")
                     }
                 } else {
-                    Section {
+                    FormSection {
                         Text(with.count == 1 ? String(localized: "1 of \(menu.items.count) items tracks stock") : String(localized: "\(with.count) of \(menu.items.count) items track stock"))
                             .font(.headline)
                             .accessibilityIdentifier("coverage-summary")
                         Text("Start with your ten best sellers. An item without a recipe still goes through the kitchen; it just doesn’t change stock.")
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.quiet)
                     }
                     if !without.isEmpty {
-                        Section("No recipe yet") {
+                        FormSection("No recipe yet") {
                             ForEach(without) { item in
                                 RowButton(allowed: workspace.can("recipes.manage")) {
                                     writing = item
@@ -306,13 +306,13 @@ struct BestSellersScreen: View {
                         }
                     }
                     if !with.isEmpty {
-                        Section("Tracks stock") {
+                        FormSection("Tracks stock") {
                             ForEach(with) { item in
                                 HStack {
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(Self.title(item))
                                         if let recipe = item.recipeName {
-                                            Text("Recipe: \(recipe)").font(.subheadline).foregroundStyle(.secondary)
+                                            Text("Recipe: \(recipe)").font(.subheadline).foregroundStyle(Color.quiet)
                                         }
                                     }
                                     Spacer(minLength: 8)
@@ -323,7 +323,7 @@ struct BestSellersScreen: View {
                             }
                         }
                     }
-                    Section {
+                    FormSection {
                         NavigationLink {
                             RecipesScreen(workspace: workspace)
                         } label: {
@@ -422,7 +422,7 @@ struct OpeningCountScreen: View {
                             Text("Counting sets what is on hand, so it needs someone who may correct stock. Ask an owner or manager.")
                         }
                     } else {
-                        Section {
+                        FormSection {
                             ForEach(inventory.ingredients) { ingredient in
                                 line(ingredient, isWrong: marked.contains { $0.id == ingredient.id })
                             }
@@ -435,7 +435,7 @@ struct OpeningCountScreen: View {
                                 Text("Fill in what you counted and leave the rest empty. On hand becomes the number you type; stock held for open tickets stays held.")
                             }
                         }
-                        Section {
+                        FormSection {
                             ActionButton(title: ready.count == 1 ? String(localized: "Save 1 count") : String(localized: "Save \(ready.count) counts"),
                                          symbol: "checkmark.seal", pending: runner.isPending("opening"), disabled: ready.isEmpty || !wrong.isEmpty) {
                                 Task { await save(ready) }
@@ -470,7 +470,7 @@ struct OpeningCountScreen: View {
                     Text(ingredient.name)
                     Text("Books say \(Quantity.display(ingredient.onHand, unit: ingredient.baseUnit))")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 HStack(spacing: 12) {
@@ -482,7 +482,7 @@ struct OpeningCountScreen: View {
                         .accessibilityLabel(Text("Counted \(ingredient.name), in \(Quantity.unitLabel(ingredient.baseUnit))"))
                         .accessibilityHint(Text(verbatim: isWrong ? Self.enterANumber : ""))
                         .accessibilityIdentifier("opening-\(ingredient.name)")
-                    Text(Quantity.unitLabel(ingredient.baseUnit)).foregroundStyle(.secondary).fixedSize().accessibilityHidden(true)
+                    Text(Quantity.unitLabel(ingredient.baseUnit)).foregroundStyle(Color.quiet).fixedSize().accessibilityHidden(true)
                 }
             }
             if isWrong { FieldProblem(text: Self.enterANumber, identifier: "opening-problem-\(ingredient.name)").font(.footnote) }

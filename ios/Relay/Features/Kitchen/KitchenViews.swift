@@ -62,7 +62,7 @@ struct KitchenShell: View {
         Button { showsWho = true } label: {
             VStack(spacing: 0) {
                 Text(place).font(.headline)
-                Text(workspace.userName).font(.footnote).foregroundStyle(.secondary)
+                Text(workspace.userName).font(.footnote).foregroundStyle(Color.quiet)
             }
             .lineLimit(1)
             .frame(minWidth: 44, minHeight: 44)
@@ -242,7 +242,7 @@ struct BoardScreen: View {
             if live.leftAlone, live.board != nil {
                 Label("The next step asks for a PIN", systemImage: "lock.fill")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
                     .frame(maxWidth: .infinity, minHeight: 32)
                     .padding(.horizontal)
                     .padding(.vertical, 4)
@@ -370,7 +370,7 @@ struct BoardScreen: View {
                     // In the place of the totals, so the tickets do not move up when the last one is done.
                     Label("Nothing left to make", systemImage: "checkmark.circle")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                         .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                         .padding(.horizontal)
                         .accessibilityIdentifier("totals-clear")
@@ -403,7 +403,7 @@ struct BoardScreen: View {
                     if mode == .expediter {
                         if !orders.contains(where: { $0.readiness != "handed_off" }) {
                             Label("Nothing waiting at the pass", systemImage: "checkmark.circle")
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.quiet)
                                 .accessibilityIdentifier("board-clear")
                         } else {
                             PassSummary(orders: orders)
@@ -944,7 +944,7 @@ struct PreparationSummary: View {
         if let station {
             Text(station)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.quiet)
         }
     }
 
@@ -967,7 +967,7 @@ struct PreparationSummary: View {
         case let .waiting(stations)?:
             Label(stations, systemImage: "hourglass")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.quiet)
                 .fixedSize(horizontal: false, vertical: true)
         case .made?:
             Label("Ready", systemImage: "checkmark.circle.fill")
@@ -1017,7 +1017,7 @@ struct HeldLines: View {
                 Image(systemName: "pause.circle.fill")
             }
             .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.quiet)
         }
     }
 }
@@ -1052,7 +1052,7 @@ private struct DisclosureArrow: View {
     var body: some View {
         Image(systemName: isOpen ? "chevron.up" : "chevron.down")
             .font(.footnote.weight(.semibold))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.quiet)
             .accessibilityHidden(true)
     }
 }
@@ -1070,7 +1070,7 @@ struct TotalsStrip: View {
             HStack(spacing: 8) {
                 Text("To make")
                     .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
                     .accessibilityAddTraits(.isHeader)
                 ForEach(Array(totals.enumerated()), id: \.element.id) { index, total in
                     let chosen = highlighted == total.key
@@ -1183,7 +1183,7 @@ struct StationTicket: View {
                 groupControl(group, takesBack: true)
             }
             if let others = otherStations(group) {
-                Text(others).font(.footnote).foregroundStyle(.secondary)
+                Text(others).font(.footnote).foregroundStyle(Color.quiet)
             }
             if isOpen, canOpen(group) {
                 VStack(alignment: .leading, spacing: typeSize.isAccessibilitySize ? 16 : 8) {
@@ -1545,7 +1545,7 @@ struct ExpediterTicket: View {
                 VStack(alignment: .leading, spacing: 6) { statusBadges }
             }
             if let reason = order.run?.reason, order.run.map(trip)?.isReplacement == true {
-                Text("Reason: \(reason)").font(.subheadline).foregroundStyle(.secondary)
+                Text("Reason: \(reason)").font(.subheadline).foregroundStyle(Color.quiet)
             }
             ForEach(order.changes) { change in
                 changeBlock(change)
@@ -1567,7 +1567,7 @@ struct ExpediterTicket: View {
                     ForEach(Array(handoffs.enumerated()), id: \.offset) { _, entry in
                         Label(handoffText(entry), systemImage: entry.closedByManager == true ? "checkmark.seal" : "checkmark.seal.fill")
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.quiet)
                     }
                 }
                 .accessibilityElement(children: .combine)
@@ -1680,7 +1680,7 @@ struct ExpediterTicket: View {
             } else {
                 Text("A manager needs to decide what happens to this item.")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.quiet)
             }
         }
         .padding(10)
@@ -1944,13 +1944,13 @@ struct DecisionSheet: View {
     var body: some View {
         FormSheet(title: Self.title(decision), confirmTitle: Self.title(decision),
                   confirmDisabled: !ReasonField.valid(reason), runner: runner, confirm: submit) {
-            Section("Change on ticket \(order.displayReference)") {
+            FormSection("Change on ticket \(order.displayReference)") {
                 ChangeWords(change: change)
             }
             if needsDisposition {
-                Section { DispositionPicker(selection: $disposition) }
+                FormSection { DispositionPicker(selection: $disposition) }
             }
-            Section {
+            FormSection {
                 ReasonField(text: $reason, suggestions: Self.reasons(decision))
             } footer: {
                 Text("The reason is kept with the order history.")
@@ -2051,7 +2051,7 @@ struct MistakeSheet: View {
                         .accessibilityAddTraits(.isHeader)
                     if !portion.modifiers.isEmpty || portion.shownNote != nil {
                         VStack(alignment: .leading, spacing: 4) { DishWords(modifiers: portion.modifiers, note: portion.shownNote) }
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.quiet)
                     }
                     ForEach(choices) { choice in
                         ActionButton(title: choice.title, symbol: choice.symbol, prominent: false, pending: runner.isPending(choice.id), disabled: runner.busy) {
@@ -2066,7 +2066,7 @@ struct MistakeSheet: View {
                     }
                     Text("The first one is recorded as waste. A new one goes to the kitchen and uses stock when it is started.")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding()
@@ -2134,15 +2134,15 @@ struct RemakeSheet: View {
     var body: some View {
         FormSheet(title: String(localized: "Remake"), confirmTitle: String(localized: "Remake"),
                   confirmDisabled: !ReasonField.valid(reason), runner: runner, confirm: submit) {
-            Section("Ticket \(order.displayReference)") {
+            FormSection("Ticket \(order.displayReference)") {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(portion.displayName)
                     DishWords(modifiers: portion.modifiers, note: portion.shownNote)
                 }
                 .accessibilityElement(children: .combine)
             }
-            Section { DispositionPicker(selection: $disposition) }
-            Section {
+            FormSection { DispositionPicker(selection: $disposition) }
+            FormSection {
                 ReasonField(text: $reason, suggestions: [
                     String(localized: "Dropped"), String(localized: "Overcooked"), String(localized: "Undercooked"),
                     String(localized: "Made wrong"), String(localized: "Sent back by guest"),
@@ -2211,7 +2211,7 @@ struct ReplacementSheet: View {
     var body: some View {
         FormSheet(title: String(localized: "Open replacement"), confirmTitle: String(localized: "Send to kitchen"),
                   confirmDisabled: total == 0 || !ReasonField.valid(reason), runner: runner, confirm: submit) {
-            Section {
+            FormSection {
                 ForEach(KitchenWork.replacementLines(order)) { line in
                     Stepper(value: Binding(get: { quantities[line.id] ?? 0 }, set: { quantities[line.id] = $0 }), in: 0 ... line.most) {
                         VStack(alignment: .leading, spacing: 4) {
@@ -2224,7 +2224,7 @@ struct ReplacementSheet: View {
             } header: {
                 Text("What needs to be made again for ticket \(order.displayReference)?")
             }
-            Section {
+            FormSection {
                 ReasonField(text: $reason, suggestions: reasons)
             } footer: {
                 Text("The kitchen makes these again for the same sale, and they use stock again when started. The first handoff stays in the order history.")

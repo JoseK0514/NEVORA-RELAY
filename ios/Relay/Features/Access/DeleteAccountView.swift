@@ -18,16 +18,16 @@ struct DeleteAccountScreen: View {
     var body: some View {
         LoadedContent(loader: loader, retry: load) { preview in
             Form {
-                Section {
+                FormSection {
                     Text("Your name, email, password, PINs and every sign-in are deleted. This can’t be undone.")
                         .accessibilityIdentifier("delete-intro")
                 }
                 if let choiceProblem {
-                    Section { FieldProblem(text: choiceProblem, identifier: "delete-problem") }
+                    FormSection { FieldProblem(text: choiceProblem, identifier: "delete-problem") }
                 }
                 ForEach(preview.owned) { restaurant in owned(restaurant) }
                 if !preview.workedAt.isEmpty {
-                    Section {
+                    FormSection {
                         Text("You lose access to \(preview.workedAt.map(\.name).formatted(.list(type: .and))).")
                             .accessibilityIdentifier("delete-loses")
                     }
@@ -37,7 +37,7 @@ struct DeleteAccountScreen: View {
                              help: canProve ? nil : String(localized: "Relay can’t send email right now, so this has to wait. Try again later."))
                     .focused($typing)
                 if model.hasPassword {
-                    Section {
+                    FormSection {
                         ActionButton(title: String(localized: "Delete account"), role: .destructive, pending: runner.isPending("delete")) {
                             Task { await deleteByPassword(preview) }
                         }
@@ -77,7 +77,7 @@ struct DeleteAccountScreen: View {
     private var canProve: Bool { model.hasPassword || model.canProveByEmail }
 
     @ViewBuilder private func owned(_ restaurant: DeletionPreview.Restaurant) -> some View {
-        Section {
+        FormSection {
             ForEach(restaurant.canHandTo) { person in
                 choice(.handOver(membershipId: person.membershipId), String(localized: "Hand over to \(person.displayName)"), restaurant)
                     .accessibilityIdentifier("hand-over-\(person.displayName)")

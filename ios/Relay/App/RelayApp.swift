@@ -63,6 +63,7 @@ struct RootView: View {
                     Label("Not connected to a server", systemImage: "icloud.slash")
                 } description: {
                     Text("This copy of Relay hasn’t been set up to reach a server, so there is nothing to sign in to yet. Ask whoever gave you the app for a copy that has.")
+                        .foregroundStyle(Color.quiet)
                 }
             case .unreachable:
                 UnreachableView()

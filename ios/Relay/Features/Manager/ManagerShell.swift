@@ -82,14 +82,14 @@ struct SetupTabScreen: View {
 
     var body: some View {
         List {
-            Section {
+            FormSection {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(workspace.businessName).font(.headline)
                     Text("\(workspace.location.name) · \(workspace.userName) · \(Format.role(workspace.role))")
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.quiet)
                     if let label = model.environmentLabel {
-                        Text(label).font(.footnote).foregroundStyle(.secondary)
+                        Text(label).font(.footnote).foregroundStyle(Color.quiet)
                     }
                 }
                 .accessibilityElement(children: .combine)
@@ -124,7 +124,7 @@ struct SetupTabScreen: View {
             }
             // A section is shown only when this person can open something in it.
             if workspace.canAny(["recipes.manage", "config.manage", "pos.manage"]) {
-                Section("Menu and stations") {
+                FormSection("Menu and stations") {
                     NavigationLink {
                         MenuRoutingScreen(workspace: workspace)
                     } label: {
@@ -156,7 +156,7 @@ struct SetupTabScreen: View {
                 }
             }
             if workspace.canAny(["team.manage", "team.kitchen", "devices.manage"]) {
-                Section("Team and devices") {
+                FormSection("Team and devices") {
                     if workspace.canAny(["team.manage", "team.kitchen"]) {
                         NavigationLink {
                             TeamScreen(workspace: workspace)
@@ -175,7 +175,7 @@ struct SetupTabScreen: View {
                     }
                 }
             }
-            Section("You") {
+            FormSection("You") {
                 // A shared device is opened with a PIN, and a password is never typed on one.
                 if !workspace.isSharedDevice {
                     NavigationLink {
@@ -188,7 +188,7 @@ struct SetupTabScreen: View {
                                 if model.session?.user.recoveryCodeSaved != nil, model.savedRecoveryCode == nil {
                                     Text("Your recovery code isn’t saved yet.")
                                         .font(.footnote)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(Color.quiet)
                                 }
                             }
                         } icon: {
@@ -205,7 +205,7 @@ struct SetupTabScreen: View {
                 .accessibilityIdentifier("my-pin")
             }
             if workspace.canAny(["pos.manage", "diagnostics.view", "config.manage", "business.manage"]) {
-                Section("POS and restaurant") {
+                FormSection("POS and restaurant") {
                     if !workspace.isDemo, workspace.canAny(["pos.manage", "diagnostics.view"]) {
                         NavigationLink {
                             IntegrationScreen(workspace: workspace)
@@ -225,7 +225,7 @@ struct SetupTabScreen: View {
                 }
             }
             if workspace.canAny(["orders.view", "exceptions.manage", "expedite.view", "diagnostics.view", "audit.view", "export.run", "business.manage"]) {
-                Section("Records") {
+                FormSection("Records") {
                     if workspace.can("orders.view") {
                         NavigationLink {
                             DailyReviewScreen(workspace: workspace)
@@ -273,7 +273,7 @@ struct SetupTabScreen: View {
             }
             #if DEBUG
             if !workspace.isDemo, workspace.can("pos.manage"), model.meta?.developmentControls == true {
-                Section {
+                FormSection {
                     NavigationLink {
                         SimulatedPOSScreen(workspace: workspace)
                     } label: {
@@ -287,7 +287,7 @@ struct SetupTabScreen: View {
                 }
             }
             #endif
-            Section {
+            FormSection {
                 if workspace.isSharedDevice {
                     Button {
                         Task { await model.lock() }
@@ -323,7 +323,7 @@ struct LocationPicker: View {
     var body: some View {
         List {
             ForEach(model.session?.businesses ?? []) { business in
-                Section(business.name) {
+                FormSection(verbatim: business.name) {
                     ForEach(business.locations) { location in
                         Button {
                             model.select(locationId: location.id)

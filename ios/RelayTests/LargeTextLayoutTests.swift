@@ -148,6 +148,28 @@ final class LargeTextLayoutTests: XCTestCase {
         }
     }
 
+    /// The quiet words of a form as the system lays them out: its title, a value and its note, each on the
+    /// ground it is drawn on. Measured on the pixels, because the system would use a paler grey of its own.
+    func testQuietWordsCanBeRead() throws {
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            for contrast in [UIAccessibilityContrast.normal, .high] {
+                let forms: [(String, AnyView)] = [
+                    ("title", AnyView(Form { FormSection("Changes after cooking started") { Color.clear } })),
+                    ("note", AnyView(Form { FormSection { Color.clear } footer: { Text("The reason is kept with the order history.") } })),
+                    ("value", AnyView(Form { FormSection { Text("The reason is kept with the order history.").foregroundStyle(Color.quiet) } })),
+                ]
+                for (what, form) in forms {
+                    let name = "quiet-\(what)-\(style == .dark ? "dark" : "light")\(contrast == .high ? "-more-contrast" : "")"
+                    let picture = try draw(form.frame(height: 260), width: 385, size: .accessibility1, name: name, style: style, contrast: contrast)
+                    let ratio = try XCTUnwrap(contrastOfWords(in: picture), "\(name): words are drawn")
+                    XCTAssertGreaterThanOrEqual(ratio, 4.5, name)
+                    // Quiet all the same: it is not the ordinary text.
+                    XCTAssertLessThan(ratio, 13, "\(name) is still quieter than what matters")
+                }
+            }
+        }
+    }
+
     /// A changed item on its orange ground, and a code to copy, in the appearances Codex asked about.
     func testAChangedItemAndACodeCanBeReadInEveryAppearance() throws {
         let board = try Fixture.decode(Board.self, "board-expediter")
@@ -363,6 +385,20 @@ final class LargeTextLayoutTests: XCTestCase {
             (left, top, right, bottom) = (min(left, x), min(top, y), max(right, x), max(bottom, y))
         }
         return right < 0 ? nil : CGRect(x: left, y: top, width: right - left + 1, height: bottom - top + 1)
+    }
+
+    /// How far the words stand out: the most any pixel does from the two grounds of a form, whichever is nearer.
+    private func contrastOfWords(in picture: UIImage) -> Double? {
+        guard let pixels = self.pixels(of: picture)?.bytes else { return nil }
+        var counts: [Colour: Int] = [:]
+        for i in stride(from: 0, to: pixels.count, by: 4) {
+            counts[Colour(red: Double(pixels[i]) / 255, green: Double(pixels[i + 1]) / 255, blue: Double(pixels[i + 2]) / 255), default: 0] += 1
+        }
+        // The page and the card cover far more than any word does. The solid middle of the strokes is one colour.
+        let grounds = counts.filter { $0.value > 5000 }.map(\.key.luminance)
+        let ink = counts.filter { $0.value > 30 && $0.value <= 5000 }.map(\.key.luminance)
+        func ratio(_ a: Double, _ b: Double) -> Double { (max(a, b) + 0.05) / (min(a, b) + 0.05) }
+        return ink.compactMap { word in grounds.map { ratio(word, $0) }.min() }.max()
     }
 
     /// The colour most of the coloured pixels have: the fill of the button.

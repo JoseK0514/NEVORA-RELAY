@@ -27,11 +27,11 @@ struct RecipesScreen: View {
                                 Text(recipe.name).font(.headline)
                                 Text(recipe.components.map { "\(Quantity.display($0.enteredQuantity, unit: $0.enteredUnit)) \($0.ingredient)" }.joined(separator: " · "))
                                     .font(.subheadline)
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Color.quiet)
                                 if let version = recipe.versionNumber {
                                     Text(String(localized: "Version \(version)") + (recipe.menuItems.isEmpty ? " · " + String(localized: "not on the menu yet") : ""))
                                         .font(.caption)
-                                        .foregroundStyle(.secondary)
+                                        .foregroundStyle(Color.quiet)
                                 }
                             }
                             .accessibilityElement(children: .combine)
@@ -83,21 +83,21 @@ struct RecipeDetailScreen: View {
         LoadedContent(loader: loader, retry: load) { list in
             if let recipe = list.recipes.first(where: { $0.id == recipeId }) {
                 List {
-                    Section("One portion uses") {
+                    FormSection("One portion uses") {
                         ForEach(recipe.components, id: \.ingredientId) { component in
                             ValueRow(label: component.ingredient, value: Quantity.display(component.enteredQuantity, unit: component.enteredUnit))
                         }
                     }
                     if !recipe.modifierRules.isEmpty {
-                        Section("Modifiers") {
+                        FormSection("Modifiers") {
                             ForEach(recipe.modifierRules, id: \.externalModifierId) { rule in
                                 ValueRow(label: rule.modifierName ?? rule.externalModifierId, value: ruleText(rule))
                             }
                         }
                     }
-                    Section("On the menu as") {
+                    FormSection("On the menu as") {
                         if recipe.menuItems.isEmpty {
-                            Text("Not linked to a menu item yet.").foregroundStyle(.secondary)
+                            Text("Not linked to a menu item yet.").foregroundStyle(Color.quiet)
                         }
                         ForEach(recipe.menuItems, id: \.menuItemId) { Text($0.name) }
                     }
@@ -130,7 +130,7 @@ struct RecipeDetailScreen: View {
 
     @ViewBuilder private var versionsSection: some View {
         if versions.value != nil || versions.error != nil {
-            Section {
+            FormSection {
                 if let error = versions.error {
                     Label(versionsNotice(error), systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(Color.statusWarning)
@@ -151,7 +151,7 @@ struct RecipeDetailScreen: View {
                             .font(.subheadline)
                         Text(String(localized: "Published \(Format.dateTime(version.publishedAt, timeZone: workspace.timeZone))") + (version.publishedBy.map { " · \($0)" } ?? ""))
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.quiet)
                         if version.openTickets > 0 {
                             Label(version.openTickets == 1 ? String(localized: "1 open portion still uses this version") : String(localized: "\(version.openTickets) open portions still use this version"), systemImage: "pin.fill")
                                 .font(.caption)
@@ -349,7 +349,7 @@ struct RecipeEditorSheet: View {
         FormSheet(title: sheetTitle,
                   confirmTitle: String(localized: "Publish"), confirmDisabled: gap != nil || !lookupsReady, staysPut: true, runner: runner, confirm: submit) {
             if let loadError {
-                Section {
+                FormSection {
                     Banner(text: loadError, tone: .critical)
                     Button("Try again") { Task { await loadLookups() } }
                         .frame(minHeight: 44)
@@ -358,15 +358,15 @@ struct RecipeEditorSheet: View {
                     Text("Publishing is off until the ingredients and modifiers load, so nothing is left out of the new version.")
                 }
             } else if !lookupsReady {
-                Section {
+                FormSection {
                     HStack(spacing: 10) {
                         ProgressView()
-                        Text("Loading ingredients and modifiers…").foregroundStyle(.secondary)
+                        Text("Loading ingredients and modifiers…").foregroundStyle(Color.quiet)
                     }
                     .accessibilityElement(children: .combine)
                 }
             }
-            Section {
+            FormSection {
                 TextField("Recipe name", text: $name).accessibilityIdentifier("recipe-name")
             } footer: {
                 if existing != nil {
@@ -375,7 +375,7 @@ struct RecipeEditorSheet: View {
                     Text("Publishing links this recipe to \(menuItem.name), so selling it reserves and uses the stock below.")
                 }
             }
-            Section {
+            FormSection {
                 ForEach($components) { $component in
                     VStack(alignment: .leading) {
                         IngredientChoice(selection: $component.ingredientId, ingredients: ingredients)
@@ -425,7 +425,7 @@ struct RecipeEditorSheet: View {
                 }
             }
             if !shownModifiers.isEmpty {
-                Section {
+                FormSection {
                     ForEach(shownModifiers) { modifier in
                         ruleEditor(modifier)
                     }
@@ -633,7 +633,7 @@ struct MenuRoutingScreen: View {
                         Text("Connect the POS and import its menu first.")
                     }
                 } else {
-                    Section {
+                    FormSection {
                         ForEach(menu.items) { item in
                             RowButton(allowed: workspace.canAny(["config.manage", "recipes.manage"])) {
                                 editing = item
@@ -651,12 +651,12 @@ struct MenuRoutingScreen: View {
                                     }
                                     Text(item.recipeName.map { String(localized: "Recipe: \($0)") } ?? String(localized: "No recipe · stock not tracked"))
                                         .font(.subheadline)
-                                        .foregroundStyle(Color.secondary)
+                                        .foregroundStyle(Color.quiet)
                                     Text(stationText(item, menu))
                                         .font(.subheadline)
-                                        .foregroundStyle(Color.secondary)
+                                        .foregroundStyle(Color.quiet)
                                     if item.quantityKind == "weighed" {
-                                        Text("Sold by weight").font(.caption).foregroundStyle(Color.secondary)
+                                        Text("Sold by weight").font(.caption).foregroundStyle(Color.quiet)
                                     }
                                 }
                                 .contentShape(Rectangle())
@@ -716,7 +716,7 @@ struct MenuItemSheet: View {
 
     var body: some View {
         FormSheet(title: item.name, confirmTitle: String(localized: "Save"), runner: runner, confirm: submit) {
-            Section {
+            FormSection {
                 Picker("Recipe", selection: $link.chosen) {
                     Text("None").tag("")
                     ForEach(link.choices) { Text($0.name).tag($0.id) }
@@ -737,9 +737,9 @@ struct MenuItemSheet: View {
             } footer: {
                 Text("Without a recipe, selling this item doesn’t reserve or use stock.")
             }
-            Section {
+            FormSection {
                 if stations.isEmpty {
-                    Text("Add stations first.").foregroundStyle(.secondary)
+                    Text("Add stations first.").foregroundStyle(Color.quiet)
                 }
                 ForEach(stations) { station in
                     Toggle(station.label, isOn: Binding(
@@ -751,7 +751,7 @@ struct MenuItemSheet: View {
             } header: {
                 Text("Stations that prepare it")
             }
-            Section {
+            FormSection {
                 Picker("Sold", selection: $quantityKind) {
                     Text("By the portion").tag("count")
                     Text("By weight").tag("weighed")
@@ -814,17 +814,17 @@ struct StationsScreen: View {
         LoadedContent(loader: loader, retry: load) { menu in
             List {
                 if menu.stations.isEmpty {
-                    Section {
+                    FormSection {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("No stations yet").font(.headline)
                             Text("Stations are where food is prepared. Each gets its own ticket screen.")
                                 .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.quiet)
                         }
                         .accessibilityElement(children: .combine)
                     }
                 } else {
-                    Section {
+                    FormSection {
                         ForEach(menu.stations) { station in
                             HStack {
                                 Text(station.label).frame(minHeight: 32)
@@ -860,7 +860,7 @@ struct StationsScreen: View {
                 }
                 let presets = StationPresets.missing(from: menu.stations)
                 if workspace.can("config.manage"), !presets.isEmpty {
-                    Section {
+                    FormSection {
                         ForEach(presets, id: \.self) { name in
                             Button {
                                 Task { await add(name) }
@@ -1000,9 +1000,9 @@ private struct MoveStationSheet: View {
         FormSheet(title: String(localized: "Move work"), confirmTitle: removes ? String(localized: "Move and remove") : String(localized: "Move"),
                   confirmDisabled: target == nil, runner: runner, confirm: submit) {
             if let refusal {
-                Section { Label(refusal, systemImage: "info.circle").foregroundStyle(.secondary) }
+                FormSection { Label(refusal, systemImage: "info.circle").foregroundStyle(Color.quiet) }
             }
-            Section {
+            FormSection {
                 ForEach(stations) { station in
                     let chosen = target == station.id
                     Button {
@@ -1024,7 +1024,7 @@ private struct MoveStationSheet: View {
             } footer: {
                 Text("Open portions move as they are: what was started stays started, and stock doesn’t change.")
             }
-            Section {
+            FormSection {
                 Toggle("Send new orders there too", isOn: $newOrders)
                     .accessibilityIdentifier("move-new-orders")
             } footer: {
@@ -1089,7 +1089,7 @@ private struct UnitChoice: View {
         if units.count > 1 {
             UnitButtons(units: units, unit: Binding(get: { unit.isEmpty ? baseUnit : unit }, set: { unit = $0 }))
         } else {
-            Text(Quantity.unitLabel(unit.isEmpty ? baseUnit : unit)).foregroundStyle(.secondary)
+            Text(Quantity.unitLabel(unit.isEmpty ? baseUnit : unit)).foregroundStyle(Color.quiet)
         }
     }
 }
