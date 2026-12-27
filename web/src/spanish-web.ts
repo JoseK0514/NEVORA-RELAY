@@ -8,6 +8,8 @@ export const WEB_SPANISH: Record<string, string> = {
   'Close': 'Cerrar',
   'Write to %@': 'Escribir a %@',
   'About Relay': 'Sobre Relay',
+  'Draft. Not approved and not in effect. The marked parts are still being decided.': 'Borrador. No está aprobado ni en vigor. Las partes marcadas todavía se están decidiendo.',
+  'Simulated · for development and testing': 'Simulado · para desarrollo y pruebas',
   'Fewer': 'Menos',
   'More': 'Más',
   'Reconnecting. Last updated at %@.': 'Reconectando. Última actualización: %@.',

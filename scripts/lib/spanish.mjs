@@ -6,6 +6,9 @@
 // table. `node scripts/lib/strings.mjs check <DerivedData>` compares it with what the compiler
 // extracted, so a string added to a kitchen screen without a translation fails the build.
 //
+// The browser also uses this table. When wording becomes web-only, move its translation
+// to web/src/spanish-web.ts and run web/test/i18n.test.ts before shipping the catalog.
+//
 // Wording: Latin American Spanish as spoken in kitchens in the United States, short, informal
 // "tú" avoided in favour of neutral commands. Written by the development team, not yet reviewed
 // by a native-speaking cook: see docs/BUILD-STATUS.md.
