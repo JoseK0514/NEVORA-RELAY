@@ -686,20 +686,28 @@ struct ResolveExceptionSheet: View {
     @StateObject private var runner = ActionRunner()
     let item: ExceptionList.Item
     let done: () -> Void
-    @State private var resolution = "fixed"
+    @State private var resolution: String
     @State private var note = ""
+
+    init(item: ExceptionList.Item, done: @escaping () -> Void) {
+        self.item = item
+        self.done = done
+        _resolution = State(initialValue: item.outcomes[0])
+    }
 
     var body: some View {
         FormSheet(title: String(localized: "Resolve"), confirmTitle: String(localized: "Resolve"),
                   confirmDisabled: !ReasonField.valid(note), runner: runner, confirm: submit) {
-            Section { Text(item.summary) }
+            Section { Text(item.closingEffect == nil ? item.summary : item.title) }
             Section {
                 Picker("Outcome", selection: $resolution) {
-                    Text("Fixed the cause").tag("fixed")
-                    Text("Accepted as is").tag("accepted")
-                    Text("Not a problem").tag("dismissed")
+                    ForEach(item.outcomes, id: \.self) { Text(Self.outcomeName($0)).tag($0) }
                 }
                 .pickerStyle(.inline)
+            } footer: {
+                if let effect = item.closingEffect { Text(effect).accessibilityIdentifier("resolution-effect") }
+            }
+            Section {
                 TextField("What was done", text: $note, axis: .vertical)
                     .lineLimit(2 ... 4)
                     .accessibilityIdentifier("resolution-note")

@@ -167,6 +167,13 @@ extension ExceptionList.Item {
         }
     }
 
+    /// How it can be closed by hand, the first one chosen to begin with. A dish still without a
+    /// station can't be closed as fixed: choosing its station closes the problem by itself.
+    var outcomes: [String] { type == "UNROUTED_ITEM" ? ["accepted", "dismissed"] : ["fixed", "accepted", "dismissed"] }
+
+    /// What closing it by hand does, where that is more than closing it. The same for each outcome.
+    var closingEffect: String? { type == "UNROUTED_ITEM" ? String(localized: "The kitchen will not make this dish for this order.") : nil }
+
     /// What it means and what is done about it. The server's own summary for anything else, and for
     /// a problem that is over, where it is the record of what happened.
     var explanation: String {

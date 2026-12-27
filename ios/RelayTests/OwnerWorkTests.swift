@@ -95,6 +95,14 @@ final class ProblemFixTests: XCTestCase {
         XCTAssertEqual(try problem("UNROUTED_ITEM", status: "resolved").explanation, "The server's words", "what is over keeps its record")
         XCTAssertEqual(try problem("MISSING_RECIPE").explanation, "The server's words")
     }
+
+    /// The server refuses "fixed" while the kitchen still waits for the dish, so it is not offered.
+    func testADishWithoutAStationIsNotClosedAsFixed() throws {
+        XCTAssertEqual(try problem("UNROUTED_ITEM", menuItemId: "m").outcomes, ["accepted", "dismissed"])
+        XCTAssertEqual(try problem("UNROUTED_ITEM", menuItemId: "m").closingEffect, "The kitchen will not make this dish for this order.")
+        XCTAssertEqual(try problem("MISSING_RECIPE").outcomes, ["fixed", "accepted", "dismissed"])
+        XCTAssertNil(try problem("MISSING_RECIPE").closingEffect)
+    }
 }
 
 final class TicketClosingTests: XCTestCase {

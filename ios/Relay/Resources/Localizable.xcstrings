@@ -11551,6 +11551,16 @@
         }
       }
     },
+    "The kitchen will not make this dish for this order." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cocina no va a preparar este plato para esta orden."
+          }
+        }
+      }
+    },
     "The menu is up to date, and the POS doesn’t list this item in it. Check the item in the POS, then refresh again." : {
       "localizations" : {
         "es" : {

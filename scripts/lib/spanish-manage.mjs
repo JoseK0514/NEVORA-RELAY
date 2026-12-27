@@ -619,6 +619,7 @@ export const MANAGE = {
   'Fixed the cause': 'Se arregló la causa',
   'Accepted as is': 'Se acepta como está',
   'Not a problem': 'No era un problema',
+  'The kitchen will not make this dish for this order.': 'La cocina no va a preparar este plato para esta orden.',
   'What was done': 'Qué se hizo',
   'Write at least three characters. The outcome and note stay in the resolution history.':
     'Escribe al menos tres letras. El resultado y la nota quedan en el historial.',

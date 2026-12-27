@@ -192,17 +192,29 @@ struct AddIngredientSheet: View {
                 }
             }
             Section {
-                TextField("On hand now (\(Quantity.unitLabel(unit)))", text: $opening)
-                    .keyboardType(.decimalPad)
-                    .accessibilityIdentifier("ingredient-opening")
-                TextField("Warn when below (\(Quantity.unitLabel(unit)))", text: $threshold)
-                    .keyboardType(.decimalPad)
-                    .accessibilityIdentifier("ingredient-threshold")
+                amountField(String(localized: "On hand now (\(Quantity.unitLabel(unit)))"), text: $opening, identifier: "ingredient-opening")
+                amountField(String(localized: "Warn when below (\(Quantity.unitLabel(unit)))"), text: $threshold, identifier: "ingredient-threshold")
             } footer: {
                 if [opening, threshold].contains(where: { !$0.isEmpty && Quantity.parseInput($0) == nil }) {
                     Text("Enter a number, for example 5 or 2.5.").foregroundStyle(Color.statusCritical)
                 }
             }
+        }
+    }
+
+    /// Named above, like the unit buttons: the name stays when a number is typed, and has the whole
+    /// width at every text size.
+    private func amountField(_ label: String, text: Binding<String>, identifier: String) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(label)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityHidden(true)
+            TextField(label, text: text, prompt: Text(verbatim: "0"))
+                .keyboardType(.decimalPad)
+                .frame(minHeight: 44)
+                .accessibilityIdentifier(identifier)
         }
     }
 

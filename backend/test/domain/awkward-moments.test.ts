@@ -214,6 +214,42 @@ test('an item someone settles without the kitchen no longer holds the ticket, al
   await handoff(s);
 });
 
+test('an item the kitchen still waits for can’t be closed as fixed; choosing its station closes it', async () => {
+  const s = await withSoup('H6c');
+  await finishAll(s);
+  const [problem] = await problems(s, 'UNROUTED_ITEM');
+  const fixed = { exceptionId: problem!.id, resolution: 'fixed', note: 'Looked at it' };
+  assert.equal((await s.biz.fail('exceptions.resolve', fixed)).code, 'ITEM_STILL_BLOCKED');
+  assert.equal((await problems(s, 'UNROUTED_ITEM'))[0]!.status, 'open', 'the alert stays while the ticket is stuck');
+  assert.equal((await ticket(s)).readiness, 'blocked');
+  await s.biz.cmd('exceptions.routeItem', { exceptionId: problem!.id, stationIds: [s.k.grill] });
+  const [after] = await s.biz.sql('SELECT status, resolution FROM operational_exceptions WHERE id = $1', [problem!.id]);
+  assert.deepEqual([after.status, after.resolution], ['resolved', 'fixed']);
+  assert.equal((await s.biz.tasks(s.orderId)).filter((t) => t.item === 'Soup').length, 1);
+  await finishAll(s);
+  await handoff(s);
+});
+
+test('an alert left open for an item that no longer waits can be closed as fixed', async () => {
+  const s = await withSoup('H6d');
+  const [problem] = await problems(s, 'UNROUTED_ITEM');
+  await s.biz.sql('UPDATE order_lines SET blocked_reason = NULL WHERE order_id = $1', [s.orderId]);
+  await s.biz.cmd('exceptions.resolve', { exceptionId: problem!.id, resolution: 'fixed', note: 'Its station was chosen' });
+  assert.equal((await problems(s, 'UNROUTED_ITEM'))[0]!.status, 'resolved');
+});
+
+for (const resolution of ['accepted', 'dismissed'])
+  test(`an unrouted item closed as ${resolution} frees the ticket and never reaches the kitchen`, async () => {
+    const s = await withSoup(`H6-${resolution}`);
+    await finishAll(s);
+    const [problem] = await problems(s, 'UNROUTED_ITEM');
+    await s.biz.cmd('exceptions.resolve', { exceptionId: problem!.id, resolution, note: 'Served from the counter' });
+    assert.equal((await problems(s, 'UNROUTED_ITEM'))[0]!.status, 'resolved');
+    assert.equal((await ticket(s)).readiness, 'ready');
+    assert.equal((await s.biz.tasks(s.orderId)).filter((t) => t.item === 'Soup').length, 0);
+    await handoff(s);
+  });
+
 test('a second course released after the first was handed off reaches the kitchen', async () => {
   const s = await burgers('H7', '2', '1');
   await finishAll(s);

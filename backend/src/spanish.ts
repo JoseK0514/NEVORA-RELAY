@@ -266,6 +266,7 @@ const SENTENCES: Record<string, string> = {
   // What needs attention, and recovery
   'This item was already reconciled.': 'Esto ya se revisó.',
   'This item was already resolved.': 'Esto ya se resolvió.',
+  'The kitchen doesn’t have this item yet. Choose its station, or pick another outcome.': 'La cocina todavía no tiene este plato. Elige su estación o elige otro resultado.',
   'This work is not waiting for review.': 'Este trabajo no está esperando revisión.',
   'A balance is reconciled by accepting it or entering a counted quantity.': 'Una cantidad se revisa aceptándola o escribiendo lo que se contó.',
   'An order is reconciled by confirming its current state against the POS and the pass.': 'Una orden se revisa comparando cómo está con el punto de venta y con el pase.',

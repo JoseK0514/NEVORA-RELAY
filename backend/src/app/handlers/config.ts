@@ -354,6 +354,12 @@ export const resolveException = defineHandler({
     if (!e) throw notFound('Exception');
     if (e.status !== 'open') throw conflict('EXCEPTION_ALREADY_RESOLVED', 'This item was already resolved.');
     if (e.type === 'LATE_CHANGE_AFTER_HANDOFF') throw unprocessable('RESOLVE_ON_ORDER', 'Decide this on the order: acknowledge the change or send a replacement.');
+    if (e.type === 'UNROUTED_ITEM' && p.resolution === 'fixed') {
+      // Closed as fixed, the ticket would stay blocked with nothing left to say why. Choosing the
+      // station closes this by itself. The location's lock keeps the line as it is read here.
+      const blocked = await ctx.tx.maybeOne('SELECT 1 FROM order_lines WHERE id = $1 AND blocked_reason IS NOT NULL AND NOT canceled', [e.source_id]);
+      if (blocked) throw unprocessable('ITEM_STILL_BLOCKED', 'The kitchen doesn’t have this item yet. Choose its station, or pick another outcome.');
+    }
     await resolveExceptionByKey(ctx, e.dedupe_key, p.resolution, p.note);
     if (e.type === 'UNROUTED_ITEM' && e.order_id && p.resolution !== 'fixed') {
       // Served without the kitchen, or not needed: the item no longer keeps the ticket open.
