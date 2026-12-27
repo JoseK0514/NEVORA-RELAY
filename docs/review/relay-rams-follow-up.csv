@@ -1,0 +1,32 @@
+ID,Reviewed source f496214,Assessment,Disposition and evidence
+R01,ios/Relay/Features/Kitchen/KitchenViews.swift:246,Dismiss,A minimum lets the PIN label grow. No fixed height or clipping is applied at 243–249.
+R02,ios/Relay/Features/Kitchen/KitchenViews.swift:1690,Low,"Changed to semantic warning tint with symbol and text. ContrastTests includes light, dark and increased contrast."
+R03,ios/Relay/App/DeviceOwner.swift:169,Dismiss,The unlock task at 169 asks for authentication. ShieldView defines no spring or slide.
+R04,ios/Relay/App/RelayApp.swift:53,Dismiss,The entry animation at 41–42 returns nil for Reduce Motion. A transition declaration alone does not force animation.
+R05,ios/Relay/Design/Components.swift:283,Low,Loading and both confirmation fades read Reduce Motion. Text and feedback remain visible.
+R06,ios/Relay/App/RelayApp.swift:155,Low,My account is now primary on the no-location screen.
+R07,ios/Relay/Design/Components.swift:1046,Dismiss,The chosen unit receives the selected trait at 1058. The wrapping buttons keep the keyboard open on iPad.
+R08,ios/Relay/Features/Access/DeleteAccountView.swift:113,Dismiss,The checkmark changes opacity with selection. No animation is specified here.
+R09,ios/Relay/Features/Access/LegalViews.swift:93,Verify,Open. Native Label in Link at LegalViews.swift:93. Listen on a physical phone in both languages with approved pages.
+R10,ios/Relay/Features/Access/AccessViews.swift:652,Verify,Measure share-recovery-code in RecoveryCodeTests. See the run table.
+R11,ios/Relay/Features/Access/AccountViews.swift:22,Low,Persistent labels and 4–8 digit rule in AccountViews. Human speech check open.
+R12,ios/Relay/Features/Access/AccessParts.swift:90,Dismiss,Components.swift 49–52 explicitly handles dark appearance and increased contrast.
+R13,ios/Relay/Features/Access/EmailCodeViews.swift:112,Dismiss,The button text at 113 includes the remaining time and 117 disables the native button. No separate countdown hint is needed to convey that time.
+R14,ios/Relay/Features/Inventory/RecipeViews.swift:823,Dismiss,Headline and subheadline are semantic text styles. No fixed font size is shown.
+R15,ios/Relay/Features/Developer/SimulatedPOSViews.swift:126,Dismiss,The debug screen uses semantic or inherited fonts. A minimum height on the event label does not establish a fixed font.
+R16,ios/Relay/Features/Admin/TeamAndDevices.swift:241,Medium,"Inline name, email, support reason and permission guidance. Server access.ts:43 requires 10–300 Unicode scalars. Unit tests include shorter reasons and role changes."
+R17,ios/Relay/Features/Inventory/InventoryViews.swift:182,Dismiss,Inline prompts at 188–190 and 198–200 identify a missing name after amounts are typed and malformed amounts. The branch screenshot shows this prompt.
+R18,ios/Relay/Features/Inventory/RecipeViews.swift:845,Verify,Measure station-options in OwnerTourTests. See the run table.
+R19,ios/Relay/Features/Developer/SimulatedPOSViews.swift:157,Dismiss,SimTicketSheet uses FormSheet with New ticket at 199. Components.swift 994 supplies the navigation title.
+R20,ios/Relay/Features/Manager/OverviewAndOrders.swift:204,Verify,Measure enclosing cells in DailyWorkUITests. See the run table.
+R21,ios/Relay/Features/Manager/OperationsViews.swift:1008,Verify,Measure outer bordered controls in DailyWorkUITests. See the run table.
+R22,ios/Relay/Features/Manager/TodayScreen.swift:160,Dismiss,Rams withdrew the fixed-size allegation in its own explanation. The text styles are semantic.
+R23,ios/Relay/Features/Manager/ManagerShell.swift:24,Dismiss,Native Tab uses system symbols. The supplied inventory capture shows filled symbols and a distinct selection.
+R24,ios/Relay/Features/Manager/TodayScreen.swift:518,Dismiss,Lines 528–532 use OR and render Late with an icon for a late-only ticket.
+R25,ios/Relay/Features/Manager/OverviewAndOrders.swift:803,Dismiss,The two options have their own text at 795–796 and expose the selected trait at 803. No evidence of identical speech.
+R26,ios/Relay/Features/Setup/DemoRestaurant.swift:146,Dismiss,Swapping a symbol for a spinner with opacity does not itself animate the swap.
+R27,ios/Relay/Features/Setup/AddLocationView.swift:30,Dismiss,The text belongs to a native Section footer via FormSection. There is no concrete hierarchy failure here.
+R28,ios/Relay/Features/Setup/SetupViews.swift:177,Dismiss,"The empty circle denotes unfinished work and the row exposes Done, Next step or Not done at 187."
+R29,ios/Relay/Features/Setup/SetupTwoParts.swift:225,Dismiss,The loop reevaluates the computed property and the live update task at 222 separately reloads the view. An extra poll is possible. No stale capture was shown.
+R30,ios/Relay/Features/Setup/DemoRestaurant.swift:145,Dismiss,The filled paper plane with its explicit label is a style choice. No usability failure was established.
+R31,ios/Relay/Features/Setup/SetupViews.swift:221,Dismiss,The checklist actually has ordered kitchen and stock milestones at 214–222. The numbers identify them.

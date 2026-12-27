@@ -34,6 +34,14 @@ Restore the newest good backup into a **new** database. Never restore over the d
 keep it for investigation. Do not restore the registry database: it was never part of the
 operational backup.
 
+### 2a. Verify account deletions before starting any public service
+
+Keep the API, worker, provider callbacks and sign-ins fenced. An epoch alone cannot tell whether an account deletion is missing. Recover committed history through the last acknowledged writes, including all transfers and restaurant closures. Recover to a separate target from point-in-time history or a verified complete journal. Never change just a user status or blindly run the account-ending routine on an old snapshot. It could undo ownership choices.
+
+On the isolated synthetic trial only, compare the current authoritative source with the restored target using one-off private settings in the [hosting procedure](review/relay-hosting.md). Run `cd backend && node scripts/acceptance-restore-check.ts`. Both sets of migrations must match. For every authoritative deleted user the target must have a scrubbed identity and audit labels, no active session and no usable membership PIN. Compare access, invitation and ownership records, suspended businesses, free-text retention, outstanding jobs and stock separately. Record counts and time boundaries, never identifiers or plaintext. Rotate trial secrets and revoke old sessions before reopening.
+
+**Stop on any mismatch or missing authoritative source.** Use a later restore point, replay the complete transactions and repeat. If proof is unavailable, keep recovery closed. For a disposable synthetic trial, obtain approval for a fresh isolated dataset instead of reopening stale users. Production requires independent durable deletion evidence and a tested restoration process before activation. The comparison is a manual gate, not automatic replay. The disposable regression in `backend/test/domain/restore-privacy.test.ts` demonstrates a stale copy being refused and a later copy passing.
+
 ### 3. Begin recovery
 
 Run the recovery tool against the restored database and the registry. It needs the location,

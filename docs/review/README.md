@@ -1,3 +1,7 @@
+**Current iPhone and iPad candidate** · [Release record, verification and decisions](relay-release-handoff.md) · [Review checklist](../apple/review-notes.md) · [Acceptance hosting](relay-hosting.md)
+
+The following review is the historical baseline at `f496214`. The release record supersedes its open items.
+
 # Return record: the improvement cycle
 
 **State: iPhone and iPad are READY FOR CODEX RAMS at `f496214`.** It answers the thirteen reviews of the user experience:
