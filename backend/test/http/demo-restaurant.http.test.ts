@@ -104,6 +104,35 @@ describe('Demo restaurant', () => {
     assert.deepEqual(sampleOrder('m', 1, 't').lines, sampleOrder('m', 1 + SAMPLE_ORDERS.length, 't').lines);
   });
 
+  it('two private demos keep separate tickets, shelves and access when one owner starts over', async () => {
+    const [a, b] = await Promise.all([newOwner(s), newOwner(s)]);
+    const [first, second] = await Promise.all([open(s, a), open(s, b)]);
+    const left = first.body.locationId;
+    const right = second.body.locationId;
+    assert.notEqual(left, right);
+    await s.drain();
+    const tickets = async (owner: { token: string }, id: string) => (await s.get(owner, `${L(id)}/board`)).orders.map((o: any) => o.displayReference).sort();
+    const beef = async (owner: { token: string }, id: string) => (await s.get(owner, `${L(id)}/inventory`)).ingredients.find((i: any) => i.name === 'Ground beef');
+    for (const [owner, other] of [
+      [a, right],
+      [b, left],
+    ] as const) {
+      assert.equal((await s.http('GET', `${L(other)}/board`, owner)).status, 404);
+      assert.equal((await s.tryCmd(owner, other, 'demo.sendOrder', {})).status, 404);
+    }
+    await s.cmd(b, right, 'inventory.recordSpoilage', { ingredientId: (await beef(b, right)).id, quantity: '1', unit: 'kg', reason: 'Practice' });
+    await s.cmd(b, right, 'demo.sendOrder', {});
+    await s.drain();
+    assert.deepEqual(await tickets(a, left), ['101', '102']);
+    assert.equal(Number((await beef(a, left)).onHand), 6);
+    const reset = await open(s, a, { startOver: true });
+    assert.equal(reset.status, 200);
+    await s.drain();
+    assert.deepEqual(await tickets(a, reset.body.locationId), ['101', '102']);
+    assert.deepEqual(await tickets(b, right), ['101', '102', '103']);
+    assert.equal(Number((await beef(b, right)).onHand), 5);
+  });
+
   it('two people tapping at once get two different tickets', async () => {
     const owner = await newOwner(s);
     const { locationId } = (await open(s, owner)).body;

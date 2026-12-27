@@ -38,6 +38,8 @@ export function database(env: Settings, role: 'relay_owner' | 'relay_sim' | 'rel
     url.hash
   )
     throw new Error(`Wrong scope or TLS settings for ${key}`);
+  // Neon transaction pooling cannot hold the migration lock or subscribe to the order stream.
+  if (url.hostname.split('.')[0].toLowerCase().endsWith('-pooler')) throw new Error(`Use a direct database endpoint for ${key}`);
   return raw;
 }
 

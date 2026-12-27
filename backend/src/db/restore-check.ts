@@ -1,29 +1,11 @@
 // Read-only checks. Keep both databases fenced throughout restore and validation.
-import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { REPO_ROOT } from '../config.ts';
+import { migrationFiles, verifyHistory } from './migration-history.ts';
 import type { Pool } from './pool.ts';
 
-export async function verifyMigrations(db: Pool) {
-  const dir = join(REPO_ROOT, 'backend', 'migrations');
-  const names = readdirSync(dir)
-    .filter((file) => file.endsWith('.sql'))
-    .sort();
+export async function verifyMigrations(db: Pool, files = migrationFiles()) {
   const { rows } = await db.query('SELECT name, checksum FROM schema_migrations ORDER BY name');
-  if (
-    names.length !== rows.length ||
-    names.some(
-      (name, i) =>
-        rows[i].name !== name ||
-        rows[i].checksum !==
-          createHash('sha256')
-            .update(readFileSync(join(dir, name)))
-            .digest('hex'),
-    )
-  ) {
-    throw new Error('Database does not match the reviewed migration set.');
-  }
+  verifyHistory(rows, files, 'current');
+  return rows.length;
 }
 
 // Never print names, addresses or identifiers. Require a current authoritative source.

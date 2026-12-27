@@ -3,8 +3,8 @@
 // the same ingress, inbox, worker, adapter and reconciliation path a real provider would use.
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
-import pg from 'pg';
 import { type SimOrder, signSimWebhook } from '../adapters/simulated.ts';
+import { makePool } from '../db/pool.ts';
 
 export interface SimulatorOptions {
   databaseUrl: string;
@@ -50,7 +50,7 @@ const DEFAULT_MODS = [
 ];
 
 export async function buildSimulator(opts: SimulatorOptions): Promise<Simulator> {
-  const pool = new pg.Pool({ connectionString: opts.databaseUrl, max: 4 });
+  const pool = makePool(opts.databaseUrl, 4);
   const now = opts.now ?? (() => new Date());
   const q = async <T = any>(text: string, params?: unknown[]): Promise<T[]> => (await pool.query(text, params as any[])).rows as T[];
 

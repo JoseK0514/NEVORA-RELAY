@@ -3,6 +3,7 @@
 // old epoch. Only this coordinator (run with the owner role, not the runtime role) issues epochs.
 import { Type } from '@sinclair/typebox';
 import pg from 'pg';
+import { makePool } from '../db/pool.ts';
 import { formatQty, fromDb, parseQty } from '../domain/decimal.ts';
 import { conflict, notFound, unprocessable } from '../errors.ts';
 import { defineHandler } from './executor.ts';
@@ -16,7 +17,7 @@ export interface Registry {
 }
 
 export function openRegistry(controlUrl: string): Registry {
-  const pool = new pg.Pool({ connectionString: controlUrl, max: 2 });
+  const pool = makePool(controlUrl, 2);
   return {
     async acknowledge(locationId, businessId, epoch, sequence) {
       await pool.query(

@@ -2,10 +2,12 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { test } from 'node:test';
-import { acceptanceConfig } from '../../src/acceptance/config.ts';
+import { acceptanceConfig, database } from '../../src/acceptance/config.ts';
+import { acceptanceProbe } from '../../src/acceptance/readiness.ts';
 import { prepareReviewer } from '../../src/acceptance/reviewer.ts';
 import { buildApi } from '../../src/api/server.ts';
 import { loadConfig } from '../../src/config.ts';
+import { makePool } from '../../src/db/pool.ts';
 import { burgerRestaurant, createStack } from '../helpers/stack.ts';
 
 test('the acceptance API refuses public registration and exposes neither test controls nor email', async () => {
@@ -19,6 +21,7 @@ test('the acceptance API refuses public registration and exposes neither test co
       mail: null,
     });
     try {
+      assert.equal((await api.app.inject({ method: 'GET', url: '/api/v1/health/ready' })).statusCode, 503, 'missing trial probe');
       const meta = (await api.app.inject({ method: 'GET', url: '/api/v1/meta' })).json();
       assert.equal(meta.environment.synthetic, true);
       assert.equal(meta.developmentControls, false);
@@ -123,6 +126,71 @@ test('the private U11 exercise stays in one demo, survives preparation twice and
     await prepareReviewer(trial, email, password, true);
     await s.drain();
     assert.deepEqual(await board(), ['101', '102', '103']);
+  } finally {
+    await s.close();
+  }
+});
+
+test('acceptance readiness follows the recovery registry and the exact operations ledger after boot', async () => {
+  const s = await createStack();
+  try {
+    const api = await buildApi({
+      ...s.runtime.deps,
+      config: { ...s.config, env: 'acceptance' },
+      checkAcceptance: acceptanceProbe(s.runtime.pool, s.runtime.registry),
+    });
+    const control = makePool(s.config.database.control, 1);
+    try {
+      const ready = () => api.app.inject({ method: 'GET', url: '/api/v1/health/ready' });
+      const checkDown = async () => {
+        const response = await ready();
+        assert.equal(response.statusCode, 503);
+        assert.deepEqual(response.json(), { status: 'not_ready' });
+        assert.equal((await api.app.inject({ method: 'GET', url: '/api/v1/health/live' })).statusCode, 200);
+      };
+      const first = await ready();
+      assert.equal(first.statusCode, 200);
+      assert.ok(first.json().migrations >= 17);
+      await control.query('ALTER TABLE authority_registry RENAME TO unavailable_registry');
+      await checkDown();
+      await control.query('ALTER TABLE unavailable_registry RENAME TO authority_registry');
+      assert.equal((await ready()).statusCode, 200);
+      const { name, checksum } = (await s.sql('SELECT name, checksum FROM schema_migrations ORDER BY name DESC LIMIT 1'))[0];
+      await s.owner.query("UPDATE schema_migrations SET checksum='different' WHERE name=$1", [name]);
+      await checkDown();
+      await s.owner.query('UPDATE schema_migrations SET checksum=$1 WHERE name=$2', [checksum, name]);
+      assert.equal((await ready()).statusCode, 200);
+    } finally {
+      await control.end();
+      await api.close();
+    }
+  } finally {
+    await s.close();
+  }
+});
+
+test('the acceptance migration lock and live order listener require direct Neon connections', () => {
+  for (const role of ['relay_owner', 'relay_app'] as const) {
+    const env = { RELAY_ENV: 'acceptance', RELAY_DATA_MODE: 'synthetic' };
+    const key = role === 'relay_owner' ? 'RELAY_ACCEPTANCE_OWNER_URL' : 'RELAY_ACCEPTANCE_APP_URL';
+    const endpoint = `postgres://${role}:fiction@ep-trial.us-east-1.aws.neon.tech/relay_test_acceptance?sslmode=verify-full`;
+    assert.equal(database({ ...env, [key]: endpoint }, role), endpoint);
+    assert.throws(() => database({ ...env, [key]: endpoint.replace('ep-trial.', 'ep-trial-pooler.') }, role), /direct/i);
+  }
+});
+
+test('the trial requires the application role and active row policies on restaurant tables', async () => {
+  const s = await createStack();
+  try {
+    const probe = acceptanceProbe(s.runtime.pool, s.runtime.registry);
+    assert.ok((await probe()) >= 17);
+    await assert.rejects(acceptanceProbe(s.owner, s.runtime.registry)(), /isolation/);
+    // Readiness must catch a new tenant table that has not finished its policy setup.
+    await s.owner.query('CREATE TABLE public.trial_notes (business_id uuid, note text)');
+    await assert.rejects(probe(), /isolation/);
+    await s.owner.query('ALTER TABLE public.trial_notes ENABLE ROW LEVEL SECURITY');
+    await s.owner.query('CREATE POLICY tenant_scope ON public.trial_notes USING (business_id = relay_business())');
+    assert.ok((await probe()) >= 17);
   } finally {
     await s.close();
   }

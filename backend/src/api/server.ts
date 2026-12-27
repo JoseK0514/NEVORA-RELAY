@@ -28,6 +28,8 @@ export interface ApiDeps extends AppDeps {
   config: Config;
   simulatorClient?: SimulatorClient | null;
   logger?: boolean;
+  /** The trial needs both the reviewed schema and an independent recovery registry. */
+  checkAcceptance?: () => Promise<number>;
   /** Without one, nothing that needs mail is offered. */
   mail?: Mailer | null;
   /** Called with unexpected (500) errors; tests use it to surface failures. */
@@ -159,8 +161,9 @@ export async function buildApi(deps: ApiDeps): Promise<Api> {
       api.get('/health/live', { schema: { response: { 200: Loose } } }, async () => ({ status: 'ok' }));
       api.get('/health/ready', { schema: { response: { 200: Loose, 503: Loose } } }, async (_req, reply) => {
         try {
-          const r = await direct(deps.pool).one('SELECT count(*)::int AS n FROM schema_migrations');
-          return { status: 'ready', migrations: r.n, environment: config.environmentLabel, streams: hub.subscriberCount() };
+          if (config.env === 'acceptance' && !deps.checkAcceptance) return reply.status(503).send({ status: 'not_ready' });
+          const migrations = deps.checkAcceptance ? await deps.checkAcceptance() : (await direct(deps.pool).one('SELECT count(*)::int AS n FROM schema_migrations')).n;
+          return { status: 'ready', migrations, environment: config.environmentLabel, streams: hub.subscriberCount() };
         } catch {
           return reply.status(503).send({ status: 'not_ready' });
         }
