@@ -49,6 +49,19 @@ enum ServiceDay {
     }
 }
 
+extension Today {
+    /// Time alone can make an open ticket late. Use the server's elapsed seconds so a device
+    /// clock ahead or behind the kitchen cannot change the result. The server rounds seconds
+    /// and tests strictly greater than the target, so read again one second past the boundary.
+    static func nextLateCheck(in tickets: [Ticket], targetMinutes: Int) -> Duration? {
+        let oldest = tickets.lazy
+            .filter { $0.handedOffAt == nil && $0.closedByManager != true && !$0.late }
+            .compactMap(\.seconds).max()
+        guard let oldest else { return nil }
+        return .seconds(max(1, targetMinutes * 60 - oldest + 1))
+    }
+}
+
 /// One thing that needs someone, as Today says it. The first of the list is the sentence at the top.
 struct TodayAttention: Equatable, Identifiable {
     enum Kind: String {

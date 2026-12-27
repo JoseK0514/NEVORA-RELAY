@@ -57,11 +57,11 @@ final class OwnerTourTests: RelayUITestCase {
             ("today-remakes", "remakes", "remakes"), ("today-low", "runningLow", "running-low"), ("today-wasted", "wasted", "wasted"),
         ]
         for row in rows {
-            let expected = try XCTUnwrap(numbers[row.key] as? Int, "\(row.key) from the server")
+            _ = try XCTUnwrap(numbers[row.key] as? Int, "\(row.key) from the server")
             scroll(to: element(row.id), row.name)
             // The number can move while tickets are open, so it is compared with a fresh read.
             waitUntil("Today shows \(row.name) as the server has it", timeout: 30) {
-                let now = ((try? api.get("/today"))?["numbers"] as? [String: Any])?[row.key] as? Int ?? expected
+                guard let now = ((try? api.get("/today"))?["numbers"] as? [String: Any])?[row.key] as? Int else { return false }
                 return self.element(row.id).value as? String == "\(now)"
             }
             tap(row.id)
@@ -282,6 +282,7 @@ final class OwnerTourTests: RelayUITestCase {
         scroll(to: element("today-attention"), "the sentence at the top of Today", direction: .down)
         waitUntil("Today says that an order is late", timeout: 40) { self.element("today-attention").label.contains("late right now") }
         capture("today-late-now")
+        try checkLateCountWithoutInteraction(api)
         tap("today-attention")
         reveal("time-\(ticket)", "the late ticket")
         tap("time-\(ticket)")
@@ -297,6 +298,36 @@ final class OwnerTourTests: RelayUITestCase {
         capture("order-closed")
         goBack()
         goBack()
+    }
+
+    /// Leave Today open across the one-minute target. No pull to refresh, navigation or
+    /// kitchen action should be needed to move the count.
+    private func checkLateCountWithoutInteraction(_ api: OwnerAPI) throws {
+        let reference = String(format: "6%03d", Int(Date().timeIntervalSince1970) % 1000)
+        _ = try api.posSendTicket(ticket: reference, table: "6", items: [
+            ["catalogId": "itm_fries", "qty": "1", "hold": "NONE", "mods": []],
+        ])
+        func count(whenLate late: Bool) -> Int? {
+            guard let today = try? api.get("/today"),
+                  let tickets = today["tickets"] as? [[String: Any]],
+                  let row = tickets.first(where: { $0["displayReference"] as? String == reference }),
+                  row["late"] as? Bool == late else { return nil }
+            return (today["numbers"] as? [String: Any])?["lateOrders"] as? Int
+        }
+        var before: Int?
+        waitUntil("the new ticket is on time and Today agrees", timeout: 40) {
+            guard let count = count(whenLate: false), self.element("today-late").value as? String == "\(count)" else { return false }
+            before = count
+            return true
+        }
+        let initial = try XCTUnwrap(before)
+        waitUntil("the server counts the new ticket as late", timeout: 90) { count(whenLate: true) != nil }
+        let after = try XCTUnwrap(count(whenLate: true))
+        XCTAssertGreaterThan(after, initial)
+        waitUntil("Today updates without a kitchen event", timeout: 30) {
+            self.element("today-late").value as? String == "\(after)"
+        }
+        checkpoints.append("Late orders without interaction: \(initial) to \(after)")
     }
 
     /// A second location starts empty and opens at once; the first one is as it was on coming back.

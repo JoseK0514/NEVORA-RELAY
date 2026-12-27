@@ -1,19 +1,56 @@
 import SwiftUI
 
+/// Today and its lists must both refresh when a ticket ages past the target, even with
+/// a quiet event stream. Never change a count locally: get the numbers and rows together.
+private struct TodayContent<Content: View>: View {
+    @Environment(\.scenePhase) private var phase
+    @EnvironmentObject private var live: LiveStore
+    @StateObject private var loader = Loader<Today>()
+    @State private var nextCheck: ContinuousClock.Instant?
+    let fetch: () async throws -> Today
+    @ViewBuilder let content: (Today) -> Content
+
+    var body: some View {
+        LoadedContent(loader: loader, retry: load) { today in
+            content(today).refreshable { await load() }
+        }
+        .task(id: phase == .active ? live.changeCount : nil) {
+            guard phase == .active else { return }
+            await load()
+        }
+        .task(id: phase == .active ? nextCheck : nil) {
+            guard phase == .active, let nextCheck else { return }
+            do { try await Task.sleep(until: nextCheck, clock: .continuous) } catch { return }
+            guard !Task.isCancelled, !loader.loading else { return }
+            await load()
+        }
+    }
+
+    private func load() async {
+        await loader.load(fetch)
+        guard !Task.isCancelled else { return }
+        guard let today = loader.value,
+              let delay = Today.nextLateCheck(in: today.tickets, targetMinutes: today.targetTicketMinutes) else {
+            nextCheck = nil
+            return
+        }
+        nextCheck = ContinuousClock.now + (loader.stale ? .seconds(15) : delay)
+    }
+}
+
 /// The owner's day in six numbers. Each opens the list it counts, so a number can always be
 /// checked against what is behind it. There are no charts and no percentages. Above them, one
 /// sentence says what needs someone first, or that nothing does.
 struct TodayScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
-    @StateObject private var loader = Loader<Today>()
     @StateObject private var demoRunner = ActionRunner()
     @State private var setup: SetupProgress?
     let workspace: Workspace
     @Binding var tab: ManagerTab
 
     var body: some View {
-        LoadedContent(loader: loader, retry: load) { today in
+        TodayContent(fetch: fetch) { today in
             List {
                 if live.interrupted {
                     FormSection {
@@ -107,12 +144,10 @@ struct TodayScreen: View {
                     }
                 }
             }
-            .refreshable { await load() }
         }
         .navigationTitle("Today")
         .managerToolbar()
         .actionFeedback(demoRunner)
-        .task(id: live.changeCount) { await load() }
     }
 
     static func coverageText(_ coverage: SetupProgress.Coverage) -> String {
@@ -290,15 +325,14 @@ struct TodayScreen: View {
         return String(localized: "Reconnecting. These numbers may be out of date.")
     }
 
-    private func load() async {
-        await loader.load {
-            let today: Today = try await model.get("/today")
-            // Before the numbers show: its row above them would push them down a moment later.
-            if workspace.canAny(["config.manage", "business.manage"]) {
-                setup = try? await model.get("/setup")
-            }
-            return today
+    private func fetch() async throws -> Today {
+        let today: Today = try await model.get("/today")
+        // Before the numbers show: its row above them would push them down a moment later.
+        if workspace.canAny(["config.manage", "business.manage"]) {
+            setup = try? await model.get("/setup")
         }
+        try Task.checkCancellation()
+        return today
     }
 }
 
@@ -385,13 +419,11 @@ struct TodayListScreen: View {
     enum Kind { case completed, times, late, old, remakes, low, waste }
 
     @EnvironmentObject private var model: AppModel
-    @EnvironmentObject private var live: LiveStore
-    @StateObject private var loader = Loader<Today>()
     let workspace: Workspace
     let kind: Kind
 
     var body: some View {
-        LoadedContent(loader: loader, retry: load) { today in
+        TodayContent(fetch: { try await model.get("/today") }) { today in
             List {
                 switch kind {
                 case .completed: completed(today)
@@ -403,12 +435,10 @@ struct TodayListScreen: View {
                 case .waste: waste(today)
                 }
             }
-            .refreshable { await load() }
         }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .managerToolbar()
-        .task(id: live.changeCount) { await load() }
     }
 
     private var title: String {
@@ -684,9 +714,5 @@ struct TodayListScreen: View {
 
     private func line(_ parts: [String?]) -> String {
         parts.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
-    }
-
-    private func load() async {
-        await loader.load { try await model.get("/today") }
     }
 }

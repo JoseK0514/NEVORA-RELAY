@@ -26,6 +26,30 @@ final class ServiceDayTests: XCTestCase {
     }
 }
 
+final class TodayRefreshTests: XCTestCase {
+    private func ticket(_ seconds: Int?, late: Bool = false, sent: Bool = false,
+                        closed: Bool = false, replacement: Bool = false) -> Today.Ticket {
+        Today.Ticket(runId: "run", orderId: "order", displayReference: "0042", serviceType: "takeout",
+                     tableRef: nil, pickupRef: nil, replacement: replacement, openedAt: .distantPast,
+                     handedOffAt: sent ? .distantPast : nil, seconds: seconds, late: late, closedByManager: closed)
+    }
+
+    func testReplacementCrossesTenMinutesWithoutAnotherKitchenEvent() {
+        // A fresh server read still reports on time at exactly 600 seconds.
+        XCTAssertEqual(Today.nextLateCheck(in: [ticket(598, replacement: true)], targetMinutes: 10), .seconds(3))
+        XCTAssertEqual(Today.nextLateCheck(in: [ticket(600, replacement: true)], targetMinutes: 10), .seconds(1))
+        XCTAssertNil(Today.nextLateCheck(in: [ticket(601, late: true, replacement: true)], targetMinutes: 10))
+    }
+
+    func testOnlyTheNextOpenTicketNeedsAWakeup() {
+        let done = [ticket(59, sent: true), ticket(nil, closed: true), ticket(90, late: true)]
+        XCTAssertNil(Today.nextLateCheck(in: done, targetMinutes: 1))
+        XCTAssertNil(Today.nextLateCheck(in: [], targetMinutes: 1))
+        XCTAssertEqual(Today.nextLateCheck(in: done + [ticket(15), ticket(57)], targetMinutes: 1), .seconds(4))
+        XCTAssertEqual(Today.nextLateCheck(in: [ticket(19), ticket(61, late: true)], targetMinutes: 1), .seconds(42))
+    }
+}
+
 final class TodayAttentionTests: XCTestCase {
     private func attention(late: Int? = 0, old: Int? = 0, decisions: Int = 0, problems: Int = 0, recovery: Bool = false, pos: String? = "connected") throws -> Today.Attention {
         let place = pos.map { "{\"status\":\"\($0)\",\"displayName\":\"Simulated POS\"}" } ?? "null"

@@ -551,8 +551,12 @@ async function main() {
         say('== Reconnect, changed order and revocation (iPad)');
         results.push(await runTests('reconnect-ipad', pad, ['RelayUITests/ReconnectTests'], out, env));
         say('== Owner tour (iPad, then iPhone)');
+        // An open replacement from the change tests can turn late during an unrelated
+        // assertion. Give each tour its own orders, stock and service clock.
+        await freshStack();
         results.push(await runTests('owner-tour-ipad', pad, ['RelayUITests/OwnerTourTests'], out, env));
         await changeTo(phone, pad);
+        await freshStack();
         results.push(await runTests('owner-tour-iphone', phone, ['RelayUITests/OwnerTourTests'], out, env));
         say('== Every owner screen in Spanish (iPhone)');
         results.push(await runTests('owner-spanish-iphone', phone, ['RelayUITests/OwnerSpanishTests'], out, env));
