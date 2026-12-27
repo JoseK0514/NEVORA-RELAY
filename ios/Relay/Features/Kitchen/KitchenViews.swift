@@ -1945,7 +1945,8 @@ struct DecisionSheet: View {
     }
 
     var body: some View {
-        FormSheet(title: Self.title(decision), confirmTitle: Self.title(decision),
+        // The ticket above and the decision on the button: the same words twice had no room on an iPhone.
+        FormSheet(title: "#\(order.displayReference)", confirmTitle: decision == "replace" ? String(localized: "Remake") : Self.title(decision),
                   confirmDisabled: !ReasonField.valid(reason), runner: runner, confirm: submit) {
             FormSection("Change on ticket \(order.displayReference)") {
                 ChangeWords(change: change)
@@ -2212,7 +2213,7 @@ struct ReplacementSheet: View {
     private var total: Int { quantities.values.reduce(0, +) }
 
     var body: some View {
-        FormSheet(title: String(localized: "Open replacement"), confirmTitle: String(localized: "Send to kitchen"),
+        FormSheet(title: String(localized: "Open replacement"), confirmTitle: String(localized: "Send"),
                   confirmDisabled: total == 0 || !ReasonField.valid(reason), runner: runner, confirm: submit) {
             FormSection {
                 ForEach(KitchenWork.replacementLines(order)) { line in

@@ -27,7 +27,9 @@ final class ChangedOrderTests: RelayUITestCase {
         try api.posAction(order, ["action": "set_note", "uid": "li_1", "note": note])
         let row = element("each-\(ticket)-1")
         waitUntil("the cook sees the allergy on the dish", timeout: 60) { row.exists && row.label.contains(note) }
-        waitUntil("the allergy is in what is still to make") { self.element("total-0").label.contains(note) }
+        // Other tickets may be waiting too, such as the replacement that an earlier test sent.
+        let toMake = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'total-' AND label CONTAINS %@", note))
+        waitUntil("the allergy is in what is still to make") { toMake.count > 0 }
         capture("changed-01-cook")
 
         // The pass decides. Kept as made, the dish still says that it was made before.
