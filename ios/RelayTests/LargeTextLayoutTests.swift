@@ -172,20 +172,30 @@ final class LargeTextLayoutTests: XCTestCase {
         }
     }
 
-    /// What an empty screen says under its title is in the same quiet colour, not in the system's paler one.
-    func testAnEmptyScreenCanBeRead() throws {
+    /// What an empty screen says under its title, and what a row with a menu has chosen, are in the same quiet
+    /// colour, not in the system's paler one.
+    func testAnEmptyScreenAndAChoiceCanBeRead() throws {
         for contrast in [UIAccessibilityContrast.normal, .high] {
-            let name = "quiet-empty-light\(contrast == .high ? "-more-contrast" : "")"
-            let form = Form { FormSection { NothingFound(words: "Pickles") } }
-            let picture = try draw(form.frame(height: 420), width: 385, size: .accessibility1, name: name, contrast: contrast)
+            let forms: [(String, AnyView)] = [
+                ("empty", AnyView(Form { FormSection { NothingFound(words: "Pickles") } })),
+                ("choice", AnyView(Form {
+                    FormSection {
+                        Picker("Kitchen state", selection: .constant("ready")) { Text("Ready to hand off").tag("ready") }.quietChoice()
+                    }
+                })),
+            ]
             let traits = UITraitCollection { $0.userInterfaceStyle = .light; $0.accessibilityContrast = contrast }
             var (red, green, blue, alpha): (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
             UIColor(Color.quiet).resolvedColor(with: traits).getRed(&red, green: &green, blue: &blue, alpha: &alpha)
             let wanted = [red, green, blue].map { Int(($0 * 255).rounded()) }
-            let pixels = try XCTUnwrap(self.pixels(of: picture)?.bytes)
-            var solid = 0
-            for i in stride(from: 0, to: pixels.count, by: 4) where (0 ..< 3).allSatisfy({ abs(Int(pixels[i + $0]) - wanted[$0]) <= 2 }) { solid += 1 }
-            XCTAssertGreaterThan(solid, 500, "\(name): the words are in the quiet colour")
+            for (what, form) in forms {
+                let name = "quiet-\(what)-light\(contrast == .high ? "-more-contrast" : "")"
+                let picture = try draw(form.frame(height: 420), width: 385, size: .accessibility1, name: name, contrast: contrast)
+                let pixels = try XCTUnwrap(self.pixels(of: picture)?.bytes)
+                var solid = 0
+                for i in stride(from: 0, to: pixels.count, by: 4) where (0 ..< 3).allSatisfy({ abs(Int(pixels[i + $0]) - wanted[$0]) <= 2 }) { solid += 1 }
+                XCTAssertGreaterThan(solid, 500, "\(name): the words are in the quiet colour")
+            }
         }
     }
 

@@ -364,6 +364,11 @@ struct ErrorState: View {
     }
 }
 
+extension View {
+    /// A row that opens a menu: what was chosen is in the quiet colour, not in the system's paler one.
+    func quietChoice() -> some View { tint(Color.quiet) }
+}
+
 /// A search that found nothing.
 struct NothingFound: View {
     let words: String

@@ -208,6 +208,7 @@ struct IngredientChoice: View {
                 Text("Choose…").tag("")
                 ForEach(ingredients) { Text($0.name).tag($0.id) }
             }
+            .quietChoice()
         } else {
             let chosen = ingredients.first { $0.id == selection }?.name
             Button { choosing = true } label: {
@@ -487,6 +488,7 @@ struct RecipeEditorSheet: View {
                 Text("Adds an ingredient").tag("add")
                 Text("Removes an ingredient").tag("remove")
             }
+            .quietChoice()
             .accessibilityIdentifier("rule-\(modifier.externalModifierId)")
             if ["add", "remove"].contains(binding.wrappedValue.effect) {
                 IngredientChoice(selection: binding.ingredientId, ingredients: ingredients)
@@ -723,6 +725,7 @@ struct MenuItemSheet: View {
                 }
                 // Until the recipes are here, "None" would be the only other choice.
                 .disabled(!link.loaded)
+                .quietChoice()
                 .accessibilityIdentifier("menu-recipe")
                 if let recipesError {
                     let notice = String(localized: "The recipes couldn’t be loaded, so this one stays as it is. \(recipesError)")
@@ -756,6 +759,7 @@ struct MenuItemSheet: View {
                     Text("By the portion").tag("count")
                     Text("By weight").tag("weighed")
                 }
+                .quietChoice()
             } footer: {
                 Text("By weight: the ticket’s quantity multiplies the recipe, and the item is prepared as one piece.")
             }

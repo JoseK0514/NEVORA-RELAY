@@ -93,6 +93,7 @@ struct SimulatedPOSScreen: View {
                         Text("Deliver immediately").tag("auto")
                         Text("Hold events").tag("hold")
                     }
+                    .quietChoice()
                     .accessibilityIdentifier("simpos-delivery")
                     Toggle("Credentials valid", isOn: Binding(get: { state.credentialsValid }, set: { valid in
                         Task { await post("/settings", ["credentialsValid": .bool(valid)], key: "credentials") }
@@ -219,6 +220,7 @@ struct SimTicketSheet: View {
                     Text("Hold").tag("HOLD")
                     Text("Schedule in 2 minutes").tag("SCHEDULED")
                 }
+                .quietChoice()
                 .accessibilityIdentifier("sim-hold")
                 TextField("Table", text: $table).accessibilityIdentifier("sim-table")
                 TextField("Note", text: $note)

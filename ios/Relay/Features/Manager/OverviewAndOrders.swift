@@ -273,6 +273,7 @@ struct OrdersScreen: View {
                     Picker("Kitchen state", selection: $state) {
                         ForEach(states, id: \.0) { Text($0.1).tag($0.0) }
                     }
+                    .quietChoice()
                     .accessibilityIdentifier("orders-filter")
                     if let serviceDay {
                         ValueRow(label: String(localized: "Service day"), value: Format.serviceDay(serviceDay))

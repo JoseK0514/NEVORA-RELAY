@@ -249,6 +249,7 @@ struct InviteSheet: View {
                 Picker("Role", selection: $role) {
                     ForEach(team.roles, id: \.role) { Text(Format.role($0.role)).tag($0.role) }
                 }
+                .quietChoice()
                 .accessibilityIdentifier("invite-role")
             } footer: {
                 Text("The email identifies the account. Relay doesn’t send the invitation to it.")
@@ -672,6 +673,7 @@ struct EnrollmentSheet: View {
                     Text("Pass screen").tag("expediter")
                     Text("Manager device").tag("manager")
                 }
+                .quietChoice()
                 .accessibilityIdentifier("device-mode")
             } footer: {
                 Text("A station or pass screen can only ever do kitchen work, whoever unlocks it.")
