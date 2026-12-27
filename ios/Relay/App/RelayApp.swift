@@ -94,6 +94,7 @@ private struct UnreachableView: View {
                 }
                 #endif
             }
+            .foregroundStyle(Color.quiet)
         } actions: {
             Button("Try again") { Task { await model.start() } }
                 .buttonStyle(.borderedProminent)
@@ -159,7 +160,7 @@ private struct NoLocationAccessView: View {
             ContentUnavailableView {
                 Label("Use a kitchen device", systemImage: "ipad.and.iphone")
             } description: {
-                Text("Your account works on a device the restaurant has paired. Open Relay on that device and enter your PIN.")
+                Text("Your account works on a device the restaurant has paired. Open Relay on that device and enter your PIN.").foregroundStyle(Color.quiet)
             } actions: {
                 NavigationLink("My account") { MyAccountScreen() }
                     .buttonStyle(.bordered)

@@ -6,6 +6,10 @@
 // Written by the development team, not yet read by a Spanish-speaking owner or manager.
 
 export const MANAGE = {
+  // A search
+  'No results for “%@”': 'No hay resultados para “%@”',
+  'Check the spelling or try another word.': 'Revisa cómo está escrito o prueba con otra palabra.',
+
   // What needs attention
   'Nothing needs your attention right now.': 'Ahora mismo nada necesita tu atención.',
   'This location is being recovered. Review open orders and stock.': 'Este local se está recuperando. Revisa las órdenes abiertas y el inventario.',

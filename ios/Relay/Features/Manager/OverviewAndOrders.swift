@@ -57,7 +57,7 @@ struct OverviewScreen: View {
                     drill(String(localized: "Held"), overview.kitchen.held, symbol: "pause.circle.fill", id: "tile-held") { tab = .kitchen }
                     if let oldest = overview.kitchen.oldestOpenAt {
                         LabeledContent {
-                            ElapsedLabel(since: oldest, showsIcon: false)
+                            ElapsedLabel(since: oldest, showsIcon: false).foregroundStyle(Color.quiet)
                         } label: {
                             Label("Oldest open ticket", systemImage: "clock")
                         }
@@ -283,7 +283,7 @@ struct OrdersScreen: View {
                         ContentUnavailableView {
                             Label(search.isEmpty ? "No orders" : "No matching orders", systemImage: "list.bullet.rectangle")
                         } description: {
-                            Text(search.isEmpty ? "Orders appear here when the POS sends them." : "Check the ticket number, table or item name.")
+                            Text(search.isEmpty ? "Orders appear here when the POS sends them." : "Check the ticket number, table or item name.").foregroundStyle(Color.quiet)
                         }
                     }
                 } else {

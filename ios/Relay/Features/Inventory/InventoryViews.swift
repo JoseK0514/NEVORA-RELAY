@@ -52,11 +52,11 @@ struct InventoryScreen: View {
                         ContentUnavailableView {
                             Label("No ingredients yet", systemImage: "shippingbox")
                         } description: {
-                            Text("Add the ingredients your recipes use, with what you have on hand today.")
+                            Text("Add the ingredients your recipes use, with what you have on hand today.").foregroundStyle(Color.quiet)
                         }
                     }
                 } else if shown.isEmpty, !words.isEmpty {
-                    FormSection { ContentUnavailableView.search(text: words) }
+                    FormSection { NothingFound(words: words) }
                 } else if shown.isEmpty {
                     FormSection {
                         // About ingredients only: menu items that still need setting up are listed below.

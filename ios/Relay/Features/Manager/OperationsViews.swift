@@ -124,7 +124,7 @@ struct IntegrationScreen: View {
                         ContentUnavailableView {
                             Label("No POS connected", systemImage: "bolt.slash")
                         } description: {
-                            Text("Tickets reach the kitchen through a POS connection.")
+                            Text("Tickets reach the kitchen through a POS connection.").foregroundStyle(Color.quiet)
                         } actions: {
                             if workspace.can("pos.manage") {
                                 Button("Connect") { connecting = true }
@@ -1070,7 +1070,7 @@ struct LocationSettingsScreen: View {
             FormSection {
                 Stepper(value: $targetMinutes, in: 1...120) {
                     LabeledContent("Target time per order") {
-                        Text("\(targetMinutes) min").monospacedDigit()
+                        Text("\(targetMinutes) min").monospacedDigit().foregroundStyle(Color.quiet)
                     }
                 }
                 .accessibilityIdentifier("target-minutes")
@@ -1152,7 +1152,7 @@ struct TimeZonePicker: View {
     var body: some View {
         List {
             if matches.isEmpty {
-                ContentUnavailableView.search(text: search)
+                NothingFound(words: search)
             }
             ForEach(matches, id: \.self) { identifier in
                 Button {
@@ -1260,7 +1260,7 @@ struct RecoveryScreen: View {
                     ContentUnavailableView {
                         Label("No recovery in progress", systemImage: "checkmark.shield")
                     } description: {
-                        Text("If this location is ever restored from a backup, the orders and stock to review appear here.")
+                        Text("If this location is ever restored from a backup, the orders and stock to review appear here.").foregroundStyle(Color.quiet)
                     }
                 }
                 if let decisions = status.decisions, !decisions.isEmpty {

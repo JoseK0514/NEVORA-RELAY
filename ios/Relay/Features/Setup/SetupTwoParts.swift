@@ -34,13 +34,13 @@ struct CategoryRoutingScreen: View {
                     ContentUnavailableView {
                         Label("No menu items", systemImage: "menucard")
                     } description: {
-                        Text("Connect the POS and import its menu first.")
+                        Text("Connect the POS and import its menu first.").foregroundStyle(Color.quiet)
                     }
                 } else if menu.stations.isEmpty {
                     ContentUnavailableView {
                         Label("No stations yet", systemImage: "square.grid.2x2")
                     } description: {
-                        Text("Choose your stations first, then come back to send the menu to them.")
+                        Text("Choose your stations first, then come back to send the menu to them.").foregroundStyle(Color.quiet)
                     }
                 } else {
                     FormSection {
@@ -275,7 +275,7 @@ struct BestSellersScreen: View {
                     ContentUnavailableView {
                         Label("No menu items", systemImage: "menucard")
                     } description: {
-                        Text("Connect the POS and import its menu first.")
+                        Text("Connect the POS and import its menu first.").foregroundStyle(Color.quiet)
                     }
                 } else {
                     FormSection {
@@ -413,13 +413,13 @@ struct OpeningCountScreen: View {
                         ContentUnavailableView {
                             Label("No ingredients yet", systemImage: "shippingbox")
                         } description: {
-                            Text("Ingredients are created while you write recipes. Come back here to count them.")
+                            Text("Ingredients are created while you write recipes. Come back here to count them.").foregroundStyle(Color.quiet)
                         }
                     } else if !workspace.can("inventory.correct") {
                         ContentUnavailableView {
                             Label("No access", systemImage: "lock.fill")
                         } description: {
-                            Text("Counting sets what is on hand, so it needs someone who may correct stock. Ask an owner or manager.")
+                            Text("Counting sets what is on hand, so it needs someone who may correct stock. Ask an owner or manager.").foregroundStyle(Color.quiet)
                         }
                     } else {
                         FormSection {

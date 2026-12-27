@@ -2071,6 +2071,16 @@
         }
       }
     },
+    "Check the spelling or try another word." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisa cómo está escrito o prueba con otra palabra."
+          }
+        }
+      }
+    },
     "Check the ticket number, table or item name." : {
       "localizations" : {
         "es" : {
@@ -6307,6 +6317,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hoy no se rehízo nada"
+          }
+        }
+      }
+    },
+    "No results for “%@”" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay resultados para “%@”"
           }
         }
       }

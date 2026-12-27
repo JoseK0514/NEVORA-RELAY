@@ -432,7 +432,7 @@ struct TodayListScreen: View {
         if rows.isEmpty {
             FormSection {
                 ContentUnavailableView("No orders completed yet", systemImage: "checkmark.seal",
-                                       description: Text("An order appears here when it is handed off at the pass."))
+                                       description: Text("An order appears here when it is handed off at the pass.").foregroundStyle(Color.quiet))
             }
         } else {
             FormSection {
@@ -478,7 +478,7 @@ struct TodayListScreen: View {
                 ContentUnavailableView {
                     Label(lateOnly ? "No late orders" : "No orders yet", systemImage: lateOnly ? "checkmark.circle" : "clock")
                 } description: {
-                    Text(lateOnly ? "Every order today has been inside \(today.targetTicketMinutes) min." : "An order appears here when it reaches the kitchen.")
+                    Text(lateOnly ? "Every order today has been inside \(today.targetTicketMinutes) min." : "An order appears here when it reaches the kitchen.").foregroundStyle(Color.quiet)
                 }
             }
         } else {
@@ -553,7 +553,7 @@ struct TodayListScreen: View {
         let rows = today.oldTickets ?? []
         if rows.isEmpty {
             FormSection {
-                ContentUnavailableView("No old tickets", systemImage: "checkmark.circle", description: Text("Every ticket from an earlier day is finished or closed."))
+                ContentUnavailableView("No old tickets", systemImage: "checkmark.circle", description: Text("Every ticket from an earlier day is finished or closed.").foregroundStyle(Color.quiet))
             }
         } else {
             FormSection {
@@ -569,7 +569,7 @@ struct TodayListScreen: View {
     @ViewBuilder private func remakes(_ today: Today) -> some View {
         if today.remakes.isEmpty {
             FormSection {
-                ContentUnavailableView("No remakes today", systemImage: "checkmark.circle", description: Text("A remake appears here when a cook or the pass reports a mistake."))
+                ContentUnavailableView("No remakes today", systemImage: "checkmark.circle", description: Text("A remake appears here when a cook or the pass reports a mistake.").foregroundStyle(Color.quiet))
             }
         } else {
             FormSection {
@@ -600,10 +600,10 @@ struct TodayListScreen: View {
                 if today.numbers.runningLow > 0 {
                     // The count is visible to everyone who sees Today; the stock itself is not.
                     ContentUnavailableView("No access to stock", systemImage: "lock.fill",
-                                           description: Text("\(today.numbers.runningLow) ingredients are running low. Your role doesn’t include the stock list."))
+                                           description: Text("\(today.numbers.runningLow) ingredients are running low. Your role doesn’t include the stock list.").foregroundStyle(Color.quiet))
                 } else {
                     ContentUnavailableView("Nothing is running low", systemImage: "checkmark.circle",
-                                           description: Text("An ingredient appears here when it reaches its warning level. Set one on the ingredient."))
+                                           description: Text("An ingredient appears here when it reaches its warning level. Set one on the ingredient.").foregroundStyle(Color.quiet))
                 }
             }
         } else {
@@ -640,7 +640,7 @@ struct TodayListScreen: View {
         if today.waste.isEmpty {
             FormSection {
                 ContentUnavailableView("Nothing wasted today", systemImage: "checkmark.circle",
-                                       description: Text("Food reported as dropped or made wrong appears here, and so does stock recorded as waste."))
+                                       description: Text("Food reported as dropped or made wrong appears here, and so does stock recorded as waste.").foregroundStyle(Color.quiet))
             }
         } else {
             FormSection {

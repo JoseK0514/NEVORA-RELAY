@@ -182,7 +182,7 @@ struct BoardScreen: View {
                 content(board)
                     .environment(\.ticketTargetMinutes, board.targetTicketMinutes ?? KitchenWork.defaultTargetMinutes)
             } else if !live.boardAvailable {
-                ContentUnavailableView("No kitchen access", systemImage: "lock.fill", description: Text("Your role doesn’t include the kitchen board."))
+                ContentUnavailableView("No kitchen access", systemImage: "lock.fill", description: Text("Your role doesn’t include the kitchen board.").foregroundStyle(Color.quiet))
             } else if let error = live.boardError {
                 ErrorState(message: error) { Task { await live.refresh() } }
             } else {
@@ -394,7 +394,7 @@ struct BoardScreen: View {
             ContentUnavailableView {
                 Label(mode == .station ? "No tickets for this station" : "Nothing at the pass", systemImage: "checkmark.circle")
             } description: {
-                Text("New tickets appear here on their own when the POS releases them.")
+                Text("New tickets appear here on their own when the POS releases them.").foregroundStyle(Color.quiet)
             }
             .accessibilityIdentifier("board-empty")
         } else {

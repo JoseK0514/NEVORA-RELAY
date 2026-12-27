@@ -364,6 +364,19 @@ struct ErrorState: View {
     }
 }
 
+/// A search that found nothing.
+struct NothingFound: View {
+    let words: String
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("No results for “\(words)”", systemImage: "magnifyingglass")
+        } description: {
+            Text("Check the spelling or try another word.").foregroundStyle(Color.quiet)
+        }
+    }
+}
+
 /// Loads one server response and keeps the last good copy while it reloads.
 @MainActor
 final class Loader<Value>: ObservableObject {

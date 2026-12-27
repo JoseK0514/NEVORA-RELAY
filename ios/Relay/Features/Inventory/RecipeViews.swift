@@ -16,7 +16,7 @@ struct RecipesScreen: View {
                     ContentUnavailableView {
                         Label("No recipes yet", systemImage: "book")
                     } description: {
-                        Text("A recipe lists the ingredients one portion uses, so selling it reserves and uses the right stock.")
+                        Text("A recipe lists the ingredients one portion uses, so selling it reserves and uses the right stock.").foregroundStyle(Color.quiet)
                     }
                 } else {
                     ForEach(list.recipes) { recipe in
@@ -243,7 +243,7 @@ private struct IngredientSearch: View {
     var body: some View {
         NavigationStack {
             List {
-                if matches.isEmpty { ContentUnavailableView.search(text: search) }
+                if matches.isEmpty { NothingFound(words: search) }
                 ForEach(matches) { ingredient in
                     Button {
                         selection = ingredient.id
@@ -630,7 +630,7 @@ struct MenuRoutingScreen: View {
                     ContentUnavailableView {
                         Label("No menu items", systemImage: "menucard")
                     } description: {
-                        Text("Connect the POS and import its menu first.")
+                        Text("Connect the POS and import its menu first.").foregroundStyle(Color.quiet)
                     }
                 } else {
                     FormSection {
