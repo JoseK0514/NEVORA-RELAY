@@ -15,6 +15,7 @@ final class ChangedOrderTests: RelayUITestCase {
         let order = try api.posSendTicket(ticket: ticket, table: "6", items: [["catalogId": "itm_fries", "qty": "1", "hold": "NONE", "mods": []]])
         waitUntil("the ticket reaches the kitchen", timeout: 40) { (try? api.order(reference: ticket)) != nil }
         let fry = try XCTUnwrap(api.stations()["Fry"])
+        try letThePassSendReplacements(api)
 
         // The cook has started when the allergy comes.
         launch(reset: true, extraArguments: arguments)
@@ -64,11 +65,14 @@ final class ChangedOrderTests: RelayUITestCase {
         // The button that always failed: it opens the replacement, and sending that answers the change.
         tap(replace, opening: "replacement-qty-Fries")
         capture("changed-06-replacement")
-        type("Allergy", into: "reason-field")
         let confirm = element("sheet-confirm")
         let more = app.buttons.matching(NSPredicate(format: "identifier CONTAINS[c] 'Increment'")).firstMatch
-        if more.waitForExistence(timeout: 5) { more.tap() }
-        if !confirm.isEnabled { element("replacement-qty-Fries").coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap() }
+        if more.waitForExistence(timeout: 5) {
+            more.tap()
+        } else {
+            element("replacement-qty-Fries").coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        }
+        type("Allergy", into: "reason-field")
         waitUntil("one replacement is chosen", timeout: 10) { confirm.isEnabled }
         capture("changed-07-replacement-chosen")
         tap("sheet-confirm")
@@ -76,6 +80,18 @@ final class ChangedOrderTests: RelayUITestCase {
             ((try? api.order(reference: ticket)?["runs"] as? [[String: Any]])?.count ?? 0) == 2 && !self.element("change-\(ticket)").exists
         }
         capture("changed-08-replacement-sent")
+    }
+
+    /// Sending a replacement from the pass is a permission of its own, which an owner gives. It is
+    /// taken back after the test, so the tests that follow find the person as they were.
+    private func letThePassSendReplacements(_ api: OwnerAPI) throws {
+        let members = (try api.get("/team")["members"] as? [[String: Any]]) ?? []
+        let eli = try XCTUnwrap(members.first { $0["displayName"] as? String == Fixtures.expediter.name })
+        let id = try XCTUnwrap(eli["membershipId"] as? String)
+        let before = try XCTUnwrap(eli["permissions"] as? [String])
+        guard !before.contains("kitchen.remake") else { return }
+        try api.command("access.updateGrant", ["membershipId": id, "permissions": before + ["kitchen.remake"]])
+        addTeardownBlock { try api.command("access.updateGrant", ["membershipId": id, "permissions": before]) }
     }
 
     /// The two owner's sheets that said too little: closing the problem of a dish without a station, and a new ingredient.
