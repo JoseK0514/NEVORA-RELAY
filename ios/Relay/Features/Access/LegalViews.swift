@@ -41,6 +41,7 @@ struct LegalSheet: View {
                 .background(.bar)
                 .accessibilityIdentifier("legal-pages")
             }
+            .navigationTitle(Text(verbatim: "Relay by Velani"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -76,9 +77,6 @@ private struct LegalPageView: View {
         ScrollView {
             if let text = texts.text(page, spanish: spanish) {
                 VStack(alignment: .leading, spacing: gap) {
-                    if texts.approved == nil {
-                        Banner(text: String(localized: "Draft. Not approved and not in effect. The marked parts are still being decided."), tone: .warning)
-                    }
                     VStack(alignment: .leading, spacing: 12) {
                         Text(text.title)
                             .font(.largeTitle.bold())
@@ -133,10 +131,6 @@ private struct LegalBlockView: View {
         block.runs.reduce(into: AttributedString()) { all, run in
             var part = AttributedString(run.text)
             if run.bold == true { part.inlinePresentationIntent = .stronglyEmphasized }
-            if run.open == true {
-                part.foregroundColor = .statusWarning
-                part.backgroundColor = Color.statusWarning.opacity(0.14)
-            }
             if let mail = run.mail { part.link = URL(string: "mailto:\(mail)") }
             all += part
         }

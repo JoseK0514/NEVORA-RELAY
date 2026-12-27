@@ -344,6 +344,7 @@ export const SPANISH = {
   'Can’t reach the server': 'No hay conexión con el servidor',
   'Check that this device is connected. Relay keeps trying on its own.': 'Revisa que este dispositivo tenga conexión. Relay sigue intentando solo.',
   Dev: 'Dev',
+  Demo: 'Demo',
   'Use a kitchen device': 'Usa un dispositivo de la cocina',
   'Your account works on a device the restaurant has paired. Open Relay on that device and enter your PIN.':
     'Tu cuenta funciona en un dispositivo que el restaurante haya vinculado. Abre Relay en ese dispositivo y escribe tu PIN.',
@@ -485,7 +486,6 @@ export const SPANISH = {
   'Page': 'Página',
   'Privacy': 'Privacidad',
   'Terms': 'Términos',
-  'Draft. Not approved and not in effect. The marked parts are still being decided.': 'Borrador. No está aprobado ni en vigor. Las partes marcadas todavía se están decidiendo.',
   'Last updated: %@': 'Última actualización: %@',
   'Open in the browser': 'Abrir en el navegador',
   'By creating an account you accept the terms. The privacy policy says what we keep about you.':

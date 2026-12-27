@@ -612,15 +612,26 @@ async function failedUpdate(page, browser, api, watch) {
   await phone.goto(OWNER);
   await signIn(phone, HARBOR.email);
   await go(phone, '/setup/pos');
-  await id(phone, 'retry-job').waitFor();
+  // A scheduled check can encounter the same refusal. Exercise that overlap on every run.
+  // The two jobs have independent retry buttons, and only intake belongs to order #8151.
+  const intake = phone.locator('.o-row').filter({ has: phone.getByText('Applying a ticket from the POS', { exact: true }) });
+  const checks = phone.locator('.o-row').filter({ has: phone.getByText('Checking for missed tickets', { exact: true }) });
+  await id(phone, 'reconcile').click();
+  await eventually(async () => (await id(checks, 'retry-job').count()) > 0, true, 'a separate check for missed tickets also failed');
+  await id(intake, 'retry-job').waitFor();
+  const intakeJobs = (await api.get('/integration')).failedWork.filter((job) => job.type === 'ingest');
+  same(intakeJobs.length, 1, 'one failed intake job');
+  same(intakeJobs[0].id, (await failed('resolved'))[0].sourceId, 'the retry belongs to the closed order notice');
   await measure(phone, 'failed work, phone');
   await shot(phone, '11-failed-work-phone');
 
   say('== Tried again while the cause is still there');
   await row().getByTestId('retry-job').click();
-  await eventually(() => text(page, 'job-state'), 'Retry queued', 'the retry is queued, and nothing more is claimed');
+  await eventually(() => text(row(), 'job-state'), 'Retry queued', 'the retry is queued, and nothing more is claimed');
   same(await row().getByTestId('retry-job').count(), 0, 'and cannot be asked for twice');
-  await eventually(() => text(phone, 'job-state'), 'Retry queued', 'the other screen says the same without reloading');
+  await eventually(() => text(intake, 'job-state'), 'Retry queued', 'the other screen says the same without reloading');
+  same(await id(intake, 'retry-job').count(), 0, 'no second retry on the phone while queued');
+  check((await id(checks, 'retry-job').count()) > 0, 'retrying the order left the missed-ticket check alone');
   await id(page, 'exceptions-open').click();
   await row().waitFor();
   check((await row().innerText()).includes('Check the kitchen before making another ticket.'), 'the open list warns before anyone makes the ticket twice');
@@ -629,7 +640,7 @@ async function failedUpdate(page, browser, api, watch) {
   await shot(page, '10-retry-queued');
   await row().getByTestId('retry-job').waitFor({ timeout: 20_000 });
   check(true, 'it failed again: the button is back by itself');
-  await id(phone, 'retry-job').waitFor();
+  await id(intake, 'retry-job').waitFor();
   same((await api.get('/orders?q=8151')).orders.length, 0, 'orders made by a failed update');
 
   say('== The cause is put right, and the update is tried once more');
@@ -650,6 +661,16 @@ async function failedUpdate(page, browser, api, watch) {
   await measure(page, 'the record of it');
   await shot(page, '10-update-processed');
   db.asBefore();
+
+  // Finish the separate checks too. They must not create another copy of the ticket.
+  const pending = async () => (await api.get('/integration')).failedWork;
+  for (const job of await pending()) {
+    same(job.type, 'reconcile', 'only a missed-ticket check remains');
+    await api.command('pos.retryJob', { jobId: job.id });
+  }
+  await eventually(async () => (await pending()).length, 0, 'no failed work remains after the checks');
+  same((await api.get('/orders?q=8151')).orders.length, 1, 'still one order after reconciliation');
+  same((await api.onBoard('8151')).portions.length, 1, 'still one salad after reconciliation');
   await phone.context().close();
 }
 

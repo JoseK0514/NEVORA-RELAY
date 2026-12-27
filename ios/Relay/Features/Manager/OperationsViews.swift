@@ -231,7 +231,7 @@ struct IntegrationScreen: View {
 
     static func supportLevel(_ level: String) -> String {
         switch level {
-        case "simulated": return String(localized: "Simulated · for development and testing")
+        case "simulated": return String(localized: "Simulated POS")
         default: return Format.humanize(level)
         }
     }

@@ -175,6 +175,8 @@ final class AccountTests: RelayUITestCase {
     private func readLegal(from row: String, title: String, names: [String], picture: String) {
         open(row, showing: "legal-title-terms")
         XCTAssertEqual(element("legal-title-terms").label, title)
+        let draft = NSPredicate(format: "label BEGINSWITH %@ OR label BEGINSWITH %@", "Draft.", "Borrador.")
+        XCTAssertFalse(app.staticTexts.matching(draft).firstMatch.exists)
         capture("\(picture)-terms")
         let pages = element("legal-pages")
         pages.buttons[names[2]].tap()

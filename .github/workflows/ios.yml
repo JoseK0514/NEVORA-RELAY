@@ -19,7 +19,9 @@ on:
       - ".github/workflows/ios.yml"
 
 concurrency:
-  group: ios-${{ github.ref }}
+  # A targeted diagnostic run must not interrupt the full seven-job release check.
+  # Full pushes and manual "all" runs still supersede one another on the same branch.
+  group: ios-${{ github.ref }}-${{ inputs.part || 'all' }}
   cancel-in-progress: true
 
 permissions:
@@ -67,7 +69,7 @@ jobs:
           python3 ../scripts/lib/release-preflight.test.py
           # Each text is looked for in the Debug app first, so the check cannot pass by finding nothing.
           debug=build/DerivedData/Build/Products/Debug-iphonesimulator/Relay.app
-          cmp Relay/Resources/Legal.json "$debug/Legal.json"
+          cmp Config/Trial/Legal.json "$debug/Legal.json"
           for text in "synthetic tickets only" "scripts/dev-up" "RELAY_API_BASE_URL" "RELAY_UI_OWNER_CHECK"; do
             LC_ALL=C grep -raqF -- "$text" "$debug" || { echo "::error::'$text' is not in the Debug app, so this check proves nothing"; exit 1; }
           done

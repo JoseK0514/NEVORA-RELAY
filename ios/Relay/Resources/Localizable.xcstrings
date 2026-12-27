@@ -3071,6 +3071,16 @@
         }
       }
     },
+    "Demo" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demo"
+          }
+        }
+      }
+    },
     "Demo restaurant" : {
       "localizations" : {
         "es" : {
@@ -3267,16 +3277,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Listo"
-          }
-        }
-      }
-    },
-    "Draft. Not approved and not in effect. The marked parts are still being decided." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Borrador. No está aprobado ni en vigor. Las partes marcadas todavía se están decidiendo."
           }
         }
       }
@@ -10537,16 +10537,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Punto de venta simulado"
-          }
-        }
-      }
-    },
-    "Simulated · for development and testing" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Simulado · para desarrollo y pruebas"
           }
         }
       }

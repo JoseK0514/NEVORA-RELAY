@@ -1,7 +1,6 @@
 import Foundation
 
-/// The privacy policy, the terms and the support page. They are written once, in legal/content.mjs, for
-/// the app and for the public pages; Legal.json is made from there and never edited by hand.
+/// The app and the published pages use the same generated notices for each distribution.
 struct LegalTexts: Decodable, Equatable {
     struct Run: Decodable, Equatable {
         let text: String
@@ -36,7 +35,7 @@ struct LegalTexts: Decodable, Equatable {
         let es: Text
     }
 
-    /// The day the texts were approved. Nil: a draft, which only a development build shows.
+    /// The day the texts were approved. A missing date keeps the notices hidden.
     let approved: String?
     let written: String
     let pages: [Page]
@@ -56,14 +55,20 @@ struct LegalTexts: Decodable, Equatable {
 
     static func read(_ data: Data) -> LegalTexts? { try? JSONDecoder().decode(LegalTexts.self, from: data) }
 
-    /// What this build may show: approved texts, or the draft while developing.
-    static let shown: LegalTexts? = {
-        guard let file = Bundle.main.url(forResource: "Legal", withExtension: "json"), let data = try? Data(contentsOf: file), let texts = read(data) else { return nil }
-        #if DEBUG
+    static func approvedTexts(_ data: Data) -> LegalTexts? {
+        guard let texts = read(data), texts.approved != nil, texts.day != nil else { return nil }
+        for page in texts.pages {
+            for section in page.en.sections + page.es.sections {
+                if section.blocks.contains(where: { $0.runs.contains(where: { $0.open == true }) }) { return nil }
+            }
+        }
         return texts
-        #else
-        return texts.approved == nil ? nil : texts
-        #endif
+    }
+
+    static let shown: LegalTexts? = {
+        guard let file = Bundle.main.url(forResource: "Legal", withExtension: "json"),
+              let data = try? Data(contentsOf: file) else { return nil }
+        return approvedTexts(data)
     }()
 }
 

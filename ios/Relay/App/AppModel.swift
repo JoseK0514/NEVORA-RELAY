@@ -88,7 +88,13 @@ final class AppModel: ObservableObject {
         self.appLock.started(signedIn: Keychain.get(Self.sessionKey) != nil, paired: Keychain.get(Self.deviceKey) != nil)
     }
 
-    var environmentLabel: String? { session?.environment.label ?? meta?.environment.label }
+    /// Preserve the server environment for routing. A synthetic kitchen is always marked as a demo.
+    var environmentLabel: String? {
+        if (session?.environment.synthetic ?? meta?.environment.synthetic) == true {
+            return String(localized: "Demo")
+        }
+        return session?.environment.label ?? meta?.environment.label
+    }
     var minimumPasswordLength: Int { meta?.minimumPasswordLength ?? 10 }
     /// Without mail, everything that needs it is left out.
     var sendsEmail: Bool { meta?.sendsEmail == true }

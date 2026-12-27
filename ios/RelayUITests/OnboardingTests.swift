@@ -22,7 +22,7 @@ final class OnboardingTests: RelayUITestCase {
         launch(reset: true)
         waitForFirstScreen("signin-submit", "the sign-in screen")
         let badge = waitFor(element("environment-badge"), "the environment badge")
-        XCTAssertTrue(badge.label.contains("Development"), "The app must say it is a development build, saw “\(badge.label)”")
+        try assertDemoBadge(badge)
         capture("01-welcome")
 
         // Account and restaurant.

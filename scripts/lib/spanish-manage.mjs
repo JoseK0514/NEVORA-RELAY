@@ -578,7 +578,6 @@ export const MANAGE = {
   'POS location chosen and menu imported': 'Local elegido y menú traído',
   'Applying a ticket from the POS': 'Aplicar una orden del punto de venta',
   'Checking for missed tickets': 'Revisar si faltan órdenes',
-  'Simulated · for development and testing': 'Simulado · para desarrollo y pruebas',
   'The POS account has no locations yet.': 'La cuenta del punto de venta todavía no tiene locales.',
   'Asking the POS for its locations…': 'Pidiendo los locales al punto de venta…',
   'Choose the POS location': 'Elegir el local del punto de venta',

@@ -9,11 +9,11 @@ José approved the six English and Puerto Rico Spanish trial notices and confirm
 | English | [Privacy](https://relay.nevora.team/privacy) | [Terms](https://relay.nevora.team/terms) | [Support](https://relay.nevora.team/support) |
 | Español | [Privacidad](https://relay.nevora.team/es/privacy) | [Términos](https://relay.nevora.team/es/terms) | [Soporte](https://relay.nevora.team/es/support) |
 
-The `iosTrial` export in [content.mjs](../../legal/content.mjs) is the approved text. Run `node legal/ios-trial.mjs check` and `node --test legal/ios-trial.test.mjs`. The Acceptance build copies `ios/Config/Trial/Legal.json` into the signed application. The system sheet reads it locally. The Vercel deployment serves only the six notices and their assets. The root returned 404. The website remains on hold.
+The `iosTrial` export in [content.mjs](../../legal/content.mjs) is the approved text. Run `node legal/ios-trial.mjs check` and `node --test legal/ios-trial.test.mjs`. Debug and Acceptance both bundle `ios/Config/Trial/Legal.json`. The app labels fictional environments **Demo** while preserving the underlying server environment. The system sheet reads it locally. The Vercel deployment serves only the six notices and their assets. The root returned 404. The website remains on hold.
 
 ## Production drafts
 
-The separate production texts remain unapproved. Open items use `{{…}}` in `legal/content.mjs`. Debug shows drafts for review. Release hides them until separately approved.
+The separate production texts remain unapproved. Open items use `{{…}}` in `legal/content.mjs`. Review the drafts in source. Only Release packages the separate production resource. All iOS builds hide undated notices and unresolved decisions.
 
 ## Where things are
 
