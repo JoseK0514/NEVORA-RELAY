@@ -32,8 +32,9 @@ async function serverAs(email) {
     command,
     onBoard,
     // The Simulated POS: an external system as far as the screens are concerned.
+    send: (ticket, table, items) => http('POST', `${at}/dev/simpos/orders`, { token, body: { ticket, table, items } }),
     async ticket(ticket, table, items) {
-      const { order } = await http('POST', `${at}/dev/simpos/orders`, { token, body: { ticket, table, items } });
+      const { order } = await api.send(ticket, table, items);
       for (let i = 0; i < 100; i++) {
         const row = (await get(`/orders?q=${ticket}`)).orders.find((o) => o.displayReference === ticket);
         if (row) return { ...row, sim: order };
@@ -575,6 +576,81 @@ async function problemsFixed(page, browser, api, watch) {
   await eventually(async () => (await open()).filter((e) => e.itemName === 'Pie of the day').length, 0, 'open problems about the dish');
   same(((await potatoes()) - held).toFixed(3), '0.200', 'potatoes now held for the waiting pie');
   same((await open()).filter((e) => e.type === 'UNROUTED_ITEM').length, 0, 'items left without a station');
+}
+
+/** An order update the worker could not take in: tried again, never called done before it is. */
+async function failedUpdate(page, browser, api, watch) {
+  const db = inDatabase('relay_test_webday');
+  const failed = async (status) => (await api.get(`/exceptions?status=${status}`)).exceptions.filter((e) => e.type === 'ORDER_INTAKE_FAILED');
+  const row = (p = page) => id(p, 'exception').filter({ hasText: '#8151' });
+  const buttons = async (p = page) => (await row(p).first().locator('button, a').allInnerTexts()).map((label) => label.trim());
+  say('== An order update that failed: what it says, and closing only the notice');
+  db.refuseNewOrders();
+  await api.send('8151', '5', [{ catalogId: 'itm_salad', qty: '1', hold: 'NONE' }]);
+  await go(page, '/setup/problems');
+  await row().waitFor();
+  same((await buttons()).join(' · '), 'Try again · Close notice… · Open the POS connection', 'what can be done about it');
+  await measure(page, 'a failed order update');
+  await shot(page, '10-failed-update');
+  await row().getByTestId('resolve-exception').click();
+  await id(page, 'resolve-sheet').waitFor();
+  const sheet = await text(page, 'resolve-sheet');
+  check(!sheet.includes('Fixed the cause') && sheet.includes('This closes only the notice.'), 'nobody can call it fixed, and the sheet says what closing does');
+  await measure(page, 'close a notice');
+  await shot(page, '10-close-notice');
+  await id(page, 'reason-field').fill('The server is taking it by hand');
+  await id(page, 'sheet-confirm').click();
+  await id(page, 'toast').filter({ hasText: 'Notice closed. The update still needs review.' }).waitFor();
+  await row().waitFor({ state: 'detached' });
+  await id(page, 'exceptions-resolved').click();
+  await row().waitFor();
+  check((await row().innerText()).includes('Failed · needs review'), 'the closed notice still says that the update was never made');
+
+  say('== The same failure under POS connection, on a phone');
+  const phone = await (await browser.newContext({ ...PHONE, locale: 'en-US' })).newPage();
+  watch(phone, 'owner, failed work');
+  await phone.goto(OWNER);
+  await signIn(phone, HARBOR.email);
+  await go(phone, '/setup/pos');
+  await id(phone, 'retry-job').waitFor();
+  await measure(phone, 'failed work, phone');
+  await shot(phone, '11-failed-work-phone');
+
+  say('== Tried again while the cause is still there');
+  await row().getByTestId('retry-job').click();
+  await eventually(() => text(page, 'job-state'), 'Retry queued', 'the retry is queued, and nothing more is claimed');
+  same(await row().getByTestId('retry-job').count(), 0, 'and cannot be asked for twice');
+  await eventually(() => text(phone, 'job-state'), 'Retry queued', 'the other screen says the same without reloading');
+  await id(page, 'exceptions-open').click();
+  await row().waitFor();
+  check((await row().innerText()).includes('Check the kitchen before making another ticket.'), 'the open list warns before anyone makes the ticket twice');
+  same(await row().getByTestId('resolve-exception').count(), 0, 'a retry on its way cannot be closed');
+  await measure(page, 'a retry on its way');
+  await shot(page, '10-retry-queued');
+  await row().getByTestId('retry-job').waitFor({ timeout: 20_000 });
+  check(true, 'it failed again: the button is back by itself');
+  await id(phone, 'retry-job').waitFor();
+  same((await api.get('/orders?q=8151')).orders.length, 0, 'orders made by a failed update');
+
+  say('== The cause is put right, and the update is tried once more');
+  db.takeNewOrders();
+  await go(phone, '/setup/problems');
+  await measure(phone, 'a failed order update, phone');
+  await shot(phone, '10-failed-update-phone');
+  await row(phone).getByTestId('retry-job').click();
+  await row(phone).waitFor({ state: 'detached', timeout: 20_000 });
+  await row().waitFor({ state: 'detached' });
+  check(true, 'it leaves the open list on both screens once the worker confirms it');
+  same((await failed('open')).length, 0, 'failed updates still open');
+  same((await api.get('/orders?q=8151')).orders.length, 1, 'orders made by the update');
+  same((await api.onBoard('8151')).portions.length, 1, 'salads on the kitchen’s board');
+  await id(page, 'exceptions-resolved').click();
+  await eventually(async () => (await row().first().innerText()).includes('Processed by the server'), true, 'and the record says the server processed it');
+  same(await id(page, 'retry-job').count(), 0, 'nothing left to try again');
+  await measure(page, 'the record of it');
+  await shot(page, '10-update-processed');
+  db.asBefore();
+  await phone.context().close();
 }
 
 /** A ticket nobody finished on a screen, closed both ways, with the exact stock after each. */
@@ -1223,6 +1299,7 @@ await run({ name: 'owner-day', database: 'relay_test_webday', folders: ['screens
   await Promise.all([everyScreen(browser, TABLET, 'tablet', orderId, watch), everyScreen(browser, PHONE, 'phone', orderId, watch)]);
   await people(page, browser, api, watch);
   await problemsFixed(page, browser, api, watch);
+  await failedUpdate(page, browser, api, watch);
   await closedTickets(page, api);
   await restaurantAndRecords(page, browser, api, watch);
   await simulatedPos(page, api);

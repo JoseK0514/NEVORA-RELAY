@@ -223,7 +223,7 @@ export interface IntegrationStatus {
   capabilities: { displayName: string; supportLevel: string; fulfillmentWriteBack: boolean; limitations: string[] } | null;
   intake: { applied: number; duplicate: number; stale: number; failed: number; pending: number } | null;
   recentEvents: { id: string; eventType: string; externalOrderId: string | null; state: string; outcome: string | null; receivedAt: string }[];
-  failedWork: { id: string; type: string; attempts: number; maxAttempts: number; lastError: string | null }[];
+  failedWork: { id: string; type: string; state: string; attempts: number; maxAttempts: number; lastError: string | null }[];
 }
 
 export interface ProviderLocations {
@@ -238,6 +238,8 @@ export interface ExceptionItem {
   orderReference: string | null;
   sourceType: string | null;
   sourceId: string | null;
+  /** How far the POS work it is about has come. Only `succeeded` says the kitchen has it. */
+  jobState: string | null;
   /** The dish it is about. An item with a name and no `menuItemId` is not in the menu yet. */
   itemName: string | null;
   menuItemId: string | null;

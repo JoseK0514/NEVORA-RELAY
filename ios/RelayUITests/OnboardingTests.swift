@@ -1,5 +1,11 @@
 import XCTest
 
+private extension RelayUITestCase {
+    /// iOS 26 also gives the identifier to the always-enabled toolbar wrapper.
+    /// Read the actionable button, as in DailyWorkUITests.
+    var sheetConfirmation: XCUIElement { app.buttons.matching(identifier: "sheet-confirm").firstMatch }
+}
+
 /// A brand-new restaurant, set up end to end through the app, in the two parts the owner sees.
 /// Part 1, the kitchen: account, restaurant, Simulated POS, stations (one ready-made), the menu
 /// routed a category at a time, a paired kitchen device, a staff invitation and a first ticket.
@@ -99,7 +105,10 @@ final class OnboardingTests: RelayUITestCase {
         tap("setup-device")
         tap("pair-device")
         type("Grill tablet", into: "device-label")
+        XCTAssertTrue(sheetConfirmation.exists)
+        XCTAssertFalse(sheetConfirmation.isEnabled, "A station device still needs its station")
         toggleOn("station-toggle-Grill")
+        XCTAssertTrue(sheetConfirmation.isEnabled)
         tap("sheet-confirm")
         let screenCode = readOneTimeCode()
         tap("code-done")
@@ -113,8 +122,15 @@ final class OnboardingTests: RelayUITestCase {
         reveal("setup-team", "the team step")
         tap("setup-team")
         tap("invite-person")
+        waitFor(element("invite-name-help"), "the required name")
+        XCTAssertTrue(element("invite-email-help").exists)
+        XCTAssertTrue(sheetConfirmation.exists)
+        XCTAssertFalse(sheetConfirmation.isEnabled)
         type(cookName, into: "invite-name")
+        XCTAssertFalse(element("invite-name-help").exists)
         type("casey\(stamp)@fresh.example.test", into: "invite-email")
+        XCTAssertFalse(element("invite-email-help").exists)
+        XCTAssertTrue(sheetConfirmation.isEnabled)
         toggleOn("station-toggle-Grill")
         tap("sheet-confirm")
         let invitationCode = readOneTimeCode()
@@ -254,5 +270,103 @@ final class OnboardingTests: RelayUITestCase {
         let code = label.replacingOccurrences(of: "Code ", with: "").replacingOccurrences(of: " ", with: "")
         XCTAssertFalse(code.isEmpty, "The one-time code should be readable", file: file, line: line)
         return code
+    }
+}
+
+/// Repeatable on a large phone or tablet with the isolated synthetic acceptance fixtures.
+/// No code, PIN or user-entered secret is attached as test evidence.
+final class OwnerFormTests: RelayUITestCase {
+    private func openSetup(_ area: String, spanish: Bool = false) {
+        launch(reset: true, extraArguments: spanish ? ["-AppleLanguages", "(es)", "-AppleLocale", "es_PR"] : [])
+        waitForFirstScreen()
+        signIn()
+        waitFor(element("today-completed"), "Today", timeout: 60)
+        openTab(spanish ? "Ajustes" : "Setup")
+        scroll(to: element(area), area)
+        tap(area)
+    }
+
+    func testInvitationGuidanceFollowsFocusAndRole() {
+        openSetup("more-team")
+        tap("invite-person", opening: "invite-name")
+        let confirm = sheetConfirmation
+        waitFor(element("invite-name-help"), "name guidance")
+        XCTAssertTrue(element("invite-email-help").exists)
+        XCTAssertFalse(confirm.isEnabled)
+        type("Alex Rivera", into: "invite-name")
+        element("invite-name").typeText("\n")
+        let email = element("invite-email")
+        waitUntil("Next moves the cursor to Email") { email.value(forKey: "hasKeyboardFocus") as? Bool == true }
+        email.typeText("alex\(Int(Date().timeIntervalSince1970))")
+        XCTAssertFalse(element("invite-name-help").exists)
+        XCTAssertTrue(element("invite-email-help").exists)
+        XCTAssertFalse(confirm.isEnabled)
+        email.typeText("@relay.example.test")
+        waitUntil("correcting the email enables Create code") { !self.element("invite-email-help").exists && confirm.isEnabled }
+
+        let permission = app.switches["permission-kitchen.work"].firstMatch
+        scroll(to: permission, "kitchen permission")
+        XCTAssertEqual(permission.value as? String, "1")
+        permission.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        waitFor(element("invite-permissions-help"), "guidance when no permissions remain")
+        XCTAssertFalse(confirm.isEnabled)
+        scroll(to: element("invite-role"), "Role", direction: .down)
+        choose("Support", in: "invite-role")
+        waitFor(element("invite-reason-help"), "temporary access guidance")
+        XCTAssertFalse(element("invite-permissions-help").exists)
+        type("12", into: "invite-reason")
+        let reason = element("invite-reason")
+        for suffix in ["", "3", "456789"] {
+            if !suffix.isEmpty { reason.typeText(suffix) }
+            XCTAssertTrue(element("invite-reason-help").exists)
+            XCTAssertFalse(confirm.isEnabled)
+        }
+        reason.typeText("0")
+        waitUntil("a ten-character reason is valid") { !self.element("invite-reason-help").exists && confirm.isEnabled }
+        scroll(to: element("invite-role"), "Role", direction: .down)
+        choose("Kitchen", in: "invite-role")
+        waitUntil("kitchen defaults return and the support reason disappears") {
+            !reason.exists && (permission.value as? String) == "1" && confirm.isEnabled
+        }
+        tap("sheet-confirm")
+        waitFor(element("one-time-code"), "the invitation is created without email")
+        tap("code-done")
+    }
+
+    func testBothPinFieldsKeepTheirNames() {
+        openSetup("my-pin")
+        type("5182", into: "pin-field")
+        type("5182", into: "pin-again")
+        XCTAssertEqual(element("pin-field").label, "New PIN (4 to 8 digits)")
+        XCTAssertEqual(element("pin-again").label, "New PIN again")
+    }
+
+    func testSpanishPairingWithKeyboardAndRotation() {
+        openSetup("more-devices", spanish: true)
+        tap("pair-device", opening: "device-label")
+        let title = waitFor(element("sheet-title"), "pairing title")
+        let confirm = sheetConfirmation
+        XCTAssertEqual(title.label, "Vincular un dispositivo")
+        XCTAssertEqual(confirm.label, "Crear código")
+        type("Parrilla", into: "device-label")
+        XCTAssertFalse(confirm.isEnabled)
+        capture("pairing-keyboard-portrait")
+        let tablet = app.frame.width > 600
+        if tablet {
+            XCUIDevice.shared.orientation = .landscapeLeft
+            defer { XCUIDevice.shared.orientation = .portrait }
+            waitUntil("the iPad rotates to landscape") { self.app.frame.width > self.app.frame.height }
+            XCTAssertEqual(confirm.label, "Crear código")
+            XCTAssertEqual(element("device-label").value as? String, "Parrilla")
+            capture("pairing-keyboard-landscape")
+        }
+        toggleOn("station-toggle-Grill")
+        XCTAssertTrue(confirm.isEnabled)
+    }
+
+    func testStationMenuHitArea() {
+        openSetup("more-stations")
+        scroll(to: element("station-options-Grill"), "Grill options")
+        expectTarget("station-options-Grill")
     }
 }

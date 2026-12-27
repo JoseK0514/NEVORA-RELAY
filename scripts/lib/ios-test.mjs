@@ -6,7 +6,7 @@
 //   ios-test all          both (default)
 //
 // Options: --keep-stack (leave the local stack running afterwards).
-//          --group=<name> (only one group of the UI tests: acceptance, phone, kitchen, owner, accessibility or account).
+//          --group=<name> (only one group of the UI tests: acceptance, phone, kitchen, owner, accessibility or account). Use recovery for the U11 pair or forms for the owner input and orientation checks.
 //            The groups do not depend on each other, so CI runs them at the same time on separate
 //            machines, each with its own stack and simulators. Without it every group runs in turn.
 // Each test's result bundle includes Xcode's own screen recording, exported with the screenshots.
@@ -35,7 +35,7 @@ const DERIVED = join(IOS, 'build', 'DerivedData');
 const args = process.argv.slice(2);
 const mode = args.find((a) => !a.startsWith('--')) ?? 'all';
 const has = (flag) => args.includes(flag);
-const GROUPS = { acceptance: ['phone', 'pad'], phone: ['phone'], kitchen: ['phone'], owner: ['phone', 'pad'], accessibility: ['phone', 'pad'], account: ['phone'], changes: ['phone', 'pad'] };
+const GROUPS = { forms: ['phone', 'pad'], recovery: ['phone', 'pad'], acceptance: ['phone', 'pad'], phone: ['phone'], kitchen: ['phone'], owner: ['phone', 'pad'], accessibility: ['phone', 'pad'], account: ['phone'], changes: ['phone', 'pad'] };
 const group = args.find((a) => a.startsWith('--group='))?.slice('--group='.length) ?? null;
 if (group && !GROUPS[group]) throw new Error(`Unknown group "${group}". Use one of: ${Object.keys(GROUPS).join(', ')}.`);
 const inGroup = (name) => !group || group === name;
@@ -275,6 +275,30 @@ function startConductor(proxy) {
         say('[conductor] API started');
         return send(200, { started: true });
       }
+      if (area === 'intake' && req.method === 'POST') {
+        // The local harness owns this stack. No fault endpoint is compiled into either product.
+        if (name === 'pause') {
+          await stopService('worker');
+          // Finish any startup reconciliation before the test sends the missing ticket.
+        } else if (name === 'resume') {
+          await startService('worker');
+          return send(200, { resumed: true });
+        } else if (name !== 'fail') return send(404, { error: 'unknown' });
+        const { loadConfig } = await import('../../backend/src/config.ts');
+        const { buildRuntime } = await import('../../backend/src/compose.ts');
+        const { drainJobs } = await import('../../backend/src/app/integration.ts');
+        const config = loadConfig({ RELAY_ENV: 'test', RELAY_DB_NAME: UI_DATABASE, RELAY_CONTROL_DB_NAME: `${UI_DATABASE}_ctl` });
+        const runtime = buildRuntime(config, { faultHook(point) {
+          if (name === 'fail' && point === 'worker-before-apply') throw new Error('Synthetic intake interrupted');
+        } });
+        try {
+          const attempts = await drainJobs(runtime.integration, { backoffSeconds: 0 });
+          if (name === 'fail' && !attempts) throw new Error('No intake job to interrupt');
+          return send(200, { attempts });
+        } finally {
+          await runtime.close();
+        }
+      }
       if (area === 'sessions' && req.method === 'POST' && name === 'quiet') {
         const device = url.searchParams.get('device') ?? '';
         const aged = ageSessions(UI_DATABASE, device);
@@ -330,7 +354,7 @@ async function main() {
   // A first boot takes minutes on a fresh machine; let the simulators boot while the app builds.
   // Only acceptance needs both simulators at once. The other groups open one at a time: a second
   // one that is only waiting its turn makes a small CI machine several times busier.
-  const together = !group || group === 'acceptance';
+  const together = !group || group === 'acceptance' || group === 'recovery';
   const first = group === 'owner' && pad ? pad : phone;
   if (together) {
     startBoot(phone);
@@ -409,6 +433,12 @@ async function main() {
       say('== Warm-up: first launch on each simulator');
       for (const sim of together ? [phone, pad] : [first]) await warmUp(sim);
 
+      if (group === 'forms') {
+        say('== Invitation, PIN labels, Spanish pairing and station targets (iPhone, then iPad)');
+        results.push(await runTests('forms-iphone', phone, ['RelayUITests/OwnerFormTests'], out, env));
+        await changeTo(pad, phone);
+        results.push(await runTests('forms-ipad', pad, ['RelayUITests/OwnerFormTests'], out, env));
+      }
       if (inGroup('acceptance')) {
         say('== Acceptance A on two simulators at once (iPhone = line device, iPad = pass device)');
         // The two devices depend on each other, so they are retried together, from fresh data.
@@ -431,6 +461,14 @@ async function main() {
           if (pair.some((r) => r.checkFailed) || !pair.some((r) => r.infrastructure)) break;
         }
         results.push(...pair.map((r) => ({ ...r, runs: pairRuns })));
+      }
+      if (inGroup('acceptance') || group === 'recovery') {
+        say('== U11: manager retries a missing ticket on iPhone while iPad watches the grill');
+        if (group !== 'recovery') await freshStack();
+        results.push(...await Promise.all([
+          runTests('missing-ticket-manager', phone, ['RelayUITests/MissingTicketManagerTests'], out, env, { retries: 0 }),
+          runTests('missing-ticket-kitchen', pad, ['RelayUITests/MissingTicketKitchenTests'], out, env, { retries: 0 }),
+        ]));
       }
 
       // One simulator at a time from here: a small CI machine cannot start two UI test runners reliably.

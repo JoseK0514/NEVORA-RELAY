@@ -1,0 +1,14 @@
+Screenshot,Region,Bounds in original pixels (left top right bottom),Most frequent RGB,Second most frequent RGB,Sample ratio
+order-decision,Waiting for a decision,204 2102 627 2262,#3C2D21,#FFB84C,7.68
+order-decision-ipad,Waiting for a decision,201 1555 656 1628,#3C2D21,#FFB84C,7.68
+today,0 sec upper stroke,93 2240 436 2241,#1C1C1E,#FDFDFD,16.73
+today,0 sec lower stroke,93 2284 436 2285,#1B1B1D,#F4F4F4,15.64
+today,Finish setting up the kitchen,267 591 982 827,#1C1C1E,#FFFFFF,17.01
+inventory,Recipes,258 1049 693 1169,#1C1C1E,#FFFFFF,17.01
+inventory,Ingredient,222 587 773 720,#1C1C1F,#98989F,5.93
+orders,"Ticket, table or item",218 600 1035 715,#1C1C1F,#98989F,5.93
+order-detail,Placed,98 1062 449 1178,#1C1C1E,#98989F,5.94
+order-detail,Date and time,89 1209 818 1427,#1C1C1E,#98989F,5.94
+station-board-row-open,Portion 1,84 1151 560 1293,#1C1C1E,#FFFFFF,17.01
+station-board,Start,400 1622 853 1782,#0F5D6C,#FFFFFF,7.49
+pass-board,Hand off (disabled),467 2075 880 2195,#39393D,#616166,1.87

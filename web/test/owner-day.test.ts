@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { match, tabAfter, tabOf } from '../src/owner/match.ts';
 import { needsYou } from '../src/owner/day/attention.ts';
-import { fixFor, ordersSentText, problemText, resolvable } from '../src/owner/day/problems.ts';
+import { fixFor, jobToRetry, ordersSentText, outcomesOf, problemText, resolvable, unconfirmed } from '../src/owner/day/problems.ts';
 import { passwordWords } from '../src/owner/passwords.ts';
 import * as words from '../src/owner/day/words.ts';
 
@@ -229,6 +229,30 @@ test('each problem has the button that fixes it', () => {
   assert.equal(fixFor(problem('SOMETHING_NEW'), everything), null);
 });
 
+test('POS work that failed is tried again, and only the server calls it done', () => {
+  const job = (jobState: string | null, rest: Record<string, unknown> = {}) => problem('ORDER_INTAKE_FAILED', { sourceType: 'job', sourceId: 'j', jobState, resolution: null, ...rest });
+  assert.equal(jobToRetry(job('needs_review')), 'j');
+  assert.equal(resolvable(job('needs_review')), true);
+  assert.deepEqual(outcomesOf(job('needs_review')), ['accepted', 'dismissed'], 'never "fixed": the server refuses it');
+  assert.deepEqual(outcomesOf(problem('NEGATIVE_STOCK')), ['fixed', 'accepted', 'dismissed']);
+  assert.equal(problemText(job('needs_review')), 'S', 'what went wrong, in the server’s words');
+  for (const state of ['pending', 'leased', 'retry_wait']) {
+    assert.equal(jobToRetry(job(state)), null, state);
+    assert.equal(resolvable(job(state)), false, state);
+    assert.equal(fixFor(job(state), everything), null, state);
+    assert.ok(problemText(job(state)).includes('hasn’t confirmed'), state);
+  }
+  const mayNot = fixFor(job('needs_review'), (wanted) => wanted.includes('diagnostics.view'));
+  assert.ok(mayNot?.kind === 'ask' && mayNot.text.includes('Ask a manager'));
+  const closed = { status: 'resolved', resolution: 'dismissed' };
+  assert.equal(jobToRetry(job('needs_review', closed)), 'j', 'a closed notice is still a way back to the update');
+  assert.ok(problemText(job('needs_review', closed)).includes('without confirming'));
+  const earlier = job('needs_review', { status: 'resolved', resolution: 'reprocessed' });
+  assert.equal(unconfirmed(earlier), true, 'an earlier server wrote this when the retry was only queued');
+  assert.equal(problemText(earlier), 'Failed · needs review');
+  assert.equal(problemText(job('succeeded', { status: 'resolved', resolution: 'reprocessed' })), 'Processed by the server');
+});
+
 test('someone who may not fix it reads who can', () => {
   for (const type of ['UNROUTED_ITEM', 'MISSING_RECIPE', 'UNMAPPED_MODIFIER', 'NEGATIVE_STOCK', 'INCOMPLETE_STOCK_ESTIMATE', 'LATE_CHANGE_AFTER_HANDOFF', 'POS_CONNECTION_INVALID']) {
     const fix = fixFor(problem(type), () => false);
@@ -351,7 +375,7 @@ test('the codes shown once arrive where the screens look for them', () => {
 });
 
 test('problems, the audit log, recovery and the testing tools', () => {
-  every(fixture('exceptions-open').exceptions, 'id type summary orderId orderReference status createdAt itemName menuItemId recipeId sourceType sourceId', 'open problem');
+  every(fixture('exceptions-open').exceptions, 'id type summary orderId orderReference status createdAt itemName menuItemId recipeId sourceType sourceId jobState', 'open problem');
   every(fixture('exceptions-resolved').exceptions, 'id resolution resolutionNote resolvedBy resolvedAt', 'resolved problem');
   const audit = fixture('audit');
   has(audit, 'events nextBefore', 'audit');

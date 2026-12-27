@@ -18,3 +18,5 @@ WC16,Every amount,"Clean-up: 5 kg instead of 5.000 kg, still exact to three plac
 WC17,Every screen,"Clean-up: 96 sentences removed or shortened, less than half the words left, in English and Spanish. Warnings before a step that cannot be undone stay. Legal texts unchanged",Done,i18n.test.ts; spanish.e2e.mjs
 WC18,Unlock screen,"Clean-up: restaurant and device in two lines and people in one list, so the whole PIN page fits a tablet",Done,kitchen.e2e.mjs
 WC19,"Stations, setup checklist","Clean-up: a station's three actions on one line on a phone; the checklist says 4:00 AM and leaves out rows of zeros",Done,owner-stock.e2e.mjs
+WC20,"Exceptions, POS connection","U11: a failed order update is tried again from the problem itself, its state is shown until the server confirms it, and by hand only the notice can be closed. Before, the web offered ""Fixed the cause"", which the server now refuses",Done,"owner-day.e2e.mjs: a real failed update, a retry that fails, the cause put right, one ticket in the kitchen; owner-day.test.ts"
+WC21,Sign-in on the trial server,"""Set up a restaurant"" is left out where the server takes no new restaurants",Done,account.e2e.mjs

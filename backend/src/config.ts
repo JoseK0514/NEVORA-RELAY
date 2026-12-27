@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 export const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const LOCAL = join(REPO_ROOT, '.local');
 
-export type RelayEnv = 'development' | 'test' | 'operating';
+export type RelayEnv = 'development' | 'test' | 'acceptance' | 'operating';
 
 export interface Config {
   env: RelayEnv;
@@ -30,6 +30,7 @@ export interface Config {
   heartbeatMs: number;
   eventRetention: number;
   writerId: string;
+  trustedProxies?: string[];
 }
 
 function localSecrets(): Record<string, string> {

@@ -1,7 +1,7 @@
 # Getting Relay ready for Apple
 
 What is done, what waits, and for whom. "Proved" names its evidence. Nothing here was uploaded, signed or
-published, and Apple makes the review decision.
+published for distribution. See the [candidate and decision record](../review/relay-release-handoff.md) for the latest rehearsals.
 
 | Item | State | Evidence, or what is missing |
 | --- | --- | --- |
@@ -16,8 +16,8 @@ published, and Apple makes the review decision.
 | Data map | Done | `docs/apple/data-map.md` |
 | Privacy policy, terms and support | Drafted in English and Spanish, in the app and as web pages. **Waiting for José** | The words are in `legal/content.mjs` and nowhere else. What is still open, and for whom: `docs/apple/legal-decisions.md`. A draft shows in development builds only; `release-preflight` and `web/e2e/release.mjs` check that |
 | Encryption | Prepared | `docs/apple/export-compliance.md`; José confirms |
-| Reviewer walkthrough, Spanish walkthrough, What to Test | Draft | `docs/apple/review-notes.md`; needs the hosted server, an account and a short video of two devices |
-| Signed archive, devices, TestFlight | **Blocked** | Needs the Apple Developer team. Not started, on purpose |
+| Reviewer walkthrough, Spanish walkthrough, What to Test | Draft | `docs/apple/review-notes.md`; needs the hosted server, an account and a verified two-device walkthrough |
+| Signed archive, devices, TestFlight | **Blocked** | Needs the Apple Developer team. Unsigned technical rehearsals only |
 
 ## Before an upload
 
@@ -35,14 +35,14 @@ app and answers "Ready to send" or says what is wrong. It cannot see what only a
 | Project, schemes | `ios/Relay.xcodeproj`; "Relay" archives Release, "Relay Acceptance" archives Acceptance |
 | Devices, system | iPhone and iPad, iOS 18.0 or later |
 | Version, build | 0.1.0 (1). Each upload needs a higher build number |
-| Built with | Xcode 26 and the iOS 26 SDK on GitHub. Apple's minimum since 28 April 2026 is the same |
-| Entitlements | None. The keychain needs only the signing team |
+| Built with | Local technical archives used Xcode 27.2 and SDK 27.2. See [submission requirements](submission-draft.md#archive-and-upload-gate) |
+| Entitlements | No custom app entitlements declared. Inspect the actual signed app and profile before upload |
 | Icon | 1024 × 1024, no transparency |
 | Libraries | None |
 
 ## How people get Relay (record for the business questions)
 
-- Anybody can make an account and a restaurant in the app, free of charge. Nothing is locked, no price is shown, and nothing points to a purchase elsewhere.
+- Local development supports self-service signup. The synthetic acceptance launcher uses privately prepared accounts and no real email. Commercial access and pricing remain undecided.
 - What restaurants sell with Relay's help is food, outside the app.
 - **Decision for José, before any price exists:** if software access will cost money, whether it is sold in the app (Apple's
   in-app purchase) or by contract with businesses. Being for businesses is not by itself an exception to Apple's rules.

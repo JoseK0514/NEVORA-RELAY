@@ -125,6 +125,8 @@ const onSubmit = (work: () => void) => (event: FormEvent) => {
 };
 
 const mailWorks = (state: OwnerState): boolean => state.meta?.email?.available === true;
+/** A trial server has its own test accounts and refuses a new restaurant. */
+const takesNewRestaurants = (state: OwnerState): boolean => state.meta?.environment.name !== 'acceptance';
 const leastOf = (state: OwnerState): number => state.meta?.minimumPasswordLength ?? 10;
 
 export function SignedOut({ model, state }: Props) {
@@ -154,7 +156,7 @@ export function SignedOut({ model, state }: Props) {
     case 'noRestaurant':
       return <CreateRestaurant model={model} state={state} />;
     default:
-      if (path === '/sign-up') return <SignUp model={model} state={state} />;
+      if (path === '/sign-up' && takesNewRestaurants(state)) return <SignUp model={model} state={state} />;
       if (path === '/invitation') return <Invitation {...page} />;
       if (path === '/forgot-password') return <WaysIn {...page} />;
       if (path === '/recovery-code') return <RecoveryCode {...page} />;
@@ -235,9 +237,11 @@ function SignIn({ model, state, typed, put }: Page) {
       </form>
       <section className="o-more" aria-labelledby="new-here">
         <h2 id="new-here">{t('New here?')}</h2>
-        <Link to="/sign-up" className="o-row o-row-link" data-testid="go-signup">
-          <Way text={t('Set up a restaurant')} />
-        </Link>
+        {takesNewRestaurants(state) ? (
+          <Link to="/sign-up" className="o-row o-row-link" data-testid="go-signup">
+            <Way text={t('Set up a restaurant')} />
+          </Link>
+        ) : null}
         <Link to="/invitation" className="o-row o-row-link" data-testid="go-invitation">
           <Way text={t('I have an invitation code')} />
         </Link>

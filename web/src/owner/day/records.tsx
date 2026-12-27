@@ -1,6 +1,7 @@
 // The records kept of everything: problems, the audit log, exports, and recovery after a restore.
 import { useEffect, useState } from 'react';
 import { t } from '../../i18n.ts';
+import type { ActionRunner } from '../../model.ts';
 import { ActionButton, Icon, type IconName } from '../../ui/parts.tsx';
 import { Field, FormSheet, LinkButton, LoadGate, ReasonField, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
 import { useOpenedFrom, useQuery } from '../router.tsx';
@@ -12,9 +13,9 @@ import { Counted } from '../stock/StockSheets.tsx';
 import type { MenuCatalog, Recipe, RecipeList, Station } from '../stock/types.ts';
 import { inOrder, itemTitle } from '../stock/words.ts';
 import { Choices, EmptyCard, Fact, Note, useZone } from './parts.tsx';
-import { fixFor, mayRoute, ordersSentText, problemText, resolvable } from './problems.ts';
+import { fixFor, isJob, jobToRetry, mayRoute, ordersSentText, outcomesOf, problemText, resolvable, unconfirmed } from './problems.ts';
 import type { AuditLog, DailyReview, ExceptionItem, IntegrationStatus, RecoveryStatus } from './shapes.ts';
-import { actorName, amount, auditAction, dash, dateTime, decisionWords, join, joinPages, kitchenWords, knownReason, parseAmount, problemName, REVIEWED as reviewed, reasonValid, resolutionName, serviceDay, unitLabel, whyNotDay } from './words.ts';
+import { actorName, amount, auditAction, dash, dateTime, decisionWords, jobRunning, jobStateName, join, joinPages, kitchenWords, knownReason, parseAmount, problemName, REVIEWED as reviewed, reasonValid, resolutionName, serviceDay, unitLabel, whyNotDay } from './words.ts';
 
 // MARK: Exceptions
 
@@ -25,14 +26,20 @@ const PROBLEMS_SHAPE: Part[] = [
 const AUDIT_SHAPE: Part[] = [{ rows: 8, detail: 1 }];
 
 export function ProblemsScreen() {
+  const owner = useOwner();
   const zone = useZone();
   const runner = useActions();
   const [query, setQuery] = useQuery();
   const status = query.get('show') === 'resolved' ? 'resolved' : 'open';
-  const load = useLoad<{ exceptions: ExceptionItem[] }>('/exceptions', { status });
+  const load = useLoad<{ exceptions: ExceptionItem[] }>('/exceptions', { status }, ({ exceptions }) => exceptions.some((item) => jobRunning(item.jobState)));
   const back = useOpenedFrom((path) => path === '/today' || path === '/overview', toSetup);
   const [resolving, setResolving] = useState<ExceptionItem | null>(null);
   const fixes = useFixes(runner);
+  // Also after a refusal: someone else may have tried it again first.
+  const retry = async (jobId: string) => {
+    await runner.run(`retry-${jobId}`, () => owner.command('pos.retryJob', { jobId }));
+    await load.reload();
+  };
   return (
     <Screen title={t('Exceptions')} back={back} runner={runner} testId="problems">
       <Segments label={t('Show')} value={status} onChange={(value) => setQuery({ show: value === 'resolved' ? value : '' })} options={[{ value: 'open', label: t('Open') }, { value: 'resolved', label: t('Resolved') }]} testId="exceptions" />
@@ -45,14 +52,16 @@ export function ProblemsScreen() {
               {exceptions.map((item) => (
                 <Section key={item.id} title={problemName(item.type)} testId="exception">
                   <div className="o-row d-stack">
+                    {isJob(item) && item.orderReference ? <strong>{t('Order #%@', item.orderReference)}</strong> : null}
                     <p>{problemText(item)}</p>
+                    <JobState item={item} />
                     <p className="o-row-detail">{t('Raised %@', dateTime(item.createdAt, zone))}</p>
-                    <ProblemActions item={item} fixes={fixes} resolve={() => setResolving(item)} />
+                    <ProblemActions item={item} fixes={fixes} resolve={() => setResolving(item)} retry={retryOf(item, exceptions)} again={retry} busy={runner} />
                   </div>
                   {item.status === 'open' ? null : (
                     <>
-                      <Fact label={t('Resolution')} value={resolutionName(item.resolution ?? item.status)} />
-                      {item.resolutionNote ? <Fact label={t('Note')} value={knownReason(item.resolutionNote)} /> : null}
+                      {unconfirmed(item) || byServer(item) ? null : <Fact label={t('Resolution')} value={resolutionName(item.resolution ?? item.status)} />}
+                      {item.resolutionNote && !byServer(item) ? <Fact label={t('Note')} value={knownReason(item.resolutionNote)} /> : null}
                       {item.resolvedBy && item.resolvedAt ? <Fact label={t('Resolved by')} value={`${item.resolvedBy} · ${dateTime(item.resolvedAt, zone)}`} /> : null}
                     </>
                   )}
@@ -62,14 +71,43 @@ export function ProblemsScreen() {
           )
         }
       </LoadGate>
-      {resolving ? <ResolveSheet item={resolving} done={() => runner.confirm(t('Exception resolved'))} onClose={() => setResolving(null)} /> : null}
+      {resolving ? <ResolveSheet item={resolving} done={() => runner.confirm(isJob(resolving) ? t('Notice closed. The update still needs review.') : t('Exception resolved'))} onClose={() => setResolving(null)} /> : null}
       {fixes.sheet}
     </Screen>
   );
 }
 
+/** The sentence above already says it. */
+const byServer = (item: ExceptionItem): boolean => isJob(item) && item.resolution === 'reprocessed';
+
+/** The same work can have closed notices behind it. One button for it is enough. */
+const retryOf = (item: ExceptionItem, all: ExceptionItem[]): string | null => {
+  const jobId = jobToRetry(item);
+  return jobId !== null && all.find((other) => jobToRetry(other) === jobId) === item ? jobId : null;
+};
+
+/** Where a retry has come to, and on a closed notice that the update itself is still not made. */
+function JobState({ item }: { item: ExceptionItem }) {
+  if (!isJob(item) || unconfirmed(item) || !(jobRunning(item.jobState) || (item.status !== 'open' && item.jobState === 'needs_review'))) return null;
+  return (
+    <p className="d-state" role="status" data-testid="job-state">
+      <Icon name={jobRunning(item.jobState) ? 'again' : 'alert'} size={18} /> {jobStateName(item.jobState)}
+    </p>
+  );
+}
+
+interface ProblemActionsProps {
+  item: ExceptionItem;
+  fixes: ReturnType<typeof useFixes>;
+  resolve: () => void;
+  /** The failed work this problem can try again. */
+  retry: string | null;
+  again: (jobId: string) => Promise<void>;
+  busy: ActionRunner;
+}
+
 /** What fixes the problem first, then the two other ways on: resolve it by hand, or look at the order. */
-function ProblemActions({ item, fixes, resolve }: { item: ExceptionItem; fixes: ReturnType<typeof useFixes>; resolve: () => void }) {
+function ProblemActions({ item, fixes, resolve, retry, again, busy }: ProblemActionsProps) {
   const owner = useOwner();
   const open = item.status === 'open';
   const fix = open ? fixFor(item, owner.canAny) : null;
@@ -77,6 +115,9 @@ function ProblemActions({ item, fixes, resolve }: { item: ExceptionItem; fixes: 
   const order = item.orderId && item.orderReference && owner.can('orders.view') ? `/orders/${item.orderId}` : null;
   const sameOrder = fix?.kind === 'open' && fix.to === order;
   const name = item.orderReference ? `#${item.orderReference}` : undefined;
+  const retries = retry !== null && owner.can('exceptions.manage') ? retry : null;
+  // Beside a retry it comes last: the two short buttons then share one line on a phone.
+  const wayThere = fix?.kind === 'open' ? <LinkButton to={fix.to} named={sameOrder ? name : undefined} title={fix.title} kind={retries ? 'plain' : 'action'} small testId="fix-problem" /> : null;
   return (
     <>
       {fix?.kind === 'ask' ? (
@@ -84,11 +125,13 @@ function ProblemActions({ item, fixes, resolve }: { item: ExceptionItem; fixes: 
           <Icon name="info" size={16} /> {fix.text}
         </p>
       ) : null}
-      {(fix && fix.kind !== 'ask') || resolves || order ? (
+      {(fix && fix.kind !== 'ask') || resolves || order || retries ? (
         <div className="d-buttons">
-          {fix?.kind === 'open' ? <LinkButton to={fix.to} named={sameOrder ? name : undefined} title={fix.title} kind="action" small testId="fix-problem" /> : null}
+          {retries ? <ActionButton title={t('Try again')} icon="again" small pending={busy.isPending(`retry-${retries}`)} onClick={() => void again(retries)} testId="retry-job" /> : null}
+          {retries ? null : wayThere}
           {fix && fix.kind !== 'ask' && fix.kind !== 'open' ? <ActionButton title={fix.title} small pending={fixes.pending(item)} disabled={fixes.busy} onClick={() => void fixes.start(item, fix.kind)} testId="fix-problem" /> : null}
-          {resolves ? <ActionButton title={t('Resolve…')} icon="check" kind={fix ? 'plain' : 'action'} small onClick={resolve} testId="resolve-exception" /> : null}
+          {resolves ? <ActionButton title={isJob(item) ? t('Close notice…') : t('Resolve…')} icon="check" kind={fix || retries ? 'plain' : 'action'} small onClick={resolve} testId="resolve-exception" /> : null}
+          {retries ? wayThere : null}
           {order && !sameOrder ? <LinkButton to={order} named={name} title={t('Open order %@', name ?? '')} small /> : null}
         </div>
       ) : null}
@@ -178,8 +221,9 @@ function ResolveSheet({ item, done, onClose }: { item: ExceptionItem; done: () =
   const runner = useActions();
   // A dish still without a station can’t be closed as fixed: choosing its station closes the problem.
   const stuck = item.type === 'UNROUTED_ITEM';
-  const outcomes = stuck ? ['accepted', 'dismissed'] : ['fixed', 'accepted', 'dismissed'];
-  const [resolution, setResolution] = useState(stuck ? 'accepted' : 'fixed');
+  const job = isJob(item);
+  const outcomes = outcomesOf(item);
+  const [resolution, setResolution] = useState(outcomes[0] ?? 'accepted');
   const [note, setNote] = useState('');
   const submit = async () => {
     const ok = await runner.run('resolve', () => owner.command('exceptions.resolve', { exceptionId: item.id, resolution, note: note.trim() }));
@@ -187,9 +231,10 @@ function ResolveSheet({ item, done, onClose }: { item: ExceptionItem; done: () =
     return ok;
   };
   return (
-    <FormSheet title={t('Resolve')} confirm={t('Resolve')} disabled={!reasonValid(note)} runner={runner} submit={submit} onClose={onClose} testId="resolve-sheet">
+    <FormSheet title={job ? t('Close notice') : t('Resolve')} confirm={job ? t('Close notice') : t('Resolve')} disabled={!reasonValid(note)} runner={runner} submit={submit} onClose={onClose} testId="resolve-sheet">
       <p>{item.summary}</p>
       <Choices legend={t('Outcome')} options={outcomes.map((each) => [each, resolutionName(each)] as const)} value={resolution} onChange={setResolution} />
+      {job ? <p>{t('This closes only the notice. The update stays in Failed work until someone retries it.')}</p> : null}
       {stuck ? <p>{t('The kitchen will not make this dish for this order.')}</p> : null}
       <ReasonField label={t('What was done')} hint={t('At least three characters.')} value={note} onChange={setNote} />
     </FormSheet>

@@ -2,6 +2,7 @@
 // reads who can, instead of a button that would be refused.
 import { t } from '../../i18n.ts';
 import type { ExceptionItem } from './shapes.ts';
+import { jobRunning, jobStateName } from './words.ts';
 
 export type Fix =
   /** Choose the item's stations: the orders waiting for it go to the kitchen. */
@@ -18,8 +19,22 @@ export const mayRoute = ['config.manage', 'recipes.manage'];
 /** The server lets whoever manages the POS or the setup refresh the menu; which connection to ask is read with one of the others. */
 const mayRefreshMenu = (canAny: (permissions: string[]) => boolean): boolean => canAny(['pos.manage']) || (canAny(['config.manage']) && canAny(['diagnostics.view']));
 
+/** Work for the POS that failed: an order update, or the check for missed tickets. */
+export const isJob = (item: Pick<ExceptionItem, 'type' | 'sourceType'>): boolean => item.sourceType === 'job' || item.type === 'ORDER_INTAKE_FAILED' || item.type === 'RECONCILIATION_FAILED';
+
+type JobItem = Pick<ExceptionItem, 'type' | 'sourceType' | 'sourceId' | 'jobState' | 'status' | 'resolution'>;
+
+/** The work to try again. A closed notice still carries it: the update itself was never made. */
+export const jobToRetry = (item: JobItem): string | null => (isJob(item) && item.jobState === 'needs_review' ? item.sourceId : null);
+
+/** An earlier server wrote "reprocessed" when a retry was only queued, so that alone proves nothing. */
+export const unconfirmed = (item: JobItem): boolean => isJob(item) && item.status !== 'open' && (item.resolution === 'reprocessed' || item.resolution === 'fixed') && item.jobState !== 'succeeded';
+
+/** How a problem can be closed by hand, the first one chosen to begin with. What is still undone can’t be closed as fixed. */
+export const outcomesOf = (item: Pick<ExceptionItem, 'type' | 'sourceType'>): string[] => (isJob(item) || item.type === 'UNROUTED_ITEM' ? ['accepted', 'dismissed'] : ['fixed', 'accepted', 'dismissed']);
+
 /** `null`: there is nothing to press, only something to read and resolve. */
-export function fixFor(item: Pick<ExceptionItem, 'type' | 'menuItemId' | 'recipeId' | 'orderId' | 'orderReference' | 'sourceId'>, canAny: (permissions: string[]) => boolean): Fix | null {
+export function fixFor(item: Pick<ExceptionItem, 'type' | 'menuItemId' | 'recipeId' | 'orderId' | 'orderReference' | 'sourceId' | 'jobState'>, canAny: (permissions: string[]) => boolean): Fix | null {
   switch (item.type) {
     case 'UNROUTED_ITEM':
       if (item.menuItemId === null) return mayRefreshMenu(canAny) ? { kind: 'menu', title: t('Update the menu') } : { kind: 'ask', text: t('Ask an owner or manager to update the menu. Then its station can be chosen.') };
@@ -37,19 +52,28 @@ export function fixFor(item: Pick<ExceptionItem, 'type' | 'menuItemId' | 'recipe
       return canAny(['orders.view']) ? { kind: 'open', title: t('Decide on the order'), to: `/orders/${item.orderId}` } : { kind: 'open', title: t('Decide in the kitchen'), to: '/kitchen' };
     case 'POS_CONNECTION_INVALID':
     case 'POS_CONNECTION_DEGRADED':
+      return canAny(['pos.manage', 'diagnostics.view']) ? { kind: 'open', title: t('Open the POS connection'), to: '/setup/pos' } : { kind: 'ask', text: t('The owner can check the POS connection.') };
+    // Trying it again is its own button. The connection can be what made it fail.
     case 'ORDER_INTAKE_FAILED':
     case 'RECONCILIATION_FAILED':
-      return canAny(['pos.manage', 'diagnostics.view']) ? { kind: 'open', title: t('Open the POS connection'), to: '/setup/pos' } : { kind: 'ask', text: t('The owner can check the POS connection.') };
+      if (jobRunning(item.jobState)) return null;
+      if (!canAny(['exceptions.manage'])) return { kind: 'ask', text: t('Ask a manager who can resolve exceptions to retry.') };
+      return canAny(['pos.manage', 'diagnostics.view']) ? { kind: 'open', title: t('Open the POS connection'), to: '/setup/pos' } : null;
     default:
       return null;
   }
 }
 
-/** The server refuses to resolve this one apart from its order. */
-export const resolvable = (item: Pick<ExceptionItem, 'type'>): boolean => item.type !== 'LATE_CHANGE_AFTER_HANDOFF';
+/** The server refuses to resolve a late change apart from its order, and a retry that is still on its way. */
+export const resolvable = (item: JobItem): boolean => item.type !== 'LATE_CHANGE_AFTER_HANDOFF' && (!isJob(item) || jobToRetry(item) !== null);
 
 /** The server's sentence, except where it still describes the long way round. */
-export function problemText(item: Pick<ExceptionItem, 'type' | 'itemName' | 'menuItemId' | 'orderReference' | 'summary' | 'status'>): string {
+export function problemText(item: JobItem & Pick<ExceptionItem, 'itemName' | 'menuItemId' | 'orderReference' | 'summary'>): string {
+  if (isJob(item)) {
+    if (unconfirmed(item)) return jobStateName(item.jobState);
+    if (item.status !== 'open') return item.resolution === 'reprocessed' ? jobStateName('succeeded') : t('The notice was closed without confirming the update.');
+    if (jobRunning(item.jobState)) return t('The server hasn’t confirmed the update yet. Check the kitchen before making another ticket.');
+  }
   if (item.type !== 'UNROUTED_ITEM' || !item.itemName || item.status !== 'open') return item.summary;
   const { itemName, orderReference } = item;
   if (item.menuItemId === null)

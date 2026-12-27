@@ -86,16 +86,13 @@ struct IntegrationScreen: View {
                                     Text(Self.jobName(job.type)).font(.headline)
                                     if let error = job.lastError { Text(error).font(.subheadline) }
                                     Text("Tried \(job.attempts) of \(job.maxAttempts) times").font(.caption).foregroundStyle(Color.quiet)
-                                    if workspace.can("exceptions.manage") {
-                                        Button {
-                                            Task {
-                                                await runner.run("retry-\(job.id)", success: String(localized: "Trying again")) { try await model.command("pos.retryJob", ["jobId": .string(job.id)]) }
-                                                await load()
-                                            }
-                                        } label: {
-                                            Text("Try again").frame(minHeight: 30)
-                                        }
-                                        .buttonStyle(.bordered)
+                                    Text(POSWork.label(job.state)).font(.subheadline.weight(.semibold))
+                                    if job.state == "needs_review" {
+                                        if workspace.can("exceptions.manage") {
+                                            RetryPOSButton(jobID: job.id, runner: runner, reload: load)
+                                                .buttonStyle(.bordered)
+                                                .disabled(loader.stale)
+                                        } else { Text("Ask a manager who can resolve exceptions to retry.") }
                                     }
                                 }
                             }
@@ -182,6 +179,7 @@ struct IntegrationScreen: View {
                         })
         }
         .task(id: live.changeCount) { await load() }
+        .refreshPOSWork(while: loader.stale || loader.value?.failedWork.contains { POSWork.active($0.state) } == true, reload: load)
         .actionFeedback(runner)
     }
 
@@ -254,7 +252,8 @@ struct IntegrationScreen: View {
                             Spacer()
                             if runner.isPending("map-\(location.id)") { ProgressView() }
                         }
-                        .frame(minHeight: 32)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                     }
                     .disabled(runner.busy)
                     .accessibilityIdentifier("pos-location-\(location.name)")
@@ -426,6 +425,42 @@ struct ConnectPOSSheet: View {
     }
 }
 
+/// A command receipt says only that the retry was queued. Refresh even on a lost response.
+private struct RetryPOSButton: View {
+    @EnvironmentObject private var model: AppModel
+    let jobID: String
+    @ObservedObject var runner: ActionRunner
+    let reload: () async -> Void
+
+    var body: some View {
+        Button {
+            Task {
+                await runner.run("retry-\(jobID)") {
+                    try await model.command("pos.retryJob", ["jobId": .string(jobID)])
+                }
+                await reload()
+            }
+        } label: {
+            Label("Try again", systemImage: "arrow.clockwise").frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .disabled(runner.busy)
+        .accessibilityIdentifier("retry-pos-job")
+    }
+}
+
+private extension View {
+    /// Leasing and backoff need not produce a live event. Stop polling as soon as the job settles.
+    func refreshPOSWork(while active: Bool, reload: @escaping () async -> Void) -> some View {
+        task(id: active) {
+            guard active else { return }
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .seconds(4)) } catch { return }
+                await reload()
+            }
+        }
+    }
+}
+
 // MARK: - Exceptions
 
 /// What went wrong, and on each problem the one step that puts it right. Someone who may not take
@@ -488,6 +523,7 @@ struct ExceptionsScreen: View {
             stepSheet(step)
         }
         .task(id: Trigger(change: live.changeCount, status: status)) { await load() }
+        .refreshPOSWork(while: loader.stale || loader.value?.exceptions.contains { POSWork.active($0.jobState) } == true, reload: load)
         .actionFeedback(runner)
     }
 
@@ -495,6 +531,7 @@ struct ExceptionsScreen: View {
         FormSection {
             VStack(alignment: .leading, spacing: 4) {
                 Text(item.title).font(.headline)
+                if item.isJob, let number = item.orderReference { Text("Order #\(number)").font(.headline) }
                 Text(item.explanation).font(.subheadline).foregroundStyle(Color.quiet).fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .combine)
@@ -509,14 +546,30 @@ struct ExceptionsScreen: View {
             if let orderId = item.orderId, let reference = item.orderReference, workspace.can("orders.view") {
                 NavigationLink("Open order #\(reference)") { OrderDetailScreen(workspace: workspace, orderId: orderId) }
             }
+            // History can be the only route back to a dismissed job. A demo has no POS setup screen.
+            if item.isJob, item.status == "open" || item.jobState != "succeeded" {
+                if !item.unconfirmedJobHistory {
+                    Text(POSWork.label(item.jobState)).font(.headline).accessibilityIdentifier("pos-job-state")
+                }
+                if let jobID = item.retryJobID, loader.value?.exceptions.first(where: { $0.retryJobID == jobID })?.id == item.id {
+                    if workspace.can("exceptions.manage") {
+                        RetryPOSButton(jobID: jobID, runner: runner, reload: load).disabled(loader.stale)
+                    } else {
+                        Text("Ask a manager who can resolve exceptions to retry.")
+                    }
+                }
+            }
             if item.status == "open" {
-                if workspace.can("exceptions.manage") {
-                    Button("Resolve…") { step = .resolve(item) }
+                if item.canRecordOutcome && workspace.can("exceptions.manage") {
+                    Button(item.isJob ? "Close notice…" : "Resolve…") { step = .resolve(item) }
                         .frame(minHeight: 44)
+                        .disabled(runner.busy || loader.stale)
                         .accessibilityIdentifier("resolve-exception")
                 }
             } else {
-                ValueRow(label: String(localized: "Resolution"), value: ResolveExceptionSheet.outcomeName(item.resolution ?? item.status))
+                if !item.unconfirmedJobHistory {
+                    ValueRow(label: String(localized: "Resolution"), value: ResolveExceptionSheet.outcomeName(item.resolution ?? item.status))
+                }
                 if let note = item.resolutionNote { ValueRow(label: String(localized: "Note"), value: note) }
                 if let by = item.resolvedBy, let at = item.resolvedAt {
                     ValueRow(label: String(localized: "Resolved by"), value: "\(by) · \(Format.dateTime(at, timeZone: workspace.timeZone))")
@@ -620,7 +673,9 @@ struct ExceptionsScreen: View {
     @ViewBuilder private func stepSheet(_ step: Step) -> some View {
         switch step {
         case let .resolve(item):
-            ResolveExceptionSheet(item: item) { finished(String(localized: "Exception resolved")) }
+            ResolveExceptionSheet(item: item) {
+                finished(item.isJob ? String(localized: "Notice closed. The update still needs review.") : String(localized: "Exception resolved"))
+            }
         case let .stations(item, stations):
             RouteItemSheet(item: item, stations: stations) { finished($0) }
         case let .recipe(_, recipe, dish):
@@ -696,7 +751,8 @@ struct ResolveExceptionSheet: View {
     }
 
     var body: some View {
-        FormSheet(title: String(localized: "Resolve"), confirmTitle: String(localized: "Resolve"),
+        FormSheet(title: item.isJob ? String(localized: "Close notice") : String(localized: "Resolve"),
+                  confirmTitle: item.isJob ? String(localized: "Close notice") : String(localized: "Resolve"),
                   confirmDisabled: !ReasonField.valid(note), runner: runner, confirm: submit) {
             FormSection { Text(item.closingEffect == nil ? item.summary : item.title) }
             FormSection {
@@ -719,6 +775,7 @@ struct ResolveExceptionSheet: View {
 
     static func outcomeName(_ value: String) -> String {
         switch value {
+        case "reprocessed": return String(localized: "Processed by the server")
         case "fixed": return String(localized: "Fixed the cause")
         case "accepted": return String(localized: "Accepted as is")
         case "dismissed": return String(localized: "Not a problem")
@@ -1007,7 +1064,7 @@ private struct ExportReadySheet: View {
                 Image(systemName: "doc.badge.arrow.up").font(.largeTitle).foregroundStyle(.tint).accessibilityHidden(true)
                 Text(file.url.lastPathComponent).font(.headline).multilineTextAlignment(.center).accessibilityIdentifier("export-filename")
                 ShareLink(item: file.url) {
-                    Label("Share file", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity, minHeight: 28)
+                    Label("Share file", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity, minHeight: 44)
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(Color.actionFill)
@@ -1166,7 +1223,8 @@ struct TimeZonePicker: View {
                             Image(systemName: "checkmark").accessibilityLabel(Text("Selected"))
                         }
                     }
-                    .frame(minHeight: 32)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
                 .accessibilityIdentifier("zone-\(identifier)")
             }

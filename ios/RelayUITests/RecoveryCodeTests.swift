@@ -19,6 +19,7 @@ final class RecoveryCodeTests: RelayUITestCase {
         type(password, into: "signup-password")
         tap("signup-submit")
         let first = shownCode()
+        expectTarget("share-recovery-code")
         capture("recovery-01-save")
         tap("recovery-saved")
         type("Forgot Fork \(stamp)", into: "business-name", timeout: 40)

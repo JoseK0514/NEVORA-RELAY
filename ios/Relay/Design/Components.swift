@@ -167,13 +167,22 @@ struct SymbolAndWords: View {
 /// its edges; the button as a whole keeps the height it needs.
 struct QuietWordsButton: View {
     let words: String
-    let symbol: String
+    let symbol: String?
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) { SymbolAndWords(words: words, symbol: symbol, spacing: 6).frame(minHeight: 30) }
-            .buttonStyle(Look())
-            .fixedSize(horizontal: false, vertical: true)
+        Button(action: action) {
+            Group {
+                if let symbol {
+                    SymbolAndWords(words: words, symbol: symbol, spacing: 6)
+                } else {
+                    Text(words).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(minHeight: 30)
+        }
+        .buttonStyle(Look())
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private struct Look: ButtonStyle {
@@ -274,13 +283,14 @@ struct Banner: View {
 /// How a wait goes on: nothing is shown for a moment, so a quick answer never flashes a spinner,
 /// and after a while there are words that help.
 private struct WaitStages: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var visible: Bool
     @Binding var long: Bool
 
     func body(content: Content) -> some View {
         content
             .opacity(visible ? 1 : 0)
-            .animation(.easeOut(duration: 0.16), value: visible)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: visible)
             .task {
                 try? await Task.sleep(for: .milliseconds(180))
                 guard !Task.isCancelled else { return }
@@ -416,6 +426,7 @@ final class Loader<Value>: ObservableObject {
 /// Standard screen body: loading, failed with retry, permission denied, or content (kept visible
 /// and marked when a refresh fails).
 struct LoadedContent<Value, Content: View>: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var loader: Loader<Value>
     let retry: () async -> Void
     @ViewBuilder let content: (Value) -> Content
@@ -423,7 +434,7 @@ struct LoadedContent<Value, Content: View>: View {
     var body: some View {
         // The content fades in over the placeholder once. Later answers replace it without motion.
         Group { state }
-            .animation(.easeOut(duration: 0.16), value: loader.value == nil)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: loader.value == nil)
     }
 
     @ViewBuilder private var state: some View {
@@ -603,6 +614,7 @@ extension View {
 /// A short confirmation that an action went through. It needs no tap and goes away on its own;
 /// VoiceOver hears the same words as an announcement.
 private struct SuccessToast: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var runner: ActionRunner
 
     var body: some View {
@@ -627,7 +639,7 @@ private struct SuccessToast: View {
                 }
             }
         }
-        .animation(.easeOut(duration: 0.2), value: runner.success)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: runner.success)
         .allowsHitTesting(false)
     }
 }
@@ -990,8 +1002,18 @@ struct FormSheet<Content: View>: View {
 
     var body: some View {
         NavigationStack {
-            Form { content() }
-                .navigationTitle(title)
+            // A toolbar has no guaranteed title width between translated actions. A form header
+            // can wrap at the current text size and scroll away when the keyboard appears.
+            Form {
+                Text(title)
+                    .font(.title2.bold())
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("sheet-title")
+                    .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
+                    .listRowBackground(Color.clear)
+                content()
+            }
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
@@ -1230,7 +1252,10 @@ struct CodeCard: View {
     var body: some View {
         ViewThatFits(in: .horizontal) {
             Text(verbatim: code).lineLimit(1)
-            Text(verbatim: folded).minimumScaleFactor(0.5).lineLimit(2)
+            Text(verbatim: folded).lineLimit(2)
+            // At accessibility sizes keep each group intact without shrinking the whole code.
+            Text(verbatim: code.replacingOccurrences(of: "-", with: "-\n"))
+                .fixedSize(horizontal: false, vertical: true)
         }
         .font(.system(.largeTitle, design: .monospaced).weight(.semibold))
         .multilineTextAlignment(.center)

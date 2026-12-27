@@ -909,7 +909,10 @@ export async function integration(tx: Tx, scope: Scope, adapters: Record<string,
   ).rows;
   const jobs = (
     await tx.query(
-      `SELECT id, type, state, attempts, max_attempts, last_error, created_at, next_run_at FROM jobs WHERE business_id = $1 AND location_id = $2 AND state IN ('needs_review', 'retry_wait') ORDER BY created_at DESC LIMIT 25`,
+      `SELECT id, type, state, attempts, max_attempts, last_error, created_at, next_run_at FROM jobs WHERE business_id = $1 AND location_id = $2 AND (state IN ('needs_review', 'retry_wait')
+        OR (state IN ('pending','leased') AND EXISTS (SELECT 1 FROM operational_exceptions e
+          WHERE e.location_id = jobs.location_id AND e.dedupe_key = 'job:' || jobs.id::text AND e.status = 'open')))
+        ORDER BY created_at DESC LIMIT 25`,
       [scope.businessId, scope.locationId],
     )
   ).rows;
@@ -966,9 +969,10 @@ export async function exceptions(tx: Tx, scope: Scope, f: { status?: string }): 
   const status = f.status === 'resolved' ? 'resolved' : 'open';
   const rows = (
     await tx.query(
-      `SELECT e.id, e.type, e.summary, e.order_id, o.display_reference, e.source_type, e.source_id, e.detail, e.assigned_role, e.status, e.resolution, e.resolution_note, e.resolved_at, e.created_at, u.display_name AS resolved_by,
+      `SELECT e.id, e.type, e.summary, e.order_id, o.display_reference, e.source_type, e.source_id, j.state AS job_state, e.detail, e.assigned_role, e.status, e.resolution, e.resolution_note, e.resolved_at, e.created_at, u.display_name AS resolved_by,
               m.id AS menu_item_id, m.recipe_id, coalesce(m.name, l.name) AS item_name
        FROM operational_exceptions e LEFT JOIN commercial_orders o ON o.id = e.order_id LEFT JOIN users u ON u.id = e.resolved_by
+         LEFT JOIN jobs j ON e.source_type = 'job' AND j.business_id = e.business_id AND j.location_id = e.location_id AND j.id::text = e.source_id
          LEFT JOIN order_lines l ON e.source_type = 'order_line' AND l.id::text = e.source_id
          LEFT JOIN menu_items m ON (e.source_type = 'menu_item' AND m.id::text = e.source_id)
            OR (l.id IS NOT NULL AND m.connection_id = o.connection_id AND m.external_item_id = l.external_item_id AND m.external_variation_id = l.external_variation_id)
@@ -982,9 +986,10 @@ export async function exceptions(tx: Tx, scope: Scope, f: { status?: string }): 
       type: e.type,
       summary: e.summary,
       orderId: e.order_id,
-      orderReference: e.display_reference,
+      orderReference: e.display_reference ?? (e.source_type === 'job' ? (e.detail?.reference ?? null) : null),
       sourceType: e.source_type,
       sourceId: e.source_id,
+      jobState: e.job_state,
       // The dish it is about, so a screen can offer the fix itself instead of describing where it is.
       // An item the menu does not have yet has a name and no menu item: refresh the menu first.
       itemName: e.item_name,

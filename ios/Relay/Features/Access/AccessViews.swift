@@ -64,10 +64,12 @@ struct WelcomeView: View {
                     .accessibilityIdentifier("go-forgot-password")
                 }
                 FormSection("New here?") {
-                    NavigationLink(value: Route.signUp) {
-                        Label("Set up a restaurant", systemImage: "building.2")
+                    if model.meta?.allowsSignUp == true {
+                        NavigationLink(value: Route.signUp) {
+                            Label("Set up a restaurant", systemImage: "building.2")
+                        }
+                        .accessibilityIdentifier("go-signup")
                     }
-                    .accessibilityIdentifier("go-signup")
                     NavigationLink(value: Route.invitation) {
                         Label("I have an invitation code", systemImage: "envelope.open")
                     }
@@ -653,6 +655,7 @@ struct SaveRecoveryCodeView: View {
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.large)
+                    .accessibilityIdentifier("share-recovery-code")
                     Text("It’s shown only now. You can make a new one under Setup, then My account.")
                         .font(.footnote)
                         .foregroundStyle(Color.quiet)

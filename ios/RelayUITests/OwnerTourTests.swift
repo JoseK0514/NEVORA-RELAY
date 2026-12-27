@@ -230,6 +230,7 @@ final class OwnerTourTests: RelayUITestCase {
     /// A station that dishes still go to is not removed: the app offers to move its work, then removes it.
     private func closeStation(_ label: String, _ api: OwnerAPI) throws {
         scroll(to: element("station-options-\(label)"), "the station to close")
+        expectTarget("station-options-\(label)")
         tap("station-options-\(label)")
         let remove = waitFor(app.buttons["Remove"].firstMatch, "Remove in the station's menu", timeout: 15)
         remove.tap()

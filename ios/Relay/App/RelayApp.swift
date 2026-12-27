@@ -50,6 +50,11 @@ struct RootView: View {
                 screen
             }
         }
+        .alert("Couldn’t confirm that you saved the code", isPresented: $model.codeReceiptMissing) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Keep the code you wrote down. Setup may still remind you to save it.")
+        }
         .animation(Self.entryAnimation(for: model.phase, reduceMotion: reduceMotion), value: model.phase)
     }
 
@@ -163,7 +168,8 @@ private struct NoLocationAccessView: View {
                 Text("Your account works on a device the restaurant has paired. Open Relay on that device and enter your PIN.").foregroundStyle(Color.quiet)
             } actions: {
                 NavigationLink("My account") { MyAccountScreen() }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.borderedProminent)
+                    .tint(Color.actionFill)
                     .controlSize(.large)
                     .accessibilityIdentifier("my-account")
                 Button("Sign out") { Task { await model.signOut() } }

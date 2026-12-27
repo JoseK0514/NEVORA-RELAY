@@ -91,6 +91,8 @@ export async function buildApi(deps: ApiDeps): Promise<Api> {
   const hub = new EventHub(authDeps);
 
   const app = Fastify({
+    // Never trust an arbitrary forwarded address or assume a particular number of hops.
+    trustProxy: config.env === 'acceptance' ? (config.trustedProxies ?? false) : false,
     logger: deps.logger
       ? {
           level: 'info',
@@ -173,7 +175,7 @@ export async function buildApi(deps: ApiDeps): Promise<Api> {
         email: { available: authDeps.mail != null },
         trustedDeviceDays: config.trustedDeviceDays,
       }));
-      api.get('/openapi.json', { schema: { hide: true } }, async () => app.swagger());
+      if (config.env !== 'acceptance') api.get('/openapi.json', { schema: { hide: true } }, async () => app.swagger());
       api.get('/commands/catalog', { schema: { response: { 200: Loose } } }, async () => ({
         commands: commandSchemas().map((c) => ({ type: c.type, permissions: c.permissions, payload: c.schema })),
       }));
@@ -196,7 +198,10 @@ export async function buildApi(deps: ApiDeps): Promise<Api> {
             response: responses(),
           },
         },
-        async (req) => auth.signUp(authDeps, req.body as any),
+        async (req) => {
+          if (config.env === 'acceptance') throw forbidden('TRIAL_INVITATION_REQUIRED', 'Use the test account provided for this trial.');
+          return auth.signUp(authDeps, req.body as any);
+        },
       );
       api.post('/auth/signin', { schema: { body: Credentials, response: responses() } }, async (req) => auth.signIn(authDeps, req.body as any));
       api.post('/auth/signout', { schema: { response: responses() } }, async (req) => {
@@ -274,8 +279,22 @@ export async function buildApi(deps: ApiDeps): Promise<Api> {
       const account = (method: 'get' | 'post', path: string, body: any, fn: (req: FastifyRequest) => Promise<unknown>) =>
         api[method](`/auth/${path}`, { schema: { ...(body ? { body } : {}), response: responses() } }, fn);
       const Empty = strict({});
-      account('post', 'signup/code', strict({ email: Email, displayName: Name }), (req) => accounts.askSignUpCode(authDeps, req.body as any, languageOf(req), req.ip));
-      account('post', 'signup/code/use', strict({ ...EmailCode, ...On }), (req) => accounts.signUpWithCode(authDeps, req.body as any));
+      const signup = (fn: (req: FastifyRequest) => Promise<unknown>) => async (req: FastifyRequest) => {
+        if (config.env === 'acceptance') throw forbidden('TRIAL_INVITATION_REQUIRED', 'Use the test account provided for this trial.');
+        return fn(req);
+      };
+      account(
+        'post',
+        'signup/code',
+        strict({ email: Email, displayName: Name }),
+        signup((req) => accounts.askSignUpCode(authDeps, req.body as any, languageOf(req), req.ip)),
+      );
+      account(
+        'post',
+        'signup/code/use',
+        strict({ ...EmailCode, ...On }),
+        signup((req) => accounts.signUpWithCode(authDeps, req.body as any)),
+      );
       account('post', 'email-code', strict({ email: Email }), (req) => accounts.askSignInCode(authDeps, req.body as any, languageOf(req), req.ip));
       account('post', 'email-code/use', strict({ ...EmailCode, ...On }), (req) => accounts.signInWithCode(authDeps, req.body as any));
       account('post', 'password/email', strict({ email: Email }), (req) => accounts.askResetCode(authDeps, req.body as any, languageOf(req), req.ip));

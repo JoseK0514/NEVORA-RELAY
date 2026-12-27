@@ -92,6 +92,7 @@ struct ServerMeta: Decodable {
     let trustedDeviceDays: Int?
     /// Without it, everything that needs a message is left out.
     var sendsEmail: Bool { email?.available == true }
+    var allowsSignUp: Bool { environment.name != "acceptance" }
 }
 
 struct SessionOverview: Decodable {
@@ -1101,6 +1102,8 @@ struct ExceptionList: Decodable {
         let orderReference: String?
         let sourceType: String?
         let sourceId: String?
+        /// Absent on older servers. Never infer successful delivery from a retry receipt.
+        let jobState: String?
         /// The dish it is about. An item the menu does not have yet has a name and no `menuItemId`.
         /// Absent from an older server.
         let itemName: String?

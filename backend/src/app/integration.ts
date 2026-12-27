@@ -178,6 +178,7 @@ async function ingest(deps: IntegrationDeps, job: JobRow): Promise<string> {
     const state = status === 'APPLIED' ? 'applied' : status === 'DUPLICATE' ? 'duplicate' : status === 'STALE' ? 'stale' : 'failed';
     await ctx.tx.query('UPDATE provider_inbox SET processing_state = $2, outcome = $3, processed_at = now() WHERE id = $1', [inbox.id, state, status]);
   });
+  if (out.value.status === 'AMBIGUOUS') throw new PermanentJobError('The POS sent conflicting versions of this order.');
   return out.value.status;
 }
 
@@ -187,7 +188,7 @@ export async function reconcileConnection(
   c: { businessId: string; locationId: string; connectionId: string },
 ): Promise<{ seen: number; applied: number; cursor: string }> {
   const connection = await connectionFor(deps, c.businessId, c.locationId, c.connectionId);
-  if (!connection?.row.external_location_id || connection.row.status === 'invalid') return { seen: 0, applied: 0, cursor: '0' };
+  if (!connection?.row.external_location_id || connection.row.status === 'invalid') throw new PermanentJobError('Reconnect the POS before checking for missed tickets.');
   const { conn, adapter } = connection;
   let cursor: string = await withTx(deps.pool, c, async (tx) => {
     const r = await tx.maybeOne(`SELECT committed_cursor FROM reconciliation_cursors WHERE connection_id = $1 AND resource_type = 'orders'`, [c.connectionId]);
@@ -211,6 +212,7 @@ export async function reconcileConnection(
     for (const snap of result.orders) {
       seen++;
       const out = await applySnapshot(deps, c, snap, 'reconciliation');
+      if (out.value.status === 'AMBIGUOUS') throw new PermanentJobError('The POS sent conflicting versions of this order.');
       if (out.value.status === 'APPLIED') applied++;
     }
     // The cursor advances only after every order of the page is committed.
@@ -283,18 +285,14 @@ export async function runNextJob(
     [lease, opts.leaseSeconds ?? 30],
   );
   if (!job) return null;
+  const scope = { businessId: job.business_id, locationId: job.location_id, actor: SYSTEM_ACTOR, allowInRecovery: true };
+  let detail: string;
   try {
-    let detail: string;
     if (job.type === 'ingest') detail = await ingest(deps, job);
     else if (job.type === 'reconcile') {
       const r = await reconcileConnection(deps, { businessId: job.business_id, locationId: job.location_id, connectionId: job.payload.connectionId });
       detail = `seen ${r.seen}, applied ${r.applied}`;
     } else throw new PermanentJobError(`Unknown job type ${job.type}.`);
-    await db.query(`UPDATE jobs SET state = 'succeeded', finished_at = now(), lease_token = NULL, lease_until = NULL, last_error = NULL WHERE id = $1 AND lease_token = $2`, [
-      job.id,
-      lease,
-    ]);
-    return { id: job.id, type: job.type, outcome: 'succeeded', detail };
   } catch (err) {
     const message = (err instanceof RelayError ? `${err.code}: ${err.message}` : (err as Error).message).slice(0, 500);
     const permanent = err instanceof PermanentJobError || job.attempts >= job.max_attempts;
@@ -307,29 +305,59 @@ export async function runNextJob(
       return { id: job.id, type: job.type, outcome: 'retry_wait', detail: message };
     }
     // Exhausted or unfixable work is parked for a person with the reason; it is never dropped.
-    await db.query(`UPDATE jobs SET state = 'needs_review', finished_at = now(), last_error = $3, lease_token = NULL, lease_until = NULL WHERE id = $1 AND lease_token = $2`, [
-      job.id,
-      lease,
-      message,
-    ]);
-    try {
-      await runLocationTx(deps, { businessId: job.business_id, locationId: job.location_id, actor: SYSTEM_ACTOR, allowInRecovery: true }, async (ctx) => {
-        if (job.type === 'ingest')
-          await ctx.tx.query(`UPDATE provider_inbox SET processing_state = 'failed', outcome = $2, processed_at = now() WHERE id = $1`, [job.payload.inboxId, message]);
-        await openException(ctx, {
-          type: job.type === 'ingest' ? 'ORDER_INTAKE_FAILED' : 'RECONCILIATION_FAILED',
-          dedupeKey: `job:${job.id}`,
-          summary: job.type === 'ingest' ? `An order update from the POS could not be read: ${message}` : `The check for missed tickets failed: ${message}`,
-          sourceType: 'job',
-          sourceId: job.id,
-          detail: { attempts: job.attempts },
-        });
+    // Fence both the inbox and exception with the same lease. If this transaction fails,
+    // the lease expires and a replacement worker can finish it without losing the exception.
+    const parked = await runLocationTx(deps, scope, async (ctx) => {
+      const result = await ctx.tx.query(
+        `UPDATE jobs SET state = 'needs_review', finished_at = now(), last_error = $3, lease_token = NULL, lease_until = NULL
+         WHERE id = $1 AND lease_token = $2 RETURNING id`,
+        [job.id, lease, message],
+      );
+      if (!result.rowCount) return false;
+      let reference: string | undefined;
+      if (job.type === 'ingest') {
+        const inbox = await ctx.tx.maybeOne(
+          `UPDATE provider_inbox SET processing_state = 'failed', outcome = $2, processed_at = now()
+           WHERE id = $1 AND processing_state IN ('pending','failed') RETURNING raw_payload`,
+          [job.payload.inboxId, message],
+        );
+        // A display reference helps the manager check the kitchen. Never attach a raw payload.
+        try {
+          const order = JSON.parse(inbox?.raw_payload ?? '{}')?.order;
+          const ticket = order?.ticket ?? order?.displayReference;
+          if (typeof ticket === 'string' && ticket.length <= 64) reference = ticket;
+        } catch {
+          // Unreadable intake must still be parked for review.
+        }
+      }
+      await openException(ctx, {
+        type: job.type === 'ingest' ? 'ORDER_INTAKE_FAILED' : 'RECONCILIATION_FAILED',
+        dedupeKey: `job:${job.id}`,
+        summary: job.type === 'ingest' ? `An order update from the POS could not be read: ${message}` : `The check for missed tickets failed: ${message}`,
+        sourceType: 'job',
+        sourceId: job.id,
+        detail: { attempts: job.attempts, reference },
       });
-    } catch {
-      /* the job row itself still records the failure */
-    }
-    return { id: job.id, type: job.type, outcome: 'needs_review', detail: message };
+      ctx.audit('pos.job.failed', 'job', job.id, { type: job.type, attempts: job.attempts });
+      ctx.emit({ type: 'integration.changed', audience: 'management', payload: { jobId: job.id } });
+      return true;
+    });
+    return parked.value ? { id: job.id, type: job.type, outcome: 'needs_review', detail: message } : null;
   }
+  // Finalization is outside the provider-error catch. A crash here must replay the already
+  // committed revision, never convert successful delivery into a fresh provider failure.
+  const done = await runLocationTx(deps, scope, async (ctx) => {
+    const result = await ctx.tx.query(
+      `UPDATE jobs SET state = 'succeeded', finished_at = now(), lease_token = NULL, lease_until = NULL, last_error = NULL
+       WHERE id = $1 AND lease_token = $2 RETURNING id`,
+      [job.id, lease],
+    );
+    if (!result.rowCount) return false;
+    const closed = await resolveExceptionByKey(ctx, `job:${job.id}`, 'reprocessed', `Worker confirmed: ${detail}`);
+    if (closed) ctx.audit('pos.job.reprocessed', 'job', job.id, { type: job.type, outcome: detail });
+    return true;
+  });
+  return done.value ? { id: job.id, type: job.type, outcome: 'succeeded', detail } : null;
 }
 
 /** Run jobs until none are due. Used by tests, the CLI and the worker loop. */

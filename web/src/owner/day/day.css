@@ -35,6 +35,8 @@
 .d-wrap > .o-words { flex: 1 1 240px; }
 .d-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
 .d-head strong { font-size: 1.1rem; letter-spacing: -0.015em; }
+/* Where a retry has come to. */
+.d-state { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; }
 .d-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .d-who strong { font-size: 1.12rem; letter-spacing: -0.015em; }
 

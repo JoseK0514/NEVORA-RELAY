@@ -88,11 +88,14 @@ struct KitchenShell: View {
     private var whoInFull: some View {
         VStack(alignment: .leading, spacing: 10) {
             ForEach(mode == .station && !stations.isEmpty ? stations : [place], id: \.self) { name in
-                Text(name).font(.headline)
+                Text(name).font(.headline).accessibilityAddTraits(.isHeader)
             }
             Label(workspace.userName, systemImage: "person.fill")
                 .spoken(as: workspace.userName)
                 .accessibilityIdentifier("who-full-name")
+            Button("Done") { showsWho = false }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding()
@@ -1687,7 +1690,7 @@ struct ExpediterTicket: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(Tone.warning.color.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         // Without this the identifier below would replace the identifiers of the buttons inside.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("change-\(order.displayReference)")
@@ -1695,10 +1698,12 @@ struct ExpediterTicket: View {
 
     @ViewBuilder private func decisionButtons(_ change: BoardOrder.Change) -> some View {
         ForEach(DecisionSheet.offered(change, to: workspace), id: \.self) { decision in
-            Button { present(decision == DecisionSheet.replacement ? .replacement(order) : .decision(order, change, decision)) } label: { Text(DecisionSheet.title(decision)).frame(minHeight: 30) }
-                .buttonStyle(.bordered)
-                .dynamicTypeSize(...DynamicTypeSize.accessibility3)
-                .accessibilityIdentifier("decision-\(decision)-\(order.displayReference)")
+            // In a narrow column the whole control must grow with its label.
+            QuietWordsButton(words: DecisionSheet.title(decision), symbol: nil) {
+                present(decision == DecisionSheet.replacement ? .replacement(order) : .decision(order, change, decision))
+            }
+            .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+            .accessibilityIdentifier("decision-\(decision)-\(order.displayReference)")
         }
     }
 

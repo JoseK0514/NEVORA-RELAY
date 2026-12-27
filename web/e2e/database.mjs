@@ -32,5 +32,21 @@ export function inDatabase(name) {
       say(`DELETE FROM simpos.catalog_items WHERE id = '${id}'`);
       say('UPDATE simpos.merchants SET catalog_revision = catalog_revision + 1');
     },
+    /** From now on the worker cannot take in a new order, and says so at once. A retry waits a few seconds in the queue, so its state can be read. */
+    refuseNewOrders() {
+      say(`CREATE FUNCTION test_refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'The order came without its items.'; END $$`);
+      say('CREATE TRIGGER test_refuse BEFORE INSERT ON commercial_orders FOR EACH ROW EXECUTE FUNCTION test_refuse()');
+      say('CREATE FUNCTION test_one_try() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW.max_attempts := 1; RETURN NEW; END $$');
+      say('CREATE TRIGGER test_one_try BEFORE INSERT ON jobs FOR EACH ROW EXECUTE FUNCTION test_one_try()');
+      say(`CREATE FUNCTION test_queue() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW.next_run_at := now() + interval '5 seconds'; RETURN NEW; END $$`);
+      say(`CREATE TRIGGER test_queue BEFORE UPDATE ON jobs FOR EACH ROW WHEN (OLD.state = 'needs_review' AND NEW.state = 'pending') EXECUTE FUNCTION test_queue()`);
+    },
+    /** What made it fail is put right. */
+    takeNewOrders() {
+      say('DROP TRIGGER test_refuse ON commercial_orders');
+    },
+    asBefore() {
+      say('DROP FUNCTION test_refuse, test_one_try, test_queue CASCADE');
+    },
   };
 }

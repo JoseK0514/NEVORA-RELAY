@@ -12,7 +12,7 @@ import { useBackToSetup } from '../setup.ts';
 import { type Part, SkeletonRows } from '../skeleton.tsx';
 import { EmptyCard, Fact, IntegrationBadge, useZone } from './parts.tsx';
 import type { Connection, IntegrationStatus, ProviderLocations } from './shapes.ts';
-import { connectionExplanation, dateTime, dayAwareTime, jobName, join, posEvent, posOutcome, providerName, supportLevel } from './words.ts';
+import { connectionExplanation, dateTime, dayAwareTime, jobName, jobRunning, jobStateName, join, posEvent, posOutcome, providerName, supportLevel } from './words.ts';
 
 const retryMenu = () => t('The POS location is saved. Use “Update the menu from the POS” to try the menu again.');
 const menuTitle = () => t('Location chosen. Menu not imported.');
@@ -29,11 +29,16 @@ export function PosScreen() {
   const owner = useOwner();
   const zone = useZone();
   const runner = useActions();
-  const load = useLoad<IntegrationStatus>('/integration');
+  const load = useLoad<IntegrationStatus>('/integration', undefined, ({ failedWork }) => failedWork.some((job) => jobRunning(job.state)));
   const [sheet, setSheet] = useState<'connect' | 'disconnect' | null>(null);
   const manages = owner.can('pos.manage');
   const back = useBackToSetup();
   const close = () => setSheet(null);
+  // Also after a refusal: someone else may have tried it again first.
+  const retry = async (jobId: string) => {
+    await runner.run(`retry-${jobId}`, () => owner.command('pos.retryJob', { jobId }));
+    await load.reload();
+  };
 
   /** The location, then its menu. */
   const choose = async (connection: Connection, externalLocationId: string) => {
@@ -123,9 +128,15 @@ export function PosScreen() {
                             {t('Tried %lld of %lld times', job.attempts, job.maxAttempts)}
                           </span>
                         </span>
-                        {owner.can('exceptions.manage') ? (
-                          <ActionButton title={t('Try again')} kind="plain" small pending={runner.isPending(`retry-${job.id}`)} onClick={() => void runner.run(`retry-${job.id}`, () => owner.command('pos.retryJob', { jobId: job.id }), t('Trying again. If it fails, it comes back to this list.'))} />
-                        ) : null}
+                        {job.state !== 'needs_review' ? (
+                          <span className="d-state" role="status" data-testid="job-state">
+                            <Icon name="again" size={18} /> {jobStateName(job.state)}
+                          </span>
+                        ) : owner.can('exceptions.manage') ? (
+                          <ActionButton title={t('Try again')} kind="plain" small pending={runner.isPending(`retry-${job.id}`)} onClick={() => void retry(job.id)} testId="retry-job" />
+                        ) : (
+                          <span className="o-row-detail">{t('Ask a manager who can resolve exceptions to retry.')}</span>
+                        )}
                       </div>
                     ))}
                   </Section>

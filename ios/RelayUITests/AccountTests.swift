@@ -159,12 +159,15 @@ final class AccountTests: RelayUITestCase {
         pages.buttons[names[2]].tap()
         waitUntil("a tap on the name turns to support") { self.element("legal-title-support").isHittable }
         XCTAssertTrue(pages.buttons[names[2]].isSelected)
+        XCTAssertEqual(element("legal-title-support").label, names[2])
+        XCTAssertFalse(element("legal-title-privacy").exists && element("legal-title-privacy").isHittable, "Privacy cannot be visible with Support selected")
         capture("\(picture)-support")
         // Back like a page of a book, twice.
         app.swipeRight()
         waitUntil("a swipe turns back to the terms") { self.element("legal-title-terms").isHittable && pages.buttons[names[1]].isSelected }
         app.swipeRight()
         waitUntil("and to the privacy policy") { self.element("legal-title-privacy").isHittable && pages.buttons[names[0]].isSelected }
+        XCTAssertFalse(element("legal-title-support").exists && element("legal-title-support").isHittable, "Support cannot be visible with Privacy selected")
         capture("\(picture)-privacy")
         tap("legal-done")
         waitUntil("the sheet is gone") { !self.element("legal-pages").exists }
@@ -196,6 +199,9 @@ final class AccountTests: RelayUITestCase {
         capture("account-31-change-email")
         tap("new-email-send", opening: "code-field")
         XCTAssertTrue(element("code-sent-to").label.contains(next))
+        // iOS may offer to save the password used as proof. The field can report
+        // keyboard focus underneath that prompt, so answer before typing the code.
+        awaitPasswordPrompt()
         typeCode(try Mailbox.code(to: next, kind: "change"))
         waitUntil("the new address is shown", timeout: 30) { self.element("account-email").exists && self.element("account-email").label.contains(next) }
         XCTAssertTrue(try Person.signsIn(next, person.password))

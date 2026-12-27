@@ -88,7 +88,7 @@ const ofPerson = (path: string | null): boolean => path?.startsWith('/auth/') ==
  * and so does what the same screen showed on an earlier visit. A change made somewhere else is put
  * on screen when nobody is touching it.
  */
-export function useLoad<T>(path: string | null, query?: Record<string, string | null | undefined>): Loaded<T> {
+export function useLoad<T>(path: string | null, query?: Record<string, string | null | undefined>, moving?: (data: T) => boolean): Loaded<T> {
   const owner = useOwner();
   const place = owner.state.place?.location.id;
   // What belongs to the person is theirs alone, and no restaurant's.
@@ -155,6 +155,13 @@ export function useLoad<T>(path: string | null, query?: Record<string, string | 
     const timer = setTimeout(() => void read(true), Math.min(FIRST_PAUSE_MS * 2 ** (held.tries - 1), LONGEST_PAUSE_MS));
     return () => clearTimeout(timer);
   }, [held, key, read]);
+  // Work that is under way can move without the server announcing each step.
+  const onItsWay = held.key === key && held.data !== null && moving?.(held.data) === true;
+  useEffect(() => {
+    if (!onItsWay) return;
+    const timer = setInterval(() => void read(true), 4000);
+    return () => clearInterval(timer);
+  }, [onItsWay, read]);
   const current = held.key === key ? held : recall();
   return { data: current.data, error: current.error, refused: current.refused, earlier: current.earlier, at: current.at, trying: current.tries > 0, reload };
 }

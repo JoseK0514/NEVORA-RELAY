@@ -203,6 +203,22 @@ await run({ name: 'account', database: 'relay_test_webaccount' }, async (browser
   same(await id(quiet, 'more-email').evaluate((el) => el.tagName), 'DIV', 'the email is shown, with nothing to open');
   await quiet.context().close();
 
+  say('== A trial server: no new restaurants, so none is offered');
+  const trial = await (await browser.newContext(PHONE)).newPage();
+  watch(trial, 'trial');
+  await trial.route('**/api/v1/meta', async (route) => {
+    const response = await route.fetch();
+    const meta = await response.json();
+    await route.fulfill({ response, json: { ...meta, environment: { ...meta.environment, name: 'acceptance' } } });
+  });
+  for (const path of ['/', '/sign-up']) {
+    await go(trial, path);
+    await id(trial, 'signin-email').waitFor();
+    same([await id(trial, 'go-signup').count(), await id(trial, 'go-invitation').count()], [0, 1], `at ${path}, setting up a restaurant is not offered and an invitation code is`);
+  }
+  await measure(trial, 'signing in on a trial server');
+  await trial.context().close();
+
   say('== Where one is signed in: one ends, then all the others, and the kitchen goes on');
   const desk = await open(TABLET, 'desk');
   await withPassword(desk, HARBOR, { stay: true });

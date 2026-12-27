@@ -350,9 +350,17 @@ export const resolveException = defineHandler({
   }),
   permissions: ['exceptions.manage'],
   async handle(ctx, p) {
-    const e = await ctx.tx.maybeOne('SELECT id, status, dedupe_key, type, order_id, source_id FROM operational_exceptions WHERE id = $1 FOR UPDATE', [p.exceptionId]);
+    const e = await ctx.tx.maybeOne('SELECT id, status, dedupe_key, type, order_id, source_type, source_id FROM operational_exceptions WHERE id = $1 FOR UPDATE', [p.exceptionId]);
     if (!e) throw notFound('Exception');
     if (e.status !== 'open') throw conflict('EXCEPTION_ALREADY_RESOLVED', 'This item was already resolved.');
+    if (e.source_type === 'job') {
+      // Only a worker can confirm delivery. A manager may record a disposition on parked work,
+      // never hide an active retry, including from an older client with a stale sheet.
+      const job = await ctx.tx.maybeOne('SELECT state FROM jobs WHERE id = $1 AND business_id = $2 AND location_id = $3 FOR UPDATE', [e.source_id, ctx.businessId, ctx.locationId]);
+      if (p.resolution === 'fixed' || job?.state !== 'needs_review') {
+        throw unprocessable('JOB_UNRESOLVED', 'Only the worker can confirm this update. Check Failed work for its status.');
+      }
+    }
     if (e.type === 'LATE_CHANGE_AFTER_HANDOFF') throw unprocessable('RESOLVE_ON_ORDER', 'Decide this on the order: acknowledge the change or send a replacement.');
     if (e.type === 'UNROUTED_ITEM' && p.resolution === 'fixed') {
       // Closed as fixed, the ticket would stay blocked with nothing left to say why. Choosing the

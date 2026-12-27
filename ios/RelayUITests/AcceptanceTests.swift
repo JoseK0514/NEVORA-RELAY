@@ -32,6 +32,7 @@ final class AcceptanceLineDeviceTests: RelayUITestCase {
         capture("02-paired-locked")
         unlock(Fixtures.grill)
         waitFor(element("lock-device"), "the station board", timeout: 40)
+        Conductor.signal("line-unlocked")
         Conductor.wait(for: "pass-ready")
 
         // 1. Held: two burgers ordered, nothing released to the kitchen.
@@ -163,13 +164,17 @@ final class AcceptanceLineDeviceTests: RelayUITestCase {
         // 10. The owner follows the trail in the app: balance → ticket → portion → movement → person.
         lockDevice()
         // Removing a pairing takes the PIN of someone who manages devices.
+        // On a compact phone this is a lazy row below the staff list.
+        scroll(to: element("forget-device"), "Remove pairing on the locked screen")
         tap("forget-device")
         tap("unpair-person-\(Fixtures.owner.name)")
+        scroll(to: element("unpair-pin"), "the owner PIN on Remove pairing")
         enterPin(Fixtures.owner.pin, into: "unpair-pin")
         tap("sheet-confirm")
         waitFor(element("signin-submit"), "the sign-in screen after removing the pairing", timeout: 40)
         signIn()
         openTab("Inventory")
+        scroll(to: element("ingredient-Ground beef"), "the beef ingredient")
         tap("ingredient-Ground beef", timeout: 40)
         let onHand = waitFor(element("stock-on-hand"), "the on-hand figure", timeout: 30)
         XCTAssertTrue(onHand.label.contains("4.550"), "On hand should read 4.550 kg, saw “\(onHand.label)”")
@@ -203,6 +208,9 @@ final class AcceptancePassDeviceTests: RelayUITestCase {
             "permissions": ["expedite.view", "kitchen.view", "orders.view", "kitchen.handoff", "kitchen.resolve", "kitchen.remake"],
         ])
 
+        // Serialize the initial keyboard and PIN work on a shared simulator host.
+        // Both boards are live before the first order, including the held-ticket check.
+        Conductor.wait(for: "line-unlocked")
         let code = try api.pairingCode(label: "Pass tablet", mode: "expediter")
         launch(reset: true)
         waitForFirstScreen("signin-submit", "the sign-in screen")
@@ -274,5 +282,75 @@ final class AcceptancePassDeviceTests: RelayUITestCase {
         XCTAssertTrue(history.label.contains("Handed off at"), "The original handoff should still be listed")
         capture("07-pass-handoff-history")
         Conductor.signal("second-handoff")
+    }
+}
+
+/// U11 uses a fresh restaurant and the real worker, controlled only by the loopback test conductor.
+final class MissingTicketManagerTests: RelayUITestCase {
+    func testRetryIsNotDelivery() throws {
+        let conductor = try XCTUnwrap(TestEnvironment.conductor)
+        let api = try OwnerAPI()
+        launch(reset: true)
+        waitForFirstScreen()
+        signIn()
+        waitFor(element("today-completed"), "the manager's day", timeout: 60)
+        Conductor.signal("manager-signed-in")
+        Conductor.wait(for: "grill-listening")
+        _ = try HTTP.send("POST", "\(conductor)/intake/pause")
+        _ = try api.posSendTicket(ticket: "0407", table: "8", items: [["catalogId": "itm_burger", "qty": "1", "hold": "NONE", "mods": []]])
+        _ = try HTTP.send("POST", "\(conductor)/intake/fail", timeout: 60)
+        XCTAssertNil(try api.order(reference: "0407"))
+        openTab("Setup")
+        scroll(to: element("more-exceptions"), "Exceptions")
+        tap("more-exceptions", opening: "retry-pos-job")
+        XCTAssertTrue(element("pos-job-state").label.contains("Failed"))
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '0407'")).firstMatch.exists, "The manager must know which order is missing")
+        capture("u11-01-failed")
+        tap("retry-pos-job")
+        waitUntil("retry queued, with no second retry action") {
+            self.element("pos-job-state").label == "Retry queued" && !self.element("retry-pos-job").exists
+        }
+        capture("u11-02-queued")
+        XCTAssertNil(try api.order(reference: "0407"))
+        checkpoint("Queued", api: api, beef: Stock("5.000", "0", "5.000"), buns: Stock("10", "0", "10"))
+        Conductor.signal("retry-queued")
+        Conductor.wait(for: "grill-still-empty")
+        _ = try HTTP.send("POST", "\(conductor)/intake/fail", timeout: 60)
+        waitFor(element("retry-pos-job"), "the same job needs review again", timeout: 45)
+        tap("retry-pos-job")
+        waitUntil("retry queued again") { self.element("pos-job-state").label == "Retry queued" }
+        _ = try HTTP.send("POST", "\(conductor)/intake/resume")
+        waitUntil("the confirmed update leaves the open list", timeout: 60) {
+            self.app.staticTexts["No open exceptions"].exists || self.app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'No open exceptions'")).firstMatch.exists
+        }
+        let records = try api.get("/exceptions?status=resolved")["exceptions"] as? [[String: Any]]
+        XCTAssertEqual(records?.filter { $0["resolution"] as? String == "reprocessed" && $0["jobState"] as? String == "succeeded" }.count, 1)
+        capture("u11-03-confirmed")
+        Conductor.wait(for: "grill-started")
+        checkpoint("One start", api: api, beef: Stock("4.850", "0", "4.850"), buns: Stock("9", "0", "9"))
+    }
+}
+
+final class MissingTicketKitchenTests: RelayUITestCase {
+    func testOneTicketAppearsOnTheStation() throws {
+        let api = try OwnerAPI()
+        let grill = try XCTUnwrap(api.stations()["Grill"])
+        Conductor.wait(for: "manager-signed-in")
+        let code = try api.pairingCode(label: "Grill 407", mode: "station", stationIds: [grill])
+        launch(reset: true)
+        waitForFirstScreen()
+        pair(code: code)
+        unlock(Fixtures.grill)
+        waitFor(element("lock-device"), "the grill board", timeout: 40)
+        Conductor.signal("grill-listening")
+        Conductor.wait(for: "retry-queued")
+        XCTAssertFalse(element("start-0407-1").exists)
+        capture("u11-04-waiting")
+        Conductor.signal("grill-still-empty")
+        waitFor(element("start-0407-1"), "the ticket arrives without refresh", timeout: 120)
+        XCTAssertFalse(element("start-0407-2").exists)
+        capture("u11-05-arrived")
+        tap("start-0407-1", opening: "ready-0407-1")
+        Conductor.signal("grill-started")
     }
 }

@@ -24,7 +24,7 @@ the app. It never asks for location, camera, photos, contacts, microphone or not
 - A **location** in Relay is a restaurant's address book entry with a time zone. It is not GPS, and the manifest does not declare location.
 - A note typed at a POS can contain anything, also a guest's name or an allergy. Relay shows it to the kitchen. The apps look for one thing in it, words that speak
   of an allergy, to show them larger; that happens on the screen and nothing about it is stored or sent.
-- The server's log has request numbers, addresses of connections and results. It has no passwords, codes, tokens or message texts.
+- The acceptance launcher disables ordinary request logging. It records worker event names, outcomes and types, and a generic API error. Confirm any IP addresses, request IDs, retention and access in the actual hosting and proxy logs before certifying the disclosures.
 - To slow down guessing and unwanted messages, the database counts tries for each address on the network and each email
   address. These counts are deleted a day after the last try.
 - Somebody who asked for a code to sign up and never used it: their email and name are deleted a day after the code ended.
@@ -49,10 +49,8 @@ Face ID and Touch ID: iOS answers yes or no. Relay never sees a face or a finger
   password, PINs, codes and sign-ins are removed. See `docs/architecture/accounts.md`.
 - The restaurant's own tickets, stock history and audit log stay, and show "Deleted account" in place of the name.
   What stays exactly: `docs/apple/legal-decisions.md`.
-- **Open:** how long records, logs, backups and a closed restaurant are kept. José proposed periods; nothing erases
-  them today, so the policy marks them as open.
+- **Open** · Record, log, backup and closed-restaurant retention periods remain proposals. There is no general purge job. See [open decisions](legal-decisions.md#open) and the [restore gate](../recovery-runbook.md#2a-verify-account-deletions-before-starting-any-public-service).
 
 ## Companies that would receive data
 
-None today. Before launch, each of these is a separate decision and belongs in the policy: hosting and database,
-the mail service, a POS provider. Apple receives crash reports from people who allow it in iOS.
+The hosted acceptance plan is synthetic only, with no mail. The earlier private QA service is separate. Confirm the actual host, database, mail and POS processors and their retention before publishing any policy. Confirm diagnostic sharing and App Store disclosures against the final build and Apple settings.

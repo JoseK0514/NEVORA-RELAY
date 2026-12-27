@@ -290,8 +290,8 @@ export const problemName = (type: string): string =>
     LATE_CHANGE_AFTER_HANDOFF: t('Late change after handoff'),
     POS_CONNECTION_INVALID: t('Pos connection invalid'),
     POS_CONNECTION_DEGRADED: t('Pos connection degraded'),
-    ORDER_INTAKE_FAILED: t('Order intake failed'),
-    RECONCILIATION_FAILED: t('Reconciliation failed'),
+    ORDER_INTAKE_FAILED: t('POS order update'),
+    RECONCILIATION_FAILED: t('Check for missed tickets'),
   })[type] ?? humanize(type.toLowerCase());
 
 /** The note this app sends when an order or a balance is confirmed after a restore. */
@@ -378,6 +378,16 @@ export function posOutcome(value: string): string {
 }
 
 export const jobName = (type: string): string => ({ ingest: t('Applying a ticket from the POS'), reconcile: t('Checking for missed tickets') })[type] ?? humanize(type);
+/** How far POS work that failed has come. Asking for a retry only queues it. */
+export const jobStateName = (state: string | null): string =>
+  ({
+    needs_review: t('Failed · needs review'),
+    pending: t('Retry queued'),
+    leased: t('Retrying'),
+    retry_wait: t('Waiting to retry'),
+    succeeded: t('Processed by the server'),
+  })[state ?? ''] ?? t('Check Failed work under POS connection.');
+export const jobRunning = (state: string | null): boolean => state === 'pending' || state === 'leased' || state === 'retry_wait';
 export const supportLevel = (level: string): string => (level === 'simulated' ? t('Simulated · for development and testing') : humanize(level));
 
 export function connectionExplanation(status: string): string {
@@ -403,7 +413,7 @@ export const resolutionName = (value: string): string => ({
     dismissed: t('Not a problem'),
     replacement_run_opened: t('Replacement run opened'),
     disconnected: t('Disconnected'),
-    reprocessed: t('Reprocessed'),
+    reprocessed: t('Processed by the server'),
     cleared: t('Cleared'),
     recovered: t('Recovered'),
   })[value] ?? humanize(value);

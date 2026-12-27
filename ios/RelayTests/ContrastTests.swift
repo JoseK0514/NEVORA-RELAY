@@ -10,6 +10,8 @@ final class ContrastTests: XCTestCase {
     private let appearances: [(String, UITraitCollection)] = [
         ("light", UITraitCollection(userInterfaceStyle: .light)),
         ("dark", UITraitCollection(userInterfaceStyle: .dark)),
+        ("light, increased contrast", UITraitCollection { $0.userInterfaceStyle = .light; $0.accessibilityContrast = .high }),
+        ("dark, increased contrast", UITraitCollection { $0.userInterfaceStyle = .dark; $0.accessibilityContrast = .high }),
     ]
 
     func testStatusWordsAreReadableOnEverySurface() throws {
