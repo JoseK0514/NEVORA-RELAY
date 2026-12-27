@@ -61,15 +61,15 @@ test('no two of the day screens share an address, and the agreed ones are all th
 // MARK: Numbers and dates in words
 
 test('quantities keep the digits the server sent', () => {
-  assert.equal(words.amount('4.85', 'kg'), '4.850 kg');
+  assert.equal(words.amount('4.85', 'kg'), '4.85 kg');
   assert.equal(words.amount('9.000', 'each'), '9 each');
-  assert.equal(words.amount('0.5', 'l'), '0.500 L');
+  assert.equal(words.amount('0.5', 'l'), '0.5 L');
   assert.equal(words.amount('123456789012.125', 'kg'), '123,456,789,012.125 kg');
   assert.equal(words.amount(null, 'kg'), '—');
   assert.equal(words.amount('2'), '2');
-  assert.equal(words.signed('-0.15', 'kg'), '−0.150 kg');
+  assert.equal(words.signed('-0.15', 'kg'), '−0.15 kg');
   assert.equal(words.signed('1', 'each'), '+1 each');
-  assert.equal(words.signed('0.000', 'kg'), '0.000 kg', 'no change has no sign');
+  assert.equal(words.signed('0.000', 'kg'), '0 kg', 'no change has no sign');
 });
 
 test('a typed amount becomes plain decimal text, and anything else is refused', () => {

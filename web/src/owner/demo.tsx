@@ -41,7 +41,7 @@ export function OpenDemoRow({ exists, pending, disabled = false, open }: { exist
     <Row
       icon="mask"
       title={exists ? t('Open the demo restaurant') : t('Try the demo restaurant')}
-      detail={t('A sample kitchen with sample orders, for showing Relay and training staff. It has its own stock and records.')}
+      detail={t('Sample orders and stock, to try Relay and train staff.')}
       disabled={disabled || pending}
       trailing={<Working on={pending} words={t('Getting the demo restaurant ready')} />}
       onClick={open}
@@ -97,7 +97,7 @@ export function DemoSection({ runner, full = false }: { runner: ActionRunner; fu
   const close = () => setSheet(null);
   return (
     <>
-      <Section title={t('Demo restaurant')} footer={t('Everything here is a sample. No POS is connected and nothing touches a real restaurant.')} testId="demo-section">
+      <Section title={t('Demo restaurant')} footer={t('Everything here is a sample. No POS is connected.')} testId="demo-section">
         {offered ? <Row icon="send" title={t('Send a sample order')} disabled={sending} trailing={<Working on={sending} words={t('Sending')} />} onClick={send} testId="demo-send" /> : null}
         {lead ? (
           <>
@@ -121,7 +121,7 @@ export function DemoSection({ runner, full = false }: { runner: ActionRunner; fu
       {sheet === 'over' ? (
         <ConfirmSheet
           title={t('Start the demo over?')}
-          message={t('You get a fresh demo restaurant with full shelves. Tickets, changes and paired devices in this one are left behind.')}
+          message={t('You get a new demo with full shelves. The tickets, changes and paired devices of this one don’t carry over.')}
           confirm={t('Start over')}
           act={async () => {
             await owner.openDemo(true);

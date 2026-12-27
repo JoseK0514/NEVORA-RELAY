@@ -168,7 +168,7 @@ function RouteSheet({ item, dish, stationIds: current, stations, done, onClose }
   };
   return (
     <FormSheet title={dish.name} confirm={t('Save and send')} disabled={stationIds.length === 0} runner={runner} submit={submit} onClose={onClose} testId="route-sheet">
-      <StationSwitches stations={stations} chosen={chosen} onChange={setChosen} hint={dish.sold === false ? t('The POS no longer sells this item. The orders still waiting for it go to the kitchen now.') : t('Orders waiting for this item go to the kitchen now, and new ones from now on.')} testId="route-station" />
+      <StationSwitches stations={stations} chosen={chosen} onChange={setChosen} hint={dish.sold === false ? t('The POS no longer sells this item. Waiting orders go to the kitchen now.') : t('Waiting orders go to the kitchen now.')} testId="route-station" />
     </FormSheet>
   );
 }
@@ -191,7 +191,7 @@ function ResolveSheet({ item, done, onClose }: { item: ExceptionItem; done: () =
       <p>{item.summary}</p>
       <Choices legend={t('Outcome')} options={outcomes.map((each) => [each, resolutionName(each)] as const)} value={resolution} onChange={setResolution} />
       {stuck ? <p>{t('The kitchen will not make this dish for this order.')}</p> : null}
-      <ReasonField label={t('What was done')} hint={t('Write at least three characters. The outcome and note stay in the resolution history.')} value={note} onChange={setNote} />
+      <ReasonField label={t('What was done')} hint={t('At least three characters.')} value={note} onChange={setNote} />
     </FormSheet>
   );
 }
@@ -327,7 +327,7 @@ export function ExportScreen() {
           )}
         </Field>
       </div>
-      <Section footer={t('Creates a CSV file of that day for this location and saves it with your downloads. Who exported what, and when, is kept in the audit log.')}>
+      <Section footer={t('Saves a CSV file with your downloads. The audit log records who exported it.')}>
         {exportKinds().map(({ kind, title, icon }) => (
           <Row
             key={kind}

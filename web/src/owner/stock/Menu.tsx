@@ -8,8 +8,8 @@ import { Remark, Segments, Select, StationSwitches } from './parts.tsx';
 import type { MenuCatalog, MenuCategory, MenuItem, RecipeList, Station } from './types.ts';
 import { categoryStations, inOrder, itemStations, itemTitle, withOrders } from './words.ts';
 
-const CATEGORIES_SHAPE: Part[] = [{ title: true, rows: 4, detail: 2, end: true }];
-const MENU_SHAPE: Part[] = [{ rows: 6, detail: 2, end: true }];
+const CATEGORIES_SHAPE: Part[] = [{ title: true, rows: 4, detail: 1, end: true }];
+const MENU_SHAPE: Part[] = [{ rows: 6, detail: 1 }];
 function Nothing({ icon, title, children }: { icon: IconName; title: string; children: string }) {
   return (
     <Section>
@@ -47,20 +47,21 @@ export function MenuScreen() {
           {menu.items.length === 0 ? (
             <NoMenuItems />
           ) : (
-            <Section footer={t('An item with more than one station is ready only when every station has marked it ready.')}>
+            <Section>
               {menu.items.map((item) => (
                 <Row
                   key={item.id}
                   title={itemTitle(item)}
                   detail={
                     <>
-                      <span className="s-line">{item.recipeName ? t('Recipe: %@', item.recipeName) : t('No recipe · stock not tracked')}</span>
+                      {/* A recipe with the name of its item says nothing new. */}
+                      {item.recipeName === item.name ? null : <span className="s-line">{item.recipeName ? t('Recipe: %@', item.recipeName) : t('No recipe · stock not tracked')}</span>}
                       <span className="s-line">{itemStations(item, menu.stations)}</span>
                       {item.quantityKind === 'weighed' ? <span className="s-line small">{t('Sold by weight')}</span> : null}
                     </>
                   }
                   // "Ready" means food at the pass everywhere else in Relay.
-                  trailing={<Opens on={canEdit}>{item.ready ? <Badge text={t('Set up')} tone="good" /> : <Badge text={t('Not set up')} tone="warning" />}</Opens>}
+                  trailing={<Opens on={canEdit}>{item.ready ? null : <Badge text={t('Not set up')} tone="warning" />}</Opens>}
                   onClick={canEdit ? () => setEditing(item) : undefined}
                   testId={`menu-${item.name}`}
                 />
@@ -75,13 +76,13 @@ export function MenuScreen() {
 }
 
 /** What the choice means, and why it cannot be made yet: a list that could not be read is not an empty one. */
-function recipeHint(recipes: Loaded<RecipeList>, published: number, item: MenuItem): string {
+function recipeHint(recipes: Loaded<RecipeList>, published: number, item: MenuItem): string | undefined {
   if (!recipes.data) {
     const meanwhile = item.recipeId ? t('The item keeps the recipe it has. You can change the rest now.') : t('The item stays without a recipe. You can change the rest now.');
     return recipes.error ? meanwhile : `${t('Loading the recipes.')} ${meanwhile}`;
   }
-  if (published === 0) return t('There are no recipes yet. Without one, selling this item doesn’t reserve or use stock.');
-  return t('Without a recipe, selling this item doesn’t reserve or use stock.');
+  if (published === 0) return t('No recipes yet. Without one, Relay doesn’t track its stock.');
+  return undefined;
 }
 
 function MenuItemSheet({ item, stations, onClose, done }: { item: MenuItem; stations: Station[]; onClose: () => void; done: (ordersUpdated: unknown) => void }) {
@@ -92,7 +93,7 @@ function MenuItemSheet({ item, stations, onClose, done }: { item: MenuItem; stat
   const [chosen, setChosen] = useState<ReadonlySet<string>>(() => new Set(item.stationIds));
   const [quantityKind, setQuantityKind] = useState(item.quantityKind);
   const published = (recipes.data?.recipes ?? []).filter((r) => r.currentVersionId !== null).map((r) => ({ value: r.id, label: r.name }));
-  const options = [{ value: '', label: t('None') }, ...published];
+  const options = [{ value: '', label: t('No recipe · stock not tracked') }, ...published];
   // Until the list is here, the choice names the recipe the item has now, and cannot be changed.
   if (item.recipeId && !published.some((o) => o.value === item.recipeId)) options.push({ value: item.recipeId, label: item.recipeName ?? t('Recipe') });
   const submit = async () => {
@@ -113,7 +114,7 @@ function MenuItemSheet({ item, stations, onClose, done }: { item: MenuItem; stat
       <div className="s-group">
         <span className="s-label">{t('Sold')}</span>
         <Segments label={t('Sold')} value={quantityKind} onChange={setQuantityKind} options={[{ value: 'count', label: t('By the portion') }, { value: 'weighed', label: t('By weight') }]} testId="menu-sold" />
-        <p className="o-note">{t('By weight: the ticket’s quantity multiplies the recipe, and the item is prepared as one piece.')}</p>
+        <p className="o-note">{t('By weight: the weight on the ticket multiplies the recipe.')}</p>
       </div>
     </FormSheet>
   );
@@ -134,7 +135,7 @@ export function CategoriesScreen() {
         if (menu.stations.length === 0) return <Nothing icon="grid" title={t('No stations yet')}>{t('Choose your stations first, then come back to send the menu to them.')}</Nothing>;
         return (
           <>
-            <Section title={t('Categories from your POS')} footer={t('Every item in a category goes to the stations you choose. An item with more than one station is ready only when each has marked it ready.')}>
+            <Section title={t('Categories from your POS')} footer={t('An item with several stations is ready when all of them are.')}>
               {menu.categories.map((category) => {
                 const all = category.routed === category.items;
                 return (
@@ -143,18 +144,18 @@ export function CategoriesScreen() {
                     title={category.name ?? t('No category')}
                     detail={
                       <>
-                        <span className="s-line">{category.items === 1 ? t('1 item') : t('%lld items', category.items)}</span>
-                        <span className={all ? 's-line' : 's-line tone-warning'}>{categoryStations(category, menu.stations)}</span>
+                        {category.items === 1 ? t('1 item') : t('%lld items', category.items)}
+                        {all ? ` · ${categoryStations(category, menu.stations)}` : <span className="s-line tone-warning">{categoryStations(category, menu.stations)}</span>}
                       </>
                     }
-                    trailing={<Opens on={canEdit}>{all ? <span className="tone-good"><Icon name="done" size={22} /></span> : <span className="tone-warning"><Icon name="routing" size={20} /></span>}</Opens>}
+                    trailing={<Opens on={canEdit}>{all ? null : <span className="tone-warning"><Icon name="routing" size={20} /></span>}</Opens>}
                     onClick={canEdit ? () => setEditing(category) : undefined}
                     testId={`category-${category.name ?? 'none'}`}
                   />
                 );
               })}
             </Section>
-            <Section footer={t('For an item that goes somewhere different from the rest of its category.')}>
+            <Section>
               <Row title={t('One item at a time')} to="/setup/menu" testId="routing-by-item" />
             </Section>
             {editing ? (
@@ -186,7 +187,7 @@ function CategorySheet({ category, stations, onClose, done }: { category: MenuCa
         stations={stations}
         chosen={chosen}
         onChange={setChosen}
-        hint={category.items === 1 ? t('The 1 item in this category goes to the stations switched on.') : t('All %lld items in this category go to the stations switched on. Portions already in the kitchen stay where they are; orders waiting for a station go now.', category.items)}
+        hint={category.items === 1 ? t('The 1 item in this category goes to the stations switched on.') : t('Sends all %lld items to these stations. Portions already in the kitchen stay where they are.', category.items)}
         testId="category-station"
       />
     </FormSheet>

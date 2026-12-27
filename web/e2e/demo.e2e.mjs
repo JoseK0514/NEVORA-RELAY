@@ -120,7 +120,7 @@ await run({ name: 'demo', database: 'relay_test_webdemo', seed: false, folders: 
   await go(page, '/inventory');
   await id(page, 'ingredient-Ground beef').click();
   await twoBurgersAndAReplacement(line, server, '101', { beef: 'Ground beef', buns: 'Burger buns', perBurger: 0.15 });
-  await eventually(() => text(page, 'stock-on-hand'), 'On hand 5.550 kg', 'beef on the open screen: 6 less three portions, never four');
+  await eventually(() => text(page, 'stock-on-hand'), 'On hand 5.55 kg', 'beef on the open screen: 6 less three portions, never four');
 
   say('== Every screen says it is a demo, on a tablet and on a phone');
   await Promise.all([everyScreen(browser, TABLET, 'tablet'), everyScreen(browser, PHONE, 'phone')]);
@@ -160,7 +160,7 @@ await run({ name: 'demo', database: 'relay_test_webdemo', seed: false, folders: 
   same((await server.stock('Ground beef')).onHand, 6, 'beef on its shelf');
   await eventually(async () => (await server.get('/orders')).orders.length, 2, 'orders in it');
   await id(page, 'tab-inventory').click();
-  check((await text(page, 'ingredient-Ground beef')).includes('On hand 6.000 kg'), 'the screen shows the full shelf, not the old one');
+  check((await text(page, 'ingredient-Ground beef')).includes('On hand 6 kg'), 'the screen shows the full shelf, not the old one');
   await id(line, 'pairing-code').waitFor({ timeout: 45_000 });
   check(true, 'the screen paired to the old demo is unpaired');
   await line.context().close();
@@ -169,7 +169,7 @@ await run({ name: 'demo', database: 'relay_test_webdemo', seed: false, folders: 
   same(await place(other), DEMO, 'the other window, still signed in, is in');
   await eventually(() => other.evaluate(() => sessionStorage.getItem('relay.owner.place')), server.locationId, 'and that is the new demo');
   await id(other, 'tab-inventory').click();
-  check((await text(other, 'ingredient-Ground beef')).includes('On hand 6.000 kg'), 'with the full shelf');
+  check((await text(other, 'ingredient-Ground beef')).includes('On hand 6 kg'), 'with the full shelf');
   await sleep(2500);
   same(await id(other, 'connection-banner').count(), 0, 'notices that it is reconnecting');
   await other.context().close();

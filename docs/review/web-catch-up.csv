@@ -11,3 +11,10 @@ WC09,Every screen,U08: quiet words can be read,Was already there,"Every browser 
 WC10,Demo restaurant,N030: the last Start over is marked as destructive,Done,feedback.e2e.mjs
 WC11,Opening count,"N029: a wrong amount is named, and one tap goes to it",Done,owner-stock.e2e.mjs
 WC12,Simulated POS (development only),N047: each button names the event it is about,Done,Read in the code
+WC13,Every screen,"Clean-up: one flat colour on buttons, hairline cards, no glow, gradient or blur",Done,layout.e2e.mjs measures every screen and size; read in the pictures
+WC14,"Today, Right now, sign-in, lists","Clean-up: an icon only where something needs a look, and no coloured tile behind it",Done,layout.e2e.mjs and states.e2e.mjs
+WC15,"Menu, ingredient, categories, past counts","Clean-up: no badge for what is as it should be; warnings keep theirs",Done,owner-stock.e2e.mjs
+WC16,Every amount,"Clean-up: 5 kg instead of 5.000 kg, still exact to three places. The iPhone and iPad app still writes 5.000 kg",Done,owner-stock.test.ts and owner-stock.e2e.mjs
+WC17,Every screen,"Clean-up: 96 sentences removed or shortened, less than half the words left, in English and Spanish. Warnings before a step that cannot be undone stay. Legal texts unchanged",Done,i18n.test.ts; spanish.e2e.mjs
+WC18,Unlock screen,"Clean-up: restaurant and device in two lines and people in one list, so the whole PIN page fits a tablet",Done,kitchen.e2e.mjs
+WC19,"Stations, setup checklist","Clean-up: a station's three actions on one line on a phone; the checklist says 4:00 AM and leaves out rows of zeros",Done,owner-stock.e2e.mjs

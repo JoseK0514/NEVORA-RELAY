@@ -62,7 +62,7 @@ function ReasonField({ value, onChange, suggestions }: { value: string; onChange
         ))}
       </div>
       <p id="reason-help" className="quiet small">
-        {t('At least three characters. The reason is kept in the history.')}
+        {t('At least three characters.')}
       </p>
     </div>
   );
@@ -256,7 +256,7 @@ export function MistakeSheet({ order, portion, atPass, other, ctx }: { order: Bo
         ))}
         {atPass ? <ActionButton title={t('Something else…')} icon="dots" kind="plain" disabled={busy} hint={t('Type a reason or choose what happened to the food')} testId="mistake-choice-other" since={opened} onClick={other} /> : null}
       </div>
-      <p className="quiet small">{t('The first one is recorded as waste. A new one goes to the kitchen and uses stock when it is started.')}</p>
+      <p className="quiet small">{t('The first one counts as waste. The new one uses stock when it starts.')}</p>
       <Refusal runner={runner} />
       <div className="sheet-actions">
         <ActionButton title={t('Cancel')} kind="plain" disabled={busy} onClick={ctx.close} />
@@ -383,7 +383,7 @@ export function ReplacementSheet({ order, ctx }: { order: BoardOrder; ctx: Sheet
         })}
       </ul>
       <ReasonField value={reason} onChange={setReason} suggestions={reasons} />
-      <p className="quiet small">{t('The kitchen makes these again for the same sale, and they use stock again when started. The first handoff stays in the order history.')}</p>
+      <p className="quiet small">{t('The kitchen makes these again, and they use stock again.')}</p>
       <Refusal runner={runner} />
       <FormActions confirm={t('Send')} disabled={total === 0 || !reasonValid(reason)} pending={runner.isPending('replacement')} onConfirm={() => void submit()} onCancel={ctx.close} />
     </Sheet>

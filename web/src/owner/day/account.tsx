@@ -215,7 +215,7 @@ function PasswordScreen() {
           void save();
         }}
       >
-        {first ? <p className="quiet">{t('You sign in with a code sent to your email. With a password you can sign in without waiting for one.')}</p> : <Secret label={t('Current password')} complete="current-password" value={current} onChange={typed(setCurrent)} testId="password-current" />}
+        {first ? <p className="quiet">{t('With a password you don’t have to wait for an emailed code.')}</p> : <Secret label={t('Current password')} complete="current-password" value={current} onChange={typed(setCurrent)} testId="password-current" />}
         <Secret label={first ? t('Password') : t('New password')} complete="new-password" hint={first ? t('At least %lld characters. You’ll be signed out everywhere else.', least) : t('At least %lld characters. You’ll be signed out everywhere else you used the old one.', least)} value={next} onChange={typed(setNext)} testId="password-new" />
         {/* Typed twice, as the PIN is: an owner who mistypes it has nobody to ask for a code. */}
         <Secret label={first ? t('Password again') : t('New password again')} complete="new-password" error={differs ? t('The two passwords don’t match.') : null} value={again} onChange={typed(setAgain)} testId="password-again" />
@@ -329,7 +329,7 @@ function SignInsScreen() {
         const others = sessions.filter((one) => !one.current);
         return (
           <>
-            <Section footer={t('Kitchen devices are paired with the restaurant, not with you, so they are not listed here.')}>
+            <Section>
               {sessions.map((one) => (
                 <Row
                   key={one.id}

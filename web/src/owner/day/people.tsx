@@ -79,14 +79,14 @@ export function TeamScreen() {
     >
       {(team) => (
         <>
-          <Section title={team.canManageAll ? t('People') : t('Kitchen and pass staff')} footer={team.canManageAll ? undefined : t('You can set a new PIN for them, or remove someone who left. The owner invites people and changes what they can do.')}>
+          <Section title={team.canManageAll ? t('People') : t('Kitchen and pass staff')} footer={team.canManageAll ? undefined : t('Only the owner can invite people or change what they can do.')}>
             {team.members.length === 0 ? <Note>{t('Nobody yet. The owner invites kitchen and pass staff.')}</Note> : null}
             {team.members.map((member) => (
               <MemberRow key={member.membershipId} member={member} team={team} open={() => setSheet({ kind: 'member', member })} />
             ))}
           </Section>
           {team.canManageAll ? (
-            <Section title={t('Invitations')} footer={t('Relay doesn’t send the invitation. Give the code to the person yourself; it works once.')} testId="invitations">
+            <Section title={t('Invitations')} footer={t('Give the code to the person yourself. It works once.')} testId="invitations">
               {team.invitations.length === 0 ? <Note>{t('No open invitations.')}</Note> : null}
               {team.invitations.map((invitation) => (
                 <div className="o-row d-wrap" key={invitation.id} data-testid={`invitation-${invitation.displayName}`}>
@@ -216,7 +216,7 @@ function InviteSheet({ team, done, onClose }: { team: Team; done: (code: string)
   return (
     <FormSheet title={t('Invite')} confirm={t('Create code')} disabled={!valid} runner={runner} submit={submit} onClose={onClose} testId="invite-sheet">
       <Field label={t('Name')}>{(id) => <input id={id} autoComplete="off" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} data-testid="invite-name" />}</Field>
-      <Field label={t('Email')} hint={t('The email identifies the account. Relay doesn’t send the invitation to it.')}>
+      <Field label={t('Email')} hint={t('Relay doesn’t email the invitation. You give them the code.')}>
         {(id, describedBy) => <input id={id} type="email" autoComplete="off" autoCapitalize="none" spellCheck={false} aria-describedby={describedBy} value={email} onChange={(e) => setEmail(e.target.value)} data-testid="invite-email" />}
       </Field>
       <Choices
@@ -232,7 +232,7 @@ function InviteSheet({ team, done, onClose }: { team: Team; done: (code: string)
       />
       {support ? (
         <>
-          <ReasonField label={t('Why is this access needed?')} hint={t('Support can see diagnostics only. The access ends on its own and is recorded in the audit log.')} value={reason} onChange={setReason} />
+          <ReasonField label={t('Why is this access needed?')} hint={t('Support sees diagnostics only. Access ends on its own.')} value={reason} onChange={setReason} />
           <div className="d-target">
             <span className="o-row-title">{t('Ends after')}</span>
             <Stepper value={hours} min={1} max={72} unit={hours === 1 ? t('hour') : t('hours')} label={t('Ends after, in hours')} onChange={setHours} testId="invite-hours" />
@@ -304,7 +304,7 @@ function MemberSheet({ member, team, done, onCode, onClose }: { member: Member; 
   );
   const pinPart = member.canSetPin ? (
     <div className="d-block">
-      <Field label={t('New PIN (4 to 8 digits)')} hint={t('Setting a new PIN signs this person out of any device they’re using.')}>
+      <Field label={t('New PIN (4 to 8 digits)')} hint={t('A new PIN signs them out of kitchen devices.')}>
         {(fieldId, describedBy) => <input id={fieldId} type="password" inputMode="numeric" autoComplete="off" maxLength={8} aria-describedby={describedBy} value={pin} onChange={(e) => setPin(e.target.value)} data-testid="member-pin" />}
       </Field>
       <ActionButton title={t('Set PIN')} kind="plain" small disabled={!pinWellFormed(pin)} pending={runner.isPending('pin')} onClick={() => void setNewPin()} testId="member-pin-save" />
@@ -352,7 +352,7 @@ function MemberSheet({ member, team, done, onCode, onClose }: { member: Member; 
       {member.canResetPassword ? (
         <div className="d-block">
           <ActionButton title={t('Create password code')} kind="plain" small pending={runner.isPending('code')} onClick={() => void codeFrom(runner, onCode, () => owner.command('access.createPasswordReset', { membershipId: id }))} testId="password-code" />
-          <p className="o-note">{t('If %@ forgot their password. The code works once, for one hour, and you give it to them in person.', member.displayName)}</p>
+          <p className="o-note">{t('Use it if %@ forgot their password. It works once, for one hour.', member.displayName)}</p>
         </div>
       ) : null}
       {removePart}
@@ -393,7 +393,7 @@ export function DevicesScreen() {
         const removed = list.devices.filter((d) => d.status !== 'active');
         return (
           <>
-            <Section title={t('Paired devices')} footer={t('Removing a device signs it out immediately; it must be paired again to be used.')}>
+            <Section title={t('Paired devices')}>
               {active.length === 0 ? <Note icon="tablet">{t('No devices are paired yet.')}</Note> : null}
               {active.map((device) => (
                 <div className="o-row d-wrap" key={device.id} data-testid={`device-${device.label}`}>
@@ -473,7 +473,7 @@ function PairSheet({ stations, done, onClose }: { stations: readonly StationRef[
       <Field label={t('Device name')}>{(id) => <input id={id} autoComplete="off" maxLength={60} placeholder={t('e.g. Grill tablet')} value={label} onChange={(e) => setLabel(e.target.value)} data-testid="device-label" />}</Field>
       <div>
         <Choices legend={t('Used as')} options={['station', 'expediter', 'manager'].map((each) => [each, deviceMode(each)] as const)} value={mode} onChange={setMode} testId="device-mode" />
-        <p className="o-note">{t('A station or pass screen can only ever do kitchen work, whoever unlocks it.')}</p>
+        <p className="o-note">{t('It can only do kitchen work, whoever unlocks it.')}</p>
       </div>
       {station ? stations.length === 0 ? <Banner tone="warning" text={t('Add stations first.')} /> : <StationChecks legend={t('Shows tickets for')} hint="" stations={stations} value={chosen} onChange={setChosen} /> : null}
     </FormSheet>

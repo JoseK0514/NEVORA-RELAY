@@ -6,7 +6,7 @@ import { DrawnCheck } from '../../ui/messages.tsx';
 import { Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
 import type { Part } from '../skeleton.tsx';
 import { Link } from '../router.tsx';
-import { coverageText } from '../day/words.ts';
+import { clockTime, coverageText } from '../day/words.ts';
 import { NoMenuItems } from './Menu.tsx';
 import { toChecklist, useBackToSetup } from '../setup.ts';
 import { RecipeEditor } from './RecipeEditor.tsx';
@@ -42,12 +42,9 @@ export function ChecklistScreen() {
                   <StepRow key={step.key} step={step} next={step.key === setup.nextStep} />
                 ))}
               </div>
-              <p className="o-foot">
-                {part.key === 'kitchen' ? t('Enough for tickets to reach your kitchen screens today.') : t('Grows item by item. An item without a recipe still goes through the kitchen; it just doesn’t change stock.')}
-              </p>
+              {part.key === 'kitchen' ? null : <p className="o-foot">{t('An item without a recipe still goes to the kitchen.')}</p>}
             </section>
           ))}
-          <p className="o-foot">{t('You can leave at any point. Progress is saved as you go.')}</p>
         </>
       )}
     </Screen>
@@ -62,9 +59,10 @@ function StepRow({ step, next }: { step: SetupStep; next: boolean }) {
       </span>
       <span className="o-words">
         <span className="o-row-title">{step.title}</span>
-        <span className="o-row-detail">{step.detail}</span>
+        {/* A step nobody has begun has nothing to add. The server writes the hour as 04:00; every other screen says 4:00 AM. */}
+        {/^0 /.test(step.detail) ? null : <span className="o-row-detail">{step.key === 'location' ? step.detail.replace(/\b\d{2}:\d{2}\b/, clockTime) : step.detail}</span>}
       </span>
-      {next ? <Badge text={t('Next step')} tone="info" icon="chevron" /> : <span className="sr-only">{step.done ? t('Done') : t('Not done')}</span>}
+      {next ? <Badge text={t('Next step')} tone="info" /> : <span className="sr-only">{step.done ? t('Done') : t('Not done')}</span>}
     </Link>
   );
 }
@@ -98,19 +96,19 @@ export function TestTicketScreen() {
                   {/* Drawn only for whoever was here to see it arrive. */}
                   <span className="s-waiting-mark tone-good">{waited ? <DrawnCheck size={48} /> : <Icon name="done" size={44} />}</span>
                   <h2 data-testid="test-ticket-arrived">{t('A ticket has reached the kitchen')}</h2>
-                  <p className="quiet">{t('Open the Kitchen tab to see it the way your staff will. It also appears on every paired kitchen screen whose station prepares it.')}</p>
+                  <p className="quiet">{t('Open the Kitchen tab to see it the way your staff will.')}</p>
                 </>
               ) : (
                 <>
                   <span className="s-waiting-mark"><span className="spinner" aria-hidden="true" /></span>
                   <h2 data-testid="test-ticket-waiting">{t('No ticket has arrived yet')}</h2>
-                  <p className="quiet">{t('Ring up one order on your POS, the way you would for a guest. It should appear on the Kitchen tab within a few seconds.')}</p>
+                  <p className="quiet">{t('Ring up one order on your POS. Look for it on the Kitchen tab a few seconds later.')}</p>
                 </>
               )}
             </div>
           </Section>
           {TESTING_TOOLS && owner.can('pos.manage') && owner.state.meta?.developmentControls === true ? (
-            <Section title={t('Testing tools')} footer={t('Sends one synthetic ticket from the Simulated POS through the same intake path a real POS uses.')}>
+            <Section title={t('Testing tools')} footer={t('Sends one sample ticket. Relay contacts no real POS.')}>
               <div className="s-inset">
                 <ActionButton title={t('Send a test ticket')} icon="send" kind={arrived ? 'plain' : 'action'} pending={runner.isPending('test-ticket')} onClick={() => void runner.run('test-ticket', send, arrived ? t('Another test ticket sent. It appears on the Kitchen tab.') : t('Test ticket sent to the kitchen'))} testId="send-test-ticket" />
               </div>
@@ -142,7 +140,7 @@ export function BestSellersScreen() {
           <>
             <div className="s-progress">
               <p data-testid="coverage-summary">{coverageText({ tracked: tracked.length, total: menu.items.length })}</p>
-              <p className="s-progress-note">{t('Start with your ten best sellers. An item without a recipe still goes through the kitchen; it just doesn’t change stock.')}</p>
+              <p className="s-progress-note">{t('Start with your ten best sellers. The rest still go to the kitchen.')}</p>
             </div>
             {without.length > 0 ? (
               <Section title={t('No recipe yet')}>

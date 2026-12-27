@@ -72,7 +72,7 @@ export function StockEntrySheet({ entry, ingredient, conversions, onClose, done 
         unit={unit}
         units={units}
         onUnit={setUnit}
-        hint={entry.kind === 'countNow' ? t('Enter what is on the shelf right now. On hand becomes this number, and the difference is recorded in the history. Stock held for open tickets stays held.') : undefined}
+        hint={entry.kind === 'countNow' ? t('On hand becomes this number. Stock held for tickets stays held.') : undefined}
         testId="quantity-field"
       />
       {entry.kind === 'receive' ? <TextField label={t('Note (optional)')} value={note} onChange={setNote} maxLength={300} testId="note-field" /> : null}
@@ -81,13 +81,13 @@ export function StockEntrySheet({ entry, ingredient, conversions, onClose, done 
           value={note}
           onChange={setNote}
           suggestions={[t('Out of date'), t('Dropped'), t('Damaged on delivery'), t('Left out too long')]}
-          hint={t('For raw ingredients that were thrown away. Cooked food that was wasted is recorded on the ticket instead, so stock isn’t taken twice.')}
+          hint={t('For raw ingredients. Report cooked food on its ticket, so stock isn’t taken twice.')}
         />
       ) : null}
       {entry.kind === 'count' ? (
         <div>
           <Switch label={t('Stock moved while I was counting and I’m not sure it’s included')} checked={ambiguous} onChange={setAmbiguous} testId="count-ambiguous" />
-          <p className="o-note">{t('If you’re not sure, the count is marked “Needs recount” instead of guessing.')}</p>
+          <p className="o-note">{t('Not sure? Relay marks the count “Needs recount”.')}</p>
         </div>
       ) : null}
       {entry.kind === 'count' || entry.kind === 'countNow' ? <Counted name={ingredient.name} amount={amount === null ? null : display(amount, unit)} sets={entry.kind === 'countNow'} /> : null}
@@ -129,7 +129,7 @@ export function ConversionSheet({ ingredient, onClose, done }: { ingredient: Ing
         value={size}
         onChange={setSize}
         unit={ingredient.baseUnit}
-        hint={t('Lets you receive and count %@ by the pack. Stock is still kept in %@.', ingredient.name, unitLabel(ingredient.baseUnit))}
+        hint={t('Receive and count %@ by the pack. Relay still keeps stock in %@.', ingredient.name, unitLabel(ingredient.baseUnit))}
         testId="pack-amount"
       />
     </FormSheet>

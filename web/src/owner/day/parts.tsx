@@ -158,7 +158,7 @@ export function OneTimeCodeSheet({ title, explanation, code, done = t('Done'), o
   return (
     <Sheet title={title} onClose={() => {}} testId="code-sheet">
       <p className="quiet">{explanation}</p>
-      <CodeToKeep code={code} note={t('This code is shown once. It can’t be recovered after you close this screen.')} also={<ActionButton title={done} onClick={onDone} testId="code-done" />} />
+      <CodeToKeep code={code} note={t('You can’t see this code again after you close it.')} also={<ActionButton title={done} onClick={onDone} testId="code-done" />} />
     </Sheet>
   );
 }

@@ -35,7 +35,7 @@ export function RestaurantFields({ form }: { form: ReturnType<typeof useRestaura
         {(id) => <input id={id} autoComplete="off" maxLength={80} placeholder={t('e.g. Main kitchen')} value={form.locationName} onChange={(e) => form.setLocationName(e.target.value)} data-testid="location-name" />}
       </Field>
       <ZoneField value={form.timezone} onChange={form.setTimezone} />
-      <Field label={t('Service day starts at')} hint={t('Orders placed after midnight but before this time count toward the previous day. You can change both later.')}>
+      <Field label={t('Service day starts at')} hint={t('Earlier orders count toward the day before.')}>
         {(id, describedBy) => <input id={id} type="time" aria-describedby={describedBy} value={form.cutoff} onChange={(e) => form.setCutoff(e.target.value)} data-testid="cutoff" />}
       </Field>
     </>

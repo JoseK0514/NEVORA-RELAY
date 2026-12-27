@@ -8,7 +8,7 @@ import { Launching } from '../ui/Access.tsx';
 import { LegalLinks } from '../ui/Legal.tsx';
 import { RelayMark } from '../ui/mark.tsx';
 import { useMessages } from '../ui/messages.tsx';
-import { Banner, EnvironmentBadge, Icon, type IconName } from '../ui/parts.tsx';
+import { Banner, EnvironmentBadge, Icon } from '../ui/parts.tsx';
 import { tx } from '../ui/words.tsx';
 import { Retry, SlowNote } from '../ui/wait.tsx';
 import { CodeField, CodeStep, complete, Resend } from './code.tsx';
@@ -186,8 +186,8 @@ function Stay({ state, on, onChange }: { state: OwnerState; on: boolean; onChang
     <label className="choice o-stay">
       <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} data-testid="signin-remember" />
       <span className="o-words">
-        <span className="o-row-title">{t('Keep me signed in on this browser for %lld days', state.meta?.trustedDeviceDays ?? 30)}</span>
-        <span className="o-row-detail">{t('Leave this off on a computer that other people use.')}</span>
+        <span className="o-row-title">{t('Keep me signed in for %lld days', state.meta?.trustedDeviceDays ?? 30)}</span>
+        <span className="o-row-detail">{t('Not on a shared computer.')}</span>
       </span>
     </label>
   );
@@ -216,7 +216,7 @@ function SignIn({ model, state, typed, put }: Page) {
       ) : null}
       <form className="o-form" onSubmit={onSubmit(() => void send(() => model.signIn(email, password, typed.remember)))} noValidate>
         <EmailField value={typed.email} onChange={(next) => put({ email: next })} testId="signin-email" />
-        <Field label={t('Password')} hint={t('For owners and managers. Kitchen staff unlock a paired device with a PIN.')}>
+        <Field label={t('Password')}>
           {(id, describedBy) => <input id={id} type="password" autoComplete="current-password" aria-describedby={describedBy} value={password} onChange={(e) => setPassword(e.target.value)} data-testid="signin-password" />}
         </Field>
         <Stay state={state} on={typed.remember} onChange={(remember) => put({ remember })} />
@@ -236,13 +236,13 @@ function SignIn({ model, state, typed, put }: Page) {
       <section className="o-more" aria-labelledby="new-here">
         <h2 id="new-here">{t('New here?')}</h2>
         <Link to="/sign-up" className="o-row o-row-link" data-testid="go-signup">
-          <Way icon="storefront" text={t('Set up a restaurant')} />
+          <Way text={t('Set up a restaurant')} />
         </Link>
         <Link to="/invitation" className="o-row o-row-link" data-testid="go-invitation">
-          <Way icon="envelope" text={t('I have an invitation code')} />
+          <Way text={t('I have an invitation code')} />
         </Link>
         <a href="/" className="o-row o-row-link" data-testid="go-pair">
-          <Way icon="tablet" text={t('Pair this device with a kitchen')} />
+          <Way text={t('Pair this device with a kitchen')} />
         </a>
       </section>
       <LegalLinks />
@@ -297,14 +297,14 @@ function WaysIn({ state }: Page) {
       <nav className="o-ways" aria-label={t('Ways back in')}>
         {mail ? (
           <Link to="/new-password" className="o-row o-row-link" data-testid="go-new-password">
-            <Way icon="envelope" text={t('My email')} detail={t('We send a code to the email you confirmed in Relay.')} />
+            <Way text={t('My email')} detail={t('We send a code to the email you confirmed in Relay.')} />
           </Link>
         ) : null}
         <Link to="/recovery-code" className="o-row o-row-link" data-testid="go-recovery-code">
-          <Way icon="firstAid" text={t('My recovery code')} detail={t('For owners. The code you saved when you made your account.')} />
+          <Way text={t('My recovery code')} detail={t('For owners. The code you saved when you made your account.')} />
         </Link>
         <Link to="/password-code" className="o-row o-row-link" data-testid="go-password-code">
-          <Way icon="people" text={t('I have a code from the owner')} detail={t('For managers. The owner makes it in Relay, under Team.')} />
+          <Way text={t('I have a code from the owner')} detail={t('For managers. The owner makes it in Relay, under Team.')} />
         </Link>
       </nav>
       <section className="o-lost" aria-labelledby="lost-code">
@@ -383,12 +383,9 @@ function NewPassword(page: Page) {
   );
 }
 
-function Way({ icon, text, detail }: { icon: IconName; text: string; detail?: string }) {
+function Way({ text, detail }: { text: string; detail?: string }) {
   return (
     <>
-      <span className="o-icon">
-        <Icon name={icon} />
-      </span>
       <span className="o-words">
         <span className="o-row-title">{text}</span>
         {detail ? <span className="o-row-detail">{detail}</span> : null}
@@ -489,7 +486,7 @@ export function SaveRecoveryCode({ model, state, code }: Props & { code: string 
       <h2 ref={title} tabIndex={-1} data-testid="save-recovery-code">
         {t('Save your recovery code')}
       </h2>
-      <p className="quiet">{t('If you forget your password, this code gets you back in. Nobody can look it up for you, so write it down and keep it somewhere safe, away from this device.')}</p>
+      <p className="quiet">{t('This code gets you back in if you forget your password. Write it down and keep it away from this device. Nobody can look it up for you.')}</p>
       <CodeToKeep code={code} />
       <p className="quiet small">{t('It’s shown only now. You can make a new one under Setup.')}</p>
       <button type="button" className="button button-action" onClick={() => model.codeSaved()} data-testid="recovery-saved">
@@ -541,7 +538,7 @@ function Invitation({ model, state, typed, put }: Page) {
   return (
     <Frame state={state} title={t('Invitation')} back={toSignIn}>
       <form className="o-form" onSubmit={onSubmit(() => valid && void send(redeem))} noValidate>
-        <Field label={t('Invitation code')} hint={t('Ask the person who invited you for the code. It works once and expires.')}>
+        <Field label={t('Invitation code')} hint={t('The person who invited you has it.')}>
           {(id, describedBy) => (
             <input id={id} className="d-mono" autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} aria-describedby={describedBy} value={code} onChange={(e) => set({ code: e.target.value })} data-testid="invite-code" />
           )}
@@ -560,7 +557,7 @@ function Invitation({ model, state, typed, put }: Page) {
         <Field label={asks.label} hint={asks.hint}>
           {(id, describedBy) => <input id={id} type="password" autoComplete={asks.fill} maxLength={200} aria-describedby={describedBy} value={password} onChange={(e) => set({ password: e.target.value })} data-testid="invite-password" />}
         </Field>
-        <Field label={t('Your PIN (4 to 8 digits)')} hint={t('Kitchen and pass staff need one: it unlocks the shared screens as you. Managers can leave it empty and set it later.')} error={pinOk || pin.length < 4 ? null : t('A PIN has 4 to 8 digits.')}>
+        <Field label={t('Your PIN (4 to 8 digits)')} hint={t('Kitchen and pass staff need one. Managers can add it later.')} error={pinOk || pin.length < 4 ? null : t('A PIN has 4 to 8 digits.')}>
           {(id, describedBy) => <input ref={pinField} id={id} type="password" inputMode="numeric" autoComplete="off" maxLength={8} aria-describedby={describedBy} value={pin} onChange={(e) => set({ pin: e.target.value })} data-testid="invite-pin" />}
         </Field>
         <Refused text={refusal?.message} />

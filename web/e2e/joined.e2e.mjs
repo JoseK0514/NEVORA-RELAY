@@ -117,7 +117,7 @@ async function recipeAndCount(page, server) {
   await id(page, 'opening-Ground beef').fill('10');
   const beef = (await server.get('/inventory')).ingredients.find((i) => i.name === 'Ground beef');
   await readAgain(page, '/inventory', () => server.command('inventory.receive', { ingredientId: beef.id, quantity: '1', unit: 'kg' }));
-  await eventually(async () => (await page.getByText('Books say 1.000 kg').count()) === 1, true, 'the books on screen follow the change');
+  await eventually(async () => (await page.getByText('Books say 1 kg').count()) === 1, true, 'the books on screen follow the change');
   same(await id(page, 'opening-Ground beef').inputValue(), '10', 'and the count being typed stays');
   await id(page, 'opening-Buns').fill('40');
   await id(page, 'opening-save').click();
@@ -146,10 +146,10 @@ async function theBurgers(browser, page, server) {
   // The owner keeps the ingredient open: every number that follows arrives without a reload.
   await id(page, 'tab-inventory').click();
   await id(page, 'ingredient-Ground beef').click();
-  await eventually(() => text(page, 'stock-reserved'), 'Reserved 0.450 kg', 'held for this ticket and the first one');
+  await eventually(() => text(page, 'stock-reserved'), 'Reserved 0.45 kg', 'held for this ticket and the first one');
   await twoBurgersAndAReplacement(line, server, ticket, { beef: 'Ground beef', buns: 'Buns', perBurger: 0.15 });
-  await eventually(() => text(page, 'stock-on-hand'), 'On hand 9.550 kg', 'beef on the open screen: 10 less three portions, never four');
-  await eventually(() => text(page, 'stock-reserved'), 'Reserved 0.150 kg', 'only the first ticket still holds any');
+  await eventually(() => text(page, 'stock-on-hand'), 'On hand 9.55 kg', 'beef on the open screen: 10 less three portions, never four');
+  await eventually(() => text(page, 'stock-reserved'), 'Reserved 0.15 kg', 'only the first ticket still holds any');
   await shot(page, '02-ingredient-after');
   await measure(page, 'ingredient after the burgers');
 
@@ -221,7 +221,7 @@ async function whatThePartsShare(browser, page, server) {
   const amount = page.locator('dialog[open] input[inputmode="decimal"]').first();
   await amount.fill('2.5');
   await readAgain(page, `/inventory/${beef.id}`, () => server.command('inventory.receive', { ingredientId: beef.id, quantity: '0.450', unit: 'kg' }));
-  await eventually(() => text(page, 'stock-on-hand'), 'On hand 10.000 kg', 'the numbers behind the sheet follow');
+  await eventually(() => text(page, 'stock-on-hand'), 'On hand 10 kg', 'the numbers behind the sheet follow');
   same(await amount.inputValue(), '2.5', 'and the amount being typed stays');
   await page.keyboard.press('Escape');
 

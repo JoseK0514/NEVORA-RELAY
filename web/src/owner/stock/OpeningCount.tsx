@@ -36,7 +36,7 @@ export function OpeningCountScreen() {
           return (
             <Section>
               <Empty title={none ? t('No ingredients yet') : t('No access')} icon={none ? 'package' : 'lock'}>
-                {none ? t('Ingredients are created while you write recipes. Come back here to count them.') : t('Counting sets what is on hand, so it needs someone who may correct stock. Ask an owner or manager.')}
+                {none ? t('Ingredients are created while you write recipes. Come back here to count them.') : t('Counting changes what is on hand. Ask an owner or manager to do it.')}
               </Empty>
             </Section>
           );
@@ -74,7 +74,7 @@ export function OpeningCountScreen() {
                     </button>
                   </span>
                 ) : (
-                  t('Fill in what you counted and leave the rest empty. On hand becomes the number you type; stock held for open tickets stays held.')
+                  t('Leave empty what you didn’t count.')
                 )
               }
             >

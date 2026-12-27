@@ -97,7 +97,7 @@ export function RecipeEditor({ existing, menuItem = null, atModifiers = false, o
 
   const options = [{ value: '', label: t('Choose…') }, ...ingredients.map((i) => ({ value: i.id, label: i.name }))];
   const nameHint = existing
-    ? t('Publishing creates a new version. Tickets already released keep the version they started with.')
+    ? t('Open tickets keep the version they started with.')
     : menuItem
       ? menuItem.sold === false
         ? t('The POS no longer sells %@. This recipe counts the stock of its orders that nobody has started.', menuItem.name)
@@ -118,7 +118,7 @@ export function RecipeEditor({ existing, menuItem = null, atModifiers = false, o
         {loadError ? (
           <div className="s-blocked">
             <Banner tone="critical" text={loadError} action={t('Try again')} onAction={() => void loadLookups()} testId="recipe-lookups-error" />
-            <p className="o-note">{t('Publishing is off until the ingredients and modifiers load, so nothing is left out of the new version.')}</p>
+            <p className="o-note">{t('You can publish once the ingredients and modifiers load.')}</p>
           </div>
         ) : null}
 
@@ -183,7 +183,7 @@ export function RecipeEditor({ existing, menuItem = null, atModifiers = false, o
         {modifiers.length > 0 ? (
           <section className="s-part s-rules" ref={rules} aria-labelledby="editor-modifiers">
             <h3 id="editor-modifiers">{t('Modifiers')}</h3>
-            <p className="o-note">{t('A modifier left as “Not decided” doesn’t stop a ticket. Its stock isn’t counted, and it stays under Exceptions until someone decides.')}</p>
+            <p className="o-note">{t('Relay doesn’t count stock for a modifier left as “Not decided”.')}</p>
             <div className="s-panel">
               {modifiers.map((modifier) => (
                 <RuleEditor key={modifier.externalModifierId} modifier={modifier} rule={draft.rules[modifier.externalModifierId] ?? NO_RULE} ingredients={ingredients} options={options} onChange={(patch) => setRule(modifier.externalModifierId, patch)} />

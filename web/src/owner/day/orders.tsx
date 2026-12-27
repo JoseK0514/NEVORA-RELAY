@@ -510,7 +510,7 @@ function Portion({ attempt }: { attempt: Attempt }) {
           ))}
         </Section>
       ) : null}
-      <Section title={t('Stock movements')} footer={t('Stock is used once, when the first station starts this portion.')}>
+      <Section title={t('Stock movements')}>
         {attempt.movements.length === 0 ? <Note>{t('No stock has moved for this portion.')}</Note> : null}
         {attempt.movements.map((movement) => (
           <Row

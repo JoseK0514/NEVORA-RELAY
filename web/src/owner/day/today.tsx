@@ -3,7 +3,7 @@
 import { type ReactNode, useEffect } from 'react';
 import { t } from '../../i18n.ts';
 import { remakeReason } from '../../format.ts';
-import { Badge, type IconName, type Tone } from '../../ui/parts.tsx';
+import { Badge, type Tone } from '../../ui/parts.tsx';
 import { DemoSection } from '../demo.tsx';
 import { type Loaded, Row, Screen, Section, StockBadge, together, useActions, useLoad, useOwner } from '../kit.tsx';
 import type { Part } from '../skeleton.tsx';
@@ -23,9 +23,9 @@ export function useSetupProgress(): Loaded<SetupProgress> | null {
   return told ? load : null;
 }
 
-const TODAY_SHAPE: Part[] = [{ rows: 1, icon: true }, { title: true, rows: 6, icon: true, end: true }, { rows: 1, icon: true, detail: 1 }, { rows: 3, icon: true }];
+const TODAY_SHAPE: Part[] = [{ rows: 1, icon: true }, { title: true, rows: 6, end: true }, { rows: 1, detail: 1 }, { rows: 3 }];
 /** The demo starts with its sample orders, and there is nothing to set up. */
-const DEMO_SHAPE: Part[] = [{ title: true, rows: 1, icon: true, foot: true }, { rows: 1, icon: true }, { title: true, rows: 6, icon: true, end: true }, { rows: 1, icon: true, detail: 1 }, { rows: 3, icon: true }];
+const DEMO_SHAPE: Part[] = [{ title: true, rows: 1, icon: true, foot: true }, { rows: 1, icon: true }, { title: true, rows: 6, end: true }, { rows: 1, detail: 1 }, { rows: 3 }];
 const LIST_SHAPE: Part[] = [{ rows: 4, detail: 1, end: true, foot: true }];
 
 const AGAIN_MS = 15_000;
@@ -73,7 +73,7 @@ export function TodayScreen() {
             <Attention today={today} setup={setup?.data ?? null} />
             {today.oldTickets.length > 0 ? <OldTickets today={today} atMost={5} /> : null}
             <Section title={serviceDay(today.serviceDay)} testId="today-numbers">
-              <NumberRow to="/today/completed" testId="today-completed" title={t('Orders completed')} value={`${n.ordersCompleted}`} icon="seal" quiet={n.ordersCompleted === 0} />
+              <NumberRow to="/today/completed" testId="today-completed" title={t('Orders completed')} value={`${n.ordersCompleted}`} quiet={n.ordersCompleted === 0} />
               <NumberRow
                 to="/today/times"
                 testId="today-average"
@@ -81,7 +81,6 @@ export function TodayScreen() {
                 detail={t('From the kitchen to handoff')}
                 value={n.averageTicketSeconds === null ? dash : duration(n.averageTicketSeconds)}
                 spoken={n.averageTicketSeconds === null ? t('No orders handed off yet') : undefined}
-                icon="clock"
                 quiet={n.averageTicketSeconds === null}
               />
               <NumberRow
@@ -90,27 +89,24 @@ export function TodayScreen() {
                 title={t('Late orders')}
                 detail={t('Longer than %lld min', today.targetTicketMinutes)}
                 value={`${n.lateOrders}`}
-                icon="alertCircle"
                 tone={n.lateOrders > 0 ? 'warning' : 'neutral'}
                 quiet={n.lateOrders === 0}
               />
-              <NumberRow to="/today/remakes" testId="today-remakes" title={t('Remakes')} value={`${n.remakes}`} icon="again" quiet={n.remakes === 0} />
+              <NumberRow to="/today/remakes" testId="today-remakes" title={t('Remakes')} value={`${n.remakes}`} quiet={n.remakes === 0} />
               <NumberRow
                 to="/today/low"
                 testId="today-low"
                 title={t('Running low')}
                 value={`${n.runningLow}`}
-                icon="package"
                 tone={today.low.some((item) => item.status === 'negative') ? 'critical' : n.runningLow > 0 ? 'warning' : 'neutral'}
                 quiet={n.runningLow === 0}
               />
-              <NumberRow to="/today/waste" testId="today-wasted" title={t('Wasted')} value={`${n.wasted}`} icon="trash" quiet={n.wasted === 0} />
+              <NumberRow to="/today/waste" testId="today-wasted" title={t('Wasted')} value={`${n.wasted}`} quiet={n.wasted === 0} />
             </Section>
             {today.coverage.total > 0 && today.coverage.tracked < today.coverage.total && owner.can('recipes.manage') ? (
               <Section>
                 <Row
                   to="/setup/recipes"
-                  icon="book"
                   title={coverageText(today.coverage)}
                   detail={today.coverage.tracked === 0 ? t('Start with your ten best sellers') : recipesLeft(today.coverage.total - today.coverage.tracked)}
                   testId="today-coverage"
@@ -118,9 +114,9 @@ export function TodayScreen() {
               </Section>
             ) : null}
             <Section>
-              {owner.can('orders.view') ? <Row to="/orders" icon="receipt" title={t('Orders')} detail={t('Search every ticket by number, table or item')} testId="tile-orders-today" /> : null}
-              <Row to="/overview" icon="grid" title={t('Right now, station by station')} testId="today-right-now" />
-              {owner.can('orders.view') ? <Row to="/days" icon="calendar" title={t('Earlier days')} testId="today-earlier" /> : null}
+              {owner.can('orders.view') ? <Row to="/orders" title={t('Orders')} testId="tile-orders-today" /> : null}
+              <Row to="/overview" title={t('Right now, station by station')} testId="today-right-now" />
+              {owner.can('orders.view') ? <Row to="/days" title={t('Earlier days')} testId="today-earlier" /> : null}
             </Section>
           </>
         );
@@ -130,13 +126,12 @@ export function TodayScreen() {
 }
 
 /** One of the six numbers. A zero steps back, so the numbers that need reading stand out. */
-function NumberRow({ to, title, detail, value, spoken, icon, tone = 'neutral', quiet, testId }: {
+function NumberRow({ to, title, detail, value, spoken, tone = 'neutral', quiet, testId }: {
   to: string;
   title: string;
   detail?: string;
   value: string;
   spoken?: string;
-  icon: IconName;
   tone?: Tone;
   quiet: boolean;
   testId: string;
@@ -144,7 +139,6 @@ function NumberRow({ to, title, detail, value, spoken, icon, tone = 'neutral', q
   return (
     <Row
       to={to}
-      icon={icon}
       tone={tone}
       title={title}
       detail={detail}
@@ -200,7 +194,7 @@ function OldTickets({ today, atMost = Number.POSITIVE_INFINITY }: { today: Today
   return (
     <Section
       title={Number.isFinite(atMost) ? t('Still open from an earlier day') : undefined}
-      footer={closes ? t('Not counted in today’s numbers. Open a ticket to close it.') : t('Not counted in today’s numbers. An owner or manager can close them.')}
+      footer={closes ? t('Open a ticket to close it.') : t('An owner or manager can close them.')}
       testId="old-tickets"
     >
       {rows.map((ticket) => (
@@ -259,12 +253,12 @@ function Completed({ today }: { today: Today }) {
   if (rows.length === 0) {
     return (
       <EmptyCard title={t('No orders completed yet')} icon="seal">
-        {t('An order appears here when it is handed off at the pass.')}
+        {t('Orders appear here after hand off.')}
       </EmptyCard>
     );
   }
   return (
-    <Section footer={t('Orders handed off since the service day began. The time is from reaching the kitchen until handoff.')}>
+    <Section>
       {rows.map((ticket) => (
         <TicketRow key={ticket.runId} ticket={ticket} testId={`completed-${ticket.displayReference}`} />
       ))}
@@ -289,7 +283,7 @@ function Times({ today, rows, lateOnly = false }: { today: Today; rows: Today['t
   return (
     <Section
       title={!lateOnly && average !== null ? t('Average %@ · target %lld min', duration(average), target) : undefined}
-      footer={t('Time runs from when the order reaches the kitchen until it is handed off. An order is late after %lld min. The target is in Setup, under Restaurant settings.', target)}
+      footer={t('An order is late after %lld min. Change it in Restaurant settings.', target)}
     >
       {rows.map((ticket) => (
         <TicketRow key={ticket.runId} ticket={ticket} testId={`time-${ticket.displayReference}`} />
@@ -346,12 +340,12 @@ function Remakes({ today }: { today: Today }) {
   if (today.remakes.length === 0) {
     return (
       <EmptyCard title={t('No remakes today')} icon="done">
-        {t('A remake appears here when a cook or the pass reports a mistake.')}
+        {t('Remakes appear here when someone reports a mistake.')}
       </EmptyCard>
     );
   }
   return (
-    <Section footer={t('Each remake used its ingredients a second time. The first one is under Wasted.')}>
+    <Section>
       {today.remakes.map((remake) => (
         <Row
           key={remake.attemptId}
@@ -375,7 +369,7 @@ function Low({ today }: { today: Today }) {
       </EmptyCard>
     ) : (
       <EmptyCard title={t('Nothing is running low')} icon="done">
-        {t('An ingredient appears here when it reaches its warning level. Set one on the ingredient.')}
+        {t('Set a warning level on an ingredient to see it here.')}
       </EmptyCard>
     );
   }
@@ -402,7 +396,7 @@ function Waste({ today }: { today: Today }) {
   if (today.waste.length === 0) {
     return (
       <EmptyCard title={t('Nothing wasted today')} icon="done">
-        {t('Food reported as dropped or made wrong appears here, and so does stock recorded as waste.')}
+        {t('Reported mistakes and recorded waste appear here.')}
       </EmptyCard>
     );
   }
@@ -412,7 +406,7 @@ function Waste({ today }: { today: Today }) {
     return undefined;
   };
   return (
-    <Section footer={t('A dropped or wrongly made item is listed as the item. Stock thrown away before it was used is listed as the ingredient.')}>
+    <Section>
       {today.waste.map((item) => (
         <Row
           key={item.id}

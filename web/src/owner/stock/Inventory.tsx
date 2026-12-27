@@ -44,7 +44,7 @@ export function InventoryScreen() {
     >
       {(inventory) => {
         const shown = shownIngredients(inventory.ingredients, filter === 'attention', search);
-        const long = shown.some((i) => [i.onHand, i.reserved, i.available].some((text) => amount(text, i.baseUnit).length > 9));
+        const long = shown.some((i) => [i.onHand, i.reserved, i.available].some((text) => amount(text).length > 9));
         return (
           <>
             {inventory.ingredients.length === 0 ? (
@@ -63,7 +63,7 @@ export function InventoryScreen() {
                   </label>
                   <Segments label={t('Show')} value={filter} onChange={setFilter} options={[{ value: 'all', label: t('All') }, { value: 'attention', label: t('Stock alerts') }]} testId="inventory-filter" />
                 </div>
-                <Section footer={t('Balances are estimates worked out from recipes and recorded stock changes. Count to confirm.')}>
+                <Section footer={t('These are estimates until you count.')}>
                   {shown.length > 0 ? (
                     <div className={long ? 's-stock-list s-stock-long' : 's-stock-list'}>
                       <div className="s-stock s-stock-head" aria-hidden="true">
@@ -161,7 +161,7 @@ function AddIngredientSheet({ onClose, done }: { onClose: () => void; done: (nam
   return (
     <FormSheet title={t('Add ingredient')} confirm={t('Add')} disabled={!name.trim() || wrongAmount(opening) || wrongAmount(threshold)} runner={runner} submit={submit} onClose={onClose} testId="add-ingredient-sheet">
       <TextField label={t('Name')} value={name} onChange={setName} testId="ingredient-name" />
-      <UnitField value={unit} onChange={setUnit} hint={t('Stock for this ingredient is always kept in this unit. Pack sizes like “case” can be added afterwards.')} testId="ingredient-unit" />
+      <UnitField value={unit} onChange={setUnit} hint={t('Relay always keeps this ingredient in this unit. You can add pack sizes later.')} testId="ingredient-unit" />
       <AmountField label={t('On hand now')} value={opening} onChange={setOpening} unit={unit} testId="ingredient-opening" />
       <AmountField label={t('Warn when below')} value={threshold} onChange={setThreshold} unit={unit} testId="ingredient-threshold" />
     </FormSheet>

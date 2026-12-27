@@ -12,7 +12,7 @@ import { LONG_LIST, namesMatching, notANumber } from './words.ts';
 export function Amount({ text, unit }: { text: string; unit: string }) {
   return (
     <>
-      <span className="s-number">{amount(text, unit)}</span> <span className="s-unit">{unitLabel(unit)}</span>
+      <span className="s-number">{amount(text)}</span> <span className="s-unit">{unitLabel(unit)}</span>
     </>
   );
 }

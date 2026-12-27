@@ -179,7 +179,7 @@ export function CodeStep({ asked, sent, again, use, other }: {
         value={code}
         busy={busy}
         error={refusal?.text ?? null}
-        hint={t('Six digits. They are checked as soon as you enter the last one.')}
+        hint={t('Six digits.')}
         focus
         onChange={(next) => {
           setCode(next);

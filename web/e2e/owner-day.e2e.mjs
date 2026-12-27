@@ -167,7 +167,7 @@ async function theDay(page, api) {
   await back(page, '/today');
   const spoiled = (await api.get('/today')).waste.find((w) => w.kind === 'ingredient');
   await go(page, '/today/waste');
-  check((await text(page, `waste-${spoiled.name}`)).includes('0.200 kg'), 'wasted stock shows its exact quantity');
+  check((await text(page, `waste-${spoiled.name}`)).includes('0.2 kg'), 'wasted stock shows its exact quantity');
 }
 
 async function ordersAndDetail(page, api) {
@@ -219,7 +219,7 @@ async function ordersAndDetail(page, api) {
   await rows(page, 'attempt-1-').nth(place).click();
   await id(page, 'portion').waitFor();
   same(await rows(page, 'attempt-movement-').count(), first.movements.length, 'stock movements of the portion');
-  check((await text(page, 'attempt-movement-Ground beef')).includes('−0.150 kg'), 'the beef used is exact');
+  check((await text(page, 'attempt-movement-Ground beef')).includes('−0.15 kg'), 'the beef used is exact');
   await measure(page, 'portion');
   await back(page, `/orders/${row.id}`);
   await back(page, '/orders');
@@ -256,7 +256,7 @@ async function rightNowAndDays(page, api) {
   await go(page, '/days');
   const review = await api.get('/daily-review');
   check((await text(page, 'days-kitchen')).replace(/\s+/g, ' ').includes(`Orders ${review.kitchen.orders} Handoffs ${review.kitchen.handoffs}`), `daily review: ${review.kitchen.orders} orders, ${review.kitchen.handoffs} handoffs`);
-  check((await text(page, 'days')).includes('0.200 kg'), 'the spoiled salad is in the daily review');
+  check((await text(page, 'days')).includes('0.2 kg'), 'the spoiled salad is in the daily review');
   check(await id(page, 'day-after').isDisabled(), 'there is no tomorrow to open');
   const shown = await text(page, 'service-day');
   await id(page, 'day-before').click();
@@ -1027,7 +1027,7 @@ async function newRestaurant(browser, watch) {
   }
   await eventually(async () => (await text(page, 'integration-status')).includes('Mapped · not verified'), true, 'connected and mapped, and no more than that is claimed');
   await id(page, 'disconnect-pos').click();
-  check((await page.locator('dialog[open]').innerText()).includes('At least three characters. The reason is kept in the history.'), 'the field for a reason says what is asked and where it is kept');
+  check((await page.locator('dialog[open]').innerText()).includes('At least three characters.'), 'the field for a reason says what is asked');
   await page.getByRole('button', { name: 'Changing POS' }).click();
   await measure(page, 'disconnect, phone');
   await id(page, 'sheet-confirm').click();

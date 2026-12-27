@@ -166,6 +166,11 @@
 .s-row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-start: auto; }
 .o-row:has(> .s-row-actions) { flex-wrap: wrap; }
 .o-row:has(> .s-row-actions) > .o-words { flex-basis: 7rem; }
+/* On a phone the actions of a station share one line under its name. */
+@media (max-width: 40em) {
+  .o-row > .s-row-actions { flex: 1 1 100%; margin-inline-start: 0; }
+  .s-row-actions > .button { flex: 1 1 auto; padding-inline: 12px; }
+}
 .s-presets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.6rem), 1fr)); gap: 10px; padding: 16px 18px; }
 .s-invite { display: flex; align-items: center; gap: 6px; color: var(--accent); font-weight: 600; font-size: 0.94rem; white-space: nowrap; }
 .s-waiting { display: grid; justify-items: center; gap: 10px; padding: 40px 24px; text-align: center; }

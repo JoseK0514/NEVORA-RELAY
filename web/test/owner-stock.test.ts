@@ -42,22 +42,22 @@ const has = (object: object, keys: string[], what: string) => {
 };
 const DECIMAL = /^-?\d+\.\d{3,6}$/;
 
-test('weights keep three places and counts drop zeros', () => {
-  assert.equal(display('4.850000', 'kg', US), '4.850 kg');
-  assert.equal(display('5.000000', 'kg', US), '5.000 kg');
+test('amounts are exact to three places and drop zeros that say nothing', () => {
+  assert.equal(display('4.850000', 'kg', US), '4.85 kg');
+  assert.equal(display('5.000000', 'kg', US), '5 kg');
   assert.equal(display('9.000000', 'each', US), '9 each');
-  assert.equal(display('0.150000', 'kg', US), '0.150 kg');
+  assert.equal(display('0.150000', 'kg', US), '0.15 kg');
   assert.equal(display('0.500000', 'each', US), '0.5 each');
-  assert.equal(display('2.000000', 'l', US), '2.000 L');
+  assert.equal(display('2.000000', 'l', US), '2 L');
   assert.equal(display('0.150000', null, US), '0.15');
-  assert.equal(display('1234567.5', 'g', US), '1,234,567.500 g');
-  assert.equal(display('-0.150000', 'kg', US), '-0.150 kg');
-  assert.equal(amount('4.850000', 'kg', US), '4.850');
+  assert.equal(display('1234567.5', 'g', US), '1,234,567.5 g');
+  assert.equal(display('-0.150000', 'kg', US), '-0.15 kg');
+  assert.equal(amount('4.850000', US), '4.85');
 });
 
 test('numbers follow the way the browser writes them', () => {
-  assert.equal(display('4.850000', 'kg', GERMANY), '4,850 kg');
-  assert.equal(display('1234.500000', 'kg', GERMANY), '1.234,500 kg');
+  assert.equal(display('4.850000', 'kg', GERMANY), '4,85 kg');
+  assert.equal(display('1234.500000', 'kg', GERMANY), '1.234,5 kg');
 });
 
 test('what is not a number is shown as it came, and nothing as a dash', () => {
@@ -66,18 +66,18 @@ test('what is not a number is shown as it came, and nothing as a dash', () => {
 });
 
 test('signed changes', () => {
-  assert.equal(signed('-0.150000', 'kg', US), '−0.150 kg');
+  assert.equal(signed('-0.150000', 'kg', US), '−0.15 kg');
   assert.equal(signed('1.000000', 'each', US), '+1 each');
-  assert.equal(signed('0.000000', 'kg', US), '0.000 kg');
+  assert.equal(signed('0.000000', 'kg', US), '0 kg');
   assert.deepEqual(['-0.1', '0.000', '-0.000', '3', 'x'].map(sign), [-1, 0, 0, 1, null]);
 });
 
 test('digits are never pushed through floating point', () => {
   // 900719925474.099350 has no exact floating-point form, and 1.0005 is stored just under itself.
   assert.equal(display('900719925474.099350', 'kg', US), '900,719,925,474.099 kg');
-  assert.equal(display('999999999999.999600', 'kg', US), '1,000,000,000,000.000 kg');
+  assert.equal(display('999999999999.999600', 'kg', US), '1,000,000,000,000 kg');
   // Halves go to the even digit, as on the iPad.
-  assert.equal(display('1.000500', 'kg', US), '1.000 kg');
+  assert.equal(display('1.000500', 'kg', US), '1 kg');
   assert.equal(display('1.001500', 'kg', US), '1.002 kg');
   assert.equal(display('1.000501', 'kg', US), '1.001 kg');
 });
@@ -131,7 +131,7 @@ test('the ingredient answer carries what its screens read', () => {
   const beef = fixture<IngredientDetail>('ingredient-beef');
   has(beef.ingredient, ['id', 'name', 'baseUnit', 'lowStockThreshold', 'onHand', 'reserved', 'available', 'status', 'quarantined', 'estimated', 'usedToday', 'wastedToday'], 'ingredient');
   has(beef, ['conversions', 'reservations', 'movements', 'nextBeforeSequence', 'counts', 'usedByRecipes'], 'ingredient answer');
-  assert.equal(display(beef.ingredient.usedToday, 'kg', US), '0.300 kg');
+  assert.equal(display(beef.ingredient.usedToday, 'kg', US), '0.3 kg');
   for (const r of beef.reservations) has(r, ['id', 'quantity', 'orderId', 'orderReference', 'itemName', 'portionNo'], 'reservation');
   for (const c of beef.counts) has(c, ['id', 'status', 'expectedAtCutoff', 'observedQuantity', 'timing', 'adjustment', 'statusReason', 'finalizedBy', 'finalizedAt'], 'count');
   const [correction, spoilage, , forTicket, opening] = beef.movements as [Movement, Movement, Movement, Movement, Movement];
@@ -184,17 +184,17 @@ test('history keeps its older pages while the newest page is read again', () => 
 });
 
 test('a one-step count says what it did', () => {
-  assert.equal(countSaved({ adjustment: '-0.350000' }, 'kg'), 'Count saved. On hand changed by −0.350 kg.');
+  assert.equal(countSaved({ adjustment: '-0.350000' }, 'kg'), 'Count saved. On hand changed by −0.35 kg.');
   assert.equal(countSaved({ adjustment: '0.000000' }, 'kg'), 'Count saved. It matched the books.');
   assert.equal(countSaved(undefined, 'kg'), 'Count saved');
 });
 
 test('what changed stock is said with what is on hand now', () => {
-  assert.equal(withOnHand('Stock added', { onHand: '6.500000' }, 'kg'), 'Stock added. 6.500 kg on hand now.');
-  assert.equal(withOnHand(countSaved({ adjustment: '-0.350000' }, 'kg'), { onHand: '2.000000' }, 'kg'), 'Count saved. On hand changed by −0.350 kg. 2.000 kg on hand now.');
+  assert.equal(withOnHand('Stock added', { onHand: '6.500000' }, 'kg'), 'Stock added. 6.5 kg on hand now.');
+  assert.equal(withOnHand(countSaved({ adjustment: '-0.350000' }, 'kg'), { onHand: '2.000000' }, 'kg'), 'Count saved. On hand changed by −0.35 kg. 2 kg on hand now.');
   assert.equal(withOnHand('Waste recorded', { onHand: '-2.000000' }, 'each'), 'Waste recorded. -2 each on hand now.');
   assert.equal(withOnHand('Stock added', {}, 'kg'), 'Stock added', 'no figure is made up when the server gave none');
-  assert.equal(countFinalized({ status: 'finalized', onHand: '3.000000' }, 'kg'), 'Count finalized. 3.000 kg on hand now.');
+  assert.equal(countFinalized({ status: 'finalized', onHand: '3.000000' }, 'kg'), 'Count finalized. 3 kg on hand now.');
   assert.equal(countFinalized({ status: 'needs_recount' }, 'kg'), 'Stock count marked for recount. On hand stays as it was.');
 });
 
@@ -202,7 +202,7 @@ test('the recipe answers carry what the recipe screens read', () => {
   const [burger] = fixture<RecipeList>('recipes').recipes;
   assert.ok(burger);
   has(burger, ['id', 'name', 'currentVersionId', 'versionNumber', 'components', 'modifierRules', 'menuItems'], 'recipe');
-  assert.equal(componentText(burger), '1 each Burger buns · 0.150 kg Ground beef');
+  assert.equal(componentText(burger), '1 each Burger buns · 0.15 kg Ground beef');
   assert.deepEqual(burger.modifierRules.map(ruleText), ['No stock change']);
   assert.equal(ruleText({ externalModifierId: 'x', effect: 'adjust', ingredientId: 'i', ingredient: 'Burger buns', baseUnit: 'each', deltaBaseQuantity: '-1.000000', modifierName: 'No bun' }), '−1 each Burger buns');
   for (const v of fixture<RecipeVersions>('recipe-versions').versions) has(v, ['id', 'versionNumber', 'current', 'publishedAt', 'publishedBy', 'components', 'openTickets'], 'version');

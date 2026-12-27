@@ -1,4 +1,4 @@
-// Exact quantities, as in ios/Relay/Core/Support.swift. The server sends decimal strings; they
+// Exact quantities, read as ios/Relay/Core/Support.swift reads them. The server sends decimal strings; they
 // are read, rounded and written as text here and never pass through a floating-point number.
 import { t } from '../i18n.ts';
 
@@ -80,16 +80,16 @@ export function entryUnits(baseUnit: string, packs: string[] = []): string[] {
   return [...new Set([baseUnit, ...packs, ...related])].filter(Boolean);
 }
 
-/** The number alone. Weights and volumes keep three places ("4.850"); counts drop trailing zeros. */
-export function amount(text: string | null | undefined, unit?: string | null, locale?: string): string {
+/** The number alone, exact to three places and without zeros that say nothing: "4.85", "5". */
+export function amount(text: string | null | undefined, locale?: string): string {
   const value = decimal(text);
   if (!value) return text ?? '—';
-  return written(value, separators(locale), unit && isMeasured(unit) ? 3 : 0, 3, true);
+  return written(value, separators(locale), 0, 3, true);
 }
 
-/** "4.850 kg", "9 each". */
+/** "4.85 kg", "9 each". */
 export function display(text: string | null | undefined, unit?: string | null, locale?: string): string {
-  const number = amount(text, unit, locale);
+  const number = amount(text, locale);
   return unit && decimal(text) ? `${number} ${unitLabel(unit)}` : number;
 }
 
@@ -106,7 +106,7 @@ export function magnitude(text: string): string {
   return text.trim().replace(/^[+-]/, '');
 }
 
-/** A change: "−0.150 kg", "+1 each". */
+/** A change: "−0.15 kg", "+1 each". */
 export function signed(text: string | null | undefined, unit?: string | null, locale?: string): string {
   const direction = sign(text);
   if (direction === null) return text ?? '—';

@@ -44,7 +44,7 @@ export function StationsScreen() {
                 </Empty>
               </Section>
             ) : (
-              <Section title={t('Your stations')} footer={t('Closing a station, or it broke down? Move its work to another one first.')}>
+              <Section title={t('Your stations')} footer={t('Closing a station? Move its work first.')}>
                 {stations.map((station) => (
                   <Row
                     key={station.id}
@@ -64,7 +64,7 @@ export function StationsScreen() {
               </Section>
             )}
             {manage && presets.length > 0 ? (
-              <Section title={t('Ready-made')} footer={t('Tap to add one. Rename it afterwards, or use “Add station” for one with your own name.')}>
+              <Section title={t('Ready-made')}>
                 <div className="s-presets">
                   {presets.map((name) => (
                     <ActionButton key={name} title={name} label={t('Add %@', name)} icon="plus" kind="plain" pending={runner.isPending(`add-${name}`)} disabled={runner.pending.size > 0} onClick={() => void runner.run(`add-${name}`, () => add(name), t('%@ added', name))} testId={`preset-${name}`} />
@@ -73,7 +73,7 @@ export function StationsScreen() {
               </Section>
             ) : null}
             {open?.kind === 'add' ? (
-              <NameSheet title={t('New station')} label={t('Name, e.g. Grill')} confirm={t('Add')} start="" hint={t('The name staff see on tickets and on the station’s screen.')} send={add} done={(label) => runner.confirm(t('%@ added', label))} onClose={close} />
+              <NameSheet title={t('New station')} label={t('Name, e.g. Grill')} confirm={t('Add')} start="" hint={t('Staff see it on tickets and on the station’s screen.')} send={add} done={(label) => runner.confirm(t('%@ added', label))} onClose={close} />
             ) : null}
             {open?.kind === 'rename' ? (
               <NameSheet title={t('Rename station')} label={t('Name')} confirm={t('Save')} start={open.station.label} send={(label) => owner.command('config.updateStation', { stationId: open.station.id, label })} done={(label) => runner.confirm(t('Renamed to %@', label))} onClose={close} />
@@ -114,7 +114,7 @@ function RemoveSheet({ station, others, move, done, onClose }: { station: Statio
   return (
     <ConfirmSheet
       title={t('Remove this station?')}
-      message={t('Its screen stops receiving tickets. Work that is still open there has to go to another station first.')}
+      message={t('Its screen stops receiving tickets. Move its open work to another station first.')}
       confirm={t('Remove %@', station.label)}
       cancel={t('Keep it')}
       instead={needed ? { title: t('Move its work…'), go: move, testId: 'remove-move' } : null}
@@ -151,7 +151,7 @@ function MoveSheet({ station, stations, hides, done, onClose }: { station: Stati
   };
   return (
     <FormSheet title={t('Move the work of %@', station.label)} confirm={hides ? t('Move and remove') : t('Move work')} disabled={!target} runner={runner} submit={submit} onClose={onClose} testId="move-station-sheet">
-      <p className="quiet">{t('Everything %@ still has to do goes to the other station. Portions already started stay started, and stock doesn’t change.', station.label)}</p>
+      <p className="quiet">{t('The other station gets everything %@ still has to do. Started portions stay started.', station.label)}</p>
       <Field label={t('Move it to')}>
         {(id) => <Select id={id} value={to} onChange={setTo} options={[...(others.length === 1 ? [] : [{ value: '', label: t('Choose station') }]), ...others.map((s) => ({ value: s.id, label: s.label }))]} testId="move-to" />}
       </Field>

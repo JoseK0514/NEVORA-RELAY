@@ -82,11 +82,11 @@ const toast = async (page, text) => {
   check(true, `the screen says “${text}”`);
 };
 
-/** The iPad's way of writing a number, worked out here apart from the code under test. */
+/** An amount as the browser writes it, worked out here apart from the code under test. */
 function written(quantity, unit) {
   const each = unit === 'each';
-  const [whole, part] = Number(quantity).toFixed(3).split('.');
-  const digits = each ? String(Number(quantity)) : `${Number(whole).toLocaleString('en-US')}.${part}`;
+  const [whole, part] = String(Number(Number(quantity).toFixed(3))).split('.');
+  const digits = each ? String(Number(quantity)) : `${Number(whole).toLocaleString('en-US')}${part ? `.${part}` : ''}`;
   return `${digits} ${unit}`;
 }
 
@@ -187,12 +187,12 @@ async function stockPart(browser) {
   await look(page, 'record-waste', { dark: true });
   await save(page, 'stock-sheet');
   await figures(page, server, 'Ground beef', { onHand: 6.25, reserved: 0 });
-  check((await text(page, 'stock-today')).includes('Wasted today 0.250 kg'), 'today’s waste is shown: 0.250 kg');
+  check((await text(page, 'stock-today')).includes('Wasted today 0.25 kg'), 'today’s waste is shown: 0.25 kg');
   await id(page, 'action-count').click();
   await look(page, 'count-in-one-step');
   await id(page, 'quantity-field').fill('6');
   await save(page, 'stock-sheet');
-  await toast(page, 'Count saved. On hand changed by −0.250 kg.');
+  await toast(page, 'Count saved. On hand changed by −0.25 kg.');
   await figures(page, server, 'Ground beef', { onHand: 6, reserved: 0 });
 
   say('== Two burgers and one replacement use three portions, never four');
@@ -237,14 +237,14 @@ async function stockPart(browser) {
   await id(page, 'threshold-field').fill('5.5');
   await look(page, 'warning-level');
   await save(page, 'threshold-sheet');
-  await id(page, 'warning-level').filter({ hasText: 'Below 5.500 kg' }).waitFor();
+  await id(page, 'warning-level').filter({ hasText: 'Below 5.5 kg' }).waitFor();
   same(Number((await server.ingredient('Ground beef')).lowStockThreshold), 5.5, 'the warning level on the server');
   await id(page, 'action-conversion').click();
   await id(page, 'pack-name').fill('box');
   await id(page, 'pack-amount').fill('2.5');
   await look(page, 'pack-size');
   await save(page, 'conversion-sheet');
-  await id(page, 'pack-sizes').filter({ hasText: '2.500 kg' }).waitFor();
+  await id(page, 'pack-sizes').filter({ hasText: '2.5 kg' }).waitFor();
   const reverseLastDelivery = async () => {
     await page.locator('[data-testid^="movement-receipt-"]').first().evaluate((el) => el.closest('li').querySelector('button').click());
     await id(page, 'reason-sheet').waitFor();
@@ -265,7 +265,7 @@ async function stockPart(browser) {
   await look(page, 'reverse');
   await save(page, 'reason-sheet');
   await page.getByText('Reversed by a later entry').waitFor();
-  same(Number((await server.ingredient('Ground beef')).onHand), 5.45, 'Ground beef after reversing the 1.500 kg delivery');
+  same(Number((await server.ingredient('Ground beef')).onHand), 5.45, 'Ground beef after reversing the 1.5 kg delivery');
   await id(page, 'back').click();
   await figures(page, server, 'Ground beef', { onHand: 5.45, reserved: 0 });
   await id(page, 'action-receive').click();
@@ -349,14 +349,14 @@ async function stockPart(browser) {
   await id(page, 'stock-sheet').waitFor();
   await page.getByRole('button', { name: 'Cancel' }).click();
   await id(page, 'count-open').waitFor();
-  check((await text(page, 'count-expected')).includes('8.950 kg'), 'the count remembers what the books said when it started: 8.950 kg');
+  check((await text(page, 'count-expected')).includes('8.95 kg'), 'the count remembers what the books said when it started: 8.95 kg');
   const beef = await server.ingredient('Ground beef');
   await server.command('inventory.receive', { ingredientId: beef.id, quantity: '1', unit: 'kg' });
   await id(page, 'count-record').click();
   await id(page, 'quantity-field').fill('8.8');
   await look(page, 'count-in-three-steps-amount');
   await save(page, 'stock-sheet');
-  await id(page, 'count-observed').filter({ hasText: '8.800 kg' }).waitFor();
+  await id(page, 'count-observed').filter({ hasText: '8.8 kg' }).waitFor();
   await look(page, 'count-in-three-steps');
   await id(page, 'count-finalize').click();
   await toast(page, 'Count finalized');
@@ -561,7 +561,7 @@ async function stockPart(browser) {
   same(await text(page, 'counted'), 'Enter what you counted.', 'before a number is typed');
   const room = await id(page, 'counted').evaluate((el) => el.offsetHeight);
   await id(page, 'quantity-field').fill('11.6');
-  same(await text(page, 'counted'), 'Sets Potatoes to 11.600 kg on hand.', 'the ingredient, the amount and the unit, right above the button');
+  same(await text(page, 'counted'), 'Sets Potatoes to 11.6 kg on hand.', 'the ingredient, the amount and the unit, right above the button');
   same(await text(page, 'sheet-confirm'), 'Record count', 'and the button says what it does');
   same(await id(page, 'counted').evaluate((el) => el.offsetHeight), room, 'nothing moved when the number came');
   await look(page, 'count-sheet');
@@ -615,7 +615,7 @@ async function stockPart(browser) {
   await id(limited, 'action-count').click();
   await id(limited, 'quantity-field').fill('11');
   await save(limited, 'stock-sheet');
-  await id(limited, 'count-observed').filter({ hasText: '11.000 kg' }).waitFor();
+  await id(limited, 'count-observed').filter({ hasText: '11 kg' }).waitFor();
   check((await id(limited, 'count-finalize').count()) === 0, 'they can count, but applying the count is left to someone who may correct stock');
   same(Number((await server.ingredient('Potatoes')).onHand), 11.6, 'and until then Potatoes stays as it was');
   await look(limited, 'count-waiting-for-a-manager');

@@ -96,7 +96,7 @@ export function Pair({ state, model }: { state: AppState; model: AppModel }) {
           />
         </label>
         <p id="pair-help" className="quiet">
-          {t('A manager creates a pairing code under Devices. It works once and expires after a few minutes.')}
+          {t('A manager creates this code under Devices. It expires after a few minutes.')}
         </p>
         <Refusal text={error} testId="pair-error" />
         <button type="submit" className="button button-action" disabled={!ready || busy} aria-busy={busy || undefined} data-testid="pair-submit">
@@ -237,7 +237,7 @@ function RemovePairing({ context, model, onClose }: { context: DeviceContext; mo
         <>
           <h3>{t('Who is removing it?')}</h3>
           <PersonList people={context.canUnpair} onPick={setPerson} prefix="unpair" />
-          <p className="quiet">{t('Needs the PIN of an owner or manager. Removing the pairing signs this device out of the restaurant until it is paired again.')}</p>
+          <p className="quiet">{t('An owner or manager enters their PIN.')}</p>
         </>
       )}
       <div className="sheet-actions">
@@ -336,7 +336,7 @@ export function PinSheet({ state, model }: { state: AppState; model: AppModel })
   };
   return (
     <Sheet title={t('Enter your PIN')} onClose={close} testId="pin-sheet">
-      <p className="quiet">{t('This screen was left alone. What you tapped is sent after your PIN.')}</p>
+      <p className="quiet">{t('Relay sends what you tapped after your PIN.')}</p>
       {people ? (
         <WhoAndPin people={people} unlock={unlock} title={<h3>{t('Who’s working?')}</h3>} />
       ) : failed ? (
@@ -364,23 +364,15 @@ export function Unlock({ state, model }: { state: AppState; model: AppModel }) {
   const stations = context.stations.map((station) => station.label).join(' + ');
   return (
     <Frame state={state}>
-      <dl className="device">
-        <div>
-          <dt>{t('Restaurant')}</dt>
-          <dd>{context.businessName}</dd>
-        </div>
-        <div>
-          <dt>{t('Location')}</dt>
-          <dd>{context.locationName}</dd>
-        </div>
-        <div>
-          <dt>{t('This device')}</dt>
-          <dd data-testid="device-label">
-            {context.device.label}
-            {context.device.mode === 'expediter' ? ` · ${t('Pass')}` : stations ? ` · ${stations}` : ''}
-          </dd>
-        </div>
-      </dl>
+      <div className="device">
+        <p>
+          <strong>{context.businessName}</strong> · {context.locationName}
+        </p>
+        <p data-testid="device-label">
+          {context.device.label}
+          {context.device.mode === 'expediter' ? ` · ${t('Pass')}` : stations ? ` · ${stations}` : ''}
+        </p>
+      </div>
       {state.notice ? <Banner text={state.notice} tone="warning" testId="access-notice" /> : null}
       <WhoAndPin people={context.staff} unlock={(membershipId, pin) => model.unlock(membershipId, pin)} title={<h2>{t('Who’s working?')}</h2>} />
       <button type="button" className="link" onClick={() => setRemoving(true)} data-testid="remove-pairing-open">

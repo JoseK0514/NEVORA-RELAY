@@ -40,7 +40,7 @@ export function RecipesScreen() {
           <Section>
             {recipes.length === 0 ? (
               <Empty title={t('No recipes yet')} icon="book">
-                {t('A recipe lists the ingredients one portion uses, so selling it reserves and uses the right stock.')}
+                {t('A recipe lists what one portion uses.')}
               </Empty>
             ) : (
               recipes.map((recipe) => (
@@ -116,7 +116,7 @@ export function RecipeScreen({ recipeId }: { recipeId: string }) {
               />
             ) : null}
             {versions.data ? (
-              <Section title={t('Versions')} testId="recipe-versions" footer={t('A ticket keeps the version it was released with. A new version applies to tickets released after it is published.')}>
+              <Section title={t('Versions')} testId="recipe-versions" footer={t('Open tickets keep the version they started with.')}>
                 {versions.data.versions.map((version) => (
                   <div key={version.id} className="s-entry" data-testid={`version-${version.versionNumber}`}>
                     <div className="badges">

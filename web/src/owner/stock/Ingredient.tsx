@@ -60,17 +60,19 @@ export function IngredientScreen({ ingredientId }: { ingredientId: string }) {
         };
         return (
           <>
-            <Section footer={ingredient.estimated ? t('Estimate. Recipe quantities are averages, so the real amount on the shelf can differ until you count.') : undefined}>
+            <Section footer={ingredient.estimated ? t('An estimate until you count.') : undefined}>
               <div className="s-summary">
                 <dl className="s-figures">
                   <Figure label={t('On hand')} text={ingredient.onHand} unit={unit} testId="stock-on-hand" />
                   <Figure label={t('Reserved')} text={ingredient.reserved} unit={unit} testId="stock-reserved" />
                   <Figure label={t('Available')} text={ingredient.available} unit={unit} testId="stock-available" />
                 </dl>
-                <div className="badges">
-                  <StockBadge status={ingredient.status} />
-                  {ingredient.quarantined ? <Badge text={t('Needs recovery review')} tone="critical" /> : null}
-                </div>
+                {ingredient.status === 'ok' && !ingredient.quarantined ? null : (
+                  <div className="badges">
+                    <StockBadge status={ingredient.status} />
+                    {ingredient.quarantined ? <Badge text={t('Needs recovery review')} tone="critical" /> : null}
+                  </div>
+                )}
                 {ingredient.status === 'negative' ? <Remark icon="belowZero" tone="critical">{t('More was used than recorded as received. Count this ingredient to correct it.')}</Remark> : null}
                 {owner.can('inventory.manage') ? (
                   <div className="s-record">
@@ -89,7 +91,7 @@ export function IngredientScreen({ ingredientId }: { ingredientId: string }) {
             </Section>
             {open ? <OpenCount count={open} unit={unit} runner={runner} onSheet={setSheet} /> : null}
             <Section>
-              <Row title={t('Details')} detail={t('History, reserved for tickets, pack sizes, warning level, recipes')} to={`/inventory/${ingredientId}/details`} testId="ingredient-details" />
+              <Row title={t('Details')} detail={t('History, pack sizes, warning level, recipes')} to={`/inventory/${ingredientId}/details`} testId="ingredient-details" />
             </Section>
             <Sheets sheet={sheet} detail={detail} runner={runner} onClose={() => setSheet(null)} />
           </>
@@ -130,7 +132,7 @@ export function IngredientDetailsScreen({ ingredientId }: { ingredientId: string
 
             {open ? <OpenCount count={open} unit={unit} runner={runner} onSheet={setSheet} /> : null}
             {manage && !open ? (
-              <Section footer={t('For a count that takes a while. Deliveries and tickets recorded after you start are kept when the count is finalized.')}>
+              <Section footer={t('For a long count. Relay keeps the deliveries and tickets that come in meanwhile.')}>
                 <div className="s-inset">
                   <ActionButton title={t('Count while stock is moving')} icon="hash" kind="plain" pending={runner.isPending('open-count')} onClick={() => void startLongCount()} testId="action-count-long" />
                 </div>
@@ -245,7 +247,7 @@ function Sheets({ sheet, detail, runner, onClose }: { sheet: OpenSheet | null; d
       return (
         <ConfirmSheet
           title={t('Discard this count?')}
-          message={t('%@ stays at %@ on hand. What was counted is not used, and the count is kept under past counts as discarded.', ingredient.name, display(ingredient.onHand, ingredient.baseUnit))}
+          message={t('%@ stays at %@ on hand. Relay doesn’t use what you counted.', ingredient.name, display(ingredient.onHand, ingredient.baseUnit))}
           confirm={t('Discard count')}
           cancel={t('Keep counting')}
           act={() => owner.command('inventory.voidCount', { countId: sheet.count.id, reason: DISCARDED })}
@@ -269,7 +271,7 @@ function OpenCount({ count, unit, runner, onSheet }: { count: StockCount; unit: 
     if (ok) runner.confirm(countFinalized(result, unit));
   };
   return (
-    <Section title={t('Count in progress')} testId="count-open" footer={t('Stock received or used after the count started is kept: finalizing adjusts only the difference found at the moment the count began.')}>
+    <Section title={t('Count in progress')} testId="count-open" footer={t('Relay keeps what you received or used after the count started.')}>
       <Row title={t('Expected when the count started')} value={display(count.expectedAtCutoff, unit)} testId="count-expected" />
       {counted !== null ? <Row title={t('Counted')} value={display(counted, unit)} testId="count-observed" /> : null}
       {counted !== null && count.timing === 'ambiguous' ? <Remark icon="question" tone="warning">{t('Stock moved during the count and it’s unclear whether it was included.')}</Remark> : null}
@@ -297,7 +299,7 @@ function PastCount({ count, unit }: { count: StockCount; unit: string }) {
   const by = [count.finalizedBy ? t('By %@', count.finalizedBy) : null, count.finalizedAt ? dateTime(count.finalizedAt, zone) : null].filter(Boolean).join(' · ');
   return (
     <div className="s-entry">
-      <CountBadge status={count.status} />
+      {count.status === 'finalized' ? null : <CountBadge status={count.status} />}
       <p className="s-tabular">{[t('Expected %@', display(count.expectedAtCutoff, unit)), t('counted %@', display(count.observedQuantity, unit)), ...(count.adjustment === null ? [] : [t('adjusted %@', signed(count.adjustment, unit))])].join(' · ')}</p>
       {count.statusReason ? <p className="quiet small">{knownReason(count.statusReason)}</p> : null}
       {by ? <p className="quiet small">{by}</p> : null}
@@ -306,7 +308,6 @@ function PastCount({ count, unit }: { count: StockCount; unit: string }) {
 }
 
 function CountBadge({ status }: { status: string }) {
-  if (status === 'finalized') return <Badge text={t('Finalized')} tone="good" />;
   if (status === 'needs_recount') return <Badge text={t('Needs recount')} tone="warning" icon="undo" />;
   if (status === 'void') return <Badge text={t('Discarded')} tone="neutral" icon="wrong" />;
   return <Badge text={status} tone="neutral" />;
@@ -329,7 +330,7 @@ function HistorySection({ ingredientId, detail, runner, onReverse }: { ingredien
     <Section
       title={t('History')}
       testId="history"
-      footer={correct ? t('History is never edited. To undo a delivery, spoilage or opening amount, choose “Reverse” on it.') : t('History is never edited. A correction adds a new entry linked to the one it reverses.')}
+      footer={correct ? t('To undo an entry, choose “Reverse” on it.') : t('History is never edited. A correction adds a new entry linked to the one it reverses.')}
     >
       {history.movements.length === 0 ? <p className="s-inset quiet">{t('No stock changes recorded yet.')}</p> : null}
       <ul>

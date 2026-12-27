@@ -95,7 +95,7 @@ export function PosScreen() {
                     <Tool
                       title={t('Update the menu from the POS')}
                       icon="download"
-                      note={t('Adds new POS items and keeps the recipes and stations you already set.')}
+                      note={t('Adds new items. Your recipes and stations stay.')}
                       pending={runner.isPending('import-menu')}
                       act={() => void updateMenu(connection)}
                       testId="import-menu"
@@ -105,7 +105,7 @@ export function PosScreen() {
                     <Tool
                       title={t('Check for missed tickets')}
                       icon="again"
-                      note={t('Asks the POS for every order changed since the last check and applies anything that was missed.')}
+                      note={t('Looks for orders that didn’t arrive.')}
                       pending={runner.isPending('reconcile')}
                       act={() => void runner.run('reconcile', () => owner.command('pos.reconcile', { connectionId: connection.id }), t('Check requested'))}
                       testId="reconcile"
@@ -209,7 +209,7 @@ function Tool({ title, icon, note, pending, act, testId }: { title: string; icon
 function LocationChoice({ busy, pendingKey, choose }: { busy: boolean; pendingKey: (id: string) => boolean; choose: (externalLocationId: string) => void }) {
   const load = useLoad<ProviderLocations>('/integration/provider-locations');
   return (
-    <Section title={t('Choose the POS location')} footer={t('Tickets from the location you choose arrive in this kitchen. Its menu is imported at the same time.')} testId="pos-locations">
+    <Section title={t('Choose the POS location')} footer={t('Its tickets arrive in this kitchen, and its menu is imported.')} testId="pos-locations">
       {load.data ? (
         <>
           {load.data.locations.length === 0 ? <p className="quiet d-inset">{t('The POS account has no locations yet.')}</p> : null}
@@ -286,7 +286,7 @@ function ConnectSheet({ done, onClose }: { done: (outcome: Outcome) => void; onC
         <strong>{providerName(owner.state.meta?.provider.label ?? 'Simulated POS')}</strong>
         <Badge text={t('Testing')} tone="neutral" icon="hammer" />
       </div>
-      <p className="quiet">{t('This build connects to the Simulated POS only. It sends synthetic tickets through the same path a real POS would use. No real POS is contacted.')}</p>
+      <p className="quiet">{t('This version connects to the Simulated POS only. Its tickets are samples.')}</p>
       <div>
         <label className="choice">
           <input type="checkbox" checked={existing} onChange={(e) => setExisting(e.target.checked)} data-testid="connect-existing" />

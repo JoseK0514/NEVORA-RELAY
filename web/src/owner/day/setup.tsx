@@ -77,7 +77,7 @@ export function SetupScreen() {
       ) : null}
       <OpenDemoSection runner={runner} />
       {TESTING_TOOLS && real && owner.can('pos.manage') && meta?.developmentControls ? (
-        <Section title={t('Testing tools')} footer={t('Sends synthetic tickets through the same intake path a real POS would use.')}>
+        <Section title={t('Testing tools')} footer={t('Sends sample tickets. Relay contacts no real POS.')}>
           <Row to="/setup/simulated-pos" icon="hammer" title={t('Simulated POS')} testId="more-simpos" />
         </Section>
       ) : null}
@@ -120,10 +120,10 @@ function AddLocationSheet({ onClose }: { onClose: () => void }) {
   };
   return (
     <FormSheet title={t('Add location')} confirm={t('Add and open')} disabled={wanted === '' || !/^\d{2}:\d{2}$/.test(cutoff)} runner={runner} submit={submit} onClose={onClose} testId="location-sheet">
-      <p className="quiet">{t('A new location of %@. It starts empty, with its own menu, stock, stations, team and devices.', place?.businessName ?? '')}</p>
+      <p className="quiet">{t('A new location of %@. It starts empty.', place?.businessName ?? '')}</p>
       <Field label={t('Name')}>{(id) => <input id={id} autoComplete="off" maxLength={120} placeholder={t('e.g. Riverside')} value={name} onChange={(e) => setName(e.target.value)} data-testid="new-location-name" />}</Field>
       <ZoneField value={timezone} onChange={setTimezone} />
-      <Field label={t('Service day starts at')} hint={t('Orders placed after midnight but before this time count toward the previous day. You can change this later.')}>
+      <Field label={t('Service day starts at')} hint={t('Earlier orders count toward the day before.')}>
         {(id, describedBy) => <input id={id} type="time" aria-describedby={describedBy} value={cutoff} onChange={(e) => setCutoff(e.target.value.slice(0, 5))} data-testid="new-location-cutoff" />}
       </Field>
     </FormSheet>
@@ -289,7 +289,7 @@ export function RestaurantScreen() {
         <div className="o-card d-form">
           <Field label={t('Name')}>{(id) => <input id={id} autoComplete="off" maxLength={80} value={form.name} onChange={(e) => patch({ name: e.target.value })} data-testid="location-name" />}</Field>
           <ZoneField value={form.timezone} onChange={(timezone) => patch({ timezone })} />
-          <Field label={t('Service day starts at')} hint={t('Orders placed after midnight but before this time count toward the previous day.')}>
+          <Field label={t('Service day starts at')} hint={t('Earlier orders count toward the day before.')}>
             {(id, describedBy) => <input id={id} type="time" aria-describedby={describedBy} value={form.serviceDayCutoff} onChange={(e) => patch({ serviceDayCutoff: e.target.value.slice(0, 5) })} data-testid="cutoff" />}
           </Field>
         </div>
@@ -300,7 +300,7 @@ export function RestaurantScreen() {
             </span>
             <Stepper value={minutes} min={1} max={120} unit={t('min')} label={t('Target time per order, in minutes')} onChange={(targetTicketMinutes) => patch({ targetTicketMinutes })} testId="target" />
           </div>
-          <p className="o-note">{t('From when an order reaches the kitchen until it is handed off. An order that takes longer counts as late on Today, and its clock in the kitchen changes colour at this time.')}</p>
+          <p className="o-note">{t('An order that takes longer counts as late.')}</p>
         </div>
         <div className="d-save">
           <button type="submit" className="button button-action" disabled={!valid || !changed || runner.isPending('save')} aria-busy={runner.isPending('save') || undefined} data-testid="save-settings">
