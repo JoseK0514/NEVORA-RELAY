@@ -6,6 +6,7 @@ struct LegalSheet: View {
     let texts: LegalTexts
     @State var page: LegalPage
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         NavigationStack {
@@ -15,8 +16,12 @@ struct LegalSheet: View {
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
-            // The words run on under the home indicator instead of being cut off above it.
-            .ignoresSafeArea(.container, edges: .bottom)
+            .transaction { transaction in
+                if reduceMotion {
+                    transaction.animation = nil
+                    transaction.disablesAnimations = true
+                }
+            }
             .background(Color(.systemBackground))
             .safeAreaInset(edge: .top, spacing: 0) {
                 // Let the native pager own its transition. Animating this second binding
@@ -52,9 +57,10 @@ private struct LegalPageView: View {
     let texts: LegalTexts
     let page: LegalPage
     @ScaledMetric private var gap = 28
+    @Environment(\.colorSchemeContrast) private var contrast
 
     /// Quieter than the text and still easy to read: the system's secondary gray is too pale for whole sentences.
-    private static let quiet = Color.primary.opacity(0.68)
+    private var quiet: Color { contrast == .increased ? .primary : .primary.opacity(0.82) }
 
     /// The language the app is shown in, which is not always the first one of the device.
     private var spanish: Bool { Bundle.main.preferredLocalizations.first?.hasPrefix("es") == true }
@@ -78,10 +84,10 @@ private struct LegalPageView: View {
                             .font(.largeTitle.bold())
                             .accessibilityAddTraits(.isHeader)
                             .accessibilityIdentifier("legal-title-\(page.rawValue)")
-                        Text(text.intro).font(.title3).foregroundStyle(Self.quiet)
+                        Text(text.intro).font(.title3).foregroundStyle(quiet)
                         if let day = texts.day {
                             Text("Last updated: \(day.formatted(Date.FormatStyle(date: .long, time: .omitted, timeZone: .gmt)))")
-                                .font(.subheadline).foregroundStyle(Self.quiet)
+                                .font(.subheadline).foregroundStyle(quiet)
                         }
                     }
                     ForEach(text.sections) { section in
@@ -99,8 +105,7 @@ private struct LegalPageView: View {
                 .frame(maxWidth: 640, alignment: .leading)
                 .padding(.horizontal, 24)
                 .padding(.top, 20)
-                // Room for the home indicator under the last line.
-                .padding(.bottom, 56)
+                .padding(.bottom, gap)
                 .frame(maxWidth: .infinity)
             }
         }
@@ -109,7 +114,7 @@ private struct LegalPageView: View {
 
 private struct LegalBlockView: View {
     let block: LegalTexts.Block
-    @ScaledMetric private var mark = 24
+    @ScaledMetric(relativeTo: .body) private var mark = 24
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 0) {
@@ -120,6 +125,7 @@ private struct LegalBlockView: View {
             }
             Text(words).lineSpacing(3).tint(.accentColor)
         }
+        .font(.body)
         .accessibilityElement(children: .combine)
     }
 
@@ -147,36 +153,63 @@ extension View {
     }
 }
 
-/// The rows at the foot of Welcome and My account. Without approved texts a release build has none.
-/// The screen opens the page with `legalSheet`.
+/// Each link presents an in-app page with the system sheet transition and dismissal gesture.
+/// The footer stacks when three complete links would not fit, including in iPad split view.
+private struct LegalFooter: View {
+    @Binding var page: LegalPage?
+    let prefix: String
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 20) { links }
+                .fixedSize(horizontal: true, vertical: false)
+            VStack(spacing: 4) { links }
+        }
+        .frame(maxWidth: .infinity)
+        .listRowBackground(Color.clear)
+        .listRowInsets(EdgeInsets(top: 4, leading: 8, bottom: 8, trailing: 8))
+    }
+
+    @ViewBuilder private var links: some View {
+        link("Privacy", .privacy)
+        link("Terms", .terms)
+        link("Support", .support)
+    }
+
+    private func link(_ title: LocalizedStringKey, _ destination: LegalPage) -> some View {
+        Button { page = destination } label: {
+            Text(title)
+                .font(.subheadline.weight(.medium))
+                .underline()
+                .foregroundStyle(Color.accentColor)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityRemoveTraits(.isButton)
+        .accessibilityAddTraits(.isLink)
+        .accessibilityIdentifier("\(prefix)-\(destination.rawValue)")
+    }
+}
+
 struct AboutSection: View {
     @Binding var page: LegalPage?
 
     var body: some View {
         if LegalTexts.shown != nil {
-            FormSection {
-                row("Privacy policy", "hand.raised", .privacy)
-                row("Terms and conditions", "doc.text", .terms)
-                row("Support", "questionmark.circle", .support)
-            }
+            FormSection { LegalFooter(page: $page, prefix: "legal") }
         }
-    }
-
-    private func row(_ title: LocalizedStringKey, _ symbol: String, _ opens: LegalPage) -> some View {
-        Button { page = opens } label: { Label(title, systemImage: symbol).tapRow() }
-            .accessibilityIdentifier("legal-\(opens.rawValue)")
     }
 }
 
-/// Under the button that makes an account. The screen opens the page with `legalSheet`.
 struct AcceptingTerms: View {
     @Binding var page: LegalPage?
 
     var body: some View {
         if LegalTexts.shown != nil {
             FormSection {
-                Button("Terms and conditions") { page = .terms }.accessibilityIdentifier("signup-terms")
-                Button("Privacy policy") { page = .privacy }.accessibilityIdentifier("signup-privacy")
+                LegalFooter(page: $page, prefix: "signup")
             } header: {
                 Text("By creating an account you accept the terms. The privacy policy says what we keep about you.").formIntroduction()
             }

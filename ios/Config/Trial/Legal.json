@@ -1,0 +1,277 @@
+{
+ "approved": "2026-12-27",
+ "written": "2026-12-27",
+ "pages": [
+  {
+   "id": "privacy",
+   "en": {
+    "title": "Privacy policy",
+    "intro": "This private test uses fictional restaurant data. Use only the test account and sample orders. Do not enter customer details, real staff records or payment information.",
+    "sections": [
+     {
+      "id": "use",
+      "heading": "What Relay uses",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Relay stores account and device identifiers, sign-ins, roles, sample orders, inventory changes and a history of actions to run the kitchen, recover from errors and limit access. Network requests can include your IP address, device information and timestamps. If you enable Face ID, your device checks your identity. Relay does not receive your face scan."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "access",
+      "heading": "Who has access",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Authorized VELANI staff handle the trial and support. Render hosts the test service and Neon hosts the databases in the United States. Vercel serves these information pages. Apple handles TestFlight distribution and may share test feedback and crash information with the developer. These providers may process technical information needed to operate their services. Relay does not sell information, display ads or track you across other apps or sites. We do not change this behavior for Do Not Track signals."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "end",
+      "heading": "When the test ends",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "The test databases are scheduled to expire on December 30, 2026 at 11:25 a.m. Puerto Rico time. Access may end sooner. Recovery history, service logs, support correspondence and Apple test records can remain after the test under the applicable retention policies. Do not rely on Relay to preserve your work."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "choices",
+      "heading": "Your choices",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "You may stop testing, remove the app or use My account to request account deletion. Some actions may remain in the history without your name. For questions or to request access, correction or deletion, contact VELANI LLC, 1654 Calle Tulipan, Suite 100, San Juan, PR 00927, at "
+         },
+         {
+          "text": "support@thevelani.com",
+          "mail": "support@thevelani.com"
+         },
+         {
+          "text": ". We will post changes here before they take effect."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "es": {
+    "title": "Política de privacidad",
+    "intro": "Esta prueba privada usa datos ficticios de un restaurante. Usa solo la cuenta de prueba y las órdenes de ejemplo. No ingreses datos de clientes, expedientes de empleados reales ni información de pago.",
+    "sections": [
+     {
+      "id": "use",
+      "heading": "Qué usa Relay",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Relay guarda identificadores de cuentas y dispositivos, inicios de sesión, roles, órdenes de ejemplo, cambios al inventario y un historial de acciones para operar la cocina, recuperarse de errores y limitar el acceso. Las solicitudes de red pueden incluir tu dirección IP, información del dispositivo y la fecha y hora. Si activas Face ID, tu dispositivo verifica tu identidad. Relay no recibe tu imagen facial."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "access",
+      "heading": "Quién tiene acceso",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "El personal autorizado de VELANI atiende la prueba y las solicitudes de ayuda. Render aloja el servicio de prueba y Neon aloja las bases de datos en Estados Unidos. Vercel publica estas páginas informativas. Apple gestiona la distribución por TestFlight y puede compartir comentarios e información sobre fallas con el desarrollador. Estos proveedores pueden procesar la información técnica necesaria para ofrecer sus servicios. Relay no vende información, no muestra anuncios ni te rastrea en otras aplicaciones o sitios. Las señales de no rastrear no cambian estas prácticas."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "end",
+      "heading": "Cuándo termina la prueba",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Las bases de datos de prueba están programadas para vencer el 30 de diciembre de 2026 a las 11:25 a. m., hora de Puerto Rico. El acceso puede terminar antes. El historial de recuperación, los registros técnicos, los mensajes de soporte y los registros de prueba de Apple pueden conservarse por más tiempo según las políticas de retención aplicables. No dependas de Relay para guardar tu trabajo."
+         }
+        ]
+       }
+      ]
+     },
+     {
+      "id": "choices",
+      "heading": "Tus opciones",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Puedes dejar de participar, borrar la aplicación o solicitar la eliminación de tu cuenta en Mi cuenta. Algunas acciones pueden quedar en el historial sin tu nombre. Para preguntas o para solicitar acceso, corrección o eliminación, comunícate con VELANI LLC, 1654 Calle Tulipan, Suite 100, San Juan, PR 00927, en "
+         },
+         {
+          "text": "support@thevelani.com",
+          "mail": "support@thevelani.com"
+         },
+         {
+          "text": ". Publicaremos los cambios aquí antes de que entren en vigor."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "terms",
+   "en": {
+    "title": "Terms and conditions",
+    "intro": "This free internal test is for invited adult testers only.",
+    "sections": [
+     {
+      "id": "details",
+      "heading": "Using the test account",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Use the provided fictional restaurant. Do not run a live kitchen, take payments, share credentials or use real orders. Features and availability can change during testing. Testing ends no later than December 30, 2026 at 11:25 a.m. Puerto Rico time. There is no subscription or purchase. For help or to leave the test, contact "
+         },
+         {
+          "text": "support@thevelani.com",
+          "mail": "support@thevelani.com"
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "es": {
+    "title": "Términos y condiciones",
+    "intro": "Esta prueba interna gratuita es solo para adultos invitados.",
+    "sections": [
+     {
+      "id": "details",
+      "heading": "Uso de la cuenta de prueba",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Usa el restaurante ficticio que te facilitamos. No manejes una cocina real, no cobres, no compartas tus credenciales ni uses órdenes reales. Las funciones y la disponibilidad pueden cambiar durante la prueba. La prueba termina a más tardar el 30 de diciembre de 2026 a las 11:25 a. m., hora de Puerto Rico. No hay suscripciones ni compras. Para recibir ayuda o salir de la prueba, escribe a "
+         },
+         {
+          "text": "support@thevelani.com",
+          "mail": "support@thevelani.com"
+         },
+         {
+          "text": "."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "support",
+   "en": {
+    "title": "Support",
+    "intro": "Internal test only",
+    "sections": [
+     {
+      "id": "details",
+      "heading": "What to include",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "For help with this iPhone or iPad test, email "
+         },
+         {
+          "text": "support@thevelani.com",
+          "mail": "support@thevelani.com"
+         },
+         {
+          "text": "."
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Include your device model, app version, what you tried and what happened. Do not include passwords, PINs, pairing codes or personal information. We aim to reply within two business days, Monday to Friday excluding Puerto Rico public holidays. If the test has ended, the app will no longer connect."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   "es": {
+    "title": "Soporte",
+    "intro": "Solo para la prueba interna",
+    "sections": [
+     {
+      "id": "details",
+      "heading": "Qué incluir",
+      "blocks": [
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Para recibir ayuda con la prueba en tu iPhone o iPad, escribe a "
+         },
+         {
+          "text": "support@thevelani.com",
+          "mail": "support@thevelani.com"
+         },
+         {
+          "text": "."
+         }
+        ]
+       },
+       {
+        "kind": "text",
+        "runs": [
+         {
+          "text": "Incluye el modelo de tu dispositivo, la versión de la aplicación, lo que intentaste hacer y lo que pasó. No incluyas contraseñas, PIN, códigos de vinculación ni información personal. Procuramos contestar en dos días laborables, de lunes a viernes, sin contar los días feriados en Puerto Rico. Cuando termine la prueba, la aplicación dejará de conectarse."
+         }
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

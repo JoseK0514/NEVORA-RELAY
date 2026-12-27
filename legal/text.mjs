@@ -28,9 +28,10 @@ const blocks = (body) =>
 export const ORDER = ['privacy', 'terms', 'support'];
 
 /** Everything, ready to show: { approved, written, pages: [{ id, en, es }] }. */
-export function legal() {
+export function legal(source = { approved, written, pages }) {
+  const { approved: day, written: date, pages: texts } = source;
   const page = (p) => ({ title: p.title, intro: p.intro, sections: p.sections.map(([id, heading, body]) => ({ id, heading, blocks: blocks(body) })) });
-  return { approved, written, pages: ORDER.map((id) => ({ id, en: page(pages[id].en), es: page(pages[id].es) })) };
+  return { approved: day, written: date, pages: ORDER.map((id) => ({ id, en: page(texts[id].en), es: page(texts[id].es) })) };
 }
 
 /** What stands in the way of showing this to people. */

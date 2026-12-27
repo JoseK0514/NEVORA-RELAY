@@ -129,15 +129,35 @@ final class AccountTests: RelayUITestCase {
     func testThePrivacyPolicyTheTermsAndSupport() throws {
         launch(reset: true)
         waitForFirstScreen()
+        checkFooter("legal", labels: ["Privacy", "Terms", "Support"], picture: "welcome")
         readLegal(from: "legal-terms", title: "Terms and conditions", names: ["Privacy", "Terms", "Support"], picture: "legal-en")
         waitFor(element("signin-submit"), "the sign-in screen, after closing the sheet")
         for page in ["privacy", "terms", "support"] { staysOpen("legal-\(page)", page: page) }
         open("go-signup", showing: "signup-name")
-        for page in ["terms", "privacy"] { staysOpen("signup-\(page)", page: page) }
+        checkFooter("signup", labels: ["Privacy", "Terms", "Support"], picture: "signup")
+        for page in ["terms", "privacy", "support"] { staysOpen("signup-\(page)", page: page) }
 
         launch(reset: true, extraArguments: ["-AppleLanguages", "(es)", "-AppleLocale", "es_PR", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
         waitForFirstScreen()
+        checkFooter("legal", labels: ["Privacidad", "Términos", "Soporte"], picture: "spanish-large")
         readLegal(from: "legal-terms", title: "Términos y condiciones", names: ["Privacidad", "Términos", "Soporte"], picture: "legal-es-large")
+    }
+
+    private func checkFooter(_ prefix: String, labels: [String], picture: String) {
+        let links = ["privacy", "terms", "support"].map { element("\(prefix)-\($0)") }
+        scroll(to: links[2], "all three links at the foot of \(picture)")
+        capture("legal-links-\(picture)")
+        var previous: CGRect?
+        for (link, label) in zip(links, labels) {
+            XCTAssertEqual(link.label, label)
+            let frame = link.frame
+            XCTAssertGreaterThanOrEqual(frame.width, 44)
+            XCTAssertGreaterThanOrEqual(frame.height, 44)
+            if let previous {
+                XCTAssertTrue(frame.minX >= previous.maxX || frame.minY >= previous.maxY, "\(label) follows the previous link without overlap")
+            }
+            previous = frame
+        }
     }
 
     /// One tap opens the sheet at its page, and only the person closes it.
@@ -147,6 +167,7 @@ final class AccountTests: RelayUITestCase {
         waitFor(element("legal-title-\(page)"), "the page behind \(row)", timeout: 15, file: file, line: line)
         Thread.sleep(forTimeInterval: 2.5)
         XCTAssertTrue(element("legal-title-\(page)").exists, "The sheet behind \(row) closed by itself", file: file, line: line)
+        XCTAssertTrue(element("legal-title-\(page)").isHittable, "The requested page is visible inside the app", file: file, line: line)
         tap("legal-done", file: file, line: line)
         waitUntil("the sheet is gone") { !self.element("legal-pages").exists }
     }

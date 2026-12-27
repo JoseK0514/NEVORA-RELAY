@@ -31,9 +31,18 @@
 		AA0000000000000000000081 /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Release.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		AA00000000000000000000A0 /* Notices selected by configuration */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (Resources/Legal.json,);
+			target = AA0000000000000000000030 /* Relay */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		AA0000000000000000000010 /* Relay */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (AA00000000000000000000A0 /* Notices selected by configuration */,);
 			path = Relay;
 			sourceTree = "<group>";
 		};
@@ -114,6 +123,7 @@
 				AA0000000000000000000040 /* Sources */,
 				AA0000000000000000000041 /* Frameworks */,
 				AA0000000000000000000042 /* Resources */,
+				AA00000000000000000000A1 /* Copy notices */,
 			);
 			buildRules = (
 			);
@@ -243,6 +253,23 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		AA00000000000000000000A1 /* Copy notices */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			inputPaths = (
+				"$(SRCROOT)/Relay/Resources/Legal.json",
+				"$(SRCROOT)/Config/Trial/Legal.json",
+			);
+			name = "Copy notices";
+			outputPaths = ("$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/Legal.json",);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -eu\ncase \"$CONFIGURATION\" in\n  Acceptance) notices=\"$SCRIPT_INPUT_FILE_1\" ;;\n  Debug|Release) notices=\"$SCRIPT_INPUT_FILE_0\" ;;\n  *) exit 1 ;;\nesac\ncp \"$notices\" \"$SCRIPT_OUTPUT_FILE_0\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		AA0000000000000000000040 /* Sources */ = {
