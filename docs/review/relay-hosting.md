@@ -29,6 +29,8 @@ First confirm that there is no newer full-service host and authorize the followi
 
 ## Fencing, backup and rollback
 
+The [local rehearsal](relay-release-handoff.md#local-https-and-recovery-rehearsal) exercised the deletion gate and an independent registry. The local SQL assumes disposable roles and a sealed administrator. Confirm the actual provider’s ownership and test each grant before deployment.
+
 Before any hosted cutover, take an independently protected backup and restore to a fresh target with inherited application access disabled. Verify checksums, row counts, tenants, RLS, ownership, roles, stock, order history, job states, command receipts, deletion and sequence evidence. Do not copy the registry with operations. Use `RELAY_ACCEPTANCE_RESTORED_OWNER_URL` alongside the original owner URL and synthetic selectors only for the [offline comparison](../recovery-runbook.md#2a-verify-account-deletions-before-starting-any-public-service). No current source or incomplete journal means do not reopen. Local tests do not prove managed recovery. Keep pre-change copies sealed. No down migration that restores personal information.
 
 On failure close ingress, stop and fence the writer and worker, disable trial logins and preserve evidence. Restore the last approved compatible image and database only after reconciling subsequent writes. On a first deployment there is no prior full-service image, so stay offline. Preserve the older private Functions without redirecting clients there. Suspend the paid service within the approved window. Before any irreversible removal get the required data decision. For a distributed beta, expire the affected build and revoke access with separate authority.

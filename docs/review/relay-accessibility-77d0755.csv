@@ -1,0 +1,147 @@
+Source,Simulator,Record,Screen,Xcode advisory,Element,Assessment and follow-up
+77d0755,iphone,1,sign-in,Dynamic Type font sizes are partially unsupported,button “signin-submit”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,iphone,2,sign-in,Dynamic Type font sizes are partially unsupported,text “For 30 days. Leave it off on a device you share.”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,iphone,3,today,Text clipped,text “Finish setting up the kitchen”,The kitchen setup reminder wraps to two lines on the phone and fits on one line on the tablet. Check maximum type.
+77d0755,iphone,4,today,Contrast failed,text “0 sec”,15.64:1 and 16.73:1 on two scan lines in the fading row. Verify clear of the bar in both appearances.
+77d0755,iphone,5,today,Contrast failed,text “Late orders”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+77d0755,iphone,6,today,Contrast failed,text “Longer than 10 min”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+77d0755,iphone,7,today-times,Dynamic Type font sizes are partially unsupported,text “#8656”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,iphone,8,today-times,Dynamic Type font sizes are partially unsupported,text “0 sec”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,iphone,9,today-times,Dynamic Type font sizes are partially unsupported,"text “Time runs from when the order reaches the kitchen until it is handed off. An order is late after 10 min. The target is in Setup, under Restaurant settings.”",Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,iphone,10,today-times,Dynamic Type font sizes are partially unsupported,text “1 min”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,iphone,11,today-times,Dynamic Type font sizes are partially unsupported,text “#0007”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,iphone,12,orders,Text clipped,"element 45 “Ticket, table or item”",Full search hint visible. Verify with keyboard in a narrow window.
+77d0755,iphone,13,orders,Contrast failed,text “#0007”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+77d0755,iphone,14,orders,Contrast failed,text “Dine in · Table 4 · 3:56 AM”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+77d0755,iphone,15,order-detail,Dynamic Type font sizes are partially unsupported,text “Add cheese”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,iphone,16,order-detail,Dynamic Type font sizes are partially unsupported,text “2 × Burger”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,iphone,17,order-detail,Dynamic Type font sizes are partially unsupported,text “Placed”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,iphone,18,order-detail,Dynamic Type font sizes are partially unsupported,"text “Dec 27, 2026 at 4:10 AM”",Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,iphone,19,order-detail,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,iphone,20,order-detail,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,iphone,21,order-detail,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,iphone,22,order-detail,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,iphone,23,order-detail,Text clipped,text “Placed”,Placed and the full date and time are readable. Time wraps below the date on the phone.
+77d0755,iphone,24,order-detail,Text clipped,"text “Dec 27, 2026 at 4:10 AM”",Placed and the full date and time are readable. Time wraps below the date on the phone.
+77d0755,iphone,25,order-detail,Contrast failed,text “In the kitchen”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+77d0755,iphone,26,order-detail,Contrast failed,text “Original order · In progress”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+77d0755,iphone,27,order-detail,Contrast failed,text “Add cheese”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+77d0755,iphone,28,order-detail,Contrast failed,text “No onions”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+77d0755,iphone,29,pass-board,Dynamic Type font sizes are unsupported,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,iphone,30,pass-board,Dynamic Type font sizes are unsupported,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,iphone,31,pass-board,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,iphone,32,pass-board,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,iphone,33,pass-board,Contrast failed,text “Show handed off (1)”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+77d0755,iphone,34,pass-board,Contrast failed,button “handoff-8656”,Disabled while being made. 1.87:1 in the capture. Check that the cook understands why this is unavailable and verify the enabled state separately.
+77d0755,iphone,35,inventory,Text clipped,text “Recipes”,Recipes and Ingredient are legible in the image. Check maximum type and a narrower window.
+77d0755,iphone,36,inventory,Text clipped,element 45 “Ingredient”,Recipes and Ingredient are legible in the image. Check maximum type and a narrower window.
+77d0755,iphone,37,inventory,Contrast failed,text “40 each on hand · 2 each reserved”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+77d0755,iphone,38,inventory,Contrast failed,text “Ground beef”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+77d0755,iphone,39,ingredient-detail,Contrast failed,text “In stock”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+77d0755,iphone,40,ingredient-detail,Contrast failed,text “Waste”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+77d0755,iphone,41,ingredient-detail,Contrast failed,text “Used today 0.000 kg”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+77d0755,iphone,42,ingredient-records,Dynamic Type font sizes are partially unsupported,text “Count while stock is moving”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,iphone,43,ingredient-records,Dynamic Type font sizes are partially unsupported,text “Low-stock warning”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,iphone,44,ingredient-records,Dynamic Type font sizes are partially unsupported,text “Below 1.000 kg”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,iphone,45,ingredient-records,Dynamic Type font sizes are partially unsupported,text “Rename”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,iphone,46,ingredient-records,Text clipped,text “Change low-stock warning”,"Low-stock, rename and count rows are readable in this capture. Verify again with the keyboard and maximum type."
+77d0755,iphone,47,ingredient-records,Text clipped,text “Count while stock is moving”,"Low-stock, rename and count rows are readable in this capture. Verify again with the keyboard and maximum type."
+77d0755,iphone,48,ingredient-records,Text clipped,text “Low-stock warning”,"Low-stock, rename and count rows are readable in this capture. Verify again with the keyboard and maximum type."
+77d0755,iphone,49,ingredient-records,Text clipped,text “Below 1.000 kg”,"Low-stock, rename and count rows are readable in this capture. Verify again with the keyboard and maximum type."
+77d0755,iphone,50,ingredient-records,Text clipped,text “Rename”,"Low-stock, rename and count rows are readable in this capture. Verify again with the keyboard and maximum type."
+77d0755,iphone,51,ingredient-records,Contrast failed,text “For a count that takes a while. Deliveries and tickets recorded after you start are kept when the count is finalized.”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+77d0755,iphone,52,setup,Dynamic Type font sizes are partially unsupported,text “Menu and routing”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,iphone,53,setup,Dynamic Type font sizes are partially unsupported,text “Routing by category”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,iphone,54,setup,Text clipped,text “Menu and routing”,"Setup labels are readable, with wrapping on narrower lines. Verify after scrolling at maximum type."
+77d0755,iphone,55,setup,Text clipped,text “Add location”,"Setup labels are readable, with wrapping on narrower lines. Verify after scrolling at maximum type."
+77d0755,iphone,56,setup,Text clipped,text “Routing by category”,"Setup labels are readable, with wrapping on narrower lines. Verify after scrolling at maximum type."
+77d0755,iphone,57,setup,Text clipped,text “Setup checklist”,"Setup labels are readable, with wrapping on narrower lines. Verify after scrolling at maximum type."
+77d0755,iphone,58,setup,Contrast failed,text “Routing by category”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+77d0755,iphone,59,setup,Contrast failed,text “Stations”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+77d0755,iphone,60,device-locked,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,iphone,61,device-locked,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,iphone,62,device-locked,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,iphone,63,device-locked,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,iphone,64,device-locked,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,iphone,65,device-locked,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,iphone,66,station-board,Dynamic Type font sizes are unsupported,text “Gary Grill”,"Intentional toolbar cap. Full station and cook label, large-content viewer and tap for full-size text. Check actual speech and long press."
+77d0755,iphone,67,station-board,Dynamic Type font sizes are unsupported,text “Grill”,"Intentional toolbar cap. Full station and cook label, large-content viewer and tap for full-size text. Check actual speech and long press."
+77d0755,iphone,68,station-board-row-open,Dynamic Type font sizes are unsupported,text “Gary Grill”,"Intentional toolbar cap. Full station and cook label, large-content viewer and tap for full-size text. Check actual speech and long press."
+77d0755,iphone,69,station-board-row-open,Dynamic Type font sizes are unsupported,text “Grill”,"Intentional toolbar cap. Full station and cook label, large-content viewer and tap for full-size text. Check actual speech and long press."
+77d0755,iphone,70,station-board-row-open,Contrast failed,text “Portion 1”,17.01:1 on the visible phone row. Check on device with the actual kitchen lighting.
+77d0755,iphone,71,station-board-row-open,Contrast failed,text “Ticket 8656”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+77d0755,iphone,72,station-board-row-open,Contrast failed,text “No onions”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+77d0755,iphone,73,order-decision,Dynamic Type font sizes are partially unsupported,text “run-time-1”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,iphone,74,order-decision,Dynamic Type font sizes are partially unsupported,text “Burger changed after cooking started. Now:”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,iphone,75,order-decision,Dynamic Type font sizes are partially unsupported,text “Gluten-free bun”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,iphone,76,order-decision,Contrast failed,text “Original order · In progress”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+77d0755,iphone,77,order-decision,Contrast failed,text “Changes after cooking started”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+77d0755,iphone,78,order-decision,Contrast failed,button “order-decision-replace”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+77d0755,iphone,79,order-decision,Contrast failed,text “Timeline”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+77d0755,iphone,80,order-decision,Contrast failed,text “zone-note”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+77d0755,iphone,81,order-decision,Contrast failed,text “Burger · portion 1”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+77d0755,ipad,82,sign-in,Dynamic Type font sizes are partially unsupported,text “Pair this device with a kitchen”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,ipad,83,sign-in,Dynamic Type font sizes are partially unsupported,text “Set up a restaurant”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,ipad,84,sign-in,Dynamic Type font sizes are partially unsupported,text “I have an invitation code”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,ipad,85,today,Contrast failed,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,ipad,86,today,Contrast failed,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,ipad,87,today,Contrast failed,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,ipad,88,orders,Contrast failed,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,ipad,89,order-detail,Contrast failed,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,ipad,90,order-detail,Contrast failed,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,ipad,91,order-detail,Contrast failed,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,ipad,92,order-detail,Dynamic Type font sizes are partially unsupported,text “run-time-1”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,ipad,93,order-detail,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,ipad,94,order-detail,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,ipad,95,order-detail,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,ipad,96,order-detail,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,ipad,97,order-detail,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,ipad,98,order-detail,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,ipad,99,pass-board,Dynamic Type font sizes are unsupported,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,ipad,100,pass-board,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,ipad,101,pass-board,Contrast failed,text “Show handed off (1)”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+77d0755,ipad,102,pass-board,Contrast failed,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,ipad,103,pass-board,Contrast failed,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,ipad,104,inventory,Contrast failed,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,ipad,105,inventory,Contrast failed,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,ipad,106,inventory,Contrast failed,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,ipad,107,ingredient-detail,Contrast failed,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,ipad,108,ingredient-detail,Dynamic Type font sizes are partially unsupported,text “Used today 0.150 kg”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,ipad,109,ingredient-detail,Dynamic Type font sizes are partially unsupported,text “Wasted today 0.000 kg”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,ipad,110,ingredient-records,Contrast failed,text “Used for a ticket”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+77d0755,ipad,111,ingredient-records,Contrast failed,text “−0.150 kg”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+77d0755,ipad,112,ingredient-records,Contrast failed,"text “Ticket #9656 · Burger · portion 1 · Gary Grill · Test Grill device 9656 · Dec 27, 2026 at 4:17 AM”",Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+77d0755,ipad,113,ingredient-records,Dynamic Type font sizes are partially unsupported,text “Low-stock warning”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,ipad,114,ingredient-records,Dynamic Type font sizes are partially unsupported,text “Used for a ticket”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,ipad,115,ingredient-records,Dynamic Type font sizes are partially unsupported,text “−0.150 kg”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,ipad,116,ingredient-records,Dynamic Type font sizes are partially unsupported,text “Below 1.000 kg”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,ipad,117,ingredient-records,Text clipped,text “Low-stock warning”,"Low-stock, rename and count rows are readable in this capture. Verify again with the keyboard and maximum type."
+77d0755,ipad,118,ingredient-records,Text clipped,text “Below 1.000 kg”,"Low-stock, rename and count rows are readable in this capture. Verify again with the keyboard and maximum type."
+77d0755,ipad,119,setup,Contrast failed,text “My PIN”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+77d0755,ipad,120,setup,Dynamic Type font sizes are partially unsupported,text “Your recovery code isn’t saved yet.”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,ipad,121,setup,Dynamic Type font sizes are partially unsupported,text “My account”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,ipad,122,device-locked,Dynamic Type font sizes are partially unsupported,text “Needs the PIN of an owner or manager. Removing the pairing signs this device out of the restaurant until it is paired again.”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,ipad,123,device-locked,Dynamic Type font sizes are partially unsupported,button “forget-device”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,ipad,124,device-locked,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,ipad,125,device-locked,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,ipad,126,device-locked,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,ipad,127,device-locked,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,ipad,128,device-locked,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,ipad,129,device-locked,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,ipad,130,station-board,Dynamic Type font sizes are unsupported,text “Grill”,"Intentional toolbar cap. Full station and cook label, large-content viewer and tap for full-size text. Check actual speech and long press."
+77d0755,ipad,131,station-board,Dynamic Type font sizes are unsupported,text “Gary Grill”,"Intentional toolbar cap. Full station and cook label, large-content viewer and tap for full-size text. Check actual speech and long press."
+77d0755,ipad,132,station-board-row-open,Dynamic Type font sizes are unsupported,text “Grill”,"Intentional toolbar cap. Full station and cook label, large-content viewer and tap for full-size text. Check actual speech and long press."
+77d0755,ipad,133,station-board-row-open,Dynamic Type font sizes are unsupported,text “Gary Grill”,"Intentional toolbar cap. Full station and cook label, large-content viewer and tap for full-size text. Check actual speech and long press."
+77d0755,ipad,134,order-decision,Contrast failed,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,ipad,135,order-decision,Contrast failed,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,ipad,136,order-decision,Contrast failed,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,ipad,137,order-decision,Contrast failed,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,ipad,138,order-decision,Contrast failed,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,ipad,139,order-decision,Dynamic Type font sizes are partially unsupported,button “order-decision-replace”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,ipad,140,order-decision,Dynamic Type font sizes are partially unsupported,text “Burger changed after cooking started. Now:”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,ipad,141,order-decision,Dynamic Type font sizes are partially unsupported,button “order-decision-retain”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,ipad,142,order-decision,Dynamic Type font sizes are partially unsupported,text “run-time-1”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,ipad,143,order-decision,Dynamic Type font sizes are partially unsupported,text “Gluten-free bun”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+77d0755,ipad,144,order-decision,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,ipad,145,order-decision,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+77d0755,ipad,146,order-decision,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
