@@ -9,6 +9,11 @@
 - Each file runs in its own transaction. A failure rolls that file back and stops.
 - Applied files are recorded in `schema_migrations` with a SHA-256 checksum. If an applied file
   is edited later, the runner refuses to continue. Add a new file instead.
+- Before the first pending file, the runner compares all recorded names and checksums against the
+  start of the sorted release list. Unknown entries, gaps and mismatches stop the upgrade. Preserve
+  the original ledger and investigate the release that wrote it. Never fill gaps by hand.
+- Trial startup, reviewer setup, readiness and offline restore checks require the complete release list.
+  The [012 upgrade test](../backend/test/domain/migration-preflight.test.ts) uses synthetic rows and two concurrent runners.
 - An advisory lock prevents two runners from migrating the same database at once.
 - The runner refuses any database that is not `relay_dev` or `relay_test_*`.
 - Migrations run as the owner role (`relay_owner`). The API runs as `relay_app`, which owns
