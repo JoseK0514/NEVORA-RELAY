@@ -1,0 +1,138 @@
+Source,Simulator,Record,Screen,Xcode advisory,Element,Assessment and follow-up
+26119af,iphone,1,sign-in,Dynamic Type font sizes are partially unsupported,text “For 30 days. Leave it off on a device you share.”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,iphone,2,sign-in,Dynamic Type font sizes are partially unsupported,button “signin-submit”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,iphone,3,today,Contrast failed,text “Remakes”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+26119af,iphone,4,today-times,Dynamic Type font sizes are partially unsupported,"text “Time runs from when the order reaches the kitchen until it is handed off. An order is late after 10 min. The target is in Setup, under Restaurant settings.”",Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,iphone,5,today-times,Dynamic Type font sizes are partially unsupported,text “0 sec”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,iphone,6,today-times,Dynamic Type font sizes are partially unsupported,text “36 sec”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,iphone,7,today-times,Dynamic Type font sizes are partially unsupported,text “#0007”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,iphone,8,today-times,Dynamic Type font sizes are partially unsupported,text “Dine in · Table 4”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,iphone,9,today-times,Dynamic Type font sizes are partially unsupported,text “6:16 AM”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,iphone,10,today-times,Dynamic Type font sizes are partially unsupported,text “#8378”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,iphone,11,today-times,Text clipped,text “Dine in · Table 4”,Table 4 is visible on the times list. Verify while scrolling.
+26119af,iphone,12,orders,Contrast failed,text “Handed off”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+26119af,iphone,13,order-detail,Dynamic Type font sizes are partially unsupported,text “Placed”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,iphone,14,order-detail,Dynamic Type font sizes are partially unsupported,"text “Dec 27, 2026 at 6:19 AM”",Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,iphone,15,order-detail,Text clipped,text “Placed”,"Placed, date and time fit. The time wraps to a second line on iPhone."
+26119af,iphone,16,order-detail,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+26119af,iphone,17,order-detail,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+26119af,iphone,18,order-detail,Text clipped,"text “Dec 27, 2026 at 6:19 AM”","Placed, date and time fit. The time wraps to a second line on iPhone."
+26119af,iphone,19,order-detail,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+26119af,iphone,20,order-detail,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+26119af,iphone,21,order-detail,Contrast failed,text “In the kitchen”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+26119af,iphone,22,order-detail,Contrast failed,text “Original order · In progress”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+26119af,iphone,23,pass-board,Dynamic Type font sizes are unsupported,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+26119af,iphone,24,pass-board,Dynamic Type font sizes are unsupported,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+26119af,iphone,25,pass-board,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+26119af,iphone,26,pass-board,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+26119af,iphone,27,pass-board,Contrast failed,button “handoff-8378”,Disabled with food still being made. 2.74 to 1 on iPhone in Increase Contrast. Check the reason and enabled state with a cook.
+26119af,iphone,28,inventory,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+26119af,iphone,29,inventory,Text clipped,text “Recipes”,Recipes is readable. The phone search field is collapsed. Check maximum text and a narrow window.
+26119af,iphone,30,inventory,Contrast failed,text “Potatoes”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+26119af,iphone,31,ingredient-detail,Contrast failed,text “In stock”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+26119af,iphone,32,ingredient-detail,Contrast failed,text “Wasted today 0.000 kg”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+26119af,iphone,33,ingredient-records,Dynamic Type font sizes are partially unsupported,text “Low-stock warning”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,iphone,34,ingredient-records,Dynamic Type font sizes are partially unsupported,text “Count while stock is moving”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,iphone,35,ingredient-records,Dynamic Type font sizes are partially unsupported,text “Below 1.000 kg”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,iphone,36,ingredient-records,Text clipped,text “Low-stock warning”,The low-stock value and row labels are complete. Check again with the keyboard.
+26119af,iphone,37,ingredient-records,Text clipped,text “Rename”,The low-stock value and row labels are complete. Check again with the keyboard.
+26119af,iphone,38,ingredient-records,Text clipped,text “Count while stock is moving”,The low-stock value and row labels are complete. Check again with the keyboard.
+26119af,iphone,39,ingredient-records,Text clipped,text “Change low-stock warning”,The low-stock value and row labels are complete. Check again with the keyboard.
+26119af,iphone,40,ingredient-records,Text clipped,text “Below 1.000 kg”,The low-stock value and row labels are complete. Check again with the keyboard.
+26119af,iphone,41,ingredient-records,Contrast failed,text “Reserved for tickets”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+26119af,iphone,42,setup,Dynamic Type font sizes are partially unsupported,text “Menu and routing”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,iphone,43,setup,Dynamic Type font sizes are partially unsupported,text “Routing by category”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,iphone,44,setup,Dynamic Type font sizes are partially unsupported,text “Stations”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,iphone,45,setup,Text clipped,text “Add location”,"Location, setup and routing labels fit, with wrapping on iPhone."
+26119af,iphone,46,setup,Text clipped,text “Setup checklist”,"Location, setup and routing labels fit, with wrapping on iPhone."
+26119af,iphone,47,setup,Text clipped,text “Menu and routing”,"Location, setup and routing labels fit, with wrapping on iPhone."
+26119af,iphone,48,setup,Text clipped,text “Routing by category”,"Location, setup and routing labels fit, with wrapping on iPhone."
+26119af,iphone,49,setup,Text clipped,text “Stations”,"Location, setup and routing labels fit, with wrapping on iPhone."
+26119af,iphone,50,setup,Contrast failed,text “Team and devices”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+26119af,iphone,51,setup,Contrast failed,text “Team”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+26119af,iphone,52,device-locked,Dynamic Type font sizes are partially unsupported,text “Restaurant”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,iphone,53,device-locked,Dynamic Type font sizes are partially unsupported,text “Harbor Street Grill”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,iphone,54,device-locked,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+26119af,iphone,55,device-locked,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+26119af,iphone,56,device-locked,Text clipped,text “Restaurant”,Restaurant and the complete business name fit in the device summary.
+26119af,iphone,57,device-locked,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+26119af,iphone,58,device-locked,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+26119af,iphone,59,device-locked,Text clipped,text “Harbor Street Grill”,Restaurant and the complete business name fit in the device summary.
+26119af,iphone,60,station-board,Dynamic Type font sizes are unsupported,text “Grill”,"Intentional toolbar cap. Full station and cook label, large-content viewer and tap for full-size text. Check actual speech and long press."
+26119af,iphone,61,station-board,Dynamic Type font sizes are unsupported,text “Gary Grill”,"Intentional toolbar cap. Full station and cook label, large-content viewer and tap for full-size text. Check actual speech and long press."
+26119af,iphone,62,station-board-row-open,Dynamic Type font sizes are unsupported,text “Grill”,"Intentional toolbar cap. Full station and cook label, large-content viewer and tap for full-size text. Check actual speech and long press."
+26119af,iphone,63,station-board-row-open,Dynamic Type font sizes are unsupported,text “Gary Grill”,"Intentional toolbar cap. Full station and cook label, large-content viewer and tap for full-size text. Check actual speech and long press."
+26119af,iphone,64,order-decision,Dynamic Type font sizes are partially unsupported,text “run-time-1”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,iphone,65,order-decision,Dynamic Type font sizes are partially unsupported,text “Burger changed after cooking started. Now:”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,iphone,66,order-decision,Dynamic Type font sizes are partially unsupported,text “Gluten-free bun”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,iphone,67,order-decision,Contrast failed,text “Original order · In progress”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+26119af,iphone,68,order-decision,Contrast failed,text “run-time-1”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+26119af,iphone,69,order-decision,Contrast failed,button “order-decision-retain”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+26119af,iphone,70,order-decision,Contrast failed,button “order-decision-replace”,7.07 to 1 on the iPhone order detail action. Repeat on hardware in both appearances.
+26119af,iphone,71,order-decision,Contrast failed,text “Timeline”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+26119af,iphone,72,order-decision,Contrast failed,text “zone-note”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+26119af,iphone,73,order-decision,Contrast failed,text “1 × Burger”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+26119af,iphone,74,order-decision,Contrast failed,text “Gluten-free bun”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+26119af,iphone,75,order-decision,Contrast failed,text “Burger changed after cooking started. Now:”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+26119af,iphone,76,order-decision,Contrast failed,text “Stock used”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+26119af,ipad,77,sign-in,Dynamic Type font sizes are partially unsupported,text “Forgot password?”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,ipad,78,sign-in,Dynamic Type font sizes are partially unsupported,text “I have an invitation code”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,ipad,79,sign-in,Dynamic Type font sizes are partially unsupported,text “New here?”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,ipad,80,sign-in,Dynamic Type font sizes are partially unsupported,text “Set up a restaurant”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,ipad,81,order-detail,Contrast failed,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+26119af,ipad,82,order-detail,Contrast failed,text “run-time-1”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+26119af,ipad,83,order-detail,Dynamic Type font sizes are partially unsupported,"text “Dec 27, 2026 at 6:24 AM”",Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,ipad,84,order-detail,Dynamic Type font sizes are partially unsupported,text “Placed”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,ipad,85,order-detail,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+26119af,ipad,86,order-detail,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+26119af,ipad,87,order-detail,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+26119af,ipad,88,order-detail,Text clipped,"text “Dec 27, 2026 at 6:24 AM”","Placed, date and time fit. The time wraps to a second line on iPhone."
+26119af,ipad,89,order-detail,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+26119af,ipad,90,order-detail,Text clipped,text “Placed”,"Placed, date and time fit. The time wraps to a second line on iPhone."
+26119af,ipad,91,pass-board,Contrast failed,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+26119af,ipad,92,pass-board,Contrast failed,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+26119af,ipad,93,pass-board,Dynamic Type font sizes are unsupported,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+26119af,ipad,94,pass-board,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+26119af,ipad,95,ingredient-detail,Contrast failed,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+26119af,ipad,96,ingredient-detail,Dynamic Type font sizes are partially unsupported,text “4.550 kg”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,ipad,97,ingredient-detail,Dynamic Type font sizes are partially unsupported,"text “History, reserved for tickets, pack sizes, warning level, name, recipes”",Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,ipad,98,ingredient-detail,Dynamic Type font sizes are partially unsupported,text “Wasted today 0.000 kg”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,ipad,99,ingredient-detail,Dynamic Type font sizes are partially unsupported,text “Used today 0.150 kg”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,ipad,100,ingredient-detail,Dynamic Type font sizes are partially unsupported,text “4.850 kg”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,ipad,101,ingredient-detail,Dynamic Type font sizes are partially unsupported,text “On hand”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,ipad,102,ingredient-detail,Dynamic Type font sizes are partially unsupported,"text “Estimate. Recipe quantities are averages, so the real amount on the shelf can differ until you count.”",Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,ipad,103,ingredient-detail,Dynamic Type font sizes are partially unsupported,text “0.300 kg”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,ipad,104,ingredient-detail,Dynamic Type font sizes are partially unsupported,text “Available”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,ipad,105,ingredient-detail,Dynamic Type font sizes are partially unsupported,text “Details”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,ipad,106,ingredient-detail,Dynamic Type font sizes are partially unsupported,text “Reserved”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,ipad,107,ingredient-records,Contrast failed,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+26119af,ipad,108,ingredient-records,Dynamic Type font sizes are partially unsupported,text “Below 1.000 kg”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,ipad,109,ingredient-records,Dynamic Type font sizes are partially unsupported,text “Low-stock warning”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,ipad,110,ingredient-records,Text clipped,text “Low-stock warning”,The low-stock value and row labels are complete. Check again with the keyboard.
+26119af,ipad,111,ingredient-records,Text clipped,text “Below 1.000 kg”,The low-stock value and row labels are complete. Check again with the keyboard.
+26119af,ipad,112,setup,Contrast failed,text “Your recovery code isn’t saved yet.”,Unresolved. Measure actual foreground and background with the row scrolled clear of any bar. Repeat in both appearances and Increase Contrast.
+26119af,ipad,113,setup,Dynamic Type font sizes are partially unsupported,text “Devices”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,ipad,114,setup,Dynamic Type font sizes are partially unsupported,text “My account”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,ipad,115,device-locked,Dynamic Type font sizes are partially unsupported,button “forget-device”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,ipad,116,device-locked,Dynamic Type font sizes are partially unsupported,text “Restaurant”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,ipad,117,device-locked,Dynamic Type font sizes are partially unsupported,text “Harbor Street Grill”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,ipad,118,device-locked,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+26119af,ipad,119,device-locked,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+26119af,ipad,120,device-locked,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+26119af,ipad,121,device-locked,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+26119af,ipad,122,device-locked,Text clipped,text “Restaurant”,Restaurant and the complete business name fit in the device summary.
+26119af,ipad,123,device-locked,Text clipped,text “Harbor Street Grill”,Restaurant and the complete business name fit in the device summary.
+26119af,ipad,124,station-board,Dynamic Type font sizes are unsupported,text “Gary Grill”,"Intentional toolbar cap. Full station and cook label, large-content viewer and tap for full-size text. Check actual speech and long press."
+26119af,ipad,125,station-board,Dynamic Type font sizes are unsupported,text “Grill”,"Intentional toolbar cap. Full station and cook label, large-content viewer and tap for full-size text. Check actual speech and long press."
+26119af,ipad,126,station-board-row-open,Dynamic Type font sizes are unsupported,text “Gary Grill”,"Intentional toolbar cap. Full station and cook label, large-content viewer and tap for full-size text. Check actual speech and long press."
+26119af,ipad,127,station-board-row-open,Dynamic Type font sizes are unsupported,text “Grill”,"Intentional toolbar cap. Full station and cook label, large-content viewer and tap for full-size text. Check actual speech and long press."
+26119af,ipad,128,order-decision,Contrast failed,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+26119af,ipad,129,order-decision,Dynamic Type font sizes are partially unsupported,text “Gluten-free bun”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,ipad,130,order-decision,Dynamic Type font sizes are partially unsupported,button “order-decision-replace”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,ipad,131,order-decision,Dynamic Type font sizes are partially unsupported,text “run-time-1”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,ipad,132,order-decision,Dynamic Type font sizes are partially unsupported,button “order-decision-retain”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,ipad,133,order-decision,Dynamic Type font sizes are partially unsupported,text “Burger changed after cooking started. Now:”,Single-size image cannot establish full scaling. Compare across the size range on hardware and verify spoken name.
+26119af,ipad,134,order-decision,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+26119af,ipad,135,order-decision,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+26119af,ipad,136,order-decision,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.
+26119af,ipad,137,order-decision,Text clipped,screen,No element named by the audit. Recheck this screen on hardware with the Accessibility Inspector before disposition.

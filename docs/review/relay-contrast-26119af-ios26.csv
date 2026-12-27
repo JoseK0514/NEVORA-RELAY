@@ -1,0 +1,13 @@
+Screenshot,Region,Bounds in original pixels (left top right bottom),Most frequent RGB,Second most frequent RGB,Sample ratio
+a11y-order-decision,Waiting for a decision,158 1390 671 1587,#3C2D21,#FFB84C,7.68
+a11y-order-decision-ipad,Waiting for a decision,146 1574 736 1633,#3C2D21,#FFB84C,7.68
+a11y-order-decision,Remake with change,166 1848 971 1959,#39393D,#70CBDB,6.16
+pass-remake-action,Remake with change,158 727 995 821,#463C37,#70CBDB,5.74
+pass-remake-action-ipad,Remake with change,940 1305 1494 1378,#463C37,#70CBDB,5.74
+a11y-today,Finish setting up the kitchen,276 600 885 813,#1C1C1E,#FFFFFF,17.01
+a11y-inventory,Recipes,269 1050 679 1169,#1C1C1E,#FFFFFF,17.01
+a11y-inventory-ipad,Recipes,190 452 467 525,#1C1C1E,#FFFFFF,17.01
+a11y-pass-board,Hand off (disabled),434 2069 829 2188,#39393D,#616166,1.87
+a11y-order-detail,Placed,103 1074 442 1169,#1C1C1E,#98989F,5.94
+a11y-order-detail,Date and time,103 1208 790 1429,#1C1C1E,#98989F,5.94
+a11y-inventory,Ingredient,221 600 750 711,#1C1C1F,#98989F,5.93
