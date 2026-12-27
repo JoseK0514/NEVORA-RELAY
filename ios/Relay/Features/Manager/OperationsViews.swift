@@ -523,7 +523,7 @@ struct ExceptionsScreen: View {
             stepSheet(step)
         }
         .task(id: Trigger(change: live.changeCount, status: status)) { await load() }
-        .refreshPOSWork(while: status == "open" && (loader.stale || loader.value?.exceptions.contains { POSWork.active($0.jobState) } == true), reload: load)
+        .refreshPOSWork(while: loader.stale || loader.value?.exceptions.contains { POSWork.active($0.jobState) } == true, reload: load)
         .actionFeedback(runner)
     }
 
@@ -546,17 +546,20 @@ struct ExceptionsScreen: View {
             if let orderId = item.orderId, let reference = item.orderReference, workspace.can("orders.view") {
                 NavigationLink("Open order #\(reference)") { OrderDetailScreen(workspace: workspace, orderId: orderId) }
             }
-            if item.status == "open" {
-                if item.isJob {
+            // History can be the only route back to a dismissed job. A demo has no POS setup screen.
+            if item.isJob, item.status == "open" || item.jobState != "succeeded" {
+                if !item.unconfirmedJobHistory {
                     Text(POSWork.label(item.jobState)).font(.headline).accessibilityIdentifier("pos-job-state")
-                    if let jobID = item.retryJobID {
-                        if workspace.can("exceptions.manage") {
-                            RetryPOSButton(jobID: jobID, runner: runner, reload: load).disabled(loader.stale)
-                        } else {
-                            Text("Ask a manager who can resolve exceptions to retry.")
-                        }
+                }
+                if let jobID = item.retryJobID, loader.value?.exceptions.first(where: { $0.retryJobID == jobID })?.id == item.id {
+                    if workspace.can("exceptions.manage") {
+                        RetryPOSButton(jobID: jobID, runner: runner, reload: load).disabled(loader.stale)
+                    } else {
+                        Text("Ask a manager who can resolve exceptions to retry.")
                     }
                 }
+            }
+            if item.status == "open" {
                 if item.canRecordOutcome && workspace.can("exceptions.manage") {
                     Button(item.isJob ? "Close notice…" : "Resolve…") { step = .resolve(item) }
                         .frame(minHeight: 44)

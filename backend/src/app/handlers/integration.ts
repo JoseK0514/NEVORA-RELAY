@@ -312,13 +312,17 @@ export const retryJob = defineHandler({
     await ctx.tx.query(`UPDATE jobs SET state = 'pending', attempts = 0, next_run_at = now(), finished_at = NULL WHERE id = $1`, [p.jobId]);
     if (job.type === 'ingest') await ctx.tx.query(`UPDATE provider_inbox SET processing_state = 'pending', outcome = NULL WHERE id = $1`, [job.payload.inboxId]);
     // A previous manual disposition stays in history. Restore a visible follow-up on retry.
-    const open = await ctx.tx.maybeOne("SELECT id FROM operational_exceptions WHERE location_id = $1 AND dedupe_key = $2 AND status = 'open'", [ctx.locationId, `job:${job.id}`]);
-    if (!open)
+    const prior = await ctx.tx.maybeOne(
+      "SELECT status, detail FROM operational_exceptions WHERE location_id = $1 AND business_id = $2 AND dedupe_key = $3 ORDER BY (status = 'open') DESC, created_at DESC LIMIT 1",
+      [ctx.locationId, ctx.businessId, `job:${job.id}`],
+    );
+    if (prior?.status !== 'open')
       await openException(ctx, {
         type: job.type === 'ingest' ? 'ORDER_INTAKE_FAILED' : 'RECONCILIATION_FAILED',
         dedupeKey: `job:${job.id}`,
         sourceType: 'job',
         sourceId: job.id,
+        detail: { reference: prior?.detail?.reference },
         summary: job.type === 'ingest' ? 'Waiting for the POS order update.' : 'Waiting for the check for missed tickets.',
       });
     ctx.emit({ type: 'integration.changed', audience: 'management', payload: { jobId: job.id } });

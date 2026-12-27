@@ -149,6 +149,7 @@ describe('Manager recovery of POS work', () => {
     assert.equal((await history(jobId, 'resolved'))[0].resolution, 'dismissed');
     assert.equal((await retry(jobId)).status, 200);
     assert.equal((await history(jobId))[0]?.jobState, 'pending');
+    assert.equal((await history(jobId))[0]?.orderReference, '0407');
     assert.equal((await tickets())[0].portions.length, 1);
     assert.deepEqual(await stock(), ['5.000', '0.150', '4.850']);
     await s.drain();

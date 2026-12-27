@@ -196,7 +196,7 @@ extension ExceptionList.Item {
     var unconfirmedJobHistory: Bool {
         isJob && status == "resolved" && (resolution == "reprocessed" || resolution == "fixed") && jobState != "succeeded"
     }
-    var retryJobID: String? { isJob && status == "open" && jobState == "needs_review" ? sourceId : nil }
+    var retryJobID: String? { isJob && jobState == "needs_review" ? sourceId : nil }
     var canRecordOutcome: Bool { !isJob || jobState == "needs_review" }
 
     /// What is wrong, in a few words, with the dish named when the server names it.

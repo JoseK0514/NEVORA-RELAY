@@ -74,6 +74,14 @@ final class ProblemFixTests: XCTestCase {
         }
     }
 
+    func testDismissedNoticeCanStillLeadToFailedWorkInADemo() throws {
+        for state in ["needs_review", "leased", "pending", "succeeded"] {
+            let row = try problem("ORDER_INTAKE_FAILED", status: "resolved", source: "job", state: state, resolution: "dismissed")
+            XCTAssertEqual(row.retryJobID, state == "needs_review" ? "s" : nil)
+            XCTAssertNotEqual(row.explanation, POSWork.label("succeeded"))
+        }
+    }
+
     func testOnlyTheWorkerCanFixAJob() throws {
         for type in ["ORDER_INTAKE_FAILED", "RECONCILIATION_FAILED"] {
             let legacy = try problem(type, source: "job")
