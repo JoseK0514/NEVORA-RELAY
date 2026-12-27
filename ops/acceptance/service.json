@@ -1,0 +1,26 @@
+{
+  "name": "relay-acceptance-api",
+  "runtime": "node",
+  "repo": "https://github.com/JoseK0514/NEVORA-RELAY",
+  "branch": "codex/relay-hosted-acceptance",
+  "region": "virginia",
+  "plan": "0.5c-512mb",
+  "autoDeploy": "no",
+  "buildCommand": "test -n \"$RELAY_ACCEPTANCE_COMMIT\" && test \"$RENDER_GIT_COMMIT\" = \"$RELAY_ACCEPTANCE_COMMIT\" && npm ci --prefix backend --omit=dev --ignore-scripts --no-audit --no-fund",
+  "startCommand": "node ops/acceptance/render.mjs",
+  "healthCheckPath": "/api/v1/health/ready",
+  "envVars": [
+    {
+      "key": "NODE_VERSION",
+      "value": "24.19.0"
+    },
+    {
+      "key": "RELAY_ENV",
+      "value": "acceptance"
+    },
+    {
+      "key": "RELAY_DATA_MODE",
+      "value": "synthetic"
+    }
+  ]
+}
