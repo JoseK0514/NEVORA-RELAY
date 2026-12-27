@@ -1,9 +1,8 @@
 # Return record: the improvement cycle
 
-**State: iPhone and iPad READY FOR CODEX RAMS, at code commit `2abdd1c`.** Commits after it on `relay-readiness`
-change documents only. It answers Codex's review of `802d112`: `codex-review-802d112.csv`, with before and after in
-`screens/`. Rams has not looked at `2abdd1c`; Codex runs it. This is not the final engineering sign-off: that comes when
-the findings are cleared.
+**State: `87a99a7` is BEING TESTED. Do not review it yet.** It answers the thirteen reviews of the user experience:
+`ux-reviews.csv`. The last version that was ready for review is `2abdd1c`; what this page says about checks is about that
+one until the runs of `87a99a7` are in. Rams has not looked at either; Codex runs it.
 
 The web is in the same branch and passes its checks, but it is not part of this label. It has not yet got the new
 cook's ticket, and it probably has the split row that was corrected on iOS. Both come after iOS, as José asked.
@@ -23,6 +22,7 @@ cook's ticket, and it probably has the split row that was corrected on iOS. Both
 | File | What |
 | --- | --- |
 | `codex-review-802d112.csv` | The 14 findings of Codex's review of `802d112`: what was done and what proves it |
+| `ux-reviews.csv` | What the thirteen reviews of the user experience asked for: eight corrected, what was no fault, what is kept apart and what is still open |
 | `04-rams-findings.csv` | Each of the 56 flags: fixed, already right, duplicate or not applicable, with why and the test |
 | `05-authentication.csv` | The eleven ways in and out: who, which device, evidence on iPhone, iPad, web and server, what failure looks like, status |
 | `workflow-findings.csv` | W01 to W10 |
