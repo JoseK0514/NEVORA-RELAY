@@ -356,7 +356,6 @@ export const WEB_SPANISH: Record<string, string> = {
   'History is never edited. To undo a delivery, spoilage or opening amount, choose “Reverse” on it.': 'El historial nunca se edita. Para deshacer una entrega de proveedor, un desperdicio o una cantidad inicial, elige “Corregir” en su registro.',
   'Reverse this entry: %@, %@': 'Corregir este registro: %1$@, %2$@',
   'Search ingredients': 'Buscar ingredientes',
-  'No results for “%@”': 'No hay resultados para “%@”',
   'Check the spelling or try a new search.': 'Revisa cómo está escrito o busca otra cosa.',
   'Ingredient added: %@, %@ on hand': 'Ingrediente agregado: %1$@, hay %2$@',
   'On hand now': 'Hay ahora',
