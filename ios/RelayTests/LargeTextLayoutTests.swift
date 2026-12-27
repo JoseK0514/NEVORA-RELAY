@@ -185,6 +185,43 @@ final class LargeTextLayoutTests: XCTestCase {
         }
     }
 
+    /// The expediter needs to read the action while waiting for the last dish. Changing
+    /// its availability must leave the same target under the finger.
+    func testHandOffStaysLegibleAndTheSameSizeWhileWaiting() throws {
+        func handoff(disabled: Bool) -> some View {
+            ActionButton(title: String(localized: "Hand off"), symbol: "tray.and.arrow.up.fill", disabled: disabled) {}
+                .background(Color(uiColor: .secondarySystemGroupedBackground))
+        }
+        for style in [UIUserInterfaceStyle.light, .dark] {
+            for contrast in [UIAccessibilityContrast.normal, .high] {
+                for size in [DynamicTypeSize.large, .accessibility5] {
+                    let name = "handoff-\(style == .dark ? "dark" : "light")-\(contrast == .high ? "high" : "normal")-\(size)"
+                    let waiting = try draw(handoff(disabled: true), width: 330, size: size, name: "\(name)-waiting", style: style, contrast: contrast)
+                    let ready = try draw(handoff(disabled: false), width: 330, size: size, name: "\(name)-ready", style: style, contrast: contrast)
+                    XCTAssertEqual(waiting.size, ready.size, name)
+                    for (state, picture) in [("waiting", waiting), ("ready", ready)] {
+                        // Sample inside the button, clear of its rounded ends and border.
+                        let (bytes, width) = try XCTUnwrap(pixels(of: picture))
+                        let height = bytes.count / (4 * width)
+                        var counts: [Colour: Int] = [:]
+                        for y in 12 ..< height - 12 {
+                            for x in width / 4 ..< 3 * width / 4 {
+                                let i = 4 * (y * width + x)
+                                let colour = Colour(red: Double(bytes[i]) / 255, green: Double(bytes[i + 1]) / 255, blue: Double(bytes[i + 2]) / 255)
+                                counts[colour, default: 0] += 1
+                            }
+                        }
+                        let colours = counts.sorted { $0.value > $1.value }.map(\.key)
+                        let fill = try XCTUnwrap(colours.first)
+                        let ink = try XCTUnwrap(colours.dropFirst().first)
+                        let ratio = (max(ink.luminance, fill.luminance) + 0.05) / (min(ink.luminance, fill.luminance) + 0.05)
+                        XCTAssertGreaterThanOrEqual(ratio, 4.5, "\(name) \(state): \(ink) on \(fill)")
+                    }
+                }
+            }
+        }
+    }
+
     /// The quiet words of a form as the system lays them out: its title, a value and its note, each on the
     /// ground it is drawn on. Measured on the pixels, because the system would use a paler grey of its own.
     func testQuietWordsCanBeRead() throws {
@@ -219,11 +256,17 @@ final class LargeTextLayoutTests: XCTestCase {
                     }
                 })),
             ]
-            let traits = UITraitCollection { $0.userInterfaceStyle = .light; $0.accessibilityContrast = contrast }
-            var (red, green, blue, alpha): (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
-            UIColor(Color.quiet).resolvedColor(with: traits).getRed(&red, green: &green, blue: &blue, alpha: &alpha)
-            let wanted = [red, green, blue].map { Int(($0 * 255).rounded()) }
             for (what, form) in forms {
+                // The native menu also honors Increase Contrast on the device, even when the
+                // test window requests normal contrast. SwiftUI's empty text uses the window.
+                let systemContrast = what == "choice" && UIAccessibility.isDarkerSystemColorsEnabled
+                let traits = UITraitCollection {
+                    $0.userInterfaceStyle = .light
+                    $0.accessibilityContrast = systemContrast ? .high : contrast
+                }
+                var (red, green, blue, alpha): (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
+                XCTAssertTrue(UIColor(Color.quiet).resolvedColor(with: traits).getRed(&red, green: &green, blue: &blue, alpha: &alpha))
+                let wanted = [red, green, blue].map { Int(($0 * 255).rounded()) }
                 let name = "quiet-\(what)-light\(contrast == .high ? "-more-contrast" : "")"
                 let picture = try draw(form.frame(height: 420), width: 385, size: .accessibility1, name: name, contrast: contrast)
                 let pixels = try XCTUnwrap(self.pixels(of: picture)?.bytes)

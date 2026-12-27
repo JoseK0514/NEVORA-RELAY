@@ -450,7 +450,7 @@ class RelayUITestCase: XCTestCase {
 
     /// Drags by the distance needed and holds, so the element comes to rest in the upper part of
     /// the screen: clear of the keyboard, and not flung past the top bar. False when it is there.
-    private func dragTowards(_ target: XCUIElement) -> Bool {
+    func dragTowards(_ target: XCUIElement) -> Bool {
         let window = app.frame
         let distance = target.frame.midY - window.height * 0.35
         guard abs(distance) > 24 else { return false }

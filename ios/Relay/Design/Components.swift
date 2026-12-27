@@ -691,6 +691,9 @@ struct ActionButton: View {
                 }
             }
             .font(large ? .title3 : nil)
+            // A waiting action keeps its neutral, disabled fill. The system's default
+            // disabled label all but disappears on it, especially on the Pass board.
+            .foregroundColor(prominent && disabled && !pending ? .primary.opacity(0.90) : nil)
             .frame(maxWidth: .infinity, minHeight: 28)
         }
         .accessibilityValue(pending ? Text("Sending…") : Text(verbatim: ""))

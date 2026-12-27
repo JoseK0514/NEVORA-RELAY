@@ -30,13 +30,13 @@ final class UndoStartTests: RelayUITestCase {
             _ = try api.posSendTicket(ticket: ticket, table: "4", items: [["catalogId": "itm_burger", "qty": "1", "hold": "NONE", "mods": []]])
             let start = reveal("start-\(ticket)-1", "Start for the burger on ticket \(ticket)", timeout: 90)
             try expectBeef(api, used: stillStarted, from: before, "ticket \(ticket) released, nothing started")
-            let step = place(of: start, on: ticket)
+            let step = try place(of: start, on: ticket)
             press(start)
             let undo = element("undo-\(ticket)-1")
             if undo.waitForExistence(timeout: 20) {
                 XCTAssertTrue(undo.label.contains("Undo"), "The button should say Undo, saw “\(undo.label)”")
                 if attempt == 1 { capture("undo-01-offered") }
-                expectSamePlace(element("ready-\(ticket)-1"), on: ticket, as: step, "Ready, with Undo offered, where Start was")
+                try expectSamePlace(element("ready-\(ticket)-1"), on: ticket, as: step, "Ready, with Undo offered, where Start was")
                 XCTAssertLessThanOrEqual(undo.frame.maxY, element("ready-\(ticket)-1").frame.minY, "Undo is above Ready, not beside it")
                 try expectBeef(api, used: stillStarted + Decimal(string: "0.150")!, from: before, "ticket \(ticket) started")
                 undone = try pressUndo(undo, "Start on ticket \(ticket)",
@@ -54,13 +54,13 @@ final class UndoStartTests: RelayUITestCase {
         // Starting again uses the beef once.
         press(waitFor(element("start-\(ticket)-1"), "Start again on ticket \(ticket)", timeout: 20))
         let cooking = waitFor(element("ready-\(ticket)-1"), "the burger cooking", timeout: 40)
-        let step = place(of: cooking, on: ticket)
+        let step = try place(of: cooking, on: ticket)
         try expectBeef(api, used: stillStarted + Decimal(string: "0.150")!, from: before, "started again: one portion, not two and not none")
 
         // After 30 seconds the Start stands and the offer is gone.
         waitUntil("the Undo offer to end 30 seconds after Start", timeout: 60) { !self.element("undo-\(ticket)-1").exists }
         XCTAssertTrue(element("ready-\(ticket)-1").exists, "Ready stays once Undo is gone")
-        expectSamePlace(element("ready-\(ticket)-1"), on: ticket, as: step, "Ready once Undo is gone")
+        try expectSamePlace(element("ready-\(ticket)-1"), on: ticket, as: step, "Ready once Undo is gone")
         capture("undo-03-offer-ended")
         try expectBeef(api, used: stillStarted + Decimal(string: "0.150")!, from: before, "the offer ended: the Start stands")
 
@@ -105,17 +105,19 @@ final class UndoStartTests: RelayUITestCase {
 
         let start = element("start-group-\(ticket)-1")
         scroll(to: start, "one Start for three burgers", maxSwipes: 30)
-        let step = place(of: start, on: ticket)
+        // A sliver above the home indicator can already be hittable.
+        if !app.frame.contains(start.frame), !start.frame.isEmpty { _ = dragTowards(start) }
+        let step = try place(of: start, on: ticket)
         press(start)
         let ready = waitFor(element("ready-group-\(ticket)-1"), "three burgers cooking", timeout: 40)
-        expectSamePlace(ready, on: ticket, as: step, "Ready where Start was")
+        try expectSamePlace(ready, on: ticket, as: step, "Ready where Start was")
         let undo = element("undo-group-\(ticket)-1")
         if undo.waitForExistence(timeout: 5) {
             XCTAssertGreaterThanOrEqual(undo.frame.minY, ready.frame.maxY, "Undo is under Ready, not beside it")
             capture("undo-10-largest-text")
         }
         waitUntil("the time to undo is over", timeout: 60) { !undo.exists }
-        expectSamePlace(ready, on: ticket, as: step, "Ready once Undo is gone")
+        try expectSamePlace(ready, on: ticket, as: step, "Ready once Undo is gone")
 
         scroll(to: element("each-\(ticket)-1"), "the row that opens")
         press(element("each-\(ticket)-1"))
@@ -149,15 +151,44 @@ final class UndoStartTests: RelayUITestCase {
     private struct Place {
         let button: CGRect
         let ticketHeight: CGFloat
+
+        init?(button: CGRect, ticket: CGRect) {
+            for frame in [button, ticket] {
+                guard !frame.isEmpty, !frame.isInfinite, frame.minX.isFinite, frame.minY.isFinite,
+                      frame.maxX.isFinite, frame.maxY.isFinite else { return nil }
+            }
+            self.button = button.offsetBy(dx: -ticket.minX, dy: -ticket.minY)
+            ticketHeight = ticket.height
+        }
     }
 
-    private func place(of button: XCUIElement, on ticket: String) -> Place {
-        let card = element("ticket-\(ticket)").frame
-        return Place(button: button.frame.offsetBy(dx: -card.minX, dy: -card.minY), ticketHeight: card.height)
+    func testTicketMeasurementRejectsMissingFramesAndPreservesMovement() throws {
+        let card = CGRect(x: 8, y: -160, width: 346, height: 1300)
+        let step = CGRect(x: 22, y: 560, width: 318, height: 94)
+        for invalid in [CGRect.null, .zero, .infinite] {
+            XCTAssertNil(Place(button: invalid, ticket: card))
+            XCTAssertNil(Place(button: step, ticket: invalid))
+        }
+        let measured = try XCTUnwrap(Place(button: step, ticket: card))
+        XCTAssertEqual(measured.button, CGRect(x: 14, y: 720, width: 318, height: 94))
+        let moved = try XCTUnwrap(Place(button: step.offsetBy(dx: 2, dy: 0), ticket: card))
+        XCTAssertEqual(moved.button.minX - measured.button.minX, 2)
     }
 
-    private func expectSamePlace(_ button: XCUIElement, on ticket: String, as before: Place, _ what: String, line: UInt = #line) {
-        let now = place(of: button, on: ticket)
+    private func place(of button: XCUIElement, on ticket: String, line: UInt = #line) throws -> Place {
+        let card = element("ticket-\(ticket)")
+        // During Start → Ready, XCTest can report existence before it returns a frame.
+        // Take the first measurable pair, without waiting for a particular position.
+        var measured: Place?
+        waitUntil("the step and ticket \(ticket) have usable frames", timeout: 8, line: line) {
+            measured = Place(button: button.frame, ticket: card.frame)
+            return measured != nil
+        }
+        return try XCTUnwrap(measured, line: line)
+    }
+
+    private func expectSamePlace(_ button: XCUIElement, on ticket: String, as before: Place, _ what: String, line: UInt = #line) throws {
+        let now = try place(of: button, on: ticket, line: line)
         XCTAssertEqual(now.button.minX, before.button.minX, accuracy: 1, "\(what): from the left", line: line)
         XCTAssertEqual(now.button.minY, before.button.minY, accuracy: 1, "\(what): from the top", line: line)
         XCTAssertEqual(now.button.width, before.button.width, accuracy: 1, "\(what): width", line: line)
