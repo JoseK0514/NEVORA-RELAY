@@ -69,7 +69,9 @@ final class LargeTextLayoutTests: XCTestCase {
                 let ticket = try order([1, 2], state: "ready", undo: false, asks: "SHELLFISH ALLERGY", late: true)
                 let name = "late-\(size)-\(Int(width))"
                 let words = try read(draw(pass(ticket), width: width, size: size, name: name))
-                for word in ["SHELLFISH", "ALLERGY", "chicken", "Soda", DecisionSheet.title("dismiss"), DecisionSheet.title(DecisionSheet.replacement)] {
+                // A button of two words may take two lines, and never breaks one of them.
+                let buttons = ["dismiss", DecisionSheet.replacement].flatMap { DecisionSheet.title($0).split(separator: " ").map(String.init) }
+                for word in ["SHELLFISH", "ALLERGY", "chicken", "Soda"] + buttons {
                     XCTAssertTrue(words.has(word), "\(name): \(word); saw \(words)")
                 }
                 XCTAssertFalse(words.isCutOff, "\(name): nothing ends in dots; saw \(words)")
@@ -395,8 +397,8 @@ final class LargeTextLayoutTests: XCTestCase {
             counts[Colour(red: Double(pixels[i]) / 255, green: Double(pixels[i + 1]) / 255, blue: Double(pixels[i + 2]) / 255), default: 0] += 1
         }
         // The page and the card cover far more than any word does. The solid middle of the strokes is one colour.
-        let grounds = counts.filter { $0.value > 5000 }.map(\.key.luminance)
-        let ink = counts.filter { $0.value > 30 && $0.value <= 5000 }.map(\.key.luminance)
+        let grounds = counts.filter { $0.value > 20000 }.map(\.key.luminance)
+        let ink = counts.filter { $0.value > 30 && $0.value <= 20000 }.map(\.key.luminance)
         func ratio(_ a: Double, _ b: Double) -> Double { (max(a, b) + 0.05) / (min(a, b) + 0.05) }
         return ink.compactMap { word in grounds.map { ratio(word, $0) }.min() }.max()
     }

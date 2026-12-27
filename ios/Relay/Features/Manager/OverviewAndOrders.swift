@@ -660,6 +660,7 @@ struct OrderDetailScreen: View {
         ForEach(DecisionSheet.offered(change, to: workspace), id: \.self) { decision in
             Button { deciding = Deciding(order: order, change: change, decision: decision) } label: { Text(DecisionSheet.title(decision)).frame(minHeight: 30) }
                 .buttonStyle(.bordered)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                 .accessibilityIdentifier("order-decision-\(decision)")
         }
     }

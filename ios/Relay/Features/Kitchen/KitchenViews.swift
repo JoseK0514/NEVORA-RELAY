@@ -994,7 +994,9 @@ struct PreparationSummary: View {
     /// What makes this one different. Words about an allergy stand out as strongly as the screen
     /// allows. They are the ticket's own: nothing is added, and their absence is not remarked on.
     private func detail(_ words: String, symbol: String, warns: Bool, crossedOut: Bool = false) -> some View {
-        SymbolAndWords(words: words, symbol: warns ? "exclamationmark.triangle.fill" : symbol)
+        SymbolAndWords(words: words, symbol: warns ? "exclamationmark.triangle.fill" : symbol, joinsEarly: warns)
+            // At the two largest sizes "SHELLFISH" is wider than a phone and would be read in two halves.
+            .dynamicTypeSize(...(warns ? DynamicTypeSize.accessibility3 : .accessibility5))
             .font(warns ? .title3.weight(.bold) : large ? .title3.weight(.semibold) : .headline)
             .foregroundStyle(warns ? Color.statusCritical : Color.primary)
             .strikethrough(crossedOut)
@@ -1695,6 +1697,7 @@ struct ExpediterTicket: View {
         ForEach(DecisionSheet.offered(change, to: workspace), id: \.self) { decision in
             Button { present(decision == DecisionSheet.replacement ? .replacement(order) : .decision(order, change, decision)) } label: { Text(DecisionSheet.title(decision)).frame(minHeight: 30) }
                 .buttonStyle(.bordered)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                 .accessibilityIdentifier("decision-\(decision)-\(order.displayReference)")
         }
     }

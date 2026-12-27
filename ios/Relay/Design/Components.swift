@@ -141,11 +141,13 @@ struct SymbolAndWords: View {
     let words: String
     let symbol: String
     var spacing: CGFloat = 8
+    /// For words that may not be broken in a narrow place: the symbol joins them from a size earlier on.
+    var joinsEarly = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         Group {
-            if typeSize.isAccessibilitySize {
+            if typeSize.isAccessibilitySize || joinsEarly && typeSize >= .xxLarge {
                 (Text(Image(systemName: symbol)) + Text(verbatim: " " + words))
                     .accessibilityLabel(Text(verbatim: words))
             } else {
