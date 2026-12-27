@@ -5,6 +5,13 @@ import XCTest
 /// The app's models must read exactly what the server sends. These fixtures are recorded from the
 /// running API, so a contract change that the app cannot read fails here before it reaches a device.
 final class ContractTests: XCTestCase {
+    func testHostedTrialUsesPrivateAccounts() throws {
+        let data = try Fixture.data("meta")
+        XCTAssertTrue(try JSONDecoder().decode(ServerMeta.self, from: data).allowsSignUp)
+        let trial = String(decoding: data, as: UTF8.self).replacingOccurrences(of: "\"test\"", with: "\"acceptance\"")
+        XCTAssertFalse(try JSONDecoder().decode(ServerMeta.self, from: Data(trial.utf8)).allowsSignUp)
+    }
+
     func testSessionAndAccessResponses() throws {
         let owner = try Fixture.decode(SessionOverview.self, "session-owner")
         XCTAssertEqual(owner.businesses.first?.role, "owner")

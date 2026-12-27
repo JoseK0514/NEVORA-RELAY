@@ -32,6 +32,7 @@ final class AcceptanceLineDeviceTests: RelayUITestCase {
         capture("02-paired-locked")
         unlock(Fixtures.grill)
         waitFor(element("lock-device"), "the station board", timeout: 40)
+        Conductor.signal("line-unlocked")
         Conductor.wait(for: "pass-ready")
 
         // 1. Held: two burgers ordered, nothing released to the kitchen.
@@ -203,6 +204,9 @@ final class AcceptancePassDeviceTests: RelayUITestCase {
             "permissions": ["expedite.view", "kitchen.view", "orders.view", "kitchen.handoff", "kitchen.resolve", "kitchen.remake"],
         ])
 
+        // Serialize the initial keyboard and PIN work on a shared simulator host.
+        // Both boards are live before the first order, including the held-ticket check.
+        Conductor.wait(for: "line-unlocked")
         let code = try api.pairingCode(label: "Pass tablet", mode: "expediter")
         launch(reset: true)
         waitForFirstScreen("signin-submit", "the sign-in screen")
@@ -286,6 +290,7 @@ final class MissingTicketManagerTests: RelayUITestCase {
         waitForFirstScreen()
         signIn()
         waitFor(element("today-completed"), "the manager's day", timeout: 60)
+        Conductor.signal("manager-signed-in")
         Conductor.wait(for: "grill-listening")
         _ = try HTTP.send("POST", "\(conductor)/intake/pause")
         _ = try api.posSendTicket(ticket: "0407", table: "8", items: [["catalogId": "itm_burger", "qty": "1", "hold": "NONE", "mods": []]])
@@ -295,6 +300,7 @@ final class MissingTicketManagerTests: RelayUITestCase {
         scroll(to: element("more-exceptions"), "Exceptions")
         tap("more-exceptions", opening: "retry-pos-job")
         XCTAssertTrue(element("pos-job-state").label.contains("Failed"))
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '0407'")).firstMatch.exists, "The manager must know which order is missing")
         capture("u11-01-failed")
         tap("retry-pos-job")
         waitUntil("retry queued, with no second retry action") {
@@ -325,6 +331,7 @@ final class MissingTicketKitchenTests: RelayUITestCase {
     func testOneTicketAppearsOnTheStation() throws {
         let api = try OwnerAPI()
         let grill = try XCTUnwrap(api.stations()["Grill"])
+        Conductor.wait(for: "manager-signed-in")
         let code = try api.pairingCode(label: "Grill 407", mode: "station", stationIds: [grill])
         launch(reset: true)
         waitForFirstScreen()

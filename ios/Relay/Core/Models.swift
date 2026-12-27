@@ -92,6 +92,7 @@ struct ServerMeta: Decodable {
     let trustedDeviceDays: Int?
     /// Without it, everything that needs a message is left out.
     var sendsEmail: Bool { email?.available == true }
+    var allowsSignUp: Bool { environment.name != "acceptance" }
 }
 
 struct SessionOverview: Decodable {

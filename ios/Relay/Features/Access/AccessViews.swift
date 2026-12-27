@@ -64,10 +64,12 @@ struct WelcomeView: View {
                     .accessibilityIdentifier("go-forgot-password")
                 }
                 FormSection("New here?") {
-                    NavigationLink(value: Route.signUp) {
-                        Label("Set up a restaurant", systemImage: "building.2")
+                    if model.meta?.allowsSignUp == true {
+                        NavigationLink(value: Route.signUp) {
+                            Label("Set up a restaurant", systemImage: "building.2")
+                        }
+                        .accessibilityIdentifier("go-signup")
                     }
-                    .accessibilityIdentifier("go-signup")
                     NavigationLink(value: Route.invitation) {
                         Label("I have an invitation code", systemImage: "envelope.open")
                     }

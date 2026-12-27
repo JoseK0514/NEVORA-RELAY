@@ -88,11 +88,14 @@ struct KitchenShell: View {
     private var whoInFull: some View {
         VStack(alignment: .leading, spacing: 10) {
             ForEach(mode == .station && !stations.isEmpty ? stations : [place], id: \.self) { name in
-                Text(name).font(.headline)
+                Text(name).font(.headline).accessibilityAddTraits(.isHeader)
             }
             Label(workspace.userName, systemImage: "person.fill")
                 .spoken(as: workspace.userName)
                 .accessibilityIdentifier("who-full-name")
+            Button("Done") { showsWho = false }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
         }
         .fixedSize(horizontal: false, vertical: true)
         .padding()

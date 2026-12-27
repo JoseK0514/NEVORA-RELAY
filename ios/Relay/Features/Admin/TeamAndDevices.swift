@@ -133,7 +133,7 @@ struct TeamScreen: View {
                 .accessibilityElement(children: .combine)
                 // A swipe never cancels on its own: the code would stop working with no way back.
                 .swipeActions(allowsFullSwipe: false) {
-                    Button("Cancel invitation") { canceling = invitation }.tint(Color.statusCritical)
+                    Button("Cancel invitation", role: .destructive) { canceling = invitation }
                 }
                 .contextMenu {
                     Button(role: .destructive) { canceling = invitation } label: { Label("Cancel invitation", systemImage: "xmark.circle") }
@@ -565,7 +565,7 @@ struct DevicesScreen: View {
                             .accessibilityIdentifier("device-options-\(device.label)")
                         }
                         .swipeActions(allowsFullSwipe: false) {
-                            Button("Remove") { revoking = device }.tint(Color.statusCritical)
+                            Button("Remove", role: .destructive) { revoking = device }
                         }
                         .accessibilityElement(children: .contain)
                         .accessibilityIdentifier("device-\(device.label)")

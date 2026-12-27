@@ -1,5 +1,5 @@
 // Composition root: builds the dependencies every process shares. The simulated provider is
-// wired only in development and verification environments (config refuses any other).
+// wired only in synthetic environments, including the dedicated acceptance launcher.
 import { SampleOrdersAdapter } from './adapters/sample.ts';
 import { SimulatedPosAdapter } from './adapters/simulated.ts';
 import type { AppDeps } from './app/executor.ts';
@@ -19,7 +19,7 @@ export interface Runtime {
   simulatorClient: SimulatorClient;
   deps: AppDeps;
   integration: IntegrationDeps;
-  /** Mail stays here: config refuses every environment but development and test. */
+  /** Only the local development/test launchers attach this mailbox. */
   mailbox: TestMailbox;
   close(): Promise<void>;
 }

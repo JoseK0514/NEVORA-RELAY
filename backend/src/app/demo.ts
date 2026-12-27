@@ -22,7 +22,7 @@ export async function isDemo(ctx: Pick<LocationCtx, 'tx' | 'businessId'>): Promi
   return (await ctx.tx.one<{ demo: boolean }>('SELECT demo_for IS NOT NULL AS demo FROM businesses WHERE id = $1', [ctx.businessId])).demo;
 }
 
-async function putSampleOrder(ctx: LocationCtx): Promise<{ orderNumber: string; externalOrderId: string }> {
+export async function putSampleOrder(ctx: LocationCtx): Promise<{ orderNumber: string; externalOrderId: string }> {
   // The location row is locked, so two people tapping at once get two different numbers.
   const conn = await ctx.tx.maybeOne(`SELECT id, external_merchant_id FROM pos_connections WHERE location_id = $1 AND provider = 'sample' AND status <> 'disconnected'`, [
     ctx.locationId,

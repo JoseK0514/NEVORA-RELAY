@@ -57,14 +57,21 @@ final class TodayAttentionTests: XCTestCase {
 
 final class ProblemFixTests: XCTestCase {
     private func problem(_ type: String, status: String = "open", source: String = "order_line", sourceId: String? = "s", item: String? = "Burger",
-                         menuItemId: String? = nil, recipeId: String? = nil, state: String? = nil) throws -> ExceptionList.Item {
+                         menuItemId: String? = nil, recipeId: String? = nil, state: String? = nil, resolution: String? = nil) throws -> ExceptionList.Item {
         func text(_ value: String?) -> String { value.map { "\"\($0)\"" } ?? "null" }
         let json = """
-        {"id":"p","type":"\(type)","jobState":\(text(state)),"sourceType":"\(source)","sourceId":\(text(sourceId)),"summary":"The server's words","status":"\(status)","resolution":null,
+        {"id":"p","type":"\(type)","jobState":\(text(state)),"sourceType":"\(source)","sourceId":\(text(sourceId)),"summary":"The server's words","status":"\(status)","resolution":\(text(resolution)),
          "resolutionNote":null,"resolvedAt":null,"resolvedBy":null,"createdAt":"2026-01-15T17:30:00.000Z","orderId":"o","orderReference":"0042",
          "itemName":\(text(item)),"menuItemId":\(text(menuItemId)),"recipeId":\(text(recipeId))}
         """
         return try RelayJSON.decoder.decode(ExceptionList.Item.self, from: Data(json.utf8))
+    }
+
+    func testLegacyHistoryIsNotConfirmation() throws {
+        for state in [nil, "pending", "needs_review", "leased", "retry_wait", "succeeded"] as [String?] {
+            let entry = try problem("ORDER_INTAKE_FAILED", status: "resolved", source: "job", state: state, resolution: "reprocessed")
+            XCTAssertEqual(entry.explanation == POSWork.label("succeeded"), state == "succeeded")
+        }
     }
 
     func testOnlyTheWorkerCanFixAJob() throws {

@@ -192,6 +192,10 @@ enum POSWork {
 
 extension ExceptionList.Item {
     var isJob: Bool { sourceType == "job" || type == "ORDER_INTAKE_FAILED" || type == "RECONCILIATION_FAILED" }
+    // Earlier servers wrote "reprocessed" on enqueue. A legacy history row alone proves nothing.
+    var unconfirmedJobHistory: Bool {
+        isJob && status == "resolved" && (resolution == "reprocessed" || resolution == "fixed") && jobState != "succeeded"
+    }
     var retryJobID: String? { isJob && status == "open" && jobState == "needs_review" ? sourceId : nil }
     var canRecordOutcome: Bool { !isJob || jobState == "needs_review" }
 
@@ -227,6 +231,7 @@ extension ExceptionList.Item {
     /// a problem that is over, where it is the record of what happened.
     var explanation: String {
         if isJob {
+            if unconfirmedJobHistory { return POSWork.label(jobState) }
             if status == "resolved" {
                 return resolution == "reprocessed" ? POSWork.label("succeeded") : String(localized: "The notice was closed without confirming the update.")
             }

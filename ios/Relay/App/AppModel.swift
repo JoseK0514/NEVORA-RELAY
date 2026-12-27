@@ -353,6 +353,7 @@ final class AppModel: ObservableObject {
             do {
                 let answer: CodeSaved = try await api.post("/auth/recovery-code/saved", body: ["code": .string(code)])
                 guard api.sessionToken == sessionToken else { return }
+                codeReceiptMissing = false
                 if let createdAt = answer.createdAt { confirmedCode = createdAt }
             } catch {
                 // The code remains valid. Do not keep its plaintext for a later attempt.

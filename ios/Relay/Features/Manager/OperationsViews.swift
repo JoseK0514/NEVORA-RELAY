@@ -252,7 +252,8 @@ struct IntegrationScreen: View {
                             Spacer()
                             if runner.isPending("map-\(location.id)") { ProgressView() }
                         }
-                        .frame(minHeight: 32)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                     }
                     .disabled(runner.busy)
                     .accessibilityIdentifier("pos-location-\(location.name)")
@@ -563,7 +564,9 @@ struct ExceptionsScreen: View {
                         .accessibilityIdentifier("resolve-exception")
                 }
             } else {
-                ValueRow(label: String(localized: "Resolution"), value: ResolveExceptionSheet.outcomeName(item.resolution ?? item.status))
+                if !item.unconfirmedJobHistory {
+                    ValueRow(label: String(localized: "Resolution"), value: ResolveExceptionSheet.outcomeName(item.resolution ?? item.status))
+                }
                 if let note = item.resolutionNote { ValueRow(label: String(localized: "Note"), value: note) }
                 if let by = item.resolvedBy, let at = item.resolvedAt {
                     ValueRow(label: String(localized: "Resolved by"), value: "\(by) · \(Format.dateTime(at, timeZone: workspace.timeZone))")
@@ -1217,7 +1220,8 @@ struct TimeZonePicker: View {
                             Image(systemName: "checkmark").accessibilityLabel(Text("Selected"))
                         }
                     }
-                    .frame(minHeight: 32)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
                 .accessibilityIdentifier("zone-\(identifier)")
             }

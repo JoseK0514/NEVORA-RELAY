@@ -273,6 +273,7 @@ const SENTENCES: Record<string, string> = {
   'Waiting for the POS order update.': 'Esperando la actualización de la orden del punto de venta.',
   'Waiting for the check for missed tickets.': 'Esperando la búsqueda de órdenes que faltan.',
   'Worker confirmed: %@': 'El sistema confirmó el resultado: %@',
+  'Use the test account provided for this trial.': 'Usa la cuenta que recibiste para esta prueba.',
   'This work is not waiting for review.': 'Este trabajo no está esperando revisión.',
   'A balance is reconciled by accepting it or entering a counted quantity.': 'Una cantidad se revisa aceptándola o escribiendo lo que se contó.',
   'An order is reconciled by confirming its current state against the POS and the pass.': 'Una orden se revisa comparando cómo está con el punto de venta y con el pase.',
