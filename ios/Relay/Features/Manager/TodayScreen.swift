@@ -1,18 +1,26 @@
 import SwiftUI
 
+/// Publish setup with the numbers. The first render of a new restaurant needs both
+/// to show the setup link instead of a disconnected POS warning.
+private struct TodaySnapshot {
+    let today: Today
+    let setup: SetupProgress?
+}
+
 /// Today and its lists must both refresh when a ticket ages past the target, even with
 /// a quiet event stream. Never change a count locally: get the numbers and rows together.
 private struct TodayContent<Content: View>: View {
     @Environment(\.scenePhase) private var phase
+    @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
-    @StateObject private var loader = Loader<Today>()
+    @StateObject private var loader = Loader<TodaySnapshot>()
     @State private var nextCheck: ContinuousClock.Instant?
-    let fetch: () async throws -> Today
-    @ViewBuilder let content: (Today) -> Content
+    let includeSetup: Bool
+    @ViewBuilder let content: (Today, SetupProgress?) -> Content
 
     var body: some View {
-        LoadedContent(loader: loader, retry: load) { today in
-            content(today).refreshable { await load() }
+        LoadedContent(loader: loader, retry: load) { snapshot in
+            content(snapshot.today, snapshot.setup).refreshable { await load() }
         }
         .task(id: phase == .active ? live.changeCount : nil) {
             guard phase == .active else { return }
@@ -27,9 +35,15 @@ private struct TodayContent<Content: View>: View {
     }
 
     private func load() async {
-        await loader.load(fetch)
+        await loader.load {
+            let today: Today = try await model.get("/today")
+            var setup: SetupProgress?
+            if includeSetup { setup = try? await model.get("/setup") }
+            try Task.checkCancellation()
+            return TodaySnapshot(today: today, setup: setup)
+        }
         guard !Task.isCancelled else { return }
-        guard let today = loader.value,
+        guard let today = loader.value?.today,
               let delay = Today.nextLateCheck(in: today.tickets, targetMinutes: today.targetTicketMinutes) else {
             nextCheck = nil
             return
@@ -45,12 +59,11 @@ struct TodayScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
     @StateObject private var demoRunner = ActionRunner()
-    @State private var setup: SetupProgress?
     let workspace: Workspace
     @Binding var tab: ManagerTab
 
     var body: some View {
-        TodayContent(fetch: fetch) { today in
+        TodayContent(includeSetup: workspace.canAny(["config.manage", "business.manage"])) { today, setup in
             List {
                 if live.interrupted {
                     FormSection {
@@ -59,7 +72,7 @@ struct TodayScreen: View {
                             .accessibilityIdentifier("connection-banner")
                     }
                 }
-                attention(today)
+                attention(today, setup: setup)
                 if workspace.isDemo, workspace.canAny(["config.manage", "pos.manage"]) { DemoSection(runner: demoRunner) }
                 FormSection {
                     number(.completed, id: "today-completed", title: String(localized: "Orders completed"), value: "\(today.numbers.ordersCompleted)",
@@ -164,7 +177,7 @@ struct TodayScreen: View {
 
     /// The sentence at the top of Today: the most urgent thing, opening where it is handled, or that
     /// there is nothing. Whatever else needs someone follows as a row of its own.
-    @ViewBuilder private func attention(_ today: Today) -> some View {
+    @ViewBuilder private func attention(_ today: Today, setup: SetupProgress?) -> some View {
         // The demo restaurant arrives ready, and has no POS to connect.
         let unfinished = workspace.isDemo ? nil : setup.flatMap { $0.complete ? nil : $0 }
         let settingUp = unfinished.map { !$0.kitchenLive } ?? false
@@ -324,16 +337,6 @@ struct TodayScreen: View {
         }
         return String(localized: "Reconnecting. These numbers may be out of date.")
     }
-
-    private func fetch() async throws -> Today {
-        let today: Today = try await model.get("/today")
-        // Before the numbers show: its row above them would push them down a moment later.
-        if workspace.canAny(["config.manage", "business.manage"]) {
-            setup = try? await model.get("/setup")
-        }
-        try Task.checkCancellation()
-        return today
-    }
 }
 
 /// One of the six numbers: what it is, an optional line saying how it is measured, and the number.
@@ -418,12 +421,11 @@ private struct OldTicketRow: View {
 struct TodayListScreen: View {
     enum Kind { case completed, times, late, old, remakes, low, waste }
 
-    @EnvironmentObject private var model: AppModel
     let workspace: Workspace
     let kind: Kind
 
     var body: some View {
-        TodayContent(fetch: { try await model.get("/today") }) { today in
+        TodayContent(includeSetup: false) { today, _ in
             List {
                 switch kind {
                 case .completed: completed(today)
