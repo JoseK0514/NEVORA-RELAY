@@ -653,6 +653,7 @@ struct SaveRecoveryCodeView: View {
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.large)
+                    .accessibilityIdentifier("share-recovery-code")
                     Text("It’s shown only now. You can make a new one under Setup, then My account.")
                         .font(.footnote)
                         .foregroundStyle(Color.quiet)

@@ -45,6 +45,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var recoveryCode: String?
     /// When the code was made that its owner last said is written down.
     @Published private var confirmedCode: Date?
+    @Published var codeReceiptMissing = false
     /// Shown on the sign-in or unlock screen after access ends (revoked, locked, signed out elsewhere).
     @Published var notice: String?
     /// The notice confirms something the person did, and is not a warning.
@@ -269,7 +270,7 @@ final class AppModel: ObservableObject {
     }
 
     /// A request made before there is a session, with its refusal in the words of its form.
-    private func ask<T: Decodable>(_ path: String, _ body: JSONValue, _ form: AccessForm) async throws -> T {
+    private func ask<T: Decodable & Sendable>(_ path: String, _ body: JSONValue, _ form: AccessForm) async throws -> T {
         guard let api else { throw APIError.notConfigured }
         do {
             return try await api.post(path, body: body, credential: .none)
@@ -347,9 +348,17 @@ final class AppModel: ObservableObject {
     /// reminding them.
     func confirmRecoveryCode(_ code: String) {
         guard let api else { return }
+        let sessionToken = api.sessionToken
         Task {
-            let answer: CodeSaved? = try? await api.post("/auth/recovery-code/saved", body: ["code": .string(code)])
-            if let createdAt = answer?.createdAt { confirmedCode = createdAt }
+            do {
+                let answer: CodeSaved = try await api.post("/auth/recovery-code/saved", body: ["code": .string(code)])
+                guard api.sessionToken == sessionToken else { return }
+                if let createdAt = answer.createdAt { confirmedCode = createdAt }
+            } catch {
+                // The code remains valid. Do not keep its plaintext for a later attempt.
+                guard api.sessionToken == sessionToken else { return }
+                codeReceiptMissing = true
+            }
             if phase == .ready { await reloadSession() }
         }
     }
@@ -392,7 +401,7 @@ final class AppModel: ObservableObject {
     // MARK: The person's own account
 
     /// A request about the account of whoever is signed in, with its refusal in their language.
-    private func account<T: Decodable>(_ path: String, _ body: JSONValue = .object([:]), _ form: AccessForm = .account) async throws -> T {
+    private func account<T: Decodable & Sendable>(_ path: String, _ body: JSONValue = .object([:]), _ form: AccessForm = .account) async throws -> T {
         try await asMyself(form) { try await $0.post(path, body: body) }
     }
 
@@ -487,6 +496,7 @@ final class AppModel: ObservableObject {
         appLock.forget()
         recoveryCode = nil
         confirmedCode = nil
+        codeReceiptMissing = false
         leaveSession(message: String(localized: "Your account was deleted."), good: true)
     }
 
@@ -624,6 +634,7 @@ final class AppModel: ObservableObject {
         appLock.forget()
         recoveryCode = nil
         confirmedCode = nil
+        codeReceiptMissing = false
         await leave(telling: "/auth/signout")
     }
 
@@ -724,7 +735,7 @@ final class AppModel: ObservableObject {
 
     // MARK: Requests scoped to the current location
 
-    func get<T: Decodable>(_ path: String, query: [String: String?] = [:]) async throws -> T {
+    func get<T: Decodable & Sendable>(_ path: String, query: [String: String?] = [:]) async throws -> T {
         guard let api, let locationId = selectedLocationId else { throw APIError.notConfigured }
         let token = api.sessionToken
         do {
@@ -735,7 +746,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func post<T: Decodable>(_ path: String, body: JSONValue = .object([:])) async throws -> T {
+    func post<T: Decodable & Sendable>(_ path: String, body: JSONValue = .object([:])) async throws -> T {
         guard let api, let locationId = selectedLocationId else { throw APIError.notConfigured }
         let token = api.sessionToken
         do {

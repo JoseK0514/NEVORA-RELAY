@@ -150,10 +150,56 @@ enum ProblemFix: Equatable {
     }
 }
 
+/// Limits from access.invite. Keep the reason requirement and the disabled state in sync.
+struct InvitationRequirements {
+    let nameProblem: String?
+    let emailProblem: String?
+    let reasonProblem: String?
+    let permissionProblem: String?
+
+    init(name: String, email: String, support: Bool, reason: String, hasPermission: Bool) {
+        let person = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        let count = reason.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars.count
+        nameProblem = person.isEmpty ? String(localized: "Enter the person’s name.") :
+            (person.unicodeScalars.count > 120 ? String(localized: "Use up to 120 characters.") : nil)
+        let validAddress = address.unicodeScalars.count <= 254 &&
+            address.range(of: #"^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$"#, options: .regularExpression) != nil
+        emailProblem = validAddress ? nil : String(localized: "Enter a valid email address.")
+        reasonProblem = support && !(10 ... 300).contains(count) ? String(localized: "Write a reason with 10 to 300 characters.") : nil
+        permissionProblem = !support && !hasPermission ? String(localized: "Choose at least one permission.") : nil
+    }
+
+    var ready: Bool { nameProblem == nil && emailProblem == nil && reasonProblem == nil && permissionProblem == nil }
+}
+
+enum POSWork {
+    static func label(_ state: String?) -> String {
+        switch state {
+        case "needs_review": return String(localized: "Failed · needs review")
+        case "pending": return String(localized: "Retry queued")
+        case "leased": return String(localized: "Retrying")
+        case "retry_wait": return String(localized: "Waiting to retry")
+        case "succeeded": return String(localized: "Processed by the server")
+        default: return String(localized: "Check Failed work under POS connection.")
+        }
+    }
+
+    static func active(_ state: String?) -> Bool {
+        state == "pending" || state == "leased" || state == "retry_wait"
+    }
+}
+
 extension ExceptionList.Item {
+    var isJob: Bool { sourceType == "job" || type == "ORDER_INTAKE_FAILED" || type == "RECONCILIATION_FAILED" }
+    var retryJobID: String? { isJob && status == "open" && jobState == "needs_review" ? sourceId : nil }
+    var canRecordOutcome: Bool { !isJob || jobState == "needs_review" }
+
     /// What is wrong, in a few words, with the dish named when the server names it.
     var title: String {
         switch type {
+        case "ORDER_INTAKE_FAILED": return String(localized: "POS order update")
+        case "RECONCILIATION_FAILED": return String(localized: "Check for missed tickets")
         case "UNROUTED_ITEM":
             if menuItemId == nil, status == "open" { return itemName.map { String(localized: "\($0) is not in the menu yet") } ?? String(localized: "Item not in the menu yet") }
             return itemName.map { String(localized: "\($0) has no station") } ?? String(localized: "Item without a station")
@@ -169,14 +215,23 @@ extension ExceptionList.Item {
 
     /// How it can be closed by hand, the first one chosen to begin with. A dish still without a
     /// station can't be closed as fixed: choosing its station closes the problem by itself.
-    var outcomes: [String] { type == "UNROUTED_ITEM" ? ["accepted", "dismissed"] : ["fixed", "accepted", "dismissed"] }
+    var outcomes: [String] { isJob || type == "UNROUTED_ITEM" ? ["accepted", "dismissed"] : ["fixed", "accepted", "dismissed"] }
 
     /// What closing it by hand does, where that is more than closing it. The same for each outcome.
-    var closingEffect: String? { type == "UNROUTED_ITEM" ? String(localized: "The kitchen will not make this dish for this order.") : nil }
+    var closingEffect: String? {
+        if isJob { return String(localized: "This closes only the notice. The update stays in Failed work until someone retries it.") }
+        return type == "UNROUTED_ITEM" ? String(localized: "The kitchen will not make this dish for this order.") : nil
+    }
 
     /// What it means and what is done about it. The server's own summary for anything else, and for
     /// a problem that is over, where it is the record of what happened.
     var explanation: String {
+        if isJob {
+            if status == "resolved" {
+                return resolution == "reprocessed" ? POSWork.label("succeeded") : String(localized: "The notice was closed without confirming the update.")
+            }
+            if POSWork.active(jobState) { return String(localized: "The server hasn’t confirmed the update yet. Check the kitchen before making another ticket.") }
+        }
         guard status == "open", type == "UNROUTED_ITEM" else { return summary }
         let order = orderReference.map { String(localized: "Order #\($0)") } ?? String(localized: "The order")
         return menuItemId == nil

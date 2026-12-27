@@ -1687,7 +1687,7 @@ struct ExpediterTicket: View {
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .background(Tone.warning.color.opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         // Without this the identifier below would replace the identifiers of the buttons inside.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("change-\(order.displayReference)")

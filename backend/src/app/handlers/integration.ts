@@ -8,7 +8,7 @@ import type { Scope } from '../../domain/permissions.ts';
 import { conflict, notFound, RelayError, unprocessable } from '../../errors.ts';
 import { sealSecret } from '../crypto.ts';
 import { isDemo } from '../demo.ts';
-import { resolveExceptionByKey } from '../exceptions.ts';
+import { openException, resolveExceptionByKey } from '../exceptions.ts';
 import { type AppDeps, type CommandCtx, defineHandler } from '../executor.ts';
 import { enqueueJob, loadCredentials } from '../integration.ts';
 import { applyOrderRevision } from '../order-apply.ts';
@@ -311,7 +311,17 @@ export const retryJob = defineHandler({
     if (job.state !== 'needs_review') throw conflict('JOB_NOT_FAILED', 'This work is not waiting for review.');
     await ctx.tx.query(`UPDATE jobs SET state = 'pending', attempts = 0, next_run_at = now(), finished_at = NULL WHERE id = $1`, [p.jobId]);
     if (job.type === 'ingest') await ctx.tx.query(`UPDATE provider_inbox SET processing_state = 'pending', outcome = NULL WHERE id = $1`, [job.payload.inboxId]);
-    await resolveExceptionByKey(ctx, `job:${p.jobId}`, 'reprocessed', 'Queued again after the cause was fixed.');
+    // A previous manual disposition stays in history. Restore a visible follow-up on retry.
+    const open = await ctx.tx.maybeOne("SELECT id FROM operational_exceptions WHERE location_id = $1 AND dedupe_key = $2 AND status = 'open'", [ctx.locationId, `job:${job.id}`]);
+    if (!open)
+      await openException(ctx, {
+        type: job.type === 'ingest' ? 'ORDER_INTAKE_FAILED' : 'RECONCILIATION_FAILED',
+        dedupeKey: `job:${job.id}`,
+        sourceType: 'job',
+        sourceId: job.id,
+        summary: job.type === 'ingest' ? 'Waiting for the POS order update.' : 'Waiting for the check for missed tickets.',
+      });
+    ctx.emit({ type: 'integration.changed', audience: 'management', payload: { jobId: job.id } });
     ctx.audit('pos.job.retried', 'job', p.jobId, { type: job.type });
     return { jobId: p.jobId, state: 'pending' };
   },

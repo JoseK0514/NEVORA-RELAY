@@ -6,6 +6,27 @@
 // Written by the development team, not yet read by a Spanish-speaking owner or manager.
 
 export const MANAGE = {
+  'Couldn’t confirm that you saved the code': 'No se pudo confirmar que guardaste el código',
+  'Keep the code you wrote down. Setup may still remind you to save it.': 'Conserva el código que anotaste. Es posible que Ajustes te recuerde que lo guardes.',
+  'Failed · needs review': 'Falló · requiere revisión',
+  'Retry queued': 'Reintento en cola',
+  'Retrying': 'Reintentando',
+  'Waiting to retry': 'Esperando para reintentar',
+  'Processed by the server': 'Procesado por el servidor',
+  'Check Failed work under POS connection.': 'Revisa Trabajo que falló en Conexión con el punto de venta.',
+  'POS order update': 'Actualización de una orden del punto de venta',
+  'Enter the person’s name.': 'Escribe el nombre de la persona.',
+  'Use up to 120 characters.': 'Usa hasta 120 caracteres.',
+  'Enter a valid email address.': 'Escribe un correo electrónico válido.',
+  'Write a reason with 10 to 300 characters.': 'Escribe un motivo de 10 a 300 caracteres.',
+  'Choose at least one permission.': 'Elige al menos un permiso.',
+  'This closes only the notice. The update stays in Failed work until someone retries it.': 'Solo se cierra el aviso. La actualización sigue en Trabajo que falló hasta que alguien vuelva a intentarlo.',
+  'The notice was closed without confirming the update.': 'Se cerró el aviso sin confirmar la actualización.',
+  'The server hasn’t confirmed the update yet. Check the kitchen before making another ticket.': 'El servidor aún no ha confirmado la actualización. Consulta con la cocina antes de crear otra orden.',
+  'Ask a manager who can resolve exceptions to retry.': 'Pídele a un gerente con permiso para resolver avisos que vuelva a intentarlo.',
+  'Close notice…': 'Cerrar aviso…',
+  'Close notice': 'Cerrar aviso',
+  'Notice closed. The update still needs review.': 'Se cerró el aviso. Falta revisar la actualización.',
   // A search
   'No results for “%@”': 'No hay resultados para “%@”',
   'Check the spelling or try another word.': 'Revisa cómo está escrito o prueba con otra palabra.',

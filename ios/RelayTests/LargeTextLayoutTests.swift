@@ -16,6 +16,23 @@ final class LargeTextLayoutTests: XCTestCase {
     private let widths: [CGFloat] = [330, 350, 385]
     private let sizes: [DynamicTypeSize] = [.large, .xxxLarge, .accessibility1, .accessibility3, .accessibility5]
 
+    func testSheetTitlesFitBesideLongActions() throws {
+        for (key, title, confirm) in [("connect", String(localized: "Connect POS"), String(localized: "Connect")),
+                                     ("pair", String(localized: "Pair a device"), String(localized: "Create code"))] {
+            let form = FormSheet(title: title, confirmTitle: confirm, runner: ActionRunner(), confirm: { false }) {
+                TextField("Name", text: .constant(""))
+            }
+            for size in [DynamicTypeSize.large, .accessibility5] {
+                let image = try draw(form.frame(height: 620), width: 375, size: size, name: "sheet-\(key)-\(size)")
+                let words = try read(image)
+                for word in title.split(separator: " ") where word.count >= 3 {
+                    XCTAssertTrue(words.has(String(word)), "Missing \(word) in \(words)")
+                }
+                XCTAssertFalse(words.isCutOff, "Truncated sheet: \(words)")
+            }
+        }
+    }
+
     // MARK: Station tickets
 
     func testEveryPortionShowsItsNumberAndNoWordIsBroken() throws {

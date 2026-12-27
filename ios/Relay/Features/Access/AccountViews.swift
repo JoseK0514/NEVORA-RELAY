@@ -397,9 +397,10 @@ struct SignInsScreen: View {
             .accessibilityIdentifier(one.current ? "sign-in-current" : "sign-in-other")
         } more: {
             if !one.current {
-                Button("Sign out") { ending = one }
+                Button { ending = one } label: {
+                    Text("Sign out").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                }
                     .buttonStyle(.borderless)
-                    .frame(minHeight: 44)
                     .disabled(runner.busy)
                     .accessibilityLabel(Text("Sign out of \(one.name)"))
                     .accessibilityIdentifier("end-sign-in")
@@ -441,17 +442,22 @@ struct ChangePinScreen: View {
     var body: some View {
         Form {
             FormSection {
-                SecureField("New PIN (4 to 8 digits)", text: $pin)
-                    // Its name once something is typed, when the words in the field are gone.
-                    .accessibilityLabel(Text("New PIN (4 to 8 digits)"))
-                    .keyboardType(.numberPad)
-                    .focused($focus, equals: .pin)
-                    .accessibilityIdentifier("pin-field")
-                // Typed twice: a PIN is hidden as it is entered, and a slip would lock its owner out.
-                SecureField("New PIN again", text: $again)
-                    .keyboardType(.numberPad)
-                    .focused($focus, equals: .again)
-                    .accessibilityIdentifier("pin-again")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("New PIN (4 to 8 digits)").font(.subheadline).accessibilityHidden(true)
+                    SecureField("", text: $pin)
+                        .accessibilityLabel(Text("New PIN (4 to 8 digits)"))
+                        .keyboardType(.numberPad)
+                        .focused($focus, equals: .pin)
+                        .accessibilityIdentifier("pin-field")
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("New PIN again").font(.subheadline).accessibilityHidden(true)
+                    SecureField("", text: $again)
+                        .accessibilityLabel(Text("New PIN again"))
+                        .keyboardType(.numberPad)
+                        .focused($focus, equals: .again)
+                        .accessibilityIdentifier("pin-again")
+                }
             } footer: {
                 if let words = problem ?? Typed.pinProblem(pin) ?? mismatch {
                     FieldProblem(text: words, identifier: "pin-problem")
@@ -664,6 +670,7 @@ struct ChangePasswordScreen: View {
                 SecureField("New password", text: $new)
                     .credentialType(.newPassword)
                     .focused($focus, equals: .new)
+                    .accessibilityHint(Text("At least \(model.minimumPasswordLength) characters. You are signed out on your other devices."))
                     .accessibilityIdentifier("password-new")
             } footer: {
                 if let problem {

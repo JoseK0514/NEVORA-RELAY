@@ -231,21 +231,43 @@ struct InviteSheet: View {
     private var option: Team.RoleOption? { team.roles.first { $0.role == role } }
     private var isSupport: Bool { role == "support" }
 
-    private var valid: Bool {
-        guard !name.trimmingCharacters(in: .whitespaces).isEmpty, email.contains("@") else { return false }
-        if isSupport { return reason.trimmingCharacters(in: .whitespaces).count >= 3 }
-        return !permissions.isEmpty
+    private enum Field { case name, email, reason }
+    @FocusState private var focus: Field?
+
+    private var requirements: InvitationRequirements {
+        InvitationRequirements(name: name, email: email, support: isSupport, reason: reason, hasPermission: !permissions.isEmpty)
+    }
+
+    @ViewBuilder private func guidance(_ words: String?, id: String) -> some View {
+        if let words {
+            Text(words).font(.footnote).foregroundStyle(Color.quiet)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier(id)
+        }
     }
 
     var body: some View {
-        FormSheet(title: String(localized: "Invite"), confirmTitle: String(localized: "Create code"), confirmDisabled: !valid, staysPut: true, runner: runner, confirm: submit) {
+        FormSheet(title: String(localized: "Invite"), confirmTitle: String(localized: "Create code"), confirmDisabled: !requirements.ready, staysPut: true, runner: runner, confirm: submit) {
             FormSection {
-                TextField("Name", text: $name).accessibilityIdentifier("invite-name")
-                TextField("Email", text: $email)
-                    .keyboardType(.emailAddress)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .accessibilityIdentifier("invite-email")
+                VStack(alignment: .leading, spacing: 5) {
+                    TextField("Name", text: $name)
+                        .focused($focus, equals: .name)
+                        .submitLabel(.next)
+                        .onSubmit { focus = .email }
+                        .accessibilityIdentifier("invite-name")
+                    guidance(requirements.nameProblem, id: "invite-name-help")
+                }
+                VStack(alignment: .leading, spacing: 5) {
+                    TextField("Email", text: $email)
+                        .keyboardType(.emailAddress)
+                        .textContentType(.emailAddress)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .focused($focus, equals: .email)
+                        .onSubmit { focus = isSupport ? .reason : nil }
+                        .accessibilityIdentifier("invite-email")
+                    guidance(requirements.emailProblem, id: "invite-email-help")
+                }
                 Picker("Role", selection: $role) {
                     ForEach(team.roles, id: \.role) { Text(Format.role($0.role)).tag($0.role) }
                 }
@@ -256,8 +278,12 @@ struct InviteSheet: View {
             }
             if isSupport {
                 FormSection {
-                    TextField("Why is this access needed?", text: $reason, axis: .vertical)
-                        .accessibilityIdentifier("invite-reason")
+                    VStack(alignment: .leading, spacing: 5) {
+                        TextField("Why is this access needed?", text: $reason, axis: .vertical)
+                            .focused($focus, equals: .reason)
+                            .accessibilityIdentifier("invite-reason")
+                        guidance(requirements.reasonProblem, id: "invite-reason-help")
+                    }
                     Stepper(hours == 1 ? "Ends after 1 hour" : "Ends after \(hours) hours", value: $hours, in: 1 ... 72)
                 } header: {
                     Text("Temporary diagnostic access")
@@ -266,6 +292,7 @@ struct InviteSheet: View {
                 }
             } else if let option {
                 FormSection("Can do") {
+                    guidance(requirements.permissionProblem, id: "invite-permissions-help")
                     PermissionToggles(allowed: option.allowed, selection: $permissions)
                 }
                 if role == "kitchen", !team.stations.isEmpty {
@@ -280,7 +307,7 @@ struct InviteSheet: View {
             }
         }
         .onAppear { applyDefaults() }
-        .onChange(of: role) { _, _ in applyDefaults() }
+        .onChange(of: role) { _, _ in focus = nil; applyDefaults() }
     }
 
     private func applyDefaults() {
@@ -289,11 +316,12 @@ struct InviteSheet: View {
     }
 
     private func submit() async -> Bool {
+        guard requirements.ready else { return false }
         var payload: [String: JSONValue] = [
-            "displayName": .string(name.trimmingCharacters(in: .whitespaces)), "email": .string(email.trimmingCharacters(in: .whitespaces)), "role": .string(role),
+            "displayName": .string(name.trimmingCharacters(in: .whitespacesAndNewlines)), "email": .string(email.trimmingCharacters(in: .whitespacesAndNewlines)), "role": .string(role),
         ]
         if isSupport {
-            payload["reason"] = .string(reason.trimmingCharacters(in: .whitespaces))
+            payload["reason"] = .string(reason.trimmingCharacters(in: .whitespacesAndNewlines))
             payload["accessHours"] = .int(hours)
         } else {
             payload["permissions"] = .array(permissions.sorted().map { .string($0) })

@@ -57,14 +57,35 @@ final class TodayAttentionTests: XCTestCase {
 
 final class ProblemFixTests: XCTestCase {
     private func problem(_ type: String, status: String = "open", source: String = "order_line", sourceId: String? = "s", item: String? = "Burger",
-                         menuItemId: String? = nil, recipeId: String? = nil) throws -> ExceptionList.Item {
+                         menuItemId: String? = nil, recipeId: String? = nil, state: String? = nil) throws -> ExceptionList.Item {
         func text(_ value: String?) -> String { value.map { "\"\($0)\"" } ?? "null" }
         let json = """
-        {"id":"p","type":"\(type)","sourceType":"\(source)","sourceId":\(text(sourceId)),"summary":"The server's words","status":"\(status)","resolution":null,
+        {"id":"p","type":"\(type)","jobState":\(text(state)),"sourceType":"\(source)","sourceId":\(text(sourceId)),"summary":"The server's words","status":"\(status)","resolution":null,
          "resolutionNote":null,"resolvedAt":null,"resolvedBy":null,"createdAt":"2026-01-15T17:30:00.000Z","orderId":"o","orderReference":"0042",
          "itemName":\(text(item)),"menuItemId":\(text(menuItemId)),"recipeId":\(text(recipeId))}
         """
         return try RelayJSON.decoder.decode(ExceptionList.Item.self, from: Data(json.utf8))
+    }
+
+    func testOnlyTheWorkerCanFixAJob() throws {
+        for type in ["ORDER_INTAKE_FAILED", "RECONCILIATION_FAILED"] {
+            let legacy = try problem(type, source: "job")
+            XCTAssertFalse(legacy.outcomes.contains("fixed"))
+            XCTAssertNotNil(legacy.closingEffect)
+            XCTAssertNil(legacy.retryJobID)
+            XCTAssertFalse(legacy.canRecordOutcome)
+            let failed = try problem(type, source: "job", state: "needs_review")
+            XCTAssertEqual(failed.retryJobID, "s")
+            XCTAssertTrue(failed.canRecordOutcome)
+            XCTAssertEqual(failed.outcomes, ["accepted", "dismissed"])
+            for state in ["pending", "retry_wait", "leased"] {
+                let item = try problem(type, source: "job", state: state)
+                XCTAssertTrue(POSWork.active(item.jobState))
+                XCTAssertFalse(item.canRecordOutcome)
+                XCTAssertNil(item.retryJobID)
+                XCTAssertNotEqual(POSWork.label(item.jobState), POSWork.label("succeeded"))
+            }
+        }
     }
 
     func testEachProblemHasItsStep() throws {
@@ -224,5 +245,28 @@ final class EmptyFieldTests: XCTestCase {
         XCTAssertNil(today.tickets[0].seconds)
         XCTAssertEqual(today.tickets[0].closedByManager, true)
         XCTAssertEqual(today.oldTickets?.map(\.displayReference), ["0007"])
+    }
+}
+
+final class InvitationRequirementsTests: XCTestCase {
+    func testRoleChangesAndCorrections() {
+        func check(_ name: String = "María", _ email: String = "maria@example.test", support: Bool = false, reason: String = "", permission: Bool = true) -> InvitationRequirements {
+            InvitationRequirements(name: name, email: email, support: support, reason: reason, hasPermission: permission)
+        }
+        XCTAssertNotNil(check("  ").nameProblem)
+        XCTAssertNotNil(check(String(repeating: "A", count: 121)).nameProblem)
+        for invalid in ["", "abc@", "a@b.c", "a b@example.test", "a@@example.test"] {
+            XCTAssertNotNil(check("María", invalid).emailProblem)
+        }
+        XCTAssertNotNil(check(permission: false).permissionProblem)
+        XCTAssertTrue(check().ready)
+        for invalid in ["", "xy", "abc", " 123456789 ", String(repeating: "x", count: 301)] {
+            let support = check(support: true, reason: invalid, permission: false)
+            XCTAssertNotNil(support.reasonProblem)
+            XCTAssertNil(support.permissionProblem)
+            XCTAssertFalse(support.ready)
+        }
+        XCTAssertTrue(check(support: true, reason: "Check sync", permission: false).ready)
+        XCTAssertTrue(check(support: false, reason: "xy").ready)
     }
 }

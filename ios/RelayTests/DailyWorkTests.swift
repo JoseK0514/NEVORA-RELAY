@@ -66,7 +66,7 @@ final class UncertainAnswerTests: XCTestCase {
     func testWithoutANetworkOrAServerAChangeWasNotSent() async {
         for code in [URLError.Code.notConnectedToInternet, .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed] {
             let delivery = Delivery()
-            await Delivery.$current.withValue(delivery) { Delivery.failed(URLError(code)) }
+            Delivery.$current.withValue(delivery) { Delivery.failed(URLError(code)) }
             XCTAssertFalse(delivery.possible, "\(code)")
             XCTAssertTrue((delivery.error as? APIError)?.isUnreachable == true)
         }
@@ -75,7 +75,7 @@ final class UncertainAnswerTests: XCTestCase {
     func testOneTryThatMayHaveArrivedMakesTheOutcomeUnknown() async {
         for code in [URLError.Code.networkConnectionLost, .timedOut] {
             let delivery = Delivery()
-            await Delivery.$current.withValue(delivery) {
+            Delivery.$current.withValue(delivery) {
                 Delivery.failed(URLError(code))
                 Delivery.failed(URLError(.notConnectedToInternet))
             }

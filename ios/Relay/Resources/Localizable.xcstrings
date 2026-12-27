@@ -1471,6 +1471,16 @@
         }
       }
     },
+    "Ask a manager who can resolve exceptions to retry." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pídele a un gerente con permiso para resolver avisos que vuelva a intentarlo."
+          }
+        }
+      }
+    },
     "Ask for %@" : {
       "localizations" : {
         "es" : {
@@ -2021,6 +2031,16 @@
         }
       }
     },
+    "Check Failed work under POS connection." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisa Trabajo que falló en Conexión con el punto de venta."
+          }
+        }
+      }
+    },
     "Check for missed tickets" : {
       "localizations" : {
         "es" : {
@@ -2131,6 +2151,16 @@
         }
       }
     },
+    "Choose at least one permission." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige al menos un permiso."
+          }
+        }
+      }
+    },
     "Choose its station" : {
       "localizations" : {
         "es" : {
@@ -2227,6 +2257,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Borrar todo"
+          }
+        }
+      }
+    },
+    "Close notice" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar aviso"
+          }
+        }
+      }
+    },
+    "Close notice…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar aviso…"
           }
         }
       }
@@ -2517,6 +2567,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Corrección"
+          }
+        }
+      }
+    },
+    "Couldn’t confirm that you saved the code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo confirmar que guardaste el código"
           }
         }
       }
@@ -3391,6 +3451,16 @@
         }
       }
     },
+    "Enter a valid email address." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe un correo electrónico válido."
+          }
+        }
+      }
+    },
     "Enter counted amount" : {
       "localizations" : {
         "es" : {
@@ -3447,6 +3517,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Escribe el código de vinculación."
+          }
+        }
+      }
+    },
+    "Enter the person’s name." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe el nombre de la persona."
           }
         }
       }
@@ -3797,6 +3877,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Trabajo que falló"
+          }
+        }
+      }
+    },
+    "Failed · needs review" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falló · requiere revisión"
           }
         }
       }
@@ -4957,6 +5047,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Seguir conectado en este iPhone"
+          }
+        }
+      }
+    },
+    "Keep the code you wrote down. Setup may still remind you to save it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conserva el código que anotaste. Es posible que Ajustes te recuerde que lo guardes."
           }
         }
       }
@@ -6841,6 +6941,16 @@
         }
       }
     },
+    "Notice closed. The update still needs review." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se cerró el aviso. Falta revisar la actualización."
+          }
+        }
+      }
+    },
     "Now: %@" : {
       "localizations" : {
         "es" : {
@@ -7721,6 +7831,16 @@
         }
       }
     },
+    "POS order update" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualización de una orden del punto de venta"
+          }
+        }
+      }
+    },
     "POS provider" : {
       "localizations" : {
         "es" : {
@@ -8247,6 +8367,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Política de privacidad"
+          }
+        }
+      }
+    },
+    "Processed by the server" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Procesado por el servidor"
           }
         }
       }
@@ -9397,6 +9527,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reintentar"
+          }
+        }
+      }
+    },
+    "Retry queued" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reintento en cola"
+          }
+        }
+      }
+    },
+    "Retrying" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reintentando"
           }
         }
       }
@@ -11621,6 +11771,16 @@
         }
       }
     },
+    "The notice was closed without confirming the update." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se cerró el aviso sin confirmar la actualización."
+          }
+        }
+      }
+    },
     "The one you sign in to Relay with." : {
       "localizations" : {
         "es" : {
@@ -11737,6 +11897,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El servidor no pudo completarlo. Intenta de nuevo."
+          }
+        }
+      }
+    },
+    "The server hasn’t confirmed the update yet. Check the kitchen before making another ticket." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El servidor aún no ha confirmado la actualización. Consulta con la cocina antes de crear otra orden."
           }
         }
       }
@@ -11947,6 +12117,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esto cierra %@ para todos. No se puede deshacer."
+          }
+        }
+      }
+    },
+    "This closes only the notice. The update stays in Failed work until someone retries it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo se cierra el aviso. La actualización sigue en Trabajo que falló hasta que alguien vuelva a intentarlo."
           }
         }
       }
@@ -12931,6 +13111,16 @@
         }
       }
     },
+    "Use up to 120 characters." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa hasta 120 caracteres."
+          }
+        }
+      }
+    },
     "Used %@ · received %@ · spoiled %@ · adjusted %@" : {
       "localizations" : {
         "es" : {
@@ -13047,6 +13237,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Por vincular"
+          }
+        }
+      }
+    },
+    "Waiting to retry" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperando para reintentar"
           }
         }
       }
@@ -13397,6 +13597,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Funciona con un correo que confirmaste en Relay, en Mi cuenta."
+          }
+        }
+      }
+    },
+    "Write a reason with 10 to 300 characters." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe un motivo de 10 a 300 caracteres."
           }
         }
       }
