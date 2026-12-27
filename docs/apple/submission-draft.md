@@ -4,7 +4,7 @@
 
 | Field | English | Español de Puerto Rico |
 | --- | --- | --- |
-| Proposed name | Relay | Relay |
+| Registered name | Relay by Velani | Relay by Velani |
 | Subtitle | Kitchen tickets and inventory | Órdenes e inventario |
 | Promotional text | Try a sample kitchen. Follow an order from the grill to the pass and see which ingredients it used. | Prueba una cocina de muestra. Sigue una orden desde la parrilla hasta el pase y revisa los ingredientes que se usaron. |
 | Keywords | restaurant,station,orders,recipes,ingredients,stock,shift,prep,handoff | restaurante,cocina,estación,recetas,ingredientes,turno,preparación,pase |
@@ -24,22 +24,22 @@ Esta versión de prueba usa un restaurante ficticio y órdenes de muestra. No se
 
 ## Business and disclosure decisions
 
-* Confirm the permanent name, availability of `com.nevora.relay`, VELANI LLC team and agreements in the owning Apple account. Project version 0.1.0 and build 1 are working settings. Verify the next unused build number for the selected app and train immediately before archiving. Development build 3 was previously reported installed and build 4 unconfirmed. Neither reserves a TestFlight number.
+* Apple lists Relay by Velani under VELANI LLC. The explicit bundle ID is `com.nevora.relay`. Apple showed active Free Apps and Paid Apps agreements and no existing TestFlight builds before archiving 0.1.0 (1). The initial listing draft is 1.0. Check again before uploading. Development builds use a different ID.
 * Recommend one internal tester, José, only if eligible in that team. Confirm the group has no automatic distribution before upload. Otherwise plan separate external beta review. Do not add broader team permissions for convenience. Public, unlisted and custom business distribution require a separate choice. Puerto Rico is the initial market. No storefront or billing selection was made.
 * No paid items or checkout exist here. Leave price, billing, refunds and sales channel unset pending the operating model and [App Review policy](https://developer.apple.com/app-store/review/guidelines/). The trial does not authorize a commercial plan.
-* Proposed support and privacy contact is support@thevelani.com with the existing two-business-day response commitment. Confirm routing, coverage, review contact name, phone, email and availability privately. A mailbox address is not proof of delivery. No real communication was sent.
+* José confirmed support@thevelani.com is monitored for this trial with a two-business-day response goal. No delivery test was sent. Confirm production coverage, review contact name, phone, email and availability privately.
 * Use the [data map](data-map.md). Name, email, account ID, device ID, other user content and other data are candidate linked app-functionality disclosures. No tracking, ads or replay. Confirm host log, IP, provider and support handling before certifying [App Privacy details](https://developer.apple.com/app-store/app-privacy-details/). UserDefaults reason CA92.1 and collection entries must match the final bundle. Face ID stays on the device. The signed binary and hosted behavior both require inspection.
-* [Export worksheet](export-compliance.md) proposes system-only encryption. The unsigned bundles set ITSAppUsesNonExemptEncryption to false. The account holder must confirm this answer again against the signed app and all dependencies.
+* [Export worksheet](export-compliance.md) proposes system-only encryption. Both the signed archive and local export set ITSAppUsesNonExemptEncryption to false. The account holder retains the final declaration.
 * [Age rating](https://developer.apple.com/help/app-store-connect/manage-app-information/set-an-app-age-rating) is pending Apple’s questionnaire. Document staff-entered content and role-restricted sharing. There is no public social feed, gambling, simulated betting, ads, unrestricted browser or marketed children’s experience. Review all prompts and any terms-based minimum before accepting Apple's calculated rating. Do not infer a rating from the draft minimum age.
-* Review the [legal decisions](legal-decisions.md) in both languages. Name anonymization is decided. Hosting and email processors, access, retention and purge, privacy response, terms, notices, governing law, liability, phone and commercial terms still need approval. Keep `legal/content.mjs` as the only text source. Do not publish before approval, generation and verification of all six localized pages, TLS and contact routes.
+* Review the [legal decisions](legal-decisions.md) in both languages. Name anonymization is decided. Production hosting and email processors, access, retention and purge, privacy response, terms, notices, governing law, liability, phone and commercial terms still need approval. Keep `legal/content.mjs` as the only text source. The six trial pages are live. Production replacements require separate approval and verification of content, TLS and contact routes.
 * [Reviewer notes and What to Test](review-notes.md) include the two-device walkthrough. Store screenshots must come from the signed app with approved fictional content and no private identifiers. Capture the two supported device families, both languages and the corresponding [Apple screenshot sizes](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/). Suggested sequence is a station ticket, a late change, Pass readiness, inventory movement and Today. Do not submit development screenshots.
 
 ## Archive and upload gate
 
 [Minimum in force](https://developer.apple.com/news/upcoming-requirements/) since 28 April 2026 is Xcode 26 with the iOS/iPadOS 26 SDK or newer. [Apple’s submission page](https://developer.apple.com/app-store/submitting/) announces the next SDK generation for April 2027. Recheck at signing. Local Xcode 27.2, SDK 27.2, minimum target iOS 18.
 
-1. Pin the candidate on a clean checkout. Preserve the SHA, approved endpoint list and SHA-256 of each configuration override separately. Check that all application source and legal resources are identical. Only addresses, build identity, signing and resulting packaging may differ. Any product edit needs fresh tests and approval.
-2. Check the team, app record, account role, agreement state, App Store distribution identity, profile expiry and app ID, and the next build from App Store Connect. The project has no team set. Local identity counts do not prove a match. Both schemes use `com.nevora.relay` and cannot be installed together as distinct apps.
+1. Pin the candidate on a clean checkout. Preserve the SHA, approved endpoints and configuration digests. Confirm the same app source in both schemes. Until production notices are approved, only Acceptance receives the approved trial resource. Release retains the hidden drafts and blank endpoints. Recheck any change.
+2. Confirm team, app, role, agreements, distribution profile and unused build number against Apple. Supply the team and signing settings outside the project. Both schemes use `com.nevora.relay` and cannot coexist as separate installations.
 3. Only after verifying the actual addresses and legal approval, build from the same source with approved values supplied independently. The variables below are deliberately unset. Never use an example domain. No automatic provisioning, network mutation or upload is part of this command.
 
 ```bash

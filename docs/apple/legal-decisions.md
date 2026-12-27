@@ -1,7 +1,19 @@
-# Privacy policy, terms and support: what is still open
+# Privacy, terms and support
 
-The three texts are drafts. **None is published, approved or read by a lawyer.** Parts that depend on a decision
-are marked in the texts themselves (`{{…}}` in `legal/content.mjs`), and every screen and page shows them as open.
+## Approved private trial · 27 December 2026
+
+José approved the six English and Puerto Rico Spanish trial notices and confirmed that support@thevelani.com is monitored with a two-business-day response goal. No email was sent. This approval covers the private iOS trial and the six information pages only. It does not imply a legal review or approval for commercial operation.
+
+| Language | Privacy | Terms | Support |
+| --- | --- | --- | --- |
+| English | [Privacy](https://relay.nevora.team/privacy) | [Terms](https://relay.nevora.team/terms) | [Support](https://relay.nevora.team/support) |
+| Español | [Privacidad](https://relay.nevora.team/es/privacy) | [Términos](https://relay.nevora.team/es/terms) | [Soporte](https://relay.nevora.team/es/support) |
+
+The `iosTrial` export in [content.mjs](../../legal/content.mjs) is the approved text. Run `node legal/ios-trial.mjs check` and `node --test legal/ios-trial.test.mjs`. The Acceptance build copies `ios/Config/Trial/Legal.json` into the signed application. The system sheet reads it locally. The Vercel deployment serves only the six notices and their assets. The root returned 404. The website remains on hold.
+
+## Production drafts
+
+The separate production texts remain unapproved. Open items use `{{…}}` in `legal/content.mjs`. Debug shows drafts for review. Release hides them until separately approved.
 
 ## Where things are
 
@@ -12,7 +24,7 @@ are marked in the texts themselves (`{{…}}` in `legal/content.mjs`), and every
 | In the app: Welcome, My account, making an account | `ios/Relay/Features/Access/LegalViews.swift` |
 | In the browser: pairing, sign-in, My account, making an account | `web/src/ui/Legal.tsx`, `LegalBook.tsx` |
 
-**To approve:** settle the marked parts, set `approved = 'YYYY-MM-DD'` in `legal/content.mjs`, run
+**For production approval**, settle the marked parts, set `approved = 'YYYY-MM-DD'` in `legal/content.mjs`, run
 `node legal/build.mjs write`. The build refuses an approved text that still has a marked part. Until then a release
 build shows neither the texts nor a link to them. The web release does not contain them; the app does, as the file
 `Legal.json` that nothing opens, and `scripts/release-preflight` does not call such a build ready.
@@ -22,8 +34,7 @@ build shows neither the texts nor a link to them. The web release does not conta
 VELANI LLC, 1654 Calle Tulipan, Suite 100, San Juan, PR 00927. support@thevelani.com for privacy and support. An
 answer within two business days, Monday to Friday, without Puerto Rico public holidays. First market: Puerto Rico.
 
-Proposed production addresses. DNS lookup failed on the review Mac on 27 December 2026 for both hosts. `https://api.relay.nevora.team`,
-`https://relay.nevora.team/privacy`, `https://relay.nevora.team/support`. The settings in `ios/Config` stay empty until they answer.
+The production API proposal remains unapproved. The privacy and support addresses now serve the trial notices only. Keep `ios/Config/Release.xcconfig` empty until the production service and production notices are separately approved and verified. The approved trial values live in `ios/Config/Acceptance.xcconfig`.
 
 José already chose anonymized change history. Migration 017 implements it. See the deletion section below.
 
@@ -45,7 +56,7 @@ José already chose anonymized change history. Migration 017 implements it. See 
 | Limit of liability, governing law | Marked; Puerto Rico proposed | Lawyer |
 | Phone number to publish | Marked. Apple's minimum terms ask for one if the terms replace Apple's own | José |
 
-Also needed: a working mailbox behind support@thevelani.com, and an Apple Developer team that belongs to VELANI LLC or a reason why not.
+The VELANI LLC team and monitored support address were confirmed on 27 December. Production support coverage and delivery still require verification.
 
 ## Rules the texts were written against
 

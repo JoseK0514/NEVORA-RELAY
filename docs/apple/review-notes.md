@@ -1,6 +1,6 @@
 # Relay · private synthetic trial
 
-Draft for the acceptance build only. No credential belongs in this file. Record the approved build and URL in the release record after signing. Use different fictional accounts for José, App Review and any destructive exercise. Only the operator prepares accounts. There is no open registration or real email in this trial.
+**Relay by Velani · 0.1.0 (1) · internal test only.** The [signed trial](../review/relay-release-handoff.md) uses the isolated service until 30 December at 11:25 a.m. Puerto Rico time, with suspension scheduled five minutes earlier. Use the designated trial entry in the approved password store. Keep credentials out of documents, screenshots and chat. Use different fictional accounts for José, App Review and any destructive exercise. Only the operator prepares accounts. There is no open registration or real email in this trial.
 
 ## What to Test · English
 
