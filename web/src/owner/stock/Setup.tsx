@@ -62,7 +62,7 @@ function StepRow({ step, next }: { step: SetupStep; next: boolean }) {
         {/* A step nobody has begun has nothing to add. The server writes the hour as 04:00; every other screen says 4:00 AM. */}
         {/^0 /.test(step.detail) ? null : <span className="o-row-detail">{step.key === 'location' ? step.detail.replace(/\b\d{2}:\d{2}\b/, clockTime) : step.detail}</span>}
       </span>
-      {next ? <Badge text={t('Next step')} tone="info" /> : <span className="sr-only">{step.done ? t('Done') : t('Not done')}</span>}
+      {next ? <Badge text={t('Next step')} tone="neutral" /> : <span className="sr-only">{step.done ? t('Done') : t('Not done')}</span>}
     </Link>
   );
 }
