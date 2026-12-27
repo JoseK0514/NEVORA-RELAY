@@ -331,12 +331,13 @@ export function rounds(browsers, now, out, { only = () => true, misfit, shots = 
         check(squeezed.length === 0, `${kind}, phone: a status stands whole beside a short name, or on a line of its own${squeezed.length ? `, but not ${squeezed.join(', ')}` : ''}`);
       }
       if (mode === 'station') {
-        const below = await page.evaluate(() => [...document.querySelectorAll('.ticket .row-main')].flatMap((row) => {
-          const detail = [...row.querySelectorAll('.prep-detail')].find((el) => el.textContent.trim().length > 20);
-          const button = row.querySelector('.button');
-          return detail && button ? [button.getBoundingClientRect().top >= detail.getBoundingClientRect().bottom - 1] : [];
+        const below = await page.evaluate(() => [...document.querySelectorAll('.ticket .row-cook')].flatMap((row) => {
+          const button = row.querySelector('.step .button')?.getBoundingClientRect();
+          if (!button) return [];
+          const above = [...row.querySelectorAll('.dish, .dish-details')].map((el) => el.getBoundingClientRect().bottom);
+          return [button.top >= Math.max(...above) - 5 && button.width >= row.clientWidth - 1];
         }));
-        check(below.length > 0 && below.every(Boolean), `${kind}: a long note has the width of the ticket, with the buttons below it (${below.length})`);
+        check(below.length > 0 && below.every(Boolean), `${kind}: Start and Ready stand under the dish and all its words, as wide as the ticket (${below.length})`);
       }
       if (long) {
         const [station, who] = await Promise.all(['.bar-station', '.bar-who'].map((part) => page.locator(part).evaluate((el) => ({ top: el.getBoundingClientRect().top, bottom: el.getBoundingClientRect().bottom, weight: Number(getComputedStyle(el).fontWeight) }))));

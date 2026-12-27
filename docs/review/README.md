@@ -3,9 +3,10 @@
 **State: iPhone and iPad are READY FOR CODEX RAMS at `f496214`.** It answers the thirteen reviews of the user experience:
 `ux-reviews.csv`. Rams has not looked at this version; Codex runs it. Later commits on the branch change documents only.
 
-The web is in the same branch and passes its checks, but it is not part of this label. It has not yet got the new
-cook's ticket, and it probably has the split row that was corrected on iOS. A late change, allergy words and the darker gray are also on iOS
-only. All of it comes after iOS, as José asked.
+**The web follows on its own branch, `relay-web-kitchen`,** so that the version Codex reviews does not change. It is level with
+the iPhone and iPad app now: the cook's ticket, a late change, allergy words, the replacement after hand off, the demo and the
+opening count. `web-catch-up.csv` lists each point with its evidence. In Chromium, on a local server with made-up data, every web
+check passed: 179 unit tests and 14 browser runs. The tables below are about the iPhone and iPad candidate.
 
 ## Source
 
@@ -23,6 +24,7 @@ only. All of it comes after iOS, as José asked.
 | --- | --- |
 | `codex-review-802d112.csv` | The 14 findings of Codex's review of `802d112`: what was done and what proves it |
 | `ux-reviews.csv` | What the thirteen reviews of the user experience asked for: eight corrected, what was no fault, what is kept apart and what is still open |
+| `web-catch-up.csv` | What the web still lacked beside the iPhone and iPad app, and what proves that it is there now |
 | `04-rams-findings.csv` | Each of the 56 flags: fixed, already right, duplicate or not applicable, with why and the test |
 | `05-authentication.csv` | The eleven ways in and out: who, which device, evidence on iPhone, iPad, web and server, what failure looks like, status |
 | `workflow-findings.csv` | W01 to W10 |

@@ -140,3 +140,6 @@ export function parseInput(text: string, locale?: string): string | null {
   plain = plain.replace(marks.decimal, '.');
   return /^\d{1,12}(\.\d{1,6})?$/.test(plain) ? plain : null;
 }
+
+/** Not a number yet, but on the way to one: "2." before "2.5", or ".5". */
+export const isUnfinished = (text: string, locale?: string): boolean => parseInput(text, locale) === null && parseInput(`0${text.trim()}0`, locale) !== null;

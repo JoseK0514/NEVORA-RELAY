@@ -1,15 +1,16 @@
 import { type ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError } from '../api.ts';
 import { arrivals, type Seen } from '../arrivals.ts';
-import { clock, counted, change as changeText, displayName, elapsed, humanize, modifier, oneLine, quantity, remakeReason, serviceType } from '../format.ts';
+import { clock, counted, details, displayName, elapsed, humanize, quantity, serviceType, toMake } from '../format.ts';
 import { t } from '../i18n.ts';
-import { closedByManager, contributes, defaultTargetMinutes, isReplacement, missing, namesAllergy, owed, passGroups, type PassGroup, shownNote, spansStations, type StationGroup, stationGroups, type Total, totals, tripName, undoable, undoableReady, visibleOrders, wait, type Entry } from '../kitchen.ts';
+import { closedByManager, contributes, defaultTargetMinutes, isReplacement, lateWarnings, missing, offered, openChange, owed, passGroups, type PassGroup, REPLACEMENT, spansStations, type StationGroup, stationGroups, type Total, totals, tripName, undoable, undoableReady, visibleOrders, wait, warns, type Entry } from '../kitchen.ts';
 import type { LiveState, LiveStore } from '../live.ts';
 import { changed, type Places, since } from '../places.ts';
 import { ActionRunner, changedElsewhere, type Commander, refusalTitle, SKIPPED, type Workspace } from '../model.ts';
 import type { Slot } from '../slots.ts';
 import type { Board as BoardData, BoardOrder, Change, Portion, Task } from '../types.ts';
 import { useAwake } from './awake.ts';
+import { ChangeWords, DishDetails, hasDetails } from './Dish.tsx';
 import { chime, makeReady, setSound, soundIsOn, soundSleeps, soundStore, wasWaking } from './chime.ts';
 import { Messages, Toast, useConfirmations, useMessages } from './messages.tsx';
 import { ActionButton, Badge, Banner, Elapsed, EnvironmentBadge, Guarded, Icon, type IconName, ServerClock, Sheet, TicketTarget, type Tone, useNow, useStore } from './parts.tsx';
@@ -440,7 +441,7 @@ function StatusBar({ state, live, strip, totals: list, highlighted, setHighlight
                   type="button"
                   className="total"
                   aria-pressed={highlighted === total.key}
-                  aria-label={t('%@ to make', counted(total.count, oneLine(total.portion)))}
+                  aria-label={t('%@ to make', counted(total.count, toMake(total.portion)))}
                   title={t('Outlines the tickets with this item')}
                   onClick={() => setHighlighted(highlighted === total.key ? null : total.key)}
                   data-testid={`total-${index}`}
@@ -448,9 +449,7 @@ function StatusBar({ state, live, strip, totals: list, highlighted, setHighlight
                   <span className="count">{total.count}</span>
                   <span>
                     <span className="total-name">{displayName(total.portion)}</span>
-                    {total.portion.modifiers.length > 0 || shownNote(total.portion) ? (
-                      <span className="total-detail">{[...total.portion.modifiers.map(modifier), shownNote(total.portion)].filter(Boolean).join(' · ')}</span>
-                    ) : null}
+                    <TotalWords portion={total.portion} />
                   </span>
                 </button>
               </li>
@@ -475,6 +474,19 @@ function StatusBar({ state, live, strip, totals: list, highlighted, setHighlight
         </p>
       ) : null}
     </div>
+  );
+}
+
+/** What makes a row of what is still to make different. With an allergy in it, it is marked as one. */
+function TotalWords({ portion }: { portion: Portion }) {
+  const words = [...details(portion.modifiers, portion.note).map((line) => line.text), ...lateWarnings(portion)].join(' · ');
+  if (!words) return null;
+  return warns(portion) ? (
+    <span className="total-detail total-allergy">
+      <Icon name="alert" size={14} /> {words}
+    </span>
+  ) : (
+    <span className="total-detail">{words}</span>
   );
 }
 
@@ -524,8 +536,8 @@ function BoardSkeleton({ pass }: { pass: boolean }) {
                       </span>
                     </span>
                   </span>
-                  {pass ? null : <span className="sk sk-button" />}
                 </div>
+                {pass ? null : <span className="sk sk-button sk-wide" />}
               </div>
             ))}
             {pass ? <span className="sk sk-button sk-wide" /> : null}
@@ -570,43 +582,6 @@ function TicketHeader({ order, isNewUntil }: { order: BoardOrder; isNewUntil?: n
   );
 }
 
-/**
- * A modifier or a note, as the POS sent it. One that speaks of an allergy is marked, and nothing is
- * added to it: without a mark, nobody said anything about allergies here, which is not the same as safe.
- */
-function Detail({ icon, text }: { icon: IconName; text: string }) {
-  const marked = namesAllergy(text);
-  return (
-    <span className={marked ? 'prep-detail prep-allergy' : 'prep-detail'}>
-      <Icon name={marked ? 'alert' : icon} size={18} /> <span>{text}</span>
-    </span>
-  );
-}
-
-/** How many, of what, made how. The count leads because it is what a cook reads first. */
-function Preparation({ portion, count, station, atPass = false, progress }: { portion: Portion; count: number; station?: string; atPass?: boolean; progress?: ReactNode }) {
-  const note = shownNote(portion);
-  // Many words get the whole width, with the buttons below them, instead of a narrow column beside the buttons.
-  const long = displayName(portion).length > 26 || [...portion.modifiers.map(modifier), note ?? ''].some((words) => words.length > 20);
-  return (
-    <span className={long ? 'prep prep-long' : 'prep'}>
-      <span className="count">{count}</span>
-      <span className="prep-body">
-        {station ? <span className="prep-station">{station}</span> : null}
-        <span className="prep-name">{displayName(portion)}</span>
-        {portion.modifiers.map((m, index) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: modifiers have no identity of their own and never reorder
-          <Detail icon="modifier" key={index} text={modifier(m)} />
-        ))}
-        {note ? <Detail icon="note" text={note} /> : null}
-        {portion.isRemake ? <Badge text={portion.remakeReason ? t('Remake · %@', remakeReason(portion.remakeReason)) : t('Remake')} tone="warning" icon="undo" /> : null}
-        {portion.hasOpenChange ? <Badge text={atPass ? t('Changed · needs a decision') : t('Changed · waiting for the pass')} tone="warning" icon="pencil" /> : null}
-        {progress}
-      </span>
-    </span>
-  );
-}
-
 /** A row that opens to show what is under it. */
 function Disclosure({ open, toggle, hint, testId, children }: { open: boolean; toggle: () => void; hint: string; testId: string; children: ReactNode }) {
   return (
@@ -636,10 +611,10 @@ interface StationTicketProps {
 }
 
 /**
- * Shown for the short time a Start or a Ready can be taken back, then gone. It sits before the Ready
- * of its row and is the quieter of the two, so the step a cook means most of the time stays the
- * obvious one. Ready keeps its place while Undo comes and goes: on a narrow ticket Undo is its symbol
- * alone. `after` is what takes its place when the time is up; its room is held from the start.
+ * Shown for the short time a Start or a Ready can be taken back, then gone. It is the quieter of the
+ * two, so the step a cook means most of the time stays the obvious one, and it has a place of its own:
+ * nothing moves when it comes and goes. On a narrow ticket Undo beside a dish is its symbol alone.
+ * `after` is what takes its place when the time is up; its room is held from the start.
  */
 function Undo({ entries, still, clockOffset, pending, label, testId, since: at, undo, after }: UndoProps) {
   const open = still(entries, useNow(1000) + clockOffset);
@@ -765,34 +740,45 @@ function StationTicket({ order, gone, runner, highlighted, canReport, clockOffse
     );
   };
 
-  /** One button for the whole row. A row of one keeps the single portion's own identifier. */
+  const groupId = (group: StationGroup) => `${group.count > 1 ? 'group-' : ''}${ref}-${group.portion.portionNo}`;
+  const nameSome = (group: StationGroup) => (entries: Entry[]) => counted(entries.length, displayName(group.portion));
+
+  /** One button for the whole row, as wide as the ticket. A row of one keeps the single portion's own identifier. */
   function groupControl(group: StationGroup) {
     const name = displayName(group.portion);
-    const id = `${group.count > 1 ? 'group-' : ''}${ref}-${group.portion.portionNo}`;
+    const id = groupId(group);
     const pending = group.entries.some((entry) => runner.isPending(entry.task.id));
-    const some = (entries: Entry[]) => counted(entries.length, name);
     const all = (type: string) => () => together(group.entries, type, counted(group.count, name));
     switch (group.state) {
       case 'queued':
         return <ActionButton title={t('Start')} icon="flame" pending={pending} label={t('Start %@', counted(group.count, name))} testId={`start-${id}`} since={sinceOf(group.entries)} onClick={all('kitchen.startTask')} />;
       case 'preparing':
-        return (
-          <span className="row-end">
-            {undoStart(group.entries, some, id)}
-            <ActionButton title={t('Ready')} icon="check" kind="ready" pending={pending} label={t('Mark %@ ready', counted(group.count, name))} testId={`ready-${id}`} since={sinceOf(group.entries)} onClick={all('kitchen.readyTask')} />
-          </span>
-        );
+        return <ActionButton title={t('Ready')} icon="check" kind="ready" pending={pending} label={t('Mark %@ ready', counted(group.count, name))} testId={`ready-${id}`} since={sinceOf(group.entries)} onClick={all('kitchen.readyTask')} />;
       case 'ready':
-        // Later, several portions are marked not ready one by one: a whole row is rarely what is meant then.
-        return (
-          <span className="row-end">
-            {undoReady(group.entries, some, id)}
-            <Badge text={t('Ready')} tone="good" testId={`done-${id}`} />
-          </span>
-        );
+        return <Badge text={t('Ready')} tone="good" testId={`done-${id}`} />;
       default:
         return <Badge text={humanize(group.state)} tone="neutral" />;
     }
+  }
+
+  /**
+   * What takes the step of a row back. After Start it stands beside the dish, away from Ready, in a
+   * place that is kept for it from the beginning. After Ready it stands at the end of the line where
+   * the button was; later, several portions are marked not ready one by one, as a whole row is rarely meant then.
+   */
+  function groupUndo(group: StationGroup) {
+    return (
+      <>
+        <span className="undo-place">
+          <span className="button button-small undo undo-kept" aria-hidden="true">
+            <Icon name="undo" size={18} />
+            <span>{t('Undo')}</span>
+          </span>
+          {group.state === 'preparing' ? undoStart(group.entries, nameSome(group), groupId(group)) : null}
+        </span>
+        {group.state === 'ready' ? <span className="undo-ready">{undoReady(group.entries, nameSome(group), groupId(group))}</span> : null}
+      </>
+    );
   }
 
   /** The same step for one portion of an opened row. */
@@ -852,19 +838,39 @@ function StationTicket({ order, gone, runner, highlighted, canReport, clockOffse
       <TicketHeader order={order} isNewUntil={isNewUntil} />
       {groups.map((group) => {
         const isOpen = open.has(group.id) && canOpen(group);
-        const summary = <Preparation portion={group.portion} count={group.count} station={namesStation ? group.stationLabel : undefined} />;
+        const dish = (
+          <>
+            <span className="count">{group.count}</span>
+            <span className="dish-name">
+              {namesStation ? <span className="prep-station">{group.stationLabel}</span> : null}
+              <span className="prep-name">{displayName(group.portion)}</span>
+            </span>
+            {/* Its room is kept, so the name does not move when the row can be opened. */}
+            <span className={isOpen ? 'arrow turned' : canOpen(group) ? 'arrow' : 'arrow arrow-none'}>
+              <Icon name="chevron" />
+            </span>
+          </>
+        );
+        // Beside a short name there is room for the word Undo, also on a narrow ticket.
+        const roomy = displayName(group.portion).length + t('Undo').length <= 15;
         const others = otherStations(group);
         return (
           <div className="row" key={group.id} data-tasks={group.entries.map((entry) => entry.task.id).join(' ')}>
-            <div className="row-main">
+            <div className={roomy ? 'row-cook row-roomy' : 'row-cook'} data-testid={`dish-${ref}-${group.portion.portionNo}`}>
               {canOpen(group) ? (
-                <Disclosure open={isOpen} toggle={() => toggle(group.id)} hint={group.count > 1 ? t('Shows each portion') : t('Shows more for this item')} testId={`each-${ref}-${group.portion.portionNo}`}>
-                  {summary}
-                </Disclosure>
+                <button type="button" className="dish" aria-expanded={isOpen} title={group.count > 1 ? t('Shows each portion') : t('Shows more for this item')} onClick={() => toggle(group.id)} data-testid={`each-${ref}-${group.portion.portionNo}`}>
+                  {dish}
+                </button>
               ) : (
-                summary
+                <div className="dish">{dish}</div>
               )}
-              {groupControl(group)}
+              {groupUndo(group)}
+              {hasDetails(group.portion) ? (
+                <div className="dish-details">
+                  <DishDetails portion={group.portion} changeKind={openChange(group.portion, order)?.kind} />
+                </div>
+              ) : null}
+              <div className="step">{groupControl(group)}</div>
             </div>
             {others ? <p className="quiet small">{others}</p> : null}
             {isOpen ? (
@@ -880,7 +886,7 @@ function StationTicket({ order, gone, runner, highlighted, canReport, clockOffse
                 {canReportMistake(group) ? (
                   <button type="button" className="button button-plain button-small" onClick={() => report(group.portion)} data-testid={`mistake-${ref}-${group.portion.portionNo}`}>
                     <Icon name="alertCircle" />
-                    <span>{t('Report a mistake')}</span>
+                    <span>{group.count > 1 ? t('Report a mistake with one') : t('Report a mistake')}</span>
                   </button>
                 ) : null}
               </div>
@@ -1019,13 +1025,11 @@ function PassTicket({ order, gone, workspace, runner, isNewUntil, leaving, hando
       {order.run?.reason && isReplacement(order.run) ? <p className="quiet">{t('Reason: %@', order.run.reason)}</p> : null}
       {order.changes.map((change) => (
         <div className="change" key={change.id} data-testid={`change-${ref}`}>
-          <p>
-            <Icon name="pencil" size={16} /> {changeText(change)}
-          </p>
+          <ChangeWords change={change} marked />
           {workspace.can('kitchen.resolve') ? (
             <div className="badges">
-              {change.allowedDecisions.map((decision) => (
-                <button type="button" key={decision} className="button button-plain button-small" onClick={() => present({ kind: 'decision', order, change, decision })} data-testid={`decision-${decision}-${ref}`}>
+              {offered(change, workspace.can('kitchen.remake')).map((decision) => (
+                <button type="button" key={decision} className="button button-plain button-small" onClick={() => present(decision === REPLACEMENT ? { kind: 'replacement', order } : { kind: 'decision', order, change, decision })} data-testid={`decision-${decision}-${ref}`}>
                   {decisionTitle(decision)}
                 </button>
               ))}
@@ -1050,7 +1054,16 @@ function PassTicket({ order, gone, workspace, runner, isNewUntil, leaving, hando
             {waiting.length > 0 ? waiting.map((station) => (station.count === group.count ? station.label : t('%@ at %@', String(station.count), station.label))).join(' · ') : t('Ready')}
           </span>
         );
-        const summary = <Preparation portion={group.portion} count={group.count} atPass progress={progress} />;
+        const summary = (
+          <span className="prep">
+            <span className="count">{group.count}</span>
+            <span className="prep-body">
+              <span className="prep-name">{displayName(group.portion)}</span>
+              <DishDetails portion={group.portion} changeKind={openChange(group.portion, order)?.kind} atPass />
+              {progress}
+            </span>
+          </span>
+        );
         return (
           <div className="row" key={group.id}>
             <div className="row-main">

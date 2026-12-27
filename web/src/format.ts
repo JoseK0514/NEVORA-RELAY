@@ -1,5 +1,6 @@
 import { locale, t } from './i18n.ts';
-import type { Change, Modifier, Portion } from './types.ts';
+import { lateWarnings, namesAllergy, type News, noteWarns } from './kitchen.ts';
+import type { Change, LateLine, Modifier, Portion } from './types.ts';
 
 /** Counts drop trailing zeros ("2", "0.25"). */
 export function quantity(text: string): string {
@@ -81,7 +82,7 @@ export function remakeReason(reason: string): string {
   return reason;
 }
 
-export function counted(count: number, name: string): string {
+export function counted(count: number | string, name: string): string {
   return `${count} ${name}`;
 }
 
@@ -93,8 +94,60 @@ export function oneLine(portion: Portion): string {
   return parts.join(' · ');
 }
 
-/** A change the POS made after cooking began, from the facts the server sends. */
+/** A row of what is still to make. An allergy that came after the start belongs to it too. */
+export const toMake = (portion: Portion): string => [oneLine(portion), ...lateWarnings(portion)].join(' · ');
+
+/** What a portion with an open change waits for, in a few words. */
+export function waitsFor(kind: string | undefined, atPass: boolean): string {
+  switch (kind) {
+    case 'line_canceled':
+      return atPass ? t('Canceled · needs a decision') : t('Canceled · waiting for the pass');
+    case 'quantity_reduced':
+      return atPass ? t('Fewer wanted · needs a decision') : t('Fewer wanted · waiting for the pass');
+    default:
+      return atPass ? t('Changed · needs a decision') : t('Changed · waiting for the pass');
+  }
+}
+
+export interface Line {
+  text: string;
+  warns: boolean;
+}
+
+/** What makes a dish different: each choice, then the note. */
+export function details(modifiers: Modifier[], note: string | null | undefined): Line[] {
+  const text = (note ?? '').trim();
+  return [...modifiers.map((m) => ({ text: modifier(m), warns: namesAllergy(m.name) })), ...(text ? [{ text, warns: noteWarns(text) }] : [])];
+}
+
+/** The item, the choices and the note the order asks for now, each as its own line. */
+export function wantedNow(news: News): Line[] {
+  const lines = [...(news.item ? [{ text: news.item, warns: false }] : []), ...details(news.wanted, news.note)];
+  return lines.map((line) => ({ ...line, text: t('Now: %@', line.text) }));
+}
+
+/** One line of an order that changed after its food left the kitchen. */
+export function lateLine(line: LateLine): string {
+  const now = counted(quantity(line.quantity), line.itemName);
+  switch (line.change) {
+    case 'added':
+      return t('Added: %@', now);
+    case 'removed':
+      return t('Canceled: %@', line.itemName);
+    case 'more':
+    case 'fewer':
+      return t('%@ wanted, %@ made', now, quantity(line.leftKitchen));
+    default:
+      return t('Changed: %@', now);
+  }
+}
+
+/** A change the POS made after cooking began or after the food left, from the facts the server sends. */
 export function change(c: Change): string {
+  if (c.lines?.length) {
+    const each = c.lines.map((line) => [lateLine(line), ...(line.change === 'removed' ? [] : details(line.modifiers, line.note).map((d) => d.text))].join(' · '));
+    return `${t('The order changed after this ticket was done.')} ${each.join('. ')}.`;
+  }
   const item = c.itemName;
   if (!item) return c.summary;
   switch (c.kind) {

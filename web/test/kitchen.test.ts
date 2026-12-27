@@ -3,8 +3,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { displayName } from '../src/format.ts';
-import { closedByManager, contributes, decisionCheck, handoffUndoable, missing, namesAllergy, owed, passGroups, replacementCheck, shownNote, spansStations, stationGroups, totals, tripName, undoable, undoableReady, visibleOrders, wait } from '../src/kitchen.ts';
+import { change as changeText, displayName, toMake, waitsFor, wantedNow } from '../src/format.ts';
+import { closedByManager, contributes, decisionCheck, handoffUndoable, lateWarnings, missing, namesAllergy, news, noteWarns, offered, openChange, owed, passGroups, REPLACEMENT, replacementCheck, replacementLines, shownNote, spansStations, stationGroups, totals, tripName, undoable, undoableReady, visibleOrders, wait, warns } from '../src/kitchen.ts';
 import type { Board, BoardOrder, Change } from '../src/types.ts';
 
 interface Spec {
@@ -16,6 +16,8 @@ interface Spec {
   tasks?: [string, string][];
   remake?: string;
   changed?: boolean;
+  /** What the order asks for now: the choices, then the note. */
+  now?: [string[], string | null];
 }
 
 let nextId = 0;
@@ -33,6 +35,7 @@ function order(reference: string, specs: Spec[], mine: string[] = ['Grill'], rea
       modifiers: (spec.modifiers ?? []).map((name) => ({ name, quantity: '1' })), note: spec.note ?? null,
       coverage: 'complete', isRemake: spec.remake !== undefined, remakeReason: spec.remake ?? null,
       hasOpenChange: spec.changed ?? false, startedAt: null, readyAt: null,
+      orderNow: spec.now ? { itemName: spec.item ?? 'Burger', modifiers: spec.now[0].map((name) => ({ name, quantity: '1' })), note: spec.now[1] } : null,
       tasks: tasks.map(([station, taskState]) => ({
         id: uid(), stationId: `station-${station}`, stationLabel: station, state: taskState,
         startedAt: null, readyAt: null, startedBy: null, mine: mine.includes(station),
@@ -316,4 +319,58 @@ test('only a replacement is called one, and replacements are counted', () => {
 test('words that speak of an allergy are marked, in both languages; nothing else is taken for one', () => {
   for (const text of ['Peanut allergy', 'ALLERGIC to shellfish', 'allergen: sesame', 'Alergia al cacahuate', 'alérgico a la nuez', 'NUT_ALLERGY', 'PeanutAllergy', '2ALLERGY']) assert.ok(namesAllergy(text), text);
   for (const text of ['Gluten free', 'No peanuts', 'Energy drink', 'Galleria sauce', '']) assert.ok(!namesAllergy(text), text);
+});
+
+test('a note that names a common allergen stands out as an allergy does', () => {
+  for (const note of ['No peanuts', 'nut free please', 'Gluten free', 'sin nueces', 'sin maní', 'NO MARISCOS', 'Shellfish!', 'celiac', 'celíaca', 'no dairy', 'without egg', 'sin huevo', 'intolerante a la lactosa', 'Soy intolerance', 'Peanut allergy']) assert.ok(noteWarns(note), note);
+  // Asked for, not left out; or nothing to do with an allergen. Coconut and doughnut are not nuts.
+  for (const note of ['Extra egg on top', 'Milk on the side', 'con leche', 'No onions', 'Sin cebolla', 'Well done', 'Table by the window', 'No coconut', 'doughnut to go', '']) assert.ok(!noteWarns(note), note);
+});
+
+test('an allergy that comes after the start is said on the dish, and what was dropped with it', () => {
+  const ticket = order('0050', [{ modifiers: ['Extra pickles'], note: 'cut in half', tasks: [['Grill', 'preparing']], changed: true, now: [['No onion'], 'PEANUT ALLERGY'] }, {}, { now: [[], null] }]);
+  const portion = ticket.portions[0]!;
+  const found = news(portion)!;
+  assert.deepEqual([found.item, found.wanted.map((m) => m.name), found.note, found.dropped.map((m) => m.name), found.droppedNote], [null, ['No onion'], 'PEANUT ALLERGY', ['Extra pickles'], 'cut in half']);
+  assert.deepEqual(lateWarnings(portion), ['PEANUT ALLERGY']);
+  assert.deepEqual(wantedNow(found), [{ text: 'Now: No onion', warns: false }, { text: 'Now: PEANUT ALLERGY', warns: true }]);
+  assert.ok(warns(portion));
+  assert.equal(toMake(portion), 'Burger · Extra pickles · cut in half · PEANUT ALLERGY', 'what is still to make names it too');
+  assert.deepEqual(ticket.portions.slice(1).map(news), [null, null], 'nothing is said where the order asks for what is made');
+});
+
+test('a portion made before an allergy is never in the row of one that is as asked for', () => {
+  const kept: Spec = { tasks: [['Grill', 'preparing']], now: [[], 'No shellfish'] };
+  const plain: Spec = { tasks: [['Grill', 'preparing']] };
+  assert.deepEqual(counts(stationGroups(order('0051', [kept, plain, kept]))), [2, 1]);
+  assert.deepEqual(counts(passGroups(order('0051', [kept, plain]))), [1, 1]);
+});
+
+test('the kind of a change is said on the dish it is about', () => {
+  const base = order('0052', [{ changed: true }, { changed: true }]);
+  const ticket = { ...base, changes: [changeOn(base, { kind: 'line_canceled' }), changeOn(base, { kind: 'quantity_reduced', attemptId: base.portions[1]!.attemptId })] };
+  assert.deepEqual(ticket.portions.map((p) => waitsFor(openChange(p, ticket)?.kind, true)), ['Canceled · needs a decision', 'Fewer wanted · needs a decision']);
+  assert.deepEqual(counts(passGroups(ticket)), [1, 1], 'two different changes are two rows');
+  assert.equal(waitsFor(undefined, false), 'Changed · waiting for the pass');
+});
+
+test('a replacement offers what the order asks for now, and what it gained after hand off', () => {
+  const served = order('0053', [{ item: 'Fries', now: [[], 'No shellfish'] }, { item: 'Fries', now: [[], 'No shellfish'] }], ['Grill'], 'handed_off');
+  const line = served.portions[0]!.orderLineId;
+  const late = changeOn(served, {
+    kind: 'late_change_after_handoff', attemptId: null, orderLineId: null, allowedDecisions: ['dismiss', REPLACEMENT],
+    lines: [
+      { orderLineId: line, itemName: 'Fries', change: 'more', quantity: '3', leftKitchen: '2', modifiers: [], note: 'No shellfish' },
+      { orderLineId: 'new', itemName: 'Burger', change: 'added', quantity: '1', leftKitchen: '0', modifiers: [{ name: 'No onion', quantity: '1' }], note: null },
+      { orderLineId: 'gone', itemName: 'Soup', change: 'removed', quantity: '0', leftKitchen: '1', modifiers: [], note: null },
+    ],
+  });
+  const lines = replacementLines({ ...served, changes: [late] });
+  assert.deepEqual(lines.map((l) => [l.name, l.most, l.modifiers.map((m) => m.name).join(), l.note]), [['Fries', 3, '', 'No shellfish'], ['Burger', 1, 'No onion', null]]);
+  assert.deepEqual(replacementLines(served).map((l) => [l.name, l.most]), [['Fries', 2]]);
+  assert.equal(changeText(late), 'The order changed after this ticket was done. 3 Fries wanted, 2 made · No shellfish. Added: 1 Burger · No onion. Canceled: Soup.');
+  assert.deepEqual([offered(late, true), offered(late, false)], [['dismiss', REPLACEMENT], ['dismiss']], 'only somebody who may send a replacement is offered one');
+  // Said differently now: whoever fills in a replacement reads it first.
+  const reworded = { ...late, id: uid(), lines: late.lines!.map((l) => ({ ...l, note: 'Allergy: fish' })) };
+  assert.equal(replacementCheck({ ...served, changes: [reworded] }, { ...served, changes: [late] }).state, 'changed');
 });

@@ -828,6 +828,13 @@ button {
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
+.total-allergy {
+  color: var(--critical);
+  font-weight: 700;
+}
+.total-allergy > .icon {
+  vertical-align: -0.15em;
+}
 .total .count {
   background: var(--tint);
   color: var(--accent);
@@ -933,18 +940,94 @@ button {
   padding-top: 12px;
   border-top: 1px solid var(--line);
 }
+/* The dish, and at a station its step under it, always as wide as the ticket: Start and Ready are in
+   the same place on every row, however long its words are. Undo has a place of its own beside the
+   dish, away from Ready, and the place is there before it is needed: nothing moves when it comes and goes. */
 .row-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.row-cook {
+  --tile: 2.4rem;
+  display: grid;
+  grid-template:
+    "dish undo" auto
+    "details details" auto
+    "step step" auto / minmax(0, 1fr) auto;
+  gap: 0 8px;
+}
+.dish {
+  grid-area: dish;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px 12px;
+  align-items: flex-start;
+  gap: 12px;
+  min-height: 52px;
+  padding: 4px;
+  margin: -4px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  text-align: left;
+  color: inherit;
 }
-.row-main > .prep,
-.row-main > .disclosure {
-  flex: 1 1 10rem;
+button.dish {
+  cursor: pointer;
+}
+.dish-name {
+  flex: 0 1 auto;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  /* Lines the name up with the middle of the count. */
+  padding-top: 0.28rem;
 }
+.arrow {
+  flex: none;
+  margin: 0.6rem 0 0 -4px;
+  color: var(--faint);
+}
+.arrow-none {
+  visibility: hidden;
+}
+/* Under the name, across the whole ticket: a note or an allergy is never squeezed beside a button. */
+.dish-details {
+  grid-area: details;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 4px 0 0 calc(var(--tile) + 12px);
+}
+.undo-place {
+  grid-area: undo;
+  display: grid;
+}
+.undo-place > * {
+  grid-area: 1 / 1;
+  align-self: start;
+}
+.undo-kept {
+  visibility: hidden;
+}
+.step {
+  grid-area: step;
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  min-height: 60px;
+}
+.step > .button {
+  flex: 1;
+  min-height: 60px;
+  font-size: 1.2rem;
+}
+/* Once it is ready, what takes that back stands at the other end of the same line. */
+.undo-ready {
+  grid-area: step;
+  place-self: center end;
+  margin-top: 12px;
+}
+/* One portion of an opened row: its number, then its own step at the right edge. */
 .row-end {
   display: inline-flex;
   flex-wrap: wrap;
@@ -952,41 +1035,16 @@ button {
   justify-content: flex-end;
   gap: 8px;
 }
-/* A row's step keeps to the right edge, also when a long name pushes it onto its own line, so
-   Ready is where it was when Undo beside it comes and goes. */
-.row-main > .row-end,
-.row-main > .button,
-.row-main > .badge {
-  margin-left: auto;
-}
-/* The name gives up room, so that its step stays on its line and the row keeps its height from Start
-   to Ready, with Undo or without. It gives up no more than its longest word needs. */
-.row-main:not(:has(.prep-long)) > .prep,
-.row-main:not(:has(.prep-long)) > .disclosure {
-  flex-basis: min-content;
-  max-width: 100%;
-}
-.row-main:not(:has(.prep-long)) :is(.prep-name, .prep-station) {
-  overflow-wrap: break-word;
-}
-/* A long name takes the whole line and its step goes below, where nothing squeezes either. */
-.row-main:has(.prep-long) > .prep,
-.row-main:has(.prep-long) > .disclosure {
-  flex-basis: 100%;
-}
-/* Undo is offered for a short time. On a narrow ticket it is its symbol alone, so it fits beside
-   Ready without moving it; its name stays for screen readers and as a tooltip. */
-@container ticket (max-width: 25.9rem) {
-  .undo {
+/* Undo on a narrow ticket is its symbol alone, unless the name beside it is short; its word stays for
+   screen readers and as a tooltip. */
+@container ticket (min-width: 18.01rem) and (max-width: 25.9rem) {
+  .row-cook:not(.row-roomy) > .undo-place > .undo,
+  .portion > .row-end > .undo {
     width: 44px;
     padding: 0;
   }
-  /* For that short time the name gets the room of the arrow, so that its words stay whole. The row
-     still opens, and nothing beside the arrow moves. */
-  .row-main:has(.row-end > .undo) > .disclosure > span:last-child {
-    display: none;
-  }
-  .undo > span {
+  .row-cook:not(.row-roomy) > .undo-place > .undo > span,
+  .portion > .row-end > .undo > span {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -995,25 +1053,48 @@ button {
     white-space: nowrap;
   }
 }
+/* Where a portion's number and its step do not fit on one line at every step, the number is a heading
+   over it. Its button starts at the left then, and what takes it back comes after it. */
+@container ticket (max-width: 18rem) {
+  .portion:not(.portion-pass) {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .portion:not(.portion-pass) > span:first-child {
+    font-weight: 650;
+  }
+  .portion > .row-end {
+    flex-direction: row-reverse;
+  }
+}
+/* On the smallest phones, or with text twice as large, the name needs the whole line too. What takes a
+   step back has a line of its own under the step then, kept as well. */
+@container ticket (max-width: 18rem) {
+  .row-cook {
+    grid-template: "dish" "details" "step" "undo" / minmax(0, 1fr);
+  }
+  .dish-details {
+    padding-left: 0;
+  }
+  .undo-place,
+  .undo-ready {
+    grid-area: undo;
+    place-self: start;
+    margin-top: 10px;
+  }
+}
 /* Undo in the room of what takes its place later, so that nothing moves then. */
 .either {
   display: grid;
 }
 .either > * {
   grid-area: 1 / 1;
-  width: auto;
 }
 .either > [aria-hidden] {
   visibility: hidden;
 }
 .either > .undo {
   padding-inline: 8px;
-}
-.either > .undo > span {
-  position: static;
-  width: auto;
-  height: auto;
-  clip-path: none;
 }
 .prep {
   display: flex;
@@ -1078,6 +1159,28 @@ button {
   letter-spacing: -0.015em;
   overflow-wrap: anywhere;
 }
+/* At a station the dish is read from a step away. */
+.row-cook .prep-name {
+  font-size: 1.5rem;
+  font-weight: 750;
+  line-height: 1.2;
+}
+.row-cook .count {
+  min-width: var(--tile);
+  min-height: var(--tile);
+  font-size: 1.5rem;
+}
+@container ticket (max-width: 21rem) {
+  .row-cook .prep-name {
+    font-size: 1.32rem;
+  }
+  .row-cook {
+    --tile: 2.1rem;
+  }
+  .row-cook .count {
+    font-size: 1.32rem;
+  }
+}
 /* What to make differently is read from where the food is made, about four feet away. */
 .prep-detail {
   display: flex;
@@ -1101,6 +1204,10 @@ button {
 }
 .prep-detail:not(.prep-allergy) > .icon {
   color: var(--quiet);
+}
+/* Made with it, and nobody asks for it any more. */
+.prep-detail del {
+  text-decoration-thickness: 2px;
 }
 .disclosure {
   display: flex;
@@ -1127,6 +1234,9 @@ button {
   align-items: flex-start;
   gap: 8px;
   padding-left: calc(2rem + 12px);
+}
+.row-cook ~ .row-open {
+  padding-left: 0;
 }
 .portion {
   width: 100%;
@@ -1159,8 +1269,48 @@ button {
   background: var(--warning-fill);
   font-size: 0.94rem;
 }
-.change > p:first-child {
+.change-title {
+  display: flex;
+  gap: 6px;
   font-weight: 600;
+}
+.change-title > .icon {
+  flex: none;
+  margin-top: 0.2em;
+}
+.change > .badges {
+  margin-top: 2px;
+}
+.change .button-small {
+  padding-inline: 12px;
+  background-color: var(--surface);
+}
+/* What is asked for now, on a ticket's change and in the sheets about a dish. */
+.change-lines,
+.change-lines li,
+.change-words,
+.stepper-words {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
+}
+.change-lines {
+  gap: 10px;
+}
+.change-words .change-title {
+  font-weight: inherit;
+}
+.change .prep-allergy,
+.change-words .prep-allergy,
+.stepper-words .prep-allergy {
+  font-size: 1.1rem;
+}
+.stepper-words .dish-words {
+  color: var(--quiet);
+  font-size: 0.94rem;
+  font-weight: 500;
 }
 
 /* A message says once what an action did. It never takes a tap, and it rests where no button is:
@@ -1582,12 +1732,22 @@ button {
   .row-open {
     padding-left: 0;
   }
-  .total {
-    max-width: 86vw;
-  }
-  .prep-long {
+  /* A long word needs the whole line: the count stands over the name. */
+  .prep {
     flex-direction: column;
     gap: 4px;
+  }
+  .dish {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 4px 12px;
+  }
+  .dish > .dish-name {
+    order: 1;
+    flex: 1 0 100%;
+  }
+  .total {
+    max-width: 86vw;
   }
   .ticket-header {
     flex-direction: column;

@@ -106,7 +106,7 @@ export function SimulatedPosScreen() {
                 <p className="o-row-detail">{join([event.id, event.status, `attempts ${event.attempts}`, event.lastResponse])}</p>
                 <div className="d-buttons">
                   {(['deliver', 'resend', 'skip'] as const).map((step) => (
-                    <ActionButton key={step} title={`${step[0]?.toUpperCase()}${step.slice(1)}`} kind="plain" small pending={runner.isPending(`${step} ${event.id}`)} onClick={() => post(`${step} ${event.id}`, `/events/${event.id}/${step}`, {}, { deliver: 'Event delivered', resend: 'Event sent again', skip: 'Event skipped' }[step])} />
+                    <ActionButton key={step} title={`${step[0]?.toUpperCase()}${step.slice(1)}`} kind="plain" small label={`${step[0]?.toUpperCase()}${step.slice(1)}: ${event.summary}, ${event.id}`} pending={runner.isPending(`${step} ${event.id}`)} onClick={() => post(`${step} ${event.id}`, `/events/${event.id}/${step}`, {}, { deliver: 'Event delivered', resend: 'Event sent again', skip: 'Event skipped' }[step])} />
                   ))}
                 </div>
               </div>

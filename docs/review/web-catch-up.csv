@@ -1,0 +1,13 @@
+ID,Where,What the iPhone and iPad app had and the web did not,State on the web,Evidence
+WC01,Kitchen station,"Start and Ready under the dish, as wide as the ticket; Undo away from Ready; a larger dish name",Done,"changes.e2e.mjs: Ready stands exactly where Start stood and the ticket keeps its size; layout.e2e.mjs: Start and Ready stand under the dish and all its words"
+WC02,"Kitchen station, pass","U01: an allergy or another change after Start is on the ticket; a dish kept as made, or already gone, says so",Done,"kitchen.test.ts, changes.e2e.mjs"
+WC03,"Pass, order detail","U02: Open replacement after hand off opens the sheet, sending it answers the change, and each changed line is listed",Done,"changes.e2e.mjs: the replacement is on the board and no change is left"
+WC04,Exceptions,U03: a problem cannot be closed as fixed while its dish is stuck,Was already there,"awkward-moments.test.ts on the server; the choices of the web read in the code (records.tsx)"
+WC05,Open replacement,"U04: two dishes with one name are told apart by their choices and note, on the screen and for a screen reader",Done,"kitchen.test.ts, changes.e2e.mjs"
+WC06,To make,U05: a total with an allergy in it is marked,Done,"kitchen.test.ts, changes.e2e.mjs"
+WC07,Add ingredient,U06: the names of the two amounts stay when a number is typed,Was already there,Read in the code: the names stand above the fields
+WC08,"Kitchen station, pass","U07: ""No peanuts"" stands out as ""PEANUT ALLERGY"" does, in English and Spanish",Done,kitchen.test.ts
+WC09,Every screen,U08: quiet words can be read,Was already there,"Every browser run measures the contrast of all text, light and dark"
+WC10,Demo restaurant,N030: the last Start over is marked as destructive,Done,feedback.e2e.mjs
+WC11,Opening count,"N029: a wrong amount is named, and one tap goes to it",Done,owner-stock.e2e.mjs
+WC12,Simulated POS (development only),N047: each button names the event it is about,Done,Read in the code

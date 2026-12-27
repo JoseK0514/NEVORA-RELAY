@@ -178,6 +178,8 @@
 .s-count-entry { display: flex; align-items: center; gap: 12px; margin-inline-start: auto; }
 .s-count-line input { width: 7.3rem; height: 48px; padding: 0 14px; text-align: end; font-variant-numeric: tabular-nums; border: 1px solid var(--field-line); border-radius: var(--r-control); background: var(--surface); }
 .s-count-unit { min-width: 2.4em; color: var(--quiet); }
+.s-count-problem { flex-basis: 100%; font-size: 0.94rem; }
+.s-count-wrong { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
 .s-save { display: grid; }
 /* Within reach once there is something to save; before that it stays out of the way. */
 .s-save:has(:enabled) { position: sticky; bottom: 16px; }

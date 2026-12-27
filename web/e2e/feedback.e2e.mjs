@@ -628,7 +628,7 @@ async function once(browser) {
   await go(page, '/setup');
   await id(page, 'demo-start-over').click();
   const over = id(page, 'confirm-yes');
-  check((await over.innerText()).trim() === 'Start over' && (await over.evaluate((el) => el.classList.contains('button-action'))), 'starting the demo over is an ordinary action, not a red one');
+  check((await over.innerText()).trim() === 'Start over' && (await over.evaluate((el) => el.classList.contains('button-danger'))), 'starting the demo over is marked as something that leaves the old one behind');
   await saysOnce(page, 'the demo started over, said on the screen it leads to', 'A fresh demo is ready. Shelves are full again.', () => over.click(), { drawn: true, picture: 'phone-dark-demo-started-over' });
   check(new URL(page.url()).pathname.endsWith('/today'), 'which is Today');
   await go(page, '/setup');

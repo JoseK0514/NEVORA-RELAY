@@ -123,7 +123,6 @@ export function DemoSection({ runner, full = false }: { runner: ActionRunner; fu
           title={t('Start the demo over?')}
           message={t('You get a fresh demo restaurant with full shelves. Tickets, changes and paired devices in this one are left behind.')}
           confirm={t('Start over')}
-          danger={false}
           act={async () => {
             await owner.openDemo(true);
             navigate('/today');

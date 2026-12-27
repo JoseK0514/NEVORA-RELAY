@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { change as changeText, displayName, disposition as dispositionName, oneLine, remakeReason } from '../format.ts';
+import { change as changeText, details, displayName, disposition as dispositionName, remakeReason } from '../format.ts';
 import { t } from '../i18n.ts';
-import { decisionCheck, replacementCheck, shownNote } from '../kitchen.ts';
+import { decisionCheck, REPLACEMENT, replacementCheck, type ReplacementLine, replacementLines, shownNote } from '../kitchen.ts';
 import { ActionRunner, type Commander, SKIPPED } from '../model.ts';
 import type { LiveStore } from '../live.ts';
 import type { BoardOrder, Change, Portion } from '../types.ts';
+import { ChangeWords, DishWords } from './Dish.tsx';
 import { ActionButton, type IconName, Sheet, useStore } from './parts.tsx';
 import { SlowNote } from './wait.tsx';
 
@@ -101,6 +102,8 @@ export function decisionTitle(decision: string): string {
       return t('Remake with change');
     case 'dismiss':
       return t('Acknowledge');
+    case REPLACEMENT:
+      return t('Open replacement');
     default:
       return decision;
   }
@@ -178,7 +181,9 @@ export function DecisionSheet({ order, change: opened, decision, ctx }: { order:
   return (
     <Sheet title={decisionTitle(decision)} onClose={() => runner.pending.size === 0 && ctx.close()} testId="decision-sheet">
       <h3>{t('Change on ticket %@', order.displayReference)}</h3>
-      <p>{changeText(change)}</p>
+      <div className="change-words">
+        <ChangeWords change={change} />
+      </div>
       {needsDisposition ? <DispositionPicker value={disposition} onChange={setDisposition} /> : null}
       <ReasonField value={reason} onChange={setReason} suggestions={decisionReasons(decision)} />
       <p className="quiet small">{t('The reason is kept with the order history.')}</p>
@@ -240,7 +245,11 @@ export function MistakeSheet({ order, portion, atPass, other, ctx }: { order: Bo
   return (
     <Sheet title={t('Ticket %@', order.displayReference)} onClose={() => !busy && ctx.close()} testId="mistake-sheet">
       <h3>{t('What happened to 1 %@?', displayName(portion))}</h3>
-      {portion.modifiers.length > 0 || shownNote(portion) ? <p className="quiet">{oneLine(portion)}</p> : null}
+      {portion.modifiers.length > 0 || shownNote(portion) ? (
+        <div className="change-words">
+          <DishWords modifiers={portion.modifiers} note={portion.note} />
+        </div>
+      ) : null}
       <div className="stack">
         {choices.map((choice) => (
           <ActionButton key={choice.id} title={remakeReason(choice.stored)} icon={choice.icon} kind="plain" pending={runner.isPending(choice.id)} disabled={busy} testId={`mistake-choice-${choice.id}`} since={opened} onClick={() => void send(choice)} />
@@ -291,7 +300,10 @@ export function RemakeSheet({ order, portion, ctx }: { order: BoardOrder; portio
   return (
     <Sheet title={t('Remake')} onClose={() => runner.pending.size === 0 && ctx.close()} testId="remake-sheet">
       <h3>{t('Ticket %@', order.displayReference)}</h3>
-      <p>{oneLine(portion)}</p>
+      <div className="change-words">
+        <strong>{displayName(portion)}</strong>
+        <DishWords modifiers={portion.modifiers} note={portion.note} />
+      </div>
       <DispositionPicker value={disposition} onChange={setDisposition} />
       <ReasonField value={reason} onChange={setReason} suggestions={[t('Dropped'), t('Overcooked'), t('Undercooked'), t('Made wrong'), t('Sent back by guest')]} />
       <p className="quiet small">{t('A new portion is queued and uses stock again when it is started.')}</p>
@@ -306,12 +318,12 @@ export function ReplacementSheet({ order, ctx }: { order: BoardOrder; ctx: Sheet
   const runner = useRunner();
   const [reason, setReason] = useState('');
   const [quantities, setQuantities] = useState<Record<string, number>>({});
-  const lines: { id: string; name: string; max: number }[] = [];
-  for (const portion of order.portions) {
-    const line = lines.find((l) => l.id === portion.orderLineId);
-    if (line) line.max += 1;
-    else lines.push({ id: portion.orderLineId, name: portion.itemName, max: 1 });
-  }
+  const lines = replacementLines(order);
+  // Two lines may have one name: what tells them apart is said with it.
+  const spoken = (line: ReplacementLine) => [line.name, ...details(line.modifiers, line.note).map((d) => d.text)].join(' · ');
+  const reasons = order.changes.some((change) => change.lines?.length)
+    ? [t('Guest changed the order'), t('Allergy'), t('Missing from the order')]
+    : [t('Dropped by guest'), t('Sent back by guest'), t('Wrong item served'), t('Missing from the order')];
   /** The ticket as the person last saw it. */
   const [saw, setSaw] = useState(order);
   const total = Object.values(quantities).reduce((sum, n) => sum + n, 0);
@@ -354,12 +366,15 @@ export function ReplacementSheet({ order, ctx }: { order: BoardOrder; ctx: Sheet
           const value = quantities[line.id] ?? 0;
           return (
             <li key={line.id} data-testid={`replacement-qty-${line.name}`}>
-              <span aria-live="polite">{t('%lld × %@', value, line.name)}</span>
+              <span className="stepper-words">
+                <span aria-live="polite">{t('%lld × %@', value, line.name)}</span>
+                <DishWords modifiers={line.modifiers} note={line.note} />
+              </span>
               <span className="stepper">
-                <button type="button" className="key key-quiet" aria-label={`${t('Fewer')}: ${line.name}`} disabled={value <= 0} onClick={() => set(line.id, value - 1)}>
+                <button type="button" className="key key-quiet" aria-label={`${t('Fewer')}: ${spoken(line)}`} disabled={value <= 0} onClick={() => set(line.id, value - 1)}>
                   −
                 </button>
-                <button type="button" className="key key-quiet" aria-label={`${t('More')}: ${line.name}`} disabled={value >= line.max} onClick={() => set(line.id, value + 1)}>
+                <button type="button" className="key key-quiet" aria-label={`${t('More')}: ${spoken(line)}`} disabled={value >= line.most} onClick={() => set(line.id, value + 1)}>
                   +
                 </button>
               </span>
@@ -367,10 +382,10 @@ export function ReplacementSheet({ order, ctx }: { order: BoardOrder; ctx: Sheet
           );
         })}
       </ul>
-      <ReasonField value={reason} onChange={setReason} suggestions={[t('Dropped by guest'), t('Sent back by guest'), t('Wrong item served'), t('Missing from the order')]} />
+      <ReasonField value={reason} onChange={setReason} suggestions={reasons} />
       <p className="quiet small">{t('The kitchen makes these again for the same sale, and they use stock again when started. The first handoff stays in the order history.')}</p>
       <Refusal runner={runner} />
-      <FormActions confirm={t('Send to kitchen')} disabled={total === 0 || !reasonValid(reason)} pending={runner.isPending('replacement')} onConfirm={() => void submit()} onCancel={ctx.close} />
+      <FormActions confirm={t('Send')} disabled={total === 0 || !reasonValid(reason)} pending={runner.isPending('replacement')} onConfirm={() => void submit()} onCancel={ctx.close} />
     </Sheet>
   );
 }

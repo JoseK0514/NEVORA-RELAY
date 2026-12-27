@@ -3,9 +3,9 @@ import { useEffect, useState } from 'react';
 import { t } from '../../i18n.ts';
 import type { BoardOrder, Change } from '../../types.ts';
 import { remakeReason } from '../../format.ts';
-import { tripName } from '../../kitchen.ts';
+import { offered, REPLACEMENT, tripName } from '../../kitchen.ts';
 import { ActionButton, Badge, Icon, useStore } from '../../ui/parts.tsx';
-import { DecisionSheet, decisionTitle } from '../../ui/Sheets.tsx';
+import { DecisionSheet, decisionTitle, ReplacementSheet, type SheetContext } from '../../ui/Sheets.tsx';
 import { FormSheet, type Loaded, LoadFailed, memoryOf, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
 import { useOpenedFrom, useQuery } from '../router.tsx';
 import { type Part, Skeleton } from '../skeleton.tsx';
@@ -286,7 +286,7 @@ export function OrderDetailScreen({ id }: { id: string }) {
               <p className="o-foot">{t('Use this after fixing the recipe or routing that blocked an item.')}</p>
             </div>
           ) : null}
-          {deciding && live ? <DecisionSheet {...deciding} ctx={{ model: owner, live, board: runner, close: () => setDeciding(null) }} /> : null}
+          {deciding && live ? <Decide {...deciding} ctx={{ model: owner, live, board: runner, close: () => setDeciding(null) }} /> : null}
           {toClose ? <CloseTicketSheet detail={detail} run={toClose} done={(outcome) => runner.confirm(outcome === 'cooked' ? t('#%@ closed. It was cooked.', detail.order.displayReference) : t('#%@ closed. It was not cooked.', detail.order.displayReference))} onClose={() => setClosingRun(null)} /> : null}
         </>
       )}
@@ -374,6 +374,9 @@ function Line({ line }: { line: OrderDetail['lines'][number] }) {
   );
 }
 
+/** A replacement is not a decision of its own: sending it answers the change. */
+const Decide = ({ order, change, decision, ctx }: Deciding & { ctx: SheetContext }) => (decision === REPLACEMENT ? <ReplacementSheet order={order} ctx={ctx} /> : <DecisionSheet {...{ order, change, decision, ctx }} />);
+
 /** The decision buttons, when this person may decide and the live board has the ticket; otherwise where it is decided. */
 function OpenDecision({ orderId, changeId, decide }: { orderId: string; changeId: string; decide: (deciding: Deciding) => void }) {
   const owner = useOwner();
@@ -384,13 +387,14 @@ function OpenDecision({ orderId, changeId, decide }: { orderId: string; changeId
 }
 
 function LiveDecision({ live, orderId, changeId, decide }: { live: NonNullable<ReturnType<typeof useOwner>['state']['live']>; orderId: string; changeId: string; decide: (deciding: Deciding) => void }) {
+  const owner = useOwner();
   const { board } = useStore(live, live.getState);
   const order = board?.orders.find((o) => o.id === orderId);
   const change = order?.changes.find((c) => c.id === changeId);
   if (!order || !change) return <p className="o-row-detail">{t('Decide this on the Kitchen tab.')}</p>;
   return (
     <div className="d-buttons">
-      {change.allowedDecisions.map((decision) => (
+      {offered(change, owner.can('kitchen.remake')).map((decision) => (
         <ActionButton key={decision} title={decisionTitle(decision)} kind="plain" small onClick={() => decide({ order, change, decision })} testId={`order-decision-${decision}`} />
       ))}
     </div>

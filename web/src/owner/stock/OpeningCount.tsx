@@ -1,12 +1,12 @@
-import { type KeyboardEvent, useState } from 'react';
+import { type KeyboardEvent, useId, useState } from 'react';
 import { t } from '../../i18n.ts';
 import { ActionButton, Icon } from '../../ui/parts.tsx';
 import { Empty, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
 import type { Part } from '../skeleton.tsx';
-import { display, unitLabel } from '../quantity.ts';
+import { display, isUnfinished, unitLabel } from '../quantity.ts';
 import { toChecklist, useBackToSetup } from '../setup.ts';
 import type { InventoryList } from './types.ts';
-import { countLines, LONG_LIST, namesMatching } from './words.ts';
+import { countLines, LONG_LIST, namesMatching, notANumber } from './words.ts';
 
 const OPENING_COUNT_SHAPE: Part[] = [{ title: true, rows: 6, detail: 1, end: true }];
 /** One list of every ingredient: type what is on the shelf, save once. */
@@ -17,6 +17,9 @@ export function OpeningCountScreen() {
   // What has been typed, by ingredient. A line left empty is not counted.
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [search, setSearch] = useState('');
+  /** The ingredient whose amount is being typed: "2." on the way to "2.5" is left alone until then. */
+  const [counting, setCounting] = useState<string | null>(null);
+  const problem = useId();
   const back = useBackToSetup(toChecklist);
   /** Return goes to the next line, as in a list on paper; it never saves. */
   const next = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -42,6 +45,8 @@ export function OpeningCountScreen() {
         // What was typed is counted whether or not the search shows its line, and one that is wrong is always shown.
         const found = new Set(namesMatching(ingredients, (i) => i.name, search));
         const lines = ingredients.filter((i) => found.has(i) || invalid.includes(i.id));
+        const isMarked = (id: string) => invalid.includes(id) && (counting !== id || !isUnfinished(typed[id] ?? ''));
+        const wrong = ingredients.filter((i) => invalid.includes(i.id));
         const save = async () => {
           if (!(await runner.run('opening', () => owner.command('inventory.countMany', { opening: true, counts })))) return;
           setTyped({});
@@ -60,8 +65,14 @@ export function OpeningCountScreen() {
             <Section
               title={t('What is on the shelf')}
               footer={
-                invalid.length > 0 ? (
-                  <span className="error" role="status" data-testid="opening-invalid">{t('One of the amounts isn’t a number. Use digits, for example 5 or 2.5.')}</span>
+                wrong[0] ? (
+                  <span className="s-count-wrong">
+                    <span className="error" role="status" data-testid="opening-invalid">{t('Not a number: %@', wrong.map((i) => i.name).join(', '))}</span>
+                    {/* The field keeps the focus until the tap is over: a line marked meanwhile would move the button from under it. */}
+                    <button type="button" className="button button-plain button-small" onMouseDown={(event) => event.preventDefault()} onClick={() => document.getElementById(`${problem}-${wrong[0]?.id}`)?.focus()} data-testid="opening-go">
+                      {t('Go to %@', wrong[0].name)}
+                    </button>
+                  </span>
                 ) : (
                   t('Fill in what you counted and leave the rest empty. On hand becomes the number you type; stock held for open tickets stays held.')
                 )
@@ -77,6 +88,7 @@ export function OpeningCountScreen() {
                     </span>
                     <span className="s-count-entry">
                       <input
+                        id={`${problem}-${ingredient.id}`}
                         type="text"
                         inputMode="decimal"
                         autoComplete="off"
@@ -84,13 +96,21 @@ export function OpeningCountScreen() {
                         placeholder={t('Counted')}
                         value={typed[ingredient.id] ?? ''}
                         aria-label={t('Counted %@, in %@', ingredient.name, unitLabel(ingredient.baseUnit))}
-                        aria-invalid={invalid.includes(ingredient.id) || undefined}
+                        aria-invalid={isMarked(ingredient.id) || undefined}
+                        aria-describedby={isMarked(ingredient.id) ? `${problem}-${ingredient.id}-words` : undefined}
                         data-testid={`opening-${ingredient.name}`}
                         onKeyDown={next}
+                        onFocus={() => setCounting(ingredient.id)}
+                        onBlur={() => setCounting(null)}
                         onChange={(event) => setTyped((all) => ({ ...all, [ingredient.id]: event.target.value }))}
                       />
                       <span className="s-count-unit" aria-hidden="true">{unitLabel(ingredient.baseUnit)}</span>
                     </span>
+                    {isMarked(ingredient.id) ? (
+                      <p className="error s-count-problem" id={`${problem}-${ingredient.id}-words`} data-testid={`opening-problem-${ingredient.name}`}>
+                        {notANumber()}
+                      </p>
+                    ) : null}
                   </li>
                 ))}
               </ul>

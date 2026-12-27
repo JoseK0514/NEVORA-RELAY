@@ -73,6 +73,20 @@ export interface Portion {
   remakeReason: string | null;
   hasOpenChange: boolean;
   tasks: Task[];
+  /** What the order asks for now, when this portion is or was made another way. */
+  orderNow?: { itemName: string; modifiers: Modifier[]; note: string | null } | null;
+}
+
+/** One line of an order that is not as it was when its food left the kitchen. */
+export interface LateLine {
+  orderLineId: string;
+  itemName: string;
+  /** added, changed, more, fewer or removed */
+  change: string;
+  quantity: string;
+  leftKitchen: string;
+  modifiers: Modifier[];
+  note: string | null;
 }
 
 export interface Change {
@@ -82,6 +96,8 @@ export interface Change {
   itemName?: string | null;
   newModifiers?: Modifier[] | null;
   newNote?: string | null;
+  /** After the food left the kitchen. An older server sends none. */
+  lines?: LateLine[] | null;
   attemptId: string | null;
   orderLineId: string | null;
   allowedDecisions: string[];

@@ -2,7 +2,7 @@
 // ios/Relay/Core/KitchenWork.swift, and tested against the same recorded boards. Nothing here
 // changes what the server holds or what is sent to it: every portion is still its own action.
 import { t } from './i18n.ts';
-import type { BoardOrder, Change, Portion, Task } from './types.ts';
+import type { BoardOrder, Change, Modifier, Portion, Task } from './types.ts';
 
 const UNIT = '\u001f';
 const GROUP = '\u001c';
@@ -12,19 +12,82 @@ export function preparationKey(portion: Portion): string {
   const parts = [portion.itemName, portion.variationName ?? '', portion.quantity];
   for (const m of portion.modifiers) parts.push(`${m.name}\u001e${m.quantity}`);
   parts.push(`\u001d${(portion.note ?? '').trim()}`);
+  // Made one way and asked for another is not the same as made as it was asked for.
+  const now = news(portion);
+  if (now) parts.push(JSON.stringify(now));
   return parts.join(UNIT);
 }
 
 /** The note, when there is one worth showing. */
-export function shownNote(portion: Portion): string | null {
-  const text = (portion.note ?? '').trim();
-  return text === '' ? null : text;
+export const shownNote = (portion: { note?: string | null }): string | null => (portion.note ?? '').trim() || null;
+
+/** What the order asks for now and a portion does not have, and what it has that nobody wants any more. */
+export interface News {
+  /** The item, when the line became another one. */
+  item: string | null;
+  wanted: Modifier[];
+  note: string | null;
+  dropped: Modifier[];
+  droppedNote: string | null;
 }
 
-/** Whether these words themselves speak of an allergy, in English or Spanish. Nothing is concluded where they don't. */
-export const namesAllergy = (text: string): boolean => /all?erg/i.test(text.normalize('NFD').replace(/\p{M}/gu, ''));
+const isIn = (list: Modifier[], one: Modifier) => list.some((m) => m.name === one.name && m.quantity === one.quantity);
 
-const flags = (portion: Portion) => [portion.isRemake ? `remake:${portion.remakeReason ?? ''}` : '', portion.hasOpenChange ? 'changed' : ''];
+/** Null when the portion is as the order asks for it. */
+export function news(portion: Portion): News | null {
+  const now = portion.orderNow;
+  if (!now) return null;
+  const [was, wants] = [shownNote(portion), shownNote(now)];
+  const found: News = {
+    item: now.itemName === portion.itemName ? null : now.itemName,
+    wanted: now.modifiers.filter((m) => !isIn(portion.modifiers, m)),
+    note: wants === was ? null : wants,
+    dropped: portion.modifiers.filter((m) => !isIn(now.modifiers, m)),
+    droppedNote: wants === was ? null : was,
+  };
+  return found.item || found.note || found.droppedNote || found.wanted.length > 0 || found.dropped.length > 0 ? found : null;
+}
+
+const folded = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+/** Whether these words themselves speak of an allergy, in English or Spanish. Nothing is concluded where they don't. */
+export const namesAllergy = (text: string): boolean => /all?erg/.test(folded(text));
+
+const words = (list: string) => new Set(list.split(' '));
+const ALWAYS_WARN = words('nut nuts nuez nueces mani manies gluten tahini');
+const WARNING_STEM = /^(peanut|cacahuate|cacahuete|shellfish|marisco|sesam|ajonjoli|celiac|coeliac|anaphyla|anafila)/;
+const LEFT_OUT = words('no not without free avoid intolerant intolerance sin nada evitar libre intolerante intolerancia');
+const WARN_WHEN_LEFT_OUT = words(
+  'milk dairy lactose egg eggs fish shrimp crab lobster soy soya wheat almond almonds cashew cashews walnut walnuts pecan pecans hazelnut hazelnuts pistachio pistachios ' +
+    'leche lacteo lacteos lactosa huevo huevos pescado camaron camarones cangrejo langosta soja trigo almendra almendras avellana avellanas pistacho pistachos',
+);
+
+/**
+ * Whether a note someone typed has to stand out as an allergy does. Not everybody writes the word:
+ * "No peanuts" may be one, and a warning too many is better than one too few. Foods that are also
+ * asked for all day, such as egg or milk, count only where the note says to leave them out. The
+ * choices of the menu, such as "Gluten-free bun", are not notes and do not count.
+ */
+export function noteWarns(note: string): boolean {
+  if (namesAllergy(note)) return true;
+  const said = folded(note).match(/\p{L}+/gu) ?? [];
+  return said.some((word) => ALWAYS_WARN.has(word) || WARNING_STEM.test(word)) || (said.some((word) => LEFT_OUT.has(word)) && said.some((word) => WARN_WHEN_LEFT_OUT.has(word)));
+}
+
+/** The words about an allergy that came after this portion was started, and are not in it. */
+export function lateWarnings(portion: Portion): string[] {
+  const now = news(portion);
+  if (!now) return [];
+  return [...now.wanted.map((m) => m.name).filter(namesAllergy), ...(now.note && noteWarns(now.note) ? [now.note] : [])];
+}
+
+/** Whether anything on this portion's row is shown as an allergy. */
+export const warns = (portion: Portion): boolean => portion.modifiers.some((m) => namesAllergy(m.name)) || noteWarns(portion.note ?? '') || lateWarnings(portion).length > 0;
+
+/** The change that waits for a decision about this portion. */
+export const openChange = (portion: Portion, order: BoardOrder): Change | undefined => (portion.hasOpenChange ? order.changes.find((c) => c.attemptId === portion.attemptId) : undefined);
+
+const flags = (portion: Portion, order: BoardOrder) => [portion.isRemake ? `remake:${portion.remakeReason ?? ''}` : '', portion.hasOpenChange ? `changed:${openChange(portion, order)?.kind ?? ''}` : ''];
 
 export const pendingStates = new Set(['queued', 'preparing']);
 
@@ -76,7 +139,7 @@ export function stationGroups(order: BoardOrder): StationGroup[] {
   for (const portion of order.portions) {
     for (const task of portion.tasks) {
       if (!task.mine) continue;
-      const key = [preparationKey(portion), task.stationId, task.state, ...flags(portion)].join(GROUP);
+      const key = [preparationKey(portion), task.stationId, task.state, ...flags(portion, order)].join(GROUP);
       const entries = byKey.get(key);
       if (entries) entries.push({ portion, task });
       else byKey.set(key, [{ portion, task }]);
@@ -167,7 +230,7 @@ export interface PassGroup {
 export function passGroups(order: BoardOrder): PassGroup[] {
   const byKey = new Map<string, Portion[]>();
   for (const portion of order.portions) {
-    const key = [preparationKey(portion), ...flags(portion)].join(GROUP);
+    const key = [preparationKey(portion), ...flags(portion, order)].join(GROUP);
     const list = byKey.get(key);
     if (list) list.push(portion);
     else byKey.set(key, [portion]);
@@ -243,7 +306,7 @@ export type DecisionCheck =
   | { state: 'closed' };
 
 /** What a person reads of a change. */
-const wording = (c: Change) => JSON.stringify([c.kind, c.summary, c.newModifiers ?? null, c.newNote ?? null]);
+const wording = (c: Change) => JSON.stringify([c.kind, c.summary, c.newModifiers ?? null, c.newNote ?? null, c.lines ?? null]);
 
 const sameItem = (a: Change, b: Change) => (b.attemptId ? a.attemptId === b.attemptId : !a.attemptId && b.orderLineId !== null && a.orderLineId === b.orderLineId);
 
@@ -266,6 +329,38 @@ export function decisionCheck(now: BoardOrder | undefined, saw: BoardOrder, chan
   const newer = same ?? now?.changes.find((c) => c.id === change.id) ?? now?.changes.find((c) => sameItem(c, change));
   return newer?.allowedDecisions.includes(decision) ? { state: 'changed', change: newer } : { state: 'closed' };
 }
+
+/** One line of the order that food can be made again for, as the order asks for it now. */
+export interface ReplacementLine {
+  id: string;
+  name: string;
+  modifiers: Modifier[];
+  note: string | null;
+  most: number;
+}
+
+/** What was on the ticket, then what the order gained or changed after it left. */
+export function replacementLines(order: BoardOrder): ReplacementLine[] {
+  const lines = new Map<string, ReplacementLine>();
+  for (const portion of order.portions) {
+    const now = portion.orderNow ?? portion;
+    lines.set(portion.orderLineId, { id: portion.orderLineId, name: now.itemName, modifiers: now.modifiers, note: shownNote(now), most: (lines.get(portion.orderLineId)?.most ?? 0) + 1 });
+  }
+  for (const line of order.changes.flatMap((c) => c.lines ?? [])) {
+    if (line.change === 'removed') continue;
+    const most = Math.min(50, Math.max(1, Math.trunc(Number(line.quantity)) || 1));
+    const known = lines.get(line.orderLineId);
+    if (!known) lines.set(line.orderLineId, { id: line.orderLineId, name: line.itemName, modifiers: line.modifiers, note: shownNote(line), most });
+    else if (known.most < most) known.most = most;
+  }
+  return [...lines.values()];
+}
+
+/** Not a decision of its own: the replacement is filled in, and sending it answers the change. */
+export const REPLACEMENT = 'open_replacement_run';
+
+/** The answers to a change that this person may give. */
+export const offered = (change: Change, mayRemake: boolean): string[] => change.allowedDecisions.filter((decision) => decision !== REPLACEMENT || mayRemake);
 
 /** Whether a replacement may be sent, going by the ticket on the board now. */
 export type ReplacementCheck =

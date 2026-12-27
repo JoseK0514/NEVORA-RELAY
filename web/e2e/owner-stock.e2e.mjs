@@ -757,6 +757,13 @@ async function setupPart(browser) {
   await id(page, 'opening-Buns').fill('a few');
   await id(page, 'opening-invalid').waitFor();
   check(await id(page, 'opening-save').isDisabled(), 'an amount that is not a number keeps Save off');
+  same(await text(page, 'opening-invalid'), 'Not a number: Buns', 'what is wrong is named under the list');
+  same(await text(page, 'opening-problem-Buns'), 'Enter a number, for example 5 or 2.5.', 'and said under its own line');
+  await id(page, 'opening-Cheddar').fill('2.');
+  same(await id(page, 'opening-problem-Cheddar').count(), 0, 'a number on its way, still being typed, is not called wrong');
+  await id(page, 'opening-go').click();
+  same(await page.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'opening-Buns', 'one tap goes to the line that is wrong');
+  await id(page, 'opening-problem-Cheddar').waitFor();
   await look(page, 'phone-opening-count-not-a-number');
   await id(page, 'opening-Buns').fill('');
   await id(page, 'opening-Cheddar').fill('1250.5');
