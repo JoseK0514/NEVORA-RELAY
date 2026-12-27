@@ -164,13 +164,17 @@ final class AcceptanceLineDeviceTests: RelayUITestCase {
         // 10. The owner follows the trail in the app: balance → ticket → portion → movement → person.
         lockDevice()
         // Removing a pairing takes the PIN of someone who manages devices.
+        // On a compact phone this is a lazy row below the staff list.
+        scroll(to: element("forget-device"), "Remove pairing on the locked screen")
         tap("forget-device")
         tap("unpair-person-\(Fixtures.owner.name)")
+        scroll(to: element("unpair-pin"), "the owner PIN on Remove pairing")
         enterPin(Fixtures.owner.pin, into: "unpair-pin")
         tap("sheet-confirm")
         waitFor(element("signin-submit"), "the sign-in screen after removing the pairing", timeout: 40)
         signIn()
         openTab("Inventory")
+        scroll(to: element("ingredient-Ground beef"), "the beef ingredient")
         tap("ingredient-Ground beef", timeout: 40)
         let onHand = waitFor(element("stock-on-hand"), "the on-hand figure", timeout: 30)
         XCTAssertTrue(onHand.label.contains("4.550"), "On hand should read 4.550 kg, saw “\(onHand.label)”")
