@@ -6,7 +6,6 @@ struct LegalSheet: View {
     let texts: LegalTexts
     @State var page: LegalPage
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var still
 
     var body: some View {
         NavigationStack {
@@ -20,7 +19,9 @@ struct LegalSheet: View {
             .ignoresSafeArea(.container, edges: .bottom)
             .background(Color(.systemBackground))
             .safeAreaInset(edge: .top, spacing: 0) {
-                Picker("Page", selection: $page.animation(still ? nil : .smooth(duration: 0.35))) {
+                // Let the native pager own its transition. Animating this second binding
+                // can select Support while the pager displays Privacy on iOS 27.
+                Picker("Page", selection: $page) {
                     Text("Privacy").tag(LegalPage.privacy)
                     Text("Terms").tag(LegalPage.terms)
                     Text("Support").tag(LegalPage.support)
