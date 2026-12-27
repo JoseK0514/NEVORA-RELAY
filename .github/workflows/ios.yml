@@ -30,7 +30,8 @@ jobs:
     name: Build and unit tests
     if: contains(fromJSON('["", "all", "build"]'), inputs.part || '')
     runs-on: macos-26
-    timeout-minutes: 60
+    # The two language runs, drawing exports and two-device demo share this job.
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@v4
       - name: Toolchain

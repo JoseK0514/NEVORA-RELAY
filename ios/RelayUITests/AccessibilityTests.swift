@@ -1,3 +1,4 @@
+import Vision
 import XCTest
 
 /// Larger text, dark appearance and the system accessibility audit on the screens staff use most.
@@ -130,6 +131,24 @@ final class AccessibilityTests: RelayUITestCase {
         scroll(to: decide.firstMatch, "the decision on the order", maxSwipes: 12)
         for index in 0 ..< decide.count { expectTarget(decide.element(boundBy: index).identifier) }
         audit("order-decision")
+
+        // The iPad mini can clip the final word without an audit finding. The accessibility
+        // label remains complete either way, so read the actual pixels of the button.
+        openTab("Kitchen")
+        let remake = reveal("decision-replace-\(changed)", "Remake with change on the Pass ticket")
+        scroll(to: remake, "the whole remake action")
+        capture("pass-remake-action")
+        expectTarget("decision-replace-\(changed)")
+        let image = try XCTUnwrap(remake.screenshot().image.cgImage)
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        request.recognitionLanguages = ["en-US"]
+        try VNImageRequestHandler(cgImage: image).perform([request])
+        let words = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " ").lowercased()
+        for word in ["remake", "with", "change"] {
+            XCTAssertTrue(words.contains(word), "Pass does not show the whole action. Read: \(words)")
+        }
 
         var report = ["Audited at an accessibility text size: \(audited.joined(separator: ", "))", ""]
         report += ["Findings that fail the test: \(findings.count)"] + findings

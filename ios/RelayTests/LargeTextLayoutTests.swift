@@ -79,6 +79,24 @@ final class LargeTextLayoutTests: XCTestCase {
         }
     }
 
+    /// The iPad mini has two narrow Pass columns. Its bordered buttons can truncate a
+    /// single action even after the pair has switched from horizontal to vertical.
+    func testChangeActionsFitANarrowPassColumn() throws {
+        let ticket = try order([1], state: "preparing", undo: false, asks: "No salt", open: true)
+        for size in [DynamicTypeSize.accessibility2, .accessibility5] {
+            for width in [CGFloat(320), 349] {
+                let name = "pass-actions-\(size)-\(Int(width))"
+                let words = try read(draw(pass(ticket), width: width, size: size, name: name, style: .dark, contrast: .high))
+                for decision in ["retain", "replace"] {
+                    for word in DecisionSheet.title(decision).split(separator: " ") where word.count >= 3 {
+                        XCTAssertTrue(words.has(String(word)), "\(name): missing \(word) in \(words)")
+                    }
+                }
+                XCTAssertFalse(words.isCutOff, "\(name): truncated action in \(words)")
+            }
+        }
+    }
+
     /// After the food left: the ticket names the dish and the allergy, and both answers are on it.
     func testAChangeAfterHandOffSaysWhatChanged() throws {
         for size in sizes {

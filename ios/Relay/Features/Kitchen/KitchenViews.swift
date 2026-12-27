@@ -1698,10 +1698,12 @@ struct ExpediterTicket: View {
 
     @ViewBuilder private func decisionButtons(_ change: BoardOrder.Change) -> some View {
         ForEach(DecisionSheet.offered(change, to: workspace), id: \.self) { decision in
-            Button { present(decision == DecisionSheet.replacement ? .replacement(order) : .decision(order, change, decision)) } label: { Text(DecisionSheet.title(decision)).frame(minHeight: 30) }
-                .buttonStyle(.bordered)
-                .dynamicTypeSize(...DynamicTypeSize.accessibility3)
-                .accessibilityIdentifier("decision-\(decision)-\(order.displayReference)")
+            // In a narrow column the whole control must grow with its label.
+            QuietWordsButton(words: DecisionSheet.title(decision), symbol: nil) {
+                present(decision == DecisionSheet.replacement ? .replacement(order) : .decision(order, change, decision))
+            }
+            .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+            .accessibilityIdentifier("decision-\(decision)-\(order.displayReference)")
         }
     }
 

@@ -167,13 +167,22 @@ struct SymbolAndWords: View {
 /// its edges; the button as a whole keeps the height it needs.
 struct QuietWordsButton: View {
     let words: String
-    let symbol: String
+    let symbol: String?
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) { SymbolAndWords(words: words, symbol: symbol, spacing: 6).frame(minHeight: 30) }
-            .buttonStyle(Look())
-            .fixedSize(horizontal: false, vertical: true)
+        Button(action: action) {
+            Group {
+                if let symbol {
+                    SymbolAndWords(words: words, symbol: symbol, spacing: 6)
+                } else {
+                    Text(words).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(minHeight: 30)
+        }
+        .buttonStyle(Look())
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     private struct Look: ButtonStyle {
