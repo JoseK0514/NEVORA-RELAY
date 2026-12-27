@@ -470,7 +470,24 @@ async function main() {
       if (inGroup('account')) {
         say('== Signing in, codes by email, My account and deleting it (iPhone)');
         results.push(await runTests('sign-in-iphone', phone, ['RelayUITests/SignInTransitionTests'], out, env));
-        results.push(await runTests('account-iphone', phone, ['RelayUITests/AccountTests'], out, env));
+        // In two runs, so that a slow machine does not reach the time for one run before the last test is done.
+        const account = (names) => names.map((name) => `RelayUITests/AccountTests/${name}`);
+        const waysIn = [
+          'testACodeByEmailSignsInAndStaysSignedIn',
+          'testAForgottenPasswordIsReplacedByEmail',
+          'testAnAccountWithoutAPasswordGetsOneLater',
+          'testAnInvitationKeepsWhatWasTypedWhenThePinIsMissing',
+          'testAPinSaysWhatIsMissing',
+        ];
+        const lookingAfter = [
+          'testARestaurantIsHandedOverWithAnEmailedCode',
+          'testChangingThePasswordEndsTheOtherSignIns',
+          'testDeletingAnAccountClosesTheRestaurant',
+          'testLookingAfterTheAccount',
+          'testThePrivacyPolicyTheTermsAndSupport',
+        ];
+        results.push(await runTests('account-iphone', phone, account(waysIn), out, env));
+        results.push(await runTests('account-care-iphone', phone, account(lookingAfter), out, env));
         say('== Face ID before Relay opens, and a shared kitchen device (iPhone)');
         results.push(await runTests('app-lock-iphone', phone, ['RelayUITests/AppLockTests'], out, env));
         results.push(await runTests('shared-device-iphone', phone, ['RelayUITests/SharedDeviceTests'], out, env));
