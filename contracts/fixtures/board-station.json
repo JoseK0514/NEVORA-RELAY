@@ -54,6 +54,7 @@
             }
           ],
           "newNote": "No onions",
+          "lines": null,
           "attemptId": "00000000-0000-4000-8000-000000000022",
           "orderLineId": "00000000-0000-4000-8000-000000000019",
           "sourceRevisionNo": 3,
@@ -83,6 +84,16 @@
             }
           ],
           "note": "No onions",
+          "orderNow": {
+            "itemName": "Burger",
+            "modifiers": [
+              {
+                "name": "Gluten-free bun",
+                "quantity": "1"
+              }
+            ],
+            "note": "No onions"
+          },
           "coverage": "complete",
           "isRemake": false,
           "remakeReason": null,
@@ -134,6 +145,7 @@
             }
           ],
           "note": "No onions",
+          "orderNow": null,
           "coverage": "unmapped_modifier",
           "isRemake": false,
           "remakeReason": null,
@@ -211,6 +223,7 @@
           "variationName": null,
           "modifiers": [],
           "note": null,
+          "orderNow": null,
           "coverage": "complete",
           "isRemake": false,
           "remakeReason": null,
@@ -288,6 +301,7 @@
           "variationName": null,
           "modifiers": [],
           "note": null,
+          "orderNow": null,
           "coverage": "complete",
           "isRemake": false,
           "remakeReason": null,

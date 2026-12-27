@@ -35,7 +35,7 @@ const DERIVED = join(IOS, 'build', 'DerivedData');
 const args = process.argv.slice(2);
 const mode = args.find((a) => !a.startsWith('--')) ?? 'all';
 const has = (flag) => args.includes(flag);
-const GROUPS = { acceptance: ['phone', 'pad'], phone: ['phone'], kitchen: ['phone'], owner: ['phone', 'pad'], accessibility: ['phone', 'pad'], account: ['phone'] };
+const GROUPS = { acceptance: ['phone', 'pad'], phone: ['phone'], kitchen: ['phone'], owner: ['phone', 'pad'], accessibility: ['phone', 'pad'], account: ['phone'], changes: ['phone', 'pad'] };
 const group = args.find((a) => a.startsWith('--group='))?.slice('--group='.length) ?? null;
 if (group && !GROUPS[group]) throw new Error(`Unknown group "${group}". Use one of: ${Object.keys(GROUPS).join(', ')}.`);
 const inGroup = (name) => !group || group === name;
@@ -445,6 +445,16 @@ async function main() {
         results.push(await runTests('recovery-code-iphone', phone, ['RelayUITests/RecoveryCodeTests'], out, env));
         say('== The work of a day when something does not go as planned (iPhone)');
         results.push(await runTests('daily-work-owner-iphone', phone, daily(['testADayWithItsTimesAndWhatAFingerHits', 'testAListThatCouldNotBeReadNeverLosesARecipe', 'testACountAfterARestoreSaysWhatItDoes']), out, env));
+      }
+      // In a full run the iPhone's part is with the kitchen and the iPad's with the owner.
+      if (inGroup('kitchen') || group === 'changes') {
+        say('== An order that changes while it is cooking, and after it left (iPhone, English and Spanish)');
+        results.push(await runTests('changed-order-iphone', phone, ['RelayUITests/ChangedOrderTests'], out, env));
+      }
+      if (group === 'changes') await changeTo(pad, phone);
+      if (inGroup('owner') || group === 'changes') {
+        say('== An order that changes while it is cooking, and after it left (iPad)');
+        results.push(await runTests('changed-order-ipad', pad, ['RelayUITests/ChangedOrderTests'], out, env));
       }
       if (inGroup('kitchen')) {
         say('== Station screen in Spanish and a cook reporting a mistake (iPhone)');

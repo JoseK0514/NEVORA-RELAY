@@ -176,7 +176,10 @@ function RouteSheet({ item, dish, stationIds: current, stations, done, onClose }
 function ResolveSheet({ item, done, onClose }: { item: ExceptionItem; done: () => void; onClose: () => void }) {
   const owner = useOwner();
   const runner = useActions();
-  const [resolution, setResolution] = useState('fixed');
+  // A dish still without a station can’t be closed as fixed: choosing its station closes the problem.
+  const stuck = item.type === 'UNROUTED_ITEM';
+  const outcomes = stuck ? ['accepted', 'dismissed'] : ['fixed', 'accepted', 'dismissed'];
+  const [resolution, setResolution] = useState(stuck ? 'accepted' : 'fixed');
   const [note, setNote] = useState('');
   const submit = async () => {
     const ok = await runner.run('resolve', () => owner.command('exceptions.resolve', { exceptionId: item.id, resolution, note: note.trim() }));
@@ -186,7 +189,8 @@ function ResolveSheet({ item, done, onClose }: { item: ExceptionItem; done: () =
   return (
     <FormSheet title={t('Resolve')} confirm={t('Resolve')} disabled={!reasonValid(note)} runner={runner} submit={submit} onClose={onClose} testId="resolve-sheet">
       <p>{item.summary}</p>
-      <Choices legend={t('Outcome')} options={['fixed', 'accepted', 'dismissed'].map((each) => [each, resolutionName(each)] as const)} value={resolution} onChange={setResolution} />
+      <Choices legend={t('Outcome')} options={outcomes.map((each) => [each, resolutionName(each)] as const)} value={resolution} onChange={setResolution} />
+      {stuck ? <p>{t('The kitchen will not make this dish for this order.')}</p> : null}
       <ReasonField label={t('What was done')} hint={t('Write at least three characters. The outcome and note stay in the resolution history.')} value={note} onChange={setNote} />
     </FormSheet>
   );
