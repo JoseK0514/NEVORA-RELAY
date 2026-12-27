@@ -12,6 +12,14 @@ extension Portion {
         var parts = [itemName, variationName ?? "", quantity]
         parts += modifiers.map { "\($0.name)\u{1E}\($0.quantity)" }
         parts.append("\u{1D}" + (note?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""))
+        // Made one way and asked for another is not the same as made as it was asked for.
+        if let news {
+            parts.append("\u{1D}" + (news.item ?? ""))
+            parts += news.wanted.map { "\($0.name)\u{1E}\($0.quantity)" }
+            parts.append("\u{1D}" + (news.note ?? ""))
+            parts += news.dropped.map { "\($0.name)\u{1E}\($0.quantity)" }
+            parts.append("\u{1D}" + (news.droppedNote ?? ""))
+        }
         return parts.joined(separator: "\u{1F}")
     }
 
@@ -25,8 +33,32 @@ extension Portion {
 
     /// The note, when there is one worth showing.
     var shownNote: String? {
+        Self.shown(note)
+    }
+
+    private static func shown(_ note: String?) -> String? {
         guard let text = note?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
         return text
+    }
+
+    /// What the order asks for now and this portion does not have, and what it has that nobody wants any more.
+    struct News: Equatable {
+        /// The item, when the line became another one.
+        let item: String?
+        let wanted: [Modifier]
+        let note: String?
+        let dropped: [Modifier]
+        let droppedNote: String?
+    }
+
+    /// Nil when the portion is as the order asks for it.
+    var news: News? {
+        guard let now = orderNow else { return nil }
+        let was = shownNote, wants = Self.shown(now.note)
+        let news = News(item: now.itemName == itemName ? nil : now.itemName,
+                        wanted: now.modifiers.filter { !modifiers.contains($0) }, note: wants == was ? nil : wants,
+                        dropped: modifiers.filter { !now.modifiers.contains($0) }, droppedNote: wants == was ? nil : was)
+        return news == News(item: nil, wanted: [], note: nil, dropped: [], droppedNote: nil) ? nil : news
     }
 }
 
@@ -143,9 +175,76 @@ enum KitchenWork {
     /// strongly those words are shown. A ticket without them says nothing about allergies, and the
     /// app must not say anything about them either.
     static func namesAllergy(_ text: String) -> Bool {
-        let plain = text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+        let plain = folded(text)
         return ["allerg", "alerg"].contains { plain.contains($0) }
     }
+
+    /// Whether a note someone typed has to stand out as an allergy does. Not everybody writes the word:
+    /// "No peanuts" may be one, and a warning too many is better than one too few. Foods that are also
+    /// asked for all day, such as egg or milk, count only where the note says to leave them out. The
+    /// choices of the menu, such as "Gluten-free bun", are not notes and do not count.
+    static func warns(note: String) -> Bool {
+        if namesAllergy(note) { return true }
+        let words = folded(note).split { !$0.isLetter }.map(String.init)
+        if words.contains(where: { word in alwaysWarn.contains(word) || warningStems.contains { word.hasPrefix($0) } }) { return true }
+        return words.contains(where: leftOut.contains) && words.contains(where: warnWhenLeftOut.contains)
+    }
+
+    /// The words about an allergy that came after this portion was started, and are not in it.
+    static func lateWarnings(_ portion: Portion) -> [String] {
+        guard let news = portion.news else { return [] }
+        return news.wanted.map(\.name).filter(namesAllergy) + [news.note].compactMap { $0 }.filter { warns(note: $0) }
+    }
+
+    /// Whether anything on this portion's row is shown as an allergy.
+    static func warns(_ portion: Portion) -> Bool {
+        portion.modifiers.contains { namesAllergy($0.name) } || portion.shownNote.map { warns(note: $0) } == true || !lateWarnings(portion).isEmpty
+    }
+
+    /// One line of the order that food can be made again for, as the order asks for it now.
+    struct ReplacementLine: Equatable, Identifiable {
+        let id: String
+        let name: String
+        let modifiers: [Portion.Modifier]
+        let note: String?
+        let most: Int
+    }
+
+    /// What was on the ticket, then what the order gained or changed after it left.
+    static func replacementLines(_ order: BoardOrder) -> [ReplacementLine] {
+        var ids: [String] = []
+        var byId: [String: ReplacementLine] = [:]
+        for portion in order.portions {
+            if byId[portion.orderLineId] == nil { ids.append(portion.orderLineId) }
+            let now = portion.orderNow
+            byId[portion.orderLineId] = ReplacementLine(id: portion.orderLineId, name: now?.itemName ?? portion.itemName, modifiers: now?.modifiers ?? portion.modifiers,
+                                                        note: now?.note ?? (now == nil ? portion.shownNote : nil), most: (byId[portion.orderLineId]?.most ?? 0) + 1)
+        }
+        for line in order.changes.flatMap({ $0.lines ?? [] }) where line.change != "removed" {
+            let most = min(50, max(1, Int(Double(line.quantity) ?? 1)))
+            if let known = byId[line.id] {
+                if known.most < most { byId[line.id] = ReplacementLine(id: known.id, name: known.name, modifiers: known.modifiers, note: known.note, most: most) }
+            } else {
+                ids.append(line.id)
+                byId[line.id] = ReplacementLine(id: line.id, name: line.itemName, modifiers: line.modifiers, note: line.note, most: most)
+            }
+        }
+        return ids.compactMap { byId[$0] }
+    }
+
+    private static func folded(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+    }
+
+    private static let alwaysWarn: Set<String> = ["nut", "nuts", "nuez", "nueces", "mani", "manies", "gluten", "tahini"]
+    private static let warningStems = ["peanut", "cacahuate", "cacahuete", "shellfish", "marisco", "sesam", "ajonjoli", "celiac", "coeliac", "anaphyla", "anafila"]
+    private static let leftOut: Set<String> = ["no", "not", "without", "free", "avoid", "intolerant", "intolerance", "sin", "nada", "evitar", "libre", "intolerante", "intolerancia"]
+    private static let warnWhenLeftOut: Set<String> = [
+        "milk", "dairy", "lactose", "egg", "eggs", "fish", "shrimp", "crab", "lobster", "soy", "soya", "wheat", "almond", "almonds", "cashew", "cashews", "walnut", "walnuts",
+        "pecan", "pecans", "hazelnut", "hazelnuts", "pistachio", "pistachios",
+        "leche", "lacteo", "lacteos", "lactosa", "huevo", "huevos", "pescado", "camaron", "camarones", "cangrejo", "langosta", "soja", "trigo", "almendra", "almendras",
+        "avellana", "avellanas", "pistacho", "pistachos",
+    ]
 
     /// The ticket as it stood for these tasks. A tap on a row of two is sent as two commands, and the
     /// board is read again in between: shown as it is, the row would split and join again under a finger.
@@ -158,6 +257,11 @@ enum KitchenWork {
         return shown
     }
 
+    /// The change that waits for a decision about this portion.
+    static func openChange(_ portion: Portion, in order: BoardOrder) -> BoardOrder.Change? {
+        portion.hasOpenChange ? order.changes.first { $0.attemptId == portion.attemptId } : nil
+    }
+
     /// The reader's rows for a ticket, in ticket order.
     static func stationGroups(_ order: BoardOrder) -> [StationGroup] {
         var keys: [String] = []
@@ -166,7 +270,7 @@ enum KitchenWork {
             for task in portion.tasks where task.mine {
                 let key = [
                     portion.preparationKey, task.stationId, task.state,
-                    portion.isRemake ? "remake:\(portion.remakeReason ?? "")" : "", portion.hasOpenChange ? "changed" : "",
+                    portion.isRemake ? "remake:\(portion.remakeReason ?? "")" : "", portion.hasOpenChange ? "changed:\(openChange(portion, in: order)?.kind ?? "")" : "",
                 ].joined(separator: "\u{1C}")
                 if byKey[key] == nil { keys.append(key) }
                 byKey[key, default: []].append(Entry(portion: portion, task: task))
@@ -342,7 +446,7 @@ enum KitchenWork {
         var byKey: [String: [Portion]] = [:]
         for portion in order.portions {
             let key = [
-                portion.preparationKey, portion.isRemake ? "remake:\(portion.remakeReason ?? "")" : "", portion.hasOpenChange ? "changed" : "",
+                portion.preparationKey, portion.isRemake ? "remake:\(portion.remakeReason ?? "")" : "", portion.hasOpenChange ? "changed:\(openChange(portion, in: order)?.kind ?? "")" : "",
             ].joined(separator: "\u{1C}")
             if byKey[key] == nil { keys.append(key) }
             byKey[key, default: []].append(portion)
@@ -400,7 +504,7 @@ enum KitchenWork {
 
     /// An update to another item makes the server list a change again under a new id, saying the same.
     private static func isSame(_ a: BoardOrder.Change, _ b: BoardOrder.Change) -> Bool {
-        a.kind == b.kind && a.summary == b.summary && a.newModifiers == b.newModifiers && a.newNote == b.newNote && (a.id == b.id || sameItem(a, b))
+        a.kind == b.kind && a.summary == b.summary && a.newModifiers == b.newModifiers && a.newNote == b.newNote && a.lines == b.lines && (a.id == b.id || sameItem(a, b))
     }
 
     private static func sameItem(_ a: BoardOrder.Change, _ b: BoardOrder.Change) -> Bool {

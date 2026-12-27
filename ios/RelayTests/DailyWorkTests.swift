@@ -102,8 +102,19 @@ final class UncertainAnswerTests: XCTestCase {
 final class AllergyWordsTests: XCTestCase {
     func testOnlyWordsOfTheTicketItselfAreEmphasised() {
         for text in ["PEANUT ALLERGY", "allergic to shellfish", "Alergia a nueces", "Alérgico al gluten", "NUT_ALLERGY", "PeanutAllergy", "2ALLERGY"] { XCTAssertTrue(KitchenWork.namesAllergy(text), text) }
-        // Not wanting something is not an allergy, and the app does not guess that it might be.
+        // A choice of the menu is not an allergy.
         for text in ["No peanuts", "Gluten-free bun", "Sin cebolla", ""] { XCTAssertFalse(KitchenWork.namesAllergy(text), text) }
+    }
+
+    func testANoteThatNamesACommonAllergenStandsOutAsAnAllergyDoes() {
+        for note in ["No peanuts", "NO NUTS PLEASE", "sin maní", "Sin nueces", "no shellfish", "nada de mariscos", "gluten free", "celiac", "no sesame", "sin ajonjolí",
+                     "No dairy", "without milk", "sin leche", "No egg", "sin huevo", "Allergic to soy", "ALERGIA AL HUEVO", "lactose intolerant", "Sin camarones"] {
+            XCTAssertTrue(KitchenWork.warns(note: note), note)
+        }
+        // Asked for, not left out; or nothing to do with an allergen. Coconut and doughnut are not nuts.
+        for note in ["Extra egg on top", "Milk on the side", "con leche", "No onions", "Sin cebolla", "Well done", "Table by the window", "No coconut", "doughnut to go", ""] {
+            XCTAssertFalse(KitchenWork.warns(note: note), note)
+        }
     }
 }
 

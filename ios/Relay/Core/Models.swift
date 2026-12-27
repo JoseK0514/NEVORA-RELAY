@@ -266,6 +266,20 @@ struct BoardOrder: Decodable, Identifiable, Equatable {
         let sourceRevisionNo: Int
         let createdAt: Date
         let allowedDecisions: [String]
+        /// After the food left the kitchen: each line that is not as it was then. Nil from an older server.
+        var lines: [Line]? = nil
+
+        struct Line: Decodable, Equatable, Identifiable {
+            let orderLineId: String
+            let itemName: String
+            /// added, changed, more, fewer or removed
+            let change: String
+            let quantity: String
+            let leftKitchen: String
+            let modifiers: [Portion.Modifier]
+            let note: String?
+            var id: String { orderLineId }
+        }
     }
     struct HeldLine: Decodable, Equatable, Identifiable {
         let orderLineId: String
@@ -334,6 +348,12 @@ struct Portion: Decodable, Identifiable, Equatable {
         /// The same for Ready, which goes back with kitchen.recallTask.
         let undoReadyUntil: Date?
     }
+    /// What the order asks for now, when this portion is or was made another way.
+    struct OrderNow: Decodable, Equatable {
+        let itemName: String
+        let modifiers: [Modifier]
+        let note: String?
+    }
 
     let attemptId: String
     let orderLineId: String
@@ -353,6 +373,7 @@ struct Portion: Decodable, Identifiable, Equatable {
     let startedAt: Date?
     let readyAt: Date?
     var tasks: [Task]
+    var orderNow: OrderNow? = nil
 
     var id: String { attemptId }
 }

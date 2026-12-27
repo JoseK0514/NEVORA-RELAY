@@ -39,6 +39,24 @@ function modifierText(mods: Array<{ name: string; quantity: string }>): string {
   return mods.map((m) => (fromDb(m.quantity) === 1_000_000n ? m.name : `${m.name} ×${Number(m.quantity)}`)).join(', ');
 }
 
+/** What one line of an order is now, compared with what already left the kitchen. */
+interface LateLine {
+  orderLineId: string;
+  itemName: string;
+  change: 'added' | 'changed' | 'more' | 'fewer' | 'removed';
+  quantity: string;
+  leftKitchen: string;
+  modifiers: LineRow['modifiers'];
+  note: string | null;
+}
+
+function lateLine(line: LineRow, prior: Record<string, any> | null, target: Micro, gone: Micro): LateLine {
+  const same = (a: LineRow['modifiers'], b: LineRow['modifiers']) => modifierText(a) === modifierText(b);
+  const reworded = prior !== null && (prior.external_item_id !== line.external_item_id || (prior.note ?? null) !== (line.note ?? null) || !same(prior.modifiers, line.modifiers));
+  const change = target === 0n ? 'removed' : gone === 0n ? 'added' : reworded ? 'changed' : target < gone ? 'fewer' : 'more';
+  return { orderLineId: line.id, itemName: line.name, change, quantity: formatQty(target), leftKitchen: formatQty(gone), modifiers: line.modifiers, note: line.note };
+}
+
 async function supersedeChanges(ctx: LocationCtx, ids: string[]): Promise<void> {
   if (ids.length === 0) return;
   await ctx.tx.query(`UPDATE order_changes SET status = 'superseded', closed_at = now() WHERE id = ANY($1::uuid[]) AND status = 'open'`, [ids]);
@@ -264,7 +282,7 @@ export async function applyOrderRevision(
 
   // Only a person's request to try the order again moves a waiting ticket to the menu's stations.
   const stations = source === 'reprocess' && !opts.waitingItems ? 'menu' : 'keep';
-  let lateChange = false;
+  const lateLines: LateLine[] = [];
   for (const w of work) {
     const { line } = w;
     if (opts.waitingItems && (w.prior?.blocked_reason == null || line.menu_item_id === null || !opts.waitingItems.includes(line.menu_item_id))) continue;
@@ -295,7 +313,7 @@ export async function applyOrderRevision(
       const contentChanged = gone > 0n && w.target > 0n && w.prior !== null && w.prior.prep_signature !== line.prep_signature;
       // What left the kitchen is never rewound: anything it does not match is for a person to decide.
       // Taking away or changing an item that was never cooked needs no decision.
-      if (changed && (goal < w.target || (leftKitchen && (w.target < gone || contentChanged)))) lateChange = true;
+      if (changed && (goal < w.target || (leftKitchen && (w.target < gone || contentChanged)))) lateLines.push(lateLine(line, w.prior, w.target, gone));
       target = max(goal - gone, 0n);
     }
 
@@ -485,15 +503,27 @@ export async function applyOrderRevision(
     }
   }
 
-  if (lateChange) {
+  if (lateLines.length > 0) {
     // The completed run is immutable. A late edit becomes a visible exception, never a rewind.
-    const prev = await tx.query(`SELECT id FROM order_changes WHERE order_id = $1 AND status = 'open' AND kind = 'late_change_after_handoff'`, [orderId]);
+    const prev = await tx.query(`SELECT id, detail FROM order_changes WHERE order_id = $1 AND status = 'open' AND kind = 'late_change_after_handoff'`, [orderId]);
+    // Nobody has decided about an earlier late change yet, so what it said about other lines still stands.
+    const undecided = prev.rows.flatMap((r) => (r.detail?.lines ?? []) as LateLine[]).filter((l) => !lateLines.some((n) => n.orderLineId === l.orderLineId));
     await supersedeChanges(
       ctx,
       prev.rows.map((r) => r.id),
     );
     const summary = `Order ${snap.displayReference} changed in the POS after it was ${leftKitchen ? 'handed off' : 'closed'}. Acknowledge the change, or send a replacement.`;
-    await openChange(ctx, { orderId, runId: openRunId, attemptId: null, lineId: null, revisionId, revisionNo: snap.revision, kind: 'late_change_after_handoff', summary });
+    await openChange(ctx, {
+      orderId,
+      runId: openRunId,
+      attemptId: null,
+      lineId: null,
+      revisionId,
+      revisionNo: snap.revision,
+      kind: 'late_change_after_handoff',
+      summary,
+      detail: { lines: [...undecided, ...lateLines] },
+    });
     await openException(ctx, {
       type: 'LATE_CHANGE_AFTER_HANDOFF',
       dedupeKey: `late-change:${orderId}`,

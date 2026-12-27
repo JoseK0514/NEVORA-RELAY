@@ -12,6 +12,8 @@ const ALLOWED_DECISIONS: Record<string, string[]> = {
   late_change_after_handoff: ['dismiss', 'open_replacement_run'],
 };
 
+const modifiersOf = (list: any[] | null | undefined) => (list ?? []).map((m) => ({ name: String(m.name), quantity: trimQty(String(m.quantity ?? '1')) }));
+
 function trimQty(v: string): string {
   return v.includes('.') ? v.replace(/0+$/, '').replace(/\.$/, '') : v;
 }
@@ -73,8 +75,9 @@ export async function board(tx: Tx, scope: Scope): Promise<Record<string, unknow
   const attempts = (
     await tx.query(
       `SELECT a.id, a.order_id, a.run_id, a.work_unit_id, a.attempt_number, a.version, a.state, a.qty, a.snapshot, a.coverage, a.remake_of_id, a.remake_reason, a.started_at, a.ready_at,
-              w.order_line_id, w.portion_no
-       FROM fulfillment_requirements q JOIN preparation_attempts a ON a.id = q.current_attempt_id JOIN work_units w ON w.id = q.work_unit_id
+              w.order_line_id, w.portion_no,
+              CASE WHEN NOT l.canceled AND l.prep_signature IS DISTINCT FROM a.prep_signature THEN jsonb_build_object('itemName', l.name, 'modifiers', l.modifiers, 'note', l.note) END AS line_now
+       FROM fulfillment_requirements q JOIN preparation_attempts a ON a.id = q.current_attempt_id JOIN work_units w ON w.id = q.work_unit_id JOIN order_lines l ON l.id = w.order_line_id
        WHERE q.run_id = ANY($1::uuid[]) AND q.status = 'required' ORDER BY w.order_line_id, w.portion_no`,
       [runIds],
     )
@@ -146,8 +149,10 @@ export async function board(tx: Tx, scope: Scope): Promise<Record<string, unknow
         quantity: trimQty(a.qty),
         itemName: a.snapshot.itemName,
         variationName: a.snapshot.variationName ?? null,
-        modifiers: (a.snapshot.modifiers ?? []).map((m: any) => ({ name: m.name, quantity: trimQty(m.quantity) })),
+        modifiers: modifiersOf(a.snapshot.modifiers),
         note: a.snapshot.note ?? null,
+        // What the order asks for now, when that is not what this portion is or was made with.
+        orderNow: a.line_now ? { itemName: a.line_now.itemName, modifiers: modifiersOf(a.line_now.modifiers), note: a.line_now.note ?? null } : null,
         coverage: a.coverage,
         isRemake: a.remake_of_id !== null,
         remakeReason: a.remake_reason,
@@ -239,13 +244,26 @@ export async function board(tx: Tx, scope: Scope): Promise<Record<string, unknow
           summary: c.summary,
           // The same facts as the sentence above, as data, so a device can say them in its own language.
           itemName: c.line_name ?? null,
-          newModifiers: Array.isArray(c.detail?.modifiers) ? c.detail.modifiers.map((m: any) => ({ name: String(m.name), quantity: trimQty(String(m.quantity ?? '1')) })) : null,
+          newModifiers: Array.isArray(c.detail?.modifiers) ? modifiersOf(c.detail.modifiers) : null,
           newNote: typeof c.detail?.note === 'string' && c.detail.note !== '' ? c.detail.note : null,
+          // After the food left: every line that is not as it was then. A late change is about the whole order.
+          lines: Array.isArray(c.detail?.lines)
+            ? c.detail.lines.map((l: any) => ({
+                orderLineId: l.orderLineId,
+                itemName: l.itemName,
+                change: l.change,
+                quantity: trimQty(l.quantity),
+                leftKitchen: trimQty(l.leftKitchen),
+                modifiers: modifiersOf(l.modifiers),
+                note: l.note ?? null,
+              }))
+            : null,
           attemptId: c.attempt_id,
           orderLineId: c.order_line_id,
           sourceRevisionNo: c.source_revision_no,
           createdAt: c.created_at,
-          allowedDecisions: ALLOWED_DECISIONS[c.kind] ?? [],
+          // A replacement waits until the ticket has no other work in it.
+          allowedDecisions: (ALLOWED_DECISIONS[c.kind] ?? []).filter((d) => d !== 'open_replacement_run' || (run?.state !== 'active' && run?.state !== 'ready')),
         })),
       portions,
       heldLines: whole ? heldLines : [],

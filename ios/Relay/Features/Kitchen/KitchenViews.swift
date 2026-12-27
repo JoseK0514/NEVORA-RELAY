@@ -741,9 +741,64 @@ enum KitchenWords {
         return parts.joined(separator: " · ")
     }
 
+    /// A row of what is still to make. An allergy that came after the start belongs to it too.
+    static func toMake(_ portion: Portion) -> String {
+        ([oneLine(portion)] + KitchenWork.lateWarnings(portion)).joined(separator: " · ")
+    }
+
+    /// What a portion with an open change waits for, in a few words.
+    static func openChange(_ kind: String?, atPass: Bool) -> String {
+        switch kind {
+        case "line_canceled": return atPass ? String(localized: "Canceled · needs a decision") : String(localized: "Canceled · waiting for the pass")
+        case "quantity_reduced": return atPass ? String(localized: "Fewer wanted · needs a decision") : String(localized: "Fewer wanted · waiting for the pass")
+        default: return atPass ? String(localized: "Changed · needs a decision") : String(localized: "Changed · waiting for the pass")
+        }
+    }
+
+    /// The item, the choices and the note the order asks for now, each as its own line.
+    static func wanted(_ news: Portion.News) -> [(words: String, warns: Bool)] {
+        var lines: [(words: String, warns: Bool)] = []
+        if let item = news.item { lines.append((words: item, warns: false)) }
+        for wanted in news.wanted { lines.append((words: modifier(wanted), warns: KitchenWork.namesAllergy(wanted.name))) }
+        if let note = news.note { lines.append((words: note, warns: KitchenWork.warns(note: note))) }
+        return lines.map { line in (words: String(localized: "Now: \(line.words)"), warns: line.warns) }
+    }
+
+    /// The same as VoiceOver says it, after the name of the dish.
+    static func spokenNews(_ portion: Portion, kind: String?, atPass: Bool) -> String {
+        guard portion.hasOpenChange else {
+            return KitchenWork.lateWarnings(portion).map { ", " + String(localized: "Made before this change: \($0)") }.joined()
+        }
+        var parts = [openChange(kind, atPass: atPass)]
+        if let news = portion.news {
+            parts += wanted(news).map(\.words)
+            parts += (news.dropped.map(modifier) + [news.droppedNote].compactMap { $0 }).map { String(localized: "Removed: \($0)") }
+        }
+        return parts.map { ", " + $0 }.joined()
+    }
+
+    /// One line of an order that changed after its food left the kitchen.
+    static func lateLine(_ line: BoardOrder.Change.Line) -> String {
+        let counted = "\(Quantity.display(line.quantity)) \(line.itemName)"
+        switch line.change {
+        case "added": return String(localized: "Added: \(counted)")
+        case "removed": return String(localized: "Canceled: \(line.itemName)")
+        case "more", "fewer": return String(localized: "\(counted) wanted, \(Quantity.display(line.leftKitchen)) made")
+        default: return String(localized: "Changed: \(counted)")
+        }
+    }
+
     /// A change the POS made after cooking began, from the facts the server sends. An older
     /// server sends only its own sentence, which is then shown as it is.
     static func change(_ change: BoardOrder.Change) -> String {
+        if let lines = change.lines, !lines.isEmpty {
+            let each = lines.map { line -> String in
+                var parts = [lateLine(line)]
+                if line.change != "removed" { parts += line.modifiers.map(modifier) + [line.note].compactMap { $0 } }
+                return parts.joined(separator: " · ")
+            }
+            return String(localized: "The order changed after this ticket was done.") + " " + each.joined(separator: ". ") + "."
+        }
         guard let item = change.itemName, !item.isEmpty else { return change.summary }
         switch change.kind {
         case "modifier_changed":
@@ -761,12 +816,79 @@ enum KitchenWords {
     }
 }
 
+/// What makes a dish different, wherever one is chosen or decided about: the ordinary words on one
+/// line, and under it, as on a ticket, the ones about an allergy.
+struct DishWords: View {
+    let modifiers: [Portion.Modifier]
+    let note: String?
+
+    private var words: [(String, Bool)] {
+        var words: [(String, Bool)] = modifiers.map { (KitchenWords.modifier($0), KitchenWork.namesAllergy($0.name)) }
+        if let note = note?.trimmingCharacters(in: .whitespacesAndNewlines), !note.isEmpty { words.append((note, KitchenWork.warns(note: note))) }
+        return words
+    }
+
+    var body: some View {
+        let ordinary = words.filter { !$0.1 }.map(\.0)
+        let warnings = words.filter(\.1).map(\.0)
+        if !ordinary.isEmpty {
+            Text(ordinary.joined(separator: " · "))
+                .font(.subheadline)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        ForEach(Array(warnings.enumerated()), id: \.offset) { _, warning in
+            SymbolAndWords(words: warning, symbol: "exclamationmark.triangle.fill", spacing: 6)
+                .font(.headline)
+                .foregroundStyle(Color.statusCritical)
+        }
+    }
+}
+
+/// What the POS changed after cooking began or after the food left, with what the order asks for now.
+struct ChangeWords: View {
+    let change: BoardOrder.Change
+    /// On a ticket the change is marked; in a sheet that is only about it, it is not.
+    var marked = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let lines = change.lines, !lines.isEmpty {
+                title(String(localized: "The order changed after this ticket was done."))
+                ForEach(lines) { line in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(KitchenWords.lateLine(line))
+                            .font(.subheadline.weight(.semibold))
+                            .fixedSize(horizontal: false, vertical: true)
+                        if line.change != "removed" { DishWords(modifiers: line.modifiers, note: line.note) }
+                    }
+                }
+            } else if change.kind == "modifier_changed", let item = change.itemName, !item.isEmpty, !((change.newModifiers ?? []).isEmpty && (change.newNote ?? "").isEmpty) {
+                title(String(localized: "\(item) changed after cooking started. Now:"))
+                DishWords(modifiers: change.newModifiers ?? [], note: change.newNote)
+            } else {
+                title(KitchenWords.change(change))
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private func title(_ words: String) -> some View {
+        if marked {
+            SymbolAndWords(words: words, symbol: "pencil.circle.fill").font(.subheadline.weight(.semibold))
+        } else {
+            Text(words).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
 /// How many, of what, made how. The count leads because it is what a cook reads first.
 struct PreparationSummary: View {
     let portion: Portion
     var count = 1
     /// Named when the reader works more than one station on the same ticket.
     var station: String?
+    /// The kind of the change that waits for a decision, when one does.
+    var changeKind: String?
     /// At the pass a changed item is the reader's own decision; at a station it is someone else's.
     var atPass = false
     /// At the pass: which stations this row still waits for, or that all of it is made.
@@ -827,10 +949,20 @@ struct PreparationSummary: View {
     }
 
     @ViewBuilder private var details: some View {
+        let news = portion.news
         ForEach(Array(portion.modifiers.enumerated()), id: \.offset) { _, modifier in
-            detail(KitchenWords.modifier(modifier), symbol: "arrow.turn.down.right")
+            detail(KitchenWords.modifier(modifier), symbol: "arrow.turn.down.right", warns: KitchenWork.namesAllergy(modifier.name),
+                   crossedOut: portion.hasOpenChange && news?.dropped.contains(modifier) == true)
         }
-        if let note = portion.shownNote { detail(note, symbol: "text.bubble.fill") }
+        if let note = portion.shownNote {
+            detail(note, symbol: "text.bubble.fill", warns: KitchenWork.warns(note: note), crossedOut: portion.hasOpenChange && news?.droppedNote != nil)
+        }
+        if !portion.hasOpenChange {
+            // Kept as it was made, or already gone: nobody may take it for one made with the allergy in mind.
+            ForEach(Array(KitchenWork.lateWarnings(portion).enumerated()), id: \.offset) { _, warning in
+                detail(String(localized: "Made before this change: \(warning)"), symbol: "", warns: true)
+            }
+        }
         switch progress {
         case let .waiting(stations)?:
             Label(stations, systemImage: "hourglass")
@@ -850,18 +982,22 @@ struct PreparationSummary: View {
                         tone: atPass ? .neutral : .warning, symbol: "arrow.counterclockwise")
         }
         if portion.hasOpenChange {
-            StatusBadge(text: atPass ? String(localized: "Changed · needs a decision") : String(localized: "Changed · waiting for the pass"),
-                        tone: .warning, symbol: "pencil.circle.fill")
+            StatusBadge(text: KitchenWords.openChange(changeKind, atPass: atPass), tone: .warning, symbol: "pencil.circle.fill")
+            if let news {
+                ForEach(Array(KitchenWords.wanted(news).enumerated()), id: \.offset) { _, line in
+                    detail(line.words, symbol: "pencil", warns: line.warns)
+                }
+            }
         }
     }
 
     /// What makes this one different. Words about an allergy stand out as strongly as the screen
     /// allows. They are the ticket's own: nothing is added, and their absence is not remarked on.
-    private func detail(_ words: String, symbol: String) -> some View {
-        let allergy = KitchenWork.namesAllergy(words)
-        return SymbolAndWords(words: words, symbol: allergy ? "exclamationmark.triangle.fill" : symbol)
-            .font(allergy ? .title3.weight(.bold) : large ? .title3.weight(.semibold) : .headline)
-            .foregroundStyle(allergy ? Color.statusCritical : Color.primary)
+    private func detail(_ words: String, symbol: String, warns: Bool, crossedOut: Bool = false) -> some View {
+        SymbolAndWords(words: words, symbol: warns ? "exclamationmark.triangle.fill" : symbol)
+            .font(warns ? .title3.weight(.bold) : large ? .title3.weight(.semibold) : .headline)
+            .foregroundStyle(warns ? Color.statusCritical : Color.primary)
+            .strikethrough(crossedOut)
     }
 }
 
@@ -938,7 +1074,7 @@ struct TotalsStrip: View {
                     .accessibilityAddTraits(.isHeader)
                 ForEach(Array(totals.enumerated()), id: \.element.id) { index, total in
                     let chosen = highlighted == total.key
-                    let name = KitchenWords.oneLine(total.portion)
+                    let name = KitchenWords.toMake(total.portion)
                     Button {
                         highlighted = chosen ? nil : total.key
                     } label: {
@@ -946,6 +1082,9 @@ struct TotalsStrip: View {
                             Text(verbatim: "\(total.count)")
                                 .fontWeight(.bold)
                                 .monospacedDigit()
+                            if KitchenWork.warns(total.portion) {
+                                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.statusCritical)
+                            }
                             Text(name)
                         }
                         .font(.subheadline)
@@ -1158,7 +1297,8 @@ struct StationTicket: View {
     }
 
     @ViewBuilder private func summary(_ group: KitchenWork.StationGroup, namesStation: Bool, isOpen: Bool) -> some View {
-        let content = PreparationSummary(portion: group.portion, count: group.count, station: namesStation ? group.stationLabel : nil, large: true)
+        let content = PreparationSummary(portion: group.portion, count: group.count, station: namesStation ? group.stationLabel : nil,
+                                         changeKind: KitchenWork.openChange(group.portion, in: order)?.kind, large: true)
         if canOpen(group) {
             DisclosureRow(isOpen: isOpen, spoken: spoken(group), identifier: "each-\(order.displayReference)-\(group.portion.portionNo)") {
                 if isOpen { open.remove(group.id) } else { open.insert(group.id) }
@@ -1181,8 +1321,7 @@ struct StationTicket: View {
     private func spoken(_ group: KitchenWork.StationGroup) -> String {
         var text = KitchenWords.counted(group.count, KitchenWords.oneLine(group.portion))
         if group.portion.isRemake { text += ", " + String(localized: "Remake") }
-        if group.portion.hasOpenChange { text += ", " + String(localized: "Changed · waiting for the pass") }
-        return text
+        return text + KitchenWords.spokenNews(group.portion, kind: KitchenWork.openChange(group.portion, in: order)?.kind, atPass: false)
     }
 
     /// What another station has finished on the same food, so a cook knows it is waiting on them.
@@ -1532,9 +1671,7 @@ struct ExpediterTicket: View {
 
     @ViewBuilder private func changeBlock(_ change: BoardOrder.Change) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label(KitchenWords.change(change), systemImage: "pencil.circle.fill")
-                .font(.subheadline.weight(.semibold))
-                .fixedSize(horizontal: false, vertical: true)
+            ChangeWords(change: change, marked: true)
             if workspace.can("kitchen.resolve") {
                 ViewThatFits(in: .horizontal) {
                     HStack { decisionButtons(change) }
@@ -1555,8 +1692,8 @@ struct ExpediterTicket: View {
     }
 
     @ViewBuilder private func decisionButtons(_ change: BoardOrder.Change) -> some View {
-        ForEach(change.allowedDecisions, id: \.self) { decision in
-            Button { present(.decision(order, change, decision)) } label: { Text(DecisionSheet.title(decision)).frame(minHeight: 30) }
+        ForEach(DecisionSheet.offered(change, to: workspace), id: \.self) { decision in
+            Button { present(decision == DecisionSheet.replacement ? .replacement(order) : .decision(order, change, decision)) } label: { Text(DecisionSheet.title(decision)).frame(minHeight: 30) }
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("decision-\(decision)-\(order.displayReference)")
         }
@@ -1571,7 +1708,7 @@ struct ExpediterTicket: View {
 
     @ViewBuilder private func row(_ group: KitchenWork.PassGroup) -> some View {
         let isOpen = open.contains(group.id)
-        let content = PreparationSummary(portion: group.portion, count: group.count, atPass: true, progress: progress(group))
+        let content = PreparationSummary(portion: group.portion, count: group.count, changeKind: KitchenWork.openChange(group.portion, in: order)?.kind, atPass: true, progress: progress(group))
         VStack(alignment: .leading, spacing: 8) {
             if canOpen(group) {
                 DisclosureRow(isOpen: isOpen, spoken: spoken(group), identifier: "each-\(order.displayReference)-\(group.portion.portionNo)") {
@@ -1615,8 +1752,7 @@ struct ExpediterTicket: View {
         case nil: break
         }
         if group.portion.isRemake { text += ", " + String(localized: "Remake") }
-        if group.portion.hasOpenChange { text += ", " + String(localized: "Changed · needs a decision") }
-        return text
+        return text + KitchenWords.spokenNews(group.portion, kind: KitchenWork.openChange(group.portion, in: order)?.kind, atPass: true)
     }
 
     @ViewBuilder private func portionDetail(_ portion: Portion, showsNumber: Bool) -> some View {
@@ -1782,8 +1918,16 @@ struct DecisionSheet: View {
         case "cancel": return String(localized: "Stop this item")
         case "replace": return String(localized: "Remake with change")
         case "dismiss": return String(localized: "Acknowledge")
+        case replacement: return String(localized: "Open replacement")
         default: return Format.humanize(decision)
         }
+    }
+
+    /// Not a decision of its own: the replacement is filled in, and sending it answers the change.
+    static let replacement = "open_replacement_run"
+
+    static func offered(_ change: BoardOrder.Change, to workspace: Workspace) -> [String] {
+        change.allowedDecisions.filter { $0 != replacement || workspace.can("kitchen.remake") }
     }
 
     private var needsDisposition: Bool { decision == "cancel" || decision == "replace" }
@@ -1801,7 +1945,7 @@ struct DecisionSheet: View {
         FormSheet(title: Self.title(decision), confirmTitle: Self.title(decision),
                   confirmDisabled: !ReasonField.valid(reason), runner: runner, confirm: submit) {
             Section("Change on ticket \(order.displayReference)") {
-                Text(KitchenWords.change(change))
+                ChangeWords(change: change)
             }
             if needsDisposition {
                 Section { DispositionPicker(selection: $disposition) }
@@ -1906,10 +2050,8 @@ struct MistakeSheet: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                     if !portion.modifiers.isEmpty || portion.shownNote != nil {
-                        Text(KitchenWords.oneLine(portion))
-                            .font(.subheadline)
+                        VStack(alignment: .leading, spacing: 4) { DishWords(modifiers: portion.modifiers, note: portion.shownNote) }
                             .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
                     }
                     ForEach(choices) { choice in
                         ActionButton(title: choice.title, symbol: choice.symbol, prominent: false, pending: runner.isPending(choice.id), disabled: runner.busy) {
@@ -1993,7 +2135,11 @@ struct RemakeSheet: View {
         FormSheet(title: String(localized: "Remake"), confirmTitle: String(localized: "Remake"),
                   confirmDisabled: !ReasonField.valid(reason), runner: runner, confirm: submit) {
             Section("Ticket \(order.displayReference)") {
-                Text(KitchenWords.oneLine(portion))
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(portion.displayName)
+                    DishWords(modifiers: portion.modifiers, note: portion.shownNote)
+                }
+                .accessibilityElement(children: .combine)
             }
             Section { DispositionPicker(selection: $disposition) }
             Section {
@@ -2053,24 +2199,11 @@ struct ReplacementSheet: View {
         _saw = State(initialValue: order)
     }
 
-    private struct Line: Identifiable {
-        let id: String
-        let name: String
-        let max: Int
-    }
-
-    private var lines: [Line] {
-        var seen: [String: Line] = [:]
-        var orderOfAppearance: [String] = []
-        for portion in order.portions {
-            if let existing = seen[portion.orderLineId] {
-                seen[portion.orderLineId] = Line(id: existing.id, name: existing.name, max: existing.max + 1)
-            } else {
-                seen[portion.orderLineId] = Line(id: portion.orderLineId, name: portion.itemName, max: 1)
-                orderOfAppearance.append(portion.orderLineId)
-            }
+    private var reasons: [String] {
+        if order.changes.contains(where: { $0.lines != nil }) {
+            return [String(localized: "Guest changed the order"), String(localized: "Allergy"), String(localized: "Missing from the order")]
         }
-        return orderOfAppearance.compactMap { seen[$0] }
+        return [String(localized: "Dropped by guest"), String(localized: "Sent back by guest"), String(localized: "Wrong item served"), String(localized: "Missing from the order")]
     }
 
     private var total: Int { quantities.values.reduce(0, +) }
@@ -2079,9 +2212,12 @@ struct ReplacementSheet: View {
         FormSheet(title: String(localized: "Open replacement"), confirmTitle: String(localized: "Send to kitchen"),
                   confirmDisabled: total == 0 || !ReasonField.valid(reason), runner: runner, confirm: submit) {
             Section {
-                ForEach(lines) { line in
-                    Stepper(value: Binding(get: { quantities[line.id] ?? 0 }, set: { quantities[line.id] = $0 }), in: 0 ... line.max) {
-                        Text("\(quantities[line.id] ?? 0) × \(line.name)")
+                ForEach(KitchenWork.replacementLines(order)) { line in
+                    Stepper(value: Binding(get: { quantities[line.id] ?? 0 }, set: { quantities[line.id] = $0 }), in: 0 ... line.most) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("\(quantities[line.id] ?? 0) × \(line.name)")
+                            DishWords(modifiers: line.modifiers, note: line.note)
+                        }
                     }
                     .accessibilityIdentifier("replacement-qty-\(line.name)")
                 }
@@ -2089,10 +2225,7 @@ struct ReplacementSheet: View {
                 Text("What needs to be made again for ticket \(order.displayReference)?")
             }
             Section {
-                ReasonField(text: $reason, suggestions: [
-                    String(localized: "Dropped by guest"), String(localized: "Sent back by guest"), String(localized: "Wrong item served"),
-                    String(localized: "Missing from the order"),
-                ])
+                ReasonField(text: $reason, suggestions: reasons)
             } footer: {
                 Text("The kitchen makes these again for the same sale, and they use stock again when started. The first handoff stays in the order history.")
             }

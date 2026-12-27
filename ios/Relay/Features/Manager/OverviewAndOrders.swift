@@ -486,7 +486,10 @@ struct OrderDetailScreen: View {
                                 Text(modifiers.compactMap(\.name).joined(separator: ", ")).font(.subheadline)
                             }
                             if let note = line.note, !note.isEmpty {
-                                Label(note, systemImage: "text.bubble").font(.subheadline)
+                                let warns = KitchenWork.warns(note: note)
+                                SymbolAndWords(words: note, symbol: warns ? "exclamationmark.triangle.fill" : "text.bubble")
+                                    .font(warns ? .headline : .subheadline)
+                                    .foregroundStyle(warns ? Color.statusCritical : Color.primary)
                             }
                             if line.canceled {
                                 StatusBadge(text: String(localized: "Canceled"), tone: .neutral, symbol: "xmark.circle.fill")
@@ -524,7 +527,11 @@ struct OrderDetailScreen: View {
                     Section("Changes after cooking started") {
                         ForEach(detail.changes) { change in
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(change.summary)
+                                if let open = live.board?.orders.first(where: { $0.id == orderId })?.changes.first(where: { $0.id == change.id }) {
+                                    ChangeWords(change: open)
+                                } else {
+                                    Text(change.summary)
+                                }
                                 if change.decisions.isEmpty {
                                     StatusBadge(text: String(localized: "Waiting for a decision"), tone: .warning, symbol: "pencil.circle.fill")
                                     openDecision(change.id)
@@ -583,7 +590,11 @@ struct OrderDetailScreen: View {
         .navigationBarTitleDisplayMode(.inline)
         .managerToolbar()
         .sheet(item: $deciding) { item in
-            DecisionSheet(order: item.order, change: item.change, decision: item.decision, done: { runner.confirm($0) })
+            if item.decision == DecisionSheet.replacement {
+                ReplacementSheet(order: item.order, opening: { _ in }, refused: { _ in }, done: { runner.confirm($0) })
+            } else {
+                DecisionSheet(order: item.order, change: item.change, decision: item.decision, done: { runner.confirm($0) })
+            }
         }
         .sheet(item: $closing) { item in
             // Read from the order as it is now, so a change made meanwhile is closed with its own versions.
@@ -646,7 +657,7 @@ struct OrderDetailScreen: View {
     }
 
     @ViewBuilder private func decisionButtons(_ order: BoardOrder, _ change: BoardOrder.Change) -> some View {
-        ForEach(change.allowedDecisions, id: \.self) { decision in
+        ForEach(DecisionSheet.offered(change, to: workspace), id: \.self) { decision in
             Button { deciding = Deciding(order: order, change: change, decision: decision) } label: { Text(DecisionSheet.title(decision)).frame(minHeight: 30) }
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("order-decision-\(decision)")

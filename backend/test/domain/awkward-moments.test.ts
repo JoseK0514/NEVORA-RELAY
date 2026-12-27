@@ -375,3 +375,83 @@ test('after a count between Start and Undo, the next Start uses the stock once',
   const [used] = await s.biz.sql(`SELECT sum(signed_qty)::text AS qty FROM stock_movements WHERE ingredient_id=$1 AND kind='consumption'`, [s.k.beef]);
   assert.equal(used.qty, '-0.150000', 'the day says what was really used');
 });
+
+test('a change after Start reaches the cook, and stays on the ticket when the dish is kept as made', async () => {
+  const s = await burgers('N1', '1');
+  const [grill] = await s.biz.tasks(s.orderId);
+  await s.biz.act('kitchen.startTask', grill!.taskId);
+  assert.equal((await ticket(s)).portions[0].orderNow, null);
+  s.order.lines[0]!.note = 'PEANUT ALLERGY';
+  await s.biz.deliver(s.order);
+  const asked = { itemName: 'Burger', modifiers: [], note: 'PEANUT ALLERGY' };
+  const cook = await s.biz.staff('Cook', 'kitchen', ['kitchen.view', 'kitchen.work'], [grill!.stationId]);
+  const seen = ((await read(s.biz, (tx) => board(tx, cook))).orders as any[]).find((o: any) => o.id === s.orderId).portions[0];
+  assert.deepEqual([seen.note, seen.hasOpenChange, seen.orderNow], [null, true, asked]);
+  const [change] = (await ticket(s)).changes;
+  await s.biz.cmd('kitchen.resolveChange', { changeId: change.id, decision: 'retain', reason: 'Already plated', expectedOrderVersion: await version(s) });
+  const kept = (await ticket(s)).portions[0];
+  assert.deepEqual([kept.note, kept.hasOpenChange, kept.orderNow], [null, false, asked]);
+});
+
+test('a dish made again for a change is what the order asks for now', async () => {
+  const s = await burgers('N2', '1');
+  const [grill] = await s.biz.tasks(s.orderId);
+  await s.biz.act('kitchen.startTask', grill!.taskId);
+  s.order.lines[0]!.note = 'PEANUT ALLERGY';
+  await s.biz.deliver(s.order);
+  const [change] = (await ticket(s)).changes;
+  await s.biz.cmd('kitchen.resolveChange', { changeId: change.id, decision: 'replace', disposition: 'waste', reason: 'Allergy', expectedOrderVersion: await version(s) });
+  const again = (await ticket(s)).portions[0];
+  assert.deepEqual([again.note, again.hasOpenChange, again.orderNow], ['PEANUT ALLERGY', false, null]);
+});
+
+test('a change after handoff says what changed, and keeps what nobody has decided about yet', async () => {
+  const s = await burgers('N3', '2');
+  await finishAll(s);
+  await handoff(s);
+  s.order.lines[0]!.note = 'PEANUT ALLERGY';
+  await s.biz.deliver(s.order);
+  let [change] = (await ticket(s)).changes;
+  const line = change.lines[0];
+  assert.deepEqual([change.lines.length, line.itemName, line.change, line.quantity, line.leftKitchen, line.note], [1, 'Burger', 'changed', '2', '2', 'PEANUT ALLERGY']);
+  assert.equal((await ticket(s)).portions[0].orderNow.note, 'PEANUT ALLERGY');
+  const soda = await s.biz.menuItem('item_soda', 'Soda');
+  await s.biz.cmd('config.mapMenuItem', { menuItemId: soda, stationIds: [s.k.grill] });
+  s.order.lines.push(s.biz.line('ln_2', 'item_soda', '1', '1', { name: 'Soda' }));
+  await s.biz.deliver(s.order);
+  [change] = (await ticket(s)).changes;
+  assert.deepEqual(
+    change.lines.map((l: any) => [l.itemName, l.change, l.note]),
+    [
+      ['Burger', 'changed', 'PEANUT ALLERGY'],
+      ['Soda', 'added', null],
+    ],
+  );
+  s.order.lines[0]!.quantity = '1';
+  s.order.lines[0]!.releasedQuantity = '1';
+  await s.biz.deliver(s.order);
+  [change] = (await ticket(s)).changes;
+  const burger = change.lines.find((l: any) => l.itemName === 'Burger');
+  assert.deepEqual([burger.change, burger.quantity, burger.leftKitchen, burger.note], ['fewer', '1', '2', 'PEANUT ALLERGY']);
+  // Sending the added item is one answer to the change.
+  assert.deepEqual(change.allowedDecisions, ['dismiss', 'open_replacement_run']);
+  const added = change.lines.find((l: any) => l.itemName === 'Soda');
+  await s.biz.cmd('kitchen.openReplacementRun', {
+    orderId: s.orderId,
+    items: [{ orderLineId: added.orderLineId, quantity: '1' }],
+    reason: 'Added by the guest',
+    expectedOrderVersion: await version(s),
+  });
+  const now = await ticket(s);
+  assert.deepEqual([now.changes.length, now.portions.map((p: any) => p.itemName)], [0, ['Soda']]);
+});
+
+test('a replacement is offered for a late change only when the ticket has no other work', async () => {
+  const s = await burgers('N4', '2');
+  await finishAll(s);
+  await handoff(s);
+  await openReplacement(s, '1');
+  s.order.lines[0]!.note = 'PEANUT ALLERGY';
+  await s.biz.deliver(s.order);
+  assert.deepEqual((await ticket(s)).changes.find((c: any) => c.kind === 'late_change_after_handoff')?.allowedDecisions, ['dismiss']);
+});

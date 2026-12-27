@@ -17,6 +17,8 @@ final class KitchenWorkTests: XCTestCase {
         var tasks: [(String, String)] = [("Grill", "queued")]
         var remake: String?
         var changed = false
+        /// The choices and the note the order asks for now, when the portion was started without them.
+        var now: ([String], String?)?
     }
 
     private var nextId = 0
@@ -39,7 +41,9 @@ final class KitchenWorkTests: XCTestCase {
                 "quantity": spec.quantity, "itemName": spec.item, "variationName": spec.variation as Any? ?? NSNull(),
                 "modifiers": spec.modifiers.map { ["name": $0, "quantity": "1"] }, "note": spec.note as Any? ?? NSNull(),
                 "coverage": "complete", "isRemake": spec.remake != nil, "remakeReason": spec.remake as Any? ?? NSNull(),
-                "hasOpenChange": spec.changed, "startedAt": NSNull(), "readyAt": NSNull(),
+                "hasOpenChange": spec.changed,
+                "orderNow": spec.now.map { ["itemName": spec.item, "modifiers": $0.0.map { ["name": $0, "quantity": "1"] }, "note": $0.1 as Any? ?? NSNull()] as [String: Any] } as Any? ?? NSNull(),
+                "startedAt": NSNull(), "readyAt": NSNull(),
                 "tasks": spec.tasks.map { station, taskState in
                     [
                         "id": uid(), "stationId": "station-\(station)", "stationLabel": station, "state": taskState,
@@ -426,6 +430,59 @@ final class KitchenWorkTests: XCTestCase {
         // An older server sends no kind: every run after the first was a replacement.
         let old = [trip(1, nil), trip(2, nil), trip(3, nil)]
         XCTAssertEqual(old.map { KitchenWork.tripName($0, among: old) }, [nil, "Replacement", "Replacement 2"])
+    }
+
+    // MARK: What changed after the start
+
+    func testAStartedPortionSaysWhatTheOrderAsksForNow() throws {
+        let ticket = try order("0042", [Spec(modifiers: ["Well done"], note: "No onions", tasks: [("Grill", "preparing")], changed: true, now: (["Gluten-free bun"], "PEANUT ALLERGY"))])
+        let news = try XCTUnwrap(ticket.portions[0].news)
+        XCTAssertEqual([news.wanted.map(\.name), news.dropped.map(\.name)], [["Gluten-free bun"], ["Well done"]])
+        XCTAssertEqual([news.item, news.note, news.droppedNote], [nil, "PEANUT ALLERGY", "No onions"])
+        XCTAssertEqual(KitchenWork.lateWarnings(ticket.portions[0]), ["PEANUT ALLERGY"])
+        XCTAssertTrue(KitchenWork.warns(ticket.portions[0]))
+    }
+
+    func testWhatIsAsTheOrderAsksForSaysNothing() throws {
+        let ticket = try order("0042", [Spec(), Spec(note: "No onions", now: ([], " No onions ")), Spec(note: "PEANUT ALLERGY")])
+        XCTAssertEqual(ticket.portions.map(\.news), [nil, nil, nil])
+        XCTAssertEqual(ticket.portions.map(KitchenWork.warns), [false, false, true])
+    }
+
+    /// Two burgers on the grill, and an allergy that came for one of them: never one row of two.
+    func testAPortionMadeBeforeAnAllergyIsNeverInTheRowOfOneThatIsAsAskedFor() throws {
+        let cooking = [("Grill", "preparing")]
+        let ticket = try order("0042", [Spec(tasks: cooking), Spec(tasks: cooking, now: ([], "PEANUT ALLERGY"))], mine: ["Grill"])
+        XCTAssertEqual(KitchenWork.stationGroups(ticket).map(\.count), [1, 1])
+        XCTAssertEqual(KitchenWork.passGroups(ticket).map(\.count), [1, 1])
+        XCTAssertEqual(KitchenWork.totals([ticket]).map { KitchenWork.warns($0.portion) }.filter { $0 }.count, 1)
+    }
+
+    func testAReplacementListsEachLineAsTheOrderAsksForItNow() throws {
+        let done = [("Grill", "ready")]
+        let served = try order("0042", [Spec(tasks: done), Spec(tasks: done)], readiness: "handed_off", runState: "handed_off")
+        XCTAssertEqual(KitchenWork.replacementLines(served).map { [$0.name, "\($0.most)", $0.note ?? "-"] }, [["Burger", "2", "-"]])
+
+        let late = try order("0043", [Spec(tasks: done, now: (["Gluten-free bun"], "PEANUT ALLERGY"))], readiness: "blocked", runState: "handed_off")
+        func line(_ id: String, _ name: String, _ change: String, _ quantity: String) -> BoardOrder.Change.Line {
+            BoardOrder.Change.Line(orderLineId: id, itemName: name, change: change, quantity: quantity, leftKitchen: "1", modifiers: [], note: nil)
+        }
+        var news = change(late, portion: nil, allowed: ["dismiss", "open_replacement_run"])
+        news.lines = [line(late.portions[0].orderLineId, "Burger", "more", "3"), line("soda", "Soda", "added", "1"), line("soup", "Soup", "removed", "0"), line("steak", "Steak", "added", "0.25")]
+        let lines = KitchenWork.replacementLines(ticket(late, changes: [news]))
+        XCTAssertEqual(lines.map(\.name), ["Burger", "Soda", "Steak"], "what was canceled is not made again")
+        XCTAssertEqual(lines.map(\.most), [3, 1, 1])
+        XCTAssertEqual([lines[0].modifiers.map(\.name), [lines[0].note ?? "-"]], [["Gluten-free bun"], ["PEANUT ALLERGY"]])
+    }
+
+    /// Another line changed while the sheet was open: it is read again before anything is sent.
+    func testALateChangeThatSaysMoreIsNotTheOneThatWasRead() throws {
+        let base = try order("0042", [Spec()], readiness: "blocked", runState: "handed_off")
+        var first = change(base, portion: nil, allowed: ["dismiss", "open_replacement_run"])
+        first.lines = []
+        var second = first
+        second.lines = [BoardOrder.Change.Line(orderLineId: "soda", itemName: "Soda", change: "added", quantity: "1", leftKitchen: "0", modifiers: [], note: nil)]
+        XCTAssertEqual(KitchenWork.decisionCheck(now: ticket(base, version: 2, changes: [second]), saw: ticket(base, changes: [first]), change: first, decision: "dismiss"), .changed(second))
     }
 
     // MARK: What a sheet may still send

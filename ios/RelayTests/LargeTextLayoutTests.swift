@@ -44,6 +44,39 @@ final class LargeTextLayoutTests: XCTestCase {
         }
     }
 
+    /// An allergy that came after the start: what the dish is made with, what it is asked for with now,
+    /// and, once it was kept as made, that it was made before. In whole words at every size.
+    func testAnAllergyThatCameAfterTheStartCanBeRead() throws {
+        for size in sizes {
+            for width in widths {
+                for (what, open) in [("changed", true), ("kept", false)] {
+                    let ticket = try order([1], state: "preparing", undo: false, asks: "SHELLFISH ALLERGY", open: open)
+                    for (place, view) in [("station", AnyView(station(ticket, open: false))), ("pass", AnyView(try pass(ticket)))] {
+                        let name = "\(what)-\(place)-\(size)-\(Int(width))"
+                        let words = try read(draw(view, width: width, size: size, name: name))
+                        for word in ["SHELLFISH", "ALLERGY"] { XCTAssertTrue(words.has(word), "\(name): \(word); saw \(words)") }
+                        XCTAssertFalse(words.isCutOff, "\(name): nothing ends in dots; saw \(words)")
+                    }
+                }
+            }
+        }
+    }
+
+    /// After the food left: the ticket names the dish and the allergy, and both answers are on it.
+    func testAChangeAfterHandOffSaysWhatChanged() throws {
+        for size in sizes {
+            for width in widths {
+                let ticket = try order([1, 2], state: "ready", undo: false, asks: "SHELLFISH ALLERGY", late: true)
+                let name = "late-\(size)-\(Int(width))"
+                let words = try read(draw(pass(ticket), width: width, size: size, name: name))
+                for word in ["SHELLFISH", "ALLERGY", "chicken", "Soda", DecisionSheet.title("dismiss"), DecisionSheet.title(DecisionSheet.replacement)] {
+                    XCTAssertTrue(words.has(word), "\(name): \(word); saw \(words)")
+                }
+                XCTAssertFalse(words.isCutOff, "\(name): nothing ends in dots; saw \(words)")
+            }
+        }
+    }
+
     /// A tap, and the end of the time to undo, change what a row says and never where anything is.
     func testNothingMovesWhenAStepIsTakenOrTheTimeToUndoIsOver() throws {
         for size in sizes {
@@ -119,10 +152,7 @@ final class LargeTextLayoutTests: XCTestCase {
     func testAChangedItemAndACodeCanBeReadInEveryAppearance() throws {
         let board = try Fixture.decode(Board.self, "board-expediter")
         let changed = try XCTUnwrap(board.orders.first { !$0.changes.isEmpty }, "a ticket that needs a decision")
-        let owner = try Fixture.decode(SessionOverview.self, "session-owner")
-        let business = try XCTUnwrap(owner.businesses.first)
-        let workspace = Workspace(businessId: business.id, businessName: business.name, role: business.role, isDemo: business.isDemo, location: try XCTUnwrap(business.locations.first),
-                                  deviceMode: nil, deviceLabel: nil, userName: owner.user.displayName)
+        let workspace = try workspace()
         for style in [UIUserInterfaceStyle.light, .dark] {
             for contrast in [UIAccessibilityContrast.normal, .high] {
                 let name = "change-\(style == .dark ? "dark" : "light")\(contrast == .high ? "-more-contrast" : "")"
@@ -140,29 +170,59 @@ final class LargeTextLayoutTests: XCTestCase {
     // MARK: Tickets
 
     /// The same dish as often as there are numbers, all at the same step.
-    private func order(_ portions: [Int], state: String, undo: Bool) throws -> BoardOrder {
+    ///
+    /// `asks` is a note that came later; `open` says that it still needs a decision, `late` that the food had left.
+    private func order(_ portions: [Int], state: String, undo: Bool, asks: String? = nil, open: Bool = false, late: Bool = false) throws -> BoardOrder {
+        let dish = "Slow-roasted chicken with sweet peppers and potatoes"
+        let sauce = [["name": "Extra sauce on the side", "quantity": "1"]]
         let format = ISO8601DateFormatter()
         let soon: Any = undo ? format.string(from: Date().addingTimeInterval(600)) : NSNull()
         let ago = format.string(from: Date().addingTimeInterval(-70))
         let list: [[String: Any]] = portions.map { number in
             [
                 "attemptId": "attempt-\(number)", "orderLineId": "line", "portionNo": number, "attemptNumber": 1, "version": 1, "state": state, "quantity": "1",
-                "itemName": "Slow-roasted chicken with sweet peppers and potatoes", "variationName": NSNull(),
-                "modifiers": [["name": "Extra sauce on the side", "quantity": "1"]], "note": "PEANUT ALLERGY", "coverage": "complete",
-                "isRemake": false, "remakeReason": NSNull(), "hasOpenChange": false, "startedAt": NSNull(), "readyAt": NSNull(),
+                "itemName": dish, "variationName": NSNull(),
+                "modifiers": sauce, "note": asks == nil ? "PEANUT ALLERGY" as Any : NSNull(),
+                "orderNow": asks.map { ["itemName": dish, "modifiers": sauce, "note": $0] as [String: Any] } as Any? ?? NSNull(), "coverage": "complete",
+                "isRemake": false, "remakeReason": NSNull(), "hasOpenChange": open, "startedAt": NSNull(), "readyAt": NSNull(),
                 "tasks": [[
                     "id": "task-\(number)", "stationId": "grill", "stationLabel": "Grill", "state": state, "startedAt": NSNull(), "readyAt": NSNull(),
                     "startedBy": NSNull(), "mine": true, "undoStartUntil": state == "preparing" ? soon : NSNull(), "undoReadyUntil": state == "ready" ? soon : NSNull(),
                 ] as [String: Any]],
             ]
         }
+        var changes: [[String: Any]] = []
+        if open || late {
+            func line(_ id: String, _ name: String, _ change: String, _ note: Any) -> [String: Any] {
+                ["orderLineId": id, "itemName": name, "change": change, "quantity": "2", "leftKitchen": "2", "modifiers": [], "note": note]
+            }
+            changes = [[
+                "id": "change", "kind": late ? "late_change_after_handoff" : "modifier_changed", "summary": "Changed", "itemName": late ? NSNull() : dish as Any,
+                "newModifiers": late ? NSNull() : sauce as Any, "newNote": late ? NSNull() : asks as Any? ?? NSNull(), "attemptId": late ? NSNull() : "attempt-1" as Any,
+                "orderLineId": late ? NSNull() : "line" as Any, "sourceRevisionNo": 2, "createdAt": ago,
+                "allowedDecisions": late ? ["dismiss", "open_replacement_run"] : ["retain", "replace"],
+                "lines": late ? [line("line", dish, "changed", asks as Any? ?? NSNull()), line("soda", "Soda", "added", NSNull())] as Any : NSNull(),
+            ]]
+        }
         let json: [String: Any] = [
             "id": "order", "displayReference": "6351", "serviceType": "takeout", "tableRef": NSNull(), "pickupRef": "A7", "version": 1,
             "kitchenState": "active", "commercialState": "open", "placedAt": ago, "firstReleasedAt": ago, "revisionNo": 1,
-            "run": ["id": "run", "generation": 1, "kind": "original", "state": "active", "version": 1, "reason": NSNull(), "undoHandoffUntil": NSNull()] as [String: Any],
-            "readiness": "waiting", "blockedReasons": [], "changes": [], "portions": list, "heldLines": [], "blockedLines": [], "handoffs": [],
+            "run": ["id": "run", "generation": 1, "kind": "original", "state": late ? "handed_off" : "active", "version": 1, "reason": NSNull(), "undoHandoffUntil": NSNull()] as [String: Any],
+            "readiness": changes.isEmpty ? "waiting" : "blocked", "blockedReasons": [], "changes": changes, "portions": list, "heldLines": [], "blockedLines": [], "handoffs": [],
         ]
         return try RelayJSON.decoder.decode(BoardOrder.self, from: JSONSerialization.data(withJSONObject: json))
+    }
+
+    private func pass(_ ticket: BoardOrder) throws -> some View {
+        ExpediterTicket(order: ticket, workspace: try workspace(), runner: ActionRunner(), open: .constant([]), handoff: {}, undoHandoff: {}, present: { _ in })
+    }
+
+    /// The owner's, who may decide everything.
+    private func workspace() throws -> Workspace {
+        let owner = try Fixture.decode(SessionOverview.self, "session-owner")
+        let business = try XCTUnwrap(owner.businesses.first)
+        return Workspace(businessId: business.id, businessName: business.name, role: business.role, isDemo: business.isDemo, location: try XCTUnwrap(business.locations.first),
+                         deviceMode: nil, deviceLabel: nil, userName: owner.user.displayName)
     }
 
     private func station(_ ticket: BoardOrder, open: Bool) -> some View {

@@ -61,6 +61,16 @@
         }
       }
     },
+    "%@ changed after cooking started. Now:" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ cambió después de empezar a cocinar. Ahora:"
+          }
+        }
+      }
+    },
     "%@ changed after cooking started. Now: %@." : {
       "localizations" : {
         "es" : {
@@ -337,6 +347,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ lo está esperando. Elige dónde se prepara, y todas las órdenes que lo esperan van a la cocina."
+          }
+        }
+      }
+    },
+    "%@ wanted, %@ made" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se piden %1$@, se hicieron %2$@"
           }
         }
       }
@@ -1231,6 +1251,16 @@
         }
       }
     },
+    "Added: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se agregó: %@"
+          }
+        }
+      }
+    },
     "Adds an ingredient" : {
       "localizations" : {
         "es" : {
@@ -1771,6 +1801,36 @@
         }
       }
     },
+    "Canceled · needs a decision" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelado · hay que decidir"
+          }
+        }
+      }
+    },
+    "Canceled · waiting for the pass" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelado · esperando al pase"
+          }
+        }
+      }
+    },
+    "Canceled: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se canceló: %@"
+          }
+        }
+      }
+    },
     "Can’t hand off yet" : {
       "localizations" : {
         "es" : {
@@ -1917,6 +1977,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cambió · esperando al pase"
+          }
+        }
+      }
+    },
+    "Changed: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambió: %@"
           }
         }
       }
@@ -3731,6 +3801,26 @@
         }
       }
     },
+    "Fewer wanted · needs a decision" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se piden menos · hay que decidir"
+          }
+        }
+      }
+    },
+    "Fewer wanted · waiting for the pass" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se piden menos · esperando al pase"
+          }
+        }
+      }
+    },
     "Fill in what you counted and leave the rest empty. On hand becomes the number you type; stock held for open tickets stays held." : {
       "localizations" : {
         "es" : {
@@ -5271,6 +5361,16 @@
         }
       }
     },
+    "Made before this change: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hecho antes de este cambio: %@"
+          }
+        }
+      }
+    },
     "Made wrong" : {
       "localizations" : {
         "es" : {
@@ -6717,6 +6817,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hoy no se desperdició nada"
+          }
+        }
+      }
+    },
+    "Now: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora: %@"
           }
         }
       }
@@ -8907,6 +9017,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quitado %@"
+          }
+        }
+      }
+    },
+    "Removed: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se quitó: %@"
           }
         }
       }
@@ -11497,6 +11617,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La orden cambió después de entregarla, así que ya no se puede deshacer. Revisa el cambio en la orden."
+          }
+        }
+      }
+    },
+    "The order changed after this ticket was done." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La orden cambió cuando ya estaba terminada."
           }
         }
       }
