@@ -38,7 +38,7 @@ final class OwnerTourTests: RelayUITestCase {
         goBack()
         signIn()
         waitFor(element("today-completed"), "Today", timeout: 60)
-        try assertDemoBadge(waitFor(element("environment-badge"), "the environment badge"))
+        try assertDevelopmentServer()
         // The sentence at the top: a dish has no station, so it is not the calm one. Both have the same
         // identifier, so the words are read. The problem is the sentence itself, or a row under a more
         // urgent one.

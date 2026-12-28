@@ -37,9 +37,15 @@ struct RootView: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// Fade into the workspace, but remove private content immediately on lock or sign-out.
-    static func entryAnimation(for phase: AppModel.Phase, reduceMotion: Bool) -> Animation? {
-        phase == .ready && !reduceMotion ? .easeOut(duration: 0.28) : nil
+    /// The screen before this one.
+    @State private var before = AppModel.Phase.launching
+
+    /// Fade into the workspace and out of the connecting screen, but remove private content immediately
+    /// on lock or sign-out.
+    static func entryAnimation(for phase: AppModel.Phase, after before: AppModel.Phase = .ready, reduceMotion: Bool) -> Animation? {
+        guard !reduceMotion else { return nil }
+        if phase == .ready { return .easeOut(duration: 0.28) }
+        return before == .launching || before == .unreachable ? .easeOut(duration: 0.2) : nil
     }
 
     var body: some View {
@@ -55,7 +61,10 @@ struct RootView: View {
         } message: {
             Text("Keep the code you wrote down. Setup may still remind you to save it.")
         }
-        .animation(Self.entryAnimation(for: model.phase, reduceMotion: reduceMotion), value: model.phase)
+        .animation(Self.entryAnimation(for: model.phase, after: before, reduceMotion: reduceMotion), value: model.phase)
+        // From the saved code into the restaurant, and only there: a sign-out takes the code away at once.
+        .animation(reduceMotion || model.recoveryCode != nil || model.phase != .ready ? nil : .easeOut(duration: 0.28), value: model.recoveryCode == nil)
+        .onChange(of: model.phase) { _, now in before = now }
     }
 
     private var screen: some View {
@@ -121,8 +130,15 @@ private struct UnreachableView: View {
 /// Signed in: route by the device's purpose first, then by what the person may do.
 private struct ReadyView: View {
     @EnvironmentObject private var model: AppModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        // One location gives way to the other instead of cutting to it.
+        ZStack { place }
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: model.workspace?.locationId)
+    }
+
+    @ViewBuilder private var place: some View {
         if let workspace = model.workspace, let live = model.live {
             Group {
                 switch workspace.deviceMode {
@@ -144,6 +160,7 @@ private struct ReadyView: View {
             }
             .modifier(FollowsLive(live: live))
             .id(workspace.locationId)
+            .transition(.opacity)
         } else if model.session?.businesses.isEmpty == false {
             NoLocationAccessView()
         } else {

@@ -9,22 +9,14 @@ struct OverviewScreen: View {
         let overview: Overview
         let setup: SetupProgress?
     }
-    @StateObject private var loader = Loader<Snapshot>()
+    @StateObject private var loader = Loader<Snapshot>("/overview")
     let workspace: Workspace
-    @Binding var tab: ManagerTab
     let openKitchen: () -> Void
 
     var body: some View {
-        LoadedContent(loader: loader, retry: load) { snapshot in
+        LoadedContent(loader: loader, retry: load, notice: live.interrupted ? connectionText : nil) { snapshot in
             let overview = snapshot.overview
             List {
-                if live.interrupted {
-                    FormSection {
-                        Banner(text: connectionText, tone: .warning)
-                            .listRowInsets(EdgeInsets())
-                            .accessibilityIdentifier("connection-banner")
-                    }
-                }
                 if overview.authority.status == "recovery" {
                     FormSection {
                         NavigationLink {
@@ -52,10 +44,9 @@ struct OverviewScreen: View {
                 }
                 // What needs someone now, most urgent first.
                 FormSection("Tickets right now") {
-                    if overview.kitchen.needsDecision > 0 {
-                        drill(String(localized: "Waiting for a decision"), overview.kitchen.needsDecision, symbol: "pencil.circle.fill",
-                              tone: .warning, id: "tile-decisions", action: openKitchen)
-                    }
+                    // There with a zero too: coming and going, it would move the rows under a finger.
+                    drill(String(localized: "Waiting for a decision"), overview.kitchen.needsDecision, symbol: "pencil.circle.fill",
+                          tone: overview.kitchen.needsDecision > 0 ? .warning : .neutral, id: "tile-decisions", action: openKitchen)
                     drill(String(localized: "Ready to hand off"), overview.kitchen.ready, symbol: "checkmark.circle.fill",
                           tone: overview.kitchen.ready > 0 ? .good : .neutral, id: "tile-ready", action: openKitchen)
                     drill(String(localized: "In the kitchen"), overview.kitchen.cooking, symbol: "flame.fill", id: "tile-cooking", action: openKitchen)
@@ -125,16 +116,18 @@ struct OverviewScreen: View {
                             Label("No stock warnings", systemImage: "checkmark.circle").foregroundStyle(Color.quiet)
                         }
                         if overview.inventory.negative > 0 {
-                            drill(String(localized: "Below zero"), overview.inventory.negative, symbol: "minus.circle.fill",
-                                  tone: .critical, id: "tile-negative") { tab = .inventory }
+                            listing(String(localized: "Below zero"), overview.inventory.negative, symbol: "minus.circle.fill",
+                                  tone: .critical, id: "tile-negative") { InventoryScreen(workspace: workspace) }
                         }
                         if overview.inventory.low > 0 {
-                            drill(String(localized: "Running low"), overview.inventory.low, symbol: "exclamationmark.triangle.fill",
-                                  tone: .warning, id: "tile-low") { tab = .inventory }
+                            listing(String(localized: "Running low"), overview.inventory.low, symbol: "exclamationmark.triangle.fill",
+                                  tone: .warning, id: "tile-low") { InventoryScreen(workspace: workspace) }
                         }
                         if overview.inventory.incompleteCoverage > 0 {
-                            drill(String(localized: "Menu items without stock tracking"), overview.inventory.incompleteCoverage, symbol: "questionmark.circle",
-                                  tone: .warning, id: "tile-coverage") { tab = .inventory }
+                            listing(String(localized: "Menu items without stock tracking"), overview.inventory.incompleteCoverage, symbol: "questionmark.circle",
+                                  tone: .warning, id: "tile-coverage") {
+                                if workspace.can("recipes.manage") { BestSellersScreen(workspace: workspace) } else { InventoryScreen(workspace: workspace) }
+                            }
                         }
                     }
                 }
@@ -184,7 +177,6 @@ struct OverviewScreen: View {
         }
         .navigationTitle("Right now")
         .navigationBarTitleDisplayMode(.inline)
-        .managerToolbar()
         .task(id: live.changeCount) { await load() }
     }
 
@@ -217,6 +209,18 @@ struct OverviewScreen: View {
         .accessibilityIdentifier(id)
     }
 
+    /// The same row for what opens a page of its own.
+    private func listing<Page: View>(_ label: String, _ value: Int, symbol: String, tone: Tone, id: String, @ViewBuilder page: () -> Page) -> some View {
+        NavigationLink(destination: page) {
+            LabeledContent {
+                Text("\(value)").monospacedDigit().fontWeight(.semibold).foregroundStyle(.primary)
+            } label: {
+                Label(label, systemImage: symbol).foregroundStyle(tone.textColor)
+            }
+        }
+        .accessibilityIdentifier(id)
+    }
+
     private func load() async {
         await loader.load {
             // The setup row sits above the tickets. Publish them together so it never
@@ -224,7 +228,7 @@ struct OverviewScreen: View {
             async let overview: Overview = model.get("/overview")
             var setup: SetupProgress?
             if workspace.canAny(["config.manage", "business.manage"]) {
-                setup = try? await model.get("/setup")
+                setup = (try? await model.get("/setup")) ?? loader.value?.setup
             }
             let snapshot = try await Snapshot(overview: overview, setup: setup)
             try Task.checkCancellation()
@@ -253,13 +257,14 @@ struct IntegrationBadge: View {
 struct OrdersScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
-    @StateObject private var loader = Loader<OrderList>()
+    @StateObject private var loader: Loader<OrderList>
     let workspace: Workspace
-    var initialState: String?
-    var serviceDay: String?
+    /// The choice the page opens with. Its answer is the one kept for the next time.
+    private let initialState: String
+    private let serviceDay: String?
     @State private var search = ""
-    @State private var state = ""
-    @State private var applied = false
+    @State private var state: String
+    @State private var asked = false
     @StateObject private var runner = ActionRunner()
     /// Every row read once "Show older orders" was used. The first page keeps refreshing on its own.
     @State private var older: [OrderList.Row] = []
@@ -267,6 +272,14 @@ struct OrdersScreen: View {
     @State private var olderFor = ""
     /// The filter the first page on screen was read with.
     @State private var loadedFor = ""
+
+    init(workspace: Workspace, initialState: String = "", serviceDay: String? = nil) {
+        self.workspace = workspace
+        self.initialState = initialState
+        self.serviceDay = serviceDay
+        _state = State(initialValue: initialState)
+        _loader = StateObject(wrappedValue: Loader("/orders?\(serviceDay ?? "")|\(initialState)"))
+    }
 
     private var filterKey: String { "\(search)|\(state)" }
 
@@ -308,7 +321,7 @@ struct OrdersScreen: View {
                     FormSection {
                         ForEach(hasOlder ? Self.join(list, older) : list.orders) { order in
                             NavigationLink {
-                                OrderDetailScreen(workspace: workspace, orderId: order.id)
+                                OrderDetailScreen(workspace: workspace, orderId: order.id, reference: order.displayReference)
                             } label: {
                                 OrderRow(order: order, timeZone: workspace.timeZone)
                             }
@@ -336,17 +349,13 @@ struct OrdersScreen: View {
             .refreshable { await load() }
         }
         .navigationTitle("Orders")
-        .managerToolbar()
         .actionFeedback(runner)
         .searchable(text: $search, prompt: Text("Ticket, table or item"))
         .task(id: Trigger(change: live.changeCount, search: search, state: state)) {
-            if !applied {
-                applied = true
-                if let initialState { state = initialState; return }
-            }
-            // Wait briefly so typing does not send a request per letter.
-            try? await Task.sleep(for: .milliseconds(250))
+            // Wait briefly so typing does not send a request per letter. The page itself opens at once.
+            if asked { try? await Task.sleep(for: .milliseconds(250)) }
             guard !Task.isCancelled else { return }
+            asked = true
             await load()
         }
     }
@@ -357,7 +366,7 @@ struct OrdersScreen: View {
 
     private func load() async {
         let key = filterKey
-        await loader.load {
+        await loader.load(keep: search.isEmpty && state == initialState) {
             let list: OrderList = try await model.get("/orders", query: [
                 "q": search.isEmpty ? nil : search, "state": state.isEmpty ? nil : state, "serviceDay": serviceDay, "limit": "100",
             ])
@@ -464,12 +473,21 @@ struct KitchenStateBadge: View {
 struct OrderDetailScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
-    @StateObject private var loader = Loader<OrderDetail>()
+    @StateObject private var loader: Loader<OrderDetail>
     @StateObject private var runner = ActionRunner()
     let workspace: Workspace
     let orderId: String
+    /// The number the tapped row showed, so the page has its title from the start.
+    private let reference: String?
     @State private var deciding: Deciding?
     @State private var closing: IdentifiedText?
+
+    init(workspace: Workspace, orderId: String, reference: String?) {
+        self.workspace = workspace
+        self.orderId = orderId
+        self.reference = reference
+        _loader = StateObject(wrappedValue: Loader("/orders/\(orderId)"))
+    }
 
     /// A decision on a changed item, taken from this screen with the same sheet the pass uses.
     struct Deciding: Identifiable {
@@ -602,9 +620,8 @@ struct OrderDetailScreen: View {
             }
             .refreshable { await load() }
         }
-        .navigationTitle(loader.value.map { "#\($0.order.displayReference)" } ?? (loader.error == nil ? "" : String(localized: "Order")))
+        .navigationTitle((loader.value?.order.displayReference ?? reference).map { "#\($0)" } ?? String(localized: "Order"))
         .navigationBarTitleDisplayMode(.inline)
-        .managerToolbar()
         .sheet(item: $deciding) { item in
             if item.decision == DecisionSheet.replacement {
                 ReplacementSheet(order: item.order, opening: { _ in }, refused: { _ in }, done: { runner.confirm($0) })
@@ -636,7 +653,7 @@ struct OrderDetailScreen: View {
                 .listRowBackground(Color.clear)
                 .accessibilityIdentifier("close-ticket")
             } footer: {
-                Text("For a late ticket nobody finished on the kitchen screens. You say whether it was cooked, and it leaves every screen.")
+                Text("If nobody will finish it on a kitchen screen, close it here.")
             }
         }
     }
@@ -888,7 +905,7 @@ struct AttemptScreen: View {
                 }
                 ForEach(attempt.movements) { movement in
                     RowLink(allowed: workspace.can("inventory.view")) {
-                        IngredientDetailScreen(workspace: workspace, ingredientId: movement.ingredientId)
+                        IngredientDetailScreen(workspace: workspace, ingredientId: movement.ingredientId, name: movement.ingredient)
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("\(movement.ingredient) \(Quantity.signed(movement.quantity, unit: movement.baseUnit))").monospacedDigit()
@@ -901,12 +918,9 @@ struct AttemptScreen: View {
                 }
             } header: {
                 Text("Stock movements")
-            } footer: {
-                Text("Stock is used once, when the first station starts this portion.")
             }
         }
         .navigationTitle("#\(orderReference) · \(attempt.itemName)")
         .navigationBarTitleDisplayMode(.inline)
-        .managerToolbar()
     }
 }

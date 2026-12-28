@@ -8,6 +8,6 @@ final class WarmUpTests: RelayUITestCase {
     func testAppStartsAndReachesTheServer() {
         launch(reset: true)
         waitForFirstScreen(timeout: 600)
-        XCTAssertTrue(element("environment-badge").waitForExistence(timeout: 30), "The app shows which environment it is connected to")
+        XCTAssertTrue(element("signin-submit").waitForExistence(timeout: 30), "The app reached the server and offers to sign in")
     }
 }

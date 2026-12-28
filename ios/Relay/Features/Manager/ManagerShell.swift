@@ -26,8 +26,7 @@ struct ManagerShell: View {
     private var kitchen: some View {
         BoardScreen(workspace: workspace, mode: .expediter)
             .navigationTitle("Kitchen")
-            .managerToolbar()
-            .modifier(SampleOrderToolbar(isDemo: workspace.isDemo && workspace.canAny(["config.manage", "pos.manage"])))
+            .modifier(PracticeOrderToolbar(isDemo: workspace.isDemo && workspace.canAny(["config.manage", "pos.manage"])))
     }
 
     var body: some View {
@@ -39,7 +38,7 @@ struct ManagerShell: View {
                             .navigationDestination(for: TodayRoute.self) { route in
                                 switch route {
                                 case .stations:
-                                    OverviewScreen(workspace: workspace, tab: $tab) {
+                                    OverviewScreen(workspace: workspace) {
                                         // Replace the station summary so one native swipe returns
                                         // to the original Today list at its existing scroll offset.
                                         todayPath = [.kitchen]
@@ -72,28 +71,6 @@ struct ManagerShell: View {
     }
 }
 
-extension View {
-    /// Every management screen shows which environment it is looking at.
-    func managerToolbar() -> some View {
-        modifier(ManagerToolbar())
-    }
-}
-
-private struct ManagerToolbar: ViewModifier {
-    @EnvironmentObject private var model: AppModel
-    @Environment(\.horizontalSizeClass) private var sizeClass
-
-    func body(content: Content) -> some View {
-        content.toolbar {
-            if let label = model.environmentLabel {
-                // An iPhone title bar also holds a screen's own buttons, so it gets the short form.
-                // The full label is on the sign-in screen and at the top of Setup.
-                ToolbarItem(placement: .topBarTrailing) { EnvironmentBadge(label: label, compact: sizeClass == .compact) }
-            }
-        }
-    }
-}
-
 /// What is arranged once and then left alone: the menu and its stations, the people and their
 /// devices, the POS, the restaurant's own settings, and the records kept of everything.
 struct SetupTabScreen: View {
@@ -110,9 +87,6 @@ struct SetupTabScreen: View {
                     Text("\(workspace.location.name) · \(workspace.userName) · \(Format.role(workspace.role))")
                         .font(.subheadline)
                         .foregroundStyle(Color.quiet)
-                    if let label = model.environmentLabel {
-                        Text(label).font(.footnote).foregroundStyle(Color.quiet)
-                    }
                 }
                 .accessibilityElement(children: .combine)
                 if let session = model.session, session.businesses.flatMap(\.locations).count > 1 {
@@ -123,7 +97,7 @@ struct SetupTabScreen: View {
                     }
                     .accessibilityIdentifier("switch-location")
                 }
-                // From the owner's own sign-in only, and never in the demo, which has one location.
+                // From the owner's own sign-in only, and never in the practice kitchen, which has one location.
                 if workspace.role == "owner", !workspace.isDemo, !workspace.isSharedDevice {
                     NavigationLink {
                         AddLocationScreen(workspace: workspace)
@@ -148,17 +122,17 @@ struct SetupTabScreen: View {
             if workspace.canAny(["recipes.manage", "config.manage", "pos.manage"]) {
                 FormSection("Menu and stations") {
                     NavigationLink {
+                        CategoryRoutingScreen(workspace: workspace)
+                    } label: {
+                        Label("Send the menu to stations", systemImage: "rectangle.3.group")
+                    }
+                    .accessibilityIdentifier("more-categories")
+                    NavigationLink {
                         MenuRoutingScreen(workspace: workspace)
                     } label: {
                         Label("Menu and routing", systemImage: "arrow.triangle.branch")
                     }
                     .accessibilityIdentifier("more-menu")
-                    NavigationLink {
-                        CategoryRoutingScreen(workspace: workspace)
-                    } label: {
-                        Label("Routing by category", systemImage: "rectangle.3.group")
-                    }
-                    .accessibilityIdentifier("more-categories")
                     NavigationLink {
                         StationsScreen(workspace: workspace)
                     } label: {
@@ -329,7 +303,6 @@ struct SetupTabScreen: View {
             }
         }
         .navigationTitle("Setup")
-        .managerToolbar()
         .actionFeedback(demoRunner)
         .confirmationDialog("Sign out of Relay on this device?", isPresented: $confirmSignOut, titleVisibility: .visible) {
             Button("Sign out", role: .destructive) { Task { await model.signOut() } }
@@ -368,6 +341,5 @@ struct LocationPicker: View {
             }
         }
         .navigationTitle("Switch location")
-        .managerToolbar()
     }
 }

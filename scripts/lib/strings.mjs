@@ -12,6 +12,13 @@ import { dirname, join, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SPANISH, REQUIRED_SOURCES } from './spanish.mjs';
 
+/** On the testing tools that only a debug build has. */
+const TESTING_TOOLS = new Set([
+  'Simulated POS',
+  'Sends synthetic tickets through the same intake path a real POS would use. Not part of release builds.',
+  'Sends one synthetic ticket from the Simulated POS through the same intake path a real POS uses. Not part of release builds.',
+]);
+
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const catalogPath = join(root, 'ios/Relay/Resources/Localizable.xcstrings');
 const sourceRoot = join(root, 'ios/Relay');
@@ -116,6 +123,7 @@ if (command === 'write') {
     problems.push('ios/Relay/Resources/Localizable.xcstrings is not what scripts/lib/spanish.mjs builds. Run: node scripts/lib/strings.mjs write');
   }
   for (const [key, value] of Object.entries(SPANISH)) {
+    if (/\b(demo|sample|synthetic|simulat\w*)\b/i.test(key) && !TESTING_TOOLS.has(key)) problems.push(`Nobody using the app reads about demos or samples: “${key}”`);
     if (!value.trim()) problems.push(`No Spanish for: ${key}`);
     if (placeholders(key) !== placeholders(value)) problems.push(`Placeholders differ: “${key}” → “${value}”`);
     const positional = (value.match(/%\d+\$/g) ?? []).length;

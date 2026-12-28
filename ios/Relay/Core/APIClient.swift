@@ -156,6 +156,11 @@ enum APIError: Error, Equatable {
         case "STATION_NOT_ASSIGNED": return String(localized: "This belongs to a station you are not assigned to.")
         case "ORDER_IN_RECOVERY": return String(localized: "This order is on hold until a manager checks it.")
         case "INVALID_PIN" where status == 401: return String(localized: "That PIN didn’t match. Try again.")
+        case "NOT_A_DEMO_RESTAURANT": return String(localized: "You can only send these orders in the practice kitchen.")
+        case "SAMPLE_ORDERS_FULL": return String(localized: "The kitchen has 12 open orders. Finish one, then send another.")
+        case "DEMO_HAS_ONE_LOCATION": return String(localized: "The practice kitchen has one location. Add locations in your own restaurant.")
+        case "DEMO_RESTAURANT": return String(localized: "The practice kitchen works without a POS. Connect one in your own restaurant.")
+        case "DEMO_NOT_READY": return String(localized: "The practice kitchen is still getting ready. Try again.")
         default: return nil
         }
     }

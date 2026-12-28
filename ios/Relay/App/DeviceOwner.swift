@@ -144,8 +144,11 @@ final class PrivacyShield {
     private func remove() {
         guard let cover = window else { return }
         others.forEach { $0.accessibilityElementsHidden = false }
-        cover.isHidden = true
         window = nil
+        cover.isUserInteractionEnabled = false
+        cover.accessibilityElementsHidden = true
+        // It comes at once and goes softly.
+        UIView.animate(withDuration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.2) { cover.alpha = 0 } completion: { _ in cover.isHidden = true }
         if cover.isKeyWindow { others.first { !$0.isHidden && $0.windowLevel == .normal }?.makeKey() }
         UIAccessibility.post(notification: .screenChanged, argument: nil)
     }
@@ -159,27 +162,26 @@ private struct ShieldView: View {
     var body: some View {
         ZStack {
             Color(.systemBackground).ignoresSafeArea()
-            if lock.cover == .locked {
-                locked
-            } else {
-                RelayMark(size: 72).accessibilityHidden(true)
-            }
+            // The same layout in both, so the logo stays where it is when the buttons come.
+            let isLocked = lock.cover == .locked
+            locked(buttons: isLocked)
         }
         // Asks by itself once Relay is in front, and again only from the button.
         .task(id: lock.isAway) { await lock.unlockIfDue(reason: String(localized: "Open Relay")) }
     }
 
-    private var locked: some View {
+    private func locked(buttons: Bool) -> some View {
         // In the middle where it fits; otherwise it scrolls.
         ViewThatFits(in: .vertical) {
-            content.frame(maxHeight: .infinity)
-            ScrollView { content }
+            content(buttons).frame(maxHeight: .infinity)
+            ScrollView { content(buttons) }
         }
     }
 
-    private var content: some View {
+    private func content(_ buttons: Bool) -> some View {
         VStack(spacing: 20) {
             RelayMark(size: 72).accessibilityHidden(true)
+            VStack(spacing: 20) {
             Text("Relay is locked")
                 .font(.title2.weight(.semibold))
                 .multilineTextAlignment(.center)
@@ -205,6 +207,10 @@ private struct ShieldView: View {
                 Text("Sign out instead").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
             }
             .accessibilityIdentifier("lock-sign-out")
+            }
+            .opacity(buttons ? 1 : 0)
+            .disabled(!buttons)
+            .accessibilityHidden(!buttons)
         }
         .padding(24)
         .frame(maxWidth: 420)

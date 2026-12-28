@@ -831,22 +831,12 @@
         }
       }
     },
-    "A dropped or wrongly made item is listed as the item. Stock thrown away before it was used is listed as the ingredient." : {
+    "A manager creates this code under Devices. It expires after a few minutes." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lo que se cayó o salió mal aparece como plato. Lo que se tiró antes de usarlo aparece como ingrediente."
-          }
-        }
-      }
-    },
-    "A manager creates a pairing code under Devices. It works once and expires after a few minutes." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un gerente crea el código de vinculación en Dispositivos. Sirve una sola vez y caduca a los pocos minutos."
+            "value" : "Un gerente crea este código en Dispositivos. Vence en unos minutos."
           }
         }
       }
@@ -861,22 +851,22 @@
         }
       }
     },
-    "A modifier left as “Not decided” doesn’t stop a ticket. Its stock isn’t counted, and it stays under Exceptions until someone decides." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un modificador “Sin decidir” no detiene ninguna orden. Su inventario no se cuenta, y queda en Avisos hasta que alguien decida."
-          }
-        }
-      }
-    },
     "A modifier rule has no ingredient or amount. Check the Modifiers section, then publish again." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "A un modificador le falta el ingrediente o la cantidad. Revisa Modificadores y publica otra vez."
+          }
+        }
+      }
+    },
+    "A new PIN signs them out of kitchen devices." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un PIN nuevo cierra su sesión en los dispositivos de cocina."
           }
         }
       }
@@ -891,6 +881,16 @@
         }
       }
     },
+    "A new location of %@. It starts empty." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un local nuevo de %@. Empieza vacío."
+          }
+        }
+      }
+    },
     "A new portion is queued and uses stock again when it is started." : {
       "localizations" : {
         "es" : {
@@ -901,42 +901,12 @@
         }
       }
     },
-    "A new synthetic merchant with a sample menu is created for this location." : {
+    "A recipe lists what one portion uses." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se crea para este local un comercio de prueba con un menú de muestra."
-          }
-        }
-      }
-    },
-    "A recipe lists the ingredients one portion uses, so selling it reserves and uses the right stock." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una receta dice qué ingredientes lleva una porción, para que al venderla se descuente el inventario correcto."
-          }
-        }
-      }
-    },
-    "A remake appears here when a cook or the pass reports a mistake." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aparece aquí lo que se rehace cuando un cocinero o el pase avisa de un error."
-          }
-        }
-      }
-    },
-    "A sample kitchen with sample orders, for showing Relay and training staff. It has its own stock and records." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una cocina de muestra con órdenes de muestra, para enseñar Relay y practicar. Tiene su propio inventario y sus registros."
+            "value" : "Una receta dice lo que usa una porción."
           }
         }
       }
@@ -947,16 +917,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Un día de servicio va de las %1$@ a las %2$@ del día siguiente, hora de %3$@."
-          }
-        }
-      }
-    },
-    "A station or pass screen can only ever do kitchen work, whoever unlocks it." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una pantalla de estación o del pase solo sirve para trabajo de cocina, la desbloquee quien la desbloquee."
           }
         }
       }
@@ -981,32 +941,12 @@
         }
       }
     },
-    "A ticket keeps the version it was released with. A new version applies to tickets released after it is published." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una orden conserva la versión con la que salió. La versión nueva se usa en las órdenes que salgan después de publicarla."
-          }
-        }
-      }
-    },
     "API key" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clave API"
-          }
-        }
-      }
-    },
-    "About this build" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sobre esta versión"
           }
         }
       }
@@ -1271,12 +1211,12 @@
         }
       }
     },
-    "Adds new POS items and keeps the recipes and stations you already set." : {
+    "Adds new items. Your recipes and stations stay." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Agrega los platos nuevos del punto de venta y conserva las recetas y estaciones que ya pusiste."
+            "value" : "Agrega los platos nuevos. Tus recetas y estaciones se quedan."
           }
         }
       }
@@ -1287,16 +1227,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Todo"
-          }
-        }
-      }
-    },
-    "All %lld items in this category go to the stations switched on. Orders waiting for a station go to the kitchen; tickets already there stay where they are." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los %lld platos de esta categoría van a las estaciones encendidas. Las órdenes que esperaban estación van a la cocina; las que ya están ahí se quedan donde están."
           }
         }
       }
@@ -1371,22 +1301,32 @@
         }
       }
     },
-    "An ingredient appears here when it reaches its warning level. Set one on the ingredient." : {
+    "An estimate until you count." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un ingrediente aparece aquí cuando llega a su nivel de aviso. Ponlo en el ingrediente."
+            "value" : "Es un estimado hasta que cuentes."
           }
         }
       }
     },
-    "An item with more than one station is ready only when every station has marked it ready." : {
+    "An item with several stations is ready when all of them are." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un plato con más de una estación está listo solo cuando todas lo marcan como listo."
+            "value" : "Un plato con varias estaciones está listo cuando todas terminan."
+          }
+        }
+      }
+    },
+    "An item without a recipe still goes to the kitchen." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un plato sin receta también llega a la cocina."
           }
         }
       }
@@ -1401,22 +1341,62 @@
         }
       }
     },
-    "An order appears here when it is handed off at the pass." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una orden aparece aquí cuando se entrega en el pase."
-          }
-        }
-      }
-    },
     "An order appears here when it reaches the kitchen." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Una orden aparece aquí cuando llega a la cocina."
+          }
+        }
+      }
+    },
+    "An order is late after %lld min. Change it in Restaurant settings." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una orden está atrasada después de %lld min. Cámbialo en Ajustes del restaurante."
+          }
+        }
+      }
+    },
+    "An order that takes longer counts as late." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una orden que tarda más cuenta como atrasada."
+          }
+        }
+      }
+    },
+    "An owner or manager can close them." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El dueño o un gerente puede cerrarlas."
+          }
+        }
+      }
+    },
+    "An owner or manager enters their PIN." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El dueño o un gerente escribe su PIN."
+          }
+        }
+      }
+    },
+    "An owner or manager finalizes this count." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El dueño o un gerente termina este conteo."
           }
         }
       }
@@ -1431,12 +1411,12 @@
         }
       }
     },
-    "Anyone using it is signed out right away." : {
+    "Anyone using %@ is signed out right away, and it stops showing tickets. To use it again, pair it with a new code." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A quien lo esté usando se le cierra la sesión enseguida."
+            "value" : "Quien esté usando %@ sale de la sesión de inmediato, y deja de mostrar órdenes. Para usarlo otra vez, vincúlalo con un código nuevo."
           }
         }
       }
@@ -1501,12 +1481,12 @@
         }
       }
     },
-    "Ask the person who invited you for the code. It works once and expires." : {
+    "Ask the owner for it. They make it under Setup, then Team. It works once, for one hour." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pide el código a quien te invitó. Sirve una sola vez y caduca."
+            "value" : "Pídeselo al dueño. Lo crea en Ajustes y luego Equipo. Sirve una sola vez, durante una hora."
           }
         }
       }
@@ -1517,16 +1497,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pidiendo los locales al punto de venta…"
-          }
-        }
-      }
-    },
-    "Asks the POS for every order changed since the last check and applies anything that was missed." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pide al punto de venta todas las órdenes que cambiaron desde la última revisión y aplica lo que falte."
           }
         }
       }
@@ -1561,12 +1531,12 @@
         }
       }
     },
-    "At least three characters. The reason is kept in the history." : {
+    "At least three characters." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Al menos tres letras. El motivo queda en el historial."
+            "value" : "Al menos tres letras."
           }
         }
       }
@@ -1617,16 +1587,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tiempo promedio"
-          }
-        }
-      }
-    },
-    "Balances are estimates worked out from recipes and recorded stock changes. Count to confirm." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las cantidades son estimadas, según las recetas y los cambios registrados. Cuenta para confirmarlas."
           }
         }
       }
@@ -1741,12 +1701,12 @@
         }
       }
     },
-    "By weight: the ticket’s quantity multiplies the recipe, and the item is prepared as one piece." : {
+    "By weight: the weight on the ticket multiplies the recipe." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Por peso: la cantidad de la orden multiplica la receta, y el plato se prepara como una sola pieza."
+            "value" : "Por peso: el peso de la orden multiplica la receta."
           }
         }
       }
@@ -2161,6 +2121,16 @@
         }
       }
     },
+    "Choose at least one station." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige al menos una estación."
+          }
+        }
+      }
+    },
     "Choose its station" : {
       "localizations" : {
         "es" : {
@@ -2177,16 +2147,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elegir a otra persona"
-          }
-        }
-      }
-    },
-    "Choose someone to set a new PIN or remove their access. The owner invites people and manages everyone else." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elige a alguien para ponerle un PIN nuevo o quitarle el acceso. El dueño invita y se encarga de los demás."
           }
         }
       }
@@ -2347,6 +2307,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cerrada por un gerente a las %1$@: %2$@"
+          }
+        }
+      }
+    },
+    "Closing a station? Move its work first." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Vas a cerrar una estación? Mueve su trabajo primero."
           }
         }
       }
@@ -2541,6 +2511,16 @@
         }
       }
     },
+    "Connects Relay’s practice POS, with a ready menu. Your own POS comes later." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conecta el punto de venta de práctica de Relay, con un menú listo. El tuyo viene después."
+          }
+        }
+      }
+    },
     "Consumed" : {
       "localizations" : {
         "es" : {
@@ -2711,6 +2691,16 @@
         }
       }
     },
+    "Count saved. It matched." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conteo guardado. Coincidió."
+          }
+        }
+      }
+    },
     "Count saved. On hand changed by %@." : {
       "localizations" : {
         "es" : {
@@ -2781,12 +2771,12 @@
         }
       }
     },
-    "Counting sets what is on hand, so it needs someone who may correct stock. Ask an owner or manager." : {
+    "Counting changes what is on hand. Ask an owner or manager to do it." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El conteo fija lo que hay, así que lo hace alguien que puede corregir el inventario. Pide ayuda al dueño o a un gerente."
+            "value" : "Contar cambia lo que hay. Pídeselo al dueño o a un gerente."
           }
         }
       }
@@ -2837,26 +2827,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Crear restaurante"
-          }
-        }
-      }
-    },
-    "Creates a CSV file of that day for this location and opens the share sheet. Who exported what, and when, is kept in the audit log." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Crea un archivo CSV de ese día para este local y abre las opciones para compartir. Quién exportó qué, y cuándo, queda en el registro de cambios."
-          }
-        }
-      }
-    },
-    "Credentials are stored encrypted on the server and never shown again." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estos datos se guardan cifrados en el servidor y no se vuelven a mostrar."
           }
         }
       }
@@ -2917,16 +2887,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Llegó dañado"
-          }
-        }
-      }
-    },
-    "Data" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Datos"
           }
         }
       }
@@ -3071,42 +3031,12 @@
         }
       }
     },
-    "Demo" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Demo"
-          }
-        }
-      }
-    },
-    "Demo restaurant" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Restaurante de prueba"
-          }
-        }
-      }
-    },
     "Details" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Detalles"
-          }
-        }
-      }
-    },
-    "Dev" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dev"
           }
         }
       }
@@ -3301,22 +3231,22 @@
         }
       }
     },
-    "Each remake used its ingredients a second time. The first one is under Wasted." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cada plato rehecho usó sus ingredientes otra vez. El primero está en Desperdicio."
-          }
-        }
-      }
-    },
     "Earlier days" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Días anteriores"
+          }
+        }
+      }
+    },
+    "Earlier orders count toward the day before." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las órdenes anteriores a esta hora cuentan para el día anterior."
           }
         }
       }
@@ -3397,16 +3327,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Termina después de 1 hora"
-          }
-        }
-      }
-    },
-    "Enough for tickets to reach your kitchen screens today." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lo necesario para que hoy lleguen órdenes a tus pantallas de cocina."
           }
         }
       }
@@ -3541,16 +3461,6 @@
         }
       }
     },
-    "Enter what is on the shelf right now. On hand is %@ and becomes this number. The difference is recorded in the history. Stock held for open tickets stays held." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Escribe lo que hay ahora mismo. Relay tiene %@ y pasa a este número. La diferencia queda en el historial. Lo apartado para órdenes abiertas sigue apartado."
-          }
-        }
-      }
-    },
     "Enter your PIN" : {
       "localizations" : {
         "es" : {
@@ -3661,36 +3571,6 @@
         }
       }
     },
-    "Environment" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Entorno"
-          }
-        }
-      }
-    },
-    "Environment: %@" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Entorno: %@"
-          }
-        }
-      }
-    },
-    "Estimate. Recipe quantities are averages, so the real amount on the shelf can differ until you count." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estimado. Las cantidades de las recetas son promedios, así que lo que hay de verdad puede variar hasta que cuentes."
-          }
-        }
-      }
-    },
     "Events from the POS" : {
       "localizations" : {
         "es" : {
@@ -3701,12 +3581,12 @@
         }
       }
     },
-    "Every item in a category goes to the stations you choose. An item with more than one station is ready only when each has marked it ready." : {
+    "Every dish of %@ goes to the other station from now on." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Todos los platos de una categoría van a las estaciones que elijas. Un plato con más de una estación está listo solo cuando todas lo marcan como listo."
+            "value" : "A partir de ahora, todos los platos de %@ van a la otra estación."
           }
         }
       }
@@ -3737,16 +3617,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Todas las órdenes de días anteriores están terminadas o cerradas."
-          }
-        }
-      }
-    },
-    "Everything here is a sample. No POS is connected and nothing touches a real restaurant." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aquí todo es de muestra. No hay punto de venta conectado y nada toca un restaurante real."
           }
         }
       }
@@ -3921,16 +3791,6 @@
         }
       }
     },
-    "Fill in what you counted and leave the rest empty. On hand becomes the number you type; stock held for open tickets stays held." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Escribe lo que contaste y deja lo demás vacío. La cantidad pasa a ser la que escribas; lo apartado para órdenes abiertas sigue apartado."
-          }
-        }
-      }
-    },
     "Finalize count" : {
       "localizations" : {
         "es" : {
@@ -3991,16 +3851,6 @@
         }
       }
     },
-    "First we send a 6-digit code to your email. You choose the password with it." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Primero enviamos un código de 6 números a tu correo. Con él eliges la contraseña."
-          }
-        }
-      }
-    },
     "Fix in Menu and routing" : {
       "localizations" : {
         "es" : {
@@ -4021,52 +3871,22 @@
         }
       }
     },
-    "Food reported as dropped or made wrong appears here, and so does stock recorded as waste." : {
+    "For %lld days. Not on a shared device." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aquí aparece la comida que se cayó o salió mal, y el inventario registrado como desperdicio."
+            "value" : "Durante %lld días. No en un dispositivo compartido."
           }
         }
       }
     },
-    "For %lld days. Leave it off on a device you share." : {
+    "For a long count. Relay keeps the deliveries and tickets that come in meanwhile." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Durante %lld días. No lo actives en un dispositivo compartido."
-          }
-        }
-      }
-    },
-    "For a count that takes a while. Deliveries and tickets recorded after you start are kept when the count is finalized." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Para un conteo que toma tiempo. Las entregas y órdenes registradas después de empezar se conservan al terminar el conteo."
-          }
-        }
-      }
-    },
-    "For a late ticket nobody finished on the kitchen screens. You say whether it was cooked, and it leaves every screen." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Para una orden atrasada que nadie terminó en las pantallas de cocina. Dices si se cocinó, y sale de todas las pantallas."
-          }
-        }
-      }
-    },
-    "For an item that goes somewhere different from the rest of its category." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Para un plato que va a otro lugar que el resto de su categoría."
+            "value" : "Para un conteo largo. Relay conserva las entregas y órdenes que lleguen mientras tanto."
           }
         }
       }
@@ -4077,16 +3897,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Para gerentes. El dueño lo crea en Ajustes y luego Equipo."
-          }
-        }
-      }
-    },
-    "For owners and managers. Kitchen staff unlock a paired device with a PIN." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Para dueños y gerentes. El personal de cocina desbloquea un dispositivo vinculado con su PIN."
           }
         }
       }
@@ -4151,16 +3961,6 @@
         }
       }
     },
-    "From when an order reaches the kitchen until it is handed off. An order that takes longer counts as late on Today, and its clock in the kitchen changes colour at this time." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desde que la orden llega a la cocina hasta que se entrega. Si tarda más, cuenta como tarde en Hoy, y su reloj en la cocina cambia de color."
-          }
-        }
-      }
-    },
     "Fryer" : {
       "localizations" : {
         "es" : {
@@ -4181,16 +3981,6 @@
         }
       }
     },
-    "Getting a fresh demo ready" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preparando una prueba nueva"
-          }
-        }
-      }
-    },
     "Getting in" : {
       "localizations" : {
         "es" : {
@@ -4201,12 +3991,22 @@
         }
       }
     },
-    "Getting the demo restaurant ready" : {
+    "Getting the practice kitchen ready" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Preparando el restaurante de prueba"
+            "value" : "Preparando la cocina de práctica"
+          }
+        }
+      }
+    },
+    "Give the code to the person yourself. It works once." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dale tú el código a la persona. Funciona una vez."
           }
         }
       }
@@ -4257,16 +4057,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Parrilla"
-          }
-        }
-      }
-    },
-    "Grows item by item. An item without a recipe still goes through the kitchen; it just doesn’t change stock." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Crece plato por plato. Un plato sin receta pasa igual por la cocina; solo que no descuenta inventario."
           }
         }
       }
@@ -4481,22 +4271,12 @@
         }
       }
     },
-    "History is never edited. To undo a delivery, spoilage or opening amount, touch and hold it and choose “Reverse this entry”." : {
+    "History, pack sizes, warning level, recipes" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El historial nunca se edita. Para deshacer una entrega, un desperdicio o una cantidad inicial, mantén pulsado el registro y elige “Corregir este registro”."
-          }
-        }
-      }
-    },
-    "History, reserved for tickets, pack sizes, warning level, name, recipes" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Historial, apartado para órdenes, empaques, nivel de aviso, nombre, recetas"
+            "value" : "Historial, empaques, nivel de aviso, recetas"
           }
         }
       }
@@ -4591,22 +4371,22 @@
         }
       }
     },
+    "If nobody will finish it on a kitchen screen, close it here." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si nadie la va a terminar en una pantalla de cocina, ciérrala aquí."
+          }
+        }
+      }
+    },
     "If this location is ever restored from a backup, the orders and stock to review appear here." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Si algún día este local se restaura desde una copia de seguridad, aquí aparecen las órdenes y el inventario por revisar."
-          }
-        }
-      }
-    },
-    "If you confirmed your email in Relay." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Si confirmaste tu correo en Relay."
           }
         }
       }
@@ -4637,36 +4417,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Si olvidas tu contraseña, este código y tu correo te dejan entrar otra vez. Guárdalo en un lugar seguro, lejos de este dispositivo."
-          }
-        }
-      }
-    },
-    "If you forget your password, this code and your email get you back in. Write it down and keep it somewhere safe." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Si olvidas tu contraseña, este código y tu correo te dejan entrar otra vez. Anótalo y guárdalo en un lugar seguro."
-          }
-        }
-      }
-    },
-    "If you forget your password, this code gets you back in. Nobody can look it up for you, so write it down and keep it somewhere safe, away from this device." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Si olvidas tu contraseña, este código te deja entrar de nuevo. Nadie puede buscarlo por ti, así que anótalo y guárdalo en un lugar seguro, lejos de este dispositivo."
-          }
-        }
-      }
-    },
-    "If you’re not sure, the count is marked “Needs recount” instead of guessing." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Si no lo sabes, el conteo se marca “Hay que contar de nuevo” en vez de adivinar."
           }
         }
       }
@@ -4881,6 +4631,36 @@
         }
       }
     },
+    "It can only do kitchen work, whoever unlocks it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo sirve para el trabajo de cocina, sin importar quién la desbloquee."
+          }
+        }
+      }
+    },
+    "It gets you back in if you forget your password. Write it down and keep it somewhere safe. An earlier one no longer works." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Te deja entrar si olvidas tu contraseña. Anótalo y guárdalo en un lugar seguro. El anterior ya no sirve."
+          }
+        }
+      }
+    },
+    "It must be an email you confirmed in Relay." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiene que ser un correo que confirmaste en Relay."
+          }
+        }
+      }
+    },
     "It was cooked" : {
       "localizations" : {
         "es" : {
@@ -4981,12 +4761,22 @@
         }
       }
     },
-    "It’s shown only now. You can make a new one under Setup, then My account." : {
+    "Its tickets arrive in this kitchen, and its menu is imported." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Solo se muestra ahora. Puedes crear uno nuevo en Ajustes y luego Mi cuenta."
+            "value" : "Sus órdenes llegan a esta cocina y se importa su menú."
+          }
+        }
+      }
+    },
+    "It’s shown only now. You can make a new one under Setup." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo se muestra ahora. Puedes crear uno nuevo en Ajustes."
           }
         }
       }
@@ -5081,12 +4871,12 @@
         }
       }
     },
-    "Kitchen and pass staff need a PIN: it unlocks the shared kitchen devices as you. Managers can leave it empty." : {
+    "Kitchen and pass staff need one. Managers can add it later." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El personal de cocina y del pase necesita un PIN: desbloquea los dispositivos compartidos con tu nombre. Los gerentes pueden dejarlo vacío."
+            "value" : "El personal de cocina y del pase lo necesita. Los gerentes pueden ponerlo después."
           }
         }
       }
@@ -5241,6 +5031,16 @@
         }
       }
     },
+    "Leave empty what you didn’t count." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deja vacío lo que no contaste."
+          }
+        }
+      }
+    },
     "Left out too long" : {
       "localizations" : {
         "es" : {
@@ -5261,32 +5061,12 @@
         }
       }
     },
-    "Lets you receive and count %@ by the pack. Stock is still kept in %@." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Te deja recibir y contar %1$@ por empaque. El inventario se sigue llevando en %2$@."
-          }
-        }
-      }
-    },
     "Linked to a POS location. No ticket has been received and applied yet." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Unido a un local del punto de venta. Todavía no se recibió ninguna orden."
-          }
-        }
-      }
-    },
-    "Live" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reales"
           }
         }
       }
@@ -5421,6 +5201,16 @@
         }
       }
     },
+    "Looks for orders that didn’t arrive." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Busca órdenes que no llegaron."
+          }
+        }
+      }
+    },
     "Lost your recovery code?" : {
       "localizations" : {
         "es" : {
@@ -5491,6 +5281,16 @@
         }
       }
     },
+    "Main kitchen" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cocina principal"
+          }
+        }
+      }
+    },
     "Make a new code" : {
       "localizations" : {
         "es" : {
@@ -5511,12 +5311,12 @@
         }
       }
     },
-    "Makes a code you give them in person. It works once, for one hour, and replaces any earlier code." : {
+    "Makes a CSV file you can share. The audit log records who exported it." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Crea un código que das en persona. Sirve una sola vez, durante una hora, y reemplaza a cualquier código anterior."
+            "value" : "Crea un archivo CSV para compartir. El registro de cambios anota quién lo exportó."
           }
         }
       }
@@ -5871,16 +5671,6 @@
         }
       }
     },
-    "Needs the PIN of an owner or manager. Removing the pairing signs this device out of the restaurant until it is paired again." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hace falta el PIN del dueño o de un gerente. Al quitar la vinculación, este dispositivo sale del restaurante hasta que se vincule de nuevo."
-          }
-        }
-      }
-    },
     "New" : {
       "localizations" : {
         "es" : {
@@ -5967,16 +5757,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Orden nueva"
-          }
-        }
-      }
-    },
-    "New orders go there from now on, and every order waiting for it is sent to the kitchen now." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las órdenes nuevas van ahí desde ahora, y las que lo esperaban se mandan ya a la cocina."
           }
         }
       }
@@ -6081,6 +5861,16 @@
         }
       }
     },
+    "New version published. Open tickets keep the version they started with." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versión nueva publicada. Las órdenes abiertas siguen con la versión con la que empezaron."
+          }
+        }
+      }
+    },
     "New version published. Open tickets keep the version they were released with." : {
       "localizations" : {
         "es" : {
@@ -6117,6 +5907,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No"
+          }
+        }
+      }
+    },
+    "No PIN yet. Tap to set one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía sin PIN. Toca para ponerle uno."
           }
         }
       }
@@ -6207,16 +6007,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sin acceso a la cocina"
-          }
-        }
-      }
-    },
-    "No kitchen or pass staff yet." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Todavía no hay personal de cocina ni del pase."
           }
         }
       }
@@ -6581,12 +6371,12 @@
         }
       }
     },
-    "Nobody finished these on the kitchen screens. Open one and choose Close ticket to say whether it was cooked." : {
+    "Nobody yet. The owner invites kitchen and pass staff." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nadie las terminó en las pantallas de cocina. Abre una y elige Cerrar orden para decir si se cocinó."
+            "value" : "Todavía nadie. El dueño invita al personal de cocina y del pase."
           }
         }
       }
@@ -6741,16 +6531,6 @@
         }
       }
     },
-    "Not part of today’s numbers. Open one to close it." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No cuentan en los números de hoy. Abre una para cerrarla."
-          }
-        }
-      }
-    },
     "Not published" : {
       "localizations" : {
         "es" : {
@@ -6817,6 +6597,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sin empezar"
+          }
+        }
+      }
+    },
+    "Not sure? Relay marks the count “Needs recount”." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿No sabes? Relay marca el conteo como “Hay que contar de nuevo”."
           }
         }
       }
@@ -7061,6 +6851,16 @@
         }
       }
     },
+    "On hand becomes this number. Stock held for tickets stays held." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo que hay pasa a ser este número. Lo reservado para órdenes sigue reservado."
+          }
+        }
+      }
+    },
     "On hand goes down by %@." : {
       "localizations" : {
         "es" : {
@@ -7091,12 +6891,22 @@
         }
       }
     },
-    "On hand stays as it is. The discarded count is kept in the history." : {
+    "On hand now: %@. For raw ingredients. Report cooked food on its ticket, so stock isn’t taken twice." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La cantidad queda como está. El conteo descartado se conserva en el historial."
+            "value" : "Hay ahora: %@. Para ingredientes crudos. Reporta la comida cocinada en su orden, para no descontar dos veces."
+          }
+        }
+      }
+    },
+    "On hand stays as it is. Relay doesn’t use what you counted." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cantidad queda como está. Relay no usa lo que contaste."
           }
         }
       }
@@ -7171,22 +6981,12 @@
         }
       }
     },
-    "Only the open work moves. New orders keep coming to %@, so it stays." : {
+    "Only the owner can invite people or change what they can do." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Solo pasa el trabajo abierto. Las órdenes nuevas siguen llegando a %@, así que la estación se queda."
-          }
-        }
-      }
-    },
-    "Only the open work moves. New orders keep coming to %@." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Solo pasa el trabajo abierto. Las órdenes nuevas siguen llegando a %@."
+            "value" : "Solo el dueño puede invitar personas o cambiar lo que pueden hacer."
           }
         }
       }
@@ -7211,6 +7011,26 @@
         }
       }
     },
+    "Only what is open now is moved. New orders still go to %@, so it stays." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo pasa lo que está abierto ahora. Las órdenes nuevas siguen yendo a %@, así que la estación se queda."
+          }
+        }
+      }
+    },
+    "Only what is open now is moved. New orders still go to %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo pasa lo que está abierto ahora. Las órdenes nuevas siguen yendo a %@."
+          }
+        }
+      }
+    },
     "Open" : {
       "localizations" : {
         "es" : {
@@ -7227,6 +7047,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir Relay"
+          }
+        }
+      }
+    },
+    "Open a ticket to close it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre una orden para cerrarla."
           }
         }
       }
@@ -7261,16 +7091,6 @@
         }
       }
     },
-    "Open portions move as they are: what was started stays started, and stock doesn’t change." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las porciones abiertas pasan como están: lo empezado sigue empezado, y el inventario no cambia."
-          }
-        }
-      }
-    },
     "Open replacement" : {
       "localizations" : {
         "es" : {
@@ -7281,22 +7101,32 @@
         }
       }
     },
-    "Open the Kitchen tab to see it the way your staff will. It also appears on every paired kitchen screen whose station prepares it." : {
+    "Open the Kitchen tab to see it the way your staff will." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abre Cocina para verla como la verá tu personal. También aparece en cada pantalla de cocina vinculada cuya estación la prepara."
+            "value" : "Abre la pestaña Cocina para verla como la verá tu personal."
           }
         }
       }
     },
-    "Open the demo restaurant" : {
+    "Open the practice kitchen" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abrir el restaurante de prueba"
+            "value" : "Abrir la cocina de práctica"
+          }
+        }
+      }
+    },
+    "Open tickets keep the version they started with." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las órdenes abiertas siguen con la versión con la que empezaron."
           }
         }
       }
@@ -7351,6 +7181,16 @@
         }
       }
     },
+    "Options for this entry" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opciones de este registro"
+          }
+        }
+      }
+    },
     "Order" : {
       "localizations" : {
         "es" : {
@@ -7377,6 +7217,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Orden %@ entregada"
+          }
+        }
+      }
+    },
+    "Order %@ is on its way to the kitchen" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La orden %@ va camino a la cocina"
           }
         }
       }
@@ -7471,6 +7321,16 @@
         }
       }
     },
+    "Orders appear here after hand off." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las órdenes aparecen aquí después de la entrega."
+          }
+        }
+      }
+    },
     "Orders appear here when the POS sends them." : {
       "localizations" : {
         "es" : {
@@ -7497,36 +7357,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Órdenes de este día"
-          }
-        }
-      }
-    },
-    "Orders handed off since the service day began. The time is from reaching the kitchen until handoff." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Órdenes entregadas desde que empezó el día de servicio. El tiempo va desde que llegan a la cocina hasta que se entregan."
-          }
-        }
-      }
-    },
-    "Orders placed after midnight but before this time count toward the previous day." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las órdenes después de medianoche y antes de esta hora cuentan para el día anterior."
-          }
-        }
-      }
-    },
-    "Orders placed after midnight but before this time count toward the previous day. You can change both later." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las órdenes después de medianoche y antes de esta hora cuentan para el día anterior. Puedes cambiar las dos cosas después."
           }
         }
       }
@@ -7837,16 +7667,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Actualización de una orden del punto de venta"
-          }
-        }
-      }
-    },
-    "POS provider" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Punto de venta"
           }
         }
       }
@@ -8301,6 +8121,16 @@
         }
       }
     },
+    "Practice POS" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Punto de venta de práctica"
+          }
+        }
+      }
+    },
     "Prep" : {
       "localizations" : {
         "es" : {
@@ -8417,26 +8247,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Publicada %@"
-          }
-        }
-      }
-    },
-    "Publishing creates a new version. Tickets already released keep the version they started with." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Publicar crea una versión nueva. Las órdenes que ya salieron conservan la suya."
-          }
-        }
-      }
-    },
-    "Publishing is off until the ingredients and modifiers load, so nothing is left out of the new version." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se puede publicar hasta que carguen los ingredientes y modificadores, para que no falte nada en la versión nueva."
           }
         }
       }
@@ -8561,6 +8371,16 @@
         }
       }
     },
+    "Receive and count %@ by the pack. Relay still keeps stock in %@." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recibe y cuenta %1$@ por empaque. Relay sigue llevando el inventario en %2$@."
+          }
+        }
+      }
+    },
     "Receive stock, record spoilage and count" : {
       "localizations" : {
         "es" : {
@@ -8667,16 +8487,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Recetas"
-          }
-        }
-      }
-    },
-    "Recipes and history show the new name. The stock doesn’t change." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las recetas y el historial muestran el nombre nuevo. El inventario no cambia."
           }
         }
       }
@@ -8871,6 +8681,26 @@
         }
       }
     },
+    "Relay Kitchen" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relay Kitchen"
+          }
+        }
+      }
+    },
+    "Relay always keeps this ingredient in this unit. You can add pack sizes later." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relay siempre lleva este ingrediente en esta unidad. Puedes agregar empaques después."
+          }
+        }
+      }
+    },
     "Relay can’t send email right now, so this has to wait. Try again later." : {
       "localizations" : {
         "es" : {
@@ -8911,22 +8741,22 @@
         }
       }
     },
-    "Relay doesn’t send the invitation. Give the code to the person yourself; it works once." : {
+    "Relay doesn’t count stock for a modifier left as “Not decided”." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Relay no envía la invitación. Da tú el código a la persona; sirve una sola vez."
+            "value" : "Relay no cuenta el inventario de un modificador que está en “Sin decidir”."
           }
         }
       }
     },
-    "Relay doesn’t send the invitation. Give the code to the person yourself; it works once. To cancel one, swipe it or touch and hold." : {
+    "Relay doesn’t email the invitation. You give them the code." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Relay no envía la invitación. Da tú el código a la persona; sirve una sola vez. Para cancelar una, deslízala o mantenla pulsada."
+            "value" : "Relay no envía la invitación por correo. Tú les das el código."
           }
         }
       }
@@ -8941,6 +8771,16 @@
         }
       }
     },
+    "Relay has %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relay tiene %@"
+          }
+        }
+      }
+    },
     "Relay is locked" : {
       "localizations" : {
         "es" : {
@@ -8951,12 +8791,32 @@
         }
       }
     },
-    "Relay opens the new location when it is ready. Go back to this one under Setup, then Switch location." : {
+    "Relay keeps what you received or used after the count started." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Relay abre el local nuevo cuando está listo. Vuelve a este en Ajustes, luego Cambiar de local."
+            "value" : "Relay conserva lo que recibiste o usaste después de empezar el conteo."
+          }
+        }
+      }
+    },
+    "Relay sends what you tapped after your PIN." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relay envía lo que tocaste después de tu PIN."
+          }
+        }
+      }
+    },
+    "Relay stores these encrypted and never shows them again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relay los guarda cifrados y no los vuelve a mostrar."
           }
         }
       }
@@ -9047,6 +8907,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rehechos"
+          }
+        }
+      }
+    },
+    "Remakes appear here when someone reports a mistake." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aquí aparece lo que se rehace cuando alguien reporta un error."
           }
         }
       }
@@ -9191,16 +9061,6 @@
         }
       }
     },
-    "Removing a device signs it out immediately; it must be paired again to be used." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Al quitar un dispositivo se cierra su sesión enseguida; para usarlo hay que vincularlo otra vez."
-          }
-        }
-      }
-    },
     "Rename" : {
       "localizations" : {
         "es" : {
@@ -9341,6 +9201,16 @@
         }
       }
     },
+    "Reported mistakes and recorded waste appear here." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aquí aparecen los errores reportados y el desperdicio anotado."
+          }
+        }
+      }
+    },
     "Reserved" : {
       "localizations" : {
         "es" : {
@@ -9367,6 +9237,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Inventario apartado"
+          }
+        }
+      }
+    },
+    "Reset" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restablecer"
+          }
+        }
+      }
+    },
+    "Reset this kitchen?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Restablecer esta cocina?"
+          }
+        }
+      }
+    },
+    "Reset this kitchen…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restablecer esta cocina…"
           }
         }
       }
@@ -9631,12 +9531,12 @@
         }
       }
     },
-    "Ring up one order on your POS, the way you would for a guest. It should appear on the Kitchen tab within a few seconds." : {
+    "Ring up one order on your POS. Look for it on the Kitchen tab a few seconds later." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Haz una orden en tu punto de venta, como la harías para un cliente. Debe aparecer en Cocina en unos segundos."
+            "value" : "Marca una orden en tu punto de venta. Búscala en la pestaña Cocina unos segundos después."
           }
         }
       }
@@ -9677,16 +9577,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Venta"
-          }
-        }
-      }
-    },
-    "Sample order %@ is on its way to the kitchen" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La orden de muestra %@ va camino a la cocina"
           }
         }
       }
@@ -9777,16 +9667,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Programado para las %1$@ · %2$@ %3$@"
-          }
-        }
-      }
-    },
-    "Search every ticket by number, table or item" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Busca cualquier orden por número, mesa o plato"
           }
         }
       }
@@ -9911,16 +9791,6 @@
         }
       }
     },
-    "Send a sample order" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mandar una orden de muestra"
-          }
-        }
-      }
-    },
     "Send a test ticket" : {
       "localizations" : {
         "es" : {
@@ -9937,6 +9807,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Envía otra vez si la reposición sigue siendo correcta."
+          }
+        }
+      }
+    },
+    "Send an order to the kitchen" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mandar una orden a la cocina"
           }
         }
       }
@@ -9997,6 +9877,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enviando…"
+          }
+        }
+      }
+    },
+    "Sends all %lld items to these stations. Portions already in the kitchen stay where they are." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manda los %lld platos a estas estaciones. Las porciones que ya están en la cocina se quedan donde están."
           }
         }
       }
@@ -10141,6 +10031,16 @@
         }
       }
     },
+    "Set a warning level on an ingredient to see it here." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pon un nivel de aviso en un ingrediente para verlo aquí."
+          }
+        }
+      }
+    },
     "Set up" : {
       "localizations" : {
         "es" : {
@@ -10167,26 +10067,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Configurar tu propio restaurante"
-          }
-        }
-      }
-    },
-    "Setting a new PIN signs this person out of any device they’re using." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un PIN nuevo cierra la sesión de esta persona en los dispositivos que esté usando."
-          }
-        }
-      }
-    },
-    "Settings saved" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajustes guardados"
           }
         }
       }
@@ -10631,6 +10511,16 @@
         }
       }
     },
+    "Staff see it on tickets and on the station’s screen." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El personal lo ve en las órdenes y en la pantalla de la estación."
+          }
+        }
+      }
+    },
     "Start" : {
       "localizations" : {
         "es" : {
@@ -10691,36 +10581,6 @@
         }
       }
     },
-    "Start over" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Empezar de nuevo"
-          }
-        }
-      }
-    },
-    "Start the demo over?" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Empezar la prueba de nuevo?"
-          }
-        }
-      }
-    },
-    "Start the demo over…" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Empezar la prueba de nuevo…"
-          }
-        }
-      }
-    },
     "Start undone on ticket %@" : {
       "localizations" : {
         "es" : {
@@ -10741,12 +10601,12 @@
         }
       }
     },
-    "Start with your ten best sellers. An item without a recipe still goes through the kitchen; it just doesn’t change stock." : {
+    "Start with your ten best sellers. The rest still go to the kitchen." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Empieza con los diez platos que más vendes. Un plato sin receta pasa igual por la cocina; solo que no descuenta inventario."
+            "value" : "Empieza con tus diez más vendidos. Los demás también llegan a la cocina."
           }
         }
       }
@@ -11061,26 +10921,6 @@
         }
       }
     },
-    "Stock for this ingredient is always kept in this unit. Pack sizes like “case” can be added afterwards." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El inventario de este ingrediente siempre se lleva en esta unidad. Los empaques, como “caja”, se agregan después."
-          }
-        }
-      }
-    },
-    "Stock is used once, when the first station starts this portion." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El inventario se descuenta una sola vez, cuando la primera estación empieza esta porción."
-          }
-        }
-      }
-    },
     "Stock moved during the count and it’s unclear whether it was included." : {
       "localizations" : {
         "es" : {
@@ -11117,16 +10957,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Entrega de proveedor registrada"
-          }
-        }
-      }
-    },
-    "Stock received or used after the count started is kept: finalizing adjusts only the difference found at the moment the count began." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lo recibido o usado después de empezar el conteo se conserva: al terminar solo se ajusta la diferencia que había al empezar."
           }
         }
       }
@@ -11201,16 +11031,6 @@
         }
       }
     },
-    "Support can see diagnostics only. The access ends on its own and is recorded in the audit log." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Soporte solo puede ver el diagnóstico. El acceso termina solo y queda en el registro de cambios."
-          }
-        }
-      }
-    },
     "Support level" : {
       "localizations" : {
         "es" : {
@@ -11221,22 +11041,22 @@
         }
       }
     },
+    "Support sees diagnostics only. Access ends on its own." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soporte solo ve el diagnóstico. El acceso termina solo."
+          }
+        }
+      }
+    },
     "Switch location" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cambiar de local"
-          }
-        }
-      }
-    },
-    "Synthetic test data" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Datos de prueba"
           }
         }
       }
@@ -11257,16 +11077,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mesa %@"
-          }
-        }
-      }
-    },
-    "Taken off what is on hand now: %@. For raw ingredients that were thrown away. Cooked food that was wasted is recorded on the ticket instead, so stock isn’t taken twice." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se resta de lo que hay ahora: %@. Es para ingredientes crudos que se tiraron. La comida ya cocinada se registra en la orden, para no descontarla dos veces."
           }
         }
       }
@@ -11297,16 +11107,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Toca Código de contraseña otra vez para crear uno nuevo."
-          }
-        }
-      }
-    },
-    "Tap to add one. Rename it afterwards, or use + for a station with your own name." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toca una para agregarla. Luego puedes cambiarle el nombre, o usa + para una con el nombre que quieras."
           }
         }
       }
@@ -11631,22 +11431,12 @@
         }
       }
     },
-    "The email identifies the account. Relay doesn’t send the invitation to it." : {
+    "The first one counts as waste. The new one uses stock when it starts." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El correo identifica la cuenta. Relay no le envía la invitación."
-          }
-        }
-      }
-    },
-    "The first one is recorded as waste. A new one goes to the kitchen and uses stock when it is started." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El primero se anota como desperdicio. Uno nuevo va a la cocina y descuenta inventario cuando se empieza."
+            "value" : "El primero cuenta como desperdicio. El nuevo usa inventario al empezar."
           }
         }
       }
@@ -11671,12 +11461,12 @@
         }
       }
     },
-    "The items made at %@ go to the other station from now on, until you change them in Menu and routing." : {
+    "The kitchen has 12 open orders. Finish one, then send another." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los platos de %@ van a la otra estación desde ahora, hasta que los cambies en Platos y estaciones."
+            "value" : "La cocina tiene 12 órdenes abiertas. Termina una y manda otra."
           }
         }
       }
@@ -11701,12 +11491,12 @@
         }
       }
     },
-    "The kitchen makes these again for the same sale, and they use stock again when started. The first handoff stays in the order history." : {
+    "The kitchen makes these again, and they use stock again." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La cocina los hace otra vez para la misma venta, y descuentan inventario de nuevo al empezar. La primera entrega queda en el historial de la orden."
+            "value" : "La cocina los hace otra vez y vuelven a usar inventario."
           }
         }
       }
@@ -11727,26 +11517,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El menú está al día, y el punto de venta no incluye este plato. Revísalo ahí y actualiza otra vez."
-          }
-        }
-      }
-    },
-    "The name staff see on tickets and on the station’s screen." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El nombre que el personal ve en las órdenes y en la pantalla de la estación."
-          }
-        }
-      }
-    },
-    "The new location starts empty, with its own menu, stations, stock, devices and team. Nothing changes at the others." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El local nuevo empieza vacío, con su propio menú, estaciones, inventario, dispositivos y equipo. En los demás no cambia nada."
           }
         }
       }
@@ -11811,12 +11581,12 @@
         }
       }
     },
-    "The owner of the restaurant makes the code under Setup, then Team, and gives it to you in person. It works once, for one hour." : {
+    "The other station gets everything %@ still has to do. Started portions stay started." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El dueño del restaurante crea el código en Ajustes y luego Equipo, y te lo da en persona. Sirve una sola vez, durante una hora."
+            "value" : "La otra estación recibe todo lo que le falta a %@. Las porciones empezadas siguen empezadas."
           }
         }
       }
@@ -11857,6 +11627,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El dueño o un gerente puede actualizar el menú desde el punto de venta."
+          }
+        }
+      }
+    },
+    "The person who invited you has it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La tiene la persona que te invitó."
+          }
+        }
+      }
+    },
+    "The practice kitchen has one location. Add locations in your own restaurant." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cocina de práctica tiene un solo local. Agrega locales en tu propio restaurante."
+          }
+        }
+      }
+    },
+    "The practice kitchen is still getting ready. Try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cocina de práctica todavía se está preparando. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "The practice kitchen works without a POS. Connect one in your own restaurant." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cocina de práctica funciona sin punto de venta. Conéctalo en tu propio restaurante."
           }
         }
       }
@@ -12001,6 +11811,16 @@
         }
       }
     },
+    "These are estimates until you count." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son estimados hasta que cuentes."
+          }
+        }
+      }
+    },
     "They become the owner at every location. The restaurant goes on. Their PIN stops working, and they choose a new one." : {
       "localizations" : {
         "es" : {
@@ -12011,12 +11831,12 @@
         }
       }
     },
-    "They lose access to this location immediately, on every device. Someone who also works at another location keeps that one. The reason is kept in the audit log." : {
+    "They lose access to this location immediately, on every device. The reason is kept in the audit log." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pierde el acceso a este local enseguida, en todos los dispositivos. Si también trabaja en otro local, conserva ese acceso. El motivo queda en el registro de cambios."
+            "value" : "Pierde el acceso a este local de inmediato, en todos los dispositivos. El motivo queda en el registro de cambios."
           }
         }
       }
@@ -12047,16 +11867,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esto es de una estación que no tienes asignada."
-          }
-        }
-      }
-    },
-    "This build connects to the Simulated POS only. It sends synthetic tickets through the same path a real POS would use. No real POS is contacted." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta versión se conecta solo al punto de venta simulado. Manda órdenes de prueba por el mismo camino que usaría uno real. No se contacta ningún punto de venta real."
           }
         }
       }
@@ -12121,12 +11931,12 @@
         }
       }
     },
-    "This code is shown once. It can’t be recovered after you close this screen." : {
+    "This code gets you back in if you forget your password. Write it down and keep it away from this device. Nobody can look it up for you." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este código se muestra una sola vez. No se puede recuperar después de cerrar esta pantalla."
+            "value" : "Este código te deja entrar si olvidas tu contraseña. Escríbelo y guárdalo lejos de este dispositivo. Nadie puede buscarlo por ti."
           }
         }
       }
@@ -12391,16 +12201,6 @@
         }
       }
     },
-    "This screen was left alone. What you tapped is sent after your PIN." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nadie usó esta pantalla por un rato. Lo que tocaste se envía después de tu PIN."
-          }
-        }
-      }
-    },
     "This ticket has changed" : {
       "localizations" : {
         "es" : {
@@ -12521,16 +12321,6 @@
         }
       }
     },
-    "Tickets from the location you choose arrive in this kitchen. Its menu is imported at the same time." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las órdenes del local que elijas llegan a esta cocina. Su menú se trae al mismo tiempo."
-          }
-        }
-      }
-    },
     "Tickets reach the kitchen through a POS connection." : {
       "localizations" : {
         "es" : {
@@ -12581,16 +12371,6 @@
         }
       }
     },
-    "Time runs from when the order reaches the kitchen until it is handed off. An order is late after %lld min. The target is in Setup, under Restaurant settings." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El tiempo va desde que la orden llega a la cocina hasta que se entrega. Es tarde después de %lld min. La meta está en Ajustes, Ajustes del restaurante."
-          }
-        }
-      }
-    },
     "Time zone" : {
       "localizations" : {
         "es" : {
@@ -12621,12 +12401,12 @@
         }
       }
     },
-    "To close a station, or when it can’t keep up, move its work to another station." : {
+    "To come back to this location, open Setup, then Switch location." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Para cerrar una estación, o si no da abasto, pasa su trabajo a otra."
+            "value" : "Para volver a este local, abre Ajustes y luego Cambiar de local."
           }
         }
       }
@@ -12791,22 +12571,22 @@
         }
       }
     },
+    "Try a practice kitchen" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probar una cocina de práctica"
+          }
+        }
+      }
+    },
     "Try again" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Intentar de nuevo"
-          }
-        }
-      }
-    },
-    "Try the demo restaurant" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Probar el restaurante de prueba"
           }
         }
       }
@@ -12847,6 +12627,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dos versiones de una orden"
+          }
+        }
+      }
+    },
+    "Type a name for the device." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe un nombre para el dispositivo."
           }
         }
       }
@@ -13031,12 +12821,12 @@
         }
       }
     },
-    "Use an existing simulator merchant" : {
+    "Use an existing account" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Usar un comercio que ya existe en el simulador"
+            "value" : "Usar una cuenta que ya existe"
           }
         }
       }
@@ -13071,6 +12861,16 @@
         }
       }
     },
+    "Use it if %@ forgot their password. It works once, for one hour." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Úsalo si %@ olvidó su contraseña. Funciona una vez, durante una hora."
+          }
+        }
+      }
+    },
     "Use my recovery code" : {
       "localizations" : {
         "es" : {
@@ -13081,12 +12881,12 @@
         }
       }
     },
-    "Use the newest code Relay gave you. Earlier ones no longer work. It works once, and you’ll get a new one to save." : {
+    "Use the newest code Relay gave you. It works once, and you’ll get a new one to save." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Usa el código más reciente que te dio Relay. Los anteriores ya no sirven. Sirve una sola vez, y recibirás uno nuevo para guardar."
+            "value" : "Usa el código más reciente que te dio Relay. Sirve una sola vez, y recibirás uno nuevo para guardar."
           }
         }
       }
@@ -13221,6 +13021,16 @@
         }
       }
     },
+    "Waiting orders go to the kitchen now." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las órdenes en espera van a la cocina ahora."
+          }
+        }
+      }
+    },
     "Waiting to be paired" : {
       "localizations" : {
         "es" : {
@@ -13341,6 +13151,16 @@
         }
       }
     },
+    "We send a 6-digit code to it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le enviamos un código de 6 números."
+          }
+        }
+      }
+    },
     "We send a 6-digit code to it. With the code you choose a new password." : {
       "localizations" : {
         "es" : {
@@ -13351,22 +13171,32 @@
         }
       }
     },
-    "We send a 6-digit code to it. You don’t need your password." : {
+    "We send a 6-digit code to your email first." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le enviamos un código de 6 números. No necesitas tu contraseña."
+            "value" : "Primero enviamos un código de 6 números a tu correo."
           }
         }
       }
     },
-    "We send a 6-digit code to it. Your email changes when you enter that code." : {
+    "We send a code there. Your email changes once you enter it." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le enviamos un código de 6 números. Tu correo cambia cuando escribes ese código."
+            "value" : "Enviamos un código ahí. Tu correo cambia cuando lo escribes."
+          }
+        }
+      }
+    },
+    "We send a code to the email you confirmed in Relay." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviamos un código al correo que confirmaste en Relay."
           }
         }
       }
@@ -13571,22 +13401,12 @@
         }
       }
     },
-    "Without a recipe, selling this item doesn’t reserve or use stock." : {
+    "With a password you don’t have to wait for an emailed code." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sin receta, vender este plato no descuenta inventario."
-          }
-        }
-      }
-    },
-    "Works for an email that was confirmed in Relay, under My account." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Funciona con un correo que confirmaste en Relay, en Mi cuenta."
+            "value" : "Con una contraseña no tienes que esperar un código por correo."
           }
         }
       }
@@ -13597,16 +13417,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Escribe un motivo de 10 a 300 caracteres."
-          }
-        }
-      }
-    },
-    "Write at least three characters. The outcome and note stay in the resolution history." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Escribe al menos tres letras. El resultado y la nota quedan en el historial."
           }
         }
       }
@@ -13671,16 +13481,6 @@
         }
       }
     },
-    "Yesterday and before, one day at a time" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ayer y antes, un día a la vez"
-          }
-        }
-      }
-    },
     "You" : {
       "localizations" : {
         "es" : {
@@ -13711,12 +13511,22 @@
         }
       }
     },
-    "You can leave at any point. Progress is saved as you go." : {
+    "You can only send these orders in the practice kitchen." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Puedes salir cuando quieras. Lo que haces se va guardando."
+            "value" : "Estas órdenes solo se mandan en la cocina de práctica."
+          }
+        }
+      }
+    },
+    "You can publish once the ingredients and modifiers load." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puedes publicar cuando carguen los ingredientes y modificadores."
           }
         }
       }
@@ -13731,6 +13541,16 @@
         }
       }
     },
+    "You can’t see this code again after you close it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No podrás ver este código otra vez después de cerrarlo."
+          }
+        }
+      }
+    },
     "You don’t have a saved recovery code." : {
       "localizations" : {
         "es" : {
@@ -13741,12 +13561,12 @@
         }
       }
     },
-    "You get a fresh demo restaurant with full shelves. Tickets, changes and paired devices in this one are left behind." : {
+    "You get full shelves and fresh orders. Current tickets, changes and paired devices are removed." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tienes un restaurante de prueba nuevo con todo el inventario. Las órdenes, los cambios y los dispositivos vinculados de este se quedan atrás."
+            "value" : "Recibes los estantes llenos y órdenes nuevas. Las órdenes, los cambios y los dispositivos vinculados de ahora se quitan."
           }
         }
       }
@@ -13767,16 +13587,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pierdes el acceso a %@."
-          }
-        }
-      }
-    },
-    "You sign in with codes by email. With a password you can also sign in without your mail." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Entras con códigos por correo. Con una contraseña también puedes entrar sin tu correo."
           }
         }
       }

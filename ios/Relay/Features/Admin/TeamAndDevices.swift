@@ -34,7 +34,7 @@ enum PermissionText {
 struct TeamScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
-    @StateObject private var loader = Loader<Team>()
+    @StateObject private var loader = Loader<Team>("/team")
     @StateObject private var runner = ActionRunner()
     let workspace: Workspace
     @State private var inviting = false
@@ -48,7 +48,7 @@ struct TeamScreen: View {
                 let managesAll = team.canManageAll ?? true
                 FormSection {
                     if team.members.isEmpty {
-                        Text("No kitchen or pass staff yet.").foregroundStyle(Color.quiet)
+                        Text("Nobody yet. The owner invites kitchen and pass staff.").foregroundStyle(Color.quiet)
                     }
                     ForEach(team.members) { member in
                         RowButton(allowed: member.role != "owner" && !member.isYou && (member.canSetPin != false || member.canRemove != false)) {
@@ -62,7 +62,7 @@ struct TeamScreen: View {
                     Text(managesAll ? "People" : "Kitchen and pass staff")
                 } footer: {
                     if !managesAll {
-                        Text("Choose someone to set a new PIN or remove their access. The owner invites people and manages everyone else.")
+                        Text("Only the owner can invite people or change what they can do.")
                     }
                 }
                 if managesAll { invitations(team) }
@@ -96,7 +96,6 @@ struct TeamScreen: View {
             Text("The code for \(invitation.displayName) stops working. You can invite them again later.")
         }
         .navigationTitle("Team")
-        .managerToolbar()
         .toolbar {
             if workspace.can("team.manage") {
                 ToolbarItem(placement: .primaryAction) {
@@ -121,6 +120,7 @@ struct TeamScreen: View {
                 Text("No open invitations.").foregroundStyle(Color.quiet)
             }
             ForEach(team.invitations) { invitation in
+                HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(invitation.displayName).font(.headline)
                     Text("\(Format.role(invitation.role)) · \(Format.email(invitation.email))").font(.subheadline).foregroundStyle(Color.quiet)
@@ -131,21 +131,20 @@ struct TeamScreen: View {
                     if let reason = invitation.reason { Text("Reason: \(reason)").font(.caption).foregroundStyle(Color.quiet) }
                 }
                 .accessibilityElement(children: .combine)
+                Spacer(minLength: 8)
+                RowMenu(label: String(localized: "Options for \(invitation.displayName)"), identifier: "invitation-options-\(invitation.displayName)") {
+                    Button(role: .destructive) { canceling = invitation } label: { Label("Cancel invitation", systemImage: "xmark.circle") }
+                }
+                }
                 // A swipe never cancels on its own: the code would stop working with no way back.
                 .swipeActions(allowsFullSwipe: false) {
                     Button("Cancel invitation", role: .destructive) { canceling = invitation }
                 }
-                .contextMenu {
-                    Button(role: .destructive) { canceling = invitation } label: { Label("Cancel invitation", systemImage: "xmark.circle") }
-                }
-                .accessibilityAction(named: Text("Cancel invitation")) { canceling = invitation }
             }
         } header: {
             Text("Invitations")
         } footer: {
-            Text(team.invitations.isEmpty
-                ? String(localized: "Relay doesn’t send the invitation. Give the code to the person yourself; it works once.")
-                : String(localized: "Relay doesn’t send the invitation. Give the code to the person yourself; it works once. To cancel one, swipe it or touch and hold."))
+            Text("Give the code to the person yourself. It works once.")
         }
     }
 
@@ -166,7 +165,7 @@ struct TeamScreen: View {
                     .foregroundStyle(Color.quiet)
             }
             if !member.hasPin, member.role != "support" {
-                Label("No PIN yet: can’t unlock kitchen devices", systemImage: "number").font(.caption).foregroundStyle(Color.statusWarning)
+                Label(member.canSetPin != false && !member.isYou && member.role != "owner" ? String(localized: "No PIN yet. Tap to set one.") : String(localized: "No PIN yet: can’t unlock kitchen devices"), systemImage: "number").font(.caption).foregroundStyle(Color.statusWarning)
             }
             if let expires = member.expiresAt {
                 Label(member.expired ? String(localized: "Access ended \(Format.dateTime(expires, timeZone: workspace.timeZone))") : String(localized: "Access ends \(Format.dateTime(expires, timeZone: workspace.timeZone))"),
@@ -238,12 +237,12 @@ struct InviteSheet: View {
         InvitationRequirements(name: name, email: email, support: isSupport, reason: reason, hasPermission: !permissions.isEmpty)
     }
 
-    @ViewBuilder private func guidance(_ words: String?, id: String) -> some View {
-        if let words {
-            Text(words).font(.footnote).foregroundStyle(Color.quiet)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier(id)
-        }
+    private func guidance(_ words: String?, id: String) -> some View {
+        // Its line stays when there is nothing to say, so the fields below do not move while someone types.
+        Text(words ?? " ").font(.footnote).foregroundStyle(Color.quiet)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier(id)
+            .accessibilityHidden(words == nil)
     }
 
     var body: some View {
@@ -274,7 +273,7 @@ struct InviteSheet: View {
                 .quietChoice()
                 .accessibilityIdentifier("invite-role")
             } footer: {
-                Text("The email identifies the account. Relay doesn’t send the invitation to it.")
+                Text("Relay doesn’t email the invitation. You give them the code.")
             }
             if isSupport {
                 FormSection {
@@ -288,12 +287,15 @@ struct InviteSheet: View {
                 } header: {
                     Text("Temporary diagnostic access")
                 } footer: {
-                    Text("Support can see diagnostics only. The access ends on its own and is recorded in the audit log.")
+                    Text("Support sees diagnostics only. Access ends on its own.")
                 }
             } else if let option {
-                FormSection("Can do") {
-                    guidance(requirements.permissionProblem, id: "invite-permissions-help")
+                FormSection {
                     PermissionToggles(allowed: option.allowed, selection: $permissions)
+                } header: {
+                    Text("Can do")
+                } footer: {
+                    guidance(requirements.permissionProblem, id: "invite-permissions-help")
                 }
                 if role == "kitchen", !team.stations.isEmpty {
                     FormSection {
@@ -376,7 +378,7 @@ struct MemberSheet: View {
                 dismiss()
             }) {
                 ReasonSheet(title: String(localized: "Remove \(member.displayName)’s access?"),
-                            message: String(localized: "They lose access to this location immediately, on every device. Someone who also works at another location keeps that one. The reason is kept in the audit log."),
+                            message: String(localized: "They lose access to this location immediately, on every device. The reason is kept in the audit log."),
                             confirmTitle: String(localized: "Remove access"),
                             suggestions: [String(localized: "No longer works here"), String(localized: "Changed role"), String(localized: "Added by mistake")],
                             submit: { reason in
@@ -467,7 +469,7 @@ struct MemberSheet: View {
     }
 
     private var pinFooter: some View {
-        Text("Setting a new PIN signs this person out of any device they’re using.")
+        Text("A new PIN signs them out of kitchen devices.")
     }
 
     /// For someone who signs in with a password and forgot it. Making a code changes nothing until it is used.
@@ -500,7 +502,7 @@ struct MemberSheet: View {
         } header: {
             Text("Forgot their password?")
         } footer: {
-            Text("Makes a code you give them in person. It works once, for one hour, and replaces any earlier code.")
+            Text("Use it if \(member.displayName) forgot their password. It works once, for one hour.")
         }
     }
 
@@ -537,7 +539,7 @@ struct MemberSheet: View {
 struct DevicesScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
-    @StateObject private var loader = Loader<DeviceList>()
+    @StateObject private var loader = Loader<DeviceList>("/devices")
     @StateObject private var runner = ActionRunner()
     let workspace: Workspace
     @State private var pairing = false
@@ -556,13 +558,9 @@ struct DevicesScreen: View {
                         HStack(alignment: .top) {
                             deviceRow(device, list)
                             Spacer(minLength: 8)
-                            Menu {
+                            RowMenu(label: String(localized: "Options for \(device.label)"), identifier: "device-options-\(device.label)") {
                                 Button(role: .destructive) { revoking = device } label: { Label("Remove device", systemImage: "trash") }
-                            } label: {
-                                Image(systemName: "ellipsis.circle").font(.title3).frame(width: 44, height: 44).contentShape(Rectangle())
                             }
-                            .accessibilityLabel(Text("Options for \(device.label)"))
-                            .accessibilityIdentifier("device-options-\(device.label)")
                         }
                         .swipeActions(allowsFullSwipe: false) {
                             Button("Remove", role: .destructive) { revoking = device }
@@ -572,8 +570,6 @@ struct DevicesScreen: View {
                     }
                 } header: {
                     Text("Paired devices")
-                } footer: {
-                    Text("Removing a device signs it out immediately; it must be paired again to be used.")
                 }
                 if !list.pendingEnrollments.isEmpty {
                     FormSection("Waiting to be paired") {
@@ -612,7 +608,6 @@ struct DevicesScreen: View {
             }
         }
         .navigationTitle("Devices")
-        .managerToolbar()
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button { pairing = true } label: { Label("Pair a device", systemImage: "plus") }
@@ -635,8 +630,8 @@ struct DevicesScreen: View {
                 }
             }
             Button("Cancel", role: .cancel) {}
-        } message: { _ in
-            Text("Anyone using it is signed out right away.")
+        } message: { device in
+            Text("Anyone using \(device.label) is signed out right away, and it stops showing tickets. To use it again, pair it with a new code.")
         }
         .task(id: live.changeCount) { await load() }
         .actionFeedback(runner)
@@ -688,6 +683,14 @@ struct EnrollmentSheet: View {
     @State private var mode = "station"
     @State private var selected: Set<String> = []
 
+    /// Why there is no code yet.
+    private var waitsFor: some View {
+        Text(label.trimmingCharacters(in: .whitespaces).isEmpty ? String(localized: "Type a name for the device.") : String(localized: "Choose at least one station."))
+            .opacity(valid || (mode == "station" && stations.isEmpty) ? 0 : 1)
+            .accessibilityHidden(valid)
+            .accessibilityIdentifier("device-help")
+    }
+
     private var valid: Bool {
         !label.trimmingCharacters(in: .whitespaces).isEmpty && (mode != "station" || !selected.isEmpty)
     }
@@ -704,15 +707,21 @@ struct EnrollmentSheet: View {
                 .quietChoice()
                 .accessibilityIdentifier("device-mode")
             } footer: {
-                Text("A station or pass screen can only ever do kitchen work, whoever unlocks it.")
+                if mode != "manager" { Text("It can only do kitchen work, whoever unlocks it.") }
             }
             if mode == "station" {
-                FormSection("Shows tickets for") {
+                FormSection {
                     if stations.isEmpty {
-                        Text("Add stations first.").foregroundStyle(Color.quiet)
+                        Text("There are no stations yet. Add one under Setup, then Stations.").foregroundStyle(Color.quiet)
                     }
                     StationToggles(stations: stations, selection: $selected)
+                } header: {
+                    Text("Shows tickets for")
+                } footer: {
+                    waitsFor
                 }
+            } else {
+                FormSection {} footer: { waitsFor }
             }
         }
     }

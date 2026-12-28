@@ -6,12 +6,14 @@ import SwiftUI
 struct AddLocationScreen: View {
     @EnvironmentObject private var model: AppModel
     @StateObject private var runner = ActionRunner()
+    private let workspace: Workspace
     @State private var name = ""
     @State private var timezone: String
     @State private var cutoff: Date
 
     /// Most second locations are in the same city and keep the same hours, so the form starts there.
     init(workspace: Workspace) {
+        self.workspace = workspace
         _timezone = State(initialValue: workspace.location.timezone)
         let parts = workspace.location.serviceDayCutoff.split(separator: ":").compactMap { Int($0) }
         let seconds = parts.count >= 2 ? parts[0] * 3600 + parts[1] * 60 : 4 * 3600
@@ -27,7 +29,7 @@ struct AddLocationScreen: View {
                     .properName()
                     .accessibilityIdentifier("new-location-name")
             } footer: {
-                Text("The new location starts empty, with its own menu, stations, stock, devices and team. Nothing changes at the others.")
+                Text("A new location of \(workspace.businessName). It starts empty.")
             }
             FormSection {
                 NavigationLink {
@@ -39,7 +41,7 @@ struct AddLocationScreen: View {
                 DatePicker("Service day starts at", selection: $cutoff, displayedComponents: .hourAndMinute)
                     .environment(\.timeZone, ServiceDay.utc)
             } footer: {
-                Text("Orders placed after midnight but before this time count toward the previous day. You can change both later.")
+                Text("Earlier orders count toward the day before.")
             }
             FormSection {
                 ActionButton(title: String(localized: "Add location"), symbol: "plus", pending: runner.isPending("add-location"), disabled: cleanName.isEmpty) {
@@ -53,12 +55,11 @@ struct AddLocationScreen: View {
                 .listRowBackground(Color.clear)
                 .accessibilityIdentifier("create-location")
             } footer: {
-                Text("Relay opens the new location when it is ready. Go back to this one under Setup, then Switch location.")
+                Text("To come back to this location, open Setup, then Switch location.")
             }
         }
         .navigationTitle("Add location")
         .navigationBarTitleDisplayMode(.inline)
-        .managerToolbar()
         .actionFeedback(runner)
     }
 

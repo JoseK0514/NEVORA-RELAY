@@ -335,14 +335,13 @@ class RelayUITestCase: XCTestCase {
         super.tearDown()
     }
 
-    /// Keep verifying the real environment separately from the user-facing label.
-    func assertDemoBadge(_ badge: XCUIElement, file: StaticString = #filePath, line: UInt = #line) throws {
+    /// The app no longer says which server it uses, so the tests ask the server itself.
+    func assertDevelopmentServer(file: StaticString = #filePath, line: UInt = #line) throws {
         let meta = try XCTUnwrap(HTTP.send("GET", TestEnvironment.apiBase + "/api/v1/meta") as? [String: Any])
         let environment = try XCTUnwrap(meta["environment"] as? [String: Any])
         XCTAssertEqual(environment["name"] as? String, "development", file: file, line: line)
         XCTAssertTrue((environment["label"] as? String)?.contains("Development") == true, file: file, line: line)
         XCTAssertEqual(environment["synthetic"] as? Bool, true, file: file, line: line)
-        XCTAssertEqual(badge.label, "Environment: Demo", file: file, line: line)
     }
 
     func launch(reset: Bool, extraArguments: [String] = [], throughProxy: Bool = false, timeZone: String? = nil) {

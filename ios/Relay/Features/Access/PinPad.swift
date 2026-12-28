@@ -358,9 +358,7 @@ private struct PinSheet: View {
     var body: some View {
         NavigationStack {
             Group {
-                if let person {
-                    PinEntry(person: person, busy: $busy, chooseOther: { self.person = nil }, unlocked: { gate.accept() })
-                } else if let context = model.deviceContext {
+                if let context = model.deviceContext {
                     List {
                         FormSection {
                             if context.staff.isEmpty {
@@ -371,7 +369,7 @@ private struct PinSheet: View {
                         } header: {
                             Text("Who’s working?")
                         } footer: {
-                            Text("This screen was left alone. What you tapped is sent after your PIN.")
+                            Text("Relay sends what you tapped after your PIN.")
                         }
                     }
                 } else if let error {
@@ -382,18 +380,27 @@ private struct PinSheet: View {
             }
             .navigationTitle("Enter your PIN")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    // Not while the answer is on its way: the board may already belong to the next person.
-                    Button("Cancel") { gate.isAsking = false }
-                        .disabled(busy)
-                        .accessibilityIdentifier("pin-cancel")
-                }
+            .toolbar { cancel(.cancellationAction) }
+            .navigationDestination(item: $person) { person in
+                PinEntry(person: person, busy: $busy, chooseOther: { self.person = nil }, unlocked: { gate.accept() })
+                    .navigationTitle("Enter your PIN")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .navigationBarBackButtonHidden(busy)
+                    .toolbar { cancel(.topBarTrailing) }
             }
         }
         .interactiveDismissDisabled(busy)
         // The list may have changed since the screen was last unlocked.
         .task { await load() }
+    }
+
+    private func cancel(_ place: ToolbarItemPlacement) -> some ToolbarContent {
+        ToolbarItem(placement: place) {
+            // Not while the answer is on its way: the board may already belong to the next person.
+            Button("Cancel") { gate.isAsking = false }
+                .disabled(busy)
+                .accessibilityIdentifier("pin-cancel")
+        }
     }
 
     private func load() async {

@@ -10,6 +10,11 @@ final class EntryTransitionTests: XCTestCase {
         for phase in [AppModel.Phase.signedOut, .deviceLocked, .launching, .unreachable, .notConfigured] {
             XCTAssertNil(RootView.entryAnimation(for: phase, reduceMotion: false), "\(phase)")
         }
+        // Nothing private is on the connecting screen, so what follows it fades in.
+        for phase in [AppModel.Phase.signedOut, .deviceLocked] {
+            XCTAssertNotNil(RootView.entryAnimation(for: phase, after: .launching, reduceMotion: false), "\(phase)")
+            XCTAssertNil(RootView.entryAnimation(for: phase, after: .launching, reduceMotion: true), "\(phase)")
+        }
     }
 }
 
