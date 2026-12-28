@@ -23,9 +23,10 @@ The iPad shows "Development · synthetic data" at the top and the iPhone "Dev". 
 
 ## 2. Pair the iPhone as a kitchen device
 
-- iPad: **Setup → Devices → Pair a device**. Name it "Line", leave **Station screen** selected,
-  switch on Grill and Assembly, tap **Create code**. A pairing code appears once.
-- iPhone: on the sign-in screen tap **Pair this device with a kitchen**, enter the code.
+- iPad: **Setup → Team and devices → Add a kitchen screen**. Tap **More than one station**,
+  switch on Grill and Assembly, tap **Create code**. The code appears once. For a single
+  station, one tap on its name makes the code.
+- iPhone: on the sign-in screen tap **I have a code** and enter it.
 - iPhone now lists the staff who may use it. Tap **Gary Grill**, PIN `4827`. The board is empty.
 
 ## 3. Send a held ticket
