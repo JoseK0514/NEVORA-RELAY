@@ -584,6 +584,7 @@ export const REQUIRED_SOURCES = [
   'AccessWords.swift', 'APIClient.swift', 'LiveStore.swift', 'AppModel.swift', 'RelayApp.swift', 'Account.swift', 'AppLock.swift',
   'DeviceOwner.swift', 'AccessParts.swift', 'LegalViews.swift', 'EmailCodeViews.swift', 'ProofViews.swift', 'AccountViews.swift',
   'DeleteAccountView.swift', 'Arrivals.swift', 'BoardReads.swift', 'Hands.swift', 'Models.swift', 'OwnerWork.swift', 'Support.swift',
-  'WhoIsHere.swift', 'TeamAndDevices.swift', 'InventoryViews.swift', 'RecipeViews.swift', 'ManagerShell.swift', 'OperationsViews.swift',
+  'WhoIsHere.swift', 'TeamAndDevices.swift', 'InventoryViews.swift', 'RecipeViews.swift', 'MenuScreen.swift', 'MenuBook.swift', 'CountSession.swift',
+  'StockWork.swift', 'ManagerShell.swift', 'OperationsViews.swift',
   'OverviewAndOrders.swift', 'TodayScreen.swift', 'AddLocationView.swift', 'DemoRestaurant.swift', 'SetupTwoParts.swift', 'SetupViews.swift',
 ];

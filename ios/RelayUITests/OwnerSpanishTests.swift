@@ -58,14 +58,16 @@ final class OwnerSpanishTests: RelayUITestCase {
         read("ingredient-details")
         goBack()
         goBack()
-        open("inventory-recipes", "recipes")
-        goBack()
 
         openTab("Ajustes")
         waitFor(element("more-setup"), "Ajustes", timeout: 30)
         read("setup")
         for screen in ["setup", "menu", "categories", "stations", "team", "devices", "integration", "settings", "daily", "exceptions", "audit", "export", "recovery"] {
             open("more-\(screen)", screen)
+            if screen == "menu" {
+                open("menu-all-recipes", "recipes")
+                goBack()
+            }
             goBack()
             waitUntil("Ajustes again") { self.app.navigationBars["Ajustes"].exists }
         }

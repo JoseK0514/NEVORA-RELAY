@@ -62,3 +62,12 @@ struct StockMoves: Equatable {
         }
     }
 }
+
+extension OwnerWords {
+    /// A count that was left open, before a new one takes its place.
+    static func unfinishedCount(by person: String?, amount: String?) -> String {
+        let who = person ?? String(localized: "Somebody")
+        guard let amount else { return String(localized: "\(who) started it and hasn’t saved an amount. If you start over, that count is discarded.") }
+        return String(localized: "\(who) counted \(amount). If you start over, that amount is discarded.")
+    }
+}

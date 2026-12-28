@@ -320,6 +320,11 @@ final class CountSessionTests: XCTestCase {
         XCTAssertEqual(try sentence([("consumption", "-3"), ("spoilage", "-1")]), "On hand went down by 4 each while you counted.")
     }
 
+    func testAnUnfinishedCountSaysWhatIsLost() {
+        XCTAssertEqual(OwnerWords.unfinishedCount(by: "Ana", amount: "4.800 kg"), "Ana counted 4.800 kg. If you start over, that amount is discarded.")
+        XCTAssertEqual(OwnerWords.unfinishedCount(by: nil, amount: nil), "Somebody started it and hasn’t saved an amount. If you start over, that count is discarded.")
+    }
+
     func testWhatRunsLowComesFirst() throws {
         let list = try Fixture.decode(InventoryList.self, "inventory")
         XCTAssertEqual(list.checkFirst.count + list.theRest.count, list.ingredients.count, "every ingredient is in one place")

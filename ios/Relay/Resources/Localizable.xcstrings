@@ -61,6 +61,16 @@
         }
       }
     },
+    "%@ came in while you counted." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mientras contabas llegaron %@."
+          }
+        }
+      }
+    },
     "%@ changed after cooking started. It now has no modifiers." : {
       "localizations" : {
         "es" : {
@@ -97,6 +107,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ cerrada por un gerente a las %2$@: %3$@"
+          }
+        }
+      }
+    },
+    "%@ counted %@. If you start over, that amount is discarded." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ contó %2$@. Si empiezas de nuevo, esa cantidad se descarta."
           }
         }
       }
@@ -191,6 +211,26 @@
         }
       }
     },
+    "%@ held for open tickets" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ apartado para órdenes abiertas"
+          }
+        }
+      }
+    },
+    "%@ held for tickets" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ apartado para órdenes"
+          }
+        }
+      }
+    },
     "%@ in one pack" : {
       "localizations" : {
         "es" : {
@@ -217,6 +257,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ todavía no está en el menú"
+          }
+        }
+      }
+    },
+    "%@ left for tickets while you counted." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mientras contabas salieron %@ para órdenes."
           }
         }
       }
@@ -251,22 +301,22 @@
         }
       }
     },
+    "%@ on hand" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hay %@"
+          }
+        }
+      }
+    },
     "%@ on hand now." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ahora hay %@."
-          }
-        }
-      }
-    },
-    "%@ on hand · %@ reserved" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hay %1$@ · %2$@ apartado"
           }
         }
       }
@@ -341,6 +391,16 @@
         }
       }
     },
+    "%@ started it and hasn’t saved an amount. If you start over, that count is discarded." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ lo empezó y no ha guardado una cantidad. Si empiezas de nuevo, ese conteo se descarta."
+          }
+        }
+      }
+    },
     "%@ to make" : {
       "localizations" : {
         "es" : {
@@ -377,6 +437,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ se canceló en la caja después de empezar a cocinar."
+          }
+        }
+      }
+    },
+    "%@ went to waste while you counted." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mientras contabas se desperdiciaron %@."
           }
         }
       }
@@ -437,6 +507,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld dígitos escritos"
+          }
+        }
+      }
+    },
+    "%lld dishes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld platos"
+          }
+        }
+      }
+    },
+    "%lld dishes don’t track stock" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld platos no descuentan inventario"
+          }
+        }
+      }
+    },
+    "%lld dishes sent to their stations" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld platos enviados a sus estaciones"
           }
         }
       }
@@ -517,6 +617,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld órdenes nuevas"
+          }
+        }
+      }
+    },
+    "%lld of %lld dishes track stock" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld de %2$lld platos descuentan inventario"
           }
         }
       }
@@ -681,6 +791,36 @@
         }
       }
     },
+    "1 dish" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 plato"
+          }
+        }
+      }
+    },
+    "1 dish doesn’t track stock" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 plato no descuenta inventario"
+          }
+        }
+      }
+    },
+    "1 dish sent to its stations" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 plato enviado a sus estaciones"
+          }
+        }
+      }
+    },
     "1 ingredient counted. On hand is now what you typed." : {
       "localizations" : {
         "es" : {
@@ -717,6 +857,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 plato enviado a sus estaciones"
+          }
+        }
+      }
+    },
+    "1 of %lld dishes tracks stock" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 de %lld platos descuenta inventario"
           }
         }
       }
@@ -1191,6 +1341,16 @@
         }
       }
     },
+    "Add your stations, then choose where each dish goes." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agrega tus estaciones y luego elige a dónde va cada plato."
+          }
+        }
+      }
+    },
     "Added by mistake" : {
       "localizations" : {
         "es" : {
@@ -1241,6 +1401,16 @@
         }
       }
     },
+    "After" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Después"
+          }
+        }
+      }
+    },
     "All" : {
       "localizations" : {
         "es" : {
@@ -1287,6 +1457,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ya está servido"
+          }
+        }
+      }
+    },
+    "Also changes %@. Open tickets keep the version they started with." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También cambia %@. Las órdenes abiertas siguen con la versión con la que empezaron."
           }
         }
       }
@@ -1627,6 +1807,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tiempo promedio"
+          }
+        }
+      }
+    },
+    "Before" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes"
           }
         }
       }
@@ -2671,6 +2861,16 @@
         }
       }
     },
+    "Count everything on the shelf. What is held for tickets is part of it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta todo lo que hay. Lo apartado para órdenes también se cuenta."
+          }
+        }
+      }
+    },
     "Count finalized." : {
       "localizations" : {
         "es" : {
@@ -2761,6 +2961,16 @@
         }
       }
     },
+    "Count the shelf once more, then save." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta otra vez y guarda."
+          }
+        }
+      }
+    },
     "Count while stock is moving" : {
       "localizations" : {
         "es" : {
@@ -2811,12 +3021,32 @@
         }
       }
     },
+    "Counted amount saved. An owner or manager finalizes it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cantidad contada guardada. El dueño o un gerente termina el conteo."
+          }
+        }
+      }
+    },
     "Counted amount saved. Finalize the count to apply it." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cantidad contada guardada. Termina el conteo para aplicarla."
+          }
+        }
+      }
+    },
+    "Counted by" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conteo de"
           }
         }
       }
@@ -3141,6 +3371,16 @@
         }
       }
     },
+    "Did you count before or after?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Contaste antes o después?"
+          }
+        }
+      }
+    },
     "Digit %@" : {
       "localizations" : {
         "es" : {
@@ -3241,6 +3481,16 @@
         }
       }
     },
+    "Dish" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plato"
+          }
+        }
+      }
+    },
     "Dish without a recipe" : {
       "localizations" : {
         "es" : {
@@ -3311,6 +3561,16 @@
         }
       }
     },
+    "Edit recipe" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar receta"
+          }
+        }
+      }
+    },
     "Email" : {
       "localizations" : {
         "es" : {
@@ -3357,6 +3617,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vacío"
+          }
+        }
+      }
+    },
+    "Ended without saving" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terminado sin guardar"
           }
         }
       }
@@ -3627,6 +3897,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mensajes del punto de venta"
+          }
+        }
+      }
+    },
+    "Every dish has a recipe" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos los platos tienen receta"
           }
         }
       }
@@ -4287,6 +4567,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En espera"
+          }
+        }
+      }
+    },
+    "Held for open tickets" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apartado para órdenes abiertas"
           }
         }
       }
@@ -5501,6 +5791,16 @@
         }
       }
     },
+    "Menu" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menú"
+          }
+        }
+      }
+    },
     "Menu and routing" : {
       "localizations" : {
         "es" : {
@@ -5617,6 +5917,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Modificadores"
+          }
+        }
+      }
+    },
+    "More stock moved before you answered. Count once more." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hubo más movimiento antes de tu respuesta. Cuenta otra vez."
           }
         }
       }
@@ -5747,6 +6057,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hay que decidir: %lld"
+          }
+        }
+      }
+    },
+    "Needs a station" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falta la estación"
           }
         }
       }
@@ -6281,6 +6601,16 @@
         }
       }
     },
+    "No recipe" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin receta"
+          }
+        }
+      }
+    },
     "No recipe yet" : {
       "localizations" : {
         "es" : {
@@ -6751,6 +7081,16 @@
         }
       }
     },
+    "Not sure" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No sé"
+          }
+        }
+      }
+    },
     "Not sure? Relay marks the count “Needs recount”." : {
       "localizations" : {
         "es" : {
@@ -6857,6 +7197,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nada esperando en el pase"
+          }
+        }
+      }
+    },
+    "Nothing was saved" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se guardó nada"
           }
         }
       }
@@ -7057,6 +7407,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La cantidad queda como está. Relay no usa lo que contaste."
+          }
+        }
+      }
+    },
+    "On hand went down by %@ while you counted." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mientras contabas el inventario bajó %@."
+          }
+        }
+      }
+    },
+    "On hand went up by %@ while you counted." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mientras contabas el inventario subió %@."
           }
         }
       }
@@ -8267,6 +8637,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Porción empezada"
+          }
+        }
+      }
+    },
+    "Portions already in the kitchen stay where they are." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las porciones que ya están en la cocina se quedan donde están."
           }
         }
       }
@@ -10061,6 +10441,16 @@
         }
       }
     },
+    "Sends all %lld dishes to these stations. Portions already in the kitchen stay where they are." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manda los %lld platos a estas estaciones. Las porciones que ya están en la cocina se quedan donde están."
+          }
+        }
+      }
+    },
     "Sends all %lld items to these stations. Portions already in the kitchen stay where they are." : {
       "localizations" : {
         "es" : {
@@ -10621,6 +11011,36 @@
         }
       }
     },
+    "Somebody" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alguien"
+          }
+        }
+      }
+    },
+    "Somebody corrected this ingredient while you counted. Count once more." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alguien corrigió este ingrediente mientras contabas. Cuenta otra vez."
+          }
+        }
+      }
+    },
+    "Somebody finished or discarded this count on another device. Check what is on hand first." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alguien terminó o descartó este conteo en otro dispositivo. Primero mira cuánto hay."
+          }
+        }
+      }
+    },
     "Someone at the pass or a manager decides what happens to this item." : {
       "localizations" : {
         "es" : {
@@ -10761,6 +11181,16 @@
         }
       }
     },
+    "Start over" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empezar de nuevo"
+          }
+        }
+      }
+    },
     "Start undone on ticket %@" : {
       "localizations" : {
         "es" : {
@@ -10897,6 +11327,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "En las estaciones se prepara la comida. Cada una tiene su propia pantalla de órdenes."
+          }
+        }
+      }
+    },
+    "Stations for %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estaciones de %@"
           }
         }
       }
@@ -11621,6 +12061,16 @@
         }
       }
     },
+    "The connection was lost. Count once more when it is back." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se perdió la conexión. Cuenta otra vez cuando vuelva."
+          }
+        }
+      }
+    },
     "The first one counts as waste. The new one uses stock when it starts." : {
       "localizations" : {
         "es" : {
@@ -11981,6 +12431,26 @@
         }
       }
     },
+    "Their tickets can’t reach the kitchen until you choose one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sus órdenes no llegan a la cocina hasta que elijas una."
+          }
+        }
+      }
+    },
+    "There are no stations yet. Add one at the end of the menu." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía no hay estaciones. Agrega una al final del menú."
+          }
+        }
+      }
+    },
     "There are no stations yet. Add one under Setup, then Stations." : {
       "localizations" : {
         "es" : {
@@ -12167,6 +12637,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esta copia de Relay no está configurada para llegar a un servidor, así que todavía no hay dónde iniciar sesión. Pide a quien te dio la app una copia que sí lo esté."
+          }
+        }
+      }
+    },
+    "This count isn’t finished" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este conteo no está terminado"
           }
         }
       }
@@ -13661,6 +14141,16 @@
         }
       }
     },
+    "Write a recipe" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribir una receta"
+          }
+        }
+      }
+    },
     "Write it down and keep it somewhere safe. It works once, together with your email." : {
       "localizations" : {
         "es" : {
@@ -14087,6 +14577,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ajustado %@"
+          }
+        }
+      }
+    },
+    "count in progress" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "conteo en curso"
           }
         }
       }
