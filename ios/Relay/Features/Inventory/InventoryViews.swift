@@ -347,9 +347,11 @@ struct IngredientDetailScreen: View {
                                 .foregroundStyle(Color.quiet)
                                 .accessibilityElement(children: .combine)
                                 .accessibilityIdentifier("stock-today")
-                        } else if loader.partial {
+                        } else if loader.partial, !loader.stale {
                             // Its place is kept, on one line or two, so the rows under it stay where they are.
+                            // No line is drawn over an empty place, and none is kept when no answer came.
                             usedAndWasted("0", "0", unit: ingredient.baseUnit).hidden()
+                                .listRowSeparator(.hidden)
                         }
                     } footer: {
                         // Its line stays, so the rows under it do not move when it was counted.

@@ -319,13 +319,8 @@ final class DailyWorkUITests: RelayUITestCase {
 
         openTab("Inventory")
         scroll(to: element("ingredient-Burger buns"), "Burger buns in the list")
-        try Faults.set(.hold, "GET .*/inventory/[^/?]+[?]")
-        tap("ingredient-Burger buns", opening: "action-count")
-        XCTAssertFalse(element("stock-today").exists, "The answer is still on its way")
-        let parts = [element("action-receive"), element("action-count"), element("ingredient-details")]
-        try assertStill(parts, "An ingredient") {
-            try Faults.clear()
-            self.waitFor(self.element("stock-today"), "what was used today", timeout: 30)
+        try assertStill(["action-receive", "action-count", "ingredient-details"], "An ingredient", until: "stock-today", holding: "GET .*/inventory/[^/?]+[?]") {
+            self.tap("ingredient-Burger buns", opening: "action-count")
         }
         capture("work-28-ingredient-opened")
         goBack()
@@ -337,28 +332,56 @@ final class DailyWorkUITests: RelayUITestCase {
         scroll(to: element("menu-all-recipes"), "All recipes at the end of Menu", maxSwipes: 20)
         tap("menu-all-recipes")
         scroll(to: element("recipe-Fries"), "Fries in the list")
-        try Faults.set(.hold, "GET .*/versions$")
-        tap("recipe-Fries", opening: "edit-recipe")
-        XCTAssertFalse(app.staticTexts["Version 1"].exists, "The answer is still on its way")
-        try assertStill([app.staticTexts["On the menu as"].firstMatch], "A recipe") {
-            try Faults.clear()
-            self.waitFor(self.app.staticTexts["Version 1"], "the versions", timeout: 30)
+        try assertStill(["On the menu as"], "A recipe", until: "Version 1", holding: "GET .*/versions$") {
+            self.tap("recipe-Fries", opening: "edit-recipe")
         }
         capture("work-29-recipe-opened")
     }
 
-    /// Where these are once the page has arrived, and again after `answer`.
-    private func assertStill(_ parts: [XCUIElement], _ page: String, _ answer: () throws -> Void) rethrows {
-        var before = parts.map { waitFor($0, "\(page): \($0)", timeout: 20).frame }
-        waitUntil("\(page) has arrived", timeout: 20) {
-            let now = parts.map(\.frame)
-            defer { before = now }
-            return now == before
+    /// Opens a page while its answer is held back, reads where `parts` are, lets the answer arrive and
+    /// reads again. The app waits 15 seconds for an answer. When measuring took longer than that, there
+    /// was no answer to look at, so the page is opened once more; without an answer the test fails.
+    private func assertStill(_ parts: [String], _ page: String, until answer: String, holding request: String, _ open: () -> Void) throws {
+        for attempt in 1...3 {
+            try Faults.set(.hold, request)
+            open()
+            var before: [String: CGRect] = [:]
+            waitUntil("\(page) has arrived", timeout: 20) {
+                let now = self.places(parts + [answer])
+                defer { before = now }
+                return now == before && parts.allSatisfy { now[$0] != nil }
+            }
+            XCTAssertNil(before[answer], "\(page): the answer is still on its way")
+            try Faults.clear()
+            let deadline = Date().addingTimeInterval(30)
+            var after = places(parts + [answer])
+            while after[answer] == nil, Date() < deadline, !app.buttons["Retry"].exists {
+                Thread.sleep(forTimeInterval: 0.5)
+                after = places(parts + [answer])
+            }
+            if after[answer] != nil {
+                for part in parts {
+                    let (was, now) = (try XCTUnwrap(before[part], part), try XCTUnwrap(after[part], part))
+                    XCTAssertEqual(now.minY, was.minY, accuracy: 1, "\(page) moved \(part) after it had opened")
+                }
+                return
+            }
+            checkpoints.append("\(page): no answer in time, attempt \(attempt)")
+            capture("no-answer-\(attempt)-\(page)")
+            goBack()
         }
-        try answer()
-        for (part, frame) in zip(parts, before) {
-            XCTAssertEqual(part.frame.minY, frame.minY, accuracy: 1, "\(page) moved \(part) after it had opened")
+        XCTFail("\(page) never showed \(answer)")
+    }
+
+    /// Where the first element with each identifier or label is, all read at the same moment.
+    private func places(_ names: [String]) -> [String: CGRect] {
+        var found: [String: CGRect] = [:]
+        func read(_ element: XCUIElementSnapshot) {
+            for name in [element.identifier, element.label] where names.contains(name) && found[name] == nil { found[name] = element.frame }
+            element.children.forEach(read)
         }
+        if let screen = try? app.snapshot() { read(screen) }
+        return found
     }
 
     // MARK: The manager's day
@@ -386,7 +409,13 @@ final class DailyWorkUITests: RelayUITestCase {
 
         // The pass on the owner's phone: the remake of one portion and its reasons.
         openTab("Kitchen")
-        expectTarget("kitchen-now")
+        // The system reports the size of the icon only. A finger 21 points above or beside its middle opens it too.
+        for (x, y) in [(0.0, -21.0), (-21.0, 0.0)] {
+            waitFor(element("kitchen-now"), "Right now, on the kitchen")
+            element("kitchen-now").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: x, dy: y)).tap()
+            waitFor(element("tile-cooking"), "Right now, opened from its edge", timeout: 20)
+            goBack()
+        }
         tap("kitchen-now", opening: "tile-cooking")
         for tile in ["tile-decisions", "tile-ready", "tile-cooking", "tile-held"] { XCTAssertTrue(element(tile).exists, "\(tile) is counted") }
         capture("work-30-right-now")
