@@ -301,7 +301,7 @@ final class MissingTicketManagerTests: RelayUITestCase {
         _ = try HTTP.send("POST", "\(conductor)/intake/fail", timeout: 60)
         XCTAssertNil(try api.order(reference: "0407"))
         openTab("Setup")
-        scroll(to: element("more-exceptions"), "Exceptions")
+        tap("more-more", opening: "more-exceptions")
         tap("more-exceptions", opening: "retry-pos-job")
         XCTAssertTrue(element("pos-job-state").label.contains("Failed"))
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '0407'")).firstMatch.exists, "The manager must know which order is missing")
@@ -321,7 +321,7 @@ final class MissingTicketManagerTests: RelayUITestCase {
         waitUntil("retry queued again") { self.element("pos-job-state").label == "Retry queued" }
         _ = try HTTP.send("POST", "\(conductor)/intake/resume")
         waitUntil("the confirmed update leaves the open list", timeout: 60) {
-            self.app.staticTexts["No open exceptions"].exists || self.app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'No open exceptions'")).firstMatch.exists
+            self.app.staticTexts["No open problems"].exists || self.app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'No open problems'")).firstMatch.exists
         }
         let records = try api.get("/exceptions?status=resolved")["exceptions"] as? [[String: Any]]
         XCTAssertEqual(records?.filter { $0["resolution"] as? String == "reprocessed" && $0["jobState"] as? String == "succeeded" }.count, 1)

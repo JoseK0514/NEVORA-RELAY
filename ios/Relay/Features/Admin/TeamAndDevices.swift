@@ -254,7 +254,7 @@ struct TeamAndDevicesScreen: View {
         let removed = list.devices.filter { $0.status != "active" }
         if !removed.isEmpty {
             FormSection {
-                DisclosureGroup("Removed", isExpanded: $showsRemoved) {
+                FoldingRow(title: String(localized: "Removed"), id: "devices-removed", open: $showsRemoved) {
                     ForEach(removed) { device in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(device.label)
@@ -265,7 +265,6 @@ struct TeamAndDevicesScreen: View {
                         .accessibilityElement(children: .combine)
                     }
                 }
-                .accessibilityIdentifier("devices-removed")
             }
         }
     }
@@ -407,6 +406,7 @@ struct InviteSheet: View {
     @State private var role: String
     @State private var code: IdentifiedText?
     @State private var showsChoices = false
+    @State private var showsStations = false
     @State private var permissions: Set<String> = []
     @State private var stations: Set<String> = []
     @State private var reason = ""
@@ -501,15 +501,13 @@ struct InviteSheet: View {
             } else if let option {
                 // The role is enough for nearly everyone. The rest waits behind one row.
                 FormSection {
-                    DisclosureGroup("Change what they can do", isExpanded: $showsChoices) {
+                    FoldingRow(title: String(localized: "Change what they can do"), id: "invite-choices", open: $showsChoices) {
                         PermissionToggles(allowed: option.allowed, selection: $permissions)
                     }
-                    .accessibilityIdentifier("invite-choices")
                     if role == "kitchen", !team.stations.isEmpty {
-                        DisclosureGroup("Only some stations") {
+                        FoldingRow(title: String(localized: "Only some stations"), id: "invite-stations", open: $showsStations) {
                             StationToggles(stations: team.stations, selection: $stations)
                         }
-                        .accessibilityIdentifier("invite-stations")
                     }
                 } footer: {
                     if showsChoices { guidance(requirements.permissionProblem, id: "invite-permissions-help") }
@@ -792,7 +790,7 @@ struct AddScreenSheet: View {
                     }
                     FormSection {
                         if list.stations.count > 1 {
-                            DisclosureGroup("More than one station", isExpanded: $several) {
+                            FoldingRow(title: String(localized: "More than one station"), id: "screen-several", open: $several) {
                                 StationToggles(stations: list.stations, selection: $selected)
                                 Button {
                                     let chosen = list.stations.filter { selected.contains($0.id) }
@@ -808,7 +806,6 @@ struct AddScreenSheet: View {
                                 .disabled(selected.isEmpty || runner.busy)
                                 .accessibilityIdentifier("screen-several-create")
                             }
-                            .accessibilityIdentifier("screen-several")
                         }
                         choice(String(localized: "A manager’s device"), symbol: "person.badge.key", id: "screen-manager") { await make("screen-manager", named: String(localized: "Manager"), mode: "manager") }
                     } footer: {

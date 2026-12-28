@@ -648,10 +648,23 @@ class RelayUITestCase: XCTestCase {
 
     func pair(code: String) {
         // At a large text size the last rows of the sign-in screen are below the fold.
-        scroll(to: element("go-pair"), "Pair this device")
-        tap("go-pair", opening: "pair-code")
-        type(code, into: "pair-code")
-        tap("pair-submit")
+        enterCode(code)
+    }
+
+    /// The one box on the sign-in screen that takes any code Relay gives.
+    func enterCode(_ code: String, file: StaticString = #filePath, line: UInt = #line) {
+        scroll(to: element("go-code"), "I have a code", file: file, line: line)
+        tap("go-code", opening: "any-code", file: file, line: line)
+        type(code, into: "any-code", file: file, line: line)
+        scroll(to: element("any-code-submit"), "Continue", file: file, line: line)
+        tap("any-code-submit", file: file, line: line)
+    }
+
+    /// An invitation, from the sign-in screen to its own page with the code already in it.
+    func openInvitation(_ code: String, file: StaticString = #filePath, line: UInt = #line) {
+        enterCode(code, file: file, line: line)
+        let field = waitFor(element("invite-code"), "the invitation, opened by its code", timeout: 30, file: file, line: line)
+        XCTAssertEqual(field.value as? String, code, "The code is already in it", file: file, line: line)
     }
 
     /// Types a PIN on the screen's own keys. `into` is the row of dots, which says how many digits are

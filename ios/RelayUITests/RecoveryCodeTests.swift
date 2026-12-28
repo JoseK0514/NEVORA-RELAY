@@ -40,7 +40,6 @@ final class RecoveryCodeTests: RelayUITestCase {
         XCTAssertNotEqual(first, second)
         tap("code-done")
         goBack()
-        goBack()
         scroll(to: element("sign-out"), "Sign out")
         tap("sign-out")
         confirmDialog("Sign out")

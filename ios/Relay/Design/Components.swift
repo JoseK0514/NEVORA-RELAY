@@ -1165,6 +1165,32 @@ extension View {
     }
 }
 
+/// A row of a form that opens more rows under it: what few people need, one tap away.
+struct FoldingRow<Content: View>: View {
+    let title: String
+    let id: String
+    @Binding var open: Bool
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        Button { withAnimation { open.toggle() } } label: {
+            HStack {
+                Text(title).foregroundStyle(Color.primary).multilineTextAlignment(.leading)
+                Spacer(minLength: 8)
+                Image(systemName: open ? "chevron.up" : "chevron.down")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(Color.quiet)
+                    .accessibilityHidden(true)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .accessibilityValue(open ? Text("Expanded") : Text("Collapsed"))
+        .accessibilityIdentifier(id)
+        if open { content() }
+    }
+}
+
 extension View {
     /// For a sheet that is typed into: see `FormSheet.staysPut`.
     @ViewBuilder func fullHeight(_ wanted: Bool) -> some View {

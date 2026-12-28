@@ -28,7 +28,7 @@ final class OwnerSpanishTests: RelayUITestCase {
         signIn()
         waitFor(element("today-completed"), "Today", timeout: 60)
         read("today")
-        for (id, name) in [("today-average", "times"), ("tile-orders-today", "orders"), ("today-right-now", "right-now"), ("today-earlier", "day")] {
+        for (id, name) in [("today-average", "times"), ("today-completed", "orders"), ("today-remakes", "remakes"), ("today-report", "day")] {
             open(id, name)
             if name == "orders" {
                 reveal("order-\(ticket)", "the order")
@@ -62,19 +62,26 @@ final class OwnerSpanishTests: RelayUITestCase {
         goBack()
 
         openTab("Ajustes")
-        waitFor(element("more-setup"), "Ajustes", timeout: 30)
+        waitFor(element("more-team"), "Ajustes", timeout: 30)
         read("setup")
-        for screen in ["setup", "menu", "categories", "stations", "team", "devices", "integration", "settings", "daily", "exceptions", "audit", "export", "recovery"] {
-            open("more-\(screen)", screen)
+        // Each row, and under it the pages it leads to.
+        let rows: [(row: String, pages: [String])] = [
+            ("more-menu", []), ("more-team", []), ("more-settings", ["more-integration", "add-location"]), ("my-account", ["my-pin"]),
+            ("more-more", ["more-setup", "more-exceptions", "more-now", "more-recovery", "more-audit", "more-export", "more-support"]),
+        ]
+        for (row, pages) in rows {
+            open(row, row)
+            for page in pages {
+                open(page, page)
+                goBack()
+                waitUntil("\(row) again", timeout: 20) { self.element(page).exists }
+            }
             goBack()
             waitUntil("Ajustes again") { self.app.navigationBars["Ajustes"].exists }
         }
-        for screen in ["add-location", "my-account", "my-pin"] {
-            app.swipeDown(velocity: .fast)
-            open(screen, screen)
-            goBack()
-            waitUntil("Ajustes again") { self.app.navigationBars["Ajustes"].exists }
-        }
+        openTab("Cocina")
+        open("kitchen-now", "right-now")
+        goBack()
 
         let attachment = XCTAttachment(string: leftInEnglish.isEmpty ? "Nothing" : leftInEnglish.joined(separator: "\n"))
         attachment.name = "left-in-english"

@@ -15,7 +15,7 @@ final class OwnerTourTests: RelayUITestCase {
             ["catalogId": "itm_fries", "qty": "2", "hold": "NONE", "mods": []],
         ])
         waitUntil("the ticket reaches the kitchen through the intake path", timeout: 40) { (try? api.order(reference: ticket)) != nil }
-        // A dish without a station, ordered: the problem the owner puts right under Exceptions.
+        // A dish without a station, ordered: the problem the owner puts right on its problem.
         let special = try menuItem("Chef special", api)
         try api.command("config.mapMenuItem", ["menuItemId": special.id, "stationIds": [String]()])
         let stuck = String(format: "8%03d", Int(Date().timeIntervalSince1970) % 1000)
@@ -39,39 +39,47 @@ final class OwnerTourTests: RelayUITestCase {
         signIn()
         waitFor(element("today-completed"), "Today", timeout: 60)
         try assertDevelopmentServer()
-        // The sentence at the top: a dish has no station, so it is not the calm one. Both have the same
-        // identifier, so the words are read. The problem is the sentence itself, or a row under a more
-        // urgent one.
+        // A dish has no station: Today is not calm, and says it with the button that puts it right.
         let problems = try XCTUnwrap((api.get("/today")["attention"] as? [String: Any])?["openExceptions"] as? Int, "the open problems from the server")
         XCTAssertGreaterThan(problems, 0, "The dish without a station is a problem to review")
-        let sentence = waitFor(element("today-attention"), "the sentence at the top of Today")
-        XCTAssertFalse(sentence.label.contains("Nothing needs your attention"), "Today is calm although a dish has no station")
-        XCTAssertTrue(sentence.label.contains("to review") || element("today-problems").label.contains("to review"), "Today says that there is a problem to review, saw “\(sentence.label)”")
+        XCTAssertFalse(element("today-calm").exists, "Today is calm although a dish has no station")
+        let problem = waitFor(element("fix-UNROUTED_ITEM"), "the dish without a station, on Today")
+        XCTAssertTrue(problem.label.contains("Chef special") && problem.label.contains("Choose its station"), "It names the dish and the step, saw “\(problem.label)”")
         capture("01-today")
 
         // Today: each number is the one the server holds, and each opens the list behind it.
         let today = try api.get("/today")
         let numbers = try XCTUnwrap(today["numbers"] as? [String: Any], "Today's numbers from the server")
-        let rows: [(id: String, key: String, name: String)] = [
-            ("today-completed", "ordersCompleted", "orders-completed"), ("today-late", "lateOrders", "late-orders"),
-            ("today-remakes", "remakes", "remakes"), ("today-low", "runningLow", "running-low"), ("today-wasted", "wasted", "wasted"),
-        ]
-        for row in rows {
-            _ = try XCTUnwrap(numbers[row.key] as? Int, "\(row.key) from the server")
-            scroll(to: element(row.id), row.name)
-            // The number can move while tickets are open, so it is compared with a fresh read.
-            waitUntil("Today shows \(row.name) as the server has it", timeout: 30) {
-                guard let now = ((try? api.get("/today"))?["numbers"] as? [String: Any])?[row.key] as? Int else { return false }
-                return self.element(row.id).value as? String == "\(now)"
+        // The number can move while tickets are open, so it is compared with a fresh read.
+        func agrees(_ id: String, _ what: String, _ expected: @escaping ([String: Any]) -> String?) {
+            scroll(to: element(id), what)
+            waitUntil("Today shows \(what) as the server has it", timeout: 30) {
+                guard let now = try? api.get("/today"), let text = expected(now) else { return false }
+                return self.element(id).value as? String == text
             }
-            tap(row.id)
-            waitUntil("the \(row.name) list finishes loading", timeout: 40) {
+        }
+        func number(_ key: String, _ day: [String: Any]) -> Int? { (day["numbers"] as? [String: Any])?[key] as? Int }
+        agrees("today-completed", "orders") { day in (day["tickets"] as? [[String: Any]]).map { "\(Set($0.compactMap { $0["orderId"] as? String }).count)" } }
+        waitUntil("and how many of them were handed off", timeout: 20) {
+            guard let now = try? api.get("/today"), let count = number("ordersCompleted", now) else { return false }
+            return self.element("today-completed").label.contains("\(count) handed off")
+        }
+        agrees("today-late", "late-orders") { number("lateOrders", $0).map(String.init) }
+        agrees("today-remakes", "remakes and waste") { day in
+            guard let remakes = number("remakes", day), let wasted = number("wasted", day) else { return nil }
+            return "\(remakes) remade · \(wasted) wasted"
+        }
+        for (id, name) in [("today-late", "late-orders"), ("today-remakes", "remakes-and-waste"), ("today-report", "full-report")] {
+            scroll(to: element(id), name)
+            tap(id)
+            waitUntil("the \(name) list finishes loading", timeout: 40) {
                 !self.app.activityIndicators.firstMatch.exists && !self.app.staticTexts["Couldn’t load"].exists
             }
             Thread.sleep(forTimeInterval: 0.6)
-            capture("01-today-\(row.name)")
+            capture("01-today-\(name)")
             goBack()
         }
+        scroll(to: element("today-average"), "Average time", direction: .down)
         tap("today-average")
         reveal("time-\(ticket)", "the new ticket in the list behind Average time")
         capture("01-today-time-per-order")
@@ -79,8 +87,8 @@ final class OwnerTourTests: RelayUITestCase {
         checkpoints.append("Today, as the server has it: \(numbers.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", "))")
 
         // Orders: search, open, timeline.
-        scroll(to: element("tile-orders-today"), "Orders on Today")
-        tap("tile-orders-today")
+        scroll(to: element("today-completed"), "Orders on Today", direction: .down)
+        tap("today-completed")
         tap("order-\(ticket)", timeout: 40)
         waitFor(app.navigationBars["#\(ticket)"], "the order detail", timeout: 30)
         capture("02-order-detail")
@@ -174,14 +182,17 @@ final class OwnerTourTests: RelayUITestCase {
 
         // Everything under Setup opens and loads from the server.
         openTab("Setup")
-        let areas: [(id: String, name: String)] = [
-            // In the order they are on screen, so the list only ever has to scroll one way.
-            ("more-setup", "setup"), ("more-categories", "category-routing"), ("more-menu", "menu-routing"), ("more-stations", "stations"),
-            ("more-team", "team"), ("more-devices", "devices"), ("more-integration", "integration"), ("more-settings", "settings"),
-            ("more-daily", "daily-review"), ("more-exceptions", "exceptions"), ("more-audit", "audit"), ("more-simpos", "simulated-pos"),
+        for row in ["more-menu", "more-team", "more-settings", "my-account", "more-more"] { XCTAssertTrue(element(row).exists, "\(row) is one of the five rows") }
+        capture("07-setup-five-rows")
+        // First what is one tap away, then what waits under More. `under` is the row that leads there.
+        let areas: [(id: String, name: String, under: String?)] = [
+            ("more-menu", "menu", nil), ("more-team", "team-and-devices", nil), ("more-integration", "integration", "more-settings"), ("more-settings", "restaurant", nil),
+            ("my-account", "my-account", nil), ("more-setup", "setup", "more-more"), ("more-exceptions", "problems", "more-more"), ("more-now", "right-now", "more-more"),
+            ("more-audit", "audit", "more-more"), ("more-support", "support-access", "more-more"), ("more-simpos", "simulated-pos", "more-more"),
         ]
         var number = 7
         for area in areas {
+            if let under = area.under { tap(under, opening: area.id) }
             scroll(to: element(area.id), area.name)
             tap(area.id)
             waitUntil("\(area.name) finishes loading", timeout: 40) {
@@ -197,16 +208,17 @@ final class OwnerTourTests: RelayUITestCase {
             capture(String(format: "%02d-%@", number, area.name))
             number += 1
             switch area.id {
-            case "more-stations": try closeStation(closing, api)
+            case "more-menu": try closeStation(closing, api)
             case "more-team": makePasswordCode()
             case "more-exceptions": try routeWaitingDish(stuck, api)
             default: break
             }
             goBack()
+            if area.under != nil { goBack() }
         }
 
         // Export through the system share sheet.
-        scroll(to: element("more-export"), "export")
+        tap("more-more", opening: "more-export")
         tap("more-export")
         waitFor(element("export-day"), "the day of the export")
         tap("export-orders", timeout: 30)
@@ -216,7 +228,8 @@ final class OwnerTourTests: RelayUITestCase {
         app.buttons["Done"].firstMatch.tap()
         waitUntil("the export sheet closes", timeout: 20) { !self.element("export-share").exists }
         goBack()
-        waitFor(element("more-export"), "Setup again after the export", timeout: 20)
+        waitFor(element("more-export"), "More again after the export", timeout: 20)
+        goBack()
 
         try closeLateTicket(ticket, api)
         try addLocationAndComeBack("Annex \(ticket)", api)
@@ -272,18 +285,19 @@ final class OwnerTourTests: RelayUITestCase {
         waitUntil("the sheet closes", timeout: 20) { !self.element("sheet-confirm").exists }
     }
 
-    /// The sentence on Today leads to the late ticket, and closing it is recorded on the order.
+    /// The row on Today leads to the late ticket, and closing it is recorded on the order.
     private func closeLateTicket(_ ticket: String, _ api: OwnerAPI) throws {
         let target = try XCTUnwrap(api.get("/today")["targetTicketMinutes"] as? Int)
         // The ticket is a few minutes old by now, which is late for a kitchen that promises one.
         try api.command("config.updateLocation", ["targetTicketMinutes": 1])
         defer { _ = try? api.command("config.updateLocation", ["targetTicketMinutes": target]) }
         openTab("Today")
-        scroll(to: element("today-attention"), "the sentence at the top of Today", direction: .down)
-        waitUntil("Today says that an order is late", timeout: 40) { self.element("today-attention").label.contains("late right now") }
+        scroll(to: element("day-previous"), "the top of Today", direction: .down)
+        waitUntil("Today says that an order is late", timeout: 40) { self.element("today-late-now").exists && self.element("today-late-now").label.contains("late right now") }
         capture("today-late-now")
         try checkLateCountWithoutInteraction(api)
-        tap("today-attention")
+        scroll(to: element("today-late-now"), "the late orders", direction: .down)
+        tap("today-late-now")
         reveal("time-\(ticket)", "the late ticket")
         tap("time-\(ticket)")
         scroll(to: element("close-ticket"), "Close ticket on the order")
@@ -336,7 +350,7 @@ final class OwnerTourTests: RelayUITestCase {
         let locations = ((session["businesses"] as? [[String: Any]]) ?? []).flatMap { ($0["locations"] as? [[String: Any]]) ?? [] }
         let first = try XCTUnwrap(locations.first { $0["id"] as? String == api.locationId }?["name"] as? String)
         openTab("Setup")
-        scroll(to: element("add-location"), "Add location", direction: .down)
+        tap("more-settings", opening: "add-location")
         tap("add-location", opening: "new-location-name")
         type(name, into: "new-location-name")
         capture("location-add")

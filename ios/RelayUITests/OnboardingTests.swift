@@ -44,10 +44,10 @@ final class OnboardingTests: RelayUITestCase {
 
         // Connect the Simulated POS. Its synthetic merchant has two locations, so the next step is
         // choosing which one this kitchen serves; the menu comes in with that choice.
-        tap("setup-pos_connect")
+        tap("setup-pos")
         tap("sheet-confirm")
         waitForSetup(api, nextStep: "pos_map")
-        tap("setup-pos_map", opening: "integration-status")
+        tap("setup-pos", opening: "integration-status")
         capture("04-choose-pos-location")
         expectTarget("pos-location-Main dining room", row: true)
         tap("pos-location-Main dining room", timeout: 40)
@@ -100,15 +100,18 @@ final class OnboardingTests: RelayUITestCase {
         goBack()
 
         // Pair a kitchen screen for Grill.
-        reveal("setup-device", "the device step")
-        tap("setup-device")
-        tap("pair-device")
-        type("Grill tablet", into: "device-label")
-        XCTAssertTrue(sheetConfirmation.exists)
-        XCTAssertFalse(sheetConfirmation.isEnabled, "A station device still needs its station")
+        reveal("setup-people", "the step for screens and cooks")
+        tap("setup-people")
+        tap("pair-device", opening: "screen-Grill")
+        // One screen for several stations needs at least one of them.
+        tap("screen-several", opening: "screen-several-create")
+        XCTAssertFalse(app.buttons["screen-several-create"].firstMatch.isEnabled, "A screen still needs its station")
         toggleOn("station-toggle-Grill")
-        XCTAssertTrue(sheetConfirmation.isEnabled)
-        tap("sheet-confirm")
+        XCTAssertTrue(app.buttons["screen-several-create"].firstMatch.isEnabled)
+        // For one station, its name is the only tap.
+        scroll(to: element("screen-Grill"), "Grill", direction: .down)
+        capture("07-add-a-screen")
+        tap("screen-Grill", opening: "one-time-code")
         let screenCode = readOneTimeCode()
         tap("code-done")
         // A code alone pairs nothing: the step is done when a kitchen screen has used it.
@@ -118,8 +121,8 @@ final class OnboardingTests: RelayUITestCase {
         waitForSetup(api, nextStep: "team")
 
         // Invite a cook. The code is shown once; nothing is emailed in development.
-        reveal("setup-team", "the team step")
-        tap("setup-team")
+        reveal("setup-people", "the same step, for the cooks")
+        tap("setup-people")
         tap("invite-person")
         waitFor(element("invite-name-help"), "the required name")
         XCTAssertTrue(element("invite-email-help").exists)
@@ -130,6 +133,8 @@ final class OnboardingTests: RelayUITestCase {
         type("casey\(stamp)@fresh.example.test", into: "invite-email")
         XCTAssertFalse(element("invite-email-help").exists)
         XCTAssertTrue(sheetConfirmation.isEnabled)
+        scroll(to: element("invite-stations"), "Only some stations")
+        tap("invite-stations", opening: "station-toggle-Grill")
         toggleOn("station-toggle-Grill")
         tap("sheet-confirm")
         let invitationCode = readOneTimeCode()
@@ -139,8 +144,8 @@ final class OnboardingTests: RelayUITestCase {
         waitForSetup(api, nextStep: "test_ticket")
 
         // A first ticket. It travels from the Simulated POS through the normal intake path.
-        reveal("setup-test_ticket", "the test-ticket step")
-        tap("setup-test_ticket", opening: "test-ticket-waiting")
+        reveal("setup-test", "the test-ticket step")
+        tap("setup-test", opening: "test-ticket-waiting")
         XCTAssertEqual(try (api.get("/orders")["orders"] as? [[String: Any]])?.count, 0, "No ticket has reached this kitchen yet")
         tap("send-test-ticket")
         waitFor(element("test-ticket-arrived"), "the screen saying the test ticket arrived", timeout: 90)
@@ -180,8 +185,8 @@ final class OnboardingTests: RelayUITestCase {
 
         // The opening count: one list, what is on the shelf.
         try api.command("inventory.createIngredient", ["name": "Salt", "baseUnit": "kg"])
-        reveal("setup-opening_count", "the opening-count step")
-        tap("setup-opening_count", opening: "opening-Ground beef")
+        reveal("setup-count", "the opening-count step")
+        tap("setup-count", opening: "opening-Ground beef")
         type("5", into: "opening-Ground beef")
         // An amount that is no number says so on its own line, by name under the list, and is one tap away.
         type("2.5.5", into: "opening-Salt")
@@ -216,13 +221,13 @@ final class OnboardingTests: RelayUITestCase {
         confirmDialog("Sign out")
         waitFor(element("signin-submit"), "the sign-in screen after signing out", timeout: 40)
 
-        tap("go-invitation", opening: "invite-code")
-        type(invitationCode, into: "invite-code")
+        openInvitation(invitationCode)
         type("casey-cooks-2026", into: "invite-password")
         type("2468", into: "invite-pin")
         tap("invite-submit")
         waitFor(element("invitation-accepted"), "the invitation confirmation", timeout: 40)
         capture("13-invitation-accepted")
+        goBack()
         goBack()
 
         pair(code: pairingCode)
@@ -303,6 +308,10 @@ final class OwnerFormTests: RelayUITestCase {
         email.typeText("@relay.example.test")
         waitUntil("correcting the email enables Create code") { !self.element("invite-email-help").exists && confirm.isEnabled }
 
+        // The role is enough for nearly everyone: what it allows waits behind one row.
+        XCTAssertFalse(app.switches["permission-kitchen.work"].exists)
+        scroll(to: element("invite-choices"), "Change what they can do")
+        tap("invite-choices")
         let permission = app.switches["permission-kitchen.work"].firstMatch
         scroll(to: permission, "kitchen permission")
         XCTAssertEqual(permission.value as? String, "1")
@@ -310,9 +319,28 @@ final class OwnerFormTests: RelayUITestCase {
         waitFor(element("invite-permissions-help"), "guidance when no permissions remain")
         XCTAssertFalse(confirm.isEnabled)
         scroll(to: element("invite-role"), "Role", direction: .down)
-        choose("Support", in: "invite-role")
+        choose("Pass", in: "invite-role")
+        waitUntil("another role brings its own permissions back") { !self.element("invite-permissions-help").exists && confirm.isEnabled }
+        choose("Cook", in: "invite-role")
+        waitUntil("kitchen defaults return") { (permission.value as? String) == "1" && confirm.isEnabled }
+        tap("sheet-confirm")
+        waitFor(element("one-time-code"), "the invitation is created without email")
+        tap("code-done")
+    }
+
+    /// Support is rare, so it stands apart from the team, and asks why.
+    func testSupportAccessAsksForAReason() {
+        openSetup("more-more")
+        scroll(to: element("more-support"), "Support access")
+        tap("more-support", opening: "give-support")
+        tap("give-support", opening: "invite-name")
+        let confirm = sheetConfirmation
+        XCTAssertFalse(element("invite-role").exists, "There is no role to choose here")
+        type("Sam Support", into: "invite-name")
+        type("sam\(Int(Date().timeIntervalSince1970))@relay.example.test", into: "invite-email")
         waitFor(element("invite-reason-help"), "temporary access guidance")
-        XCTAssertFalse(element("invite-permissions-help").exists)
+        XCTAssertFalse(confirm.isEnabled)
+        scroll(to: element("invite-reason"), "the reason")
         type("12", into: "invite-reason")
         let reason = element("invite-reason")
         for suffix in ["", "3", "456789"] {
@@ -322,45 +350,39 @@ final class OwnerFormTests: RelayUITestCase {
         }
         reason.typeText("0")
         waitUntil("a ten-character reason is valid") { !self.element("invite-reason-help").exists && confirm.isEnabled }
-        scroll(to: element("invite-role"), "Role", direction: .down)
-        choose("Kitchen", in: "invite-role")
-        waitUntil("kitchen defaults return and the support reason disappears") {
-            !reason.exists && (permission.value as? String) == "1" && confirm.isEnabled
-        }
         tap("sheet-confirm")
-        waitFor(element("one-time-code"), "the invitation is created without email")
+        waitFor(element("one-time-code"), "the code for support")
         tap("code-done")
     }
 
     func testBothPinFieldsKeepTheirNames() {
-        openSetup("my-pin")
+        openSetup("my-account")
+        tap("my-pin", opening: "pin-field")
         type("5182", into: "pin-field")
         type("5182", into: "pin-again")
         XCTAssertEqual(element("pin-field").label, "New PIN (4 to 8 digits)")
         XCTAssertEqual(element("pin-again").label, "New PIN again")
     }
 
-    func testSpanishPairingWithKeyboardAndRotation() {
-        openSetup("more-devices", spanish: true)
-        tap("pair-device", opening: "device-label")
-        let title = waitFor(element("sheet-title"), "pairing title")
-        let confirm = sheetConfirmation
-        XCTAssertEqual(title.label, "Vincular un dispositivo")
-        XCTAssertEqual(confirm.label, "Crear código")
-        type("Parrilla", into: "device-label")
-        XCTAssertFalse(confirm.isEnabled)
-        capture("pairing-keyboard-portrait")
-        let tablet = app.frame.width > 600
-        if tablet {
+    func testSpanishPairingAndRotation() {
+        openSetup("more-team", spanish: true)
+        scroll(to: element("pair-device"), "a kitchen screen")
+        tap("pair-device", opening: "screen-Grill")
+        waitFor(app.navigationBars["Agregar una pantalla de cocina"], "the title in Spanish")
+        tap("screen-several", opening: "screen-several-create")
+        let create = app.buttons["screen-several-create"].firstMatch
+        XCTAssertEqual(create.label, "Crear código")
+        XCTAssertFalse(create.isEnabled)
+        capture("pairing-portrait")
+        if app.frame.width > 600 {
             XCUIDevice.shared.orientation = .landscapeLeft
             defer { XCUIDevice.shared.orientation = .portrait }
             waitUntil("the iPad rotates to landscape") { self.app.frame.width > self.app.frame.height }
-            XCTAssertEqual(confirm.label, "Crear código")
-            XCTAssertEqual(element("device-label").value as? String, "Parrilla")
-            capture("pairing-keyboard-landscape")
+            XCTAssertTrue(element("screen-several-create").exists, "What was opened stays open")
+            capture("pairing-landscape")
         }
         toggleOn("station-toggle-Grill")
-        XCTAssertTrue(confirm.isEnabled)
+        XCTAssertTrue(create.isEnabled)
     }
 
     func testStationMenuHitArea() {

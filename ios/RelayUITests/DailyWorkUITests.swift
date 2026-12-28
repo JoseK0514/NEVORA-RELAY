@@ -378,24 +378,22 @@ final class DailyWorkUITests: RelayUITestCase {
         XCTAssertFalse(element("zone-note").exists, "The device shows the restaurant's own time")
         goBack()
 
-        scroll(to: element("today-right-now"), "Right now")
-        tap("today-right-now", opening: "tile-cooking")
-        for tile in ["tile-ready", "tile-cooking", "tile-held"] { expectTarget(tile, row: true) }
-        capture("work-30-right-now")
-        goBack()
-
         // The pass on the owner's phone: the remake of one portion and its reasons.
         openTab("Kitchen")
+        expectTarget("kitchen-now")
+        tap("kitchen-now", opening: "tile-cooking")
+        for tile in ["tile-decisions", "tile-ready", "tile-cooking", "tile-held"] { XCTAssertTrue(element(tile).exists, "\(tile) is counted") }
+        capture("work-30-right-now")
+        goBack()
         scroll(to: element("ticket-\(ticket)"), "the ticket at the pass", maxSwipes: 20)
         let part = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "remake-\(ticket)-")).firstMatch
         if !part.exists { showEachPortion(ticket) }
         expectTarget("remake-\(ticket)-1")
         capture("work-31-pass")
 
-        // Yesterday, by name.
-        openTab("Setup")
-        scroll(to: element("more-daily"), "Daily review")
-        tap("more-daily", opening: "day-previous")
+        // Yesterday, by name, in the same place as today.
+        openTab("Today")
+        scroll(to: element("day-previous"), "the day", direction: .down)
         let day = element("review-day").label
         expectTarget("day-previous")
         expectTarget("day-next")
@@ -404,9 +402,10 @@ final class DailyWorkUITests: RelayUITestCase {
         waitUntil("the day before", timeout: 30) { self.element("review-day").exists && self.element("review-day").label != day }
         XCTAssertTrue(button("day-next").isEnabled)
         capture("work-32-daily-review")
-        goBack()
+        tap("day-today")
+        waitUntil("today again", timeout: 20) { self.element("review-day").label == day && self.element("today-completed").exists }
 
-        scroll(to: element("more-settings"), "Settings", direction: .down)
+        openTab("Setup")
         tap("more-settings", opening: "location-timezone")
         tap("location-timezone", opening: "zone-Africa/Abidjan")
         expectTarget("zone-Africa/Abidjan", row: true)
@@ -428,7 +427,7 @@ final class DailyWorkUITests: RelayUITestCase {
         waitUntil("the person closes", timeout: 20) { !self.element("sheet-confirm").exists }
         goBack()
 
-        scroll(to: element("more-export"), "Export")
+        tap("more-more", opening: "more-export")
         tap("more-export", opening: "export-day")
         tap("export-orders")
         expectTarget("export-share")
@@ -485,7 +484,7 @@ final class DailyWorkUITests: RelayUITestCase {
         app.terminate()
         launch(reset: false, extraArguments: largest, timeZone: "Europe/Paris")
         // What leads Today depends on the restaurant: the step of its setup that is left, or what needs attention.
-        let leading = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", ["overview-setup", "today-attention"])).firstMatch
+        let leading = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", ["overview-setup", "today-calm", "today-late-now", "today-old-tickets", "today-decisions", "today-pos", "today-problems", "today-low"])).firstMatch
         waitFor(leading, "Today at the largest text size", timeout: 180)
         scroll(to: element("today-average"), "Average time", maxSwipes: 14)
         tap("today-average")
@@ -516,7 +515,7 @@ final class DailyWorkUITests: RelayUITestCase {
         waitForFirstScreen("signin-submit", "the sign-in screen")
         signIn(email: owner)
         openTab("Setup")
-        scroll(to: element("more-recovery"), "Recovery")
+        tap("more-more", opening: "more-recovery")
         tap("more-recovery", opening: "recovery-count-\(beans)")
         expectTarget("recovery-accept-\(beans)")
         expectTarget("recovery-count-\(beans)")

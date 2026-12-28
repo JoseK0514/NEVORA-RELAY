@@ -60,8 +60,8 @@ final class AccessibilityTests: RelayUITestCase {
         audit("today-times")
         goBack()
 
-        scroll(to: element("tile-orders-today"), "Orders on Today")
-        tap("tile-orders-today")
+        scroll(to: element("today-completed"), "Orders on Today")
+        tap("today-completed")
         reveal("order-\(ticket)", "the order in the list")
         audit("orders")
         tap("order-\(ticket)")
@@ -88,8 +88,11 @@ final class AccessibilityTests: RelayUITestCase {
         goBack()
 
         openTab("Setup")
-        waitFor(element("more-setup"), "the Setup list", timeout: 30)
+        waitFor(element("more-team"), "the Setup list", timeout: 30)
         audit("setup")
+        tap("more-team", opening: "invite-person")
+        audit("team-and-devices")
+        goBack()
 
         // The station screen, on a paired device unlocked by a cook.
         let stations = try api.stations()
@@ -123,8 +126,8 @@ final class AccessibilityTests: RelayUITestCase {
         waitForFirstScreen("signin-submit", "the sign-in screen")
         signIn()
         waitFor(element("today-completed"), "Today", timeout: 60)
-        scroll(to: element("tile-orders-today"), "Orders on Today")
-        tap("tile-orders-today")
+        scroll(to: element("today-completed"), "Orders on Today")
+        tap("today-completed")
         reveal("order-\(changed)", "the changed order in the list")
         tap("order-\(changed)")
         let decide = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'order-decision-'"))

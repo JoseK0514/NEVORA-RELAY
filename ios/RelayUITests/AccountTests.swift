@@ -45,7 +45,7 @@ final class AccountTests: RelayUITestCase {
         // Restored after a cold start, without the sign-in screen.
         app.terminate()
         launch(reset: false)
-        waitFor(element("tile-orders-today").exists ? element("tile-orders-today") : app.tabBars.buttons["Today"], "the restaurant after reopening", timeout: 90)
+        waitFor(element("today-completed").exists ? element("today-completed") : app.tabBars.buttons["Today"], "the restaurant after reopening", timeout: 90)
         XCTAssertFalse(element("signin-submit").exists)
     }
 
@@ -288,6 +288,7 @@ final class AccountTests: RelayUITestCase {
         signIn(email: person.email, password: person.password)
         waitFor(app.tabBars.buttons["Setup"], "the restaurant", timeout: 60)
         openTab("Setup")
+        open("my-account", showing: "account-name")
         open("my-pin", showing: "pin-field")
         tap("pin-save")
         waitFor(element("pin-problem"), "that a PIN is missing", timeout: 10)
@@ -367,8 +368,7 @@ final class AccountTests: RelayUITestCase {
         let code = try owner.invitation(name: "Carl Cook", email: "carl\(Int(Date().timeIntervalSince1970))@fresh.example.test", role: "kitchen")
         launch(reset: true)
         waitForFirstScreen()
-        open("go-invitation", showing: "invite-code")
-        type(code, into: "invite-code")
+        openInvitation(code)
         XCTAssertLessThan(element("invite-worked-before").frame.minY, element("invite-password").frame.minY, "The choice comes before the password it changes")
         toggleOn("invite-worked-before")
         XCTAssertEqual(element("invite-password").placeholderValue, "Password you already use")
@@ -462,7 +462,7 @@ final class SharedDeviceTests: RelayUITestCase {
         pair(code: try api.pairingCode(label: "Shared \(ticket)", mode: "station", stationIds: [grill]))
         waitFor(element("staff-\(Fixtures.grill.name)"), "the staff list", timeout: 40)
         let gary = element("staff-\(Fixtures.grill.name)").label
-        XCTAssertTrue(gary.contains(Fixtures.grill.name) && gary.contains("Kitchen"), "The name and the work are read together, saw “\(gary)”")
+        XCTAssertTrue(gary.contains(Fixtures.grill.name) && gary.contains("Cook"), "The name and the work are read together, saw “\(gary)”")
         let same = app.buttons.matching(identifier: "staff-Sam Same")
         capture("shared-01-who-is-working")
         if same.count > 1 { XCTAssertEqual(Set(same.allElementsBoundByIndex.map(\.label)).count, same.count, "Two people with one name can be told apart") }
@@ -521,10 +521,14 @@ final class AccountLooksTests: RelayUITestCase {
         app.swipeUp()
         capture("looks-\(name)-04-forgot-lost")
         goBack()
-        open("go-invitation", showing: "invite-code")
+        open("go-code", showing: "any-code")
+        capture("looks-\(name)-05-code")
+        goBack()
+        openInvitation(try Person("Lou Look", confirmed: false).invitation(name: "Ivy Look", email: "ivy\(Int(Date().timeIntervalSince1970))@fresh.example.test", role: "kitchen"))
         capture("looks-\(name)-05-invitation")
         app.swipeUp()
         capture("looks-\(name)-06-invitation-end")
+        goBack()
         goBack()
         // Back from a row further down, where the list was left.
         scroll(to: element("go-email-code"), "Email me a code", direction: .down)

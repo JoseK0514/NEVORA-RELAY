@@ -110,7 +110,7 @@ final class ChangedOrderTests: RelayUITestCase {
         signIn()
         waitFor(element("today-completed"), "Today", timeout: 60)
         openTab("Setup")
-        scroll(to: element("more-exceptions"), "Exceptions")
+        tap("more-more", opening: "more-exceptions")
         tap("more-exceptions")
         waitFor(element("fix-UNROUTED_ITEM"), "the dish without a station", timeout: 40)
         reveal("resolve-exception", "Resolve")

@@ -25,7 +25,7 @@ extension SignInTransitionTests {
     func testEverySignInLinkOpensOnTheFirstTap() {
         launch(reset: true)
         waitForFirstScreen()
-        let links = [("go-pair", "pair-code"), ("go-invitation", "invite-code"), ("go-signup", "signup-name"), ("go-forgot-password", "go-recovery-code")]
+        let links = [("go-code", "any-code"), ("go-signup", "signup-name"), ("go-forgot-password", "go-recovery-code")]
         for typing in [false, true] {
             for (link, opens) in links {
                 if typing {
@@ -84,9 +84,8 @@ extension SignInTransitionTests {
         capture("motion-inventory")
         XCTAssertEqual(recipes.frame.minY, recipesY, accuracy: 2, "Inventory keeps its first layout")
         openTab("Today")
-        for (id, title) in [("today-completed", "Orders completed"), ("today-average", "Time per order"),
-                            ("today-late", "Late orders"), ("today-remakes", "Remakes today"),
-                            ("today-low", "Running low"), ("today-wasted", "Wasted today")] {
+        for (id, title) in [("today-completed", "Orders"), ("today-average", "Time per order"),
+                            ("today-late", "Late orders"), ("today-remakes", "Remakes and waste")] {
             let row = element(id)
             scroll(to: row, title)
             let position = row.frame.minY
@@ -109,22 +108,17 @@ extension SignInTransitionTests {
             waitFor(row, "the number on Today")
             XCTAssertEqual(row.frame.minY, position, accuracy: 2, "Return to \(title) in place")
         }
-        let stations = element("today-right-now")
-        scroll(to: stations, "Right now, station by station")
-        let position = stations.frame.minY
-        tap("today-right-now", opening: "tile-cooking")
+        // Right now, station by station, one tap from the tickets it counts.
+        openTab("Kitchen")
+        let now = waitFor(element("kitchen-now"), "Right now, on the kitchen")
+        tap("kitchen-now", opening: "tile-cooking")
         let firstY = element("tile-cooking").frame.minY
-        for tile in ["tile-ready", "tile-cooking", "tile-held"] { expectTarget(tile, row: true) }
         capture("motion-stations")
         XCTAssertEqual(element("tile-cooking").frame.minY, firstY, accuracy: 2)
-        tap("tile-cooking")
-        waitFor(app.navigationBars["Kitchen"], "Kitchen")
-        capture("motion-kitchen")
         let edge = app.coordinate(withNormalizedOffset: CGVector(dx: 0.002, dy: 0.45))
         edge.press(forDuration: 0.08, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.45)))
-        waitFor(stations, "one back swipe returns to Today", timeout: 6)
-        XCTAssertTrue(app.tabBars.buttons["Today"].isSelected)
-        XCTAssertEqual(stations.frame.minY, position, accuracy: 2)
+        waitFor(now, "one back swipe returns to the kitchen", timeout: 6)
+        XCTAssertTrue(app.tabBars.buttons["Kitchen"].isSelected)
         capture("motion-back")
     }
 }
