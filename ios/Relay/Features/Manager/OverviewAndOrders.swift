@@ -19,6 +19,25 @@ struct OverviewScreen: View {
                           tone: overview.kitchen.ready > 0 ? .good : .neutral, id: "tile-ready")
                     count(String(localized: "In the kitchen"), overview.kitchen.cooking, symbol: "flame.fill", id: "tile-cooking")
                     count(String(localized: "Held"), overview.kitchen.held, symbol: "pause.circle.fill", id: "tile-held")
+                    if workspace.can("orders.view") {
+                        let handoffs = LabeledContent {
+                            Text("\(overview.kitchen.handedOffToday)").monospacedDigit().foregroundStyle(Color.quiet)
+                        } label: {
+                            Label("Handed off", systemImage: "checkmark.seal")
+                        }
+                        .frame(minHeight: 44)
+                        Group {
+                            if workspace.seesKitchen {
+                                NavigationLink(value: KitchenRoute.handoffs(serviceDay: overview.serviceDay)) { handoffs }
+                            } else {
+                                // Without the Kitchen tab this summary lives inside Setup → More.
+                                NavigationLink {
+                                    OrdersScreen(workspace: workspace, initialState: "handed_off", serviceDay: overview.serviceDay)
+                                } label: { handoffs }
+                            }
+                        }
+                        .accessibilityIdentifier("tile-handed-off")
+                    }
                     if let oldest = overview.kitchen.oldestOpenAt {
                         LabeledContent {
                             ElapsedLabel(since: oldest, showsIcon: false).foregroundStyle(Color.quiet)
@@ -66,8 +85,8 @@ struct OverviewScreen: View {
         return String(localized: "Reconnecting. These numbers may be out of date.")
     }
 
-    private func count(_ label: String, _ value: Int, symbol: String, tone: Tone = .neutral, id: String) -> some View {
-        HStack {
+    @ViewBuilder private func count(_ label: String, _ value: Int, symbol: String, tone: Tone = .neutral, id: String) -> some View {
+        let row = HStack {
             Label(label, systemImage: symbol).foregroundStyle(tone.textColor)
             Spacer()
             // A count that is not zero is the thing to read; zeros step back.
@@ -76,11 +95,35 @@ struct OverviewScreen: View {
                 .fontWeight(value > 0 ? .semibold : .regular)
                 .foregroundStyle(value > 0 ? Color.primary : Color.quiet)
         }
-        .frame(minHeight: 32)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(label))
-        .accessibilityValue(Text("\(value)"))
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
+        Group {
+            if workspace.seesKitchen {
+                // This summary was opened over the board. Return to the same tickets.
+                ReturnToKitchen(label: row, title: label, count: value)
+            } else {
+                row.accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text(label))
+                    .accessibilityValue(Text("\(value)"))
+            }
+        }
         .accessibilityIdentifier(id)
+    }
+
+    // Keep the dismissal action local to the button, independent of the Orders destination.
+    private struct ReturnToKitchen<Label: View>: View {
+        @Environment(\.dismiss) private var dismiss
+        let label: Label
+        let title: String
+        let count: Int
+
+        var body: some View {
+            Button { dismiss() } label: { label }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text(title))
+                .accessibilityValue(Text("\(count)"))
+                .accessibilityHint(Text("Open the kitchen"))
+        }
     }
 
     private func load() async {
@@ -203,6 +246,7 @@ struct OrdersScreen: View {
                                 .frame(minHeight: 44)
                             }
                             .disabled(runner.busy || loadedFor != filterKey)
+                            .accessibilityLabel(Text("Show older orders"))
                             .accessibilityIdentifier("orders-older")
                         }
                     } header: {
@@ -558,9 +602,12 @@ struct OrderDetailScreen: View {
 
     @ViewBuilder private func decisionButtons(_ order: BoardOrder, _ change: BoardOrder.Change) -> some View {
         ForEach(DecisionSheet.offered(change, to: workspace), id: \.self) { decision in
-            Button { deciding = Deciding(order: order, change: change, decision: decision) } label: { Text(DecisionSheet.title(decision)).frame(minHeight: 30) }
+            Button { deciding = Deciding(order: order, change: change, decision: decision) } label: {
+                Text(DecisionSheet.title(decision))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(minHeight: 44)
+            }
                 .buttonStyle(.bordered)
-                .dynamicTypeSize(...DynamicTypeSize.accessibility3)
                 .accessibilityIdentifier("order-decision-\(decision)")
         }
     }
@@ -775,7 +822,8 @@ struct AttemptScreen: View {
                         IngredientDetailScreen(workspace: workspace, ingredientId: movement.ingredientId, name: movement.ingredient)
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("\(movement.ingredient) \(Quantity.signed(movement.quantity, unit: movement.baseUnit))").monospacedDigit()
+                            Text("\(movement.ingredient) \(Quantity.signed(movement.quantity, unit: movement.baseUnit))")
+                                .font(.body).monospacedDigit()
                             Text("\(Format.movement(movement.kind)) · \(movement.actor.map(Format.actor) ?? "—") · \(Format.time(movement.occurredAt, timeZone: workspace.timeZone)) · on hand after \(Quantity.display(movement.onHandAfter, unit: movement.baseUnit))")
                                 .font(.caption)
                                 .foregroundStyle(Color.quiet)

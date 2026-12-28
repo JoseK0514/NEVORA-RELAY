@@ -37,6 +37,42 @@ extension Today {
     var orders: Int { Set(tickets.map(\.orderId)).count }
 }
 
+/// A single five-row budget for the whole section, including the link to close problems.
+struct NeedsYouLayout {
+    let alertCount: Int
+    let problemCount: Int
+    let showsSetup: Bool
+    let showsStock: Bool
+    let showsDetails: Bool
+    let totalRows: Int
+    let hasMore: Bool
+
+    var rowCount: Int {
+        alertCount + problemCount + (showsSetup ? 1 : 0) + (showsStock ? 1 : 0) + (showsDetails ? 1 : 0)
+    }
+
+    init(alerts: Int, problems: Int, setupFirst: Bool, setup: Bool, stock: Bool, expanded: Bool) {
+        let others = alerts + (setup ? 1 : 0) + (stock ? 1 : 0)
+        totalRows = others + problems + (problems > 0 ? 1 : 0)
+        hasMore = totalRows > 5
+        if expanded || !hasMore {
+            alertCount = alerts
+            problemCount = problems
+            showsSetup = setup
+            showsStock = stock
+            showsDetails = problems > 0
+            return
+        }
+        // Keep the first actionable problem visible even on a busy day.
+        problemCount = min(problems, ExceptionList.Item.rows(beside: others))
+        let available = 5 - problemCount
+        alertCount = min(alerts, available - (setup && setupFirst ? 1 : 0))
+        showsSetup = setup && (setupFirst || alerts + (stock ? 1 : 0) < available)
+        showsStock = stock && alertCount + (showsSetup ? 1 : 0) < available
+        showsDetails = problems > 0 && others < available
+    }
+}
+
 extension ExceptionList.Item {
     /// How many problems have a row of their own beside `others`: five rows in all, so the numbers
     /// below stay in sight. The rest are one tap away.

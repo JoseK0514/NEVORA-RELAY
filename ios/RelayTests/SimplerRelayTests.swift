@@ -105,6 +105,37 @@ final class NeedsYouTests: XCTestCase {
         XCTAssertEqual([0, 2, 3, 4, 7].map(ExceptionList.Item.rows(beside:)), [3, 3, 2, 1, 1])
     }
 
+    func testNeedsYouCapsEveryMixAndKeepsTheFirstProblemReachable() {
+        for alerts in 0...6 {
+            for problems in 0...8 {
+                for setup in [false, true] {
+                    for stock in [false, true] {
+                        let layout = NeedsYouLayout(alerts: alerts, problems: problems, setupFirst: false,
+                                                    setup: setup, stock: stock, expanded: false)
+                        XCTAssertLessThanOrEqual(layout.rowCount, 5)
+                        XCTAssertEqual(layout.problemCount > 0, problems > 0)
+                        let full = NeedsYouLayout(alerts: alerts, problems: problems, setupFirst: false,
+                                                  setup: setup, stock: stock, expanded: true)
+                        XCTAssertEqual(full.alertCount, alerts)
+                        XCTAssertEqual(full.problemCount, problems)
+                        XCTAssertEqual(full.showsDetails, problems > 0)
+                        XCTAssertEqual(full.showsStock, stock)
+                        XCTAssertEqual(full.showsSetup, setup)
+                        XCTAssertEqual(layout.hasMore, full.rowCount > 5)
+                        XCTAssertEqual(layout.totalRows, full.rowCount)
+                        XCTAssertEqual(full.hasMore, layout.hasMore)
+                        if !layout.hasMore { XCTAssertEqual(layout.rowCount, full.rowCount) }
+                    }
+                }
+            }
+        }
+        let first = NeedsYouLayout(alerts: 5, problems: 3, setupFirst: true, setup: true, stock: true, expanded: false)
+        XCTAssertTrue(first.showsSetup)
+        XCTAssertEqual(first.alertCount, 3)
+        XCTAssertEqual(first.problemCount, 1)
+        XCTAssertEqual(first.rowCount, 5)
+    }
+
     func testWhatHoldsATicketComesFirst() throws {
         let problems = try ["MISSING_RECIPE", "INCOMPLETE_STOCK_ESTIMATE", "UNROUTED_ITEM", "NEGATIVE_STOCK", "ORDER_INTAKE_FAILED"].map { type in
             try RelayJSON.decoder.decode(ExceptionList.Item.self, from: Data("""

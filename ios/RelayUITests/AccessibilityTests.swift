@@ -53,7 +53,12 @@ final class AccessibilityTests: RelayUITestCase {
         waitForFirstScreen("signin-submit", "the sign-in screen")
         audit("sign-in")
         signIn()
+        // The system sheet can still be on top after sign-in. Dismiss it before
+        // checking the destination, so the audit can't photograph its fading text.
+        answerPasswordPrompt()
         waitFor(element("review-day"), "Today", timeout: 60)
+        XCTAssertFalse(app.buttons["Not Now"].exists, "The system prompt must be gone before auditing Today")
+        XCTAssertTrue(element("day-previous").isHittable, "Today must be interactive")
         audit("today")
         scroll(to: element("today-average"), "Average time")
         tap("today-average")

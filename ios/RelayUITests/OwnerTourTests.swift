@@ -6,6 +6,81 @@ import XCTest
 /// add a second location and come back.
 /// Runs on iPhone and on iPad; screenshots are kept for both size classes.
 final class OwnerTourTests: RelayUITestCase {
+    func testCountOnAnotherScreenNeedsConfirmationEvenForTheSameOwner() throws {
+        try assertDevelopmentServer()
+        let api = try OwnerAPI()
+        let items = try XCTUnwrap(api.get("/inventory")["ingredients"] as? [[String: Any]])
+        let soda = try XCTUnwrap(items.first { $0["name"] as? String == "Soda cans" }?["id"] as? String)
+        let opened = try api.command("inventory.openCount", ["ingredientId": soda])
+        let id = try XCTUnwrap((opened["result"] as? [String: Any])?["countId"] as? String)
+        defer { _ = try? api.command("inventory.voidCount", ["countId": id, "reason": "Test finished"]) }
+        launch(reset: true)
+        waitForFirstScreen()
+        signIn()
+        openTab("Inventory")
+        scroll(to: element("ingredient-Soda cans"), "Soda cans")
+        tap("ingredient-Soda cans", opening: "count-record")
+        tap("action-count")
+        XCTAssertTrue(app.buttons["Start over"].waitForExistence(timeout: 5))
+        if app.buttons["Cancel"].exists { app.buttons["Cancel"].tap() }
+        let counts = try XCTUnwrap(api.get("/inventory/\(soda)")["counts"] as? [[String: Any]])
+        XCTAssertEqual(counts.first { $0["id"] as? String == id }?["status"] as? String, "open")
+    }
+
+    func testStationSummaryOpensHandoffsAndReturnsToTheBoard() throws {
+        launch(reset: true)
+        waitForFirstScreen()
+        signIn()
+        openTab("Kitchen")
+        tap("kitchen-now", opening: "tile-cooking")
+        for id in ["tile-cooking", "tile-ready", "tile-held", "tile-decisions"] {
+            expectTarget(id, row: true)
+        }
+        capture("station-summary")
+        let handoffs = waitFor(element("tile-handed-off"), "Handed off", timeout: 8)
+        let filter = element("orders-filter")
+        let start = ProcessInfo.processInfo.systemUptime
+        handoffs.tap()
+        XCTAssertTrue(filter.waitForExistence(timeout: 8))
+        let elapsed = ProcessInfo.processInfo.systemUptime - start
+        print("Handed off to Orders in \(elapsed) seconds")
+        XCTAssertLessThan(elapsed, 8, "Include the tap itself, even if the main thread stops responding")
+        capture("handed-off-orders")
+        // A menu picker can include its selection in its spoken label or in its value.
+        XCTAssertTrue(filter.label.contains("Handed off") || filter.value as? String == "Handed off",
+                      "Orders should open with Handed off selected")
+        let api = try OwnerAPI()
+        let day = try XCTUnwrap(api.get("/overview")["serviceDay"] as? String)
+        let orders = try XCTUnwrap(api.get("/orders?serviceDay=\(day)&limit=100")["orders"] as? [[String: Any]])
+        let handedOff = orders.filter { $0["kitchenState"] as? String == "handed_off" }
+        let first = try XCTUnwrap(handedOff.first?["displayReference"] as? String)
+        waitFor(element("order-\(first)"), "the first handoff")
+        for order in orders where order["kitchenState"] as? String != "handed_off" {
+            let reference = try XCTUnwrap(order["displayReference"] as? String)
+            XCTAssertFalse(element("order-\(reference)").exists, "The handoff filter must exclude #\(reference)")
+        }
+        XCTAssertTrue(element("orders-every-day").exists, "The list is scoped to this service day")
+        goBack()
+        tap("tile-cooking")
+        waitFor(element("kitchen-now"), "Back on the board", timeout: 8)
+    }
+
+    func testOrdersIncludesHeldTicketsInTheList() throws {
+        try assertDevelopmentServer()
+        let api = try OwnerAPI()
+        let ticket = String(format: "6%03d", Int(Date().timeIntervalSince1970) % 1000)
+        _ = try api.posSendTicket(ticket: ticket, table: "12", items: [["catalogId": "itm_burger", "qty": "1", "hold": "HOLD", "mods": []]])
+        waitUntil("the held order arrives", timeout: 40) { (try? api.order(reference: ticket)) != nil }
+        launch(reset: true)
+        waitForFirstScreen()
+        signIn()
+        let orders = waitFor(element("today-completed"), "Today")
+        let overview = try XCTUnwrap(api.get("/overview")["kitchen"] as? [String: Any])
+        let expected = try XCTUnwrap(overview["ordersToday"] as? Int)
+        XCTAssertEqual(orders.value as? String, String(expected))
+        tap("today-completed", opening: "order-\(ticket)")
+    }
+
     func testOwnerWalksEveryAreaAndRecordsStock() throws {
         let api = try OwnerAPI()
         // A ticket from the Simulated POS so Orders has something this run created.
@@ -59,7 +134,12 @@ final class OwnerTourTests: RelayUITestCase {
             }
         }
         func number(_ key: String, _ day: [String: Any]) -> Int? { (day["numbers"] as? [String: Any])?[key] as? Int }
-        agrees("today-completed", "orders") { day in (day["tickets"] as? [[String: Any]]).map { "\(Set($0.compactMap { $0["orderId"] as? String }).count)" } }
+        agrees("today-completed", "orders") { day in
+            guard let date = day["serviceDay"] as? String,
+                  let list = try? api.get("/orders?serviceDay=\(date)&limit=100"),
+                  let orders = list["orders"] as? [[String: Any]] else { return nil }
+            return String(orders.count)
+        }
         waitUntil("and how many of them were handed off", timeout: 20) {
             guard let now = try? api.get("/today"), let count = number("ordersCompleted", now) else { return false }
             return self.element("today-completed").label.contains("\(count) handed off")

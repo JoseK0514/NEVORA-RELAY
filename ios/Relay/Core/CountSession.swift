@@ -73,7 +73,8 @@ final class CountSession: Identifiable {
     private(set) var isOpen = true
     private var cutoff: Int
     private let server: Server
-    private var sent: Typed?
+    /// Keep the server's base-unit amount alongside what was entered (which may be in another unit).
+    private var sent: (typed: Typed, observed: Decimal?)?
     /// This session began to drop its own count, so finding it dropped is nobody else's doing.
     private var dropping = false
     /// What was typed when the question came up, and the last entry the answer is about.
@@ -114,17 +115,7 @@ final class CountSession: Identifiable {
     func save(_ quantity: String, unit: String) async throws -> Step {
         let typed = Typed(quantity: quantity, unit: unit)
         let detail = try await history(downTo: cutoff)
-        if let mine = detail.counts.first(where: { $0.id == countId }), mine.status != "open" {
-            isOpen = false
-            // The answer to the last try was lost on its way, and the count went through.
-            if let sent, mine.status == "finalized" {
-                return .saved(Saved(adjustment: mine.adjustment, onHand: detail.ingredient.onHand,
-                                    earlier: sent == typed ? nil : Quantity.display(sent.quantity, unit: sent.unit)))
-            }
-            if sent != nil, mine.status == "needs_recount" { return .again(.booksChanged) }
-            if dropping { return .again(.interrupted) }
-            return .again(.closed)
-        }
+        if let ended = closedStep(detail.counts, detail.ingredient, typed) { return ended }
         let moves = StockMoves(detail.movements, after: cutoff)
         let lastEntry = max(cutoff, detail.movements.first?.sequence ?? 0)
         if moves.happened {
@@ -166,6 +157,7 @@ final class CountSession: Identifiable {
             let next = try await Self.open(ingredientId, server)
             (countId, cutoff, isOpen, startedHere) = (next.id, next.cutoff, true, true)
             dropping = false
+            sent = nil
             asked = nil
             let detail = try await history(downTo: lastEntry)
             guard !StockMoves(detail.movements, after: lastEntry, upTo: cutoff).happened else { return .again(.moved) }
@@ -175,16 +167,40 @@ final class CountSession: Identifiable {
         return try await finish(typed)
     }
 
-    private func finish(_ typed: Typed) async throws -> Step {
-        sent = typed
-        _ = try await server.send("inventory.recordCount", [
-            "countId": .string(countId), "observedQuantity": .string(typed.quantity), "unit": .string(typed.unit), "timing": "confirmed",
-        ])
-        guard finalizes else {
+    private func closedStep(_ counts: [IngredientDetail.Count], _ ingredient: IngredientDetail.Ingredient, _ typed: Typed) -> Step? {
+        if let mine = counts.first(where: { $0.id == countId }), mine.status != "open" {
             isOpen = false
-            return .saved(Saved(waits: true))
+            // The answer to the last try was lost on its way, and the count went through.
+            if let sent, mine.status == "finalized", let observed = sent.observed,
+               Quantity.decimal(mine.observedQuantity) == observed {
+                return .saved(Saved(adjustment: mine.adjustment, onHand: ingredient.onHand,
+                                    earlier: sent.typed == typed ? nil : Quantity.display(sent.typed.quantity, unit: sent.typed.unit)))
+            }
+            if sent != nil, mine.status == "needs_recount" { return .again(.booksChanged) }
+            if dropping { return .again(.interrupted) }
+            return .again(.closed)
         }
-        let receipt = try await server.send("inventory.finalizeCount", ["countId": .string(countId)])
+        return nil
+    }
+
+    private func finish(_ typed: Typed) async throws -> Step {
+        let receipt: CommandReceipt
+        do {
+            let record = try await server.send("inventory.recordCount", [
+                "countId": .string(countId), "observedQuantity": .string(typed.quantity), "unit": .string(typed.unit), "timing": "confirmed",
+            ])
+            // Only a successful record can be the amount finalized by a late response.
+            sent = (typed, Quantity.decimal(record.result["observedQuantity"]?.stringValue))
+            guard finalizes else {
+                isOpen = false
+                return .saved(Saved(waits: true))
+            }
+            receipt = try await server.send("inventory.finalizeCount", ["countId": .string(countId)])
+        } catch let error as APIError where error.code == "COUNT_CLOSED" || error.code == "COUNT_ALREADY_FINALIZED" {
+            let detail = try await server.read(nil)
+            guard let ended = closedStep(detail.counts, detail.ingredient, typed) else { throw error }
+            return ended
+        }
         isOpen = false
         if receipt.result["status"]?.stringValue == "needs_recount" { return .again(.booksChanged) }
         return .saved(Saved(adjustment: receipt.result["adjustment"]?.stringValue, onHand: receipt.result["onHand"]?.stringValue))

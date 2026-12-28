@@ -272,12 +272,19 @@ final class AccountTests: RelayUITestCase {
         tap("password-save")
         awaitPasswordPrompt()
         waitFor(element("one-time-code"), "the new recovery code", timeout: 40)
-        tap("code-done")
+        let done = app.buttons["code-done"]
+        XCTAssertTrue(done.waitForExistence(timeout: 10))
+        done.tap()
+        XCTAssertTrue(done.waitForNonExistence(timeout: 10), "The recovery sheet must close")
         waitFor(element("password-changed"), "that it is changed", timeout: 20)
         XCTAssertTrue(try Person.signsIn(person.email, newPassword))
         XCTAssertFalse(try Person.signsIn(person.email, person.password))
         XCTAssertFalse(try Person.isSignedIn(person.token), "The other sign-ins ended")
-        goBack()
+        let passwordPage = app.navigationBars["Change password"]
+        XCTAssertTrue(passwordPage.exists)
+        passwordPage.buttons.firstMatch.tap()
+        XCTAssertTrue(passwordPage.waitForNonExistence(timeout: 10), "Back must leave Change password")
+        XCTAssertTrue(app.navigationBars["My account"].exists)
         XCTAssertTrue(element("account-name").exists, "This device stays signed in")
     }
 
@@ -392,6 +399,8 @@ final class AccountTests: RelayUITestCase {
         XCTAssertFalse(app.alerts.firstMatch.exists)
         XCTAssertEqual((element("invite-password").value as? String)?.count, "carl-cooks-2026".count, "The password is still there")
         type("4827", into: "invite-pin")
+        tap("invite-pin-done")
+        XCTAssertFalse(hasCursor("invite-pin"))
         scroll(to: element("invite-submit"), "Accept invitation")
         tap("invite-submit")
         waitFor(element("invitation-accepted"), "the invitation", timeout: 40)

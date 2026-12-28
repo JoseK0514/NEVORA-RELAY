@@ -61,7 +61,7 @@ struct WelcomeView: View {
                     }
                     .accessibilityIdentifier("go-forgot-password")
                 }
-                FormSection("New here?") {
+                FormSection {
                     NavigationLink(value: Route.code) {
                         Label("I have a code", systemImage: "rectangle.and.pencil.and.ellipsis")
                     }
@@ -348,6 +348,8 @@ struct RedeemInvitationView: View {
                         .autocorrectionDisabled()
                         .font(.body.monospaced())
                         .focused($focus, equals: .code)
+                        .submitLabel(.next)
+                        .onSubmit { focus = .password }
                         .accessibilityIdentifier("invite-code")
                 } footer: {
                     help(.code, "invite-code-problem", String(localized: "The person who invited you has it."))
@@ -365,6 +367,8 @@ struct RedeemInvitationView: View {
                     SecureField(passwordLabel, text: $password)
                         .credentialType(choosesPassword ? .newPassword : .password)
                         .focused($focus, equals: .password)
+                        .submitLabel(.next)
+                        .onSubmit { focus = .pin }
                         .accessibilityIdentifier("invite-password")
                 } footer: {
                     help(.password, "invite-password-problem", passwordHelp)
@@ -373,6 +377,8 @@ struct RedeemInvitationView: View {
                     SecureField("PIN (4 to 8 digits)", text: $pin)
                         .keyboardType(.numberPad)
                         .focused($focus, equals: .pin)
+                        .submitLabel(.done)
+                        .onSubmit { focus = nil }
                         .accessibilityIdentifier("invite-pin")
                 } footer: {
                     help(.pin, "invite-pin-problem",
@@ -387,6 +393,14 @@ struct RedeemInvitationView: View {
         }
         .navigationTitle("Invitation")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            if focus == .pin {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { focus = nil }
+                        .accessibilityIdentifier("invite-pin-done")
+                }
+            }
+        }
         .actionFeedback(runner)
         .onChange(of: code) { _, _ in solved(.code) }
         .onChange(of: password) { _, _ in solved(.password) }
@@ -484,6 +498,8 @@ struct ResetPasswordView: View {
                     .autocorrectionDisabled()
                     .font(.body.monospaced())
                     .focused($focus, equals: .code)
+                    .submitLabel(.next)
+                    .onSubmit { focus = .password }
                     .accessibilityIdentifier("reset-code")
             } footer: {
                 if let problem {
@@ -496,6 +512,8 @@ struct ResetPasswordView: View {
                 SecureField("New password", text: $password)
                     .credentialType(.newPassword)
                     .focused($focus, equals: .password)
+                    .submitLabel(.go)
+                    .onSubmit { save() }
                     .accessibilityIdentifier("reset-password")
             } footer: {
                 NewPasswordHelp(problem: passwordProblem, identifier: "reset-password-problem")
@@ -660,7 +678,7 @@ struct SaveRecoveryCodeView: View {
                     CodeCard(code: code)
                     ShareLink(item: code) {
                         Label("Share code", systemImage: "square.and.arrow.up")
-                            .frame(maxWidth: .infinity, minHeight: 28)
+                            .frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.large)
@@ -721,7 +739,9 @@ struct EnterCodeView: View {
             } footer: {
                 // The hint keeps its place under the problem, so Continue does not move.
                 ZStack(alignment: .topLeading) {
-                    Text("Your owner or manager has it: for this kitchen screen, for joining the team, or for a new password.")
+                    Text(verbatim: [String(localized: "Recovery code"), String(localized: "Invitation code"),
+                                    String(localized: "Pairing code"), String(localized: "Password code")]
+                        .formatted(.list(type: .or)))
                         .opacity(problem == nil ? 1 : 0)
                         .accessibilityHidden(problem != nil)
                     if let problem { FieldProblem(text: problem, identifier: "any-code-problem") }

@@ -325,6 +325,27 @@ final class DailyWorkUITests: RelayUITestCase {
         capture("work-28-ingredient-opened")
         goBack()
 
+        // A real timeout must remove the temporary Usage row. Compare the gap between two
+        // controls so that the Retry banner moving the whole list cannot satisfy the check.
+        try Faults.set(.hold, "GET .*/inventory/[^/?]+[?]")
+        addTeardownBlock { try Faults.clear() }
+        scroll(to: element("ingredient-Ground beef"), "Ground beef", direction: .down)
+        tap("ingredient-Ground beef", opening: "action-count")
+        let retry = app.buttons["Retry"].firstMatch
+        XCTAssertTrue(retry.waitForExistence(timeout: 30))
+        XCTAssertFalse(element("stock-today").exists)
+        func gap() throws -> CGFloat {
+            let frame = places(["action-count", "ingredient-details"])
+            return try XCTUnwrap(frame["ingredient-details"]).minY - XCTUnwrap(frame["action-count"]).maxY
+        }
+        let missing = try gap()
+        try Faults.clear()
+        retry.tap()
+        waitFor(element("stock-today"), "Usage after retry", timeout: 30)
+        XCTAssertFalse(retry.exists)
+        XCTAssertGreaterThan(try gap() - missing, 20, "The timed-out page must not keep a blank usage row")
+        goBack()
+
         openTab("Setup")
         scroll(to: element("more-menu"), "Menu")
         tap("more-menu")
@@ -338,39 +359,29 @@ final class DailyWorkUITests: RelayUITestCase {
         capture("work-29-recipe-opened")
     }
 
-    /// Opens a page while its answer is held back, reads where `parts` are, lets the answer arrive and
-    /// reads again. The app waits 15 seconds for an answer. When measuring took longer than that, there
-    /// was no answer to look at, so the page is opened once more; without an answer the test fails.
+    /// Measure the first opening. A timeout or a failed request cannot pass as a stable layout.
     private func assertStill(_ parts: [String], _ page: String, until answer: String, holding request: String, _ open: () -> Void) throws {
-        for attempt in 1...3 {
-            try Faults.set(.hold, request)
-            open()
-            var before: [String: CGRect] = [:]
-            waitUntil("\(page) has arrived", timeout: 20) {
-                let now = self.places(parts + [answer])
-                defer { before = now }
-                return now == before && parts.allSatisfy { now[$0] != nil }
-            }
-            XCTAssertNil(before[answer], "\(page): the answer is still on its way")
-            try Faults.clear()
-            let deadline = Date().addingTimeInterval(30)
-            var after = places(parts + [answer])
-            while after[answer] == nil, Date() < deadline, !app.buttons["Retry"].exists {
-                Thread.sleep(forTimeInterval: 0.5)
-                after = places(parts + [answer])
-            }
-            if after[answer] != nil {
-                for part in parts {
-                    let (was, now) = (try XCTUnwrap(before[part], part), try XCTUnwrap(after[part], part))
-                    XCTAssertEqual(now.minY, was.minY, accuracy: 1, "\(page) moved \(part) after it had opened")
-                }
-                return
-            }
-            checkpoints.append("\(page): no answer in time, attempt \(attempt)")
-            capture("no-answer-\(attempt)-\(page)")
-            goBack()
+        try Faults.set(.hold, request)
+        addTeardownBlock { try Faults.clear() }
+        open()
+        var before: [String: CGRect] = [:]
+        waitUntil("\(page) has arrived", timeout: 20) {
+            let now = self.places(parts + [answer])
+            defer { before = now }
+            return now == before && parts.allSatisfy { now[$0] != nil }
         }
-        XCTFail("\(page) never showed \(answer)")
+        XCTAssertNil(before[answer], "\(page): the answer is still on its way")
+        try Faults.clear()
+        var after: [String: CGRect] = [:]
+        waitUntil("\(page) shows \(answer) on its first opening", timeout: 30) {
+            after = self.places(parts + [answer])
+            return after[answer] != nil || self.app.buttons["Retry"].exists
+        }
+        XCTAssertNotNil(after[answer], "\(page): first request failed")
+        for part in parts {
+            let (was, now) = (try XCTUnwrap(before[part], part), try XCTUnwrap(after[part], part))
+            XCTAssertEqual(now.minY, was.minY, accuracy: 1, "\(page) moved \(part) after it had opened")
+        }
     }
 
     /// Where the first element with each identifier or label is, all read at the same moment.
@@ -409,8 +420,8 @@ final class DailyWorkUITests: RelayUITestCase {
 
         // The pass on the owner's phone: the remake of one portion and its reasons.
         openTab("Kitchen")
-        // The system reports the size of the icon only. A finger 21 points above or beside its middle opens it too.
-        for (x, y) in [(0.0, -21.0), (-21.0, 0.0)] {
+        // The system reports only the icon. Test the actual hit area on all four sides.
+        for (x, y) in [(0.0, -21.0), (-21.0, 0.0), (0.0, 21.0), (21.0, 0.0)] {
             waitFor(element("kitchen-now"), "Right now, on the kitchen")
             element("kitchen-now").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: x, dy: y)).tap()
             waitFor(element("tile-cooking"), "Right now, opened from its edge", timeout: 20)

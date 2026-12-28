@@ -648,8 +648,8 @@ struct IngredientDetailScreen: View {
 
     private func countTapped(_ detail: IngredientDetail) {
         guard let open = openCount(detail) else { return startCount() }
-        // Their own, with nothing typed: the app was closed in the middle of it. There is nothing to lose.
-        if open.observedQuantity == nil, open.openedBy == workspace.userName { startCount(dropping: open) } else { unfinished = open }
+        // An empty count can still be in use on another screen, even for the same person.
+        unfinished = open
     }
 
     private func countServer() -> CountSession.Server {
@@ -786,7 +786,10 @@ struct IngredientDetailScreen: View {
         .accessibilityIdentifier("movement-\(movement.kind)-\(movement.sequence)")
         .swipeActions(edge: .trailing) {
             if canCorrect(movement) {
-                Button("Reverse") { correcting = movement }.tint(Color.statusWarning)
+                Button("Reverse") { correcting = movement }
+                    .accessibilityLabel(Text(verbatim: [String(localized: "Reverse this entry"), Format.movement(movement.kind),
+                                                        Quantity.signed(movement.quantity, unit: unit), Format.dateTime(movement.occurredAt, timeZone: workspace.timeZone)].joined(separator: ", ")))
+                    .tint(Color.statusWarning)
             }
         }
     }

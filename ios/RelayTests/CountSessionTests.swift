@@ -55,7 +55,9 @@ final class CountSessionTests: XCTestCase {
                 counts[try openCount(payload)].status = "void"
             case "inventory.recordCount":
                 XCTAssertEqual(payload["timing"]?.stringValue, "confirmed")
-                counts[try openCount(payload)].observed = Decimal(string: payload["observedQuantity"]?.stringValue ?? "")
+                let amount = try XCTUnwrap(payload["observedQuantity"]?.stringValue)
+                counts[try openCount(payload)].observed = Decimal(string: amount)
+                result = ["observedQuantity": amount]
             case "inventory.finalizeCount":
                 let index = try openCount(payload)
                 let count = counts[index]
@@ -242,6 +244,50 @@ final class CountSessionTests: XCTestCase {
         XCTAssertEqual(saved.earlier, Quantity.display("4.8", unit: "kg"))
         XCTAssertEqual(saved.onHand, "4.8")
         XCTAssertEqual(shelf.onHand, Decimal(string: "4.8"))
+    }
+
+    func testLateFinalizationReportsTheFirstAmountEvenIfRetryWasRefused() async throws {
+        let shelf = Shelf()
+        let count = try await shelf.start()
+        shelf.before["inventory.finalizeCount"] = { throw UnansweredWrite() }
+        do {
+            _ = try await count.save("4.8", unit: "kg")
+            XCTFail("The answer was lost")
+        } catch { XCTAssertTrue(error is UnansweredWrite) }
+        shelf.before["inventory.recordCount"] = {
+            shelf.counts[0].status = "finalized"
+            shelf.move("count_adjustment", "-0.2")
+        }
+        let step = try await count.save("4.5", unit: "kg")
+        XCTAssertEqual(step, .saved(.init(adjustment: nil, onHand: "4.8", earlier: Quantity.display("4.8", unit: "kg"))))
+        XCTAssertEqual(shelf.sent.filter { $0 == "inventory.finalizeCount" }.count, 0)
+    }
+
+    func testOtherDeviceFinalizingDuringRecordDoesNotConfirmMyAmount() async throws {
+        let shelf = Shelf()
+        let count = try await shelf.start()
+        shelf.before["inventory.recordCount"] = {
+            shelf.counts[0].observed = 4
+            shelf.counts[0].status = "finalized"
+            shelf.move("count_adjustment", "-1")
+        }
+        let step = try await count.save("4.5", unit: "kg")
+        XCTAssertEqual(step, .again(.closed))
+        XCTAssertEqual(shelf.onHand, 4)
+    }
+
+    func testAnotherAmountFinalizedAfterRecordIsNotConfirmedAsMine() async throws {
+        let shelf = Shelf()
+        let count = try await shelf.start()
+        shelf.before["inventory.finalizeCount"] = {
+            shelf.counts[0].observed = 4
+            shelf.counts[0].status = "finalized"
+            shelf.move("count_adjustment", "-1")
+            throw Shelf.refused("COUNT_ALREADY_FINALIZED")
+        }
+        let step = try await count.save("4.5", unit: "kg")
+        XCTAssertEqual(step, .again(.closed))
+        XCTAssertEqual(shelf.onHand, 4)
     }
 
     func testTheAnswerToDroppingItsOwnCountWasLost() async throws {

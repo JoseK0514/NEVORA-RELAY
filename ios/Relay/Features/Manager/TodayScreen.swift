@@ -3,12 +3,17 @@ import SwiftUI
 /// Publish setup and the open problems with the numbers, so no row arrives after the page has opened.
 private struct TodaySnapshot {
     let today: Today
+    let serviceDayOrders: Int?
     let setup: SetupProgress?
     /// Nil for someone who may not see them, and where they could not be read: then Today only counts them.
     let problems: [ExceptionList.Item]?
 
     /// What could not be read again stays as it was, except the problems: an old one could be solved by now.
     @MainActor static func read(_ model: AppModel, after old: TodaySnapshot?, setup: Bool, problems: Bool) async throws -> TodaySnapshot {
+        // /today counts trips through the kitchen. Held and canceled orders are in the
+        // searchable service-day list, whose total is already supplied by /overview.
+        let readsOrders = model.workspace?.can("orders.view") == true
+        async let summary: Overview? = readsOrders ? try? await model.get("/overview") : nil
         let today: Today = try await model.get("/today")
         var progress = old?.setup
         if setup { progress = (try? await model.get("/setup")) ?? progress }
@@ -21,8 +26,10 @@ private struct TodaySnapshot {
                 open = list?.exceptions
             }
         }
+        let overview = await summary
         try Task.checkCancellation()
-        return TodaySnapshot(today: today, setup: progress, problems: open)
+        let orders = overview?.serviceDay == today.serviceDay ? overview?.kitchen.ordersToday : nil
+        return TodaySnapshot(today: today, serviceDayOrders: orders, setup: progress, problems: open)
     }
 }
 
@@ -90,6 +97,7 @@ struct TodayScreen: View {
     @State private var review: DailyReview?
     @State private var atEnd = false
     @State private var resumeAtEnd = false
+    @State private var showingAllNeeds = false
 
     var body: some View {
         TodayContent(loader: loader, includeSetup: workspace.canAny(["config.manage", "business.manage"]), includeProblems: workspace.seesProblems,
@@ -220,7 +228,7 @@ struct TodayScreen: View {
         needsYou(snapshot)
         if workspace.isDemo, workspace.canAny(["config.manage", "pos.manage"]) { DemoSection(runner: runner) }
         FormSection {
-            ordersNumber(today)
+            ordersNumber(today, total: snapshot.serviceDayOrders)
             number(.times, id: "today-average", title: String(localized: "Average time"), caption: String(localized: "From the kitchen to handoff"),
                    value: today.numbers.averageTicketSeconds.map { Format.duration(seconds: $0) } ?? "—",
                    symbol: "clock", quiet: today.numbers.averageTicketSeconds == nil)
@@ -243,11 +251,12 @@ struct TodayScreen: View {
 
     /// Opens the list that can be searched, with every order of the day. Someone who may not see
     /// orders gets the ones handed off.
-    @ViewBuilder private func ordersNumber(_ today: Today) -> some View {
+    @ViewBuilder private func ordersNumber(_ today: Today, total: Int?) -> some View {
         let caption = String(localized: "\(today.numbers.ordersCompleted) handed off")
         // The number is the length of the list behind it.
-        let count = workspace.can("orders.view") ? today.orders : today.numbers.ordersCompleted
-        let row = TodayNumber(title: String(localized: "Orders"), caption: caption, value: "\(count)", symbol: "list.bullet.rectangle", quiet: count == 0)
+        let count = workspace.can("orders.view") ? total : today.numbers.ordersCompleted
+        let value = count.map(String.init) ?? "—"
+        let row = TodayNumber(title: String(localized: "Orders"), caption: caption, value: value, symbol: "list.bullet.rectangle", quiet: count == 0)
         Group {
             if workspace.can("orders.view") {
                 NavigationLink { OrdersScreen(workspace: workspace, serviceDay: today.serviceDay) } label: { row }
@@ -255,7 +264,7 @@ struct TodayScreen: View {
                 NavigationLink { TodayListScreen(loader: loader, workspace: workspace, kind: .completed) } label: { row }
             }
         }
-        .accessibilityValue(Text("\(count)"))
+        .accessibilityValue(Text(value))
         .accessibilityIdentifier("today-completed")
     }
 
@@ -270,20 +279,28 @@ struct TodayScreen: View {
             .filter { !(settingUp && $0.kind == .posOff) }
         let problems = ExceptionList.Item.urgentFirst(snapshot.problems ?? [])
         let stock = StockNeed.from(today, problems: problems)
-        let rows = ExceptionList.Item.rows(beside: first.count + (stock == nil ? 0 : 1) + (unfinished == nil ? 0 : 1))
+        let layout = NeedsYouLayout(alerts: first.count, problems: problems.count, setupFirst: settingUp,
+                                    setup: unfinished != nil, stock: stock != nil, expanded: showingAllNeeds)
         FormSection {
-            if settingUp, let unfinished { setupRow(unfinished) }
-            ForEach(first) { attentionRow($0, today) }
-            ForEach(problems.prefix(rows)) { problemRow($0) }
-            // Always there: a problem can also be closed without its fix, and that is done in the list.
-            if !problems.isEmpty {
+            if layout.showsSetup, settingUp, let unfinished { setupRow(unfinished) }
+            ForEach(first.prefix(layout.alertCount)) { attentionRow($0, today) }
+            ForEach(problems.prefix(layout.problemCount)) { problemRow($0) }
+            if layout.showsDetails {
                 NavigationLink { ExceptionsScreen(workspace: workspace) } label: {
-                    Text(problems.count > rows ? String(localized: "See all \(problems.count) problems") : String(localized: "See details or close a problem"))
+                    Text(problems.count > layout.problemCount ? String(localized: "See all \(problems.count) problems") : String(localized: "See details or close a problem"))
                 }
                     .accessibilityIdentifier("today-problems")
             }
-            if let stock { stockRow(stock) }
-            if !settingUp, let unfinished { setupRow(unfinished) }
+            if layout.showsStock, let stock { stockRow(stock) }
+            if layout.showsSetup, !settingUp, let unfinished { setupRow(unfinished) }
+            if layout.hasMore {
+                Button { showingAllNeeds.toggle() } label: {
+                    Label(showingAllNeeds ? String(localized: "Done") : String(localized: "See all \(layout.totalRows)"),
+                          systemImage: showingAllNeeds ? "chevron.up" : "chevron.down")
+                        .frame(minHeight: 44)
+                }
+                .accessibilityIdentifier("today-needs-toggle")
+            }
             if first.isEmpty, problems.isEmpty, stock == nil, unfinished == nil {
                 Label {
                     Text(TodayAttention.calm)

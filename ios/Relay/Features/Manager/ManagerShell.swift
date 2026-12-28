@@ -4,6 +4,12 @@ enum ManagerTab: Hashable {
     case today, kitchen, inventory, setup
 }
 
+/// Keep the destination stable when the live summary refreshes during a push.
+enum KitchenRoute: Hashable {
+    case stations
+    case handoffs(serviceDay: String)
+}
+
 /// Owner and manager navigation: four tabs along the bottom on iPhone and iPad. Today is what needs
 /// someone and how the day goes, Kitchen is what is happening, Inventory is what is on the shelf, and
 /// Setup is everything that is arranged once and then left alone.
@@ -24,12 +30,26 @@ struct ManagerShell: View {
             .toolbar {
                 if workspace.canAny(["orders.view", "kitchen.view"]) {
                     ToolbarItem(placement: .topBarTrailing) {
-                        NavigationLink { OverviewScreen(workspace: workspace) } label: { Label("Right now", systemImage: "square.grid.2x2") }
-                            .accessibilityIdentifier("kitchen-now")
+                        NavigationLink(value: KitchenRoute.stations) {
+                            Label("Right now", systemImage: "square.grid.2x2")
+                                .frame(minWidth: 44, minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .accessibilityIdentifier("kitchen-now")
                     }
                 }
             }
             .modifier(PracticeOrderToolbar(isDemo: workspace.isDemo && workspace.canAny(["config.manage", "pos.manage"])))
+            .navigationDestination(for: KitchenRoute.self) { route in
+                switch route {
+                case .stations:
+                    OverviewScreen(workspace: workspace)
+                case .handoffs(let day):
+                    if workspace.can("orders.view") {
+                        OrdersScreen(workspace: workspace, initialState: "handed_off", serviceDay: day)
+                    }
+                }
+            }
     }
 
     var body: some View {
