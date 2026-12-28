@@ -6,8 +6,9 @@ import { remakeReason } from '../../format.ts';
 import { offered, REPLACEMENT, tripName } from '../../kitchen.ts';
 import { ActionButton, Badge, Icon, useStore } from '../../ui/parts.tsx';
 import { DecisionSheet, decisionTitle, ReplacementSheet, type SheetContext } from '../../ui/Sheets.tsx';
-import { alreadyKnown, FormSheet, type Loaded, LoadFailed, memoryOf, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
+import { FormSheet, type Loaded, LoadFailed, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
 import { Bar } from '../../ui/wait.tsx';
+import { alreadyKnown, memoryOf } from '../memory.ts';
 import { useOpenedFrom, useQuery } from '../router.tsx';
 import { type Part, Skeleton } from '../skeleton.tsx';
 import { Segments } from '../stock/parts.tsx';
@@ -257,11 +258,13 @@ export function OrderDetailScreen({ id }: { id: string }) {
               ))}
             </ol>
           </Section>
-          {/* Kept for tracing an order back to the POS; not needed to read the order. */}
-          <Section title={t('POS record')}>
-            <Fact label={t('POS reference')} value={detail.order.externalOrderId} />
-            <Fact label={t('POS revision')} value={`${detail.order.revisionNo}`} />
-          </Section>
+          {/* Kept for tracing an order back to the POS; not needed to read the order. The practice kitchen has no POS. */}
+          {owner.state.place?.demo ? null : (
+            <Section title={t('POS record')} testId="order-pos-record">
+              <Fact label={t('POS reference')} value={detail.order.externalOrderId} />
+              <Fact label={t('POS revision')} value={`${detail.order.revisionNo}`} />
+            </Section>
+          )}
           {owner.can('exceptions.manage') && detail.lines.some((line) => line.blockedReason !== null) ? (
             <div className="d-block-action">
               <ActionButton

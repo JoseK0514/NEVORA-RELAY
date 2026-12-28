@@ -180,14 +180,16 @@ enum Format {
     }
 
     /// A service day ("2026-12-24") shown as a calendar date without shifting across time zones.
-    static func serviceDay(_ text: String) -> String {
+    /// The year is said only when it is another one, so the day keeps to one line on a phone.
+    static func serviceDay(_ text: String, now: Date = Date()) -> String {
         let parser = DateFormatter()
         parser.calendar = Calendar(identifier: .gregorian)
         parser.locale = Locale(identifier: "en_US_POSIX")
         parser.timeZone = TimeZone(identifier: "UTC")
         parser.dateFormat = "yyyy-MM-dd"
         guard let date = parser.date(from: text) else { return text }
-        var style = Date.FormatStyle(date: .complete, time: .omitted)
+        var style = Date.FormatStyle().weekday(.wide).month(.wide).day()
+        if !text.hasPrefix(String(parser.string(from: now).prefix(4))) { style = style.year() }
         style.timeZone = TimeZone(identifier: "UTC")!
         return date.formatted(style)
     }
@@ -358,6 +360,7 @@ enum Format {
         case "kitchen.replacement_run.opened": return String(localized: "Replacement sent to the kitchen")
         case "kitchen.task.ready": return String(localized: "Portion marked ready")
         case "kitchen.task.recalled": return String(localized: "Portion marked not ready")
+        case "kitchen.task.start_undone": return String(localized: "Start undone")
         case "kitchen.task.started": return String(localized: "Portion started")
         case "kitchen.ticket.closed": return String(localized: "Ticket closed by a manager")
         case "location.created": return String(localized: "Location added")
@@ -365,6 +368,10 @@ enum Format {
         case "orders.reprocessed": return String(localized: "Order tried again")
         case "pos.connected": return String(localized: "POS connected")
         case "pos.disconnected": return String(localized: "POS disconnected")
+        case "demo.order.sent": return String(localized: "Practice order sent")
+        case "demo.ended": return String(localized: "Practice kitchen closed")
+        case "pos.job.failed", "demo.review.parked": return String(localized: "POS update failed")
+        case "pos.job.reprocessed": return String(localized: "POS update applied")
         case "pos.job.retried": return String(localized: "Failed POS work retried")
         case "pos.location.mapped": return String(localized: "POS location chosen")
         case "pos.menu.imported": return String(localized: "Menu updated from the POS")

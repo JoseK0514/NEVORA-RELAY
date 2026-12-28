@@ -51,6 +51,8 @@ export interface OwnerState {
   changes: number;
   /** The last change was reported by the server, not made here: it may wait for a calm moment. */
   elsewhere: boolean;
+  /** How many changes this person has made here. An answer asked for before the last of them may not know of it. */
+  sent: number;
   /** The demo restaurant is being made or opened, which takes seconds. */
   openingDemo: 'open' | 'over' | null;
   /** Goes up when the restaurant being looked at was closed to this person and another took its place. */
@@ -77,7 +79,7 @@ export function placesOf(session: SessionOverview): Place[] {
 }
 
 export class OwnerModel {
-  state: OwnerState = { phase: 'launching', meta: null, session: null, place: null, notice: null, noticeGood: false, live: null, changes: 0, elsewhere: false, openingDemo: null, moves: 0, recoveryCode: null };
+  state: OwnerState = { phase: 'launching', meta: null, session: null, place: null, notice: null, noticeGood: false, live: null, changes: 0, elsewhere: false, sent: 0, openingDemo: null, moves: 0, recoveryCode: null };
   readonly api: ApiClient;
   private readonly tokens: OwnerTokens;
   private readonly listeners = new Set<() => void>();
@@ -604,7 +606,7 @@ export class OwnerModel {
     const id = this.state.place?.location.id;
     if (!id) throw new ApiError('server', t('Choose a restaurant first.'));
     const receipt = await this.guarded(() => this.api.command(id, type, payload));
-    this.bump();
+    this.set({ sent: this.state.sent + 1, changes: this.state.changes + 1, elsewhere: false });
     return receipt;
   }
 }

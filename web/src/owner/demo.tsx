@@ -95,10 +95,7 @@ export function DemoSection({ runner, full = false }: { runner: ActionRunner; fu
               <Row
                 icon="swap"
                 title={t('Go to %@', own.businessName)}
-                onClick={() => {
-                  owner.choose(own);
-                  navigate('/today');
-                }}
+                onClick={() => navigate('/today', { first: () => owner.choose(own) })}
                 testId="demo-leave"
               />
             ) : (

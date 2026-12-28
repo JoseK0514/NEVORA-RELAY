@@ -440,6 +440,28 @@ async function people(page, browser, api, watch) {
   await id(page, 'member-pin').fill('7294');
   await shot(page, '08-member');
   await measure(page, 'member sheet');
+  const sent = [];
+  let refuses = true;
+  await page.route('**/commands', async (route) => {
+    const { type } = route.request().postDataJSON();
+    sent.push(type);
+    if (type !== 'access.updateGrant' || !refuses) return route.continue();
+    refuses = false;
+    await route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ error: { code: 'CONFLICT', message: 'Their access was changed meanwhile.' } }) });
+  });
+  await id(page, 'sheet-confirm').click();
+  await id(page, 'form-refusal').waitFor();
+  same(await text(page, 'member-pin-kept'), 'New PIN set for Mara Manager', 'the PIN was saved and the rest refused: the sheet says both');
+  same(await id(page, 'member-pin').inputValue(), '', 'and the field is empty again');
+  await shot(page, '08-member-pin-kept');
+  await measure(page, 'member sheet, PIN saved and access refused');
+  await id(page, 'sheet-confirm').click();
+  await page.getByText('Access updated for Mara Manager').waitFor();
+  same(sent.join(), 'access.setPin,access.updateGrant,access.updateGrant', 'the next Save does not send the PIN again');
+  await page.unroute('**/commands');
+  await id(page, 'member-sheet').waitFor({ state: 'detached' });
+  await id(page, 'member-Mara Manager').click();
+  await id(page, 'member-pin').fill('8362');
   await id(page, 'sheet-confirm').click();
   await page.getByText('New PIN set for Mara Manager').waitFor();
   check((await api.get('/team')).members.find((m) => m.displayName === 'Mara Manager').hasPin, 'the PIN typed is saved with the rest');

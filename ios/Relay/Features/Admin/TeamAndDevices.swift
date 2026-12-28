@@ -572,6 +572,8 @@ struct MemberSheet: View {
     @State private var permissions: Set<String> = []
     @State private var stations: Set<String> = []
     @State private var pin = ""
+    /// Set with this sheet, though the rest of it may still be refused.
+    @State private var pinSaved = false
     @State private var code: IdentifiedText?
     @State private var confirmRemove = false
     @State private var removed = false
@@ -690,7 +692,9 @@ struct MemberSheet: View {
         // Both keep their place, so nothing moves while the PIN is typed.
         ZStack(alignment: .topLeading) {
             let short = !pin.isEmpty && !pinValid
-            Text("A new PIN signs them out of kitchen devices.").opacity(short ? 0 : 1).accessibilityHidden(short)
+            Text(pinSaved ? String(localized: "New PIN set for \(member.displayName)") : String(localized: "A new PIN signs them out of kitchen devices."))
+                .opacity(short ? 0 : 1)
+                .accessibilityHidden(short)
             Text(managesAll ? "A PIN has 4 to 8 digits. Clear it to keep the old one." : "A PIN has 4 to 8 digits.")
                 .foregroundStyle(Color.statusWarning)
                 .opacity(short ? 1 : 0)
@@ -753,13 +757,17 @@ struct MemberSheet: View {
     private func save() async -> Bool {
         var payload: [String: JSONValue] = ["membershipId": .string(member.membershipId), "permissions": .array(permissions.sorted().map { .string($0) })]
         if member.role == "kitchen" { payload["stationIds"] = .array(stations.sorted().map { .string($0) }) }
-        // The typed PIN goes with everything else on this sheet. If either is refused the sheet stays, with both.
-        let newPin = !pin.isEmpty
-        if newPin, await !setPin() { return false }
+        // The typed PIN goes with everything else on this sheet. If the rest is refused the sheet stays
+        // and says that the PIN is set, and the next Save doesn't send it again.
+        if !pin.isEmpty {
+            guard await setPin() else { return false }
+            pin = ""
+            pinSaved = true
+        }
         let ok = await runner.run("grant") {
             try await model.command("access.updateGrant", .object(payload))
         }
-        if ok { done(newPin ? String(localized: "New PIN set for \(member.displayName)") : String(localized: "Access updated for \(member.displayName)")) }
+        if ok { done(pinSaved ? String(localized: "New PIN set for \(member.displayName)") : String(localized: "Access updated for \(member.displayName)")) }
         return ok
     }
 }

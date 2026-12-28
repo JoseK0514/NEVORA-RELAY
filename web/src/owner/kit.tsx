@@ -1,5 +1,5 @@
 // The building blocks every owner screen shares: loading, lists, rows and forms.
-import { createContext, type FormEvent, type ReactNode, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
+import { createContext, type FormEvent, type ReactNode, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from '../i18n.ts';
 import { ApiError } from '../api.ts';
@@ -9,6 +9,7 @@ import { ActionButton, Badge, Banner, Icon, type IconName, Sheet, type Tone, use
 import { useConfirmations, useMessages } from '../ui/messages.tsx';
 import { Retry, SlowNote, useGlide } from '../ui/wait.tsx';
 import { browserZone, reasonValid, time } from './day/words.ts';
+import { type Kept, memoryOf, remember } from './memory.ts';
 import type { OwnerModel } from './model.ts';
 import { isHeld, Link, readingNow, useGivenName } from './router.tsx';
 import { type Part, Skeleton } from './skeleton.tsx';
@@ -30,6 +31,8 @@ export interface Loaded<T> {
   refused?: boolean;
   /** What is shown is from an earlier visit, and the server's answer to this one is still to come. */
   earlier: boolean;
+  /** This person changed something, and the answer that knows of it is still to come: what is shown may be from before. */
+  behind: boolean;
   /** When the server last answered with what is shown, by this device's clock. */
   at: number | null;
   /** The last read did not get through, and is tried again by itself. */
@@ -43,14 +46,11 @@ interface Held<T> {
   error: string | null;
   refused?: boolean;
   earlier: boolean;
+  /** How many changes this person had sent when what is held was asked for. */
+  sent: number;
   at: number | null;
   /** Reads that failed in a row, where another may work. */
   tries: number;
-}
-
-interface Kept {
-  data: unknown;
-  at: number;
 }
 
 /** What failed on the way, or inside the server, may work a moment later. A refusal stays one. */
@@ -58,34 +58,6 @@ const mayWorkLater = (error: unknown): boolean => error instanceof ApiError && (
 /** How long to wait before reading again: twice as long each time, up to the longest. */
 const FIRST_PAUSE_MS = 4000;
 const LONGEST_PAUSE_MS = 30_000;
-
-/**
- * What each screen showed last. Coming back to one shows that at once, where it was left, and the
- * server's answer replaces it a moment later.
- */
-const remembered = new WeakMap<object, Map<string, unknown>>();
-/** Every search is remembered on its own, so the oldest make room. */
-const REMEMBERED_AT_MOST = 80;
-/** Held with the open restaurant, so signing out or switching leaves nothing behind. */
-export const memoryOf = (owner: OwnerModel): Map<string, unknown> => {
-  const holder = owner.state.live ?? owner;
-  const memory = remembered.get(holder) ?? new Map<string, unknown>();
-  remembered.set(holder, memory);
-  return memory;
-};
-
-function remember(owner: OwnerModel, key: string, value: unknown): void {
-  const memory = memoryOf(owner);
-  memory.delete(key);
-  memory.set(key, value);
-  if (memory.size > REMEMBERED_AT_MOST) memory.delete(memory.keys().next().value as string);
-}
-
-/** Everything that was read from this path lately, whatever was asked for with it: what a list already said about one of its rows. */
-export function alreadyKnown<T>(owner: OwnerModel, path: string): T[] {
-  const start = JSON.stringify([owner.state.place?.location.id, path]).slice(0, -1);
-  return [...memoryOf(owner)].filter(([key]) => key.startsWith(`${start},`)).map(([, kept]) => (kept as Kept).data as T);
-}
 
 const ofPerson = (path: string | null): boolean => path?.startsWith('/auth/') === true;
 
@@ -103,18 +75,25 @@ export function useLoad<T>(path: string | null, query?: Record<string, string | 
   const recall = (): Held<T> => {
     const kept = memoryOf(owner).get(key) as Kept | undefined;
     const data = (kept?.data as T | undefined) ?? known?.() ?? null;
-    return { key, data, error: null, earlier: data !== null, at: kept?.at ?? null, tries: 0 };
+    return { key, data, error: null, earlier: data !== null, sent: owner.state.sent, at: kept?.at ?? null, tries: 0 };
   };
   const [held, setHeld] = useState<Held<T>>(recall);
   // Another address on the same screen (a filter, another day): what that one showed last.
   if (held.key !== key) setHeld(recall());
   const latest = useRef(0);
   const putOff = useRef<() => void>(() => {});
+  // Told once their answer is drawn, which React does a moment after it is given: a screen that turns waits for that.
+  const undrawn = useRef<(() => void)[]>([]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `held` is what was drawn
+  useLayoutEffect(() => {
+    for (const drawn of undrawn.current.splice(0)) drawn();
+  }, [held]);
   const read = useCallback(
     async (gently: boolean) => {
       const [, wanted, params] = JSON.parse(key) as [string, string | null, Record<string, string> | null];
       if (wanted === null) return;
       const turn = ++latest.current;
+      const { sent } = owner.state;
       let next: (held: Held<T>) => Held<T>;
       let loaded = false;
       // Its first answer: a screen that is about to come up waits a moment for it.
@@ -125,7 +104,7 @@ export function useLoad<T>(path: string | null, query?: Record<string, string | 
         const at = Date.now();
         remember(owner, key, { data, at } satisfies Kept);
         loaded = true;
-        next = () => ({ key, data, error: null, earlier: false, at, tries: 0 });
+        next = () => ({ key, data, error: null, earlier: false, sent, at, tries: 0 });
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         const refused = error instanceof ApiError && error.status === 403;
@@ -134,14 +113,13 @@ export function useLoad<T>(path: string | null, query?: Record<string, string | 
         const again = mayWorkLater(error);
         next = (h) => {
           const same = h.key === key;
-          return { key, data: same && !refused ? h.data : null, error: message, refused, earlier: false, at: same ? h.at : null, tries: again ? (same ? h.tries : 0) + 1 : 0 };
+          return { key, data: same && !refused ? h.data : null, error: message, refused, earlier: false, sent: same ? h.sent : sent, at: same ? h.at : null, tries: again ? (same ? h.tries : 0) + 1 : 0 };
         };
       }
+      if (shown) undrawn.current.push(shown);
       putOff.current();
       // Going ahead at last even under a moving hand: numbers must not stay old for long.
       putOff.current = gently && loaded ? hands.whenCalm(() => setHeld(next), { atMost: 4000 }) : (setHeld(next), () => {});
-      // Once it is drawn, which React does a moment after it is told.
-      if (shown) setTimeout(shown, 0);
     },
     [owner, key],
   );
@@ -175,7 +153,7 @@ export function useLoad<T>(path: string | null, query?: Record<string, string | 
     return () => clearInterval(timer);
   }, [onItsWay, read]);
   const current = held.key === key ? held : recall();
-  return { data: current.data, error: current.error, refused: current.refused, earlier: current.earlier, at: current.at, trying: current.tries > 0, reload };
+  return { data: current.data, error: current.error, refused: current.refused, earlier: current.earlier, behind: current.sent !== owner.state.sent, at: current.at, trying: current.tries > 0, reload };
 }
 
 /** Holds a screen back until a second thing it shows is known too, so that thing does not push the rest down. */

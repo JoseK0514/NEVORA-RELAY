@@ -8321,6 +8321,16 @@
         }
       }
     },
+    "Open orders need %@ more %@ than you have." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faltan %1$@ de %2$@ para las órdenes abiertas."
+          }
+        }
+      }
+    },
     "Open replacement" : {
       "localizations" : {
         "es" : {
@@ -8971,6 +8981,26 @@
         }
       }
     },
+    "POS update applied" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualización del punto de venta aplicada"
+          }
+        }
+      }
+    },
+    "POS update failed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falló una actualización del punto de venta"
+          }
+        }
+      }
+    },
     "Pack name, e.g. case" : {
       "localizations" : {
         "es" : {
@@ -9417,6 +9447,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Punto de venta de práctica"
+          }
+        }
+      }
+    },
+    "Practice kitchen closed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cocina de práctica cerrada"
+          }
+        }
+      }
+    },
+    "Practice order sent" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orden de práctica enviada"
           }
         }
       }
@@ -12151,6 +12201,16 @@
         }
       }
     },
+    "Start undone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicio deshecho"
+          }
+        }
+      }
+    },
     "Start undone on ticket %@" : {
       "localizations" : {
         "es" : {
@@ -13007,6 +13067,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Revisa la conexión con el punto de venta"
+          }
+        }
+      }
+    },
+    "The POS could not be reached. Try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo conectar con el punto de venta. Intenta de nuevo."
           }
         }
       }

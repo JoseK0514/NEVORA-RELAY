@@ -1,6 +1,7 @@
 // Talks to the RELAY server. The same endpoints, credentials and command rules as the iPad app
 // (ios/Relay/Core/APIClient.swift, AppModel.command).
 import { t } from './i18n.ts';
+import { posSaid } from './names.ts';
 
 export type ApiErrorKind = 'server' | 'unreachable' | 'unreadable';
 
@@ -55,7 +56,7 @@ export const placeClosed = () => new ApiError('server', t('Your access on this d
 
 export const unreachable = () => new ApiError('unreachable', t('Can’t reach the server. Check the connection and try again.'));
 
-/** What the practice kitchen refuses, in the words the screens use for it. The most open orders there may be is in the server's sentence. */
+/** What the practice kitchen refuses, or its POS, in the words the screens use for it. The most open orders there may be is in the server's sentence. */
 export function practiceWording(code: string, said = ''): string | null {
   switch (code) {
     case 'NOT_A_DEMO_RESTAURANT':
@@ -68,6 +69,9 @@ export function practiceWording(code: string, said = ''): string | null {
       return t('The practice kitchen works without a POS. Connect one in your own restaurant.');
     case 'DEMO_NOT_READY':
       return t('The practice kitchen is still getting ready. Try again.');
+    case 'PROVIDER_UNAVAILABLE':
+    case 'SIMULATOR_UNAVAILABLE':
+      return posSaid(said);
     default:
       return null;
   }

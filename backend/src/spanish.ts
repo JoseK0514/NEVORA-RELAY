@@ -244,7 +244,12 @@ const SENTENCES: Record<string, string> = {
   'That POS location does not belong to this merchant.': 'Ese local del punto de venta no es de este comercio.',
   'No adapter is installed for “%@”.': 'Relay no tiene conexión para “%@”.',
   'The POS could not be reached. Try again.': 'No se pudo conectar con el punto de venta. Intenta de nuevo.',
-  'The Simulated POS is not running: %@': 'El punto de venta simulado no está encendido: %@',
+  'The POS answered %@.': 'El punto de venta respondió %@.',
+  'The POS did not return an order page.': 'El punto de venta no envió las órdenes.',
+  'The POS did not return a catalog.': 'El punto de venta no envió el menú.',
+  'The POS did not return locations.': 'El punto de venta no envió sus locales.',
+  'The POS rejected these credentials.': 'El punto de venta rechazó estos datos.',
+  'The connection was interrupted': 'Se cortó la conexión',
   'Synthetic provider for development and verification only.': 'Proveedor de prueba, solo para desarrollo y verificación.',
   'Proves RELAY intake, kitchen and stock behavior; says nothing about a real POS.':
     'Comprueba cómo Relay recibe órdenes y maneja la cocina y el inventario; no dice nada de un punto de venta real.',
@@ -344,6 +349,7 @@ const SENTENCES: Record<string, string> = {
   '%@ has a modifier with no recipe rule. Kitchen work continues; its stock estimate is incomplete.':
     '%@ tiene un modificador sin regla en la receta. La cocina sigue igual, pero su inventario queda incompleto.',
   '%@ on-hand is below zero (%@). Count or receive stock.': '%1$@ está por debajo de cero (%2$@). Cuéntalo o registra una entrega.',
+  'Open orders need %@ more %@ than you have.': 'Faltan %1$@ de %2$@ para las órdenes abiertas.',
   '%@ is over-committed: reserved demand exceeds on-hand by %@.': 'No alcanza %1$@: las órdenes abiertas necesitan %2$@ más de lo que hay.',
   'The POS sent two different versions of order %@. Check it in the POS before acting on it.':
     'El punto de venta mandó dos versiones distintas de la orden %@. Revísala ahí antes de seguir.',
@@ -456,7 +462,6 @@ const OWN_PARTS: Record<string, number[]> = {
   '"%@" measures %@ but this ingredient is tracked by %@. Add an approved ingredient-specific conversion first.': [2, 3],
   '%@ changed after cooking started: now %@. Review before handoff.': [2],
   '%@ connected': [1],
-  'The Simulated POS is not running: %@': [1],
   'An order update from the POS could not be read: %@': [1],
   'The check for missed tickets failed: %@': [1],
 };

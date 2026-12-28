@@ -76,7 +76,7 @@ export function Pair({ state, model }: { state: AppState; model: AppModel }) {
 
   return (
     <Frame>
-      <h2>{t('Pair this screen with a kitchen')}</h2>
+      <h2>{t('Pair this device with a kitchen')}</h2>
       {state.notice ? <Banner text={state.notice} tone="warning" testId="access-notice" /> : null}
       <form onSubmit={(event) => void submit(event)} noValidate>
         <label className="field">
@@ -100,12 +100,15 @@ export function Pair({ state, model }: { state: AppState; model: AppModel }) {
         <Refusal text={error} testId="pair-error" />
         <button type="submit" className="button button-action" disabled={!ready || busy} aria-busy={busy || undefined} data-testid="pair-submit">
           {busy ? <span className="spinner" aria-hidden="true" /> : null}
-          <span>{t('Pair this screen')}</span>
+          <span>{t('Pair this device')}</span>
         </button>
         <SlowNote on={busy} />
       </form>
       <a className="link" href="/owner" data-testid="go-owner">
         {t('Owner or manager? Sign in here')}
+      </a>
+      <a className="link" href="/owner/invitation" data-testid="go-invitation">
+        {t('I have an invitation code')}
       </a>
       <LegalLinks />
     </Frame>

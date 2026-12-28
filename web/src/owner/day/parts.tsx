@@ -3,13 +3,25 @@ import { type ReactNode, useEffect, useId, useState } from 'react';
 import { t } from '../../i18n.ts';
 import { ActionButton, Badge, Icon, type IconName, Sheet, type Tone } from '../../ui/parts.tsx';
 import { Empty, Field, type Loaded, useOwner } from '../kit.tsx';
+import { alreadyKnown } from '../memory.ts';
+import type { InventoryList } from '../stock/types.ts';
 import { Retry } from '../../ui/wait.tsx';
 import { SkeletonRows } from '../skeleton.tsx';
+import type { UnitOf } from './problems.ts';
 import { humanize, zoneName, zonesMatching } from './words.ts';
 
 /** The time zone of the restaurant being looked at. Every time on screen is the kitchen's own. */
 export function useZone(): string {
   return useOwner().state.place?.location.timezone ?? 'UTC';
+}
+
+/** The unit of an ingredient, where a list of the stock was read on this visit. */
+export function useUnits(): UnitOf {
+  const owner = useOwner();
+  return (name) =>
+    alreadyKnown<InventoryList>(owner, '/inventory')
+      .flatMap((list) => list.ingredients)
+      .find((one) => one.name === name)?.baseUnit;
 }
 
 /** A fact and its value: read together, side by side where they fit. */

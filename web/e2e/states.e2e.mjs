@@ -30,10 +30,15 @@ const observe = () => {
   window.titles = [];
   // Every page the router turns, with the way it goes.
   window.turns = [];
+  window.left = [];
   const start = document.startViewTransition?.bind(document);
   if (start) document.startViewTransition = (update) => {
     window.turns.push(document.documentElement.dataset.turn);
-    return start(update);
+    // The browser has its picture of the page being left by now: how far down that one was.
+    return start(() => {
+      window.left.push(Math.round(scrollY));
+      return update();
+    });
   };
   new PerformanceObserver((list) => {
     // A shift right after a tap or a key is what the person asked for.
@@ -209,11 +214,18 @@ await run({ name: 'states', database: 'relay_test_webstates', folders: ['loading
   await eventually(() => page.evaluate(() => scrollY), at, 'the list is where it was left, pixels from the top');
   same(await page.locator('.o-main').getAttribute('data-step'), 'back', 'the step out of a screen');
   same(await page.evaluate(() => window.turns.splice(0).join()), 'back', 'pages turned by the way back');
+  await page.evaluate(() => window.left.splice(0));
   await page.goForward();
   await page.locator('.o-screen h1', { hasText: name }).waitFor({ timeout: 1000 });
   same(await page.evaluate(() => window.turns.splice(0).join()), 'on', 'pages turned by going forward again');
+  same(await page.evaluate(() => window.left.splice(0).join()), `${at}`, 'where the list is when it is left by going forward: it does not jump first');
   await page.goBack();
   await page.locator('.s-stock').last().waitFor({ timeout: 1000 });
+  same(await page.evaluate(() => window.left.splice(0).join()), '0', 'where the ingredient is when it is left by going back');
+  await eventually(() => page.evaluate(() => Math.round(scrollY)), at, 'the list is where it was left again');
+  await page.reload();
+  await page.locator('.s-stock').last().waitFor();
+  await eventually(() => page.evaluate(() => Math.round(scrollY)), at, 'and it stays there when the browser loads the page again');
   for (const [list, row, there] of [['/recipes', `a[href$="/recipes/${recipe.id}"]`, 'Versions'], ['/orders', `a[href$="/orders/${order.id}"]`, 'Placed']]) {
     await page.goto(`${OWNER}${list}`);
     await settled(page);

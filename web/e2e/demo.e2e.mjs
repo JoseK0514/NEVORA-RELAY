@@ -36,10 +36,20 @@ async function signIn(page, who) {
   await id(page, 'today').waitFor();
 }
 
+/** Notes whose page is on screen each time one is turned: that is the picture the browser keeps of it. */
+const turnsFrom = (page) => page.evaluate(() => {
+  window.leaving = [];
+  const start = document.startViewTransition.bind(document);
+  document.startViewTransition = (update) => {
+    window.leaving.push(`${document.querySelector('.o-place strong')?.innerText} · ${document.querySelector('h1')?.innerText}`);
+    return start(update);
+  };
+});
+
 /** Every owner screen of the practice kitchen that has something to show. */
 const SCREENS = ['/today', '/today/completed', '/orders', '/today/report', '/overview', '/kitchen', '/inventory', '/recipes', '/setup', '/setup/menu', '/setup/categories', '/setup/stations', '/setup/recipes', '/setup/opening-count', '/setup/more', '/setup/account', '/setup/team', '/setup/email', '/setup/password', '/setup/recovery-code', '/setup/sign-ins', '/setup/pin', '/setup/restaurant', '/setup/problems', '/setup/audit', '/setup/export', '/setup/recovery', '/setup/nothing-here'];
 
-async function everyScreen(browser, shape, name, language = 'en') {
+async function everyScreen(browser, shape, name, order, language = 'en') {
   const page = await (await browser.newContext({ ...shape, locale: language === 'es' ? 'es-MX' : 'en-US' })).newPage();
   watch(page, name);
   await page.goto(`${OWNER}/today`);
@@ -48,11 +58,12 @@ async function everyScreen(browser, shape, name, language = 'en') {
   await id(page, 'signin-submit').click();
   await id(page, 'today').waitFor();
   const pretend = [];
-  for (const address of SCREENS) {
+  const screens = [...SCREENS, order];
+  for (const address of screens) {
     await go(page, address);
     for (const words of await calledPretend(page, language)) pretend.push(`${address} “${words}”`);
   }
-  same(pretend.join(', ') || 'none', 'none', `on a ${name}, words for something pretended on ${SCREENS.length} screens of the practice kitchen${language === 'es' ? ', in Spanish' : ''}`);
+  same(pretend.join(', ') || 'none', 'none', `on a ${name}, words for something pretended on ${screens.length} screens of the practice kitchen${language === 'es' ? ', in Spanish' : ''}`);
   if (language === 'es') return page.context().close();
   for (const address of ['/today', '/setup', '/kitchen']) {
     await go(page, address);
@@ -131,7 +142,18 @@ await run({ name: 'demo', database: 'relay_test_webdemo', seed: false, folders: 
   await eventually(() => text(page, 'stock-on-hand'), 'On hand 5.55 kg', 'beef on the open screen: 6 less three portions, never four');
 
   say('== No screen calls it anything pretended, on a tablet, on a phone and in Spanish');
-  await Promise.all([everyScreen(browser, TABLET, 'tablet'), everyScreen(browser, PHONE, 'phone'), everyScreen(browser, PHONE, 'phone', 'es')]);
+  const order = `/orders/${(await server.get('/orders')).orders[0].id}`;
+  await Promise.all([everyScreen(browser, TABLET, 'tablet', order), everyScreen(browser, PHONE, 'phone', order), everyScreen(browser, PHONE, 'phone', order, 'es')]);
+  await go(page, order);
+  same((await id(page, 'order-items').count()) - (await id(page, 'order-pos-record').count()), 1, 'an order shows its items and no POS record');
+
+  say('== A setting changed here leaves its names alone');
+  await go(page, '/setup/restaurant');
+  await id(page, 'target-more').click();
+  await id(page, 'save-settings').click();
+  await id(page, 'settings-saved').waitFor();
+  const kept = (await person.session()).businesses.find((b) => b.name === DEMO).locations[0];
+  same(`${kept.name}, ${kept.targetTicketMinutes} min`, 'Sample kitchen, 11 min', 'what the server keeps');
 
   say('== The board fills up, and the server says so');
   let refused = null;
@@ -173,6 +195,11 @@ await run({ name: 'demo', database: 'relay_test_webdemo', seed: false, folders: 
   check((await text(page, 'ingredient-Ground beef')).includes('On hand 6 kg'), 'the screen shows the full shelf, not the old one');
   await id(line, 'pairing-code').waitFor({ timeout: 45_000 });
   check(true, 'the screen paired to the old one is unpaired');
+  await shot(line, '03-pairing');
+  await measure(line, 'pairing a screen');
+  await id(line, 'go-invitation').click();
+  await id(line, 'invite-code').waitFor();
+  check(true, 'someone with an invitation finds the way from the plain address');
   await line.context().close();
   await at(other, '/today');
   await settled(other);
@@ -210,6 +237,16 @@ await run({ name: 'demo', database: 'relay_test_webdemo', seed: false, folders: 
   same((await person.at(DEMO)).locationId, server.locationId, 'the one opened is the one left before');
   await go(page, '/setup');
   same(await id(page, 'demo-leave').locator('.o-row-title').innerText(), `Go to ${OWN}`, 'the way to the real restaurant');
+  await turnsFrom(page);
+  await id(page, 'demo-leave').click();
+  await eventually(() => place(page), OWN, 'the open restaurant');
+  same(await page.evaluate(() => window.leaving.splice(0).join()), `${SHOWN} · Setup`, 'what the page that turns away shows');
+  await go(page, '/setup/location');
+  await turnsFrom(page);
+  await id(page, `location-${SHOWN}`).click();
+  await eventually(() => place(page), SHOWN, 'the open restaurant');
+  same(await page.evaluate(() => window.leaving.splice(0).join()), `${OWN} · Switch location`, 'what the page that turns away shows');
+  await go(page, '/setup');
   await id(page, 'demo-leave').click();
   await eventually(() => place(page), OWN, 'the open restaurant');
   const anew = await (await browser.newContext({ ...TABLET, locale: 'en-US' })).newPage();
