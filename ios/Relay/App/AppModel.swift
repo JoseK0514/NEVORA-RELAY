@@ -191,11 +191,13 @@ final class AppModel: ObservableObject {
 
     /// `opening` is a restaurant this person just made or opened. It is chosen only once the session
     /// that lists it has loaded, so a failure leaves them where they were.
-    private func loadSession(opening: String? = nil) async throws {
+    private func loadSession(opening: String? = nil, leaving: @MainActor () async -> Void = {}) async throws {
         guard let api else { throw APIError.notConfigured }
         let token = api.sessionToken
         let overview: SessionOverview = try await api.get("/session")
         // Somebody entered their PIN meanwhile: this is about the person before them.
+        guard token == api.sessionToken else { return }
+        await leaving()
         guard token == api.sessionToken else { return }
         enter(overview, opening: opening)
     }
@@ -522,7 +524,8 @@ final class AppModel: ObservableObject {
         leaveSession(message: String(localized: "Your account was deleted."), good: true)
     }
 
-    func createRestaurant(businessName: String, locationName: String, timezone: String, cutoff: String) async throws {
+    /// `leaving` runs once it is made and before it is shown: a sheet closes there, over the place it was opened from.
+    func createRestaurant(businessName: String, locationName: String, timezone: String, cutoff: String, leaving: @escaping @MainActor () async -> Void = {}) async throws {
         let details: JSONValue = [
             "businessName": .string(businessName), "locationName": .string(locationName), "timezone": .string(timezone), "serviceDayCutoff": .string(cutoff),
         ]
@@ -531,6 +534,8 @@ final class AppModel: ObservableObject {
             let created: CreatedBusiness = try await $0.post("/businesses", body: details)
             self.madeButNotOpened = (details, created.locationId)
             return created.locationId
+        } leaving: {
+            await leaving()
         }
         madeButNotOpened = nil
     }
@@ -564,13 +569,13 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func openRestaurant(_ make: (APIClient) async throws -> String) async throws {
+    private func openRestaurant(_ make: (APIClient) async throws -> String, leaving: @MainActor () async -> Void = {}) async throws {
         guard let api else { throw APIError.notConfigured }
         openingRestaurant = true
         defer { openingRestaurant = false }
         do {
             let locationId = try await make(api)
-            try await loadSession(opening: locationId)
+            try await loadSession(opening: locationId, leaving: leaving)
         } catch let error as APIError where error.isSessionEnded || error.isLocked {
             accessLost(error)
             throw error
