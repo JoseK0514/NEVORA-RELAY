@@ -300,6 +300,16 @@ final class AccountTests: RelayUITestCase {
         type("48271", into: "pin-again")
         tap("pin-save")
         waitFor(element("pin-saved"), "that it is saved", timeout: 30)
+        capture("account-41-pin-saved")
+        goBack()
+
+        // The other page with a word under its Save: the picture shows the space between the two.
+        scroll(to: element("more-settings"), "the restaurant's settings")
+        tap("more-settings", opening: "save-settings")
+        app.buttons.matching(NSPredicate(format: "identifier CONTAINS[c] 'Increment'")).firstMatch.tap()
+        tap("save-settings")
+        waitFor(element("settings-saved"), "that the settings are saved", timeout: 30)
+        capture("account-42-settings-saved")
     }
 
     // MARK: Deleting

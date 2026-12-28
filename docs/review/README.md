@@ -1,4 +1,6 @@
-**Current iPhone and iPad candidate** · [Release record, verification and decisions](relay-release-handoff.md) · [Review checklist](../apple/review-notes.md) · [Acceptance hosting](relay-hosting.md)
+**Newest release** · [After Build 3: what changed, checks and what is open](relay-after-build-3.md)
+
+**Build 1 to Build 3** · [Release record, verification and decisions](relay-release-handoff.md) · [Review checklist](../apple/review-notes.md) · [Acceptance hosting](relay-hosting.md)
 
 The following review is the historical baseline at `f496214`. The release record supersedes its open items.
 
