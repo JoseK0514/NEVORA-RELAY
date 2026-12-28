@@ -147,7 +147,7 @@ struct TodayScreen: View {
         return FormSection {
             HStack(spacing: 8) {
                 if workspace.can("orders.view") {
-                    dayButton("chevron.left", String(localized: "Previous day"), id: "day-previous") { move(from: shown, by: -1, today: today.serviceDay) }
+                    dayButton(String(localized: "Previous day"), symbol: "chevron.left", id: "day-previous") { move(from: shown, by: -1, today: today.serviceDay) }
                 }
                 VStack(spacing: 2) {
                     Text(Format.serviceDay(shown)).font(.headline).multilineTextAlignment(.center)
@@ -157,14 +157,14 @@ struct TodayScreen: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("review-day")
                 if workspace.can("orders.view") {
-                    dayButton("chevron.right", String(localized: "Next day"), id: "day-next") { move(from: shown, by: 1, today: today.serviceDay) }
+                    dayButton(String(localized: "Next day"), symbol: "chevron.right", id: "day-next") { move(from: shown, by: 1, today: today.serviceDay) }
                         .disabled(wantedDay == nil)
                 }
             }
         }
     }
 
-    private func dayButton(_ symbol: String, _ name: String, id: String, _ action: @escaping () -> Void) -> some View {
+    private func dayButton(_ name: String, symbol: String, id: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol).font(.body.weight(.semibold)).frame(width: 44, height: 44).contentShape(Rectangle())
         }

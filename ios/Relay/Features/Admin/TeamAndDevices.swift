@@ -20,7 +20,7 @@ enum PermissionText {
         case "kitchen.resolve": return String(localized: "Decide on changed items")
         case "kitchen.remake": return String(localized: "Order remakes and replacements")
         case "orders.view": return String(localized: "See orders and history")
-        case "exceptions.manage": return String(localized: "Resolve exceptions")
+        case "exceptions.manage": return String(localized: "Close problems")
         case "audit.view": return String(localized: "See the audit log")
         case "export.run": return String(localized: "Export records")
         case "diagnostics.view": return String(localized: "See diagnostics")
@@ -29,56 +29,59 @@ enum PermissionText {
     }
 }
 
-/// People with access to this location, and invitations that have not been accepted yet. A manager
-/// who only looks after the kitchen and pass staff sees those people, and nothing to invite with.
-struct TeamScreen: View {
+/// Everybody and every screen that can open this kitchen, on one page. A manager who only looks after
+/// the kitchen and pass staff sees those people, and nothing to invite with.
+struct TeamAndDevicesScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
-    @StateObject private var loader = Loader<Team>("/team")
+    /// Both halves are read before either is drawn, so nothing arrives under a finger.
+    private struct Snapshot {
+        let team: Team?
+        let devices: DeviceList?
+    }
+    @StateObject private var loader = Loader<Snapshot>("/team-and-devices")
     @StateObject private var runner = ActionRunner()
     let workspace: Workspace
-    @State private var inviting = false
-    @State private var code: IdentifiedText?
-    @State private var editing: Team.Member?
+    @State private var sheet: Sheet?
     @State private var canceling: Team.Invitation?
+    @State private var revoking: DeviceList.Device?
+    @State private var showsRemoved = false
+
+    private enum Sheet: Identifiable {
+        case invite(Team), member(Team.Member, Team), addScreen(DeviceList)
+
+        var id: String {
+            switch self {
+            case .invite: return "invite"
+            case let .member(member, _): return member.id
+            case .addScreen: return "add-screen"
+            }
+        }
+    }
+
+    private var seesTeam: Bool { workspace.canAny(["team.manage", "team.kitchen"]) }
 
     var body: some View {
-        LoadedContent(loader: loader, retry: load) { team in
+        LoadedContent(loader: loader, retry: load) { all in
             List {
-                let managesAll = team.canManageAll ?? true
-                FormSection {
-                    if team.members.isEmpty {
-                        Text("Nobody yet. The owner invites kitchen and pass staff.").foregroundStyle(Color.quiet)
-                    }
-                    ForEach(team.members) { member in
-                        RowButton(allowed: member.role != "owner" && !member.isYou && (member.canSetPin != false || member.canRemove != false)) {
-                            editing = member
-                        } label: {
-                            memberRow(member, team)
-                        }
-                        .accessibilityIdentifier("member-\(member.displayName)")
-                    }
-                } header: {
-                    Text(managesAll ? "People" : "Kitchen and pass staff")
-                } footer: {
-                    if !managesAll {
-                        Text("Only the owner can invite people or change what they can do.")
-                    }
-                }
-                if managesAll { invitations(team) }
+                if let team = all.team { people(team) }
+                if let team = all.team, !team.invitations.isEmpty { invitations(team) }
+                if let devices = all.devices { screens(devices) }
             }
             .refreshable { await load() }
-            .sheet(isPresented: $inviting) {
-                InviteSheet(team: team) { shownCode in
-                    code = IdentifiedText(text: shownCode)
-                    Task { await load() }
-                }
-            }
-            .sheet(item: $editing) { member in
+        }
+        .navigationTitle(seesTeam ? Text("Team and devices") : Text("Devices"))
+        .sheet(item: $sheet) { sheet in
+            switch sheet {
+            case let .invite(team):
+                InviteSheet(team: team) { Task { await load() } }
+            case let .member(member, team):
                 MemberSheet(member: member, team: team) { message in
                     if let message { runner.confirm(message) }
                     Task { await load() }
                 }
+            case let .addScreen(devices):
+                AddScreenSheet(list: devices) { Task { await load() } }
             }
         }
         .confirmationDialog("Cancel this invitation?", isPresented: Binding(get: { canceling != nil }, set: { if !$0 { canceling = nil } }),
@@ -95,37 +98,55 @@ struct TeamScreen: View {
         } message: { invitation in
             Text("The code for \(invitation.displayName) stops working. You can invite them again later.")
         }
-        .navigationTitle("Team")
-        .toolbar {
-            if workspace.can("team.manage") {
-                ToolbarItem(placement: .primaryAction) {
-                    Button { inviting = true } label: { Label("Invite", systemImage: "person.badge.plus") }
-                        .disabled(loader.value == nil)
-                        .accessibilityIdentifier("invite-person")
+        .confirmationDialog("Remove this device?", isPresented: Binding(get: { revoking != nil }, set: { if !$0 { revoking = nil } }), titleVisibility: .visible, presenting: revoking) { device in
+            Button("Remove \(device.label)", role: .destructive) {
+                Task {
+                    await runner.run("revoke", success: String(localized: "Device removed")) {
+                        try await model.command("access.revokeDevice", ["deviceId": .string(device.id)])
+                    }
+                    await load()
                 }
             }
-        }
-        .sheet(item: $code) { code in
-            OneTimeCodeView(title: String(localized: "Invitation code"),
-                            explanation: String(localized: "Give this code to the person you invited. On their own phone they open Relay and tap “I have an invitation code”. A kitchen screen doesn’t take it."),
-                            code: code.text)
+            Button("Cancel", role: .cancel) {}
+        } message: { device in
+            Text("Anyone using \(device.label) is signed out right away, and it stops showing tickets. To use it again, pair it with a new code.")
         }
         .task(id: live.changeCount) { await load() }
         .actionFeedback(runner)
     }
 
+    // MARK: People
+
+    private func people(_ team: Team) -> some View {
+        let managesAll = team.canManageAll ?? true
+        return FormSection {
+            if team.members.isEmpty {
+                Text("Nobody yet. The owner invites kitchen and pass staff.").foregroundStyle(Color.quiet)
+            }
+            ForEach(team.members) { member in
+                RowButton(allowed: member.role != "owner" && !member.isYou && (member.canSetPin != false || member.canRemove != false)) {
+                    sheet = .member(member, team)
+                } label: {
+                    memberRow(member, team)
+                }
+                .accessibilityIdentifier("member-\(member.displayName)")
+            }
+            if managesAll, workspace.can("team.manage") {
+                Button { sheet = .invite(team) } label: { Label("Invite someone", systemImage: "person.badge.plus") }
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("invite-person")
+            }
+        } header: {
+            Text(managesAll ? "People" : "Kitchen and pass staff")
+        } footer: {
+            if !managesAll {
+                Text("Only the owner can invite people or change what they can do.")
+            }
+        }
+    }
+
     private func invitations(_ team: Team) -> some View {
         FormSection {
-            if team.invitations.isEmpty {
-                // The step is said in words where a new owner looks for it, not only by the sign in the corner.
-                if workspace.can("team.manage") {
-                    Button { inviting = true } label: { Label("Invite someone", systemImage: "person.badge.plus") }
-                        .frame(minHeight: 44)
-                        .accessibilityIdentifier("invite-first")
-                } else {
-                    Text("No open invitations.").foregroundStyle(Color.quiet)
-                }
-            }
             ForEach(team.invitations) { invitation in
                 HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -187,10 +208,157 @@ struct TeamScreen: View {
 
     /// Where a missing PIN is set, for whoever reads it.
     private func noPin(_ member: Team.Member) -> String {
-        if member.isYou { return String(localized: "No PIN yet. Set it under Setup, then My PIN.") }
+        if member.isYou { return workspace.isSharedDevice ? String(localized: "No PIN yet. Set it under Setup, then My PIN.") : String(localized: "No PIN yet. Set it under Setup, then My account.") }
         return member.canSetPin != false && member.role != "owner"
             ? String(localized: "No PIN yet. Tap to set one.")
             : String(localized: "No PIN yet: can’t unlock kitchen devices")
+    }
+
+    // MARK: Screens
+
+    @ViewBuilder private func screens(_ list: DeviceList) -> some View {
+        FormSection {
+            ForEach(list.devices.filter { $0.status == "active" }) { device in
+                HStack(alignment: .top) {
+                    deviceRow(device, list)
+                    Spacer(minLength: 8)
+                    RowMenu(label: String(localized: "Options for \(device.label)"), identifier: "device-options-\(device.label)") {
+                        Button(role: .destructive) { revoking = device } label: { Label("Remove device", systemImage: "trash") }
+                    }
+                }
+                .swipeActions(allowsFullSwipe: false) {
+                    Button("Remove", role: .destructive) { revoking = device }
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("device-\(device.label)")
+            }
+            Button { sheet = .addScreen(list) } label: { Label("Add a kitchen screen", systemImage: "plus") }
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("pair-device")
+        } header: {
+            Text("Kitchen screens")
+        }
+        if !list.pendingEnrollments.isEmpty {
+            FormSection("Waiting for their code") {
+                ForEach(list.pendingEnrollments) { pending in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(pending.label).font(.headline)
+                        Text("\(modeText(pending.mode)) · code expires \(Format.time(pending.expiresAt, timeZone: workspace.timeZone))")
+                            .font(.subheadline)
+                            .foregroundStyle(Color.quiet)
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
+        }
+        let removed = list.devices.filter { $0.status != "active" }
+        if !removed.isEmpty {
+            FormSection {
+                DisclosureGroup("Removed", isExpanded: $showsRemoved) {
+                    ForEach(removed) { device in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(device.label)
+                            if let at = device.revokedAt {
+                                Text("Removed \(Format.dateTime(at, timeZone: workspace.timeZone))").font(.caption).foregroundStyle(Color.quiet)
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+                .accessibilityIdentifier("devices-removed")
+            }
+        }
+    }
+
+    private func modeText(_ mode: String) -> String {
+        switch mode {
+        case "station": return String(localized: "Station screen")
+        case "expediter": return String(localized: "Pass screen")
+        default: return String(localized: "Manager device")
+        }
+    }
+
+    private func deviceRow(_ device: DeviceList.Device, _ list: DeviceList) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(device.label).font(.headline)
+            let stations = device.stationIds.compactMap { id in list.stations.first { $0.id == id }?.label }
+            Text(stations.isEmpty ? modeText(device.mode) : "\(modeText(device.mode)) · \(stations.joined(separator: ", "))")
+                .font(.subheadline)
+                .foregroundStyle(Color.quiet)
+            if let who = device.unlockedBy {
+                Label("In use by \(who)", systemImage: "person.fill").font(.caption)
+            } else {
+                Label("Locked", systemImage: "lock.fill").font(.caption).foregroundStyle(Color.quiet)
+            }
+            if let seen = device.lastSeenAt {
+                Text("Last seen \(Format.dateTime(seen, timeZone: workspace.timeZone))")
+                    .font(.caption)
+                    .foregroundStyle(Color.quiet)
+            }
+            Text("Paired by \(device.enrolledBy) on \(Format.dateTime(device.enrolledAt, timeZone: workspace.timeZone))")
+                .font(.caption)
+                .foregroundStyle(Color.quiet)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private func load() async {
+        await loader.load {
+            var team: Team?, devices: DeviceList?
+            if seesTeam { team = try await model.get("/team") as Team }
+            if workspace.can("devices.manage") { devices = try await model.get("/devices") as DeviceList }
+            return Snapshot(team: team, devices: devices)
+        }
+    }
+}
+
+/// Diagnostics for somebody from support, for a limited time. Apart from the team, because it is rare.
+struct SupportAccessScreen: View {
+    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var live: LiveStore
+    @StateObject private var loader = Loader<Team>("/team")
+    let workspace: Workspace
+    @State private var giving = false
+
+    var body: some View {
+        LoadedContent(loader: loader, retry: load) { team in
+            List {
+                let people = team.members.filter { $0.role == "support" }
+                let waiting = team.invitations.filter { $0.role == "support" }
+                FormSection {
+                    if people.isEmpty, waiting.isEmpty { Text("Nobody from support has access.").foregroundStyle(Color.quiet) }
+                    ForEach(people) { person in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(person.displayName).font(.headline)
+                            if let ends = person.expiresAt {
+                                Text(person.expired ? String(localized: "Access ended \(Format.dateTime(ends, timeZone: workspace.timeZone))") : String(localized: "Access ends \(Format.dateTime(ends, timeZone: workspace.timeZone))"))
+                                    .font(.subheadline)
+                                    .foregroundStyle(Color.quiet)
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                    ForEach(waiting) { invitation in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(invitation.displayName).font(.headline)
+                            Text("Code expires \(Format.dateTime(invitation.expiresAt, timeZone: workspace.timeZone))").font(.subheadline).foregroundStyle(Color.quiet)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                    if team.roles.contains(where: { $0.role == "support" }) {
+                        Button { giving = true } label: { Label("Give support access", systemImage: "person.badge.plus") }
+                            .frame(minHeight: 44)
+                            .accessibilityIdentifier("give-support")
+                    }
+                } footer: {
+                    Text("Support sees diagnostics only. Access ends on its own. To end it now, open the person under Team and devices.")
+                }
+            }
+            .refreshable { await load() }
+            .sheet(isPresented: $giving) { InviteSheet(team: team, support: true) { Task { await load() } } }
+        }
+        .navigationTitle("Support access")
+        .task(id: live.changeCount) { await load() }
     }
 
     private func load() async {
@@ -233,10 +401,12 @@ struct InviteSheet: View {
     @EnvironmentObject private var model: AppModel
     @StateObject private var runner = ActionRunner()
     let team: Team
-    let done: (String) -> Void
+    let done: () -> Void
     @State private var name = ""
     @State private var email = ""
-    @State private var role = "kitchen"
+    @State private var role: String
+    @State private var code: IdentifiedText?
+    @State private var showsChoices = false
     @State private var permissions: Set<String> = []
     @State private var stations: Set<String> = []
     @State private var reason = ""
@@ -247,6 +417,14 @@ struct InviteSheet: View {
 
     private enum Field { case name, email, reason }
     @FocusState private var focus: Field?
+
+    init(team: Team, support: Bool = false, done: @escaping () -> Void) {
+        self.team = team
+        self.done = done
+        // The first role this person may give: a cook, where that is one of them.
+        let given = team.roles.map(\.role).filter { $0 != "support" }
+        _role = State(initialValue: support ? "support" : (given.contains("kitchen") ? "kitchen" : given.first ?? "kitchen"))
+    }
 
     private var requirements: InvitationRequirements {
         InvitationRequirements(name: name, email: email, support: isSupport, reason: reason, hasPermission: !permissions.isEmpty)
@@ -261,7 +439,21 @@ struct InviteSheet: View {
     }
 
     var body: some View {
-        FormSheet(title: String(localized: "Invite"), confirmTitle: String(localized: "Create code"), confirmDisabled: !requirements.ready, staysPut: true, runner: runner, confirm: submit) {
+        Group {
+            if let code { invitation(code) } else { form }
+        }
+        .fullHeight(true)
+    }
+
+    /// In the same sheet: closing one to open another would flash the page behind them.
+    private func invitation(_ code: IdentifiedText) -> some View {
+        OneTimeCodeView(title: String(localized: "Invitation code"),
+                        explanation: String(localized: "Give this code to \(name.trimmingCharacters(in: .whitespacesAndNewlines)). On their own phone they open Relay and tap “I have a code”."),
+                        code: code.text)
+    }
+
+    private var form: some View {
+        FormSheet(title: isSupport ? String(localized: "Support access") : String(localized: "Invite"), confirmTitle: String(localized: "Create code"), confirmDisabled: !requirements.ready, staysPut: true, runner: runner, confirm: submit) {
             FormSection {
                 VStack(alignment: .leading, spacing: 5) {
                     TextField("Name", text: $name)
@@ -282,11 +474,13 @@ struct InviteSheet: View {
                         .accessibilityIdentifier("invite-email")
                     guidance(requirements.emailProblem, id: "invite-email-help")
                 }
-                Picker("Role", selection: $role) {
-                    ForEach(team.roles, id: \.role) { Text(Format.role($0.role)).tag($0.role) }
+                if !isSupport {
+                    Picker("Role", selection: $role) {
+                        ForEach(team.roles.filter { $0.role != "support" }, id: \.role) { Text(Format.role($0.role)).tag($0.role) }
+                    }
+                    .quietChoice()
+                    .accessibilityIdentifier("invite-role")
                 }
-                .quietChoice()
-                .accessibilityIdentifier("invite-role")
             } footer: {
                 Text("Relay doesn’t email the invitation. You give them the code.")
             }
@@ -305,21 +499,20 @@ struct InviteSheet: View {
                     Text("Support sees diagnostics only. Access ends on its own.")
                 }
             } else if let option {
+                // The role is enough for nearly everyone. The rest waits behind one row.
                 FormSection {
-                    PermissionToggles(allowed: option.allowed, selection: $permissions)
-                } header: {
-                    Text("Can do")
-                } footer: {
-                    guidance(requirements.permissionProblem, id: "invite-permissions-help")
-                }
-                if role == "kitchen", !team.stations.isEmpty {
-                    FormSection {
-                        StationToggles(stations: team.stations, selection: $stations)
-                    } header: {
-                        Text("Stations")
-                    } footer: {
-                        Text("Leave all off to allow every station.")
+                    DisclosureGroup("Change what they can do", isExpanded: $showsChoices) {
+                        PermissionToggles(allowed: option.allowed, selection: $permissions)
                     }
+                    .accessibilityIdentifier("invite-choices")
+                    if role == "kitchen", !team.stations.isEmpty {
+                        DisclosureGroup("Only some stations") {
+                            StationToggles(stations: team.stations, selection: $stations)
+                        }
+                        .accessibilityIdentifier("invite-stations")
+                    }
+                } footer: {
+                    if showsChoices { guidance(requirements.permissionProblem, id: "invite-permissions-help") }
                 }
             }
         }
@@ -349,8 +542,12 @@ struct InviteSheet: View {
             let receipt = try await model.command("access.invite", .object(payload))
             shown = receipt.shownOnceCode
         }
-        if ok, let shown { done(shown) }
-        return ok
+        // The sheet stays, and shows the code.
+        if ok, let shown {
+            code = IdentifiedText(text: shown)
+            done()
+        }
+        return false
     }
 }
 
@@ -558,208 +755,101 @@ struct MemberSheet: View {
 
 // MARK: - Devices
 
-struct DevicesScreen: View {
+/// One tap on a station makes the code. Relay names the screen after the station.
+struct AddScreenSheet: View {
     @EnvironmentObject private var model: AppModel
-    @EnvironmentObject private var live: LiveStore
-    @StateObject private var loader = Loader<DeviceList>("/devices")
+    @Environment(\.dismiss) private var dismiss
     @StateObject private var runner = ActionRunner()
-    let workspace: Workspace
-    @State private var pairing = false
-    @State private var code: IdentifiedText?
-    @State private var revoking: DeviceList.Device?
-
-    var body: some View {
-        LoadedContent(loader: loader, retry: load) { list in
-            List {
-                FormSection {
-                    let active = list.devices.filter { $0.status == "active" }
-                    if active.isEmpty {
-                        Button { pairing = true } label: { Label("Pair a device", systemImage: "plus") }
-                            .frame(minHeight: 44)
-                            .accessibilityIdentifier("pair-first")
-                    }
-                    ForEach(active) { device in
-                        HStack(alignment: .top) {
-                            deviceRow(device, list)
-                            Spacer(minLength: 8)
-                            RowMenu(label: String(localized: "Options for \(device.label)"), identifier: "device-options-\(device.label)") {
-                                Button(role: .destructive) { revoking = device } label: { Label("Remove device", systemImage: "trash") }
-                            }
-                        }
-                        .swipeActions(allowsFullSwipe: false) {
-                            Button("Remove", role: .destructive) { revoking = device }
-                        }
-                        .accessibilityElement(children: .contain)
-                        .accessibilityIdentifier("device-\(device.label)")
-                    }
-                } header: {
-                    Text("Paired devices")
-                }
-                if !list.pendingEnrollments.isEmpty {
-                    FormSection("Waiting to be paired") {
-                        ForEach(list.pendingEnrollments) { pending in
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(pending.label).font(.headline)
-                                Text("\(modeText(pending.mode)) · code expires \(Format.time(pending.expiresAt, timeZone: workspace.timeZone))")
-                                    .font(.subheadline)
-                                    .foregroundStyle(Color.quiet)
-                            }
-                            .accessibilityElement(children: .combine)
-                        }
-                    }
-                }
-                let removed = list.devices.filter { $0.status != "active" }
-                if !removed.isEmpty {
-                    FormSection("Removed") {
-                        ForEach(removed) { device in
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(device.label)
-                                if let at = device.revokedAt {
-                                    Text("Removed \(Format.dateTime(at, timeZone: workspace.timeZone))").font(.caption).foregroundStyle(Color.quiet)
-                                }
-                            }
-                            .accessibilityElement(children: .combine)
-                        }
-                    }
-                }
-            }
-            .refreshable { await load() }
-            .sheet(isPresented: $pairing) {
-                EnrollmentSheet(stations: list.stations) { shownCode in
-                    code = IdentifiedText(text: shownCode)
-                    Task { await load() }
-                }
-            }
-        }
-        .navigationTitle("Devices")
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button { pairing = true } label: { Label("Pair a device", systemImage: "plus") }
-                    .disabled(loader.value == nil)
-                    .accessibilityIdentifier("pair-device")
-            }
-        }
-        .sheet(item: $code) { code in
-            OneTimeCodeView(title: String(localized: "Pairing code"),
-                            explanation: String(localized: "On the device to pair, open Relay, choose “Pair this device with a kitchen” and enter this code."),
-                            code: code.text)
-        }
-        .confirmationDialog("Remove this device?", isPresented: Binding(get: { revoking != nil }, set: { if !$0 { revoking = nil } }), titleVisibility: .visible, presenting: revoking) { device in
-            Button("Remove \(device.label)", role: .destructive) {
-                Task {
-                    await runner.run("revoke", success: String(localized: "Device removed")) {
-                        try await model.command("access.revokeDevice", ["deviceId": .string(device.id)])
-                    }
-                    await load()
-                }
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: { device in
-            Text("Anyone using \(device.label) is signed out right away, and it stops showing tickets. To use it again, pair it with a new code.")
-        }
-        .task(id: live.changeCount) { await load() }
-        .actionFeedback(runner)
-    }
-
-    private func modeText(_ mode: String) -> String {
-        switch mode {
-        case "station": return String(localized: "Station screen")
-        case "expediter": return String(localized: "Pass screen")
-        default: return String(localized: "Manager device")
-        }
-    }
-
-    private func deviceRow(_ device: DeviceList.Device, _ list: DeviceList) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(device.label).font(.headline)
-            let stations = device.stationIds.compactMap { id in list.stations.first { $0.id == id }?.label }
-            Text(stations.isEmpty ? modeText(device.mode) : "\(modeText(device.mode)) · \(stations.joined(separator: ", "))")
-                .font(.subheadline)
-                .foregroundStyle(Color.quiet)
-            if let who = device.unlockedBy {
-                Label("In use by \(who)", systemImage: "person.fill").font(.caption)
-            } else {
-                Label("Locked", systemImage: "lock.fill").font(.caption).foregroundStyle(Color.quiet)
-            }
-            if let seen = device.lastSeenAt {
-                Text("Last seen \(Format.dateTime(seen, timeZone: workspace.timeZone))")
-                    .font(.caption)
-                    .foregroundStyle(Color.quiet)
-            }
-            Text("Paired by \(device.enrolledBy) on \(Format.dateTime(device.enrolledAt, timeZone: workspace.timeZone))")
-                .font(.caption)
-                .foregroundStyle(Color.quiet)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private func load() async {
-        await loader.load { try await model.get("/devices") }
-    }
-}
-
-struct EnrollmentSheet: View {
-    @EnvironmentObject private var model: AppModel
-    @StateObject private var runner = ActionRunner()
-    let stations: [StationRef]
-    let done: (String) -> Void
-    @State private var label = ""
-    @State private var mode = "station"
+    let list: DeviceList
+    let done: () -> Void
     @State private var selected: Set<String> = []
+    @State private var several = false
+    @State private var code: IdentifiedText?
 
-    /// Why there is no code yet.
-    private var waitsFor: some View {
-        let hidden = valid || (mode == "station" && stations.isEmpty)
-        return Text(label.trimmingCharacters(in: .whitespaces).isEmpty ? String(localized: "Type a name for the device.") : String(localized: "Choose at least one station."))
-            .opacity(hidden ? 0 : 1)
-            .accessibilityHidden(hidden)
-            .accessibilityIdentifier("device-help")
-    }
-
-    private var valid: Bool {
-        !label.trimmingCharacters(in: .whitespaces).isEmpty && (mode != "station" || !selected.isEmpty)
-    }
+    private var taken: [String] { list.devices.filter { $0.status == "active" }.map(\.label) + list.pendingEnrollments.map(\.label) }
 
     var body: some View {
-        FormSheet(title: String(localized: "Pair a device"), confirmTitle: String(localized: "Create code"), confirmDisabled: !valid, staysPut: true, runner: runner, confirm: submit) {
-            FormSection {
-                TextField("Device name, e.g. Grill tablet", text: $label).accessibilityIdentifier("device-label")
-                Picker("Used as", selection: $mode) {
-                    Text("Station screen").tag("station")
-                    Text("Pass screen").tag("expediter")
-                    Text("Manager device").tag("manager")
-                }
-                .quietChoice()
-                .accessibilityIdentifier("device-mode")
-            } footer: {
-                if mode != "manager" { Text("It can only do kitchen work, whoever unlocks it.") }
-            }
-            if mode == "station" {
-                FormSection {
-                    if stations.isEmpty {
-                        Text("There are no stations yet. Add one under Setup, then Stations.").foregroundStyle(Color.quiet)
+        if let code {
+            // In the same sheet: closing one to open another would flash the page behind them.
+            OneTimeCodeView(title: String(localized: "Code for the screen"),
+                            explanation: String(localized: "On that screen, open Relay, tap “I have a code” and enter this one."),
+                            code: code.text)
+        } else {
+            NavigationStack {
+                List {
+                    FormSection {
+                        if list.stations.isEmpty {
+                            Text("There are no stations yet. Add one under Setup, then Menu.").foregroundStyle(Color.quiet)
+                        }
+                        ForEach(list.stations) { station in
+                            choice(station.label, symbol: "flame", id: "screen-\(station.label)") {
+                                await make("screen-\(station.label)", named: station.label, mode: "station", stations: [station.id])
+                            }
+                        }
+                        choice(String(localized: "Pass"), symbol: "checkmark.rectangle", id: "screen-pass") { await make("screen-pass", named: String(localized: "Pass"), mode: "expediter") }
+                    } header: {
+                        Text("Where will the screen stand?").formIntroduction()
                     }
-                    StationToggles(stations: stations, selection: $selected)
-                } header: {
-                    Text("Shows tickets for")
-                } footer: {
-                    waitsFor
+                    FormSection {
+                        if list.stations.count > 1 {
+                            DisclosureGroup("More than one station", isExpanded: $several) {
+                                StationToggles(stations: list.stations, selection: $selected)
+                                Button {
+                                    let chosen = list.stations.filter { selected.contains($0.id) }
+                                    Task { await make("screen-several-create", named: chosen.map(\.label).joined(separator: " + "), mode: "station", stations: chosen.map(\.id)) }
+                                } label: {
+                                    HStack {
+                                        Text("Create code").fontWeight(.semibold)
+                                        Spacer()
+                                        if runner.isPending("screen-several-create") { ProgressView() }
+                                    }
+                                    .tapRow()
+                                }
+                                .disabled(selected.isEmpty || runner.busy)
+                                .accessibilityIdentifier("screen-several-create")
+                            }
+                            .accessibilityIdentifier("screen-several")
+                        }
+                        choice(String(localized: "A manager’s device"), symbol: "person.badge.key", id: "screen-manager") { await make("screen-manager", named: String(localized: "Manager"), mode: "manager") }
+                    } footer: {
+                        Text("A station or pass screen can only do kitchen work, whoever unlocks it.")
+                    }
                 }
-            } else {
-                FormSection {} footer: { waitsFor }
+                .navigationTitle("Add a kitchen screen")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(runner.busy) }
+                }
+                .actionFeedback(runner)
             }
+            // Not while the code is being made: it is shown only once.
+            .interactiveDismissDisabled(runner.busy)
         }
     }
 
-    private func submit() async -> Bool {
-        var payload: [String: JSONValue] = ["label": .string(label.trimmingCharacters(in: .whitespaces)), "mode": .string(mode)]
-        if mode == "station" { payload["stationIds"] = .array(stations.map(\.id).filter(selected.contains).map { .string($0) }) }
-        var shown: String?
-        let ok = await runner.run("enroll") {
-            let receipt = try await model.command("access.createEnrollment", .object(payload))
-            shown = receipt.shownOnceCode
+    private func choice(_ title: String, symbol: String, id: String, _ action: @escaping () async -> Void) -> some View {
+        Button { Task { await action() } } label: {
+            HStack {
+                Label { Text(title).foregroundStyle(Color.primary) } icon: { Image(systemName: symbol) }
+                Spacer(minLength: 8)
+                if runner.isPending(id) { ProgressView() }
+            }
+            .tapRow()
         }
-        if ok, let shown { done(shown) }
-        return ok
+        .disabled(runner.busy)
+        .accessibilityIdentifier(id)
+    }
+
+    private func make(_ key: String, named name: String, mode: String, stations: [String] = []) async {
+        var payload: [String: JSONValue] = ["label": .string(ScreenName.next(name, taken: taken)), "mode": .string(mode)]
+        if !stations.isEmpty { payload["stationIds"] = .array(stations.map { .string($0) }) }
+        var shown: String?
+        let ok = await runner.run(key) {
+            shown = try await model.command("access.createEnrollment", .object(payload)).shownOnceCode
+        }
+        if ok, let shown {
+            code = IdentifiedText(text: shown)
+            done()
+        }
     }
 }

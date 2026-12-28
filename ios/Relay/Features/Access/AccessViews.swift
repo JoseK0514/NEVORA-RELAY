@@ -13,7 +13,7 @@ struct WelcomeView: View {
     private enum Field { case email, password }
 
     enum Route: Hashable {
-        case signUp, invitation, pair, emailCode, forgotPassword
+        case signUp, code, emailCode, forgotPassword
     }
 
     var body: some View {
@@ -68,14 +68,10 @@ struct WelcomeView: View {
                         }
                         .accessibilityIdentifier("go-signup")
                     }
-                    NavigationLink(value: Route.invitation) {
-                        Label("I have an invitation code", systemImage: "envelope.open")
+                    NavigationLink(value: Route.code) {
+                        Label("I have a code", systemImage: "rectangle.and.pencil.and.ellipsis")
                     }
-                    .accessibilityIdentifier("go-invitation")
-                    NavigationLink(value: Route.pair) {
-                        Label("Pair this device with a kitchen", systemImage: "ipad.and.iphone")
-                    }
-                    .accessibilityIdentifier("go-pair")
+                    .accessibilityIdentifier("go-code")
                 }
                 AboutSection(page: $legalPage)
             }
@@ -96,8 +92,7 @@ struct WelcomeView: View {
             .navigationDestination(for: Route.self) { route in
                 switch route {
                 case .signUp: SignUpView()
-                case .invitation: RedeemInvitationView()
-                case .pair: PairDeviceView()
+                case .code: EnterCodeView(email: email)
                 case .emailCode: AskForCodeView(purpose: .signIn, email: email)
                 case .forgotPassword: ForgotPasswordView(email: email)
                 }
@@ -157,7 +152,7 @@ struct ForgotPasswordView: View {
                 }
                 .accessibilityIdentifier("go-recovery-code")
                 NavigationLink(value: Way.ownersCode) {
-                    ExplainedRow(title: String(localized: "I have a code from the owner"), about: String(localized: "For managers. The owner makes it under Setup, then Team."))
+                    ExplainedRow(title: String(localized: "I have a code from the owner"), about: String(localized: "For managers. The owner makes it under Setup, then Team and devices."))
                 }
                 .accessibilityIdentifier("go-password-code")
             } header: {
@@ -314,7 +309,7 @@ struct SignUpView: View {
 struct RedeemInvitationView: View {
     @EnvironmentObject private var model: AppModel
     @StateObject private var runner = ActionRunner()
-    @State private var code = ""
+    @State private var code: String
     @State private var workedBefore = false
     @State private var forgotOld = false
     @State private var password = ""
@@ -330,6 +325,8 @@ struct RedeemInvitationView: View {
     }
 
     private var choosesPassword: Bool { !workedBefore || forgotOld }
+
+    init(code: String) { _code = State(initialValue: code) }
 
     var body: some View {
         Form {
@@ -475,6 +472,8 @@ struct ResetPasswordView: View {
     private enum Field { case code, password }
     private var cleanCode: String { code.trimmingCharacters(in: .whitespacesAndNewlines) }
 
+    init(code: String = "") { _code = State(initialValue: code) }
+
     var body: some View {
         Form {
             FormSection {
@@ -488,7 +487,7 @@ struct ResetPasswordView: View {
                 if let problem {
                     FieldProblem(text: problem, identifier: "reset-problem")
                 } else {
-                    Text("Ask the owner for it. They make it under Setup, then Team. It works once, for one hour.")
+                    Text("Ask the owner for it. They make it under Setup, then Team and devices. It works once, for one hour.")
                 }
             }
             FormSection {
@@ -560,8 +559,8 @@ struct NewPasswordHelp: View {
 struct UseRecoveryCodeView: View {
     @EnvironmentObject private var model: AppModel
     @StateObject private var runner = ActionRunner()
-    @State var email: String
-    @State private var code = ""
+    @State private var email: String
+    @State private var code: String
     @State private var password = ""
     @State private var problem: String?
     @State private var passwordProblem: String?
@@ -569,6 +568,11 @@ struct UseRecoveryCodeView: View {
 
     private enum Field { case email, code, password }
     private var cleanCode: String { code.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    init(email: String, code: String = "") {
+        _email = State(initialValue: email)
+        _code = State(initialValue: code)
+    }
 
     var body: some View {
         Form {
@@ -677,51 +681,116 @@ struct SaveRecoveryCodeView: View {
     }
 }
 
-/// Pairing ties this device to one location with a purpose (a station, the pass, or management).
-struct PairDeviceView: View {
+/// Any code Relay gives, in one box. A code for a kitchen screen pairs this device at once; the others
+/// open the page that uses them, with the code already in it.
+struct EnterCodeView: View {
     @EnvironmentObject private var model: AppModel
     @StateObject private var runner = ActionRunner()
+    /// From the sign-in screen, for the page that asks for it.
+    let email: String
     @State private var code = ""
     @State private var problem: String?
+    /// The server can't tell what the code is for: the person says it.
+    @State private var asks = false
+    @State private var use: Use?
     @FocusState private var typing: Bool
+
+    init(email: String) { self.email = email }
+
+    private struct Use: Identifiable, Hashable {
+        let kind: CodeKind
+        let code: String
+        var id: String { kind.rawValue + code }
+    }
+
+    private var clean: String { code.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         Form {
             FormSection {
-                TextField("Pairing code", text: $code)
+                TextField("Code", text: $code)
                     .textInputAutocapitalization(.characters)
                     .autocorrectionDisabled()
                     .font(.body.monospaced())
                     .focused($typing)
-                    .accessibilityIdentifier("pair-code")
+                    .submitLabel(.go)
+                    .onSubmit(go)
+                    .accessibilityIdentifier("any-code")
             } footer: {
                 if let problem {
-                    FieldProblem(text: problem, identifier: "pair-problem")
+                    FieldProblem(text: problem, identifier: "any-code-problem")
                 } else {
-                    Text("A manager creates this code under Setup, then Devices. It expires after a few minutes.")
+                    Text("Your owner or manager has it: for this kitchen screen, for joining the team, or for a new password.")
                 }
             }
-            FormSection {
-                ActionButton(title: String(localized: "Pair this device"), pending: runner.isPending("pair"), action: pair)
-                    .formButton()
-                    .accessibilityIdentifier("pair-submit")
+            if asks {
+                FormSection("What is it for?") {
+                    choice(String(localized: "This kitchen screen"), "code-for-pairing", .pairing)
+                    choice(String(localized: "Joining the team"), "code-for-invitation", .invitation)
+                    choice(String(localized: "A new password"), "code-for-password", .password)
+                }
+            } else {
+                FormSection {
+                    ActionButton(title: String(localized: "Continue"), pending: runner.busy, action: go)
+                        .formButton()
+                        .accessibilityIdentifier("any-code-submit")
+                }
             }
         }
-        .navigationTitle("Pair device")
+        .navigationTitle("I have a code")
         .navigationBarTitleDisplayMode(.inline)
         .actionFeedback(runner)
-        .onChange(of: code) { _, _ in problem = nil }
+        .onChange(of: code) { _, _ in
+            problem = nil
+            asks = false
+        }
+        .navigationDestination(item: $use) { use in
+            switch use.kind {
+            case .password: ResetPasswordView(code: use.code)
+            case .recovery: UseRecoveryCodeView(email: email, code: use.code)
+            default: RedeemInvitationView(code: use.code)
+            }
+        }
     }
 
-    private func pair() {
+    private func choice(_ title: String, _ id: String, _ kind: CodeKind) -> some View {
+        Button { open(kind) } label: {
+            HStack {
+                Text(title).foregroundStyle(Color.primary)
+                Spacer(minLength: 8)
+                if kind == .pairing, runner.isPending("pair") { ProgressView() }
+            }
+            .tapRow()
+        }
+        .disabled(runner.busy)
+        .accessibilityIdentifier(id)
+    }
+
+    private func go() {
         guard !runner.busy else { return }
-        let code = code.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard code.count >= 6 else { return refuse(String(localized: "Enter the pairing code.")) }
+        if CodeKind.isEmailed(code) {
+            return refuse(String(localized: "That looks like a code from an email. Enter it on the screen that asked for your email."))
+        }
+        guard CodeKind.clean(code).count >= 6 else { return refuse(String(localized: "Enter the whole code.")) }
+        if let known = CodeKind.known(code) { return open(known) }
         typing = false
+        Task {
+            var kind: CodeKind?
+            let ok = await runner.run("code-kind") { kind = try await model.kindOfCode(clean) }
+            guard ok else { return }
+            guard let kind else { return asks = true }
+            if kind == .unknown { return refuse(String(localized: "That code isn’t right. Check each letter and number.")) }
+            open(kind)
+        }
+    }
+
+    private func open(_ kind: CodeKind) {
+        typing = false
+        guard kind == .pairing else { return use = Use(kind: kind, code: clean) }
         Task {
             await runner.run("pair") {
                 do {
-                    try await model.pairDevice(code: code)
+                    try await model.pairDevice(code: clean)
                 } catch let error as APIError where ["NOT_FOUND", "PAIRING_CODE_USED", "PAIRING_CODE_EXPIRED"].contains(error.code) {
                     refuse(error.message)
                     throw CancellationError()
@@ -772,7 +841,7 @@ struct DeviceUnlockView: View {
                 }
                 if context.staff.isEmpty {
                     FormSection {
-                        Text("Nobody with a PIN can use this screen yet. Owner: set yours under Setup, then My PIN. Staff choose theirs when they accept the invitation.")
+                        Text("Nobody with a PIN can use this screen yet. Owner: set yours on your own phone, under Setup, then My account. Staff choose theirs when they accept the invitation.")
                             .foregroundStyle(Color.quiet)
                     }
                 } else {
@@ -825,7 +894,7 @@ struct RemovePairingSheet: View {
                   confirmDisabled: membershipId.isEmpty || !pin.canSend, runner: runner, confirm: submit) {
             if people.isEmpty {
                 FormSection {
-                    Text("No owner or manager has a PIN yet, so the pairing can’t be removed here. An owner or manager can remove this device from their own phone, under Setup, then Devices.")
+                    Text("No owner or manager has a PIN yet, so the pairing can’t be removed here. An owner or manager can remove this device from their own phone, under Setup, then Team and devices.")
                         .accessibilityIdentifier("unpair-unavailable")
                 }
             } else {

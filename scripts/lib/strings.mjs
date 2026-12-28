@@ -45,7 +45,7 @@ function swiftFiles(dir) {
 /// which placeholder an interpolation becomes depends on its type, which only the compiler knows.
 function literals(path) {
   const source = readFileSync(path, 'utf8');
-  const starts = /(?:String\(localized:\s*|Text\(|Label\(|Button\(|Section\(|\.navigationTitle\(|ContentUnavailableView\(|TextField\(|SecureField\(|Toggle\(|Picker\(|\.accessibilityLabel\(|\.accessibilityHint\(|\.accessibilityValue\(|LabeledContent\(|\? |: )"/g;
+  const starts = /(?:String\(localized:\s*|Text\(|Label\(|Button\(|Section\(|\.navigationTitle\(|ContentUnavailableView\(|TextField\(|SecureField\(|Toggle\(|Picker\(|\.accessibilityLabel\(|\.accessibilityHint\(|\.accessibilityValue\(|LabeledContent\(|DisclosureGroup\(|NavigationLink\(|\? |: )"/g;
   const found = [];
   for (let m = starts.exec(source); m; m = starts.exec(source)) {
     let i = m.index + m[0].length;

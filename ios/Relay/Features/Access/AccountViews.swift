@@ -8,6 +8,11 @@ struct MyAccountScreen: View {
     @State private var step: CodeStep?
     @State private var changingEmail = false
     @State private var legalPage: LegalPage?
+    @State private var confirmSignOut = false
+    /// The restaurant it is opened from, whose PIN is set here. Nil before there is one.
+    let workspace: Workspace?
+
+    init(workspace: Workspace? = nil) { self.workspace = workspace }
 
     var body: some View {
         List {
@@ -71,6 +76,10 @@ struct MyAccountScreen: View {
                         }
                         .accessibilityIdentifier("my-recovery-code")
                     }
+                    if workspace != nil {
+                        NavigationLink("My PIN") { ChangePinScreen() }
+                            .accessibilityIdentifier("my-pin")
+                    }
                 } header: {
                     Text("Getting in")
                 }
@@ -79,6 +88,7 @@ struct MyAccountScreen: View {
                         .accessibilityIdentifier("my-sign-ins")
                 }
                 if !model.isPaired { AppLockSection(lock: model.appLock, account: user.id) }
+                if workspace != nil { FormSection { SignOutButton(asking: $confirmSignOut) } }
                 FormSection {
                     NavigationLink { DeleteAccountScreen() } label: {
                         Text("Delete account").foregroundStyle(Color.statusCritical)
@@ -89,6 +99,7 @@ struct MyAccountScreen: View {
             }
         }
         .legalSheet($legalPage)
+        .asksToSignOut($confirmSignOut)
         .navigationTitle("My account")
         .actionFeedback(runner)
         .refreshable { await model.reloadSession() }

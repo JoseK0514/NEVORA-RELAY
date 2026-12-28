@@ -1660,7 +1660,7 @@ struct ExpediterTicket: View {
 
     /// A released item that no station makes. It holds up the handoff even when all other food is ready.
     private func blockedText(_ line: BoardOrder.BlockedLine) -> String {
-        String(localized: "\(Quantity.display(line.quantity)) \(line.name) has no station. A manager can choose one under Setup, then Exceptions.")
+        String(localized: "\(Quantity.display(line.quantity)) \(line.name) has no station. A manager can choose one on Today.")
     }
 
     /// Which station still owes what: "2 Burger at Assembly". Heard on a Hand off that has to wait.

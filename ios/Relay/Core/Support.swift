@@ -232,8 +232,8 @@ enum Format {
         switch value {
         case "owner": return String(localized: "Owner")
         case "manager": return String(localized: "Manager")
-        case "kitchen": return String(localized: "Kitchen")
-        case "expediter": return String(localized: "Expediter")
+        case "kitchen": return String(localized: "Cook")
+        case "expediter": return String(localized: "Pass")
         case "support": return String(localized: "Support")
         default: return value.capitalized
         }
@@ -337,7 +337,7 @@ enum Format {
         case "config.station.created": return String(localized: "Station added")
         case "config.station.updated": return String(localized: "Station changed")
         case "config.station.work_moved": return String(localized: "Station’s work moved")
-        case "exception.resolved": return String(localized: "Exception resolved")
+        case "exception.resolved": return String(localized: "Problem closed")
         case "exception.item_routed": return String(localized: "Item sent to its station")
         case "export.created": return String(localized: "Export created")
         case "inventory.conversion.set": return String(localized: "Pack size saved")

@@ -107,35 +107,23 @@ struct SetupScreen: View {
     var body: some View {
         LoadedContent(loader: loader, retry: load) { setup in
             List {
+                let kitchen = SetupGroup.kitchen(setup), stock = SetupGroup.stock(setup)
+                let next = (kitchen + stock).first { !$0.done }
                 FormSection {
-                    VStack(alignment: .leading, spacing: 8) {
-                        ProgressView(value: Double(setup.completedCount), total: Double(max(setup.steps.count, 1)))
-                            .accessibilityLabel(Text("Setup progress"))
-                            .accessibilityValue(Text("\(setup.completedCount) of \(setup.steps.count) steps done"))
-                        Text(Self.summary(setup))
-                            .font(.subheadline)
-                            .foregroundStyle(Color.quiet)
-                            .accessibilityIdentifier("setup-progress")
-                    }
+                    Text(Self.summary(setup))
+                        .font(.headline)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("setup-progress")
                 }
-                ForEach(setup.parts) { part in
-                    FormSection {
-                        ForEach(part.steps) { step in
-                            stepRow(step, isNext: step.key == setup.nextStep)
-                        }
-                    } header: {
-                        NameAndMore {
-                            Text(Self.partTitle(part))
-                        } more: {
-                            if part.done {
-                                Label("Done", systemImage: "checkmark.circle.fill").labelStyle(.titleAndIcon).foregroundStyle(Color.statusGood)
-                            }
-                        }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("setup-part-\(part.key)")
-                    } footer: {
-                        if part.key != "kitchen" { Text("An item without a recipe still goes to the kitchen.") }
-                    }
+                FormSection {
+                    ForEach(kitchen) { row($0, isNext: $0 == next) }
+                }
+                FormSection {
+                    ForEach(stock) { row($0, isNext: $0 == next) }
+                } header: {
+                    Text("Then your stock")
+                } footer: {
+                    Text("An item without a recipe still goes to the kitchen.")
                 }
             }
             .refreshable { await load() }
@@ -151,7 +139,7 @@ struct SetupScreen: View {
                 case .menuNotImported:
                     feedback.failure = ActionRunner.Failure(
                         title: String(localized: "Location chosen. Menu not imported."),
-                        message: String(localized: "The POS is connected and its location is saved. Open “Import the menu” below to try the menu again."),
+                        message: String(localized: "The POS is connected and its location is saved. Tap “Connect your POS” to try the menu again."),
                         reasons: []
                     )
                 }
@@ -162,40 +150,41 @@ struct SetupScreen: View {
         .actionFeedback(feedback)
     }
 
-    @ViewBuilder private func stepRow(_ step: SetupProgress.Step, isNext: Bool) -> some View {
+    @ViewBuilder private func row(_ group: SetupGroup, isNext: Bool) -> some View {
         let label = HStack(alignment: .top, spacing: 12) {
-            Image(systemName: step.done ? "checkmark.circle.fill" : (isNext ? "arrow.right.circle.fill" : "circle"))
-                .foregroundStyle(step.done ? Color.statusGood : (isNext ? Color.accentColor : Color.quiet))
+            Image(systemName: group.done ? "checkmark.circle.fill" : (isNext ? "arrow.right.circle.fill" : "circle"))
+                .foregroundStyle(group.done ? Color.statusGood : (isNext ? Color.accentColor : Color.quiet))
                 .font(.title3)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(step.title).font(.headline).foregroundStyle(.primary)
-                if isNext { Text("Next step").font(.subheadline.weight(.semibold)).foregroundStyle(Color.accentColor).accessibilityHidden(true) }
-                if let detail = Self.detail(step) { Text(detail).font(.subheadline).foregroundStyle(Color.quiet) }
+                Text(group.title).font(.headline).foregroundStyle(Color.primary)
+                if let left = group.left { Text(left).font(.subheadline).foregroundStyle(isNext ? Color.accentColor : Color.quiet) }
             }
+            .multilineTextAlignment(.leading)
         }
+        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .accessibilityValue(step.done ? Text("Done") : (isNext ? Text("Next step") : Text("Not done")))
+        .accessibilityValue(group.done ? Text("Done") : (isNext ? Text("Next step") : Text("Not done")))
 
-        if step.key == "pos_connect", !step.done {
+        if group.next?.key == "pos_connect" {
             Button { connecting = true } label: { label }
-                .accessibilityIdentifier("setup-\(step.key)")
+                .accessibilityIdentifier("setup-\(group.id)")
         } else {
-            NavigationLink { destination(step.key) } label: { label }
-                .accessibilityIdentifier("setup-\(step.key)")
+            // A finished step opens where it is looked after.
+            NavigationLink { destination(group.next?.key ?? group.steps.first?.key ?? "") } label: { label }
+                .accessibilityIdentifier("setup-\(group.id)")
         }
     }
 
     @ViewBuilder private func destination(_ key: String) -> some View {
         switch key {
         case "pos_connect", "pos_map", "menu": IntegrationScreen(workspace: workspace)
-        case "stations": StationsScreen(workspace: workspace)
-        case "routing": CategoryRoutingScreen(workspace: workspace)
+        case "stations", "routing": MenuScreen(workspace: workspace)
         case "test_ticket": TestTicketScreen(workspace: workspace)
-        case "recipes": BestSellersScreen(workspace: workspace)
+        case "recipes": MenuScreen(workspace: workspace, show: .withoutRecipe)
         case "opening_count": OpeningCountScreen(workspace: workspace)
-        case "team": TeamScreen(workspace: workspace)
-        case "device": DevicesScreen(workspace: workspace)
+        case "team", "device": TeamAndDevicesScreen(workspace: workspace)
         default: LocationSettingsScreen(workspace: workspace)
         }
     }
@@ -203,25 +192,9 @@ struct SetupScreen: View {
     /// One line for where setup stands: the kitchen first, then stock.
     static func summary(_ setup: SetupProgress) -> String {
         if setup.complete { return String(localized: "Setup is complete. The kitchen is live and stock is being tracked.") }
-        if setup.kitchenLive { return String(localized: "The kitchen is live. Stock is next: \(setup.completedCount) of \(setup.steps.count) steps done.") }
-        return String(localized: "\(setup.completedCount) of \(setup.steps.count) steps done")
-    }
-
-    /// What is there already. "0 of 14" says no more than the open circle, and the hour is written as on this device.
-    static func detail(_ step: SetupProgress.Step) -> String? {
-        guard !step.detail.isEmpty, !step.detail.hasPrefix("0 ") else { return nil }
-        // Done or not says it all. The POS screen has the rest.
-        if step.key == "pos_connect" || step.key == "pos_map" { return nil }
-        guard step.key == "location", let hour = step.detail.range(of: "[0-9]{2}:[0-9]{2}", options: .regularExpression) else { return step.detail }
-        return step.detail.replacingCharacters(in: hour, with: Format.clockTime(String(step.detail[hour])))
-    }
-
-    static func partTitle(_ part: SetupProgress.Part) -> String {
-        switch part.key {
-        case "kitchen": String(localized: "Part 1 · The kitchen is live")
-        case "stock": String(localized: "Part 2 · Every ingredient accounted for")
-        default: part.title
-        }
+        if setup.kitchenLive { return String(localized: "The kitchen is live. Next: stock") }
+        let groups = SetupGroup.kitchen(setup)
+        return String(localized: "\(groups.filter(\.done).count) of \(groups.count) steps done")
     }
 
     private func load() async {

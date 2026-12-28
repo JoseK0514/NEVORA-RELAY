@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ %@ has no station. A manager can choose one on Today." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@ no tiene estación. Un gerente puede elegir una en Hoy."
+          }
+        }
+      }
+    },
     "%@ %@ has no station. A manager can choose one under Setup, then Exceptions." : {
       "localizations" : {
         "es" : {
@@ -451,6 +461,16 @@
         }
       }
     },
+    "%lld ingredients are running low" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se están acabando %lld ingredientes"
+          }
+        }
+      }
+    },
     "%lld ingredients are running low. Your role doesn’t include the stock list." : {
       "localizations" : {
         "es" : {
@@ -611,6 +631,16 @@
         }
       }
     },
+    "%lld remade · %lld wasted" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld rehechos · %2$lld a la merma"
+          }
+        }
+      }
+    },
     "%lld replacements sent" : {
       "localizations" : {
         "es" : {
@@ -687,6 +717,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 ingrediente contado. Ahora hay lo que escribiste."
+          }
+        }
+      }
+    },
+    "1 ingredient is running low" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se está acabando 1 ingrediente"
           }
         }
       }
@@ -881,6 +921,16 @@
         }
       }
     },
+    "A manager’s device" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El dispositivo de un gerente"
+          }
+        }
+      }
+    },
     "A modifier rule has no ingredient or amount. Check the Modifiers section, then publish again." : {
       "localizations" : {
         "es" : {
@@ -921,6 +971,16 @@
         }
       }
     },
+    "A new password" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una contraseña nueva"
+          }
+        }
+      }
+    },
     "A new portion is queued and uses stock again when it is started." : {
       "localizations" : {
         "es" : {
@@ -947,6 +1007,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Un día de servicio va de las %1$@ a las %2$@ del día siguiente, hora de %3$@."
+          }
+        }
+      }
+    },
+    "A station or pass screen can only do kitchen work, whoever unlocks it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una pantalla de estación o de pase solo sirve para el trabajo de cocina, sin importar quién la desbloquee."
+          }
+        }
+      }
+    },
+    "A tablet for each station" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una tableta para cada estación"
           }
         }
       }
@@ -1111,6 +1191,16 @@
         }
       }
     },
+    "Add a kitchen screen" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agregar una pantalla de cocina"
+          }
+        }
+      }
+    },
     "Add a pack size" : {
       "localizations" : {
         "es" : {
@@ -1197,6 +1287,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Agrega los ingredientes de tus recetas, con lo que tienes hoy."
+          }
+        }
+      }
+    },
+    "Add your screens and cooks" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agrega tus pantallas y cocineros"
           }
         }
       }
@@ -1411,6 +1511,16 @@
         }
       }
     },
+    "An order is late after %lld min. Change it under Setup, then Restaurant." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una orden va tarde después de %lld min. Cámbialo en Ajustes, luego Restaurante."
+          }
+        }
+      }
+    },
     "An order that takes longer counts as late." : {
       "localizations" : {
         "es" : {
@@ -1501,6 +1611,16 @@
         }
       }
     },
+    "Ask a manager to try it again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pídele a un gerente que lo intente otra vez."
+          }
+        }
+      }
+    },
     "Ask a manager who can resolve exceptions to retry." : {
       "localizations" : {
         "es" : {
@@ -1527,6 +1647,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pedir el código de acceso"
+          }
+        }
+      }
+    },
+    "Ask the owner for it. They make it under Setup, then Team and devices. It works once, for one hour." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pídeselo al dueño. Lo crea en Ajustes, luego Equipo y dispositivos. Sirve una vez, durante una hora."
           }
         }
       }
@@ -1677,6 +1807,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bajo cero"
+          }
+        }
+      }
+    },
+    "Below zero: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bajo cero: %@"
           }
         }
       }
@@ -1957,6 +2097,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cambiar estaciones, a dónde va cada plato y ajustes"
+          }
+        }
+      }
+    },
+    "Change what they can do" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar lo que puede hacer"
           }
         }
       }
@@ -2301,6 +2451,16 @@
         }
       }
     },
+    "Close problems" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar avisos"
+          }
+        }
+      }
+    },
     "Close the restaurant" : {
       "localizations" : {
         "es" : {
@@ -2401,6 +2561,16 @@
         }
       }
     },
+    "Code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Código"
+          }
+        }
+      }
+    },
     "Code %@" : {
       "localizations" : {
         "es" : {
@@ -2411,12 +2581,32 @@
         }
       }
     },
+    "Code expires %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El código vence %@"
+          }
+        }
+      }
+    },
     "Code expires %@ · invited by %@" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "El código caduca %1$@ · invitación de %2$@"
+          }
+        }
+      }
+    },
+    "Code for the screen" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Código para la pantalla"
           }
         }
       }
@@ -2511,6 +2701,16 @@
         }
       }
     },
+    "Connect it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conéctalo"
+          }
+        }
+      }
+    },
     "Connect it under Setup, then POS connection. The menu comes from there." : {
       "localizations" : {
         "es" : {
@@ -2521,12 +2721,32 @@
         }
       }
     },
+    "Connect it under Setup, then Restaurant. The menu comes from there." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conéctalo en Ajustes, luego Restaurante. El menú viene de ahí."
+          }
+        }
+      }
+    },
     "Connect the POS and import its menu first." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Primero conecta el punto de venta y trae su menú."
+          }
+        }
+      }
+    },
+    "Connect your POS" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conecta tu POS"
           }
         }
       }
@@ -2597,6 +2817,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Continuar"
+          }
+        }
+      }
+    },
+    "Cook" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cocinero"
           }
         }
       }
@@ -2767,6 +2997,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Conteo guardado. La cantidad cambió en %@."
+          }
+        }
+      }
+    },
+    "Count what you have" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuenta lo que tienes"
           }
         }
       }
@@ -3261,6 +3501,16 @@
         }
       }
     },
+    "Dishes, their stations and recipes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Platos, sus estaciones y recetas"
+          }
+        }
+      }
+    },
     "Done" : {
       "localizations" : {
         "es" : {
@@ -3287,6 +3537,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se le cayó al cliente"
+          }
+        }
+      }
+    },
+    "Earlier day" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Día anterior"
           }
         }
       }
@@ -3357,6 +3617,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Enviarme un código por correo"
+          }
+        }
+      }
+    },
+    "Email, password, PIN and sign out" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correo, contraseña, PIN y cerrar sesión"
           }
         }
       }
@@ -3517,6 +3787,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Escribe el mismo PIN otra vez."
+          }
+        }
+      }
+    },
+    "Enter the whole code." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe el código completo."
           }
         }
       }
@@ -3951,6 +4231,16 @@
         }
       }
     },
+    "For managers. The owner makes it under Setup, then Team and devices." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para gerentes. El dueño lo crea en Ajustes, luego Equipo y dispositivos."
+          }
+        }
+      }
+    },
     "For managers. The owner makes it under Setup, then Team." : {
       "localizations" : {
         "es" : {
@@ -4031,6 +4321,16 @@
         }
       }
     },
+    "Full report" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Informe completo"
+          }
+        }
+      }
+    },
     "Get a code by email" : {
       "localizations" : {
         "es" : {
@@ -4061,6 +4361,16 @@
         }
       }
     },
+    "Give support access" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dar acceso a soporte"
+          }
+        }
+      }
+    },
     "Give the code to the person yourself. It works once." : {
       "localizations" : {
         "es" : {
@@ -4077,6 +4387,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Da este código a %@ en persona. En la pantalla de inicio elige “¿Olvidaste tu contraseña?”, luego “Tengo un código del dueño”, lo escribe y elige una contraseña nueva. Sirve una sola vez, durante una hora."
+          }
+        }
+      }
+    },
+    "Give this code to %@. On their own phone they open Relay and tap “I have a code”." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dale este código a %@. En su propio teléfono abre Relay y toca “Tengo un código”."
           }
         }
       }
@@ -4127,6 +4447,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Parrilla"
+          }
+        }
+      }
+    },
+    "Grill, Fry, Cold: wherever food is made" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parrilla, freidora, fríos: donde se hace la comida"
           }
         }
       }
@@ -4377,6 +4707,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Olvidé mi contraseña"
+          }
+        }
+      }
+    },
+    "I have a code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tengo un código"
           }
         }
       }
@@ -4881,6 +5221,16 @@
         }
       }
     },
+    "Joining the team" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unirme al equipo"
+          }
+        }
+      }
+    },
     "Keep as made" : {
       "localizations" : {
         "es" : {
@@ -4997,6 +5347,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Los dispositivos de cocina siguen vinculados."
+          }
+        }
+      }
+    },
+    "Kitchen screens" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pantallas de cocina"
           }
         }
       }
@@ -5501,6 +5861,16 @@
         }
       }
     },
+    "Menu" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menú"
+          }
+        }
+      }
+    },
     "Menu and routing" : {
       "localizations" : {
         "es" : {
@@ -5621,6 +5991,26 @@
         }
       }
     },
+    "More" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más"
+          }
+        }
+      }
+    },
+    "More than one station" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más de una estación"
+          }
+        }
+      }
+    },
     "More was used than recorded as received. Count this ingredient to correct it." : {
       "localizations" : {
         "es" : {
@@ -5731,6 +6121,26 @@
         }
       }
     },
+    "Name, hours and late tickets" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre, horario y comandas tarde"
+          }
+        }
+      }
+    },
+    "Name, hours, late tickets and POS" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre, horario, comandas tarde y punto de venta"
+          }
+        }
+      }
+    },
     "Needs a decision" : {
       "localizations" : {
         "es" : {
@@ -5777,6 +6187,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Hay que revisarlo tras la recuperación"
+          }
+        }
+      }
+    },
+    "Needs you" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Te necesita"
           }
         }
       }
@@ -6021,6 +6441,46 @@
         }
       }
     },
+    "Next: bring in the menu" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sigue: trae el menú"
+          }
+        }
+      }
+    },
+    "Next: choose its location" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sigue: elige su local"
+          }
+        }
+      }
+    },
+    "Next: choose where each dish is made" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sigue: elige dónde se hace cada plato"
+          }
+        }
+      }
+    },
+    "Next: invite your cooks" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sigue: invita a tus cocineros"
+          }
+        }
+      }
+    },
     "No" : {
       "localizations" : {
         "es" : {
@@ -6037,6 +6497,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Todavía sin PIN. Ponlo en Ajustes, luego Mi PIN."
+          }
+        }
+      }
+    },
+    "No PIN yet. Set it under Setup, then My account." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía sin PIN. Ponlo en Ajustes, luego Mi cuenta."
           }
         }
       }
@@ -6231,6 +6701,16 @@
         }
       }
     },
+    "No open problems" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay avisos abiertos"
+          }
+        }
+      }
+    },
     "No orders" : {
       "localizations" : {
         "es" : {
@@ -6277,6 +6757,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ningún dueño o gerente tiene PIN todavía, así que la vinculación no se puede quitar aquí. Un dueño o gerente puede quitar este dispositivo desde su propio teléfono, en Ajustes y luego Dispositivos."
+          }
+        }
+      }
+    },
+    "No owner or manager has a PIN yet, so the pairing can’t be removed here. An owner or manager can remove this device from their own phone, under Setup, then Team and devices." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ningún dueño o gerente tiene PIN todavía, así que aquí no se puede quitar la vinculación. Un dueño o gerente puede quitar este dispositivo desde su propio teléfono, en Ajustes, luego Equipo y dispositivos."
           }
         }
       }
@@ -6507,6 +6997,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sin nivel de aviso"
+          }
+        }
+      }
+    },
+    "Nobody from support has access." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nadie de soporte tiene acceso."
+          }
+        }
+      }
+    },
+    "Nobody with a PIN can use this screen yet. Owner: set yours on your own phone, under Setup, then My account. Staff choose theirs when they accept the invitation." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía nadie con PIN puede usar esta pantalla. Dueño: pon el tuyo en tu propio teléfono, en Ajustes, luego Mi cuenta. El personal elige el suyo al aceptar la invitación."
           }
         }
       }
@@ -6801,6 +7311,16 @@
         }
       }
     },
+    "Nothing has been solved yet" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía no se ha resuelto ninguno"
+          }
+        }
+      }
+    },
     "Nothing is running low" : {
       "localizations" : {
         "es" : {
@@ -6827,6 +7347,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ahora mismo nada necesita tu atención."
+          }
+        }
+      }
+    },
+    "Nothing remade today" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoy no se rehizo nada"
           }
         }
       }
@@ -7071,6 +7601,16 @@
         }
       }
     },
+    "On that screen, open Relay, tap “I have a code” and enter this one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En esa pantalla, abre Relay, toca “Tengo un código” y escribe este."
+          }
+        }
+      }
+    },
     "On the device to pair, open Relay, choose “Pair this device with a kitchen” and enter this code." : {
       "localizations" : {
         "es" : {
@@ -7127,6 +7667,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Una porción lleva"
+          }
+        }
+      }
+    },
+    "Only some stations" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo algunas estaciones"
           }
         }
       }
@@ -7257,6 +7807,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abre la pestaña Cocina para verla como la verá tu personal."
+          }
+        }
+      }
+    },
+    "Open the kitchen" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir la cocina"
           }
         }
       }
@@ -7487,6 +8047,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Las órdenes aparecen aquí cuando el punto de venta las manda."
+          }
+        }
+      }
+    },
+    "Orders come from it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De ahí llegan las órdenes"
           }
         }
       }
@@ -8201,6 +8771,16 @@
         }
       }
     },
+    "People, PINs and kitchen screens" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Personas, PIN y pantallas de cocina"
+          }
+        }
+      }
+    },
     "Pickup" : {
       "localizations" : {
         "es" : {
@@ -8367,6 +8947,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Política de privacidad"
+          }
+        }
+      }
+    },
+    "Problem closed" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aviso cerrado"
+          }
+        }
+      }
+    },
+    "Problems" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avisos"
           }
         }
       }
@@ -9011,6 +9611,16 @@
         }
       }
     },
+    "Remade" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rehecho"
+          }
+        }
+      }
+    },
     "Remake" : {
       "localizations" : {
         "es" : {
@@ -9087,6 +9697,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rehechos"
+          }
+        }
+      }
+    },
+    "Remakes and waste" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rehechos y merma"
           }
         }
       }
@@ -9681,6 +10301,16 @@
         }
       }
     },
+    "Review them" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revísalas"
+          }
+        }
+      }
+    },
     "Reviewed after restore" : {
       "localizations" : {
         "es" : {
@@ -9747,6 +10377,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Queda poco"
+          }
+        }
+      }
+    },
+    "Running low: %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se está acabando: %@"
           }
         }
       }
@@ -9861,12 +10501,42 @@
         }
       }
     },
+    "See all %lld problems" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver los %lld avisos"
+          }
+        }
+      }
+    },
+    "See an order reach the kitchen" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mira llegar una orden a la cocina"
+          }
+        }
+      }
+    },
     "See diagnostics" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ver el diagnóstico"
+          }
+        }
+      }
+    },
+    "See it" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verlo"
           }
         }
       }
@@ -9917,6 +10587,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ver toda la cocina"
+          }
+        }
+      }
+    },
+    "See them" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verlos"
+          }
+        }
+      }
+    },
+    "See what happened" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver qué pasó"
+          }
+        }
+      }
+    },
+    "See what is wrong" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver qué falla"
           }
         }
       }
@@ -10101,6 +10801,16 @@
         }
       }
     },
+    "Sends test tickets the same way a real POS does. Not part of release builds." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envía comandas de prueba igual que un POS real. No forma parte de las versiones publicadas."
+          }
+        }
+      }
+    },
     "Sent back by guest" : {
       "localizations" : {
         "es" : {
@@ -10251,6 +10961,16 @@
         }
       }
     },
+    "Set up your stations" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prepara tus estaciones"
+          }
+        }
+      }
+    },
     "Setup" : {
       "localizations" : {
         "es" : {
@@ -10267,6 +10987,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lista para empezar"
+          }
+        }
+      }
+    },
+    "Setup checklist, problems and records" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lista para empezar, avisos y registros"
           }
         }
       }
@@ -10617,6 +11347,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se vende por peso"
+          }
+        }
+      }
+    },
+    "Solved" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resueltos"
           }
         }
       }
@@ -11101,6 +11841,16 @@
         }
       }
     },
+    "Stock is right from today on" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El inventario queda correcto desde hoy"
+          }
+        }
+      }
+    },
     "Stock moved during the count and it’s unclear whether it was included." : {
       "localizations" : {
         "es" : {
@@ -11211,6 +11961,16 @@
         }
       }
     },
+    "Support access" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Acceso de soporte"
+          }
+        }
+      }
+    },
     "Support level" : {
       "localizations" : {
         "es" : {
@@ -11227,6 +11987,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Soporte solo ve el diagnóstico. El acceso termina solo."
+          }
+        }
+      }
+    },
+    "Support sees diagnostics only. Access ends on its own. To end it now, open the person under Team and devices." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soporte solo ve diagnósticos. El acceso termina solo. Para terminarlo ya, abre a la persona en Equipo y dispositivos."
           }
         }
       }
@@ -11391,6 +12161,16 @@
         }
       }
     },
+    "That code isn’t right. Check each letter and number." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese código no es correcto. Revisa cada letra y número."
+          }
+        }
+      }
+    },
     "That code isn’t right. Check it and try again." : {
       "localizations" : {
         "es" : {
@@ -11477,6 +12257,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ese ya es tu correo."
+          }
+        }
+      }
+    },
+    "That looks like a code from an email. Enter it on the screen that asked for your email." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parece un código que llegó por correo. Escríbelo en la pantalla que te pidió el correo."
           }
         }
       }
@@ -11571,6 +12361,16 @@
         }
       }
     },
+    "The POS is connected and its location is saved. Tap “Connect your POS” to try the menu again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El POS está conectado y su local quedó guardado. Toca “Conecta tu POS” para intentar traer el menú otra vez."
+          }
+        }
+      }
+    },
     "The POS is not connected" : {
       "localizations" : {
         "es" : {
@@ -11617,6 +12417,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se cortó la conexión antes de que llegara la respuesta. Cuando vuelva, revisa qué se guardó antes de hacerlo otra vez."
+          }
+        }
+      }
+    },
+    "The day so far" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El día hasta ahora"
           }
         }
       }
@@ -11981,6 +12791,26 @@
         }
       }
     },
+    "Then your stock" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Después, tu inventario"
+          }
+        }
+      }
+    },
+    "There are no stations yet. Add one under Setup, then Menu." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía no hay estaciones. Agrega una en Ajustes, luego Menú."
+          }
+        }
+      }
+    },
     "There are no stations yet. Add one under Setup, then Stations." : {
       "localizations" : {
         "es" : {
@@ -12297,6 +13127,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este plato se rehízo mientras esto estaba abierto. Envía otra vez si todavía hay que decidir sobre el cambio."
+          }
+        }
+      }
+    },
+    "This kitchen screen" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta pantalla de cocina"
           }
         }
       }
@@ -13261,6 +14101,16 @@
         }
       }
     },
+    "Waiting for their code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperan su código"
+          }
+        }
+      }
+    },
     "Waiting orders go to the kitchen now." : {
       "localizations" : {
         "es" : {
@@ -13521,6 +14371,16 @@
         }
       }
     },
+    "What is it for?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Para qué es?"
+          }
+        }
+      }
+    },
     "What is on the shelf" : {
       "localizations" : {
         "es" : {
@@ -13597,6 +14457,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "¿Dónde se prepara %@?"
+          }
+        }
+      }
+    },
+    "Where tickets come from" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De dónde llegan las comandas"
+          }
+        }
+      }
+    },
+    "Where will the screen stand?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Dónde va a estar la pantalla?"
           }
         }
       }
@@ -13687,6 +14567,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Escribir receta"
+          }
+        }
+      }
+    },
+    "Write recipes" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escribe recetas"
           }
         }
       }
@@ -13967,6 +14857,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Se eliminan tu nombre, correo, contraseña, PIN y todas tus sesiones. No se puede deshacer."
+          }
+        }
+      }
+    },
+    "Your owner or manager has it: for this kitchen screen, for joining the team, or for a new password." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo tiene tu dueño o gerente: para esta pantalla de cocina, para unirte al equipo o para una contraseña nueva."
           }
         }
       }

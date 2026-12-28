@@ -1165,7 +1165,8 @@ extension View {
     }
 }
 
-private extension View {
+extension View {
+    /// For a sheet that is typed into: see `FormSheet.staysPut`.
     @ViewBuilder func fullHeight(_ wanted: Bool) -> some View {
         if wanted { presentationSizing(.page) } else { self }
     }
