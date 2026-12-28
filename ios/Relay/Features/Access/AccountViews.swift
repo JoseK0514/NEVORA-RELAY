@@ -154,6 +154,8 @@ private struct AppLockSection: View {
         } footer: {
             if let problem {
                 FieldProblem(text: problem, identifier: "app-lock-problem")
+            } else if kind == .passcode {
+                Text("When you open Relay, and when you come back after a minute.")
             } else if kind != .none {
                 Text("When you open Relay, and when you come back after a minute. The device’s passcode works too.")
             }

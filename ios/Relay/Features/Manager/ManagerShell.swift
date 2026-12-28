@@ -21,6 +21,8 @@ struct ManagerShell: View {
     private var kitchen: some View {
         BoardScreen(workspace: workspace, mode: .expediter)
             .navigationTitle("Kitchen")
+            // In the bar, like the station's: the board's bar is solid and covers a large title.
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if workspace.canAny(["orders.view", "kitchen.view"]) {
                     ToolbarItem(placement: .topBarTrailing) {
@@ -251,7 +253,12 @@ struct SignOutButton: View {
         Button(role: .destructive) {
             asking = true
         } label: {
-            Label("Sign out", systemImage: "rectangle.portrait.and.arrow.right")
+            // A list gives an icon its own tint, which left it green beside red words.
+            Label {
+                Text("Sign out").foregroundStyle(Color.statusCritical)
+            } icon: {
+                Image(systemName: "rectangle.portrait.and.arrow.right").foregroundStyle(Color.statusCritical)
+            }
         }
         .frame(minHeight: 44)
         .accessibilityIdentifier("sign-out")

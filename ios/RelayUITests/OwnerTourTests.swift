@@ -111,6 +111,9 @@ final class OwnerTourTests: RelayUITestCase {
         // Kitchen: the same live board the pass sees.
         openTab("Kitchen")
         reveal("ticket-\(ticket)", "the ticket on the live board")
+        // Its name stands in the bar beside the buttons, where the solid bar cannot cover it.
+        let kitchenTitle = waitFor(app.navigationBars["Kitchen"].staticTexts["Kitchen"], "the kitchen's title")
+        XCTAssertEqual(kitchenTitle.frame.midY, element("kitchen-now").frame.midY, accuracy: 8, "The title is in the bar")
         capture("03-kitchen-board")
 
         // Inventory: on hand, reserved and available are separate figures.

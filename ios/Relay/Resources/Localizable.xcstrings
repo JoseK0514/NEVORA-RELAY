@@ -15331,6 +15331,16 @@
         }
       }
     },
+    "When you open Relay, and when you come back after a minute." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al abrir Relay y al volver después de un minuto."
+          }
+        }
+      }
+    },
     "When you open Relay, and when you come back after a minute. The device’s passcode works too." : {
       "localizations" : {
         "es" : {
