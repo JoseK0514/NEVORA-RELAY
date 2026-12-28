@@ -329,7 +329,9 @@ struct IngredientDetailScreen: View {
             List {
                 if mode == .summary {
                     FormSection {
+                        // The lines of this card start where its edge is, not at a badge or a button's word.
                         StockLevel(ingredient: ingredient)
+                            .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                         if ingredient.status == "negative", (Quantity.decimal(ingredient.onHand) ?? 0) < 0 {
                             Label("More was used than recorded as received. Count this ingredient to correct it.", systemImage: "exclamationmark.triangle.fill")
                                 .font(.subheadline)
@@ -338,6 +340,7 @@ struct IngredientDetailScreen: View {
                         if workspace.can("inventory.manage") {
                             recordButtons(detail)
                                 .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                                .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                         }
                         if let used = ingredient.usedToday, let wasted = ingredient.wastedToday {
                             usedAndWasted(used, wasted, unit: ingredient.baseUnit)
