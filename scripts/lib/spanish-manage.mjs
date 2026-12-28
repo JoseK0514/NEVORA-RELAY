@@ -392,7 +392,7 @@ export const MANAGE = {
   'The connection was lost. Count once more when it is back.': 'Se perdió la conexión. Cuenta otra vez cuando vuelva.',
   'Ended without saving': 'Terminado sin guardar',
   'Counted by': 'Conteo de',
-  'Counted amount saved. An owner or manager finalizes it.': 'Cantidad contada guardada. Un dueño o gerente termina el conteo.',
+  'Counted amount saved. An owner or manager finalizes it.': 'Cantidad contada guardada. El dueño o un gerente termina el conteo.',
   'This count isn’t finished': 'Este conteo no está terminado',
   'Start over': 'Empezar de nuevo',
   'Somebody': 'Alguien',

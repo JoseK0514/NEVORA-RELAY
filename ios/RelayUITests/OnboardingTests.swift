@@ -78,7 +78,7 @@ final class OnboardingTests: RelayUITestCase {
         capture("05-setup-resumed")
 
         // Routing: each POS category goes to its stations in one step. Mains need both.
-        tap("setup-routing")
+        tap("setup-stations")
         route("Mains", to: ["Grill", "Assembly"])
         capture("06-category-routing")
         route("Sides", to: ["Assembly"])
@@ -160,8 +160,10 @@ final class OnboardingTests: RelayUITestCase {
         // Part 2, stock. A recipe for a best seller, with its ingredient created inside the editor.
         reveal("setup-recipes", "the recipes step")
         tap("setup-recipes", opening: "coverage-summary")
-        XCTAssertEqual(element("coverage-summary").label, "0 of 6 items track stock")
-        tap("bestseller-Burger", opening: "recipe-name")
+        XCTAssertEqual(element("coverage-summary").label, "0 of 6 dishes track stock")
+        reveal("menu-Burger", "Burger among the dishes without a recipe")
+        tap("menu-Burger", opening: "menu-write-recipe")
+        tap("menu-write-recipe", opening: "recipe-name")
         if !element("component-ingredient").exists { tap("add-component") }
         tap("component-new")
         type("Ground beef", into: "new-ingredient-name")
@@ -172,9 +174,13 @@ final class OnboardingTests: RelayUITestCase {
         waitUntil("the create form closes", timeout: 20) { !self.element("new-ingredient-create").exists }
         type("0.15", into: "component-amount")
         capture("10-recipe-with-new-ingredient")
-        tap("sheet-confirm")
-        waitFor(element("tracked-Burger"), "Burger listed as tracking stock", timeout: 40)
-        XCTAssertEqual(element("coverage-summary").label, "1 of 6 items tracks stock")
+        app.buttons["Publish"].firstMatch.tap()
+        // Back on the dish, which has its recipe already. Nothing else was changed, so it is only closed.
+        waitUntil("the recipe is published", timeout: 40) { !self.element("recipe-name").exists && self.element("menu-write-recipe").label.contains("Edit recipe") }
+        app.buttons["Cancel"].firstMatch.tap()
+        waitUntil("the dish closes", timeout: 20) { !self.element("menu-write-recipe").exists }
+        waitUntil("Burger is counted as tracking stock", timeout: 30) { self.element("coverage-summary").label == "1 of 6 dishes tracks stock" }
+        XCTAssertFalse(element("menu-Burger").exists, "Burger has left the dishes without a recipe")
         let menuItems = try (api.get("/menu")["items"] as? [[String: Any]]) ?? []
         let burger = try XCTUnwrap(menuItems.first { $0["name"] as? String == "Burger" }, "Burger is on the imported menu")
         XCTAssertEqual(burger["recipeName"] as? String, "Burger", "The recipe written for Burger is linked to it")
@@ -257,8 +263,9 @@ final class OnboardingTests: RelayUITestCase {
         XCTAssertFalse(element("lock-device").exists, "A wrong PIN must not unlock the device")
     }
 
-    /// Sends one menu category to stations, from the category routing screen.
+    /// Sends one menu category to its stations, with the button beside its name in Menu.
     private func route(_ category: String, to stations: [String], file: StaticString = #filePath, line: UInt = #line) {
+        reveal("category-\(category)", "the \(category) category", file: file, line: line)
         tap("category-\(category)", opening: "category-station-\(stations[0])", file: file, line: line)
         for station in stations { toggleOn("category-station-\(station)", file: file, line: line) }
         tap("sheet-confirm", file: file, line: line)
@@ -386,7 +393,9 @@ final class OwnerFormTests: RelayUITestCase {
     }
 
     func testStationMenuHitArea() {
-        openSetup("more-stations")
+        openSetup("more-menu")
+        scroll(to: element("menu-stations"), "Stations at the end of Menu", maxSwipes: 20)
+        tap("menu-stations", opening: "add-station")
         scroll(to: element("station-options-Grill"), "Grill options")
         expectTarget("station-options-Grill")
     }

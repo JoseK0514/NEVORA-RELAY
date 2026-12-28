@@ -100,22 +100,23 @@ Ticket 0042, two burgers, held at the POS. The command prints the order id (`ord
   replacement**, one burger, pick or type a reason, **Send to kitchen**.
   A second run opens; the first handoff stays in the history. Cook and hand it off: beef ends at
   4.550.
-- **A change mid-cook.** **Setup → Simulated POS**, open a ticket, change a quantity after
+- **A change mid-cook.** **Setup → More → Simulated POS**, open a ticket, change a quantity after
   cooking has started. The pass shows a decision to make instead of changing the ticket
   silently.
 - **A count.** **Inventory → an ingredient → Count**. Enter what is on the shelf; on hand
   becomes that number and the difference is kept in the history.
-  For a count that takes a while: **Details → Count while stock is moving**. Deliveries
-  recorded before you finalize are carried forward.
-- **The day so far.** **Today** shows orders completed, average time, late orders, remakes,
-  items running low and items wasted. Tap a number to see the list behind it. The target time
-  that makes an order late is under **Setup → Restaurant settings**.
-- **A new restaurant, from nothing.** Sign out, **Set up a restaurant**. The checklist has two
-  parts. Part 1 gets the kitchen live: connect the POS, add stations (Grill, Fryer, Prep and
-  Pickup are one tap each), send each menu category to its stations, pair a screen, send a test
-  ticket. Part 2 is stock, and can wait: write a recipe for a best seller (an ingredient that
-  is not in the list is created right there), then type what is on the shelf in **Opening
-  count**. **Today** shows how many menu items track stock.
+  If a ticket or a delivery moves that stock while you count, Relay asks one question when you
+  save: did you count before or after it?
+- **The day so far.** **Today** starts with what needs you, each thing with its next step. Under
+  it are the orders, average time, late orders, and remakes and waste. Tap a number to see the
+  list behind it, or the arrows beside the date for an earlier day. The target time that makes
+  an order late is under **Setup → Restaurant**.
+- **A new restaurant, from nothing.** Sign out, **Set up a restaurant**. The checklist has four
+  steps: connect the POS, set up your stations (Grill, Fryer, Prep and Pickup are one tap each,
+  then send each menu category to its stations), add your screens and cooks (one tap on a
+  station makes a screen's code), and send a test ticket. Stock comes after that and can wait:
+  write a recipe for a best seller (an ingredient that is not in the list is created right
+  there), then type what is on the shelf. **Setup → Menu** shows how many dishes track stock.
 - **A lost connection.** `./scripts/dev-down` while the app is open. A banner says
   **Reconnecting** and gives the time the screen was last updated. `./scripts/dev-up` and it
   catches up.

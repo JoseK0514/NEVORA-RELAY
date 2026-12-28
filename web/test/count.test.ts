@@ -9,7 +9,7 @@ import { againText, type Answer, type CountServer, CountSession, movesAfter, mov
 import type { IngredientDetail, StockCount } from '../src/owner/stock/types.ts';
 
 const beef: IngredientDetail = JSON.parse(readFileSync(new URL('../../contracts/fixtures/ingredient-beef.json', import.meta.url), 'utf8'));
-const refused = (code: string) => new ApiError('server', code, { status: 409, code });
+const refused = (code: string) => new ApiError('server', code, 409, code);
 const lost = () => new ApiError('unreachable', 'No connection');
 const minus = (a: string, b: string) => total([a, sign(b) === -1 ? magnitude(b) : `-${b}`]);
 

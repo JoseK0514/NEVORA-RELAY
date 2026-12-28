@@ -133,51 +133,34 @@ final class OwnerTourTests: RelayUITestCase {
         checkpoints.append("2 lb received for an ingredient kept in kg: \(beefBefore) + 0.907185 = \(beefAfter)")
         goBack()
 
-        // A count of soda cans: 45 counted, then 24 delivered before the count is finalized.
-        // Finalizing keeps the delivery: 45 + 24 = 69.
+        // A count of soda cans: 45 counted, and 24 arrive before Save. The app asks which came first.
+        // Counted before the delivery, so both are there: 45 + 24 = 69.
+        app.swipeDown()
         scroll(to: element("ingredient-Soda cans"), "Soda cans in the list")
         tap("ingredient-Soda cans")
-        // The count that keeps later deliveries is under Details. Starting it opens the
-        // counted-amount sheet directly.
-        scroll(to: element("ingredient-details"), "Details on the ingredient")
-        tap("ingredient-details")
-        scroll(to: element("action-count-long"), "Count while stock is moving")
-        tap("action-count-long", timeout: 30)
+        tap("action-count", opening: "quantity-field")
+        let soda = try XCTUnwrap((api.get("/inventory")["ingredients"] as? [[String: Any]])?.first { $0["name"] as? String == "Soda cans" }?["id"] as? String)
+        try api.command("inventory.receive", ["ingredientId": soda, "quantity": "24", "unit": "each"])
         type("45", into: "quantity-field")
         tap("sheet-confirm")
-        waitFor(element("count-finalize"), "Finalize count", timeout: 30)
-        goBack()
-        scroll(to: element("action-receive"), "Add stock", direction: .down)
-        tap("action-receive")
-        type("24", into: "quantity-field")
-        tap("sheet-confirm")
-        Thread.sleep(forTimeInterval: 1.5)
-        scroll(to: element("count-finalize"), "Finalize count")
-        tap("count-finalize")
-        waitUntil("the count is finalized with the later delivery kept", timeout: 30) { Decimal(string: (try? api.stock("Soda cans").onHand) ?? "") == 69 }
-        checkpoints.append("Count with a delivery before finalizing: soda cans \(try api.stock("Soda cans"))")
-        scroll(to: element("stock-on-hand"), "the stock figures", direction: .down)
+        let question = waitFor(app.alerts.firstMatch, "the question about the delivery", timeout: 30)
+        XCTAssertTrue(question.staticTexts["24 each came in while you counted."].exists, "saw “\(question.label)”")
+        capture("06-count-question")
+        question.buttons["Before"].tap()
+        waitUntil("the count is finished with the delivery kept", timeout: 30) { Decimal(string: (try? api.stock("Soda cans").onHand) ?? "") == 69 }
+        checkpoints.append("Count with a delivery before Save: soda cans \(try api.stock("Soda cans"))")
         waitUntil("the screen shows 69 on hand", timeout: 30) { self.element("stock-on-hand").label.contains("69") }
-        capture("06-count-finalized")
+        XCTAssertFalse(element("count-record").exists, "No count is left open")
+        capture("06-count-finished")
 
-        // A count in one step: 68 cans are on the shelf, so the books become 68.
-        tap("action-count", timeout: 30)
+        // Nothing moves this time, so nothing is asked: 68 cans are on the shelf.
+        tap("action-count", opening: "quantity-field")
         type("68", into: "quantity-field")
         tap("sheet-confirm")
-        waitUntil("the one-step count is on the server", timeout: 30) { Decimal(string: (try? api.stock("Soda cans").onHand) ?? "") == 68 }
-        checkpoints.append("Count in one step: soda cans \(try api.stock("Soda cans"))")
+        waitUntil("the count is on the server", timeout: 30) { Decimal(string: (try? api.stock("Soda cans").onHand) ?? "") == 68 }
+        checkpoints.append("Count with nothing moving: soda cans \(try api.stock("Soda cans"))")
         waitUntil("the screen shows 68 on hand", timeout: 30) { self.element("stock-on-hand").label.contains("68") }
-        capture("06b-count-one-step")
-        goBack()
-
-        // Recipes live with the stock they use.
-        scroll(to: element("inventory-recipes"), "Recipes in Inventory", direction: .down)
-        tap("inventory-recipes")
-        waitUntil("recipes finish loading", timeout: 40) {
-            !self.app.activityIndicators.firstMatch.exists && !self.app.staticTexts["Couldn’t load"].exists
-        }
-        Thread.sleep(forTimeInterval: 0.8)
-        capture("06c-recipes")
+        capture("06b-count-without-question")
         goBack()
 
         // Everything under Setup opens and loads from the server.
@@ -187,7 +170,7 @@ final class OwnerTourTests: RelayUITestCase {
         // First what is one tap away, then what waits under More. `under` is the row that leads there.
         let areas: [(id: String, name: String, under: String?)] = [
             ("more-menu", "menu", nil), ("more-team", "team-and-devices", nil), ("more-integration", "integration", "more-settings"), ("more-settings", "restaurant", nil),
-            ("my-account", "my-account", nil), ("more-setup", "setup", "more-more"), ("more-exceptions", "problems", "more-more"), ("more-now", "right-now", "more-more"),
+            ("my-account", "my-account", nil), ("more-setup", "setup", "more-more"), ("more-exceptions", "problems", "more-more"),
             ("more-audit", "audit", "more-more"), ("more-support", "support-access", "more-more"), ("more-simpos", "simulated-pos", "more-more"),
         ]
         var number = 7
@@ -208,7 +191,13 @@ final class OwnerTourTests: RelayUITestCase {
             capture(String(format: "%02d-%@", number, area.name))
             number += 1
             switch area.id {
-            case "more-menu": try closeStation(closing, api)
+            case "more-menu":
+                openAllRecipes()
+                scroll(to: element("menu-stations"), "Stations at the end of Menu")
+                tap("menu-stations", opening: "add-station")
+                capture("menu-stations")
+                try closeStation(closing, api)
+                goBack()
             case "more-team": makePasswordCode()
             case "more-exceptions": try routeWaitingDish(stuck, api)
             default: break
@@ -238,6 +227,15 @@ final class OwnerTourTests: RelayUITestCase {
     private func menuItem(_ name: String, _ api: OwnerAPI) throws -> (id: String, stationIds: [String]) {
         let item = try XCTUnwrap((api.get("/menu")["items"] as? [[String: Any]])?.first { $0["name"] as? String == name }, "\(name) is on the menu")
         return (try XCTUnwrap(item["id"] as? String), item["stationIds"] as? [String] ?? [])
+    }
+
+    /// The recipes, also those for dishes that are not on the menu, are at the end of Menu.
+    private func openAllRecipes() {
+        scroll(to: element("menu-all-recipes"), "All recipes at the end of Menu", maxSwipes: 20)
+        tap("menu-all-recipes")
+        waitFor(element("recipe-Fries"), "the recipes", timeout: 40)
+        capture("06c-recipes")
+        goBack()
     }
 
     /// A station that dishes still go to is not removed: the app offers to move its work, then removes it.

@@ -941,40 +941,6 @@ struct ZoneNote: View {
     }
 }
 
-/// On hand, reserved and available, always shown as three separate numbers.
-struct StockFigures: View {
-    let onHand: String
-    let reserved: String
-    let available: String
-    let unit: String
-
-    var body: some View {
-        // Side by side while the numbers fit on their line: a number is never broken in the middle.
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: 12) { figures }
-            VStack(alignment: .leading, spacing: 8) { figures }
-        }
-    }
-
-    @ViewBuilder private var figures: some View {
-        figure(String(localized: "On hand"), onHand, id: "stock-on-hand")
-        figure(String(localized: "Reserved"), reserved, id: "stock-reserved")
-        figure(String(localized: "Available"), available, id: "stock-available")
-    }
-
-    private func figure(_ label: String, _ value: String, id: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(.caption).foregroundStyle(Color.quiet)
-            Text(Quantity.display(value, unit: unit))
-                .font(.title3.weight(.semibold))
-                .monospacedDigit()
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier(id)
-    }
-}
-
 /// The restaurant's target time for a ticket, in minutes, for the screens under a kitchen board.
 private struct TicketTargetMinutesKey: EnvironmentKey {
     static let defaultValue = KitchenWork.defaultTargetMinutes

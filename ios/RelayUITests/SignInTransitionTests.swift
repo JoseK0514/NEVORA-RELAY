@@ -79,10 +79,10 @@ extension SignInTransitionTests {
         signIn()
         waitFor(element("today-completed"), "Today", timeout: 60)
         openTab("Inventory")
-        let recipes = waitFor(element("inventory-recipes"), "Inventory")
-        let recipesY = recipes.frame.minY
+        let beef = waitFor(element("ingredient-Ground beef"), "Inventory")
+        let beefY = beef.frame.minY
         capture("motion-inventory")
-        XCTAssertEqual(recipes.frame.minY, recipesY, accuracy: 2, "Inventory keeps its first layout")
+        XCTAssertEqual(beef.frame.minY, beefY, accuracy: 2, "Inventory keeps its first layout")
         openTab("Today")
         for (id, title) in [("today-completed", "Orders"), ("today-average", "Time per order"),
                             ("today-late", "Late orders"), ("today-remakes", "Remakes and waste")] {
