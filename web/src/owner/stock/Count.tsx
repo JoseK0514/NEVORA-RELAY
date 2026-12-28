@@ -240,6 +240,11 @@ function OpenCount({ count, unit, finalizing, onFinalize, onEnter, onDiscard }: 
         <div className="s-inset s-inset-row">
           {finalizes ? <ActionButton title={t('Finalize count')} icon="seal" pending={finalizing} onClick={onFinalize} testId="count-finalize" /> : null}
           <ActionButton title={counted === null ? t('Enter counted amount') : t('Change counted amount')} icon="pencil" kind={counted === null ? 'action' : 'plain'} onClick={onEnter} testId="count-record" />
+        </div>
+      ) : null}
+      {/* Last, and apart from the two that people come here for. */}
+      {owner.can('inventory.manage') ? (
+        <div className="s-inset">
           <ActionButton title={t('Discard this count')} kind="plain" onClick={onDiscard} testId="count-discard" />
         </div>
       ) : null}

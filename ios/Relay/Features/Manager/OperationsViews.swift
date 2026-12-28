@@ -553,7 +553,7 @@ struct ExceptionsScreen: View {
             ValueRow(label: String(localized: "Raised"), value: Format.dateTime(item.createdAt, timeZone: workspace.timeZone))
             if item.status == "open" {
                 if item.canRecordOutcome && workspace.can("exceptions.manage") {
-                    Button(item.isJob ? "Close notice…" : "Resolve…") { step = .resolve(item) }
+                    Button(item.isJob ? "Close notice…" : "Close problem…") { step = .resolve(item) }
                         .frame(minHeight: 44)
                         .disabled(runner.busy || loader.stale)
                         .accessibilityIdentifier("resolve-exception")
@@ -641,8 +641,8 @@ struct ResolveExceptionSheet: View {
     }
 
     var body: some View {
-        FormSheet(title: item.isJob ? String(localized: "Close notice") : String(localized: "Resolve"),
-                  confirmTitle: item.isJob ? String(localized: "Close notice") : String(localized: "Resolve"),
+        FormSheet(title: item.isJob ? String(localized: "Close notice") : String(localized: "Close problem"),
+                  confirmTitle: item.isJob ? String(localized: "Close notice") : String(localized: "Close problem"),
                   confirmDisabled: !ReasonField.valid(note), runner: runner, confirm: submit) {
             FormSection { Text(item.closingEffect == nil ? item.summary : item.title) }
             FormSection {
@@ -945,7 +945,7 @@ struct LocationSettingsScreen: View {
     var body: some View {
         Form {
             FormSection {
-                TextField("Name", text: $name).properName().accessibilityIdentifier("location-name")
+                TextField("Location name", text: $name).properName().accessibilityIdentifier("location-name")
                 NavigationLink {
                     TimeZonePicker(selection: $timezone)
                 } label: {
@@ -1186,7 +1186,7 @@ struct RecoveryScreen: View {
             }
             .refreshable { await load() }
         }
-        .navigationTitle("Recovery")
+        .navigationTitle("Backup recovery")
         .sheet(item: $counting) { item in
             RecoveryCountSheet(balance: item.balance) { quantity in
                 try await model.command("recovery.decide", Self.decision(item.caseId, "stock", item.balance.ingredientId, "set_counted", quantity))

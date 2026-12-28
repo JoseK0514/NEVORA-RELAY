@@ -136,7 +136,7 @@ await run({ name: 'demo', database: 'relay_test_webdemo', seed: false, folders: 
   await go(page, '/today');
   await id(page, 'demo-send').click();
   await id(page, 'refusal').waitFor();
-  check(/12 orders are already open/.test(await text(page, 'refusal')) && (await calledPretend(page)).length === 0, 'one order too many is refused in plain words');
+  check((await text(page, 'refusal')).includes('The kitchen has 12 open orders. Finish one, then send another.') && (await calledPretend(page)).length === 0, 'one order too many is refused in plain words');
   await measure(page, 'too many orders');
   await id(page, 'refusal').getByRole('button', { name: 'OK' }).click();
 

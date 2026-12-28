@@ -26,6 +26,9 @@ struct StockMoves: Equatable {
 
     /// Below zero when more left than came in.
     let net: Decimal
+    /// Whether anything moved at all. A delivery and as much used add up to nothing, and still
+    /// somebody may have counted between the two.
+    let happened: Bool
     let cause: Cause
     /// Somebody put the books right meanwhile. Nothing left the shelf for it, but a count that was
     /// open then can no longer be finished: what it expected is not true any more.
@@ -40,6 +43,7 @@ struct StockMoves: Equatable {
         // for one from before the window too: what was counted is what is there.
         let takenBack = Set(window.compactMap(\.correctsMovementId))
         let real = window.filter { !Self.bookEntries.contains($0.kind) && $0.correctsMovementId == nil && !takenBack.contains($0.id) }
+        happened = !real.isEmpty
         net = real.compactMap { Quantity.decimal($0.quantity) }.reduce(0, +)
         booksChanged = window.contains { Self.bookEntries.contains($0.kind) }
         switch Set(real.map(\.kind)) {
@@ -58,6 +62,7 @@ struct StockMoves: Equatable {
         case .waste: return String(localized: "\(amount) went to waste while you counted.")
         case .deliveries: return String(localized: "\(amount) came in while you counted.")
         case .several:
+            if net == 0 { return String(localized: "Stock came in and went out while you counted.") }
             return net < 0 ? String(localized: "On hand went down by \(amount) while you counted.") : String(localized: "On hand went up by \(amount) while you counted.")
         }
     }

@@ -233,6 +233,38 @@ final class CountSessionTests: XCTestCase {
         XCTAssertEqual(shelf.sent.filter { $0 == "inventory.finalizeCount" }.count, 1)
     }
 
+    func testTheAnswerToFinalizeWasLostAndTheAmountChanged() async throws {
+        let shelf = Shelf()
+        let count = try await shelf.start()
+        shelf.after["inventory.finalizeCount"] = { throw UnansweredWrite() }
+        _ = try? await count.save("4.8", unit: "kg")
+        guard case let .saved(saved) = try await count.save("4.5", unit: "kg") else { return XCTFail("The first amount was saved") }
+        XCTAssertEqual(saved.earlier, Quantity.display("4.8", unit: "kg"))
+        XCTAssertEqual(saved.onHand, "4.8")
+        XCTAssertEqual(shelf.onHand, Decimal(string: "4.8"))
+    }
+
+    func testTheAnswerToDroppingItsOwnCountWasLost() async throws {
+        let shelf = Shelf()
+        let count = try await shelf.start()
+        shelf.move("consumption", "-0.150")
+        _ = asked(try await count.save("4.8", unit: "kg"))
+        shelf.after["inventory.voidCount"] = { throw UnansweredWrite() }
+        _ = try? await count.answer(.after)
+        let step = try await count.save("4.8", unit: "kg")
+        XCTAssertEqual(step, .again(.interrupted), "no other device is blamed")
+    }
+
+    func testADeliveryAndAsMuchUsedIsStillAsked() async throws {
+        let shelf = Shelf()
+        let count = try await shelf.start()
+        shelf.move("receipt", "1")
+        shelf.move("consumption", "-1")
+        let moves = asked(try await count.save("6", unit: "kg"))
+        XCTAssertEqual(moves?.sentence(unit: "kg"), "Stock came in and went out while you counted.")
+        XCTAssertEqual(shelf.onHand, 5)
+    }
+
     func testAnotherDeviceEndedTheCount() async throws {
         let shelf = Shelf()
         let count = try await shelf.start()

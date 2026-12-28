@@ -486,8 +486,11 @@ struct LoadedContent<Value, Content: View>: View {
     }
 
     var body: some View {
-        if let value = loader.value, mayChange {
-            content(value)
+        // Made as soon as there is a value, also while it still waits to be shown. SwiftUI only tells a page
+        // about its own state once the page has read it: without this, what arrives during the slide is lost.
+        let ready = loader.value.map { content($0) }
+        if let ready, mayChange {
+            ready
                 .modifier(ArrivesSoftly(waited: waited))
                 .safeAreaInset(edge: .top, spacing: 0) {
                     if let notice {
@@ -644,22 +647,28 @@ final class ActionRunner: ObservableObject {
             try await operation()
             if let success { confirm(success) }
             return true
-        } catch is CancellationError {
+        } catch {
+            fail(error)
             return false
-        } catch let error as APIError {
+        }
+    }
+
+    /// Shows why something did not go through, also when it was asked for outside of an action.
+    func fail(_ error: Error) {
+        switch error {
+        case is CancellationError:
+            return
+        case let error as APIError:
             // An ended or locked session is announced by the screen the app moves to; a wrong
             // password or PIN has the same status but must be shown here.
-            if (error.isSessionEnded && !error.isWrongSecret) || error.isLocked { return false }
+            if (error.isSessionEnded && !error.isWrongSecret) || error.isLocked { return }
             let reasons: [String]
             if case let .server(_, _, _, serverReasons, _) = error { reasons = serverReasons } else { reasons = [] }
             failure = Failure(title: error.title, message: error.message, reasons: reasons, code: error.code)
-            return false
-        } catch let error as UnansweredWrite {
+        case let error as UnansweredWrite:
             failure = Failure(title: error.title, message: error.message, reasons: [])
-            return false
-        } catch {
+        default:
             failure = Failure(title: String(localized: "Couldn’t do that"), message: error.userMessage, reasons: [])
-            return false
         }
     }
 }

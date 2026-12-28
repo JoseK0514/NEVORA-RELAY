@@ -64,7 +64,7 @@ function Shape({ part }: { part: Part }) {
           {part.end === false ? null : <div className="sk-field s-segments" />}
           {part.foot ? (
             <p className="s-tools-note">
-              <Bar width="13em" />
+              <Bar width="min(13em, 100%)" />
             </p>
           ) : null}
         </div>

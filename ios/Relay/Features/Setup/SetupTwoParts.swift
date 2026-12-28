@@ -83,7 +83,7 @@ struct TestTicketScreen: View {
             }
             .refreshable { await load() }
         }
-        .navigationTitle("Send a test ticket")
+        .navigationTitle("Ring up a test order")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: live.changeCount) { await load() }
         .task(id: live.changeCount) {
@@ -222,7 +222,7 @@ struct OpeningCountScreen: View {
                 AccessibilityNotification.Announcement("\(new.name). \(Self.enterANumber)").post()
             }
         }
-        .navigationTitle("Opening count")
+        .navigationTitle("Count what you have")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: live.changeCount) { await load() }
         .actionFeedback(runner)

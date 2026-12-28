@@ -24,7 +24,7 @@ struct SetupGroup: Identifiable, Equatable {
         case .pos: return String(localized: "Connect your POS")
         case .stations: return String(localized: "Set up your stations")
         case .people: return String(localized: "Add your screens and cooks")
-        case .test: return String(localized: "Send a test ticket")
+        case .test: return String(localized: "Ring up a test order")
         case .recipes: return String(localized: "Write recipes")
         case .count: return String(localized: "Count what you have")
         }
@@ -37,7 +37,7 @@ struct SetupGroup: Identifiable, Equatable {
         case "pos_connect": return String(localized: "Orders come from it")
         case "pos_map": return String(localized: "Next: choose its location")
         case "menu": return String(localized: "Next: bring in the menu")
-        case "stations": return String(localized: "Grill, Fry, Cold: wherever food is made")
+        case "stations": return String(localized: "Grill, Fryer, Prep: wherever food is made")
         case "routing": return String(localized: "Next: choose where each dish is made")
         case "device": return String(localized: "A tablet for each station")
         case "team": return String(localized: "Next: invite your cooks")

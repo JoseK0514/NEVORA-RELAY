@@ -51,7 +51,7 @@ struct InventoryScreen: View {
                         // With nothing above it, it is simply the list.
                         FormSection { rows(rest) } footer: { Text("These are estimates until you count.") }
                     } else {
-                        FormSection { rows(rest) } header: { Text("In stock") } footer: { Text("These are estimates until you count.") }
+                        FormSection { rows(rest) } header: { Text("Everything else") } footer: { Text("These are estimates until you count.") }
                     }
                 }
                 if words.isEmpty { recipes(inventory) }
@@ -120,6 +120,24 @@ struct InventoryScreen: View {
                 }
                 .accessibilityIdentifier("inventory-recipes")
             }
+            // They cannot put it right, and still have to know which dishes the numbers leave out.
+            if !inventory.missingCoverage.isEmpty {
+                FormSection {
+                    ForEach(inventory.missingCoverage) { dish in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(dish.name).font(.headline)
+                            if dish.missingRecipe { Text("No recipe · stock not tracked").font(.subheadline).foregroundStyle(Color.quiet) }
+                            if dish.unrouted { Text("No station · tickets will be blocked").font(.subheadline).foregroundStyle(Color.statusWarning) }
+                        }
+                        .frame(minHeight: 44)
+                        .accessibilityElement(children: .combine)
+                    }
+                } header: {
+                    Text("Menu items not fully set up")
+                } footer: {
+                    Text("The owner or a manager can finish them in Menu.")
+                }
+            }
         }
     }
 
@@ -153,9 +171,35 @@ struct IngredientRow: View {
         var parts = [String(localized: "\(Quantity.display(ingredient.onHand, unit: ingredient.baseUnit)) on hand")]
         if let held = Quantity.decimal(ingredient.reserved), held != 0 {
             parts.append(String(localized: "\(Quantity.display(ingredient.reserved, unit: ingredient.baseUnit)) held for tickets"))
+            // More is promised than there is: without this, "Below zero" stands beside an amount that is not.
+            if ingredient.status == "negative", let left = Quantity.decimal(ingredient.available), left < 0 {
+                parts.append(String(localized: "\(Quantity.display("\(left.magnitude)", unit: ingredient.baseUnit)) short"))
+            }
         }
         if ingredient.openCountId != nil { parts.append(String(localized: "count in progress")) }
         return parts.joined(separator: " · ")
+    }
+}
+
+/// An amount with its name above it, like the unit buttons: the name stays when a number is typed, and
+/// has the whole width at every text size.
+struct AmountField: View {
+    let label: String
+    @Binding var text: String
+    let identifier: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(label)
+                .font(.subheadline)
+                .foregroundStyle(Color.quiet)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityHidden(true)
+            TextField(label, text: $text, prompt: Text(verbatim: "0"))
+                .keyboardType(.decimalPad)
+                .frame(minHeight: 44)
+                .accessibilityIdentifier(identifier)
+        }
     }
 }
 
@@ -185,8 +229,8 @@ struct AddIngredientSheet: View {
                 Text("You can’t change this unit later. You can add pack sizes.")
             }
             FormSection {
-                amountField(String(localized: "On hand now (\(Quantity.unitLabel(unit)))"), text: $opening, identifier: "ingredient-opening")
-                amountField(String(localized: "Warn when below (\(Quantity.unitLabel(unit)))"), text: $threshold, identifier: "ingredient-threshold")
+                AmountField(label: String(localized: "On hand now (\(Quantity.unitLabel(unit)))"), text: $opening, identifier: "ingredient-opening")
+                AmountField(label: String(localized: "Warn when below (\(Quantity.unitLabel(unit)))"), text: $threshold, identifier: "ingredient-threshold")
             } footer: {
                 // Under the last field: said above, it would move the field being typed in.
                 if [opening, threshold].contains(where: Quantity.isWrong) {
@@ -195,22 +239,6 @@ struct AddIngredientSheet: View {
                     Text("Type a name to add it.").foregroundStyle(Color.statusCritical)
                 }
             }
-        }
-    }
-
-    /// Named above, like the unit buttons: the name stays when a number is typed, and has the whole
-    /// width at every text size.
-    private func amountField(_ label: String, text: Binding<String>, identifier: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(label)
-                .font(.subheadline)
-                .foregroundStyle(Color.quiet)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityHidden(true)
-            TextField(label, text: text, prompt: Text(verbatim: "0"))
-                .keyboardType(.decimalPad)
-                .frame(minHeight: 44)
-                .accessibilityIdentifier(identifier)
         }
     }
 
@@ -368,7 +396,7 @@ struct IngredientDetailScreen: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Details")
-                                Text("History, pack sizes, warning level, recipes")
+                                Text("Name, warning level, pack sizes, history")
                                     .font(.footnote)
                                     .foregroundStyle(Color.quiet)
                             }
@@ -542,9 +570,6 @@ struct IngredientDetailScreen: View {
                 }
                 .frame(minHeight: 44)
                 .accessibilityIdentifier("count-record")
-                Button("Discard this count", role: .destructive) { voiding = count }
-                    .frame(minHeight: 44)
-                    .accessibilityIdentifier("count-discard")
             }
         } header: {
             Text("Count in progress")
@@ -562,6 +587,14 @@ struct IngredientDetailScreen: View {
                 }
             } footer: {
                 Text("Relay keeps what you received or used after the count started.")
+            }
+        }
+        // Last, and apart from the two that people come here for.
+        if workspace.can("inventory.manage") {
+            FormSection {
+                Button("Discard this count", role: .destructive) { voiding = count }
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("count-discard")
             }
         }
     }
@@ -655,7 +688,8 @@ struct IngredientDetailScreen: View {
         case let .saved(saved)?:
             runner.confirm(saved.waits
                 ? String(localized: "Counted amount saved. An owner or manager finalizes it.")
-                : Self.withOnHand(Self.countSaved(saved.adjustment, unit: unit), saved.onHand, unit: unit))
+                : Self.withOnHand(saved.earlier.map { String(localized: "Your first amount, \($0), was already saved. To change it, count again.") }
+                    ?? Self.countSaved(saved.adjustment, unit: unit), saved.onHand, unit: unit))
         case let .again(why)?:
             runner.failure = ActionRunner.Failure(title: String(localized: "Nothing was saved"), message: why.words, reasons: [])
         case nil:
@@ -1040,9 +1074,7 @@ struct ConversionSheet: View {
                 TextField("Pack name, e.g. case", text: $name)
                     .textInputAutocapitalization(.never)
                     .accessibilityIdentifier("pack-name")
-                TextField("\(Quantity.unitLabel(ingredient.baseUnit)) in one pack", text: $amount)
-                    .keyboardType(.decimalPad)
-                    .accessibilityIdentifier("pack-amount")
+                AmountField(label: String(localized: "\(Quantity.unitLabel(ingredient.baseUnit)) in one pack"), text: $amount, identifier: "pack-amount")
             } footer: {
                 if Quantity.isWrong(amount) {
                     Text("Enter a number, for example 5 or 2.5.").foregroundStyle(Color.statusCritical)
@@ -1076,8 +1108,7 @@ struct ThresholdSheet: View {
         FormSheet(title: String(localized: "Low-stock warning"), confirmTitle: String(localized: "Save"),
                   confirmDisabled: !amount.isEmpty && Quantity.parseInput(amount) == nil, runner: runner, confirm: submit) {
             FormSection {
-                TextField("Warn when available is below (\(Quantity.unitLabel(ingredient.baseUnit)))", text: $amount)
-                    .keyboardType(.decimalPad)
+                AmountField(label: String(localized: "Warn when available is below (\(Quantity.unitLabel(ingredient.baseUnit)))"), text: $amount, identifier: "threshold-amount")
             } footer: {
                 if Quantity.isWrong(amount) {
                     Text("Enter a number, for example 5 or 2.5.").foregroundStyle(Color.statusCritical)

@@ -126,3 +126,21 @@ export function ThresholdSheet({ ingredient, onClose, done }: { ingredient: Ingr
     </FormSheet>
   );
 }
+
+/** Another name for the same ingredient. The server refuses one that another ingredient has. */
+export function RenameSheet({ ingredient, onClose, done }: { ingredient: IngredientInfo; onClose: () => void; done: (name: string) => void }) {
+  const owner = useOwner();
+  const runner = useActions();
+  const [name, setName] = useState(ingredient.name);
+  const typed = name.trim();
+  const submit = async () => {
+    const ok = await runner.run('rename', () => owner.command('inventory.updateIngredient', { ingredientId: ingredient.id, name: typed }));
+    if (ok) done(typed);
+    return ok;
+  };
+  return (
+    <FormSheet title={t('Rename')} confirm={t('Save')} disabled={!typed || typed === ingredient.name} runner={runner} submit={submit} onClose={onClose} testId="rename-sheet">
+      <TextField label={t('Name')} value={name} onChange={setName} testId="rename-ingredient" />
+    </FormSheet>
+  );
+}

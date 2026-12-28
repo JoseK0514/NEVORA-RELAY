@@ -349,14 +349,12 @@ struct RedeemInvitationView: View {
                     help(.code, "invite-code-problem", String(localized: "The person who invited you has it."))
                 }
                 FormSection {
-                    Toggle("I worked here before", isOn: $workedBefore)
+                    Toggle("I’ve used Relay before", isOn: $workedBefore)
                         .accessibilityIdentifier("invite-worked-before")
                     if workedBefore {
                         Toggle("I forgot my password", isOn: $forgotOld)
                             .accessibilityIdentifier("invite-new-password")
                     }
-                } footer: {
-                    Text("Also turn it on if you use Relay at another restaurant.")
                 }
                 FormSection {
                     // One field, so that what is typed stays when the choice above changes.

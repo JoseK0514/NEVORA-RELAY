@@ -54,7 +54,8 @@ test('a dish says what it uses, by the names of the ingredients', () => {
   const burger = recorded.items.find((i) => i.recipeId === recipes[0]?.id);
   assert.ok(burger);
   assert.equal(uses(burger, recipes), recipes[0]?.components.map((c) => c.ingredient).join(' · '));
-  assert.equal(uses(burger, null), burger.recipeName, 'the name of its recipe while the ingredients are not known');
+  assert.equal(uses({ ...burger, recipeName: 'House patty' }, null), 'House patty', 'the name of its recipe while the ingredients are not known');
+  assert.equal(uses({ ...burger, recipeName: 'Burger' }, null), 'Tracks stock', 'and not the name of the dish twice');
   assert.equal(uses({ ...burger, recipeName: null }, []), 'Current recipe');
   assert.equal(uses(dish('Cola', null), recipes), null);
 });

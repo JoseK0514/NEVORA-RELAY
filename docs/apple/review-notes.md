@@ -12,17 +12,17 @@ Entra con la cuenta de prueba. En Ajustes → Avisos, busca la orden 103 y toca 
 
 ## App Review notes · English
 
-Relay coordinates kitchen tickets and recipe stock on iPhone and iPad. This build connects to a separate test server with simulated orders. It takes no payments. Use the private sign-in fields provided in App Store Connect. The account opens Demo restaurant → Sample kitchen. The two waiting orders are fictional.
+Relay coordinates kitchen tickets and recipe stock on iPhone and iPad. This build connects to a separate test server with simulated orders. It takes no payments. Use the private sign-in fields provided in App Store Connect. The account opens the practice kitchen. The two waiting orders are fictional.
 
 1. Open Kitchen. Start and finish a portion. Other required stations must finish before Hand off is available. Inventory shows the recipe quantities used. Today opens the day’s totals.
-2. Setup → Demo restaurant lets you send another sample order. An item reported as made incorrectly can be replaced once for each recorded mistake. Starting the replacement consumes its ingredients.
+2. At the top of Setup, “Send an order to the kitchen” sends another practice order. An item reported as made incorrectly can be replaced once for each recorded mistake. Starting the replacement consumes its ingredients.
 3. For the optional missing-ticket exercise, use the separately prepared account. Open Setup → Exceptions → order 103 → Try again. The queue receipt is provisional. Verify one ticket on Kitchen and the worker outcome in Resolved.
 4. A second device is optional. Follow the pairing steps below to restrict that device to a station. Face ID is optional on a supported personal device.
 5. Setup → My account → Delete account ends the account. For this irreversible check use a separate disposable identity provided privately. Transfer or close any non-demo restaurant first. The change history keeps actions under Deleted account. Free text can still contain names.
 
 ## Notas para revisión · Español
 
-Relay organiza las órdenes de cocina y el inventario por receta. En esta versión todas las órdenes son de prueba y no se cobran pagos. Usa el acceso privado de App Store Connect. Abre Cocina, toca Empezar y luego Listo. Cuando todas las estaciones terminen, toca Entregar en el pase. Revisa el consumo en Inventario y el resumen en Hoy. En Ajustes → Restaurante de prueba puedes mandar otra orden de muestra. Para el ejercicio de la orden 103 usa la cuenta preparada para esa prueba. Reintento en cola significa que aún falta confirmación. Busca la orden en Cocina y revisa el aviso en Resuelto. Para eliminar una cuenta usa una cuenta desechable en Ajustes → Mi cuenta → Eliminar cuenta. El historial conserva las acciones sin el nombre de la persona.
+Relay organiza las órdenes de cocina y el inventario por receta. En esta versión todas las órdenes son de prueba y no se cobran pagos. Usa el acceso privado de App Store Connect. Abre Cocina, toca Empezar y luego Listo. Cuando todas las estaciones terminen, toca Entregar en el pase. Revisa el consumo en Inventario y el resumen en Hoy. En Ajustes, toca “Mandar una orden a la cocina” para enviar otra orden de práctica. Para el ejercicio de la orden 103 usa la cuenta preparada para esa prueba. Reintento en cola significa que aún falta confirmación. Busca la orden en Cocina y revisa el aviso en Resuelto. Para eliminar una cuenta usa una cuenta desechable en Ajustes → Mi cuenta → Eliminar cuenta. El historial conserva las acciones sin el nombre de la persona.
 
 ## Operator preparation
 

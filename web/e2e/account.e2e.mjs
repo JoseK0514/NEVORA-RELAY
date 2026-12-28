@@ -301,7 +301,7 @@ await run({ name: 'account', database: 'relay_test_webaccount' }, async (browser
   same(await id(phone, 'more-pin').count(), 0, 'a PIN, which belongs to a kitchen');
   await look(phone, 'account-without-restaurant');
   await id(phone, 'more-password').click();
-  same(await phone.locator('h1').innerText(), 'Create a password', 'the first password is created, not changed');
+  await eventually(() => phone.locator('h1').innerText(), 'Create a password', 'the first password is created, not changed', 1000);
   await id(phone, 'password-new').fill('relay-nora-2026');
   await id(phone, 'password-again').fill('relay-nora-2026');
   before = await count(nora);

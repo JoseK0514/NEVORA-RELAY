@@ -362,7 +362,8 @@ async function typeLikeAPerson(browser) {
   };
 }
 
-const PRACTICE = { en: /demo|sample|synthetic|simulat/i, es: /(?<!\p{L})(?:demo|muestra|prueba|sint[eé]tic|simulad)/iu };
+// "Muestra" is also what a sentence starts with that says "Shows".
+const PRACTICE = { en: /demo|sample|synthetic|simulat/i, es: /(?<!\p{L})(?:demo|(?:de|una|la) muestra|muestras|prueba|sint[eé]tic|simulad)/iu };
 /** What the page says, to the eye or to a screen reader, that would call the restaurant on it pretended. */
 export async function calledPretend(page, language = 'en') {
   const said = await page.evaluate(() => {

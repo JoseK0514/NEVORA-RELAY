@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { t } from '../../i18n.ts';
 import { ActionButton, Badge } from '../../ui/parts.tsx';
 import type { ActionRunner } from '../../model.ts';
@@ -9,14 +9,14 @@ import { display, signed } from '../quantity.ts';
 import { Link, useOpenedFrom } from '../router.tsx';
 import type { Part } from '../skeleton.tsx';
 import { useCounting } from './Count.tsx';
-import { Amount, giveBack, Remark } from './parts.tsx';
-import { ConversionSheet, StockEntrySheet, ThresholdSheet, type StockEntry } from './StockSheets.tsx';
+import { Amount, Remark } from './parts.tsx';
+import { ConversionSheet, RenameSheet, StockEntrySheet, ThresholdSheet, type StockEntry } from './StockSheets.tsx';
 import type { IngredientDetail, InventoryList, Movement, StockCount } from './types.ts';
 import { canReverse, dateTime, type History, movementTitle, movementTrace, withNewest, withOlder, withOnHand } from './words.ts';
 
 const PAGE = { limit: '100' };
 
-type OpenSheet = { kind: 'entry'; entry: StockEntry } | { kind: 'conversion' } | { kind: 'threshold' } | { kind: 'reverse'; movement: Movement };
+type OpenSheet = { kind: 'entry'; entry: StockEntry } | { kind: 'conversion' } | { kind: 'threshold' } | { kind: 'rename' } | { kind: 'reverse'; movement: Movement };
 
 /** What both screens of an ingredient do: read it, open a sheet over it, and say what was saved. */
 function useIngredient(ingredientId: string, known?: () => IngredientDetail | null) {
@@ -41,23 +41,8 @@ export function IngredientScreen({ ingredientId }: { ingredientId: string }) {
   const model = useOwner();
   const { owner, load, runner, sheet, setSheet } = useIngredient(ingredientId, () => fromList(alreadyKnown<InventoryList>(model, '/inventory'), ingredientId));
   const counting = useCounting(ingredientId, load, runner);
-  // Pack sizes and counts are not on the list: a button pressed before they are here goes on once they are.
+  // What was used today and the pack sizes are not on the list. A sheet opened meanwhile gets them as they come.
   const partial = load.data !== null && load.at === null;
-  const [asked, setAsked] = useState<'receive' | 'count' | 'spoilage' | null>(null);
-  const goOn = useRef<(what: 'receive' | 'count' | 'spoilage') => void>(() => {});
-  const pressed = useRef<Element | null>(null);
-  useEffect(() => {
-    if (!asked || partial) return;
-    setAsked(null);
-    giveBack(pressed.current);
-    goOn.current(asked);
-  }, [asked, partial]);
-  const press = (what: 'receive' | 'count' | 'spoilage') => {
-    pressed.current = document.activeElement;
-    if (partial && !load.error) setAsked(what);
-    else goOn.current(what);
-  };
-  const waits = partial ? asked : null;
   // Opened from the list, from a portion's stock movements or from a recipe: back goes there.
   const back = useOpenedFrom((path) => !path.startsWith(`/inventory/${ingredientId}`), { to: '/inventory', label: t('Inventory') });
   return (
@@ -65,7 +50,6 @@ export function IngredientScreen({ ingredientId }: { ingredientId: string }) {
       {(detail) => {
         const { ingredient } = detail;
         const unit = ingredient.baseUnit;
-        goOn.current = (what) => (what === 'count' ? counting.begin() : setSheet({ kind: 'entry', entry: { kind: what } }));
         return (
           <>
             <Section footer={ingredient.estimated ? t('An estimate until you count.') : undefined}>
@@ -89,9 +73,9 @@ export function IngredientScreen({ ingredientId }: { ingredientId: string }) {
                 {ingredient.status === 'negative' ? <Remark icon="belowZero" tone="critical">{t('More was used than recorded as received. Count this ingredient to correct it.')}</Remark> : null}
                 {owner.can('inventory.manage') ? (
                   <div className="s-record">
-                    <ActionButton title={t('Add stock')} icon="plus" pending={waits === 'receive'} onClick={() => press('receive')} testId="action-receive" />
-                    <ActionButton title={t('Count')} icon="numbers" kind="plain" pending={waits === 'count' || counting.pending} onClick={() => press('count')} testId="action-count" />
-                    <ActionButton title={t('Waste')} icon="trash" kind="plain" pending={waits === 'spoilage'} onClick={() => press('spoilage')} testId="action-spoilage" />
+                    <ActionButton title={t('Add stock')} icon="plus" onClick={() => setSheet({ kind: 'entry', entry: { kind: 'receive' } })} testId="action-receive" />
+                    <ActionButton title={t('Count')} icon="numbers" kind="plain" pending={counting.pending} onClick={counting.begin} testId="action-count" />
+                    <ActionButton title={t('Waste')} icon="trash" kind="plain" onClick={() => setSheet({ kind: 'entry', entry: { kind: 'spoilage' } })} testId="action-spoilage" />
                   </div>
                 ) : null}
                 {ingredient.usedToday !== undefined && ingredient.wastedToday !== undefined ? (
@@ -112,7 +96,7 @@ export function IngredientScreen({ ingredientId }: { ingredientId: string }) {
               </div>
             </Section>
             <Section>
-              <Row title={t('Details')} detail={t('History, pack sizes, warning level, recipes')} to={`/inventory/${ingredientId}/details`} testId="ingredient-details" />
+              <Row title={t('Details')} detail={t('Name, warning level, pack sizes, history')} to={`/inventory/${ingredientId}/details`} testId="ingredient-details" />
             </Section>
             {counting.section}
             {counting.sheets}
@@ -152,6 +136,12 @@ export function IngredientDetailsScreen({ ingredientId }: { ingredientId: string
                 }
               />
             </Section>
+
+            {manage ? (
+              <Section title={t('Name')}>
+                <Row title={ingredient.name} trailing={<ActionButton title={t('Rename')} label={t('Rename %@', ingredient.name)} kind="plain" small onClick={() => setSheet({ kind: 'rename' })} testId="action-rename" />} testId="ingredient-called" />
+              </Section>
+            ) : null}
 
             {conversions.length > 0 || manage ? (
               <Section title={t('Pack sizes')} testId="pack-sizes">
@@ -230,6 +220,8 @@ function Sheets({ sheet, detail, runner, onClose }: { sheet: OpenSheet | null; d
       return <ConversionSheet ingredient={ingredient} onClose={onClose} done={(pack) => runner.confirm(t('Pack size saved: 1 %@ is %@', pack.name, display(pack.amount, ingredient.baseUnit)))} />;
     case 'threshold':
       return <ThresholdSheet ingredient={ingredient} onClose={onClose} done={(level) => runner.confirm(level === null ? t('Low-stock warning turned off') : t('Low-stock warning set at %@', display(level, ingredient.baseUnit)))} />;
+    case 'rename':
+      return <RenameSheet ingredient={ingredient} onClose={onClose} done={(name) => runner.confirm(t('Renamed to %@', name))} />;
     case 'reverse': {
       let reversed: Record<string, unknown> | undefined;
       return (

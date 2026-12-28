@@ -586,5 +586,5 @@ export const REQUIRED_SOURCES = [
   'DeleteAccountView.swift', 'Arrivals.swift', 'BoardReads.swift', 'Hands.swift', 'Models.swift', 'OwnerWork.swift', 'Support.swift',
   'WhoIsHere.swift', 'TeamAndDevices.swift', 'InventoryViews.swift', 'RecipeViews.swift', 'MenuScreen.swift', 'MenuBook.swift', 'CountSession.swift',
   'StockWork.swift', 'ManagerShell.swift', 'OperationsViews.swift',
-  'OverviewAndOrders.swift', 'TodayScreen.swift', 'AddLocationView.swift', 'DemoRestaurant.swift', 'SetupTwoParts.swift', 'SetupViews.swift',
+  'OverviewAndOrders.swift', 'TodayScreen.swift', 'SimpleSetup.swift', 'NeedsYou.swift', 'ProblemSteps.swift', 'AddLocationView.swift', 'DemoRestaurant.swift', 'SetupTwoParts.swift', 'SetupViews.swift',
 ];

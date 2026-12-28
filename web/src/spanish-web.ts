@@ -1,6 +1,7 @@
 // Spanish for the few strings only the browser version shows. Everything else comes from the
 // same table the iPad app uses (scripts/lib/spanish.mjs), so both read the same.
 export const WEB_SPANISH: Record<string, string> = {
+  'Order sent to the kitchen': 'Orden enviada a la cocina',
   'Pair this screen with a kitchen': 'Vincular esta pantalla con una cocina',
   'Owner or manager? Sign in here': '¿Eres dueño o gerente? Inicia sesión aquí',
   'Pair this screen': 'Vincular esta pantalla',
@@ -17,7 +18,6 @@ export const WEB_SPANISH: Record<string, string> = {
   'Ticket %@: %@ started': 'Orden %@: %@ empezado',
   'Ticket %@: %@ ready': 'Orden %@: %@ listo',
   'Ticket %@: %@ not ready': 'Orden %@: %@ no está listo',
-  'Mark %@, portion %lld not ready': 'Marcar %1$@, porción %2$lld, como no listo',
   'Sound for new tickets is on': 'El sonido de órdenes nuevas está activado',
   'Sound for new tickets is off': 'El sonido de órdenes nuevas está apagado',
   'Tap once for sound': 'Toca para activar el sonido',
@@ -30,8 +30,6 @@ export const WEB_SPANISH: Record<string, string> = {
   'Nothing to do here': 'Aquí no hay nada que hacer',
   'The practice kitchen is already set up': 'La cocina de práctica ya está lista',
   'It works without a POS. Send an order to the kitchen to see a ticket arrive.': 'Funciona sin punto de venta. Manda una orden a la cocina para ver cómo llega.',
-  'Guest': 'Cliente',
-  'Driver': 'Repartidor',
   'The practice POS has no items to order.': 'El punto de venta de práctica no tiene platos que pedir.',
   'The kitchen has %@ open orders. Finish one, then send another.': 'La cocina tiene %@ órdenes abiertas. Termina una y manda otra.',
   // The owner’s and the manager’s screens
@@ -60,7 +58,6 @@ export const WEB_SPANISH: Record<string, string> = {
   'At least %lld characters. You’ll be signed out everywhere else.': 'Al menos %lld caracteres. Se cierra tu sesión en todos los demás lugares.',
   'Use a code from the owner': 'Usar un código del dueño',
   'Ask the owner of your restaurant for a password code. They create it in Relay, under Team, and give it to you in person.': 'Pide al dueño de tu restaurante un código de contraseña. Lo crea en Relay, en Equipo, y te lo da en persona.',
-  'It works once, for one hour.': 'Sirve una sola vez, durante una hora.',
   'Use your recovery code': 'Usa tu código de recuperación',
   'Use the newest code Relay gave you. Earlier ones no longer work.': 'Usa el código más reciente que te dio Relay. Los anteriores ya no sirven.',
   'It works once. You’ll get a new one to save.': 'Sirve una sola vez. Recibirás uno nuevo para guardar.',

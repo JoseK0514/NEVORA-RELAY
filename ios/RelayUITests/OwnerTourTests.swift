@@ -69,6 +69,14 @@ final class OwnerTourTests: RelayUITestCase {
             guard let remakes = number("remakes", day), let wasted = number("wasted", day) else { return nil }
             return "\(remakes) remade · \(wasted) wasted"
         }
+        // Stock is said in one row: the ingredient by name, or how many there are.
+        waitUntil("Today says what runs low as the server has it", timeout: 30) {
+            guard let now = try? api.get("/today"), let low = now["low"] as? [[String: Any]] else { return false }
+            guard self.element("today-low").exists else { return low.allSatisfy { $0["status"] as? String == "negative" } }
+            let words = self.element("today-low").label
+            return low.contains { words.contains($0["name"] as? String ?? "?") } || words.contains("\(low.count) ingredient")
+                || words.contains("\(low.filter { $0["status"] as? String != "negative" }.count) ingredient")
+        }
         for (id, name) in [("today-late", "late-orders"), ("today-remakes", "remakes-and-waste"), ("today-report", "full-report")] {
             scroll(to: element(id), name)
             tap(id)

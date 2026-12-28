@@ -4,7 +4,7 @@
 .s-soft { color: var(--quiet); font-weight: 500; }
 .s-inset { padding: 14px 18px; }
 .s-inset-row { display: flex; flex-wrap: wrap; gap: 10px; }
-.o-row + .s-inset, .s-remark + .s-inset { border-top: 1px solid var(--line); }
+.o-row + .s-inset, .s-remark + .s-inset, .s-inset + .s-inset { border-top: 1px solid var(--line); }
 .s-remark { display: flex; align-items: flex-start; gap: 10px; padding: 14px 18px; font-weight: 500; }
 .s-remark > .icon { margin-top: 2px; }
 
@@ -131,10 +131,10 @@
 .s-bar { display: flex; gap: 4px; }
 .s-bar span { flex: 1; height: 8px; border-radius: 4px; background: var(--neutral-fill); box-shadow: inset 0 0 0 1px var(--line); }
 .s-bar .s-bar-done { background: var(--good); box-shadow: none; }
-.s-part-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-inline: 18px; }
-.s-part-head h2 { font-size: 0.95rem; font-weight: 650; color: var(--quiet); }
+.s-part-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-inline: 18px; }
+.s-part-head h2 { flex: 1 1 0; min-width: min-content; overflow-wrap: break-word; font-size: 0.95rem; font-weight: 650; color: var(--quiet); }
 /* As high as a finger, without pushing the heading away from its rows. */
-.s-head-button { flex: none; min-height: 44px; margin-block: -8px; padding-inline: 14px; margin-inline-end: -14px; border: 0; border-radius: var(--r-control); background: none; color: var(--accent); font-weight: 600; font-size: 0.94rem; cursor: pointer; }
+.s-head-button { flex: none; min-height: 44px; margin-block: -8px; padding-inline: 14px; margin-inline: auto -14px; border: 0; border-radius: var(--r-control); background: none; color: var(--accent); font-weight: 600; font-size: 0.94rem; cursor: pointer; }
 .s-step { flex: none; display: grid; color: var(--faint); }
 .s-step.tone-good { color: var(--good); }
 .s-step.tone-info { color: var(--accent); }

@@ -34,11 +34,12 @@ export function found(menu: MenuCatalog, search: string, show: Show): Chapter[] 
     .filter(({ dishes }) => dishes.length > 0);
 }
 
-/** What one portion uses, by name. The recipe's own name while its ingredients are not known here; null without a recipe. */
+/** What one portion uses, by name. While its ingredients are not known here, the recipe's own name, unless that says the dish again. Null without a recipe. */
 export function uses(dish: MenuItem, recipes: Recipe[] | null): string | null {
   if (dish.recipeId === null) return null;
   const names = recipes?.find((recipe) => recipe.id === dish.recipeId)?.components.map((c) => c.ingredient) ?? [];
-  return names.length > 0 ? names.join(' · ') : (dish.recipeName ?? t('Current recipe'));
+  if (names.length > 0) return names.join(' · ');
+  return dish.recipeName === dish.name ? t('Tracks stock') : (dish.recipeName ?? t('Current recipe'));
 }
 
 /** The other dishes this recipe is for: a change to it is a change for them too. */
