@@ -871,6 +871,42 @@ export const MANAGE = {
   'An owner or manager finalizes this count.': 'El dueño o un gerente termina este conteo.',
   'Relay has %@': 'Relay tiene %@',
   'Count saved. It matched.': 'Conteo guardado. Coincidió.',
+  // One sentence where a person could go wrong, and none elsewhere
+  'It’s shown only now. You can make a new one under Setup, then My account.':
+    'Solo se muestra ahora. Puedes crear uno nuevo en Ajustes, luego Mi cuenta.',
+  'A manager creates this code under Setup, then Devices. It expires after a few minutes.':
+    'Un gerente crea este código en Ajustes, luego Dispositivos. Vence en unos minutos.',
+  'Nobody with a PIN can use this screen yet. Owner: set yours under Setup, then My PIN. Staff choose theirs when they accept the invitation.':
+    'Todavía nadie con PIN puede usar esta pantalla. Dueño: pon el tuyo en Ajustes, luego Mi PIN. El personal elige el suyo al aceptar la invitación.',
+  'Give this code to the person you invited. On their own phone they open Relay and tap “I have an invitation code”. A kitchen screen doesn’t take it.':
+    'Da este código a la persona que invitaste. En su propio teléfono abre Relay y toca “Tengo un código de invitación”. En una pantalla de cocina no funciona.',
+  'Invite someone': 'Invitar a alguien',
+  'No PIN yet. Set it under Setup, then My PIN.': 'Todavía sin PIN. Ponlo en Ajustes, luego Mi PIN.',
+  'You can’t change this unit later. You can add pack sizes.': 'Esta unidad no se puede cambiar después. Puedes agregar empaques.',
+  'No station': 'Sin estación',
+  'New tickets appear here by themselves.': 'Las órdenes nuevas aparecen aquí solas.',
+  'Undo Ready': 'Deshacer Listo',
+  '%@ %@ has no station. A manager can choose one under Setup, then Exceptions.':
+    '%1$@ %2$@ no tiene estación. Un gerente puede elegirla en Ajustes, luego Avisos.',
+  'Tap a reason and the kitchen makes a new one. The first one counts as waste.':
+    'Toca un motivo y la cocina hace otro. El primero cuenta como desperdicio.',
+  'Last ticket received': 'Última orden recibida',
+  'Last ticket received %@': 'Última orden recibida %@',
+  'Relay is connected and waits for the first order.': 'Relay está conectado y espera la primera orden.',
+  'Orders from the POS are arriving.': 'Están llegando las órdenes del punto de venta.',
+  'Working': 'Funciona',
+  'Waiting for the first order': 'Espera la primera orden',
+  'Choose its location': 'Falta elegir el local',
+  'Having problems': 'Con fallas',
+  'Orders go by themselves once the item has a station. Use this only if this one didn’t.':
+    'Las órdenes salen solas cuando el plato tiene estación. Usa esto solo si esta no salió.',
+  'An order is late after %lld min. Change it under Setup, then Restaurant settings.':
+    'Una orden está atrasada después de %lld min. Cámbialo en Ajustes, luego Ajustes del restaurante.',
+  'An order is late after %lld min.': 'Una orden está atrasada después de %lld min.',
+  'To get a warning, open an ingredient, then Details, and set its warning level.':
+    'Para recibir avisos, abre un ingrediente, luego Detalles, y pon su nivel de aviso.',
+  'The practice POS doesn’t send orders here. This step finishes with the first order from your own POS.':
+    'El punto de venta de práctica no manda órdenes aquí. Este paso termina con la primera orden de tu propio punto de venta.',
   // The practice kitchen and its POS
   'Relay Kitchen': 'Relay Kitchen',
   'Main kitchen': 'Cocina principal',

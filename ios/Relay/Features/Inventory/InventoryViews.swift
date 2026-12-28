@@ -20,8 +20,14 @@ struct InventoryScreen: View {
     let workspace: Workspace
     @StateObject private var feedback = ActionRunner()
     @State private var adding = false
-    @State private var filter = "all"
+    @State private var filter: String
     @State private var search = ""
+
+    /// `alertsOnly`: opened from a count of what runs low, so that is what is listed first.
+    init(workspace: Workspace, alertsOnly: Bool = false) {
+        self.workspace = workspace
+        _filter = State(initialValue: alertsOnly ? "attention" : "all")
+    }
 
     var body: some View {
         LoadedContent(loader: loader, retry: load) { inventory in
@@ -53,6 +59,10 @@ struct InventoryScreen: View {
                             Label("No ingredients yet", systemImage: "shippingbox")
                         } description: {
                             Text("Add the ingredients your recipes use, with what you have on hand today.").foregroundStyle(Color.quiet)
+                        } actions: {
+                            if workspace.can("inventory.manage") {
+                                Button("Add ingredient") { adding = true }.buttonStyle(.bordered).controlSize(.large).accessibilityIdentifier("add-first-ingredient")
+                            }
                         }
                     }
                 } else if shown.isEmpty, !words.isEmpty {
@@ -165,7 +175,7 @@ struct AddIngredientSheet: View {
     @StateObject private var runner = ActionRunner()
     let done: () -> Void
     @State private var name = ""
-    @State private var unit = "kg"
+    @State private var unit = Quantity.usualWeight()
     @State private var opening = ""
     @State private var threshold = ""
 
@@ -183,7 +193,7 @@ struct AddIngredientSheet: View {
                 TextField("Name", text: $name).accessibilityIdentifier("ingredient-name")
                 UnitButtons(label: String(localized: "Tracked in"), units: units, unit: $unit)
             } footer: {
-                Text("Relay always keeps this ingredient in this unit. You can add pack sizes later.")
+                Text("You can’t change this unit later. You can add pack sizes.")
             }
             FormSection {
                 amountField(String(localized: "On hand now (\(Quantity.unitLabel(unit)))"), text: $opening, identifier: "ingredient-opening")

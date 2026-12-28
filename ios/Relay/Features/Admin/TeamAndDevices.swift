@@ -107,7 +107,7 @@ struct TeamScreen: View {
         }
         .sheet(item: $code) { code in
             OneTimeCodeView(title: String(localized: "Invitation code"),
-                            explanation: String(localized: "Give this code to the person you invited. They enter it in Relay under “I have an invitation code”."),
+                            explanation: String(localized: "Give this code to the person you invited. On their own phone they open Relay and tap “I have an invitation code”. A kitchen screen doesn’t take it."),
                             code: code.text)
         }
         .task(id: live.changeCount) { await load() }
@@ -117,7 +117,14 @@ struct TeamScreen: View {
     private func invitations(_ team: Team) -> some View {
         FormSection {
             if team.invitations.isEmpty {
-                Text("No open invitations.").foregroundStyle(Color.quiet)
+                // The step is said in words where a new owner looks for it, not only by the sign in the corner.
+                if workspace.can("team.manage") {
+                    Button { inviting = true } label: { Label("Invite someone", systemImage: "person.badge.plus") }
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier("invite-first")
+                } else {
+                    Text("No open invitations.").foregroundStyle(Color.quiet)
+                }
             }
             ForEach(team.invitations) { invitation in
                 HStack(alignment: .top) {
@@ -165,7 +172,7 @@ struct TeamScreen: View {
                     .foregroundStyle(Color.quiet)
             }
             if !member.hasPin, member.role != "support" {
-                Label(member.canSetPin != false && !member.isYou && member.role != "owner" ? String(localized: "No PIN yet. Tap to set one.") : String(localized: "No PIN yet: can’t unlock kitchen devices"), systemImage: "number").font(.caption).foregroundStyle(Color.statusWarning)
+                Label(noPin(member), systemImage: "number").font(.caption).foregroundStyle(Color.statusWarning)
             }
             if let expires = member.expiresAt {
                 Label(member.expired ? String(localized: "Access ended \(Format.dateTime(expires, timeZone: workspace.timeZone))") : String(localized: "Access ends \(Format.dateTime(expires, timeZone: workspace.timeZone))"),
@@ -176,6 +183,14 @@ struct TeamScreen: View {
             if let reason = member.reason { Text("Reason: \(reason)").font(.caption).foregroundStyle(Color.quiet) }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// Where a missing PIN is set, for whoever reads it.
+    private func noPin(_ member: Team.Member) -> String {
+        if member.isYou { return String(localized: "No PIN yet. Set it under Setup, then My PIN.") }
+        return member.canSetPin != false && member.role != "owner"
+            ? String(localized: "No PIN yet. Tap to set one.")
+            : String(localized: "No PIN yet: can’t unlock kitchen devices")
     }
 
     private func load() async {
@@ -390,7 +405,7 @@ struct MemberSheet: View {
 
     @ViewBuilder private var form: some View {
         if managesAll {
-            FormSheet(title: member.displayName, confirmTitle: String(localized: "Save"), confirmDisabled: permissions.isEmpty, runner: runner, confirm: save) {
+            FormSheet(title: member.displayName, confirmTitle: String(localized: "Save"), confirmDisabled: permissions.isEmpty || (!pin.isEmpty && !pinValid), runner: runner, confirm: save) {
                 FormSection {
                     ValueRow(label: String(localized: "Role"), value: Format.role(member.role))
                     if let email = member.email { ValueRow(label: String(localized: "Email"), value: Format.email(email), spoken: email) }
@@ -412,11 +427,6 @@ struct MemberSheet: View {
                 if member.canSetPin ?? true {
                     FormSection {
                         pinField
-                        Button("Set PIN") {
-                            Task { if await setPin() { pin = ""; done(nil) } }
-                        }
-                        .frame(minHeight: 44)
-                        .disabled(!pinValid || runner.busy)
                     } header: {
                         Text("PIN")
                     } footer: {
@@ -518,7 +528,7 @@ struct MemberSheet: View {
     }
 
     private func setPin() async -> Bool {
-        await runner.run("pin", success: managesAll ? String(localized: "PIN set") : nil) {
+        await runner.run("pin") {
             try await model.command("access.setPin", ["membershipId": .string(member.membershipId), "pin": .string(pin)])
         }
     }
@@ -526,10 +536,13 @@ struct MemberSheet: View {
     private func save() async -> Bool {
         var payload: [String: JSONValue] = ["membershipId": .string(member.membershipId), "permissions": .array(permissions.sorted().map { .string($0) })]
         if member.role == "kitchen" { payload["stationIds"] = .array(stations.sorted().map { .string($0) }) }
+        // The typed PIN goes with everything else on this sheet. If either is refused the sheet stays, with both.
+        let newPin = !pin.isEmpty
+        if newPin, await !setPin() { return false }
         let ok = await runner.run("grant") {
             try await model.command("access.updateGrant", .object(payload))
         }
-        if ok { done(String(localized: "Access updated for \(member.displayName)")) }
+        if ok { done(newPin ? String(localized: "New PIN set for \(member.displayName)") : String(localized: "Access updated for \(member.displayName)")) }
         return ok
     }
 }
@@ -552,7 +565,9 @@ struct DevicesScreen: View {
                 FormSection {
                     let active = list.devices.filter { $0.status == "active" }
                     if active.isEmpty {
-                        Text("No devices are paired yet.").foregroundStyle(Color.quiet)
+                        Button { pairing = true } label: { Label("Pair a device", systemImage: "plus") }
+                            .frame(minHeight: 44)
+                            .accessibilityIdentifier("pair-first")
                     }
                     ForEach(active) { device in
                         HStack(alignment: .top) {

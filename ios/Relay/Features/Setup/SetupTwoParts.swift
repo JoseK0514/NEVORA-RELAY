@@ -171,8 +171,20 @@ struct TestTicketScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
     @StateObject private var loader = Loader<SetupProgress>("/setup")
+    @StateObject private var pos = Loader<IntegrationStatus>("/integration")
     @StateObject private var runner = ActionRunner()
     let workspace: Workspace
+
+    private var canSendOne: Bool {
+        #if DEBUG
+        return workspace.can("pos.manage") && model.meta?.developmentControls == true
+        #else
+        return false
+        #endif
+    }
+
+    /// The practice POS has no till to ring up an order on.
+    private var ownPOSFirst: Bool { pos.value?.connection?.provider == "simulated" && !canSendOne }
 
     var body: some View {
         LoadedContent(loader: loader, retry: load) { setup in
@@ -189,13 +201,15 @@ struct TestTicketScreen: View {
                     } else {
                         Label("No ticket has arrived yet", systemImage: "clock")
                             .accessibilityIdentifier("test-ticket-waiting")
-                        Text("Ring up one order on your POS. Look for it on the Kitchen tab a few seconds later.")
+                        Text(ownPOSFirst
+                            ? String(localized: "The practice POS doesn’t send orders here. This step finishes with the first order from your own POS.")
+                            : String(localized: "Ring up one order on your POS. Look for it on the Kitchen tab a few seconds later."))
                             .font(.subheadline)
                             .foregroundStyle(Color.quiet)
                     }
                 }
                 #if DEBUG
-                if workspace.can("pos.manage"), model.meta?.developmentControls == true {
+                if canSendOne {
                     FormSection {
                         ActionButton(title: String(localized: "Send a test ticket"), symbol: "paperplane", pending: runner.isPending("test-ticket")) {
                             Task { await sendFromSimulatedPOS() }
@@ -246,6 +260,8 @@ struct TestTicketScreen: View {
     #endif
 
     private func load() async {
+        // First, so the words are right from the start.
+        if workspace.canAny(["pos.manage", "diagnostics.view"]) { await pos.load { try await model.get("/integration") } }
         await loader.load { try await model.get("/setup") }
     }
 }

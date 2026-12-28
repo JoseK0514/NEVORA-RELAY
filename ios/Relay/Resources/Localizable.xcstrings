@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ %@ has no station. A manager can choose one under Setup, then Exceptions." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ %2$@ no tiene estación. Un gerente puede elegirla en Ajustes, luego Avisos."
+          }
+        }
+      }
+    },
     "%@ %@ is not sent to any station. A manager needs to give it one." : {
       "localizations" : {
         "es" : {
@@ -841,6 +851,16 @@
         }
       }
     },
+    "A manager creates this code under Setup, then Devices. It expires after a few minutes." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un gerente crea este código en Ajustes, luego Dispositivos. Vence en unos minutos."
+          }
+        }
+      }
+    },
     "A manager needs to decide what happens to this item." : {
       "localizations" : {
         "es" : {
@@ -1351,12 +1371,32 @@
         }
       }
     },
+    "An order is late after %lld min." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una orden está atrasada después de %lld min."
+          }
+        }
+      }
+    },
     "An order is late after %lld min. Change it in Restaurant settings." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Una orden está atrasada después de %lld min. Cámbialo en Ajustes del restaurante."
+          }
+        }
+      }
+    },
+    "An order is late after %lld min. Change it under Setup, then Restaurant settings." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una orden está atrasada después de %lld min. Cámbialo en Ajustes, luego Ajustes del restaurante."
           }
         }
       }
@@ -2127,6 +2167,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Elige al menos una estación."
+          }
+        }
+      }
+    },
+    "Choose its location" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falta elegir el local"
           }
         }
       }
@@ -4021,6 +4071,16 @@
         }
       }
     },
+    "Give this code to the person you invited. On their own phone they open Relay and tap “I have an invitation code”. A kitchen screen doesn’t take it." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Da este código a la persona que invitaste. En su propio teléfono abre Relay y toca “Tengo un código de invitación”. En una pantalla de cocina no funciona."
+          }
+        }
+      }
+    },
     "Give this code to the person you invited. They enter it in Relay under “I have an invitation code”." : {
       "localizations" : {
         "es" : {
@@ -4207,6 +4267,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Entrega la orden completa al cliente o al mesero"
+          }
+        }
+      }
+    },
+    "Having problems" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con fallas"
           }
         }
       }
@@ -4631,6 +4701,16 @@
         }
       }
     },
+    "Invite someone" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invitar a alguien"
+          }
+        }
+      }
+    },
     "It can only do kitchen work, whoever unlocks it." : {
       "localizations" : {
         "es" : {
@@ -4767,6 +4847,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sus órdenes llegan a esta cocina y se importa su menú."
+          }
+        }
+      }
+    },
+    "It’s shown only now. You can make a new one under Setup, then My account." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo se muestra ahora. Puedes crear uno nuevo en Ajustes, luego Mi cuenta."
           }
         }
       }
@@ -4957,6 +5047,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Última orden aplicada %@"
+          }
+        }
+      }
+    },
+    "Last ticket received" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Última orden recibida"
+          }
+        }
+      }
+    },
+    "Last ticket received %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Última orden recibida %@"
           }
         }
       }
@@ -5831,6 +5941,16 @@
         }
       }
     },
+    "New tickets appear here by themselves." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las órdenes nuevas aparecen aquí solas."
+          }
+        }
+      }
+    },
     "New tickets appear here on their own when the POS releases them." : {
       "localizations" : {
         "es" : {
@@ -5907,6 +6027,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No"
+          }
+        }
+      }
+    },
+    "No PIN yet. Set it under Setup, then My PIN." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía sin PIN. Ponlo en Ajustes, luego Mi PIN."
           }
         }
       }
@@ -6221,6 +6351,16 @@
         }
       }
     },
+    "No station" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin estación"
+          }
+        }
+      }
+    },
     "No station is set for this item" : {
       "localizations" : {
         "es" : {
@@ -6367,6 +6507,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sin nivel de aviso"
+          }
+        }
+      }
+    },
+    "Nobody with a PIN can use this screen yet. Owner: set yours under Setup, then My PIN. Staff choose theirs when they accept the invitation." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todavía nadie con PIN puede usar esta pantalla. Dueño: pon el tuyo en Ajustes, luego Mi PIN. El personal elige el suyo al aceptar la invitación."
           }
         }
       }
@@ -7357,6 +7507,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Órdenes de este día"
+          }
+        }
+      }
+    },
+    "Orders from the POS are arriving." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Están llegando las órdenes del punto de venta."
+          }
+        }
+      }
+    },
+    "Orders go by themselves once the item has a station. Use this only if this one didn’t." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las órdenes salen solas cuando el plato tiene estación. Usa esto solo si esta no salió."
           }
         }
       }
@@ -8777,6 +8947,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Relay tiene %@"
+          }
+        }
+      }
+    },
+    "Relay is connected and waits for the first order." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relay está conectado y espera la primera orden."
           }
         }
       }
@@ -11111,6 +11291,16 @@
         }
       }
     },
+    "Tap a reason and the kitchen makes a new one. The first one counts as waste." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca un motivo y la cocina hace otro. El primero cuenta como desperdicio."
+          }
+        }
+      }
+    },
     "Target time per order" : {
       "localizations" : {
         "es" : {
@@ -11637,6 +11827,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La tiene la persona que te invitó."
+          }
+        }
+      }
+    },
+    "The practice POS doesn’t send orders here. This step finishes with the first order from your own POS." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El punto de venta de práctica no manda órdenes aquí. Este paso termina con la primera orden de tu propio punto de venta."
           }
         }
       }
@@ -12411,6 +12611,16 @@
         }
       }
     },
+    "To get a warning, open an ingredient, then Details, and set its warning level." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para recibir avisos, abre un ingrediente, luego Detalles, y pon su nivel de aviso."
+          }
+        }
+      }
+    },
     "To hand it over instead, invite a manager first." : {
       "localizations" : {
         "es" : {
@@ -12697,6 +12907,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deshacer la entrega de la orden %@"
+          }
+        }
+      }
+    },
+    "Undo Ready" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deshacer Listo"
           }
         }
       }
@@ -13017,6 +13237,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Falta decidir"
+          }
+        }
+      }
+    },
+    "Waiting for the first order" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espera la primera orden"
           }
         }
       }
@@ -13411,6 +13641,16 @@
         }
       }
     },
+    "Working" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Funciona"
+          }
+        }
+      }
+    },
     "Write a reason with 10 to 300 characters." : {
       "localizations" : {
         "es" : {
@@ -13537,6 +13777,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ya puedes intentar otra vez."
+          }
+        }
+      }
+    },
+    "You can’t change this unit later. You can add pack sizes." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta unidad no se puede cambiar después. Puedes agregar empaques."
           }
         }
       }

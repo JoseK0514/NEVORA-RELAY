@@ -524,7 +524,9 @@ struct TodayListScreen: View {
                     ZoneNote(timeZone: workspace.timeZone)
                 }
             } footer: {
-                Text("An order is late after \(today.targetTicketMinutes) min. Change it in Restaurant settings.")
+                Text(workspace.can("config.manage")
+                    ? String(localized: "An order is late after \(today.targetTicketMinutes) min. Change it under Setup, then Restaurant settings.")
+                    : String(localized: "An order is late after \(today.targetTicketMinutes) min."))
             }
         }
     }
@@ -626,7 +628,7 @@ struct TodayListScreen: View {
                                            description: Text("\(today.numbers.runningLow) ingredients are running low. Your role doesn’t include the stock list.").foregroundStyle(Color.quiet))
                 } else {
                     ContentUnavailableView("Nothing is running low", systemImage: "checkmark.circle",
-                                           description: Text("Set a warning level on an ingredient to see it here.").foregroundStyle(Color.quiet))
+                                           description: Text("To get a warning, open an ingredient, then Details, and set its warning level.").foregroundStyle(Color.quiet))
                 }
             }
         } else {

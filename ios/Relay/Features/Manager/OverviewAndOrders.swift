@@ -117,11 +117,11 @@ struct OverviewScreen: View {
                         }
                         if overview.inventory.negative > 0 {
                             listing(String(localized: "Below zero"), overview.inventory.negative, symbol: "minus.circle.fill",
-                                  tone: .critical, id: "tile-negative") { InventoryScreen(workspace: workspace) }
+                                  tone: .critical, id: "tile-negative") { InventoryScreen(workspace: workspace, alertsOnly: true) }
                         }
                         if overview.inventory.low > 0 {
                             listing(String(localized: "Running low"), overview.inventory.low, symbol: "exclamationmark.triangle.fill",
-                                  tone: .warning, id: "tile-low") { InventoryScreen(workspace: workspace) }
+                                  tone: .warning, id: "tile-low") { InventoryScreen(workspace: workspace, alertsOnly: true) }
                         }
                         if overview.inventory.incompleteCoverage > 0 {
                             listing(String(localized: "Menu items without stock tracking"), overview.inventory.incompleteCoverage, symbol: "questionmark.circle",
@@ -157,9 +157,9 @@ struct OverviewScreen: View {
                         } label: {
                             NameAndMore {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text(integration.displayName)
+                                    Text(PracticeKitchen.shown(integration.displayName))
                                     if let last = integration.lastAppliedAt {
-                                        Text("Last ticket applied \(Format.dateTime(last, timeZone: workspace.timeZone))")
+                                        Text("Last ticket received \(Format.dateTime(last, timeZone: workspace.timeZone))")
                                             .font(.caption)
                                             .foregroundStyle(Color.quiet)
                                     }
@@ -242,10 +242,10 @@ struct IntegrationBadge: View {
 
     var body: some View {
         switch status {
-        case "verified": StatusBadge(text: String(localized: "Verified"), tone: .good)
-        case "mapped": StatusBadge(text: String(localized: "Mapped · not verified"), tone: .info, symbol: "link")
-        case "connected": StatusBadge(text: String(localized: "Connected · not mapped"), tone: .info, symbol: "link")
-        case "degraded": StatusBadge(text: String(localized: "Degraded"), tone: .warning)
+        case "verified": StatusBadge(text: String(localized: "Working"), tone: .good)
+        case "mapped": StatusBadge(text: String(localized: "Waiting for the first order"), tone: .info, symbol: "link")
+        case "connected": StatusBadge(text: String(localized: "Choose its location"), tone: .info, symbol: "link")
+        case "degraded": StatusBadge(text: String(localized: "Having problems"), tone: .warning)
         case "disconnected": StatusBadge(text: String(localized: "Disconnected"), tone: .critical, symbol: "bolt.slash.fill")
         default: StatusBadge(text: Format.humanize(status), tone: .neutral)
         }
@@ -614,7 +614,7 @@ struct OrderDetailScreen: View {
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
                     } footer: {
-                        Text("Use this after fixing the recipe or routing that blocked an item.")
+                        Text("Orders go by themselves once the item has a station. Use this only if this one didn’t.")
                     }
                 }
             }

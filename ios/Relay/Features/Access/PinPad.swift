@@ -362,7 +362,7 @@ private struct PinSheet: View {
                     List {
                         FormSection {
                             if context.staff.isEmpty {
-                                Text("No one can unlock this device yet. A manager needs to invite staff and give them access to this station.")
+                                Text("Nobody with a PIN can use this screen yet. Owner: set yours under Setup, then My PIN. Staff choose theirs when they accept the invitation.")
                                     .foregroundStyle(Color.quiet)
                             }
                             ForEach(context.staff) { one in PersonButton(person: one) { person = one } }

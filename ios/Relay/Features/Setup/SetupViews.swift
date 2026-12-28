@@ -210,6 +210,8 @@ struct SetupScreen: View {
     /// What is there already. "0 of 14" says no more than the open circle, and the hour is written as on this device.
     static func detail(_ step: SetupProgress.Step) -> String? {
         guard !step.detail.isEmpty, !step.detail.hasPrefix("0 ") else { return nil }
+        // Done or not says it all. The POS screen has the rest.
+        if step.key == "pos_connect" || step.key == "pos_map" { return nil }
         guard step.key == "location", let hour = step.detail.range(of: "[0-9]{2}:[0-9]{2}", options: .regularExpression) else { return step.detail }
         return step.detail.replacingCharacters(in: hour, with: Format.clockTime(String(step.detail[hour])))
     }
