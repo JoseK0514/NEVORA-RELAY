@@ -733,6 +733,7 @@ export const MANAGE = {
   'Decide this on the Kitchen tab.': 'Decide esto en Cocina.',
   'Someone at the pass or a manager decides what happens to this item.': 'Alguien del pase o un gerente decide qué pasa con este plato.',
   '%@ handed off': '%@ entregada',
+  '%lld handed off': '%lld entregadas',
   'In the kitchen for %@ so far · late': 'Lleva %@ en la cocina · tarde',
   'In the kitchen for %@ so far': 'Lleva %@ en la cocina',
   'In the kitchen for %@ · late': 'Estuvo %@ en la cocina · tarde',

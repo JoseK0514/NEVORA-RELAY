@@ -561,6 +561,16 @@
         }
       }
     },
+    "%lld handed off" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld entregadas"
+          }
+        }
+      }
+    },
     "%lld hr %lld min" : {
       "localizations" : {
         "es" : {
