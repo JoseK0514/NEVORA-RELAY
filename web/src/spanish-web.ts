@@ -2,9 +2,12 @@
 // same table the iPad app uses (scripts/lib/spanish.mjs), so both read the same.
 export const WEB_SPANISH: Record<string, string> = {
   'Order sent to the kitchen': 'Orden enviada a la cocina',
-  'Pair this screen with a kitchen': 'Vincular esta pantalla con una cocina',
+  'Kitchen reset': 'Cocina restablecida',
+  'POS work failed': 'Falló un trabajo del punto de venta',
+  'Failed POS work done': 'Se completó un trabajo fallido del punto de venta',
+  'The POS could not be reached. Try again.': 'No se pudo conectar con el punto de venta. Intenta de nuevo.',
+  'Open orders need %@ more %@ than you have.': 'Las órdenes abiertas necesitan %@ de %@ más de lo que hay.',
   'Owner or manager? Sign in here': '¿Eres dueño o gerente? Inicia sesión aquí',
-  'Pair this screen': 'Vincular esta pantalla',
   'This screen is for the kitchen and the pass. Use the Relay app for the rest.': 'Esta pantalla es para la cocina y el pase. Usa la app Relay para lo demás.',
   'Close': 'Cerrar',
   'Write to %@': 'Escribir a %@',

@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { t } from '../../i18n.ts';
 import { ApiError } from '../../api.ts';
+import { posSaid } from '../../names.ts';
 import { TESTING_TOOLS } from '../../tools.ts';
 import { ActionButton, Icon } from '../../ui/parts.tsx';
 import { Field, FormSheet, ReasonSheet, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
@@ -88,7 +89,7 @@ export function PosScreen() {
                     <p className="quiet">{connectionExplanation(connection.status)}</p>
                     {connection.lastError ? (
                       <p className="tone-warning">
-                        <Icon name="alert" size={18} /> {connection.lastError}
+                        <Icon name="alert" size={18} /> {posSaid(connection.lastError)}
                       </p>
                     ) : null}
                   </div>
@@ -126,7 +127,7 @@ export function PosScreen() {
                       <div className="o-row d-wrap" key={job.id}>
                         <span className="o-words">
                           <span className="o-row-title">{jobName(job.type)}</span>
-                          {job.lastError ? <span className="o-row-detail">{job.lastError}</span> : null}
+                          {job.lastError ? <span className="o-row-detail">{posSaid(job.lastError)}</span> : null}
                           <span className="o-row-detail">
                             {t('Tried %lld of %lld times', job.attempts, job.maxAttempts)}
                           </span>
@@ -242,7 +243,7 @@ function LocationChoice({ busy, pendingKey, choose }: { busy: boolean; pendingKe
       ) : load.error ? (
         <div className="d-inset" data-testid="pos-locations-error">
           <p className="tone-warning">
-            <Icon name="alert" size={18} /> {t('The POS didn’t send its locations.')} {load.error}
+            <Icon name="alert" size={18} /> {t('The POS didn’t send its locations.')} {posSaid(load.error)}
           </p>
           <Retry again={load.reload} small />
         </div>
