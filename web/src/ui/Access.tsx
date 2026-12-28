@@ -7,10 +7,10 @@ import type { DeviceContext } from '../types.ts';
 import { giveBack, lastUsed } from './focus.ts';
 import { LegalLinks } from './Legal.tsx';
 import { RelayMark } from './mark.tsx';
-import { ActionButton, Banner, EnvironmentBadge, Icon, Sheet } from './parts.tsx';
+import { ActionButton, Banner, Icon, Sheet } from './parts.tsx';
 import { Loading, PageWait, Retry, SlowNote } from './wait.tsx';
 
-function Frame({ state, children }: { state: AppState; children: React.ReactNode }) {
+function Frame({ children }: { children: React.ReactNode }) {
   return (
     <main className="access">
       <div className="access-card">
@@ -20,7 +20,6 @@ function Frame({ state, children }: { state: AppState; children: React.ReactNode
         </h1>
         {children}
       </div>
-      {state.meta ? <EnvironmentBadge label={state.meta.environment.label} /> : null}
     </main>
   );
 }
@@ -29,9 +28,9 @@ export function Launching() {
   return <PageWait title={t('Connecting…')} slow={t('This takes longer than usual. Relay keeps trying.')} />;
 }
 
-export function Unreachable({ state, model }: { state: AppState; model: AppModel }) {
+export function Unreachable({ model }: { model: AppModel }) {
   return (
-    <Frame state={state}>
+    <Frame>
       <h2>{t('Can’t reach the server')}</h2>
       <p className="quiet" data-testid="unreachable">
         {t('Check that this device is connected. Relay keeps trying on its own.')}
@@ -76,7 +75,7 @@ export function Pair({ state, model }: { state: AppState; model: AppModel }) {
   }
 
   return (
-    <Frame state={state}>
+    <Frame>
       <h2>{t('Pair this screen with a kitchen')}</h2>
       {state.notice ? <Banner text={state.notice} tone="warning" testId="access-notice" /> : null}
       <form onSubmit={(event) => void submit(event)} noValidate>
@@ -363,7 +362,7 @@ export function Unlock({ state, model }: { state: AppState; model: AppModel }) {
 
   const stations = context.stations.map((station) => station.label).join(' + ');
   return (
-    <Frame state={state}>
+    <Frame>
       <div className="device">
         <p>
           <strong>{context.businessName}</strong> · {context.locationName}

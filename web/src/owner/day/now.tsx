@@ -49,7 +49,7 @@ export function KitchenScreen() {
         <h1 tabIndex={-1}>{t('Kitchen')}</h1>
         <SampleOrderButton runner={runner} />
       </header>
-      <Board model={owner} live={live} workspace={workspace} mode="expediter" environment={null} />
+      <Board model={owner} live={live} workspace={workspace} mode="expediter" />
       <Feedback runner={runner} />
     </div>
   );

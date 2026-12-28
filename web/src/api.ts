@@ -55,6 +55,24 @@ export const placeClosed = () => new ApiError('server', t('Your access on this d
 
 export const unreachable = () => new ApiError('unreachable', t('Can’t reach the server. Check the connection and try again.'));
 
+/** What the practice kitchen refuses, in the words the screens use for it. The most open orders there may be is in the server's sentence. */
+export function practiceWording(code: string, said = ''): string | null {
+  switch (code) {
+    case 'NOT_A_DEMO_RESTAURANT':
+      return t('You can only send these orders in the practice kitchen.');
+    case 'SAMPLE_ORDERS_FULL':
+      return t('The kitchen has %@ open orders. Finish one, then send another.', said.match(/\d+/)?.[0] ?? '12');
+    case 'DEMO_HAS_ONE_LOCATION':
+      return t('The practice kitchen has one location. Add locations in your own restaurant.');
+    case 'DEMO_RESTAURANT':
+      return t('The practice kitchen works without a POS. Connect one in your own restaurant.');
+    case 'DEMO_NOT_READY':
+      return t('The practice kitchen is still getting ready. Try again.');
+    default:
+      return null;
+  }
+}
+
 /** Kitchen refusals in the reader's own language. Anything else shows the server's own sentence. */
 export function kitchenWording(code: string, status: number, command?: string): string | null {
   // The server uses the same codes for every step that can be taken back.
@@ -225,7 +243,7 @@ export class ApiClient {
       const envelope = JSON.parse(text) as { error?: { code?: string; message?: string; reasons?: string[]; retryAfterSeconds?: number } };
       if (envelope.error?.code) {
         const code = envelope.error.code;
-        const message = kitchenWording(code, status, command) ?? envelope.error.message ?? t('The server couldn’t complete that. Try again.');
+        const message = kitchenWording(code, status, command) ?? practiceWording(code, envelope.error.message) ?? envelope.error.message ?? t('The server couldn’t complete that. Try again.');
         throw new ApiError('server', message, status, code, envelope.error.reasons ?? [], envelope.error.retryAfterSeconds ?? null);
       }
     } catch (error) {

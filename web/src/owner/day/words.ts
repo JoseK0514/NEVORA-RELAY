@@ -2,6 +2,7 @@
 // (ios/Relay/Core/Support.swift and the manager screens); nothing here decides anything.
 import { locale, t } from '../../i18n.ts';
 import { clock, disposition, elapsed, humanize as plain, remakeReason, serviceType } from '../../format.ts';
+import { guestNamed, posNamed } from '../../names.ts';
 import { display, parseInput, signed, unitLabel } from '../quantity.ts';
 import type { OrderDetail, OrderRun, Today } from './shapes.ts';
 
@@ -87,7 +88,7 @@ export const join = (parts: (string | null | undefined | false)[]): string => pa
 
 /** "Dine in · Table 4 · Sam": where an order is going. */
 export const placeOf = (order: { serviceType: string; tableRef: string | null; pickupRef: string | null }): string =>
-  join([serviceType(order.serviceType), order.tableRef && t('Table %@', order.tableRef), order.pickupRef]);
+  join([serviceType(order.serviceType), order.tableRef && t('Table %@', order.tableRef), order.pickupRef && guestNamed(order.pickupRef)]);
 
 /** Up to two letters for the circle beside a name. */
 export function initials(name: string): string {
@@ -388,7 +389,7 @@ export const jobStateName = (state: string | null): string =>
     succeeded: t('Processed by the server'),
   })[state ?? ''] ?? t('Check Failed work under POS connection.');
 export const jobRunning = (state: string | null): boolean => state === 'pending' || state === 'leased' || state === 'retry_wait';
-export const supportLevel = (level: string): string => (level === 'simulated' ? t('Simulated · for development and testing') : humanize(level));
+export const supportLevel = (level: string): string => humanize(level);
 
 export function connectionExplanation(status: string): string {
   switch (status) {
@@ -462,8 +463,8 @@ export function zonesMatching(zones: readonly string[], search: string): string[
 export const pinWellFormed = (pin: string): boolean => /^\d{4,8}$/.test(pin);
 export const reasonValid = (text: string): boolean => text.trim().length >= 3;
 
-/** A POS goes by its own name; the simulated one has none of its own. */
-export const providerName = (name: string): string => (name === 'Simulated POS' ? t('Simulated POS') : name);
+/** A POS goes by its own name; the one that Relay brings along has none of its own. */
+export const providerName = posNamed;
 
 /** Who did it: a person's name as it is, and the server's own name for what the POS sent. */
 export const actorName = (name: string): string => (name === 'POS intake' ? t('POS intake') : name === 'Deleted account' ? t('Deleted account') : name);

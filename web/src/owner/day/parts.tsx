@@ -298,3 +298,19 @@ export function Checks({ legend, options, value, onChange, testId }: {
   );
 }
 
+
+/**
+ * The end of a form that is a screen of its own: Save, and beside it what became of it. The words have
+ * their room before they are there, so nothing moves when they come or go.
+ */
+export function SaveRow({ pending, disabled, testId, children }: { pending: boolean; disabled: boolean; testId: string; children: ReactNode }) {
+  return (
+    <div className="d-save">
+      <button type="submit" className="button button-action" disabled={disabled || pending} aria-busy={pending || undefined} data-testid={testId}>
+        {pending ? <span className="spinner" aria-hidden="true" /> : null}
+        <span>{t('Save')}</span>
+      </button>
+      <p role="status">{children}</p>
+    </div>
+  );
+}

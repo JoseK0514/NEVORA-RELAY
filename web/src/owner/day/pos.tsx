@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { t } from '../../i18n.ts';
 import { ApiError } from '../../api.ts';
-import { ActionButton, Badge, Icon } from '../../ui/parts.tsx';
+import { ActionButton, Icon } from '../../ui/parts.tsx';
 import { Field, FormSheet, ReasonSheet, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
 import type { OwnerModel } from '../model.ts';
 import { Retry } from '../../ui/wait.tsx';
@@ -72,6 +72,8 @@ export function PosScreen() {
     <Screen title={t('POS connection')} back={back} runner={runner} load={load} waiting={POS_SHAPE} testId="pos">
       {(status) => {
         const connection = status.connection;
+        // What the server notes about the POS that Relay brings along is for whoever builds Relay.
+        const practice = status.capabilities?.supportLevel === 'simulated';
         return (
           <>
             {connection ? (
@@ -167,9 +169,9 @@ export function PosScreen() {
             {status.capabilities ? (
               <Section title={t('What this connection can do')}>
                 <Fact label={t('Provider')} value={providerName(status.capabilities.displayName)} />
-                <Fact label={t('Support level')} value={supportLevel(status.capabilities.supportLevel)} />
+                {practice ? null : <Fact label={t('Support level')} value={supportLevel(status.capabilities.supportLevel)} />}
                 <Fact label={t('Sends readiness back to the POS')} value={status.capabilities.fulfillmentWriteBack ? t('Yes') : t('No')} />
-                {status.capabilities.limitations.length > 0 ? (
+                {!practice && status.capabilities.limitations.length > 0 ? (
                   <ul className="d-limits">
                     {status.capabilities.limitations.map((limitation) => (
                       <li key={limitation}>
@@ -293,17 +295,12 @@ function ConnectSheet({ done, onClose }: { done: (outcome: Outcome) => void; onC
   };
   return (
     <FormSheet title={t('Connect POS')} confirm={t('Connect')} disabled={existing && !(merchantId.trim() && apiKey && signingSecret)} runner={runner} submit={submit} onClose={onClose} testId="connect-sheet">
-      <div className="d-head">
-        <strong>{providerName(owner.state.meta?.provider.label ?? 'Simulated POS')}</strong>
-        <Badge text={t('Testing')} tone="neutral" icon="hammer" />
-      </div>
-      <p className="quiet">{t('This version connects to the Simulated POS only. Its tickets are samples.')}</p>
       <div>
         <label className="choice">
           <input type="checkbox" checked={existing} onChange={(e) => setExisting(e.target.checked)} data-testid="connect-existing" />
-          <span>{t('Use an existing simulator merchant')}</span>
+          <span>{t('Use an existing account')}</span>
         </label>
-        <p className="o-note">{existing ? t('Credentials are stored encrypted on the server and never shown again.') : t('A new synthetic merchant with a sample menu is created for this location.')}</p>
+        <p className="o-note">{existing ? t('Relay stores these encrypted and never shows them again.') : t('Connects Relay’s practice POS, with a ready menu. Your own POS comes later.')}</p>
       </div>
       {existing ? (
         <>

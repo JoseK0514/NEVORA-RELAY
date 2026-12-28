@@ -6,7 +6,8 @@ import { remakeReason } from '../../format.ts';
 import { offered, REPLACEMENT, tripName } from '../../kitchen.ts';
 import { ActionButton, Badge, Icon, useStore } from '../../ui/parts.tsx';
 import { DecisionSheet, decisionTitle, ReplacementSheet, type SheetContext } from '../../ui/Sheets.tsx';
-import { FormSheet, type Loaded, LoadFailed, memoryOf, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
+import { alreadyKnown, FormSheet, type Loaded, LoadFailed, memoryOf, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
+import { Bar } from '../../ui/wait.tsx';
 import { useOpenedFrom, useQuery } from '../router.tsx';
 import { type Part, Skeleton } from '../skeleton.tsx';
 import { Segments } from '../stock/parts.tsx';
@@ -26,7 +27,8 @@ const states = () =>
   ] as const;
 
 const LIST_SHAPE: Part[] = [{ rows: 6, detail: 1, end: true }];
-const ORDER_SHAPE: Part[] = [{ as: 'facts', rows: 4 }, { title: true, rows: 3, detail: 1 }, { title: true, rows: 4 }];
+const ORDER_PARTS: Part[] = [{ title: true, rows: 3, detail: 1 }, { title: true, rows: 4 }];
+const ORDER_SHAPE: Part[] = [{ as: 'facts', rows: 4 }, ...ORDER_PARTS];
 const PORTION_SHAPE: Part[] = [{ as: 'facts', rows: 5 }, { title: true, rows: 3 }];
 
 type Rows = OrderList['orders'];
@@ -180,25 +182,13 @@ export function OrderDetailScreen({ id }: { id: string }) {
   const closed = load.data && closedTicket(load.data);
   const open = load.data?.runs.find((run) => run.canClose);
   const toClose = load.data?.runs.find((run) => run.id === closingRun);
+  // The row that was pressed said this much already.
+  const [row] = useState(() => alreadyKnown<OrderList>(owner, '/orders').flatMap((list) => list.orders).find((o) => o.id === id));
   return (
-    <Screen title={order ? `#${order.displayReference}` : null} kind={t('Order')} back={back} load={load} waiting={ORDER_SHAPE} runner={runner} testId="order">
+    <Screen title={order ? `#${order.displayReference}` : null} kind={t('Order')} back={back} load={load} known={row ? <OrderFacts order={row} /> : undefined} waiting={row ? ORDER_PARTS : ORDER_SHAPE} runner={runner} testId="order">
       {(detail) => (
         <>
-          <Section testId="order-facts">
-            <div className="d-inset badges">
-              {closed ? <Badge text={t('Closed')} tone="info" icon="seal" /> : <KitchenStateBadge state={detail.order.kitchenState} />}
-              {detail.order.recoveryRequired ? <Badge text={t('Needs recovery review')} tone="critical" /> : null}
-            </div>
-            <Fact label={t('Service')} value={placeOf(detail.order)} />
-            <Fact label={t('Placed')} value={dateTime(detail.order.placedAt, zone)} />
-            <Fact label={t('Sale')} value={saleWords(detail.order.commercialState, detail.order.paymentState)} />
-            {closed ? (
-              <>
-                <Fact label={t('Closed by')} value={join([closed.by ?? dash, closed.at && dayAwareTime(closed.at, zone)])} testId="closed-by" />
-                <Fact label={t('How')} value={closedHow(closed.outcome)} testId="closed-how" />
-              </>
-            ) : null}
-          </Section>
+          <OrderFacts order={detail.order} closed={closed} />
           {/* Offered by the server, only once the ticket is late and still open. */}
           {open ? (
             <Section testId="close-ticket-offer">
@@ -291,6 +281,28 @@ export function OrderDetailScreen({ id }: { id: string }) {
         </>
       )}
     </Screen>
+  );
+}
+
+/** What an order is. From the list of orders all of it is known but how the sale stands. */
+function OrderFacts({ order, closed = null }: { order: Rows[number] | OrderDetail['order']; closed?: ReturnType<typeof closedTicket> }) {
+  const zone = useZone();
+  return (
+    <Section testId="order-facts">
+      <div className="d-inset badges">
+        {closed ? <Badge text={t('Closed')} tone="info" icon="seal" /> : <KitchenStateBadge state={order.kitchenState} />}
+        {'recoveryRequired' in order && order.recoveryRequired ? <Badge text={t('Needs recovery review')} tone="critical" /> : null}
+      </div>
+      <Fact label={t('Service')} value={placeOf(order)} />
+      <Fact label={t('Placed')} value={dateTime(order.placedAt, zone)} />
+      <Fact label={t('Sale')} value={'paymentState' in order ? saleWords(order.commercialState, order.paymentState) : <span className="loading" aria-hidden="true"><Bar width="6em" /></span>} />
+      {closed ? (
+        <>
+          <Fact label={t('Closed by')} value={join([closed.by ?? dash, closed.at && dayAwareTime(closed.at, zone)])} testId="closed-by" />
+          <Fact label={t('How')} value={closedHow(closed.outcome)} testId="closed-how" />
+        </>
+      ) : null}
+    </Section>
   );
 }
 
@@ -516,6 +528,7 @@ function Portion({ attempt }: { attempt: Attempt }) {
           <Row
               key={movement.id}
               to={owner.can('inventory.view') ? `/inventory/${movement.ingredientId}` : undefined}
+              named={movement.ingredient}
               title={movement.ingredient}
               detail={join([movementTitle(movement), movement.actor ? actorName(movement.actor) : dash, time(movement.occurredAt, zone), t('on hand after %@', amount(movement.onHandAfter, movement.baseUnit))])}
               value={signed(movement.quantity, movement.baseUnit)}

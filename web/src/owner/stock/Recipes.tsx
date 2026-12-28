@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { t } from '../../i18n.ts';
 import { ActionButton, Badge, Banner, Icon } from '../../ui/parts.tsx';
+import { Bar } from '../../ui/wait.tsx';
 import { Empty, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
 import { display } from '../quantity.ts';
 import { useOpenedFrom } from '../router.tsx';
 import type { Part } from '../skeleton.tsx';
-import { SkeletonRows } from '../skeleton.tsx';
 import { RecipeEditor } from './RecipeEditor.tsx';
-import type { RecipeList, RecipeVersions } from './types.ts';
+import type { Recipe, RecipeList, RecipeVersions } from './types.ts';
 import { time } from '../day/words.ts';
 import { componentText, dateTime, ruleText } from './words.ts';
 
@@ -130,9 +130,7 @@ export function RecipeScreen({ recipeId }: { recipeId: string }) {
                 ))}
               </Section>
             ) : versions.error ? null : (
-              <Section title={t('Versions')}>
-                <SkeletonRows rows={1} detail={2} />
-              </Section>
+              <VersionsComing recipe={recipe} />
             )}
             {editing ? (
               <RecipeEditor existing={recipe} onClose={() => setEditing(false)} done={() => runner.confirm(t('New version published. Open tickets keep the version they were released with.'))} />
@@ -145,5 +143,38 @@ export function RecipeScreen({ recipeId }: { recipeId: string }) {
         )
       }
     </Screen>
+  );
+}
+
+/** The versions while they are read. The one in use is known from the recipe itself, and how many there are from its number. */
+function VersionsComing({ recipe }: { recipe: Recipe }) {
+  const number = recipe.versionNumber ?? 1;
+  return (
+    <Section title={t('Versions')} footer={t('Open tickets keep the version they started with.')}>
+      <div className="s-entry">
+        <div className="badges">
+          <strong>{t('Version %lld', number)}</strong>
+          <Badge text={t('Current')} tone="good" />
+        </div>
+        <p>{recipe.components.map((c) => `${display(c.baseQuantity, c.baseUnit)} ${c.ingredient}`).join(' · ')}</p>
+        <p className="quiet small loading" aria-hidden="true">
+          <Bar width="70%" />
+        </p>
+      </div>
+      {Array.from({ length: Math.min(number - 1, 4) }, (_, row) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: drawn once, never reordered
+        <div className="s-entry loading" aria-hidden="true" key={row}>
+          <strong>
+            <Bar width="5em" />
+          </strong>
+          <p>
+            <Bar width="60%" />
+          </p>
+          <p className="small">
+            <Bar width="70%" />
+          </p>
+        </div>
+      ))}
+    </Section>
   );
 }

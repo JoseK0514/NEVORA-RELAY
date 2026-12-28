@@ -15,7 +15,7 @@ import { amount, completedOrders, coverageText, dash, dateTime, duration, join, 
 export { mayReview, maySeePos, recoveryText };
 export const mayLeadSetup = ['config.manage', 'business.manage'];
 
-/** What is left to set up, for those who can. Someone else is not told about it, and the demo arrives ready. */
+/** What is left to set up, for those who can. Someone else is not told about it, and the practice kitchen arrives ready. */
 export function useSetupProgress(): Loaded<SetupProgress> | null {
   const owner = useOwner();
   const told = owner.canAny(mayLeadSetup) && !owner.state.place?.demo;
@@ -24,8 +24,8 @@ export function useSetupProgress(): Loaded<SetupProgress> | null {
 }
 
 const TODAY_SHAPE: Part[] = [{ rows: 1, icon: true }, { title: true, rows: 6, end: true }, { rows: 1, detail: 1 }, { rows: 3 }];
-/** The demo starts with its sample orders, and there is nothing to set up. */
-const DEMO_SHAPE: Part[] = [{ title: true, rows: 1, icon: true, foot: true }, { rows: 1, icon: true }, { title: true, rows: 6, end: true }, { rows: 1, detail: 1 }, { rows: 3 }];
+/** The practice kitchen starts with orders of its own, and there is nothing to set up. */
+const DEMO_SHAPE: Part[] = [{ rows: 1, icon: true }, { rows: 1, icon: true }, { title: true, rows: 6, end: true }, { rows: 1, detail: 1 }, { rows: 3 }];
 const LIST_SHAPE: Part[] = [{ rows: 4, detail: 1, end: true, foot: true }];
 
 const AGAIN_MS = 15_000;

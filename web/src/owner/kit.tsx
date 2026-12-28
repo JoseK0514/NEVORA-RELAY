@@ -10,7 +10,7 @@ import { useConfirmations, useMessages } from '../ui/messages.tsx';
 import { Retry, SlowNote, useGlide } from '../ui/wait.tsx';
 import { browserZone, reasonValid, time } from './day/words.ts';
 import type { OwnerModel } from './model.ts';
-import { Link, useGivenName } from './router.tsx';
+import { isHeld, Link, readingNow, useGivenName } from './router.tsx';
 import { type Part, Skeleton } from './skeleton.tsx';
 
 export const OwnerContext = createContext<OwnerModel | null>(null);
@@ -81,21 +81,29 @@ function remember(owner: OwnerModel, key: string, value: unknown): void {
   if (memory.size > REMEMBERED_AT_MOST) memory.delete(memory.keys().next().value as string);
 }
 
+/** Everything that was read from this path lately, whatever was asked for with it: what a list already said about one of its rows. */
+export function alreadyKnown<T>(owner: OwnerModel, path: string): T[] {
+  const start = JSON.stringify([owner.state.place?.location.id, path]).slice(0, -1);
+  return [...memoryOf(owner)].filter(([key]) => key.startsWith(`${start},`)).map(([, kept]) => (kept as Kept).data as T);
+}
+
 const ofPerson = (path: string | null): boolean => path?.startsWith('/auth/') === true;
 
 /**
  * Reads a path of this restaurant, or of the person's own account, again after every change. What was loaded stays up meanwhile,
  * and so does what the same screen showed on an earlier visit. A change made somewhere else is put
- * on screen when nobody is touching it.
+ * on screen when nobody is touching it. `known` is what another screen already said about it, for the
+ * first moment: it has no time of its own (`at` is null) until the server has answered here.
  */
-export function useLoad<T>(path: string | null, query?: Record<string, string | null | undefined>, moving?: (data: T) => boolean): Loaded<T> {
+export function useLoad<T>(path: string | null, query?: Record<string, string | null | undefined>, moving?: (data: T) => boolean, known?: () => T | null): Loaded<T> {
   const owner = useOwner();
   const place = owner.state.place?.location.id;
   // What belongs to the person is theirs alone, and no restaurant's.
   const key = JSON.stringify([ofPerson(path) ? owner.state.session?.user.id : place, path, query ?? null]);
   const recall = (): Held<T> => {
     const kept = memoryOf(owner).get(key) as Kept | undefined;
-    return { key, data: (kept?.data as T | undefined) ?? null, error: null, earlier: kept !== undefined, at: kept?.at ?? null, tries: 0 };
+    const data = (kept?.data as T | undefined) ?? known?.() ?? null;
+    return { key, data, error: null, earlier: data !== null, at: kept?.at ?? null, tries: 0 };
   };
   const [held, setHeld] = useState<Held<T>>(recall);
   // Another address on the same screen (a filter, another day): what that one showed last.
@@ -109,9 +117,11 @@ export function useLoad<T>(path: string | null, query?: Record<string, string | 
       const turn = ++latest.current;
       let next: (held: Held<T>) => Held<T>;
       let loaded = false;
+      // Its first answer: a screen that is about to come up waits a moment for it.
+      const shown = memoryOf(owner).has(key) ? null : readingNow();
       try {
         const data = await (ofPerson(wanted) ? owner.getMine<T>(wanted) : owner.get<T>(wanted, params ?? undefined));
-        if (turn !== latest.current) return;
+        if (turn !== latest.current) return shown?.();
         const at = Date.now();
         remember(owner, key, { data, at } satisfies Kept);
         loaded = true;
@@ -119,7 +129,7 @@ export function useLoad<T>(path: string | null, query?: Record<string, string | 
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         const refused = error instanceof ApiError && error.status === 403;
-        if (turn !== latest.current) return;
+        if (turn !== latest.current) return shown?.();
         if (refused) memoryOf(owner).delete(key);
         const again = mayWorkLater(error);
         next = (h) => {
@@ -130,6 +140,8 @@ export function useLoad<T>(path: string | null, query?: Record<string, string | 
       putOff.current();
       // Going ahead at last even under a moving hand: numbers must not stay old for long.
       putOff.current = gently && loaded ? hands.whenCalm(() => setHeld(next), { atMost: 4000 }) : (setHeld(next), () => {});
+      // Once it is drawn, which React does a moment after it is told.
+      if (shown) setTimeout(shown, 0);
     },
     [owner, key],
   );
@@ -190,7 +202,7 @@ function useTitle(title: string | null, kind: string | undefined): { name: strin
 }
 
 /** One owner screen: its title, the way back, its actions, and its content once loaded. */
-export function Screen<T>({ title, kind, called, back, actions, runner, load, also, waiting, children, testId }: {
+export function Screen<T>({ title, kind, called, back, actions, runner, load, also, waiting, known, children, testId }: {
   /** `null` while the name of what is shown is not known: then `kind` is only read aloud. */
   title: string | null;
   kind?: string;
@@ -204,6 +216,8 @@ export function Screen<T>({ title, kind, called, back, actions, runner, load, al
   also?: unknown;
   /** The shape of the content, shown while it loads. */
   waiting?: Part[];
+  /** The first part of the content, where what opened this screen already said what is in it. */
+  known?: ReactNode;
   children: ReactNode | ((data: T) => ReactNode);
   testId?: string;
 }) {
@@ -216,6 +230,10 @@ export function Screen<T>({ title, kind, called, back, actions, runner, load, al
   const body = typeof children === 'function' ? (load?.data != null ? children(load.data) : null) : children;
   const content = useRef<HTMLDivElement>(null);
   useGlide(content, load?.data, also);
+  // How the content came: with its screen, below what was known already, or after a placeholder.
+  const [first] = useState(() => (body ? 'whole' : known ? 'below' : null));
+  const came = useRef<string | null>(first);
+  if (body && came.current === null) came.current = isHeld() ? 'whole' : 'late';
   return (
     <div className="o-screen" data-testid={testId} data-earlier={load?.earlier || undefined}>
       <header className="o-head">
@@ -238,10 +256,19 @@ export function Screen<T>({ title, kind, called, back, actions, runner, load, al
         </div>
       </header>
       {load && (failed || load.refused) ? <LoadFailed load={load} /> : null}
-      {load && load.data === null && !load.error ? <Skeleton parts={waiting} /> : null}
+      {load && load.data === null && !load.error ? (
+        <>
+          {known ? (
+            <div className="o-body" data-came="whole">
+              {known}
+            </div>
+          ) : null}
+          <Skeleton parts={waiting} />
+        </>
+      ) : null}
       {load?.error && load.data !== null ? <NotRefreshed load={load} /> : null}
       {body ? (
-        <div className="o-body" ref={content}>
+        <div className="o-body" data-came={came.current} ref={content}>
           {body}
         </div>
       ) : null}

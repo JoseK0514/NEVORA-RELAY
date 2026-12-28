@@ -82,7 +82,7 @@ export function TestTicketScreen() {
     const { catalog } = await owner.get<SimState>('/dev/simpos/state');
     // An item sold by the portion, so the test ticket is one plain portion.
     const item = catalog.items.find((i) => i.soldBy !== 'WEIGHT') ?? catalog.items[0];
-    if (!item) throw new Error(t('The Simulated POS has no items to order.'));
+    if (!item) throw new Error(t('The practice POS has no items to order.'));
     await owner.post('/dev/simpos/orders', { table: '1', items: [{ catalogId: item.id, qty: '1', hold: 'NONE', mods: [] }] });
   };
   return (
@@ -108,7 +108,7 @@ export function TestTicketScreen() {
             </div>
           </Section>
           {TESTING_TOOLS && owner.can('pos.manage') && owner.state.meta?.developmentControls === true ? (
-            <Section title={t('Testing tools')} footer={t('Sends one sample ticket. Relay contacts no real POS.')}>
+            <Section title={t('Testing tools')}>
               <div className="s-inset">
                 <ActionButton title={t('Send a test ticket')} icon="send" kind={arrived ? 'plain' : 'action'} pending={runner.isPending('test-ticket')} onClick={() => void runner.run('test-ticket', send, arrived ? t('Another test ticket sent. It appears on the Kitchen tab.') : t('Test ticket sent to the kitchen'))} testId="send-test-ticket" />
               </div>
