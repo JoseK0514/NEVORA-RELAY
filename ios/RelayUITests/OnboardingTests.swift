@@ -140,6 +140,7 @@ final class OnboardingTests: RelayUITestCase {
         let invitationCode = readOneTimeCode()
         capture("08-invitation-code")
         tap("code-done")
+        waitUntil("the code closes", timeout: 20) { !self.element("one-time-code").exists }
         goBack()
         waitForSetup(api, nextStep: "test_ticket")
 
