@@ -104,7 +104,7 @@ async function theDay(page, api) {
   same(new URL(page.url()).pathname, '/owner/orders', 'signing in opens the address that was asked for');
   await id(page, 'tab-today').click();
   await page.waitForURL(`${OWNER}/today`);
-  same(await page.evaluate(() => document.activeElement?.tagName), 'H1', 'a new screen moves focus to its title');
+  await eventually(() => page.evaluate(() => document.activeElement?.tagName), 'H1', 'a new screen moves focus to its title', 1000);
 
   say('== Today, compared with the server');
   await settled(page);
@@ -323,7 +323,12 @@ async function people(page, browser, api, watch) {
   await id(page, 'sheet-confirm').click();
   await id(page, 'form-refusal').waitFor();
   check((await id(page, 'member-pin').inputValue()) === '1111', 'an easy-to-guess PIN is refused inside the sheet, which stays with what was typed');
+  const under = () => id(page, 'remove-access').evaluate((el) => Math.round(el.getBoundingClientRect().top + el.closest('dialog').scrollTop));
+  await id(page, 'member-pin').fill('7294');
+  const idle = await under();
   await id(page, 'member-pin').fill('72');
+  check(await page.getByText('A PIN has 4 to 8 digits. Clear it to keep the old one.').isVisible(), 'a PIN that is too short says so');
+  same(await under(), idle, 'the place of what follows, which does not move');
   check(await id(page, 'sheet-confirm').isDisabled(), 'Save waits while the PIN typed is too short to be one');
   await id(page, 'member-pin').fill('7294');
   await shot(page, '08-member');
@@ -595,7 +600,7 @@ async function failedUpdate(page, browser, api, watch) {
   await api.send('8151', '5', [{ catalogId: 'itm_salad', qty: '1', hold: 'NONE' }]);
   await go(page, '/setup/problems');
   await row().waitFor();
-  same((await buttons()).join(' · '), 'Try again · Close notice… · Open the POS connection', 'what can be done about it');
+  same((await buttons()).join(' · '), 'Try again · Open the POS connection · Close notice…', 'what can be done about it');
   await measure(page, 'a failed order update');
   await shot(page, '10-failed-update');
   await row().getByTestId('resolve-exception').click();
@@ -1124,12 +1129,12 @@ async function newRestaurant(browser, watch) {
   await settled(page);
   const choices = rows(page, 'pos-location-');
   // The POS is asked for its locations; with one alone there is nothing to choose.
-  await choices.first().or(id(page, 'integration-status').filter({ hasText: 'Mapped' })).first().waitFor();
+  await choices.first().or(id(page, 'integration-status').filter({ hasText: 'Waiting for the first order' })).first().waitFor();
   if ((await choices.count()) > 0) {
     await choices.first().click();
     await choices.first().waitFor({ state: 'detached' });
   }
-  await eventually(async () => (await text(page, 'integration-status')).includes('Mapped · not verified'), true, 'connected and mapped, and no more than that is claimed');
+  await eventually(async () => (await text(page, 'integration-status')).includes('Waiting for the first order'), true, 'connected and mapped, and no more than that is claimed');
   await id(page, 'disconnect-pos').click();
   check((await page.locator('dialog[open]').innerText()).includes('At least three characters.'), 'the field for a reason says what is asked');
   await page.getByRole('button', { name: 'Changing POS' }).click();

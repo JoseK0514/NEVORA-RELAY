@@ -67,7 +67,7 @@ async function signUpAndSetUp(page) {
   await sleep(500);
   const choice = page.locator('[data-testid^="pos-location-"]').first();
   if (await choice.count()) await choice.click();
-  await eventually(async () => (await text(page, 'integration-status')).includes('Mapped'), true, 'the POS is connected and mapped');
+  await eventually(async () => (await text(page, 'integration-status')).includes('Waiting for the first order'), true, 'the POS is connected and mapped');
   await back(page, '/setup/checklist');
 
   await page.locator('[data-testid^="setup-"][href$="/setup/stations"]').click();

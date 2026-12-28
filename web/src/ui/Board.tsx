@@ -697,7 +697,7 @@ function StationTicket({ order, gone, runner, highlighted, canReport, clockOffse
       since={sinceOf([entry])}
       className="button button-plain button-small"
       disabled={runner.isPending(entry.task.id)}
-      aria-label={t('Mark %@, portion %lld not ready', displayName(entry.portion), entry.portion.portionNo)}
+      aria-label={t('Undo Ready for %@, portion %lld', displayName(entry.portion), entry.portion.portionNo)}
       onClick={() => act([entry.task], 'kitchen.recallTask', displayName(entry.portion))}
       data-testid={`recall-${ref}-${entry.portion.portionNo}`}
     >

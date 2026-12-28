@@ -1,6 +1,7 @@
 // Spanish for the few strings only the browser version shows. Everything else comes from the
 // same table the iPad app uses (scripts/lib/spanish.mjs), so both read the same.
 export const WEB_SPANISH: Record<string, string> = {
+  'Order sent to the kitchen': 'Orden enviada a la cocina',
   'Pair this screen with a kitchen': 'Vincular esta pantalla con una cocina',
   'Owner or manager? Sign in here': '¿Eres dueño o gerente? Inicia sesión aquí',
   'Pair this screen': 'Vincular esta pantalla',
@@ -30,8 +31,6 @@ export const WEB_SPANISH: Record<string, string> = {
   'Nothing to do here': 'Aquí no hay nada que hacer',
   'The practice kitchen is already set up': 'La cocina de práctica ya está lista',
   'It works without a POS. Send an order to the kitchen to see a ticket arrive.': 'Funciona sin punto de venta. Manda una orden a la cocina para ver cómo llega.',
-  'Guest': 'Cliente',
-  'Driver': 'Repartidor',
   'The practice POS has no items to order.': 'El punto de venta de práctica no tiene platos que pedir.',
   'The kitchen has %@ open orders. Finish one, then send another.': 'La cocina tiene %@ órdenes abiertas. Termina una y manda otra.',
   // The owner’s and the manager’s screens

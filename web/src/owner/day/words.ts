@@ -199,6 +199,7 @@ export function closedTicket(detail: Pick<OrderDetail, 'runs' | 'timeline'>): { 
 export const blockedReason = (reason: string): string => (reason === 'unrouted' ? t('No station is set for this item') : humanize(reason));
 
 const audit = (): Record<string, string> => ({
+  'demo.order.sent': t('Order sent to the kitchen'),
   'access.device.enrolled': t('Device paired'),
   'access.device.revoked': t('Device removed'),
   'access.enrollment.created': t('Pairing code created'),

@@ -19,7 +19,7 @@ export const deviceNamed = (context: DeviceContext): DeviceContext =>
   context.businessName === MADE_AS.business ? { ...context, businessName: businessNamed(context.businessName), locationName: locationNamed(context.locationName) } : context;
 
 /** For whom an order is, where the practice kitchen names nobody in particular. */
-export const guestNamed = (name: string): string => (name === 'Sample guest' ? t('Guest') : name === 'Sample driver' ? t('Driver') : name);
+export const guestNamed = (name: string): string => (name === 'Sample guest' ? 'Maria' : name === 'Sample driver' ? 'Luis' : name);
 
 /** The POS that Relay brings along has gone by two names on the server. */
 export const posNamed = (name: string): string => (name === 'Simulated POS' || name === 'Practice POS' ? t('Practice POS') : name);
