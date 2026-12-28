@@ -1042,7 +1042,7 @@ async function closedTickets(page, api) {
   await shot(page, '15-today-old', true);
   await id(page, 'today-old').click();
   await page.waitForURL(`${OWNER}/today/old`);
-  same(await rows(page, 'old-812').count(), 2, 'tickets listed on a page of their own');
+  await eventually(() => rows(page, 'old-812').count(), 2, 'tickets listed on a page of their own');
   await measure(page, 'tickets from earlier days');
   await id(page, 'old-8121').click();
   await page.waitForURL(`${OWNER}/orders/${old.id}`);

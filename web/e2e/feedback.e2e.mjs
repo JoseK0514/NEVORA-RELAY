@@ -186,6 +186,8 @@ async function sheets(browser) {
   const page = await open(browser, TABLET, 'sheets');
   await signIn(page, '/inventory');
   await id(page, 'ingredient-Ground beef').click();
+  // The page has arrived once its title has the keyboard.
+  await page.waitForFunction(() => document.activeElement?.tagName === 'H1');
   const press = async (testId) => {
     await id(page, testId).focus();
     await page.keyboard.press('Enter');
@@ -303,6 +305,8 @@ async function owner(browser, server, options, shape) {
   say(`== Stock, on a ${shape}`);
   await id(page, 'add-ingredient').click();
   await id(page, 'ingredient-name').fill(name);
+  // A browser from the United States starts in pounds.
+  await id(page, 'ingredient-unit').selectOption('kg');
   await id(page, 'ingredient-opening').fill('2.5');
   await saysOnce(page, on('an ingredient added'), `Ingredient added: ${name}, 2.5 kg on hand`, send, { leaves: true, picture: `${shape}-ingredient-added` });
   await id(page, `ingredient-${name}`).click();
