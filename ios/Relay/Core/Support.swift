@@ -180,14 +180,16 @@ enum Format {
     }
 
     /// A service day ("2026-12-24") shown as a calendar date without shifting across time zones.
-    static func serviceDay(_ text: String) -> String {
+    /// The year is said only when it is another one, so the day keeps to one line on a phone.
+    static func serviceDay(_ text: String, now: Date = Date()) -> String {
         let parser = DateFormatter()
         parser.calendar = Calendar(identifier: .gregorian)
         parser.locale = Locale(identifier: "en_US_POSIX")
         parser.timeZone = TimeZone(identifier: "UTC")
         parser.dateFormat = "yyyy-MM-dd"
         guard let date = parser.date(from: text) else { return text }
-        var style = Date.FormatStyle(date: .complete, time: .omitted)
+        var style = Date.FormatStyle().weekday(.wide).month(.wide).day()
+        if !text.hasPrefix(String(parser.string(from: now).prefix(4))) { style = style.year() }
         style.timeZone = TimeZone(identifier: "UTC")!
         return date.formatted(style)
     }
