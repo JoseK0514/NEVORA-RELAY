@@ -303,6 +303,7 @@ function OpenCount({ count, unit, runner, onSheet }: { count: StockCount; unit: 
       <Row title={t('Expected when the count started')} value={display(count.expectedAtCutoff, unit)} testId="count-expected" />
       {counted !== null ? <Row title={t('Counted')} value={display(counted, unit)} testId="count-observed" /> : null}
       {counted !== null && count.timing === 'ambiguous' ? <Remark icon="question" tone="warning">{t('Stock moved during the count and it’s unclear whether it was included.')}</Remark> : null}
+      {counted !== null && !owner.can('inventory.correct') ? <Remark icon="info">{t('An owner or manager finalizes this count.')}</Remark> : null}
       {owner.can('inventory.manage') ? (
         <div className="s-inset s-inset-row">
           {counted !== null && owner.can('inventory.correct') ? (

@@ -1,17 +1,19 @@
 #!/usr/bin/env node
-// The demo restaurant (relay_test_webdemo): opened by someone without a restaurant, used to train,
+// The practice kitchen (relay_test_webdemo): opened by someone without a restaurant, used to train,
 // started over, left for a real restaurant and opened again from it.
 //
 //   npm run build:development && npm run e2e:demo
 import { join } from 'node:path';
-import { API, check, eventually, http, id, measure, openKitchenScreen, OWNER, ownerServer, PHONE, run, say, sleep, TABLET, text, twoBurgersAndAReplacement, watch } from './lib.mjs';
+import { API, calledPretend, check, eventually, http, id, measure, openKitchenScreen, OWNER, ownerServer, PHONE, run, say, sleep, TABLET, text, twoBurgersAndAReplacement, watch } from './lib.mjs';
 
-const PERSON = { email: 'dana@demo.example.test', password: 'synthetic-demo-owner' };
-const NAME = 'Dana Demo';
+const PERSON = { email: 'dana@practice.example.test', password: 'dana-practice-owner' };
+const NAME = 'Dana Diaz';
+/** What the server calls it, and what the screens do. */
 const DEMO = 'Demo restaurant';
-const OWN = 'Synthetic Diner';
-const MANAGER = { email: 'mina@demo.example.test', password: 'synthetic-demo-manager' };
-const HERS = 'Synthetic Bakery';
+const SHOWN = 'Relay Kitchen';
+const OWN = 'Corner Diner';
+const MANAGER = { email: 'mina@practice.example.test', password: 'mina-practice-manager' };
+const HERS = 'Mina’s Bakery';
 let OUT;
 
 const same = (shown, wanted, what) => check(shown === wanted, `${what}: ${shown}${shown === wanted ? '' : `, ${wanted} expected`}`);
@@ -26,7 +28,6 @@ const shot = async (page, name) => {
   await page.screenshot({ path: join(OUT, `${name}.png`) });
 };
 const place = (page) => page.locator('.o-place strong').innerText();
-const label = (page) => page.locator('[data-testid="demo-label"]:visible');
 
 async function signIn(page, who) {
   await id(page, 'signin-email').fill(who.email);
@@ -35,29 +36,30 @@ async function signIn(page, who) {
   await id(page, 'today').waitFor();
 }
 
-/** Every owner screen of the demo that has something to show. */
-const SCREENS = ['/today', '/today/completed', '/orders', '/overview', '/days', '/kitchen', '/inventory', '/recipes', '/setup', '/setup/menu', '/setup/categories', '/setup/stations', '/setup/recipes', '/setup/opening-count', '/setup/team', '/setup/devices', '/setup/pin', '/setup/restaurant', '/setup/problems', '/setup/audit', '/setup/export', '/setup/recovery', '/setup/nothing-here'];
+/** Every owner screen of the practice kitchen that has something to show. */
+const SCREENS = ['/today', '/today/completed', '/orders', '/overview', '/days', '/kitchen', '/inventory', '/recipes', '/setup', '/setup/menu', '/setup/categories', '/setup/stations', '/setup/recipes', '/setup/opening-count', '/setup/team', '/setup/devices', '/setup/email', '/setup/password', '/setup/recovery-code', '/setup/sign-ins', '/setup/pin', '/setup/restaurant', '/setup/problems', '/setup/audit', '/setup/export', '/setup/recovery', '/setup/nothing-here'];
 
-async function everyScreen(browser, shape, name) {
-  const page = await (await browser.newContext({ ...shape, locale: 'en-US' })).newPage();
+async function everyScreen(browser, shape, name, language = 'en') {
+  const page = await (await browser.newContext({ ...shape, locale: language === 'es' ? 'es-MX' : 'en-US' })).newPage();
   watch(page, name);
   await page.goto(`${OWNER}/today`);
   await id(page, 'signin-email').fill(PERSON.email);
   await id(page, 'signin-password').fill(PERSON.password);
   await id(page, 'signin-submit').click();
   await id(page, 'today').waitFor();
-  const missing = [];
+  const pretend = [];
   for (const address of SCREENS) {
     await go(page, address);
-    if ((await label(page).count()) !== 1) missing.push(address);
+    for (const words of await calledPretend(page, language)) pretend.push(`${address} “${words}”`);
   }
-  same(missing.join(', ') || 'none', 'none', `on a ${name}, screens of the demo that don’t say so, of ${SCREENS.length}`);
+  same(pretend.join(', ') || 'none', 'none', `on a ${name}, words for something pretended on ${SCREENS.length} screens of the practice kitchen${language === 'es' ? ', in Spanish' : ''}`);
+  if (language === 'es') return page.context().close();
   for (const address of ['/today', '/setup', '/kitchen']) {
     await go(page, address);
     if (address === '/kitchen') await page.locator('[data-testid^="ticket-"]').first().waitFor();
     for (const colorScheme of ['light', 'dark']) {
       await page.emulateMedia({ colorScheme });
-      await measure(page, `demo ${address.slice(1)}, ${name}, ${colorScheme}`);
+      await measure(page, `practice kitchen ${address.slice(1)}, ${name}, ${colorScheme}`);
       await shot(page, `screens/${address.slice(1)}-${name}-${colorScheme}`);
     }
   }
@@ -71,6 +73,8 @@ await run({ name: 'demo', database: 'relay_test_webdemo', seed: false, folders: 
 
   say('== Someone without a restaurant looks around first');
   await page.goto(OWNER);
+  await id(page, 'signin-submit').waitFor();
+  same((await calledPretend(page)).join(', ') || 'none', 'none', 'words for something pretended on the sign-in page');
   await id(page, 'go-signup').click();
   await id(page, 'signup-name').fill(NAME);
   await id(page, 'signup-email').fill(PERSON.email);
@@ -78,18 +82,18 @@ await run({ name: 'demo', database: 'relay_test_webdemo', seed: false, folders: 
   await id(page, 'signup-submit').click();
   await id(page, 'recovery-saved').click();
   await id(page, 'open-demo').waitFor();
-  same(await page.getByTestId('open-demo').locator('.o-row-title').innerText(), 'Try the demo restaurant', 'the offer');
+  same(await page.getByTestId('open-demo').locator('.o-row-title').innerText(), 'Try a practice kitchen', 'the offer');
+  same((await calledPretend(page)).join(', ') || 'none', 'none', 'words for something pretended beside the offer');
   await shot(page, '01-offer');
   await measure(page, 'the offer');
   await id(page, 'open-demo').click();
   await id(page, 'today').waitFor({ timeout: 40_000 });
-  same(await place(page), DEMO, 'the open restaurant');
-  check(await label(page).isVisible(), 'the screen says it is a demo');
+  same(await place(page), SHOWN, 'the open restaurant');
   const person = await ownerServer(PERSON);
   let server = await person.at(DEMO);
-  await eventually(async () => (await server.get('/orders')).orders.length, 2, 'sample orders waiting when it opens');
+  await eventually(async () => (await server.get('/orders')).orders.length, 2, 'orders waiting when it opens');
 
-  say('== What does not belong in a demo is not there');
+  say('== What does not belong in a practice kitchen is not there');
   await settled(page);
   same(await id(page, 'overview-setup').count(), 0, 'setup rows on Today');
   same(await id(page, 'today-pos').count(), 0, 'POS rows on Today');
@@ -101,13 +105,13 @@ await run({ name: 'demo', database: 'relay_test_webdemo', seed: false, folders: 
   same(await id(page, 'overview-setup').count(), 0, 'setup rows on Right now');
   await go(page, '/setup/pos');
   await id(page, 'not-in-demo').waitFor();
-  check(true, 'the POS address says it is not in the demo');
+  check((await text(page, 'not-in-demo')).includes('Nothing to do here'), 'the POS address says there is nothing to do');
 
-  say('== Sample orders from Today, Setup and Kitchen');
+  say('== Orders sent from Today, Setup and Kitchen');
   for (const [address, button, number] of [['/today', 'demo-send', '103'], ['/setup', 'demo-send', '104'], ['/kitchen', 'demo-send-kitchen', '105']]) {
     await go(page, address);
     await id(page, button).click();
-    await id(page, 'toast').filter({ hasText: `Sample order ${number} is on its way to the kitchen` }).waitFor();
+    await id(page, 'toast').filter({ hasText: `Order ${number} is on its way to the kitchen` }).waitFor();
     check(true, `sent from ${address}: order ${number}`);
   }
   await id(page, 'ticket-105').waitFor();
@@ -117,13 +121,14 @@ await run({ name: 'demo', database: 'relay_test_webdemo', seed: false, folders: 
   say('== Training: two burgers and a replacement on a paired kitchen screen');
   const line = await openKitchenScreen(browser, page, { name: NAME, label: 'Training tablet', stations: ['Grill'], pin: '7351' });
   await id(line, 'start-group-101-1').waitFor();
+  same((await calledPretend(line)).join(', ') || 'none', 'none', 'words for something pretended on the kitchen screen');
   await go(page, '/inventory');
   await id(page, 'ingredient-Ground beef').click();
   await twoBurgersAndAReplacement(line, server, '101', { beef: 'Ground beef', buns: 'Burger buns', perBurger: 0.15 });
   await eventually(() => text(page, 'stock-on-hand'), 'On hand 5.55 kg', 'beef on the open screen: 6 less three portions, never four');
 
-  say('== Every screen says it is a demo, on a tablet and on a phone');
-  await Promise.all([everyScreen(browser, TABLET, 'tablet'), everyScreen(browser, PHONE, 'phone')]);
+  say('== No screen calls it anything pretended, on a tablet, on a phone and in Spanish');
+  await Promise.all([everyScreen(browser, TABLET, 'tablet'), everyScreen(browser, PHONE, 'phone'), everyScreen(browser, PHONE, 'phone', 'es')]);
 
   say('== The board fills up, and the server says so');
   let refused = null;
@@ -131,11 +136,11 @@ await run({ name: 'demo', database: 'relay_test_webdemo', seed: false, folders: 
   await go(page, '/today');
   await id(page, 'demo-send').click();
   await id(page, 'refusal').waitFor();
-  check((await text(page, 'refusal')).includes('12 sample orders are already open'), 'one order too many is refused in plain words');
-  await measure(page, 'too many sample orders');
+  check(/12 orders are already open/.test(await text(page, 'refusal')) && (await calledPretend(page)).length === 0, 'one order too many is refused in plain words');
+  await measure(page, 'too many orders');
   await id(page, 'refusal').getByRole('button', { name: 'OK' }).click();
 
-  say('== Starting over, with the demo open in another window too');
+  say('== Resetting it while it is open in another window too');
   const other = await (await browser.newContext({ ...TABLET, locale: 'en-US' })).newPage();
   watch(other, 'the other window');
   await other.goto(OWNER);
@@ -147,27 +152,29 @@ await run({ name: 'demo', database: 'relay_test_webdemo', seed: false, folders: 
   await id(page, 'demo-start-over').click();
   await id(page, 'confirm').waitFor();
   await shot(page, '03-start-over');
-  await measure(page, 'start over');
+  await measure(page, 'reset');
+  const asked = await text(page, 'confirm');
+  check(asked.includes('Reset this kitchen?') && asked.includes('Current tickets, changes and paired devices are removed.'), 'it says what goes');
   await id(page, 'confirm').getByRole('button', { name: 'Cancel' }).click();
-  same((await person.at(DEMO)).locationId, server.locationId, 'after Cancel the demo is the same one');
+  same((await person.at(DEMO)).locationId, server.locationId, 'after Cancel it is the same one');
   await id(page, 'demo-start-over').click();
   await id(page, 'confirm-yes').click();
   await at(page, '/today');
   await settled(page);
   const fresh = await person.at(DEMO);
-  check(fresh.locationId !== server.locationId, 'starting over opens a new demo');
+  check(fresh.locationId !== server.locationId, 'a reset opens a new one');
   server = fresh;
   same((await server.stock('Ground beef')).onHand, 6, 'beef on its shelf');
   await eventually(async () => (await server.get('/orders')).orders.length, 2, 'orders in it');
   await id(page, 'tab-inventory').click();
   check((await text(page, 'ingredient-Ground beef')).includes('On hand 6 kg'), 'the screen shows the full shelf, not the old one');
   await id(line, 'pairing-code').waitFor({ timeout: 45_000 });
-  check(true, 'the screen paired to the old demo is unpaired');
+  check(true, 'the screen paired to the old one is unpaired');
   await line.context().close();
   await at(other, '/today');
   await settled(other);
-  same(await place(other), DEMO, 'the other window, still signed in, is in');
-  await eventually(() => other.evaluate(() => sessionStorage.getItem('relay.owner.place')), server.locationId, 'and that is the new demo');
+  same(await place(other), SHOWN, 'the other window, still signed in, is in');
+  await eventually(() => other.evaluate(() => sessionStorage.getItem('relay.owner.place')), server.locationId, 'and that is the new one');
   await id(other, 'tab-inventory').click();
   check((await text(other, 'ingredient-Ground beef')).includes('On hand 6 kg'), 'with the full shelf');
   await sleep(2500);
@@ -179,24 +186,23 @@ await run({ name: 'demo', database: 'relay_test_webdemo', seed: false, folders: 
   same(await id(page, 'demo-leave').count(), 0, 'without one of their own there is none to go to');
   await id(page, 'demo-create-own').click();
   await id(page, 'own-restaurant-sheet').waitFor();
-  await measure(page, 'your restaurant, from the demo');
+  await measure(page, 'your restaurant, from the practice kitchen');
   await id(page, 'business-name').fill(OWN);
   await id(page, 'location-name').fill('Main kitchen');
   await shot(page, '04-own-restaurant');
   await id(page, 'sheet-confirm').click();
   await at(page, '/today');
   await eventually(() => place(page), OWN, 'the open restaurant');
-  same(await label(page).count(), 0, 'demo labels in a real restaurant');
   await settled(page);
   same(await id(page, 'overview-setup').count(), 1, 'its setup row on Today');
 
   say('== Back and forth, and what opens first');
   await go(page, '/setup');
-  same(await id(page, 'open-demo').locator('.o-row-title').innerText(), 'Open the demo restaurant', 'the offer in a real restaurant');
+  same(await id(page, 'open-demo').locator('.o-row-title').innerText(), 'Open the practice kitchen', 'the offer in a real restaurant');
   await id(page, 'open-demo').click();
   await at(page, '/today');
-  await eventually(() => place(page), DEMO, 'the open restaurant');
-  same((await person.at(DEMO)).locationId, server.locationId, 'the demo opened is the one left before');
+  await eventually(() => place(page), SHOWN, 'the open restaurant');
+  same((await person.at(DEMO)).locationId, server.locationId, 'the one opened is the one left before');
   await go(page, '/setup');
   same(await id(page, 'demo-leave').locator('.o-row-title').innerText(), `Go to ${OWN}`, 'the way to the real restaurant');
   await id(page, 'demo-leave').click();
@@ -208,7 +214,7 @@ await run({ name: 'demo', database: 'relay_test_webdemo', seed: false, folders: 
   await id(anew, 'signin-password').fill(PERSON.password);
   await id(anew, 'signin-submit').click();
   await id(anew, 'today').waitFor();
-  same(await place(anew), OWN, 'signing in opens the real restaurant before the demo');
+  same(await place(anew), OWN, 'signing in opens the real restaurant before the practice kitchen');
   await anew.context().close();
 
   say('== Someone removed from one restaurant stays signed in to their own');

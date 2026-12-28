@@ -45,8 +45,8 @@ export function SetupScreen() {
       {/* A section is shown only when this person can open something in it. */}
       {owner.canAny(['recipes.manage', 'config.manage', 'pos.manage']) ? (
         <Section title={t('Menu and stations')}>
+          <Row to="/setup/categories" icon="category" title={t('Send the menu to stations')} testId="more-categories" />
           <Row to="/setup/menu" icon="routing" title={t('Menu and routing')} testId="more-menu" />
-          <Row to="/setup/categories" icon="category" title={t('Routing by category')} testId="more-categories" />
           <Row to="/setup/stations" icon="grid" title={t('Stations')} testId="more-stations" />
           {/* Recipes live with the stock they use. They stay here for someone without the Inventory tab. */}
           {owner.can('inventory.view') ? null : <Row to="/setup/recipes" icon="book" title={t('Recipes')} testId="more-recipes" />}

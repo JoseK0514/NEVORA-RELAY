@@ -55,7 +55,6 @@ export function ProblemsScreen() {
                     {isJob(item) && item.orderReference ? <strong>{t('Order #%@', item.orderReference)}</strong> : null}
                     <p>{problemText(item)}</p>
                     <JobState item={item} />
-                    <p className="o-row-detail">{t('Raised %@', dateTime(item.createdAt, zone))}</p>
                     <ProblemActions item={item} fixes={fixes} resolve={() => setResolving(item)} retry={retryOf(item, exceptions)} again={retry} busy={runner} />
                   </div>
                   {item.status === 'open' ? null : (
@@ -106,9 +105,10 @@ interface ProblemActionsProps {
   busy: ActionRunner;
 }
 
-/** What fixes the problem first, then the two other ways on: resolve it by hand, or look at the order. */
+/** What fixes the problem first, with the way to its order. Last, apart from the repair: since when it is open, and closing it by hand. */
 function ProblemActions({ item, fixes, resolve, retry, again, busy }: ProblemActionsProps) {
   const owner = useOwner();
+  const zone = useZone();
   const open = item.status === 'open';
   const fix = open ? fixFor(item, owner.canAny) : null;
   const resolves = open && resolvable(item) && owner.can('exceptions.manage');
@@ -125,16 +125,19 @@ function ProblemActions({ item, fixes, resolve, retry, again, busy }: ProblemAct
           <Icon name="info" size={16} /> {fix.text}
         </p>
       ) : null}
-      {(fix && fix.kind !== 'ask') || resolves || order || retries ? (
+      {(fix && fix.kind !== 'ask') || order || retries ? (
         <div className="d-buttons">
           {retries ? <ActionButton title={t('Try again')} icon="again" small pending={busy.isPending(`retry-${retries}`)} onClick={() => void again(retries)} testId="retry-job" /> : null}
           {retries ? null : wayThere}
           {fix && fix.kind !== 'ask' && fix.kind !== 'open' ? <ActionButton title={fix.title} small pending={fixes.pending(item)} disabled={fixes.busy} onClick={() => void fixes.start(item, fix.kind)} testId="fix-problem" /> : null}
-          {resolves ? <ActionButton title={isJob(item) ? t('Close notice…') : t('Resolve…')} icon="check" kind={fix || retries ? 'plain' : 'action'} small onClick={resolve} testId="resolve-exception" /> : null}
           {retries ? wayThere : null}
           {order && !sameOrder ? <LinkButton to={order} named={name} title={t('Open order %@', name ?? '')} small /> : null}
         </div>
       ) : null}
+      <div className="d-raised">
+        <p className="o-row-detail">{t('Raised %@', dateTime(item.createdAt, zone))}</p>
+        {resolves ? <ActionButton title={isJob(item) ? t('Close notice…') : t('Resolve…')} icon="check" kind="plain" small onClick={resolve} testId="resolve-exception" /> : null}
+      </div>
     </>
   );
 }
@@ -385,7 +388,7 @@ export function ExportScreen() {
           />
         ))}
       </Section>
-      <p role="status" className="d-file">
+      <p role="status" className="d-file o-held">
         {file ? (
           <span className="o-good" key={file} data-testid="export-filename">
             <Icon name="done" /> {t('%@ is in your downloads', file)}

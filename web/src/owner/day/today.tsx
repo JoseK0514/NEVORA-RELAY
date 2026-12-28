@@ -116,7 +116,7 @@ export function TodayScreen() {
             <Section>
               {owner.can('orders.view') ? <Row to="/orders" title={t('Orders')} testId="tile-orders-today" /> : null}
               <Row to="/overview" title={t('Right now, station by station')} testId="today-right-now" />
-              {owner.can('orders.view') ? <Row to="/days" title={t('Earlier days')} testId="today-earlier" /> : null}
+              {owner.can('orders.view') ? <Row to="/days" title={t('Daily review')} testId="today-earlier" /> : null}
             </Section>
           </>
         );

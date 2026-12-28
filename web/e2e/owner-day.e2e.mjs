@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { startService, stopService } from '../../scripts/lib/stack.mjs';
 import { join } from 'node:path';
 import { inDatabase } from './database.mjs';
-import { API, check, checkpoints, clockOff, eventually, http, id, measure, OWNER, PHONE, run, say, sleep, TABLET, WEB, watch } from './lib.mjs';
+import { API, calledPretend, check, checkpoints, clockOff, eventually, http, id, measure, OWNER, PHONE, run, say, sleep, TABLET, WEB, watch } from './lib.mjs';
 
 let OUT;
 const PASSWORD = 'relay-demo-2026';
@@ -977,6 +977,7 @@ async function restaurantAndRecords(page, browser, api, watch) {
   await id(page, 'target-more').click();
   check(await id(page, 'settings-unsaved').isVisible(), 'a change says it is not saved yet');
   await measure(page, 'settings, changed');
+  check((await calledPretend(page)).length === 0, 'Restaurant settings call nothing pretended');
   await id(page, 'save-settings').click();
   await id(page, 'settings-saved').waitFor();
   same((await api.get('/today')).targetTicketMinutes, 12, 'the server’s target, in minutes');
@@ -1041,9 +1042,9 @@ async function restaurantAndRecords(page, browser, api, watch) {
 }
 
 async function simulatedPos(page, api) {
-  say('== The Simulated POS panel and the POS connection');
+  say('== The practice POS panel and the POS connection');
   await go(page, '/setup/simulated-pos');
-  same(await text(page, 'simpos-label'), 'Simulated POS · synthetic tickets only', 'the panel says what it is');
+  same(await text(page, 'simpos-label'), 'Practice POS · testing only', 'the panel says what it is');
   await id(page, 'simpos-new-ticket').click();
   await id(page, 'sim-qty-itm_fries-more').click();
   await id(page, 'sim-qty-itm_fries-more').click();

@@ -185,7 +185,7 @@ test('history keeps its older pages while the newest page is read again', () => 
 
 test('a one-step count says what it did', () => {
   assert.equal(countSaved({ adjustment: '-0.350000' }, 'kg'), 'Count saved. On hand changed by −0.35 kg.');
-  assert.equal(countSaved({ adjustment: '0.000000' }, 'kg'), 'Count saved. It matched the books.');
+  assert.equal(countSaved({ adjustment: '0.000000' }, 'kg'), 'Count saved. It matched.');
   assert.equal(countSaved(undefined, 'kg'), 'Count saved');
 });
 

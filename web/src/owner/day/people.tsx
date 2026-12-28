@@ -164,7 +164,7 @@ function MemberRow({ member, team, open }: { member: Member; team: Team; open: (
         {stations ? <span className="o-row-detail">{t('Stations: %@', stations)}</span> : null}
         {!member.hasPin && member.role !== 'support' ? (
           <span className="tone-warning small">
-            <Icon name="alert" size={16} /> {t('No PIN yet: can’t unlock kitchen devices')}
+            <Icon name="alert" size={16} /> {member.canSetPin && opens ? t('No PIN yet. Tap to set one.') : t('No PIN yet: can’t unlock kitchen devices')}
           </span>
         ) : null}
         {member.expiresAt ? (
@@ -308,7 +308,7 @@ function MemberSheet({ member, team, done, onCode, onClose }: { member: Member; 
         {(fieldId, describedBy) => <input id={fieldId} type="password" inputMode="numeric" autoComplete="off" maxLength={8} aria-describedby={describedBy} value={pin} onChange={(e) => setPin(e.target.value)} data-testid="member-pin" />}
       </Field>
       <ActionButton title={t('Set PIN')} kind="plain" small disabled={!pinWellFormed(pin)} pending={runner.isPending('pin')} onClick={() => void setNewPin()} testId="member-pin-save" />
-      <p role="status">
+      <p role="status" className="o-held">
         {runner.feedback?.kind === 'success' ? (
           <span className="o-good">
             <Icon name="done" /> {runner.feedback.message}
@@ -475,7 +475,13 @@ function PairSheet({ stations, done, onClose }: { stations: readonly StationRef[
         <Choices legend={t('Used as')} options={['station', 'expediter', 'manager'].map((each) => [each, deviceMode(each)] as const)} value={mode} onChange={setMode} testId="device-mode" />
         <p className="o-note">{t('It can only do kitchen work, whoever unlocks it.')}</p>
       </div>
-      {station ? stations.length === 0 ? <Banner tone="warning" text={t('Add stations first.')} /> : <StationChecks legend={t('Shows tickets for')} hint="" stations={stations} value={chosen} onChange={setChosen} /> : null}
+      {station ? stations.length === 0 ? <Banner tone="warning" text={t('There are no stations yet. Add one under Setup, then Stations.')} /> : <StationChecks legend={t('Shows tickets for')} hint="" stations={stations} value={chosen} onChange={setChosen} /> : null}
+      {/* Why there is no code yet. Its line stays, so the buttons do not move while the sheet is filled in. */}
+      {station && stations.length === 0 ? null : (
+        <p className="o-note o-held" role="status" data-testid="device-help">
+          {label.trim() === '' ? t('Type a name for the device.') : valid ? null : t('Choose at least one station.')}
+        </p>
+      )}
     </FormSheet>
   );
 }

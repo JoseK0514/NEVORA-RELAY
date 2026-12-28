@@ -133,7 +133,7 @@ export function RecipeScreen({ recipeId }: { recipeId: string }) {
               <VersionsComing recipe={recipe} />
             )}
             {editing ? (
-              <RecipeEditor existing={recipe} onClose={() => setEditing(false)} done={() => runner.confirm(t('New version published. Open tickets keep the version they were released with.'))} />
+              <RecipeEditor existing={recipe} onClose={() => setEditing(false)} done={() => runner.confirm(t('New version published. Open tickets keep the version they started with.'))} />
             ) : null}
           </>
         ) : (

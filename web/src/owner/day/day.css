@@ -38,6 +38,9 @@
 /* Where a retry has come to. */
 .d-state { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; }
 .d-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Since when a problem is open, and closing it by hand: apart from the button that repairs it. */
+.d-raised { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 14px; }
+.d-raised > p { margin: 0; }
 .d-who strong { font-size: 1.12rem; letter-spacing: -0.015em; }
 
 /* Orders: search, filters, and the day they are limited to. */

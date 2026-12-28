@@ -62,7 +62,7 @@ function recorder() {
         const edge = bar?.getBoundingClientRect();
         const inBar = edge && box.top >= edge.top && box.bottom <= edge.bottom;
         const under = [...document.querySelectorAll('button, a[href], input, select, textarea')].filter((el) => lies(el) && !(inBar && !bar.contains(el)));
-        if (bar) under.push(...[...bar.querySelectorAll('h1, .environment, .bar-notice')].filter(lies));
+        if (bar) under.push(...[...bar.querySelectorAll('h1, .bar-notice')].filter(lies));
         // The rows of a list fill a phone from edge to edge, so there it lies on one, and a tap goes through to it.
         const rows = under.filter((el) => innerWidth <= 760 && el.matches('.o-row-link'));
         entry.covers = under.filter((el) => !rows.includes(el)).map((el) => el.dataset.testid ?? el.innerText.trim());
@@ -397,7 +397,7 @@ async function owner(browser, server, options, shape) {
   await go(page, '/setup/simulated-pos');
   await id(page, 'simpos-new-ticket').click();
   await id(page, 'sim-qty-itm_fries-more').click();
-  await saysOnce(page, 'a simulated ticket', 'Ticket sent from the Simulated POS', send);
+  await saysOnce(page, 'a simulated ticket', 'Ticket sent from the practice POS', send);
 
   say('== Said in the form itself, and nowhere else');
   const inPlace = async (what, testId, act) => {
@@ -628,8 +628,8 @@ async function once(browser) {
   await go(page, '/setup');
   await id(page, 'demo-start-over').click();
   const over = id(page, 'confirm-yes');
-  check((await over.innerText()).trim() === 'Start over' && (await over.evaluate((el) => el.classList.contains('button-danger'))), 'starting the demo over is marked as something that leaves the old one behind');
-  await saysOnce(page, 'the demo started over, said on the screen it leads to', 'A fresh demo is ready. Shelves are full again.', () => over.click(), { drawn: true, picture: 'phone-dark-demo-started-over' });
+  check((await over.innerText()).trim() === 'Reset' && (await over.evaluate((el) => el.classList.contains('button-danger'))), 'resetting the practice kitchen is marked as something that cannot be taken back');
+  await saysOnce(page, 'the practice kitchen reset, said on the screen it leads to', 'This kitchen is ready. Shelves are full again.', () => over.click(), { drawn: true, picture: 'phone-dark-demo-started-over' });
   check(new URL(page.url()).pathname.endsWith('/today'), 'which is Today');
   await go(page, '/setup');
   await id(page, 'demo-create-own').click();
