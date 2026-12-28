@@ -187,7 +187,7 @@ final class OwnerTourTests: RelayUITestCase {
         // First what is one tap away, then what waits under More. `under` is the row that leads there.
         let areas: [(id: String, name: String, under: String?)] = [
             ("more-menu", "menu", nil), ("more-team", "team-and-devices", nil), ("more-integration", "integration", "more-settings"), ("more-settings", "restaurant", nil),
-            ("my-account", "my-account", nil), ("more-setup", "setup", "more-more"), ("more-exceptions", "problems", "more-more"), ("more-now", "right-now", "more-more"),
+            ("my-account", "my-account", nil), ("more-setup", "setup", "more-more"), ("more-exceptions", "problems", "more-more"),
             ("more-audit", "audit", "more-more"), ("more-support", "support-access", "more-more"), ("more-simpos", "simulated-pos", "more-more"),
         ]
         var number = 7
