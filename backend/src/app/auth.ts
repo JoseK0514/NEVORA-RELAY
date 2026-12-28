@@ -763,6 +763,32 @@ export async function redeemInvitation(
 
 // ---- Device enrollment and staff unlock ----
 
+/** What a code opens. A code that was used or ran out still says so, and the step it opens says why it fails. */
+export type CodeKind = 'pairing' | 'invitation' | 'password' | 'recovery' | 'unknown';
+
+/**
+ * One place to type any code Relay gives out. Looking uses nothing up and names nobody. A miss counts
+ * against the limits of the places where codes are used, so this is no second way to guess one.
+ */
+export async function kindOfCode(deps: AuthDeps, input: { code: string }, clientKey: string): Promise<{ kind: CodeKind }> {
+  const db = direct(deps.pool);
+  const limits = [`redeem:${clientKey}`, `enroll:${clientKey}`];
+  for (const key of limits) await throttleCheck(db, key);
+  // Told by its length alone: whether a recovery code is right depends on the email that goes with it.
+  if (normalizeCode(input.code).length === 16) return { kind: 'recovery' };
+  const hash = codeHash(input.code);
+  const found = await db.one<{ pairing: boolean; invitation: boolean; password: boolean }>(
+    `SELECT EXISTS (SELECT 1 FROM auth_enrollment($1)) AS pairing, EXISTS (SELECT 1 FROM auth_invitation($1)) AS invitation,
+            EXISTS (SELECT 1 FROM auth_password_reset($1)) AS password`,
+    [hash],
+  );
+  if (found.pairing) return { kind: 'pairing' };
+  if (found.invitation) return { kind: 'invitation' };
+  if (found.password) return { kind: 'password' };
+  for (const key of limits) await throttleFail(db, key);
+  return { kind: 'unknown' };
+}
+
 export async function enrollDevice(
   deps: AuthDeps,
   input: { code: string },

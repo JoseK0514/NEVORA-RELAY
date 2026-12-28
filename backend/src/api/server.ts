@@ -321,6 +321,9 @@ export async function buildApi(deps: ApiDeps): Promise<Api> {
       account('post', 'account/delete', strict({ proof: Proof, restaurants: Type.Array(Choice, { maxItems: 50 }) }), async (req) =>
         accounts.deleteAccount(authDeps, await session(req), req.body as any, languageOf(req)),
       );
+      api.post('/auth/code/kind', { schema: { body: strict({ code: Type.String({ minLength: 6, maxLength: 40 }) }), response: responses() } }, async (req) =>
+        auth.kindOfCode(authDeps, req.body as any, req.ip),
+      );
       api.post(
         '/auth/devices/enroll',
         { schema: { body: Type.Object({ code: Type.String({ minLength: 6, maxLength: 40 }) }, { additionalProperties: false }), response: responses() } },

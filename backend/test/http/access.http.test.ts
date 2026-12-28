@@ -40,6 +40,35 @@ describe('Passwords, locations and screens left alone', () => {
     assert.equal((await signIn(r.email, r.password)).status, 200);
   });
 
+  it('one box takes any code: it says what the code opens, uses nothing up and is no way to guess', async () => {
+    const kind = (c: string) => s.http('POST', '/api/v1/auth/code/kind', { body: { code: c } });
+    const pairing = (await s.cmd(r.owner, r.locationId, 'access.createEnrollment', { label: 'One box', mode: 'station', stationIds: [r.stations.grill!] })).result.shownOnce
+      .code as string;
+    const email = 'one.box@example.test';
+    const invitation = await invite(r, email, 'manager');
+    assert.deepEqual((await kind(pairing)).body, { kind: 'pairing' });
+    assert.deepEqual((await kind(invitation.toLowerCase().replaceAll('-', ' '))).body, { kind: 'invitation' }, 'typed as people type it, and nobody is named');
+    assert.deepEqual((await kind('K7M2-9QXD-4TRW-B6HN')).body, { kind: 'recovery' });
+    assert.equal((await redeem({ code: invitation, password: 'one-box-first-password' })).status, 200, 'looking used nothing up');
+    assert.deepEqual((await kind(invitation)).body, { kind: 'invitation' }, 'a used code still opens the step that says so');
+    const membershipId = (await members(r.locationId)).find((m) => m.email === email).membershipId;
+    const reset = (await s.cmd(r.owner, r.locationId, 'access.createPasswordReset', { membershipId })).result.shownOnce.code as string;
+    assert.deepEqual((await kind(reset)).body, { kind: 'password' });
+
+    // Misses count where codes are used, for pairing too, and hits do not forgive them.
+    await s.sql(`DELETE FROM auth_throttle WHERE key LIKE 'enroll:%'`);
+    for (let i = 0; i < 5; i++) {
+      assert.deepEqual((await kind(`AAAA-BBBB-CC${i}2`)).body, { kind: 'unknown' });
+      if (i < 4) assert.equal((await kind(pairing)).status, 200);
+    }
+    assert.equal((await kind(pairing)).status, 429);
+    assert.equal((await redeem({ code: 'AAAA-BBBB-CCCC', password: 'one-box-first-password' })).status, 429);
+    assert.equal((await s.http('POST', '/api/v1/auth/devices/enroll', { body: { code: pairing } })).status, 429);
+    await s.sql(`DELETE FROM auth_throttle WHERE key LIKE 'enroll:%'`);
+    await forget();
+    assert.equal((await s.http('POST', '/api/v1/auth/devices/enroll', { body: { code: pairing } })).status, 200);
+  });
+
   it('a manager who forgot their password gets a code from the owner, once, for one hour', async () => {
     const email = 'mia.reset@example.test';
     const joined = await redeem({ code: await invite(r, email, 'manager'), password: 'managers-first-password' });
