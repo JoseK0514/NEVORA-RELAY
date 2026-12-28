@@ -38,8 +38,8 @@ async function codeFrom(runner: ActionRunner, done: (code: string) => void, send
 }
 
 /**
- * A code is used on another device, before that device has a session, and the server does not
- * announce it. While one is waiting, the list is read again by itself, so whoever handed the code
+ * A code is used on another device, before that device has a session, and an older server
+ * does not announce it. While one is waiting, the list is read again by itself, so whoever handed the code
  * over sees it arrive.
  */
 function useWatchWhile(waiting: boolean, reload: () => Promise<void>): void {

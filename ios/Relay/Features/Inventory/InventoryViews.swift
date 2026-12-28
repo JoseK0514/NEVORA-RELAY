@@ -340,21 +340,13 @@ struct IngredientDetailScreen: View {
                                 .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                         }
                         if let used = ingredient.usedToday, let wasted = ingredient.wastedToday {
-                            // Two facts, not one sentence: no dot is left hanging when they take two lines.
-                            SideBySide(spacing: 16) {
-                                Text("Used today \(Quantity.display(used, unit: ingredient.baseUnit))")
-                                Text("Wasted today \(Quantity.display(wasted, unit: ingredient.baseUnit))")
-                            }
-                            .font(.subheadline)
-                            .monospacedDigit()
-                            .foregroundStyle(Color.quiet)
-                            .accessibilityElement(children: .combine)
-                            .accessibilityIdentifier("stock-today")
+                            usedAndWasted(used, wasted, unit: ingredient.baseUnit)
+                                .foregroundStyle(Color.quiet)
+                                .accessibilityElement(children: .combine)
+                                .accessibilityIdentifier("stock-today")
                         } else if loader.partial {
-                            // Its place is kept, so the rows under it stay where they are.
-                            Text("Used today \(Quantity.display("0", unit: ingredient.baseUnit))")
-                                .font(.subheadline)
-                                .hidden()
+                            // Its place is kept, on one line or two, so the rows under it stay where they are.
+                            usedAndWasted("0", "0", unit: ingredient.baseUnit).hidden()
                         }
                     } footer: {
                         // Its line stays, so the rows under it do not move when it was counted.
@@ -606,6 +598,16 @@ struct IngredientDetailScreen: View {
         }
         if ok { runner.confirm(Self.countFinalized(receipt, unit: unit)) }
         await load()
+    }
+
+    /// Two facts, not one sentence: no dot is left hanging when they take two lines.
+    private func usedAndWasted(_ used: String, _ wasted: String, unit: String) -> some View {
+        SideBySide(spacing: 16) {
+            Text("Used today \(Quantity.display(used, unit: unit))")
+            Text("Wasted today \(Quantity.display(wasted, unit: unit))")
+        }
+        .font(.subheadline)
+        .monospacedDigit()
     }
 
     /// The three things people record about an ingredient, side by side; one under another at the

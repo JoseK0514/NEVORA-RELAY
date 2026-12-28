@@ -67,8 +67,7 @@ export function IngredientScreen({ ingredientId }: { ingredientId: string }) {
                 </div>
                 {ingredient.status === 'ok' && !ingredient.quarantined ? null : (
                   <div className="badges">
-                    <StockBadge status={ingredient.status} />
-                    {ingredient.quarantined ? <Badge text={t('Needs recovery review')} tone="critical" /> : null}
+                    {ingredient.quarantined ? <Badge text={t('Needs recovery review')} tone="critical" /> : <StockBadge status={ingredient.status} />}
                   </div>
                 )}
                 {ingredient.status === 'negative' && Number(ingredient.onHand) < 0 ? <Remark icon="belowZero" tone="critical">{t('More was used than recorded as received. Count this ingredient to correct it.')}</Remark> : null}

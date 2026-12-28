@@ -330,7 +330,7 @@ function EnterCode({ model, typed, put }: Page) {
             }}
             data-testid="any-code"
           />
-          <div id="any-code-note">
+          <div id="any-code-note" className="o-hint">
             <div role="alert">
               {problem ? (
                 <p className="o-note tone-critical" data-testid="any-code-problem">
@@ -338,7 +338,9 @@ function EnterCode({ model, typed, put }: Page) {
                 </p>
               ) : null}
             </div>
-            {problem ? null : <p className="o-note">{t('Your owner or manager has it: for this kitchen screen, for joining the team, or for a new password.')}</p>}
+            <p className="o-note" data-covered={problem ? '' : undefined}>
+              {t('Your owner or manager has it: for this kitchen screen, for joining the team, or for a new password.')}
+            </p>
           </div>
         </div>
         <Refused text={refusal?.message} />

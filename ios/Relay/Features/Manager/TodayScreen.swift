@@ -190,7 +190,9 @@ struct TodayScreen: View {
             // Somebody has tapped on since: that day's own answer is coming.
             guard wantedDay == moved else { return }
             switch answer {
-            case let .success(day): review = day
+            case let .success(day):
+                review = day
+                announce(Format.serviceDay(day.serviceDay))
             case let .failure(error):
                 wantedDay = review?.serviceDay
                 runner.fail(error)
@@ -208,6 +210,7 @@ struct TodayScreen: View {
     private func backToToday() {
         wantedDay = nil
         review = nil
+        announce(String(localized: "Today"))
     }
 
     // MARK: Needs you
@@ -242,7 +245,9 @@ struct TodayScreen: View {
     /// orders gets the ones handed off.
     @ViewBuilder private func ordersNumber(_ today: Today) -> some View {
         let caption = String(localized: "\(today.numbers.ordersCompleted) handed off")
-        let row = TodayNumber(title: String(localized: "Orders"), caption: caption, value: "\(today.orders)", symbol: "list.bullet.rectangle", quiet: today.orders == 0)
+        // The number is the length of the list behind it.
+        let count = workspace.can("orders.view") ? today.orders : today.numbers.ordersCompleted
+        let row = TodayNumber(title: String(localized: "Orders"), caption: caption, value: "\(count)", symbol: "list.bullet.rectangle", quiet: count == 0)
         Group {
             if workspace.can("orders.view") {
                 NavigationLink { OrdersScreen(workspace: workspace, serviceDay: today.serviceDay) } label: { row }
@@ -250,7 +255,7 @@ struct TodayScreen: View {
                 NavigationLink { TodayListScreen(loader: loader, workspace: workspace, kind: .completed) } label: { row }
             }
         }
-        .accessibilityValue(Text("\(today.orders)"))
+        .accessibilityValue(Text("\(count)"))
         .accessibilityIdentifier("today-completed")
     }
 

@@ -244,7 +244,7 @@ function ResolveSheet({ item, done, onClose }: { item: ExceptionItem; done: () =
     <FormSheet title={job ? t('Close notice') : t('Close problem')} confirm={job ? t('Close notice') : t('Close problem')} disabled={!reasonValid(note)} runner={runner} submit={submit} onClose={onClose} testId="resolve-sheet">
       <p>{plainSummary(item, unitOf)}</p>
       <Choices legend={t('Outcome')} options={outcomes.map((each) => [each, resolutionName(each)] as const)} value={resolution} onChange={setResolution} />
-      {job ? <p>{t('This closes only the notice. The update stays in Failed work until someone retries it.')}</p> : null}
+      {job ? <p>{t('This closes only the notice. The update stays in Failed work, under POS connection, until someone retries it.')}</p> : null}
       {stuck ? <p>{t('The kitchen will not make this dish for this order.')}</p> : null}
       <ReasonField label={t('What was done')} hint={t('At least three characters.')} value={note} onChange={setNote} />
     </FormSheet>

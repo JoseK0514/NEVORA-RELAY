@@ -715,10 +715,12 @@ struct EnterCodeView: View {
                     .onSubmit(go)
                     .accessibilityIdentifier("any-code")
             } footer: {
-                if let problem {
-                    FieldProblem(text: problem, identifier: "any-code-problem")
-                } else {
+                // The hint keeps its place under the problem, so Continue does not move.
+                ZStack(alignment: .topLeading) {
                     Text("Your owner or manager has it: for this kitchen screen, for joining the team, or for a new password.")
+                        .opacity(problem == nil ? 1 : 0)
+                        .accessibilityHidden(problem != nil)
+                    if let problem { FieldProblem(text: problem, identifier: "any-code-problem") }
                 }
             }
             if asks {
@@ -776,7 +778,10 @@ struct EnterCodeView: View {
             var kind: CodeKind?
             let ok = await runner.run("code-kind") { kind = try await model.kindOfCode(clean) }
             guard ok else { return }
-            guard let kind else { return asks = true }
+            guard let kind else {
+                asks = true
+                return announce(String(localized: "What is it for?"))
+            }
             if kind == .unknown { return refuse(String(localized: "That code isn’t right. Check each letter and number.")) }
             open(kind)
         }

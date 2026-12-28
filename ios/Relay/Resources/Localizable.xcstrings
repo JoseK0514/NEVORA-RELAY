@@ -13831,12 +13831,12 @@
         }
       }
     },
-    "This closes only the notice. The update stays in Failed work until someone retries it." : {
+    "This closes only the notice. The update stays in Failed work, under POS connection, until someone retries it." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Solo se cierra el aviso. La actualización sigue en Trabajo que falló hasta que alguien vuelva a intentarlo."
+            "value" : "Solo se cierra el aviso. La actualización sigue en Trabajo que falló, en Conexión con el punto de venta, hasta que alguien vuelva a intentarlo."
           }
         }
       }

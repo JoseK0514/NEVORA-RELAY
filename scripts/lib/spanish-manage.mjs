@@ -20,7 +20,7 @@ export const MANAGE = {
   'Enter a valid email address.': 'Escribe un correo electrónico válido.',
   'Write a reason with 10 to 300 characters.': 'Escribe un motivo de 10 a 300 caracteres.',
   'Choose at least one permission.': 'Elige al menos un permiso.',
-  'This closes only the notice. The update stays in Failed work until someone retries it.': 'Solo se cierra el aviso. La actualización sigue en Trabajo que falló hasta que alguien vuelva a intentarlo.',
+  'This closes only the notice. The update stays in Failed work, under POS connection, until someone retries it.': 'Solo se cierra el aviso. La actualización sigue en Trabajo que falló, en Conexión con el punto de venta, hasta que alguien vuelva a intentarlo.',
   'The notice was closed without confirming the update.': 'Se cerró el aviso sin confirmar la actualización.',
   'The server hasn’t confirmed the update yet. Check the kitchen before making another ticket.': 'El servidor aún no ha confirmado la actualización. Consulta con la cocina antes de crear otra orden.',
   'Ask a manager who can resolve exceptions to retry.': 'Pídele a un gerente con permiso para resolver avisos que vuelva a intentarlo.',

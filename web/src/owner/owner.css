@@ -67,6 +67,10 @@
 .o-search input::placeholder { color: var(--quiet); opacity: 1; }
 .o-button-link { text-decoration: none; }
 .o-note { font-weight: 400; font-size: 0.88rem; color: var(--quiet); }
+/* A hint keeps its place under the problem that covers it, so the button below does not move. */
+.o-hint { display: grid; }
+.o-hint > * { grid-area: 1 / 1; }
+.o-hint > [data-covered] { visibility: hidden; }
 .o-note.tone-critical { color: var(--critical); }
 .o-note.tone-warning { color: var(--warning); }
 /* A line that is there before it says anything, so what follows does not move when it does. */

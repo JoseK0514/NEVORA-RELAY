@@ -202,7 +202,8 @@ function NeedsYou({ today, setup, problems, runner }: { today: Today; setup: Set
 function Numbers({ today }: { today: Today }) {
   const owner = useOwner();
   const n = today.numbers;
-  const orders = ordersToday(today.tickets);
+  // The number is the length of the list behind it.
+  const orders = owner.can('orders.view') ? ordersToday(today.tickets) : n.ordersCompleted;
   return (
     <Section title={t('The day so far')} testId="today-numbers">
       {/* The list that can be searched, with every order of the day. Someone who may not see orders gets the ones handed off. */}

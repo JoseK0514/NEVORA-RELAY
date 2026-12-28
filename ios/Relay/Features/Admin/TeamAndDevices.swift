@@ -414,6 +414,8 @@ struct InviteSheet: View {
     @State private var email = ""
     @State private var role: String
     @State private var code: IdentifiedText?
+    /// A code was made and its answer lost: another tap would make another one.
+    @State private var lost = false
     @State private var showsChoices = false
     @State private var showsStations = false
     @State private var permissions: Set<String> = []
@@ -467,7 +469,7 @@ struct InviteSheet: View {
     }
 
     private var form: some View {
-        FormSheet(title: isSupport ? String(localized: "Support access") : String(localized: "Invite"), confirmTitle: String(localized: "Create code"), confirmDisabled: !requirements.ready, staysPut: true, runner: runner, confirm: submit) {
+        FormSheet(title: isSupport ? String(localized: "Support access") : String(localized: "Invite"), confirmTitle: String(localized: "Create code"), confirmDisabled: !requirements.ready || lost, staysPut: true, runner: runner, confirm: submit) {
             FormSection {
                 VStack(alignment: .leading, spacing: 5) {
                     TextField("Name", text: $name)
@@ -560,7 +562,8 @@ struct InviteSheet: View {
             // The sheet stays, and shows the code.
             code = IdentifiedText(text: shown)
         } else {
-            // The answer with the code was lost, and it is given once.
+            // The answer with the code was lost, and it is given once. A second tap would make a second invitation.
+            lost = true
             runner.failure = ActionRunner.Failure(title: String(localized: "The code couldn’t be shown"),
                                                   message: String(localized: "The invitation is in the list without its code. Cancel it there, then invite them again."), reasons: [])
         }
@@ -793,6 +796,8 @@ struct AddScreenSheet: View {
     @State private var selected: Set<String> = []
     @State private var several = false
     @State private var code: IdentifiedText?
+    /// A code was made and its answer lost: another tap would make another one.
+    @State private var lost = false
 
     private var taken: [String] { list.devices.filter { $0.status == "active" }.map(\.label) + list.pendingEnrollments.map(\.label) }
 
@@ -833,7 +838,7 @@ struct AddScreenSheet: View {
                                     }
                                     .tapRow()
                                 }
-                                .disabled(selected.isEmpty || runner.busy)
+                                .disabled(selected.isEmpty || runner.busy || lost)
                                 .accessibilityIdentifier("screen-several-create")
                             }
                         }
@@ -863,7 +868,7 @@ struct AddScreenSheet: View {
             }
             .tapRow()
         }
-        .disabled(runner.busy)
+        .disabled(runner.busy || lost)
         .accessibilityIdentifier(id)
     }
 
@@ -880,6 +885,7 @@ struct AddScreenSheet: View {
             code = IdentifiedText(text: shown)
         } else {
             // The answer with the code was lost, and it is given once. The unused one expires.
+            lost = true
             runner.failure = ActionRunner.Failure(title: String(localized: "The code couldn’t be shown"), message: String(localized: "Close this page and add the screen again. The code nobody saw expires by itself."), reasons: [])
         }
     }

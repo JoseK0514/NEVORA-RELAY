@@ -236,7 +236,7 @@ extension ExceptionList.Item {
 
     /// What closing it by hand does, where that is more than closing it. The same for each outcome.
     var closingEffect: String? {
-        if isJob { return String(localized: "This closes only the notice. The update stays in Failed work until someone retries it.") }
+        if isJob { return String(localized: "This closes only the notice. The update stays in Failed work, under POS connection, until someone retries it.") }
         return type == "UNROUTED_ITEM" ? String(localized: "The kitchen will not make this dish for this order.") : nil
     }
 
