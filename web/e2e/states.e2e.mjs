@@ -180,7 +180,8 @@ await run({ name: 'states', database: 'relay_test_webstates', folders: ['loading
   }
 
   say('== From a row to its screen and back, with slow answers');
-  const page = await (await browser.newContext({ ...PHONE, locale: 'en-US' })).newPage();
+  // A low window, so that the few ingredients there are do not all fit in it.
+  const page = await (await browser.newContext({ ...PHONE, viewport: { width: 390, height: 480 }, locale: 'en-US' })).newPage();
   watch(page, 'owner');
   await page.addInitScript(observe);
   await signIn(page);

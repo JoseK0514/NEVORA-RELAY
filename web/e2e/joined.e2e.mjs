@@ -22,7 +22,7 @@ const shot = async (page, name) => {
   await page.screenshot({ path: join(OUT, `${name}.png`) });
 };
 const save = async (page, sheet) => {
-  await id(page, 'sheet-confirm').click();
+  await id(page, sheet).getByTestId('sheet-confirm').click();
   await id(page, sheet).waitFor({ state: 'detached' });
 };
 /** The way back always leads to the screen this one was opened from. */
@@ -94,7 +94,7 @@ async function recipeAndCount(page, server) {
   say('== A recipe from the row on Today that counts what tracks stock');
   await id(page, 'tab-today').click();
   await id(page, 'today-coverage').click();
-  await at(page, '/menu');
+  await at(page, '/menu?show=without-recipe');
   await id(page, 'menu-Burger').click();
   await id(page, 'menu-write-recipe').click();
   for (const [i, [name, unit, amount]] of [['Ground beef', 'kg', '0.150'], ['Buns', 'each', '1']].entries()) {
