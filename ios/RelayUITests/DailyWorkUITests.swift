@@ -310,7 +310,7 @@ final class DailyWorkUITests: RelayUITestCase {
         tap("ingredient-Burger buns", opening: "action-count")
         XCTAssertFalse(element("stock-today").exists, "The answer is still on its way")
         let parts = [element("action-receive"), element("action-count"), element("ingredient-details")]
-        assertStill(parts, "An ingredient") {
+        try assertStill(parts, "An ingredient") {
             try Faults.clear()
             self.waitFor(self.element("stock-today"), "what was used today", timeout: 30)
         }
@@ -322,7 +322,7 @@ final class DailyWorkUITests: RelayUITestCase {
         scroll(to: element("recipe-Fries"), "Fries in the list")
         try Faults.set(.hold, "GET .*/versions$")
         tap("recipe-Fries", opening: "edit-recipe")
-        assertStill([app.staticTexts["On the menu as"].firstMatch], "A recipe") {
+        try assertStill([app.staticTexts["On the menu as"].firstMatch], "A recipe") {
             try Faults.clear()
             self.waitFor(self.app.staticTexts["Version 1"], "the versions", timeout: 30)
         }
