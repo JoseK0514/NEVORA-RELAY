@@ -254,10 +254,15 @@ struct InviteSheet: View {
 
     private func guidance(_ words: String?, id: String) -> some View {
         // Its line stays when there is nothing to say, so the fields below do not move while someone types.
-        Text(words ?? " ").font(.footnote).foregroundStyle(Color.quiet)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityIdentifier(id)
-            .accessibilityHidden(words == nil)
+        ZStack(alignment: .topLeading) {
+            Text(verbatim: " ").accessibilityHidden(true)
+            if let words {
+                Text(words).foregroundStyle(Color.quiet)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier(id)
+            }
+        }
+        .font(.footnote)
     }
 
     var body: some View {

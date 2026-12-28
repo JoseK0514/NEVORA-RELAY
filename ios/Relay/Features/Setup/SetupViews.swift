@@ -44,7 +44,13 @@ struct CreateRestaurantView: View {
                             await runner.run("create") {
                                 try await model.createRestaurant(businessName: businessName.trimmingCharacters(in: .whitespaces),
                                                                  locationName: locationName.trimmingCharacters(in: .whitespaces),
-                                                                 timezone: timezone, cutoff: cutoffText)
+                                                                 timezone: timezone, cutoff: cutoffText) {
+                                    // As a sheet it closes first: the place under it is about to change, and would leave it open and empty.
+                                    if !offersDemo {
+                                        dismiss()
+                                        await afterTheSlide {}
+                                    }
+                                }
                             }
                         }
                     }
