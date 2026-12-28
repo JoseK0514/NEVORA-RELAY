@@ -659,7 +659,7 @@ struct SaveRecoveryCodeView: View {
                     .buttonStyle(.bordered)
                     .controlSize(.large)
                     .accessibilityIdentifier("share-recovery-code")
-                    Text("It’s shown only now. You can make a new one under Setup.")
+                    Text("It’s shown only now. You can make a new one under Setup, then My account.")
                         .font(.footnote)
                         .foregroundStyle(Color.quiet)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -698,7 +698,7 @@ struct PairDeviceView: View {
                 if let problem {
                     FieldProblem(text: problem, identifier: "pair-problem")
                 } else {
-                    Text("A manager creates this code under Devices. It expires after a few minutes.")
+                    Text("A manager creates this code under Setup, then Devices. It expires after a few minutes.")
                 }
             }
             FormSection {
@@ -772,7 +772,7 @@ struct DeviceUnlockView: View {
                 }
                 if context.staff.isEmpty {
                     FormSection {
-                        Text("No one can unlock this device yet. A manager needs to invite staff and give them access to this station.")
+                        Text("Nobody with a PIN can use this screen yet. Owner: set yours under Setup, then My PIN. Staff choose theirs when they accept the invitation.")
                             .foregroundStyle(Color.quiet)
                     }
                 } else {

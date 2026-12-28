@@ -17,6 +17,10 @@ struct RecipesScreen: View {
                         Label("No recipes yet", systemImage: "book")
                     } description: {
                         Text("A recipe lists what one portion uses.").foregroundStyle(Color.quiet)
+                    } actions: {
+                        if workspace.can("recipes.manage") {
+                            Button("New recipe") { creating = true }.buttonStyle(.bordered).controlSize(.large).accessibilityIdentifier("add-first-recipe")
+                        }
                     }
                 } else {
                     ForEach(list.recipes) { recipe in
@@ -320,7 +324,7 @@ struct RecipeEditorSheet: View {
     /// The line a new ingredient is being created for, and what has been typed for it.
     @State private var creatingFor: UUID?
     @State private var newIngredientName = ""
-    @State private var newIngredientUnit = "kg"
+    @State private var newIngredientUnit = Quantity.usualWeight()
     /// The recipe this sheet has already published, kept so a retry does not publish it twice.
     @State private var publishedRecipeId: String?
     /// What was in it. If only the link failed and nothing changed since, a retry does not
@@ -412,7 +416,7 @@ struct RecipeEditorSheet: View {
                             // An ingredient that is not in Inventory yet is created here, with its unit.
                             Button {
                                 newIngredientName = ""
-                                newIngredientUnit = "kg"
+                                newIngredientUnit = Quantity.usualWeight()
                                 creatingFor = component.id
                             } label: {
                                 Label("Not in the list? Create it", systemImage: "plus.circle")
@@ -665,12 +669,8 @@ struct MenuRoutingScreen: View {
                                     NameAndMore {
                                         Text(item.variationName.map { "\(item.name) (\($0))" } ?? item.name).font(.headline).foregroundStyle(.primary)
                                     } more: {
-                                        if item.ready {
-                                            // "Ready" means food at the pass everywhere else in Relay.
-                                            StatusBadge(text: String(localized: "Set up"), tone: .good)
-                                        } else {
-                                            StatusBadge(text: String(localized: "Not set up"), tone: .warning)
-                                        }
+                                        // Without a recipe an item still works: only a missing station stops its tickets.
+                                        if item.stationIds.isEmpty { StatusBadge(text: String(localized: "No station"), tone: .warning) }
                                     }
                                     Text(item.recipeName.map { String(localized: "Recipe: \($0)") } ?? String(localized: "No recipe · stock not tracked"))
                                         .font(.subheadline)

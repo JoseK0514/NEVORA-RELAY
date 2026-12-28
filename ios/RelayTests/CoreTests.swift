@@ -5,6 +5,8 @@ import XCTest
 final class QuantityTests: XCTestCase {
     func testKilogramsAndPoundsAreOfferedTogether() {
         XCTAssertEqual(Quantity.trackingUnits, ["kg", "g", "lb", "oz", "l", "ml", "each"])
+        XCTAssertEqual(Quantity.usualWeight(Locale(identifier: "es_PR")), "lb", "Stock is bought by the pound in Puerto Rico")
+        XCTAssertEqual(Quantity.usualWeight(Locale(identifier: "de_DE")), "kg")
         XCTAssertEqual(Quantity.entryUnits(for: "kg", packs: ["case"]), ["kg", "case", "g", "lb", "oz"])
         XCTAssertEqual(Quantity.entryUnits(for: "lb"), ["lb", "kg", "g", "oz"])
         XCTAssertEqual(Quantity.entryUnits(for: "l"), ["l", "ml"])

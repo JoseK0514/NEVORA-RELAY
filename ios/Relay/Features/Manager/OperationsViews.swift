@@ -35,7 +35,7 @@ struct IntegrationScreen: View {
                             ValueRow(label: String(localized: "Last event received"), value: Format.dateTime(at, timeZone: workspace.timeZone))
                         }
                         if let at = connection.lastAppliedAt {
-                            ValueRow(label: String(localized: "Last ticket applied"), value: Format.dateTime(at, timeZone: workspace.timeZone))
+                            ValueRow(label: String(localized: "Last ticket received"), value: Format.dateTime(at, timeZone: workspace.timeZone))
                         }
                         if let at = connection.lastReconciledAt {
                             ValueRow(label: String(localized: "Last full check"), value: Format.dateTime(at, timeZone: workspace.timeZone))
@@ -294,8 +294,8 @@ struct IntegrationScreen: View {
     private func statusExplanation(_ status: String) -> String {
         switch status {
         case "connected": return String(localized: "Signed in to the POS. Choose which POS location this kitchen serves.")
-        case "mapped": return String(localized: "Linked to a POS location. No ticket has been received and applied yet.")
-        case "verified": return String(localized: "A ticket from the POS has been received and applied.")
+        case "mapped": return String(localized: "Relay is connected and waits for the first order.")
+        case "verified": return String(localized: "Orders from the POS are arriving.")
         case "degraded": return String(localized: "Recent events failed or stopped arriving. Tickets may be missing until this is fixed.")
         case "disconnected": return String(localized: "Not connected. New tickets are not arriving.")
         default: return Format.humanize(status)
@@ -353,7 +353,10 @@ struct ConnectPOSSheet: View {
         FormSheet(title: String(localized: "Connect POS"), confirmTitle: String(localized: "Connect"),
                   confirmDisabled: useExisting && (merchantId.isEmpty || apiKey.isEmpty || signingSecret.isEmpty), runner: runner, confirm: submit) {
             FormSection {
-                Toggle("Use an existing account", isOn: $useExisting)
+                // Only the practice POS can be connected so far, and it has no account of its own.
+                #if DEBUG
+                if model.meta?.developmentControls == true { Toggle("Use an existing account", isOn: $useExisting) }
+                #endif
                 if useExisting {
                     TextField("Merchant ID", text: $merchantId).textInputAutocapitalization(.never).autocorrectionDisabled()
                     SecureField("API key", text: $apiKey)

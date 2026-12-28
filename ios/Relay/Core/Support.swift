@@ -44,6 +44,11 @@ enum Quantity {
         }
     }
 
+    /// Where stock is bought by the pound, a new ingredient starts in pounds.
+    static func usualWeight(_ locale: Locale = .current) -> String {
+        locale.measurementSystem == .us || ["US", "PR", "VI", "GU", "AS", "MP"].contains(locale.region?.identifier ?? "") ? "lb" : "kg"
+    }
+
     /// The units an ingredient can be tracked in.
     static let trackingUnits = weights + volumes + ["each"]
     private static let weights = ["kg", "g", "lb", "oz"]

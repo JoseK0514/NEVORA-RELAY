@@ -402,7 +402,7 @@ struct BoardScreen: View {
             ContentUnavailableView {
                 Label(mode == .station ? "No tickets for this station" : "Nothing at the pass", systemImage: "checkmark.circle")
             } description: {
-                Text("New tickets appear here on their own when the POS releases them.").foregroundStyle(Color.quiet)
+                Text("New tickets appear here by themselves.").foregroundStyle(Color.quiet)
             }
             .accessibilityIdentifier("board-empty")
         } else {
@@ -1440,7 +1440,7 @@ struct StationTicket: View {
     }
 
     /// With a Ready that is done: Undo for as long as the server allows it, and after that, for a
-    /// single portion, "Not ready" in the same place. The place is as wide as the wider of the two.
+    /// single portion, "Undo Ready" in the same place. The place is as wide as the wider of the two.
     @ViewBuilder private func takeBack(_ entries: [KitchenWork.Entry], identifier: String, symbolOnly: Bool, alignment: Alignment = .trailing) -> some View {
         let offered = entries.contains { $0.task.undoReadyUntil != nil }
         let single = runIsOpen && entries.count == 1 ? entries.first : nil
@@ -1493,7 +1493,7 @@ struct StationTicket: View {
     }
 
     private func notReadyFace(action: @escaping () -> Void) -> some View {
-        Button(action: action) { Text("Not ready").multilineTextAlignment(.leading).frame(minHeight: 30) }.buttonStyle(.bordered)
+        Button(action: action) { Text("Undo Ready").multilineTextAlignment(.leading).frame(minHeight: 30) }.buttonStyle(.bordered)
     }
 }
 
@@ -1651,7 +1651,7 @@ struct ExpediterTicket: View {
 
     /// A released item that no station makes. It holds up the handoff even when all other food is ready.
     private func blockedText(_ line: BoardOrder.BlockedLine) -> String {
-        String(localized: "\(Quantity.display(line.quantity)) \(line.name) is not sent to any station. A manager needs to give it one.")
+        String(localized: "\(Quantity.display(line.quantity)) \(line.name) has no station. A manager can choose one under Setup, then Exceptions.")
     }
 
     /// Which station still owes what: "2 Burger at Assembly". Heard on a Hand off that has to wait.
@@ -2084,7 +2084,7 @@ struct MistakeSheet: View {
                             .accessibilityHint(Text("Type a reason or choose what happened to the food"))
                             .accessibilityIdentifier("mistake-choice-other")
                     }
-                    Text("The first one counts as waste. The new one uses stock when it starts.")
+                    Text("Tap a reason and the kitchen makes a new one. The first one counts as waste.")
                         .font(.footnote)
                         .foregroundStyle(Color.quiet)
                         .fixedSize(horizontal: false, vertical: true)
