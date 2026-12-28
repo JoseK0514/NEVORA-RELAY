@@ -295,6 +295,54 @@ final class DailyWorkUITests: RelayUITestCase {
         }
     }
 
+    /// A page opens with what the list knew of it. What the server adds later goes in its place, and
+    /// nothing a finger is about to touch moves. The answer is held back until the page was measured.
+    func testAPageOpensCompleteAndNothingMoves() throws {
+        try XCTSkipUnless(Conductor.isAvailable, "Needs the test conductor: run ./scripts/ios-test ui")
+        launch(reset: true, throughProxy: true, timeZone: "America/New_York")
+        waitForFirstScreen("signin-submit", "the sign-in screen")
+        signIn()
+        waitFor(element("today-completed"), "Today", timeout: 60)
+
+        openTab("Inventory")
+        scroll(to: element("ingredient-Burger buns"), "Burger buns in the list")
+        try Faults.set(.hold, "GET .*/inventory/[^/?]+[?]")
+        tap("ingredient-Burger buns", opening: "action-count")
+        XCTAssertFalse(element("stock-today").exists, "The answer is still on its way")
+        let parts = [element("action-receive"), element("action-count"), element("ingredient-details")]
+        assertStill(parts, "An ingredient") {
+            try Faults.clear()
+            self.waitFor(self.element("stock-today"), "what was used today", timeout: 30)
+        }
+        capture("work-28-ingredient-opened")
+        goBack()
+
+        scroll(to: element("inventory-recipes"), "Recipes in Inventory", direction: .down)
+        tap("inventory-recipes")
+        scroll(to: element("recipe-Fries"), "Fries in the list")
+        try Faults.set(.hold, "GET .*/versions$")
+        tap("recipe-Fries", opening: "edit-recipe")
+        assertStill([app.staticTexts["On the menu as"].firstMatch], "A recipe") {
+            try Faults.clear()
+            self.waitFor(self.app.staticTexts["Version 1"], "the versions", timeout: 30)
+        }
+        capture("work-29-recipe-opened")
+    }
+
+    /// Where these are once the page has arrived, and again after `answer`.
+    private func assertStill(_ parts: [XCUIElement], _ page: String, _ answer: () throws -> Void) rethrows {
+        var before = parts.map { waitFor($0, "\(page): \($0)", timeout: 20).frame }
+        waitUntil("\(page) has arrived", timeout: 20) {
+            let now = parts.map(\.frame)
+            defer { before = now }
+            return now == before
+        }
+        try answer()
+        for (part, frame) in zip(parts, before) {
+            XCTAssertEqual(part.frame.minY, frame.minY, accuracy: 1, "\(page) moved \(part) after it had opened")
+        }
+    }
+
     // MARK: The manager's day
 
     func testADayWithItsTimesAndWhatAFingerHits() throws {

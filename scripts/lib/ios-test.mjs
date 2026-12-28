@@ -482,7 +482,7 @@ async function main() {
         say('== An owner who forgot the password (iPhone)');
         results.push(await runTests('recovery-code-iphone', phone, ['RelayUITests/RecoveryCodeTests'], out, env));
         say('== The work of a day when something does not go as planned (iPhone)');
-        results.push(await runTests('daily-work-owner-iphone', phone, daily(['testADayWithItsTimesAndWhatAFingerHits', 'testAListThatCouldNotBeReadNeverLosesARecipe', 'testACountAfterARestoreSaysWhatItDoes']), out, env));
+        results.push(await runTests('daily-work-owner-iphone', phone, daily(['testAPageOpensCompleteAndNothingMoves', 'testADayWithItsTimesAndWhatAFingerHits', 'testAListThatCouldNotBeReadNeverLosesARecipe', 'testACountAfterARestoreSaysWhatItDoes']), out, env));
       }
       // In a full run the iPhone's part is with the kitchen and the iPad's with the owner.
       if (inGroup('kitchen') || group === 'changes') {
