@@ -273,6 +273,8 @@ final class AccountTests: RelayUITestCase {
         awaitPasswordPrompt()
         waitFor(element("one-time-code"), "the new recovery code", timeout: 40)
         tap("code-done")
+        // The note is already there under the closing page, whose own button would take the tap meant for Back.
+        waitUntil("the code closes", timeout: 20) { !self.element("one-time-code").exists }
         waitFor(element("password-changed"), "that it is changed", timeout: 20)
         XCTAssertTrue(try Person.signsIn(person.email, newPassword))
         XCTAssertFalse(try Person.signsIn(person.email, person.password))

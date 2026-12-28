@@ -39,6 +39,7 @@ final class RecoveryCodeTests: RelayUITestCase {
         capture("recovery-03-new-code")
         XCTAssertNotEqual(first, second)
         tap("code-done")
+        waitUntil("the code closes", timeout: 20) { !self.element("one-time-code").exists }
         goBack()
         scroll(to: element("sign-out"), "Sign out")
         tap("sign-out")
