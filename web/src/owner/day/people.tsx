@@ -390,6 +390,7 @@ function MemberSheet({ member, team, done, onCode, onClose }: { member: Member; 
       />
     );
   }
+  const short = pin !== '' && !pinWellFormed(pin);
   const facts = (
     <div className="d-facts">
       <Fact label={t('Role')} value={roleName(member.role)} />
@@ -398,7 +399,7 @@ function MemberSheet({ member, team, done, onCode, onClose }: { member: Member; 
   );
   const pinPart = member.canSetPin ? (
     <div className="d-block">
-      <Field label={t('New PIN (4 to 8 digits)')} hint={t('A new PIN signs them out of kitchen devices.')}>
+      <Field label={t('New PIN (4 to 8 digits)')} hint={<OneOf first={!short} texts={[t('A new PIN signs them out of kitchen devices.'), team.canManageAll ? t('A PIN has 4 to 8 digits. Clear it to keep the old one.') : t('A PIN has 4 to 8 digits.')]} />}>
         {(fieldId, describedBy) => <input id={fieldId} type="password" inputMode="numeric" autoComplete="off" maxLength={8} aria-describedby={describedBy} value={pin} onChange={(e) => setPin(e.target.value)} data-testid="member-pin" />}
       </Field>
     </div>
@@ -444,19 +445,35 @@ function MemberSheet({ member, team, done, onCode, onClose }: { member: Member; 
     );
   }
   return (
-    <FormSheet title={member.displayName} confirm={t('Save')} disabled={permissions.length === 0 || (pin !== '' && !pinWellFormed(pin))} runner={runner} submit={save} onClose={onClose} testId="member-sheet">
+    <FormSheet title={member.displayName} confirm={t('Save')} disabled={permissions.length === 0 || short} runner={runner} submit={save} onClose={onClose} testId="member-sheet">
       {facts}
       <PermissionChecks allowed={allowed} value={permissions} onChange={setPermissions} />
       {kitchen && team.stations.length > 0 ? <StationChecks stations={team.stations} value={stations} onChange={setStations} /> : null}
       {pinPart}
       {member.canResetPassword ? (
         <div className="d-block">
-          <ActionButton title={t('Create password code')} kind="plain" small pending={runner.isPending('code')} onClick={() => void codeFrom(runner, onCode, () => owner.command('access.createPasswordReset', { membershipId: id }), () => t('Choose “Create password code” again to make a new one.'))} testId="password-code" />
-          <p className="o-note">{t('Use it if %@ forgot their password. It works once, for one hour.', member.displayName)}</p>
+          <ActionButton title={t('Create a password code')} kind="plain" small pending={runner.isPending('code')} onClick={() => void codeFrom(runner, onCode, () => owner.command('access.createPasswordReset', { membershipId: id }), () => t('Tap Create a password code again to make a new one.'))} testId="password-code" />
+          <p className="o-note">{t('It works once, for one hour.')}</p>
         </div>
       ) : null}
       {removePart}
     </FormSheet>
+  );
+}
+
+/** One of two hints in the same place, which is as large as the larger: nothing moves when it changes. */
+function OneOf({ first, texts }: { first: boolean; texts: [string, string] }) {
+  return (
+    <span className="d-either">
+      {texts.map((text, i) => {
+        const shown = first === (i === 0);
+        return (
+          <span key={text} className={i === 1 ? 'tone-warning' : undefined} data-hidden={shown ? undefined : ''} aria-hidden={shown ? undefined : true}>
+            {text}
+          </span>
+        );
+      })}
+    </span>
   );
 }
 
@@ -511,7 +528,7 @@ function KitchenScreens({ list, runner }: { list: DeviceList; runner: ActionRunn
       ) : null}
       {removed.length > 0 ? (
         <Section>
-          <Fold title={t('Removed')} testId="devices-removed">
+          <Fold title={t('Removed screens')} testId="devices-removed">
             {removed.map((device) => (
               <Note key={device.id} title={device.label}>
                 {device.revokedAt ? t('Removed %@', dateTime(device.revokedAt, zone)) : null}

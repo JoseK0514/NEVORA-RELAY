@@ -139,7 +139,7 @@ await run({ name: 'demo', database: 'relay_test_webdemo', seed: false, folders: 
   await go(page, '/today');
   await id(page, 'demo-send').click();
   await id(page, 'refusal').waitFor();
-  check(/The kitchen has 12 open orders\. Finish one/.test(await text(page, 'refusal')) && (await calledPretend(page)).length === 0, 'one order too many is refused in plain words');
+  check((await text(page, 'refusal')).includes('The kitchen has 12 open orders. Finish one, then send another.') && (await calledPretend(page)).length === 0, 'one order too many is refused in plain words');
   await measure(page, 'too many orders');
   await id(page, 'refusal').getByRole('button', { name: 'OK' }).click();
 
@@ -190,6 +190,8 @@ await run({ name: 'demo', database: 'relay_test_webdemo', seed: false, folders: 
   await id(page, 'demo-create-own').click();
   await id(page, 'own-restaurant-sheet').waitFor();
   await measure(page, 'your restaurant, from the practice kitchen');
+  await id(page, 'sheet-confirm').click();
+  await eventually(() => page.evaluate(() => document.activeElement?.dataset.testid), 'business-name', 'without a name, the button leads to the field for it');
   await id(page, 'business-name').fill(OWN);
   await id(page, 'location-name').fill('Main kitchen');
   await shot(page, '04-own-restaurant');

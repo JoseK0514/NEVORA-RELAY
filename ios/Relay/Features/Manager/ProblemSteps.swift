@@ -69,7 +69,7 @@ struct ProblemSteps {
     private func writeRecipe(_ item: ExceptionList.Item, _ menuItemId: String) async throws {
         let menu: MenuCatalog = try await model.get("/menu")
         guard let dish = menu.items.first(where: { $0.id == menuItemId }) else {
-            stop(String(localized: "No longer in the menu"), String(localized: "The POS doesn’t sell this item any more, so it needs no recipe. Choose Resolve to close the problem."))
+            stop(String(localized: "No longer in the menu"), String(localized: "The POS doesn’t sell this item any more, so it needs no recipe. You can close this problem."))
             return
         }
         // Somebody may have given it one since this list was read.
@@ -106,7 +106,7 @@ struct ProblemStepSheet: View {
             RouteItemSheet(item: item, stations: stations) { finished($0) }
         case let .recipe(_, recipe, dish):
             RecipeEditorSheet(existing: recipe, menuItem: dish) {
-                finished(String(localized: "Recipe saved. Portions nobody has started use it from now on."))
+                finished(String(localized: "Recipe published. Portions nobody has started use it from now on."))
             }
         }
     }

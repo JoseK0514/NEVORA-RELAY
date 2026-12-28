@@ -397,7 +397,7 @@ export function Empty({ title, children, icon = 'info', testId }: { title: strin
 }
 
 /** A labelled field. Give the control the id it receives. */
-export function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string | null; children: (id: string, describedBy: string | undefined) => ReactNode }) {
+export function Field({ label, hint, error, children }: { label: string; hint?: ReactNode; error?: string | null; children: (id: string, describedBy: string | undefined) => ReactNode }) {
   const id = useId();
   const note = error ?? hint;
   return (

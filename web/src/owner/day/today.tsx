@@ -294,7 +294,7 @@ export type TodayList = 'old' | 'completed' | 'times' | 'late' | 'remakes';
 const LISTS: Record<TodayList, { title: () => string; body: (props: { today: Today }) => ReactNode }> = {
   old: { title: () => t('From an earlier day'), body: Old },
   completed: { title: () => t('Orders completed'), body: Completed },
-  times: { title: () => t('Time per order'), body: ({ today }) => <Times today={today} rows={today.tickets} /> },
+  times: { title: () => t('Average time'), body: ({ today }) => <Times today={today} rows={today.tickets} /> },
   late: { title: () => t('Late orders'), body: ({ today }) => <Times today={today} rows={lateOrders(today.tickets)} lateOnly /> },
   remakes: { title: () => t('Remakes and waste'), body: RemakesAndWaste },
 };

@@ -58,16 +58,14 @@ final class OwnerSpanishTests: RelayUITestCase {
         read("ingredient-details")
         goBack()
         goBack()
-        open("inventory-recipes", "recipes")
-        goBack()
 
         openTab("Ajustes")
         waitFor(element("more-team"), "Ajustes", timeout: 30)
         read("setup")
         // Each row, and under it the pages it leads to.
         let rows: [(row: String, pages: [String])] = [
-            ("more-menu", []), ("more-team", []), ("more-settings", ["more-integration", "add-location"]), ("my-account", ["my-pin"]),
-            ("more-more", ["more-setup", "more-exceptions", "more-now", "more-recovery", "more-audit", "more-export", "more-support"]),
+            ("more-menu", ["menu-stations", "menu-all-recipes"]), ("more-team", []), ("more-settings", ["more-integration", "add-location"]), ("my-account", ["my-pin"]),
+            ("more-more", ["more-setup", "more-exceptions", "more-recovery", "more-audit", "more-export", "more-support"]),
         ]
         for (row, pages) in rows {
             open(row, row)

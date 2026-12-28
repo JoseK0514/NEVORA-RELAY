@@ -101,6 +101,16 @@ final class NeedsYouTests: XCTestCase {
         return try RelayJSON.decoder.decode(ExceptionList.Item.self, from: Data(json.utf8))
     }
 
+    func testWhatHoldsATicketComesFirst() throws {
+        let problems = try ["MISSING_RECIPE", "INCOMPLETE_STOCK_ESTIMATE", "UNROUTED_ITEM", "NEGATIVE_STOCK", "ORDER_INTAKE_FAILED"].map { type in
+            try RelayJSON.decoder.decode(ExceptionList.Item.self, from: Data("""
+            {"id":"\(type)","type":"\(type)","summary":"s","sourceType":"x","sourceId":"y","status":"open","createdAt":"2026-01-15T17:30:00.000Z"}
+            """.utf8))
+        }
+        XCTAssertEqual(ExceptionList.Item.urgentFirst(problems).map(\.type),
+                       ["UNROUTED_ITEM", "ORDER_INTAKE_FAILED", "MISSING_RECIPE", "INCOMPLETE_STOCK_ESTIMATE", "NEGATIVE_STOCK"])
+    }
+
     func testOneIngredientIsNamed() throws {
         let need = try StockNeed.from(today(low: [("a", "Buns", "low")], runningLow: 1), problems: [])
         XCTAssertEqual(need?.text, "Running low: Buns")

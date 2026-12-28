@@ -187,7 +187,7 @@ async function sheets(browser) {
   await signIn(page, '/inventory');
   await id(page, 'ingredient-Ground beef').click();
   // The page has arrived once its title has the keyboard.
-  await page.waitForFunction(() => document.activeElement?.tagName === 'H1');
+  await page.waitForFunction(() => document.activeElement?.matches('h1') && document.activeElement.textContent.includes('Ground beef'));
   const press = async (testId) => {
     await id(page, testId).focus();
     await page.keyboard.press('Enter');

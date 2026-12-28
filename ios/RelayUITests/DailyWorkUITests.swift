@@ -212,7 +212,7 @@ final class DailyWorkUITests: RelayUITestCase {
         // The recipes cannot be read: the sheet says so, keeps the recipe, and still saves the rest.
         try Faults.set(.refuse, "GET .*/recipes$")
         openTab("Setup")
-        scroll(to: element("more-menu"), "Menu and routing")
+        scroll(to: element("more-menu"), "Menu")
         tap("more-menu")
         scroll(to: element("menu-Soda"), "Soda on the menu")
         tap("menu-Soda", opening: "menu-recipe")
@@ -234,11 +234,10 @@ final class DailyWorkUITests: RelayUITestCase {
         tap("sheet-confirm")
         waitUntil("the sheet closes", timeout: 30) { !self.element("sheet-confirm").exists }
         XCTAssertEqual(try soda()["recipeId"] as? String, recipe)
-        goBack()
 
         // A recipe's versions that cannot be read are not "no versions".
-        openTab("Inventory")
-        tap("inventory-recipes")
+        scroll(to: element("menu-all-recipes"), "All recipes at the end of Menu", maxSwipes: 20)
+        tap("menu-all-recipes")
         try Faults.set(.refuse, "GET .*/versions$")
         tap("recipe-Fries", timeout: 40)
         scroll(to: element("recipe-versions-error"), "that the versions could not be loaded")
@@ -275,6 +274,8 @@ final class DailyWorkUITests: RelayUITestCase {
         app.buttons["Cancel"].firstMatch.tap()
         waitUntil("the recipe closes", timeout: 20) { !self.element("recipe-name").exists }
         goBack()
+        goBack()
+        openTab("Inventory")
 
         // Adding stock says what it does; another name keeps the ingredient.
         let apple = element("ingredient-Apple \(mark)")
@@ -329,8 +330,12 @@ final class DailyWorkUITests: RelayUITestCase {
         capture("work-28-ingredient-opened")
         goBack()
 
-        scroll(to: element("inventory-recipes"), "Recipes in Inventory", direction: .down)
-        tap("inventory-recipes")
+        openTab("Setup")
+        scroll(to: element("more-menu"), "Menu")
+        tap("more-menu")
+        waitFor(element("coverage-summary"), "the menu", timeout: 40)
+        scroll(to: element("menu-all-recipes"), "All recipes at the end of Menu", maxSwipes: 20)
+        tap("menu-all-recipes")
         scroll(to: element("recipe-Fries"), "Fries in the list")
         try Faults.set(.hold, "GET .*/versions$")
         tap("recipe-Fries", opening: "edit-recipe")
@@ -402,6 +407,13 @@ final class DailyWorkUITests: RelayUITestCase {
         waitUntil("the day before", timeout: 30) { self.element("review-day").exists && self.element("review-day").label != day }
         XCTAssertTrue(button("day-next").isEnabled)
         capture("work-32-daily-review")
+        // Two taps in a row go two days, also while the first is still on its way.
+        let yesterday = element("review-day").label
+        button("day-previous").tap()
+        button("day-previous").tap()
+        button("day-next").tap()
+        button("day-next").tap()
+        waitUntil("as many days back as forth", timeout: 30) { self.element("review-day").label == yesterday }
         tap("day-today")
         waitUntil("today again", timeout: 20) { self.element("review-day").label == day && self.element("today-completed").exists }
 
@@ -484,7 +496,7 @@ final class DailyWorkUITests: RelayUITestCase {
         app.terminate()
         launch(reset: false, extraArguments: largest, timeZone: "Europe/Paris")
         // What leads Today depends on the restaurant: the step of its setup that is left, or what needs attention.
-        let leading = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", ["overview-setup", "today-calm", "today-late-now", "today-old-tickets", "today-decisions", "today-pos", "today-problems", "today-low"])).firstMatch
+        let leading = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@ OR identifier BEGINSWITH 'fix-' OR identifier BEGINSWITH 'problem-'", ["overview-setup", "today-calm", "today-recovery", "today-late-now", "today-old-tickets", "today-decisions", "today-pos", "today-problems", "today-low"])).firstMatch
         waitFor(leading, "Today at the largest text size", timeout: 180)
         scroll(to: element("today-average"), "Average time", maxSwipes: 14)
         tap("today-average")

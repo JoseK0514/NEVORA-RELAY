@@ -204,6 +204,7 @@ export function closedTicket(detail: Pick<OrderDetail, 'runs' | 'timeline'>): { 
 export const blockedReason = (reason: string): string => (reason === 'unrouted' ? t('No station is set for this item') : humanize(reason));
 
 const audit = (): Record<string, string> => ({
+  'demo.order.sent': t('Order sent to the kitchen'),
   'access.device.enrolled': t('Device paired'),
   'access.device.revoked': t('Device removed'),
   'access.enrollment.created': t('Pairing code created'),
@@ -232,8 +233,6 @@ const audit = (): Record<string, string> => ({
   'config.station.created': t('Station added'),
   'config.station.updated': t('Station changed'),
   'config.station.work_moved': t('Station’s work moved to another station'),
-  // Only in the practice kitchen, which nothing calls by the server's name for it.
-  'demo.order.sent': t('Order sent to the kitchen'),
   'exception.item_routed': t('Station chosen for an item'),
   'exception.resolved': t('Problem closed'),
   'export.created': t('Export created'),
@@ -331,10 +330,10 @@ const permissions = (): Record<string, string> => ({
   'team.kitchen': t('Set PINs for kitchen and pass staff, and remove them'),
   'devices.manage': t('Pair and remove devices'),
   'pos.manage': t('Connect and manage the POS'),
-  'config.manage': t('Change stations, routing and settings'),
+  'config.manage': t('Change stations, menu and settings'),
   'recipes.manage': t('Publish recipes'),
   'inventory.view': t('See stock'),
-  'inventory.manage': t('Receive stock, record spoilage and count'),
+  'inventory.manage': t('Add stock, record waste and count'),
   'inventory.correct': t('Finalize counts and reverse stock entries'),
   'kitchen.view': t('See the whole kitchen'),
   'kitchen.work': t('Start and finish tickets'),

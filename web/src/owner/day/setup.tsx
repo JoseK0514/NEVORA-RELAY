@@ -51,7 +51,7 @@ export function SetupScreen() {
         {owner.canAny(['recipes.manage', 'config.manage', 'pos.manage']) ? <Row to="/menu" icon="book" title={t('Menu')} detail={t('Dishes, their stations and recipes')} testId="more-menu" /> : null}
         {owner.canAny(mayOpenTeam) ? <Row to="/setup/team" icon="people" title={t('Team and devices')} detail={t('People, PINs and kitchen screens')} testId="more-team" /> : null}
         {owner.canAny(mayLeadSetup) ? (
-          <Row to="/setup/restaurant" icon="storefront" title={t('Restaurant')} detail={pos ? t('Name, hours, late tickets and POS') : t('Name, hours and late tickets')} testId="more-settings" />
+          <Row to="/setup/restaurant" icon="storefront" title={t('Restaurant')} detail={pos ? t('Name, time zone, late tickets and POS') : t('Name, time zone and late tickets')} testId="more-settings" />
         ) : pos ? (
           <Row to="/setup/pos" icon="plug" title={t('POS connection')} detail={t('Where tickets come from')} testId="more-integration" />
         ) : null}
@@ -89,7 +89,7 @@ export function MoreScreen() {
     real && owner.canAny(mayLeadSetup) ? <Row key="setup" to="/setup/checklist" icon="checklist" title={t('Setup checklist')} testId="more-setup" /> : null,
     owner.canAny(mayReview) ? <Row key="problems" to="/setup/problems" icon="alertCircle" title={t('Problems')} testId="more-exceptions" /> : null,
     seesStationsOnly(owner) ? <Row key="now" to="/overview" icon="grid" title={t('Right now')} testId="more-now" /> : null,
-    owner.canAny(mayRecover) ? <Row key="recovery" to="/setup/recovery" icon="firstAid" title={t('Recovery')} testId="more-recovery" /> : null,
+    owner.canAny(mayRecover) ? <Row key="recovery" to="/setup/recovery" icon="firstAid" title={t('Backup recovery')} testId="more-recovery" /> : null,
   ].filter(Boolean);
   return (
     <Screen title={t('More')} back={toSetup} runner={runner} testId="more">
@@ -303,7 +303,7 @@ export function RestaurantScreen() {
         }}
       >
         <div className="o-card d-form">
-          <Field label={t('Name')}>{(id) => <input id={id} autoComplete="off" maxLength={80} value={form.name} onChange={(e) => patch({ name: e.target.value })} data-testid="location-name" />}</Field>
+          <Field label={t('Location name')}>{(id) => <input id={id} autoComplete="off" maxLength={80} value={form.name} onChange={(e) => patch({ name: e.target.value })} data-testid="location-name" />}</Field>
           <ZoneField value={form.timezone} onChange={(timezone) => patch({ timezone })} />
           <Field label={t('Service day starts at')} hint={t('Earlier orders count toward the day before.')}>
             {(id, describedBy) => <input id={id} type="time" aria-describedby={describedBy} value={form.serviceDayCutoff} onChange={(e) => patch({ serviceDayCutoff: e.target.value.slice(0, 5) })} data-testid="cutoff" />}

@@ -50,9 +50,13 @@
 .d-head strong { font-size: 1.1rem; letter-spacing: -0.015em; }
 /* Where a retry has come to. */
 .d-state { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; }
+/* Two hints that take turns in one place. */
+.d-either { display: grid; }
+.d-either > * { grid-area: 1 / 1; }
+.d-either > [data-hidden] { visibility: hidden; }
 .d-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 /* Since when a problem is open, and closing it by hand: apart from the button that repairs it. */
-.d-raised { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 14px; }
+.d-raised { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--line); }
 .d-raised > p { margin: 0; }
 .d-who strong { font-size: 1.12rem; letter-spacing: -0.015em; }
 

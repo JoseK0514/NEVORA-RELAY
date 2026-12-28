@@ -93,7 +93,7 @@ export function TestTicketScreen() {
     await owner.post('/dev/simpos/orders', { table: '1', items: [{ catalogId: item.id, qty: '1', hold: 'NONE', mods: [] }] });
   };
   return (
-    <Screen title={t('Send a test ticket')} back={back} load={load} runner={runner} testId="test-ticket">
+    <Screen title={t('Ring up a test order')} back={back} load={load} runner={runner} testId="test-ticket">
       {() => (
         <>
           <Section>

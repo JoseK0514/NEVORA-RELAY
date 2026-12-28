@@ -116,7 +116,7 @@ async function theDay(page, api) {
   same(new URL(page.url()).pathname, '/owner/orders', 'signing in opens the address that was asked for');
   await id(page, 'tab-today').click();
   await page.waitForURL(`${OWNER}/today`);
-  await eventually(() => page.evaluate(() => document.activeElement?.tagName), 'H1', 'a new screen moves focus to its title');
+  await eventually(() => page.evaluate(() => document.activeElement?.tagName), 'H1', 'a new screen moves focus to its title', 1000);
 
   say('== Today, compared with the server');
   await settled(page);
@@ -222,7 +222,7 @@ async function ordersAndDetail(page, api) {
   await id(page, 'order-items').waitFor();
   const row = all.find((o) => o.displayReference === '8101');
   const detail = await api.get(`/orders/${row.id}`);
-  same(await page.locator('h1').innerText(), '#8101', 'the order’s own title');
+  await eventually(() => page.locator('h1').innerText(), '#8101', 'the order’s own title', 1000);
   same(await rows(page, 'attempt-1-').count(), detail.runs[0].attempts.length, 'portions listed');
   same(await id(page, 'order-timeline').locator('li').count(), detail.timeline.length, 'steps in the timeline');
   check((await text(page, 'run-time-1')).startsWith('In the kitchen for'), 'the order says how long it has been in the kitchen');
@@ -430,7 +430,12 @@ async function people(page, browser, api, watch) {
   await id(page, 'sheet-confirm').click();
   await id(page, 'form-refusal').waitFor();
   check((await id(page, 'member-pin').inputValue()) === '1111', 'an easy-to-guess PIN is refused inside the sheet, which stays with what was typed');
+  const under = () => id(page, 'remove-access').evaluate((el) => Math.round(el.getBoundingClientRect().top + el.closest('dialog').scrollTop));
+  await id(page, 'member-pin').fill('7294');
+  const idle = await under();
   await id(page, 'member-pin').fill('72');
+  check(await page.getByText('A PIN has 4 to 8 digits. Clear it to keep the old one.').isVisible(), 'a PIN that is too short says so');
+  same(await under(), idle, 'the place of what follows, which does not move');
   check(await id(page, 'sheet-confirm').isDisabled(), 'Save waits while the PIN typed is too short to be one');
   await id(page, 'member-pin').fill('7294');
   await shot(page, '08-member');
@@ -1379,7 +1384,12 @@ async function newRestaurant(browser, watch) {
   // Closed before it was written down: the code cannot be shown again, and Relay does not say that it is saved.
   await page.reload();
   await id(page, 'business-name').waitFor();
+  const at = () => page.evaluate(() => document.activeElement?.dataset.testid);
+  await id(page, 'create-restaurant').click();
+  await eventually(at, 'business-name', 'without a name, the button leads to the field for it');
   await id(page, 'business-name').fill('Taller Verde');
+  await id(page, 'create-restaurant').click();
+  await eventually(at, 'location-name', 'then to the first location’s');
   await id(page, 'location-name').fill('Main kitchen');
   check((await text(page, 'zone')).includes('America/Chicago'), 'the time zone starts as the browser’s own');
   await id(page, 'zone').click();

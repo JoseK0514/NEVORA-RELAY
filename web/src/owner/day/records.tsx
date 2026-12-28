@@ -136,7 +136,7 @@ function ProblemActions({ item, fixes, resolve, retry, again, busy }: ProblemAct
       ) : null}
       <div className="d-raised">
         <p className="o-row-detail">{t('Raised %@', dateTime(item.createdAt, zone))}</p>
-        {resolves ? <ActionButton title={isJob(item) ? t('Close notice…') : t('Resolve…')} icon="check" kind="plain" small onClick={resolve} testId="resolve-exception" /> : null}
+        {resolves ? <ActionButton title={isJob(item) ? t('Close notice…') : t('Close problem…')} icon="check" kind="plain" small onClick={resolve} testId="resolve-exception" /> : null}
       </div>
     </>
   );
@@ -187,7 +187,7 @@ export function useFixes(runner: ReturnType<typeof useActions>) {
       sheet?.kind === 'route' ? (
         <RouteSheet {...sheet} done={(sent) => runner.confirm(ordersSentText(sheet.dish.name, sent))} onClose={close} />
       ) : sheet?.kind === 'recipe' ? (
-        <RecipeEditor existing={sheet.recipe} menuItem={sheet.dish} atModifiers={sheet.modifiers} done={() => runner.confirm(t('Recipe saved. Portions nobody has started use it from now on.'))} onClose={close} />
+        <RecipeEditor existing={sheet.recipe} menuItem={sheet.dish} atModifiers={sheet.modifiers} done={() => runner.confirm(t('Recipe published. Portions nobody has started use it from now on.'))} onClose={close} />
       ) : null,
   };
 }
@@ -239,7 +239,7 @@ function ResolveSheet({ item, done, onClose }: { item: ExceptionItem; done: () =
     return ok;
   };
   return (
-    <FormSheet title={job ? t('Close notice') : t('Resolve')} confirm={job ? t('Close notice') : t('Resolve')} disabled={!reasonValid(note)} runner={runner} submit={submit} onClose={onClose} testId="resolve-sheet">
+    <FormSheet title={job ? t('Close notice') : t('Close problem')} confirm={job ? t('Close notice') : t('Close problem')} disabled={!reasonValid(note)} runner={runner} submit={submit} onClose={onClose} testId="resolve-sheet">
       <p>{item.summary}</p>
       <Choices legend={t('Outcome')} options={outcomes.map((each) => [each, resolutionName(each)] as const)} value={resolution} onChange={setResolution} />
       {job ? <p>{t('This closes only the notice. The update stays in Failed work until someone retries it.')}</p> : null}
@@ -423,7 +423,7 @@ export function RecoveryScreen() {
     if (await runner.run('resume', () => owner.command('recovery.resume', { caseId, note: reviewed }), t('Service resumed. The kitchen and stock are open again.'))) await owner.resume();
   };
   return (
-    <Screen title={t('Recovery')} back={back} runner={runner} load={load} testId="recovery">
+    <Screen title={t('Backup recovery')} back={back} runner={runner} load={load} testId="recovery">
       {(status) => {
         const open = status.case?.status === 'open' ? status.case : null;
         return (

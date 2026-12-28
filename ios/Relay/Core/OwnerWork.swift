@@ -223,7 +223,7 @@ extension ExceptionList.Item {
         case "MISSING_RECIPE": return itemName.map { String(localized: "\($0) has no recipe") } ?? String(localized: "Dish without a recipe")
         case "UNMAPPED_MODIFIER": return itemName.map { String(localized: "\($0) has a modifier its recipe doesn’t cover") } ?? String(localized: "Modifier not in the recipe")
         case "NEGATIVE_STOCK": return String(localized: "Stock doesn’t add up")
-        case "INCOMPLETE_STOCK_ESTIMATE": return String(localized: "Stock use is incomplete")
+        case "INCOMPLETE_STOCK_ESTIMATE": return itemName.map { String(localized: "Stock wasn’t fully counted for \($0)") } ?? String(localized: "Stock use is incomplete")
         case "AMBIGUOUS_REVISION": return String(localized: "Two versions of one order")
         case "LATE_CHANGE_AFTER_HANDOFF": return String(localized: "Order changed after handoff")
         default: return Format.humanize(type.lowercased())

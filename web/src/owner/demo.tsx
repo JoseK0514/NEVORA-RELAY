@@ -131,6 +131,7 @@ function OwnRestaurantSheet({ onClose }: { onClose: () => void }) {
   const messages = useMessages();
   const form = useRestaurantForm();
   const submit = async () => {
+    if (!form.complete()) return false;
     const ok = await runner.run('create', () => owner.createRestaurant(form.names));
     if (ok) {
       messages?.show(t('%@ is ready to set up', form.names.businessName), true);
@@ -139,7 +140,7 @@ function OwnRestaurantSheet({ onClose }: { onClose: () => void }) {
     return ok;
   };
   return (
-    <FormSheet title={t('Your restaurant')} confirm={t('Create restaurant')} disabled={!form.valid} runner={runner} submit={submit} onClose={onClose} testId="own-restaurant-sheet">
+    <FormSheet title={t('Your restaurant')} confirm={t('Create restaurant')} runner={runner} submit={submit} onClose={onClose} testId="own-restaurant-sheet">
       <RestaurantFields form={form} />
     </FormSheet>
   );

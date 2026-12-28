@@ -701,10 +701,10 @@ function CreateRestaurant({ model }: { model: OwnerModel }) {
   };
   return (
     <Frame title={t('Your restaurant')}>
-      <form className="o-form" onSubmit={onSubmit(() => form.valid && void send(create))} noValidate>
+      <form className="o-form" onSubmit={onSubmit(() => form.complete() && void send(create))} noValidate>
         <RestaurantFields form={form} />
         <Refused text={refusal?.message} />
-        <Submit title={t('Create restaurant')} busy={busy} disabled={!form.valid || demo.busy} testId="create-restaurant" />
+        <Submit title={t('Create restaurant')} busy={busy} disabled={demo.busy} testId="create-restaurant" />
       </form>
       <section className="o-more" aria-labelledby="look-first">
         <h2 id="look-first">{t('Want to look around first?')}</h2>

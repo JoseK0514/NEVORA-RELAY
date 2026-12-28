@@ -486,8 +486,11 @@ struct LoadedContent<Value, Content: View>: View {
     }
 
     var body: some View {
-        if let value = loader.value, mayChange {
-            content(value)
+        // Made as soon as there is a value, also while it still waits to be shown. SwiftUI only tells a page
+        // about its own state once the page has read it: without this, what arrives during the slide is lost.
+        let ready = loader.value.map { content($0) }
+        if let ready, mayChange {
+            ready
                 .modifier(ArrivesSoftly(waited: waited))
                 .safeAreaInset(edge: .top, spacing: 0) {
                     if let notice {
@@ -644,22 +647,28 @@ final class ActionRunner: ObservableObject {
             try await operation()
             if let success { confirm(success) }
             return true
-        } catch is CancellationError {
+        } catch {
+            fail(error)
             return false
-        } catch let error as APIError {
+        }
+    }
+
+    /// Shows why something did not go through, also when it was asked for outside of an action.
+    func fail(_ error: Error) {
+        switch error {
+        case is CancellationError:
+            return
+        case let error as APIError:
             // An ended or locked session is announced by the screen the app moves to; a wrong
             // password or PIN has the same status but must be shown here.
-            if (error.isSessionEnded && !error.isWrongSecret) || error.isLocked { return false }
+            if (error.isSessionEnded && !error.isWrongSecret) || error.isLocked { return }
             let reasons: [String]
             if case let .server(_, _, _, serverReasons, _) = error { reasons = serverReasons } else { reasons = [] }
             failure = Failure(title: error.title, message: error.message, reasons: reasons, code: error.code)
-            return false
-        } catch let error as UnansweredWrite {
+        case let error as UnansweredWrite:
             failure = Failure(title: error.title, message: error.message, reasons: [])
-            return false
-        } catch {
+        default:
             failure = Failure(title: String(localized: "Couldn’t do that"), message: error.userMessage, reasons: [])
-            return false
         }
     }
 }
@@ -938,40 +947,6 @@ struct ZoneNote: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("zone-note")
         }
-    }
-}
-
-/// On hand, reserved and available, always shown as three separate numbers.
-struct StockFigures: View {
-    let onHand: String
-    let reserved: String
-    let available: String
-    let unit: String
-
-    var body: some View {
-        // Side by side while the numbers fit on their line: a number is never broken in the middle.
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: 12) { figures }
-            VStack(alignment: .leading, spacing: 8) { figures }
-        }
-    }
-
-    @ViewBuilder private var figures: some View {
-        figure(String(localized: "On hand"), onHand, id: "stock-on-hand")
-        figure(String(localized: "Reserved"), reserved, id: "stock-reserved")
-        figure(String(localized: "Available"), available, id: "stock-available")
-    }
-
-    private func figure(_ label: String, _ value: String, id: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label).font(.caption).foregroundStyle(Color.quiet)
-            Text(Quantity.display(value, unit: unit))
-                .font(.title3.weight(.semibold))
-                .monospacedDigit()
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier(id)
     }
 }
 

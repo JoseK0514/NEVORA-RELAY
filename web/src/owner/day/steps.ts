@@ -42,7 +42,7 @@ export const groupTitle = (key: GroupKey): string =>
     pos: t('Connect your POS'),
     stations: t('Set up your stations'),
     people: t('Add your screens and cooks'),
-    test: t('Send a test ticket'),
+    test: t('Ring up a test order'),
     recipes: t('Write recipes'),
     count: t('Count what you have'),
   })[key];
@@ -55,7 +55,7 @@ export const whatIsLeft = ({ next }: SetupGroup): string | null =>
         pos_connect: t('Orders come from it'),
         pos_map: t('Next: choose its location'),
         menu: t('Next: bring in the menu'),
-        stations: t('Grill, Fry, Cold: wherever food is made'),
+        stations: t('Grill, Fryer, Prep: wherever food is made'),
         routing: t('Next: choose where each dish is made'),
         device: t('A tablet for each station'),
         team: t('Next: invite your cooks'),

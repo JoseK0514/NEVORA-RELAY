@@ -1,6 +1,7 @@
 // Spanish for the few strings only the browser version shows. Everything else comes from the
 // same table the iPad app uses (scripts/lib/spanish.mjs), so both read the same.
 export const WEB_SPANISH: Record<string, string> = {
+  'Order sent to the kitchen': 'Orden enviada a la cocina',
   'Pair this screen with a kitchen': 'Vincular esta pantalla con una cocina',
   'Owner or manager? Sign in here': '¿Eres dueño o gerente? Inicia sesión aquí',
   'Pair this screen': 'Vincular esta pantalla',
@@ -10,7 +11,6 @@ export const WEB_SPANISH: Record<string, string> = {
   'About Relay': 'Sobre Relay',
   'Draft. Not approved and not in effect. The marked parts are still being decided.': 'Borrador. No está aprobado ni en vigor. Las partes marcadas todavía se están decidiendo.',
   'Fewer': 'Menos',
-  'Mark %@, portion %lld not ready': 'Marcar %1$@, porción %2$lld, como no listo',
   'A manager makes this code under Setup, then Team and devices. It expires after a few minutes.': 'Un gerente crea este código en Ajustes, luego Equipo y dispositivos. Vence en unos minutos.',
   'Reconnecting. Last updated at %@.': 'Reconectando. Última actualización: %@.',
   'Reconnecting…': 'Reconectando…',
@@ -31,14 +31,11 @@ export const WEB_SPANISH: Record<string, string> = {
   'Nothing to do here': 'Aquí no hay nada que hacer',
   'The practice kitchen is already set up': 'La cocina de práctica ya está lista',
   'It works without a POS. Send an order to the kitchen to see a ticket arrive.': 'Funciona sin punto de venta. Manda una orden a la cocina para ver cómo llega.',
-  'Guest': 'Cliente',
-  'Driver': 'Repartidor',
   'The practice POS has no items to order.': 'El punto de venta de práctica no tiene platos que pedir.',
   'The kitchen has %@ open orders. Finish one, then send another.': 'La cocina tiene %@ órdenes abiertas. Termina una y manda otra.',
   // The owner’s and the manager’s screens
   'This takes longer than usual. It is still being made, so there is nothing to press again.': 'Tarda más de lo normal. Se sigue preparando, así que no hace falta tocar nada más.',
   'Main': 'Principal',
-  '%lld handed off': '%lld entregadas',
   'Not found': 'No se encontró',
   'There is nothing at this address': 'No hay nada en esta dirección',
   'Reconnecting. These tickets may be out of date.': 'Reconectando. Estas órdenes pueden estar desactualizadas.',
@@ -190,8 +187,6 @@ export const WEB_SPANISH: Record<string, string> = {
   'this location': 'este local',
   'They lose access to %@ immediately, on every device. The reason is kept in the audit log.': 'Pierde el acceso a %@ de inmediato, en todos los dispositivos. El motivo queda en el registro de cambios.',
   '%@ removed from %@. They keep their access at another location.': '%1$@ ya no tiene acceso a %2$@. Lo conserva en otro local.',
-  'Create password code': 'Crear código de contraseña',
-  'Choose “Create password code” again to make a new one.': 'Elige “Crear código de contraseña” otra vez para crear uno nuevo.',
   'code expires %@': 'el código caduca a las %@',
   'Remove %@?': '¿Quitar %@?',
   '%@ removed and signed out': 'Se quitó %@ y se cerró su sesión',
@@ -205,7 +200,6 @@ export const WEB_SPANISH: Record<string, string> = {
   'Open the POS connection': 'Abrir la conexión del punto de venta',
   'The owner can check the POS connection.': 'El dueño puede revisar la conexión del punto de venta.',
   'Stations saved for %@. No order was waiting.': 'Estaciones guardadas para %@. Ninguna orden estaba esperando.',
-  'Order sent to the kitchen': 'Orden enviada a la cocina',
   '%@: 1 waiting order sent to the kitchen': '%@: 1 orden en espera enviada a la cocina',
   '%@: %lld waiting orders sent to the kitchen': '%1$@: %2$lld órdenes en espera enviadas a la cocina',
   'Raised %@': 'Desde: %@',

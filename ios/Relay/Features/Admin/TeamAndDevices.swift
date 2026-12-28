@@ -8,10 +8,10 @@ enum PermissionText {
         case "team.kitchen": return String(localized: "Look after kitchen and pass staff: PINs and removing access")
         case "devices.manage": return String(localized: "Pair and remove devices")
         case "pos.manage": return String(localized: "Connect and manage the POS")
-        case "config.manage": return String(localized: "Change stations, routing and settings")
+        case "config.manage": return String(localized: "Change stations, menu and settings")
         case "recipes.manage": return String(localized: "Publish recipes")
         case "inventory.view": return String(localized: "See stock")
-        case "inventory.manage": return String(localized: "Receive stock, record spoilage and count")
+        case "inventory.manage": return String(localized: "Add stock, record waste and count")
         case "inventory.correct": return String(localized: "Finalize counts and reverse stock entries")
         case "kitchen.view": return String(localized: "See the whole kitchen")
         case "kitchen.work": return String(localized: "Start and finish tickets")
@@ -124,10 +124,18 @@ struct TeamAndDevicesScreen: View {
                 Text("Nobody yet. The owner invites kitchen and pass staff.").foregroundStyle(Color.quiet)
             }
             ForEach(team.members) { member in
-                RowButton(allowed: member.role != "owner" && !member.isYou && (member.canSetPin != false || member.canRemove != false)) {
+                let opens = member.role != "owner" && !member.isYou && (member.canSetPin != false || member.canRemove != false)
+                RowButton(allowed: opens) {
                     sheet = .member(member, team)
                 } label: {
-                    memberRow(member, team)
+                    HStack(spacing: 8) {
+                        memberRow(member, team)
+                        if opens {
+                            // The owner's own row does not open, and nothing else tells the two apart.
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color(.tertiaryLabel)).accessibilityHidden(true)
+                        }
+                    }
                 }
                 .accessibilityIdentifier("member-\(member.displayName)")
             }
@@ -254,7 +262,7 @@ struct TeamAndDevicesScreen: View {
         let removed = list.devices.filter { $0.status != "active" }
         if !removed.isEmpty {
             FormSection {
-                FoldingRow(title: String(localized: "Removed"), id: "devices-removed", open: $showsRemoved) {
+                FoldingRow(title: String(localized: "Removed screens"), id: "devices-removed", open: $showsRemoved) {
                     ForEach(removed) { device in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(device.label)
@@ -510,7 +518,7 @@ struct InviteSheet: View {
                         }
                     }
                 } footer: {
-                    if showsChoices { guidance(requirements.permissionProblem, id: "invite-permissions-help") }
+                    if showsChoices || requirements.permissionProblem != nil { guidance(requirements.permissionProblem, id: "invite-permissions-help") }
                 }
             }
         }
@@ -540,10 +548,15 @@ struct InviteSheet: View {
             let receipt = try await model.command("access.invite", .object(payload))
             shown = receipt.shownOnceCode
         }
-        // The sheet stays, and shows the code.
-        if ok, let shown {
+        guard ok else { return false }
+        done()
+        if let shown {
+            // The sheet stays, and shows the code.
             code = IdentifiedText(text: shown)
-            done()
+        } else {
+            // The answer with the code was lost, and it is given once.
+            runner.failure = ActionRunner.Failure(title: String(localized: "The code couldn’t be shown"),
+                                                  message: String(localized: "The invitation is in the list without its code. Cancel it there, then invite them again."), reasons: [])
         }
         return false
     }
@@ -700,12 +713,12 @@ struct MemberSheet: View {
                         code = IdentifiedText(text: shown)
                     } else {
                         // The answer with the code was lost, and it is given once. Another code replaces it.
-                        runner.failure = ActionRunner.Failure(title: String(localized: "The code couldn’t be shown"), message: String(localized: "Tap Password code again to make a new one."), reasons: [])
+                        runner.failure = ActionRunner.Failure(title: String(localized: "The code couldn’t be shown"), message: String(localized: "Tap Create a password code again to make a new one."), reasons: [])
                     }
                 }
             } label: {
                 HStack {
-                    Label("Password code", systemImage: "key")
+                    Label("Create a password code", systemImage: "key")
                     Spacer()
                     if runner.isPending("password-code") { ProgressView() }
                 }
@@ -716,7 +729,7 @@ struct MemberSheet: View {
         } header: {
             Text("Forgot their password?")
         } footer: {
-            Text("Use it if \(member.displayName) forgot their password. It works once, for one hour.")
+            Text("It works once, for one hour.")
         }
     }
 
@@ -844,9 +857,13 @@ struct AddScreenSheet: View {
         let ok = await runner.run(key) {
             shown = try await model.command("access.createEnrollment", .object(payload)).shownOnceCode
         }
-        if ok, let shown {
+        guard ok else { return }
+        done()
+        if let shown {
             code = IdentifiedText(text: shown)
-            done()
+        } else {
+            // The answer with the code was lost, and it is given once. The unused one expires.
+            runner.failure = ActionRunner.Failure(title: String(localized: "The code couldn’t be shown"), message: String(localized: "Close this page and add the screen again. The code nobody saw expires by itself."), reasons: [])
         }
     }
 }

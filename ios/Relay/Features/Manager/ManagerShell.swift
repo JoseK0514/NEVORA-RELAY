@@ -22,9 +22,11 @@ struct ManagerShell: View {
         BoardScreen(workspace: workspace, mode: .expediter)
             .navigationTitle("Kitchen")
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink { OverviewScreen(workspace: workspace) } label: { Label("Right now", systemImage: "square.grid.2x2") }
-                        .accessibilityIdentifier("kitchen-now")
+                if workspace.canAny(["orders.view", "kitchen.view"]) {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        NavigationLink { OverviewScreen(workspace: workspace) } label: { Label("Right now", systemImage: "square.grid.2x2") }
+                            .accessibilityIdentifier("kitchen-now")
+                    }
                 }
             }
             .modifier(PracticeOrderToolbar(isDemo: workspace.isDemo && workspace.canAny(["config.manage", "pos.manage"])))
@@ -65,7 +67,6 @@ struct SetupTabScreen: View {
     @EnvironmentObject private var model: AppModel
     @StateObject private var runner = ActionRunner()
     let workspace: Workspace
-    @State private var confirmSignOut = false
 
     private var severalLocations: Bool { (model.session?.businesses ?? []).flatMap(\.locations).count > 1 }
 
@@ -94,7 +95,7 @@ struct SetupTabScreen: View {
                     }
                 }
                 if workspace.canAny(["config.manage", "business.manage"]) {
-                    row(String(localized: "Restaurant"), workspace.showsPOS ? String(localized: "Name, hours, late tickets and POS") : String(localized: "Name, hours and late tickets"),
+                    row(String(localized: "Restaurant"), workspace.showsPOS ? String(localized: "Name, time zone, late tickets and POS") : String(localized: "Name, time zone and late tickets"),
                         symbol: "building.2", id: "more-settings") {
                         LocationSettingsScreen(workspace: workspace)
                     }
@@ -115,7 +116,7 @@ struct SetupTabScreen: View {
                     }
                 }
                 if MoreScreen.hasSomething(for: workspace) {
-                    row(String(localized: "More"), String(localized: "Setup checklist, problems and records"), symbol: "ellipsis.circle", id: "more-more") {
+                    row(String(localized: "More"), MoreScreen.contents(for: workspace), symbol: "ellipsis.circle", id: "more-more") {
                         MoreScreen(workspace: workspace)
                     }
                 }
@@ -129,13 +130,11 @@ struct SetupTabScreen: View {
                     }
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("lock-device")
-                    SignOutButton(asking: $confirmSignOut)
                 }
             }
         }
         .navigationTitle("Setup")
         .actionFeedback(runner)
-        .asksToSignOut($confirmSignOut)
     }
 
     private var whoAndWhere: some View {
@@ -178,6 +177,13 @@ struct MoreScreen: View {
             || seesStationsOnly(workspace)
     }
 
+    /// What this person finds there, for the row that opens it.
+    static func contents(for workspace: Workspace) -> String {
+        if !workspace.isDemo, workspace.canAny(["config.manage", "business.manage"]) { return String(localized: "Setup checklist, problems and records") }
+        if workspace.seesProblems { return workspace.canAny(["audit.view", "export.run"]) ? String(localized: "Problems and records") : String(localized: "Problems") }
+        return workspace.canAny(["audit.view", "export.run"]) ? String(localized: "Records") : String(localized: "Right now")
+    }
+
     /// Someone without a Kitchen tab still reads how the stations are doing.
     private static func seesStationsOnly(_ workspace: Workspace) -> Bool { !workspace.seesKitchen && workspace.can("orders.view") }
 
@@ -194,7 +200,7 @@ struct MoreScreen: View {
                     row(String(localized: "Right now"), "square.grid.2x2", id: "more-now") { OverviewScreen(workspace: workspace) }
                 }
                 if workspace.canAny(["exceptions.manage", "business.manage", "diagnostics.view"]) {
-                    row(String(localized: "Recovery"), "cross.case", id: "more-recovery") { RecoveryScreen(workspace: workspace) }
+                    row(String(localized: "Backup recovery"), "cross.case", id: "more-recovery") { RecoveryScreen(workspace: workspace) }
                 }
             }
             if workspace.canAny(["audit.view", "export.run"]) {

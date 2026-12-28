@@ -29,7 +29,7 @@ export function OpeningCountScreen() {
     lines[lines.indexOf(event.currentTarget) + 1]?.focus();
   };
   return (
-    <Screen title={t('Opening count')} back={back} load={load} waiting={OPENING_COUNT_SHAPE} runner={runner} testId="opening-count">
+    <Screen title={t('Count what you have')} back={back} load={load} waiting={OPENING_COUNT_SHAPE} runner={runner} testId="opening-count">
       {({ ingredients }) => {
         if (ingredients.length === 0 || !owner.can('inventory.correct')) {
           const none = ingredients.length === 0;

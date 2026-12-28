@@ -37,6 +37,15 @@ extension Today {
     var orders: Int { Set(tickets.map(\.orderId)).count }
 }
 
+extension ExceptionList.Item {
+    /// What keeps a ticket from being cooked comes before what is about stock. Otherwise as the
+    /// server sends them, the newest first.
+    static func urgentFirst(_ problems: [ExceptionList.Item]) -> [ExceptionList.Item] {
+        let holdsATicket: Set<String> = ["ORDER_INTAKE_FAILED", "RECONCILIATION_FAILED", "UNROUTED_ITEM", "AMBIGUOUS_REVISION"]
+        return problems.filter { holdsATicket.contains($0.type) } + problems.filter { !holdsATicket.contains($0.type) }
+    }
+}
+
 extension ProblemFix {
     /// The step as the words of its button.
     var action: String {
