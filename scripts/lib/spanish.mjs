@@ -482,6 +482,7 @@ export const SPANISH = {
   'Ask for the passcode': 'Pedir el código de acceso',
   'Ask for %@': 'Pedir %@',
   'Set a passcode on this device to lock Relay with it.': 'Pon un código de acceso en este dispositivo para bloquear Relay con él.',
+  'When you open Relay, and when you come back after a minute.': 'Al abrir Relay y al volver después de un minuto.',
   'When you open Relay, and when you come back after a minute. The device’s passcode works too.':
     'Al abrir Relay y al volver después de un minuto. También sirve el código de acceso del dispositivo.',
   'Lock Relay on this device': 'Bloquear Relay en este dispositivo',

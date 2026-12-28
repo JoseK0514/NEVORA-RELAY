@@ -44,6 +44,8 @@ struct CreateRestaurantView: View {
                     ActionButton(title: String(localized: "Create restaurant"), pending: runner.isPending("create")) {
                         // A gray button would not say which name is missing.
                         guard valid else { return missing = isBlank(businessName) ? .business : .location }
+                        // The page goes away with its fields; a keyboard left open would cover the tabs of the new restaurant.
+                        missing = nil
                         Task {
                             await runner.run("create") {
                                 try await model.createRestaurant(businessName: businessName.trimmingCharacters(in: .whitespaces),

@@ -10,6 +10,7 @@ struct AddLocationScreen: View {
     @State private var name = ""
     @State private var timezone: String
     @State private var cutoff: Date
+    @FocusState private var typing: Bool
 
     /// Most second locations are in the same city and keep the same hours, so the form starts there.
     init(workspace: Workspace) {
@@ -27,6 +28,7 @@ struct AddLocationScreen: View {
             FormSection {
                 TextField("Name, e.g. Harbor branch", text: $name)
                     .properName()
+                    .focused($typing)
                     .accessibilityIdentifier("new-location-name")
             } footer: {
                 Text("A new location of \(workspace.businessName). It starts empty.")
@@ -45,6 +47,8 @@ struct AddLocationScreen: View {
             }
             FormSection {
                 ActionButton(title: String(localized: "Add location"), symbol: "plus", pending: runner.isPending("add-location"), disabled: cleanName.isEmpty) {
+                    // The page goes away with its field; a keyboard left open would cover the tabs of the new location.
+                    typing = false
                     Task {
                         await runner.run("add-location") {
                             try await model.createLocation(name: cleanName, timezone: timezone, cutoff: cutoffText)

@@ -450,6 +450,7 @@ final class OwnerTourTests: RelayUITestCase {
         capture("location-add")
         tap("create-location")
         waitFor(element("overview-setup"), "the new location, waiting to be set up", timeout: 60)
+        waitUntil("the keyboard goes away with the page it was for", timeout: 5) { !self.app.keyboards.firstMatch.exists }
         capture("location-new")
         openTab("Inventory")
         waitUntil("the new location's stock loads", timeout: 30) { !self.app.activityIndicators.firstMatch.exists }
