@@ -174,18 +174,6 @@ function look(end) {
     if (dialog.scrollWidth > dialog.clientWidth) out.add(`the sheet is ${dialog.scrollWidth - dialog.clientWidth} wider than itself`);
   }
 
-  // The numbers of the ingredients end on one line down the screen, and so do their headings.
-  const ends = new Map();
-  for (const row of document.querySelectorAll('.s-stock')) {
-    if (dialog || !shown(row) || style(row).display !== 'grid') continue;
-    const cells = row.matches('.s-stock-head') ? [...row.children].slice(1) : row.querySelectorAll('.s-number');
-    [...cells].forEach((cell, i) => {
-      const range = document.createRange();
-      range.selectNodeContents(cell);
-      ends.set(i, [...(ends.get(i) ?? []), range.getBoundingClientRect().right]);
-    });
-  }
-  for (const [i, column] of ends) if (Math.max(...column) - Math.min(...column) > 1) out.add(`column ${i + 1} of the ingredients does not line up`);
   return [...out];
 }
 

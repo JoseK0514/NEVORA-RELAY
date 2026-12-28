@@ -2,7 +2,7 @@
 import { t } from '../../i18n.ts';
 import { humanize } from '../../format.ts';
 import { dateTime, remakeName } from '../day/words.ts';
-import { display, parseInput, sign, signed, unitLabel } from '../quantity.ts';
+import { display, magnitude, parseInput, sign, signed, unitLabel } from '../quantity.ts';
 import type { IngredientDetail, InventoryIngredient, MenuItem, ModifierRule, Movement, Recipe, SetupProgress, Station } from './types.ts';
 
 export { dateTime };
@@ -32,9 +32,13 @@ export const checkFirst = (ingredients: InventoryIngredient[]): InventoryIngredi
 export const theRest = (ingredients: InventoryIngredient[]): InventoryIngredient[] => ingredients.filter((i) => urgency(i) === null);
 
 /** What there is of an ingredient, in one line. */
-export function stockLine({ onHand, reserved, baseUnit, openCountId }: Pick<InventoryIngredient, 'onHand' | 'reserved' | 'baseUnit' | 'openCountId'>): string {
+export function stockLine({ onHand, reserved, available, status, baseUnit, openCountId }: Pick<InventoryIngredient, 'onHand' | 'reserved' | 'available' | 'status' | 'baseUnit' | 'openCountId'>): string {
   const parts = [t('%@ on hand', display(onHand, baseUnit))];
-  if (sign(reserved) !== 0) parts.push(t('%@ held for tickets', display(reserved, baseUnit)));
+  if (sign(reserved) !== 0) {
+    parts.push(t('%@ held for tickets', display(reserved, baseUnit)));
+    // More is promised than there is: without this, “Below zero” stands beside an amount that is not.
+    if (status === 'negative' && sign(available) === -1) parts.push(t('%@ short', display(magnitude(available), baseUnit)));
+  }
   if (openCountId) parts.push(t('count in progress'));
   return parts.join(' · ');
 }

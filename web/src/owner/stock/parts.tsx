@@ -183,6 +183,11 @@ export function StationSwitches({ stations, chosen, onChange, hint, warns = fals
   );
 }
 
+/** A button that waits cannot hold the keyboard. It gets it back before a sheet opens, so that closing the sheet leads back to it. */
+export function giveBack(button: Element | null): void {
+  if (document.activeElement === document.body && button instanceof HTMLElement) button.focus({ preventScroll: true });
+}
+
 /** What a list is searched for. It is kept in the address, so that coming back from a row finds the same list. */
 export function useSearch(): [string, (search: string) => void] {
   const [query, setQuery] = useQuery();

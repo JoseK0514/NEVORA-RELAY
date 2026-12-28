@@ -55,11 +55,11 @@ export function InventoryScreen() {
             ) : null}
             {rest.length > 0 ? (
               // With nothing above it, it is simply the list.
-              <Section title={low.length > 0 ? t('In stock') : undefined} footer={t('These are estimates until you count.')} testId="stock-rest">
+              <Section title={low.length > 0 ? t('Everything else') : undefined} footer={t('These are estimates until you count.')} testId="stock-rest">
                 <Ingredients of={rest} />
               </Section>
             ) : null}
-            {search.trim() ? null : <WithoutRecipe count={missingCoverage.filter((dish) => dish.missingRecipe).length} />}
+            {search.trim() ? null : <WithoutRecipe dishes={missingCoverage} />}
             {adding ? <AddIngredientSheet onClose={() => setAdding(false)} done={(name, onHand) => runner.confirm(t('Ingredient added: %@, %@ on hand', name, onHand))} /> : null}
           </>
         );
@@ -82,18 +82,38 @@ const Ingredients = ({ of }: { of: InventoryIngredient[] }) =>
     />
   ));
 
-/** Recipes are in Menu. Somebody who may see stock but not the menu still reads them from here. */
-function WithoutRecipe({ count }: { count: number }) {
+/** The dishes stock leaves out are finished in Menu. Somebody who may see stock but not the menu reads which they are, and the recipes, from here. */
+function WithoutRecipe({ dishes }: { dishes: InventoryList['missingCoverage'] }) {
   const seesMenu = useOwner().canAny(['recipes.manage', 'config.manage', 'pos.manage']);
-  if (seesMenu && count === 0) return null;
-  return (
-    <Section>
-      {seesMenu ? (
+  const count = dishes.filter((dish) => dish.missingRecipe).length;
+  if (seesMenu)
+    return count === 0 ? null : (
+      <Section>
         <Row title={count === 1 ? t('1 dish doesn’t track stock') : t('%lld dishes don’t track stock', count)} to="/menu?show=without-recipe" testId="missing-coverage" />
-      ) : (
+      </Section>
+    );
+  return (
+    <>
+      <Section>
         <Row icon="book" title={t('Recipes')} to="/recipes" testId="inventory-recipes" />
-      )}
-    </Section>
+      </Section>
+      {dishes.length > 0 ? (
+        <Section title={t('Menu items not fully set up')} footer={t('The owner or a manager can finish them in Menu.')} testId="not-set-up">
+          {dishes.map((dish) => (
+            <Row
+              key={dish.menuItemId}
+              title={dish.name}
+              detail={
+                <>
+                  {dish.missingRecipe ? <span className="s-line">{t('No recipe · stock not tracked')}</span> : null}
+                  {dish.unrouted ? <span className="s-line">{t('No station · tickets will be blocked')}</span> : null}
+                </>
+              }
+            />
+          ))}
+        </Section>
+      ) : null}
+    </>
   );
 }
 

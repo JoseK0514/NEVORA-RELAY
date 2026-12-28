@@ -37,7 +37,7 @@ async function signIn(page, who) {
 }
 
 /** Every owner screen of the practice kitchen that has something to show. */
-const SCREENS = ['/today', '/today/completed', '/orders', '/overview', '/days', '/kitchen', '/inventory', '/recipes', '/setup', '/setup/menu', '/setup/categories', '/setup/stations', '/setup/recipes', '/setup/opening-count', '/setup/team', '/setup/devices', '/setup/email', '/setup/password', '/setup/recovery-code', '/setup/sign-ins', '/setup/pin', '/setup/restaurant', '/setup/problems', '/setup/audit', '/setup/export', '/setup/recovery', '/setup/nothing-here'];
+const SCREENS = ['/today', '/today/completed', '/orders', '/overview', '/days', '/kitchen', '/inventory', '/recipes', '/setup', '/menu', '/menu?show=without-recipe', '/setup/stations', '/setup/opening-count', '/setup/team', '/setup/devices', '/setup/email', '/setup/password', '/setup/recovery-code', '/setup/sign-ins', '/setup/pin', '/setup/restaurant', '/setup/problems', '/setup/audit', '/setup/export', '/setup/recovery', '/setup/nothing-here'];
 
 async function everyScreen(browser, shape, name, language = 'en') {
   const page = await (await browser.newContext({ ...shape, locale: language === 'es' ? 'es-MX' : 'en-US' })).newPage();

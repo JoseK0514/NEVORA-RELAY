@@ -244,10 +244,12 @@ test('a correction between the look and the save asks for another count', async 
   assert.equal(shelf.onHand, '5.000000');
 });
 
-test('the answer to the save was lost: the same amount again is that save, another amount is not', async () => {
+test('the answer to the save was lost: the same amount again is that save, and another one learns what was saved', async () => {
+  const went = { kind: 'saved', adjustment: '-0.200000', onHand: '4.800000', waits: false } as const;
   for (const [again, step] of [
-    ['4.8', { kind: 'saved', adjustment: '-0.200000', onHand: '4.800000', waits: false }],
-    ['4.7', { kind: 'again', why: 'closed' }],
+    ['4.8', went],
+    ['4.80', went],
+    ['4.7', { ...went, earlier: '4.8 kg' }],
   ] as [string, Step][]) {
     const shelf = new Shelf();
     const count = await shelf.start();
@@ -257,7 +259,81 @@ test('the answer to the save was lost: the same amount again is that save, anoth
     await assert.rejects(count.save('4.8', 'kg'), /No connection/);
     assert.deepEqual(await count.save(again, 'kg'), step);
     assert.equal(shelf.sent.filter((c) => c === 'finalizeCount').length, 1);
+    assert.equal(shelf.onHand, '4.800000');
   }
+});
+
+test('the first save arrives late, in the middle of the second: the amount that was saved is named', async () => {
+  const shelf = new Shelf();
+  const count = await shelf.start();
+  shelf.before.set('inventory.finalizeCount', () => {
+    throw lost();
+  });
+  await assert.rejects(count.save('4.8', 'kg'), /No connection/);
+  shelf.before.set('inventory.recordCount', () => {
+    const [open] = shelf.counts;
+    assert.ok(open);
+    open.status = 'finalized';
+    open.adjustment = '-0.200000';
+    shelf.move('count_adjustment', '-0.2');
+  });
+  assert.deepEqual(await count.save('4.5', 'kg'), { kind: 'saved', adjustment: '-0.200000', onHand: '4.800000', waits: false, earlier: '4.8 kg' });
+});
+
+test('a save whose answer was lost was refused because the books changed', async () => {
+  const shelf = new Shelf();
+  const count = await shelf.start();
+  shelf.move('receipt', '1');
+  shelf.move('consumption', '-1');
+  question(await count.save('4.8', 'kg'));
+  shelf.move('correction', '-1', 'm2');
+  shelf.after.set('inventory.finalizeCount', () => {
+    throw lost();
+  });
+  await assert.rejects(count.answer('before'), /No connection/);
+  assert.deepEqual(await count.answer('before'), { kind: 'again', why: 'booksChanged' });
+});
+
+test('its own count was dropped and the answer lost: the connection is named, and no other device', async () => {
+  for (const next of ['before', 'after', 'save'] as const) {
+    const shelf = new Shelf();
+    const count = await shelf.start();
+    shelf.move('consumption', '-0.150');
+    question(await count.save('4.8', 'kg'));
+    shelf.after.set('inventory.voidCount', () => {
+      throw lost();
+    });
+    await assert.rejects(count.answer('after'), /No connection/);
+    assert.deepEqual(next === 'save' ? await count.save('4.8', 'kg') : await count.answer(next), { kind: 'again', why: 'interrupted' });
+    assert.equal(shelf.onHand, '4.850000');
+    assert.equal(stillOpen(shelf), 0);
+  }
+});
+
+test('a delivery and as much used is still asked about', async () => {
+  for (const [answer, left] of [
+    ['before', '6.000000'],
+    ['after', '6.000000'],
+  ] as [Answer, string][]) {
+    const shelf = new Shelf();
+    const count = await shelf.start();
+    shelf.move('receipt', '1');
+    shelf.move('consumption', '-1');
+    assert.equal(question(await count.save('6', 'kg')), 'Stock came in and went out while you counted.');
+    assert.equal(shelf.onHand, '5.000000', 'nothing is saved before the answer');
+    assert.equal(saved(await count.answer(answer)).onHand, left);
+  }
+});
+
+test('as much in as out before the answer is also something that moved', async () => {
+  const shelf = new Shelf();
+  const count = await shelf.start();
+  shelf.move('consumption', '-0.150');
+  question(await count.save('4.8', 'kg'));
+  shelf.move('receipt', '1');
+  shelf.move('consumption', '-1');
+  assert.deepEqual(await count.answer('after'), { kind: 'again', why: 'moved' });
+  assert.equal(shelf.onHand, '4.850000');
 });
 
 test('the answer to the question was lost on its way back: the same answer again finds it saved', async () => {
@@ -407,6 +483,7 @@ test('the question says what happened', () => {
   assert.equal(says(['receipt', '2'], ['opening', '1']), '3 each came in while you counted.');
   assert.equal(says(['consumption', '-3'], ['receipt', '10']), 'On hand went up by 7 each while you counted.');
   assert.equal(says(['consumption', '-3'], ['spoilage', '-1']), 'On hand went down by 4 each while you counted.');
+  assert.equal(says(['receipt', '2'], ['consumption', '-2']), 'Stock came in and went out while you counted.');
   assert.equal(says(['something_new', '-1']), 'On hand went down by 1 each while you counted.');
 });
 

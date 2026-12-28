@@ -1185,4 +1185,17 @@ export const MANAGE = {
   'adjusted %@': 'ajustado %@',
   // Who did it
   'POS intake': 'Punto de venta',
+  // After the review of the simpler screens
+  'See details or close a problem': 'Ver detalles o cerrar un aviso',
+  'Stock wasn’t fully counted for %@': 'Falta descontar inventario de %@',
+  'Stock came in and went out while you counted.': 'Mientras contabas entró y salió inventario.',
+  'Everything else': 'Lo demás',
+  '%@ short': 'faltan %@',
+  'The owner or a manager can finish them in Menu.': 'El dueño o un gerente puede terminarlos en Menú.',
+  'Your first amount, %@, was already saved. To change it, count again.': 'Tu primera cantidad, %@, ya estaba guardada. Para cambiarla, cuenta otra vez.',
+  'Problems and records': 'Avisos y registros',
+  'The invitation is in the list without its code. Cancel it there, then invite them again.':
+    'La invitación está en la lista sin su código. Cancélala allí e invita a la persona otra vez.',
+  'Close this page and add the screen again. The code nobody saw expires by itself.':
+    'Cierra esta página y agrega la pantalla otra vez. El código que nadie vio vence solo.',
 };

@@ -9,7 +9,7 @@ import { DISCARDED } from '../day/words.ts';
 import { ConfirmSheet, FormSheet, type Loaded, Row, Section, useActions, useOwner } from '../kit.tsx';
 import { display, entryUnits, parseInput } from '../quantity.ts';
 import { againText, type Answer, CountSession, type Step, type StockMoves, movesText, unfinishedCount } from './count.ts';
-import { AmountField, Remark } from './parts.tsx';
+import { AmountField, giveBack, Remark } from './parts.tsx';
 import type { IngredientDetail, StockCount } from './types.ts';
 import { countFinalized, countSaved, withOnHand } from './words.ts';
 
@@ -35,6 +35,8 @@ export function useCounting(ingredientId: string, load: Loaded<IngredientDetail>
   /** A count somebody left open, in the way of a new one. */
   const [unfinished, setUnfinished] = useState<StockCount | null>(null);
   const [discarding, setDiscarding] = useState<StockCount | null>(null);
+  /** What was pressed to count. */
+  const pressed = useRef<Element | null>(null);
   /** Dropping a canceled count. The next one waits for it. */
   const closing = useRef<Promise<unknown>>(Promise.resolve());
 
@@ -70,6 +72,9 @@ export function useCounting(ingredientId: string, load: Loaded<IngredientDetail>
         if (!came.taken) throw error;
       }
     });
+    // The button is drawn as one that can be pressed again before it is given the keyboard.
+    flushSync(() => {});
+    giveBack(pressed.current);
     if (came.started) show(came.started);
     if (came.taken) {
       setUnfinished(came.taken);
@@ -77,6 +82,7 @@ export function useCounting(ingredientId: string, load: Loaded<IngredientDetail>
     }
   };
   const begin = () => {
+    pressed.current = document.activeElement;
     if (!open) return void start();
     // Their own, with nothing typed: the page was closed in the middle of it. There is nothing to lose.
     if (open.observedQuantity === null && open.openedBy === owner.state.session?.user.displayName) void start(open);
@@ -90,7 +96,8 @@ export function useCounting(ingredientId: string, load: Loaded<IngredientDetail>
     setSession(null);
     if (end?.kind === 'saved') {
       const result = { adjustment: end.adjustment, onHand: end.onHand };
-      runner.confirm(end.waits ? t('Counted amount saved. An owner or manager finalizes it.') : withOnHand(countSaved(result, unit), result, unit));
+      const what = end.earlier ? t('Your first amount, %@, was already saved. To change it, count again.', end.earlier) : countSaved(result, unit);
+      runner.confirm(end.waits ? t('Counted amount saved. An owner or manager finalizes it.') : withOnHand(what, result, unit));
     } else if (end) runner.fail(new Error(againText(end.why)), t('Nothing was saved'));
     closing.current = (async () => {
       // If it could not be dropped, it is shown as the count it is: still open.

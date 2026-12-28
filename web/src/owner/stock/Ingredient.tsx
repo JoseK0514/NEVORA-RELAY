@@ -9,7 +9,7 @@ import { display, signed } from '../quantity.ts';
 import { Link, useOpenedFrom } from '../router.tsx';
 import type { Part } from '../skeleton.tsx';
 import { useCounting } from './Count.tsx';
-import { Amount, Remark } from './parts.tsx';
+import { Amount, giveBack, Remark } from './parts.tsx';
 import { ConversionSheet, StockEntrySheet, ThresholdSheet, type StockEntry } from './StockSheets.tsx';
 import type { IngredientDetail, InventoryList, Movement, StockCount } from './types.ts';
 import { canReverse, dateTime, type History, movementTitle, movementTrace, withNewest, withOlder, withOnHand } from './words.ts';
@@ -45,12 +45,19 @@ export function IngredientScreen({ ingredientId }: { ingredientId: string }) {
   const partial = load.data !== null && load.at === null;
   const [asked, setAsked] = useState<'receive' | 'count' | 'spoilage' | null>(null);
   const goOn = useRef<(what: 'receive' | 'count' | 'spoilage') => void>(() => {});
+  const pressed = useRef<Element | null>(null);
   useEffect(() => {
     if (!asked || partial) return;
     setAsked(null);
+    giveBack(pressed.current);
     goOn.current(asked);
   }, [asked, partial]);
-  const press = (what: 'receive' | 'count' | 'spoilage') => (partial && !load.error ? setAsked(what) : goOn.current(what));
+  const press = (what: 'receive' | 'count' | 'spoilage') => {
+    pressed.current = document.activeElement;
+    if (partial && !load.error) setAsked(what);
+    else goOn.current(what);
+  };
+  const waits = partial ? asked : null;
   // Opened from the list, from a portion's stock movements or from a recipe: back goes there.
   const back = useOpenedFrom((path) => !path.startsWith(`/inventory/${ingredientId}`), { to: '/inventory', label: t('Inventory') });
   return (
@@ -82,9 +89,9 @@ export function IngredientScreen({ ingredientId }: { ingredientId: string }) {
                 {ingredient.status === 'negative' ? <Remark icon="belowZero" tone="critical">{t('More was used than recorded as received. Count this ingredient to correct it.')}</Remark> : null}
                 {owner.can('inventory.manage') ? (
                   <div className="s-record">
-                    <ActionButton title={t('Add stock')} icon="plus" pending={asked === 'receive'} onClick={() => press('receive')} testId="action-receive" />
-                    <ActionButton title={t('Count')} icon="numbers" kind="plain" pending={asked === 'count' || counting.pending} onClick={() => press('count')} testId="action-count" />
-                    <ActionButton title={t('Waste')} icon="trash" kind="plain" pending={asked === 'spoilage'} onClick={() => press('spoilage')} testId="action-spoilage" />
+                    <ActionButton title={t('Add stock')} icon="plus" pending={waits === 'receive'} onClick={() => press('receive')} testId="action-receive" />
+                    <ActionButton title={t('Count')} icon="numbers" kind="plain" pending={waits === 'count' || counting.pending} onClick={() => press('count')} testId="action-count" />
+                    <ActionButton title={t('Waste')} icon="trash" kind="plain" pending={waits === 'spoilage'} onClick={() => press('spoilage')} testId="action-spoilage" />
                   </div>
                 ) : null}
                 {ingredient.usedToday !== undefined && ingredient.wastedToday !== undefined ? (

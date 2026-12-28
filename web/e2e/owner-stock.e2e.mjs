@@ -72,9 +72,9 @@ async function open(browser, options, who, person, path) {
 }
 const go = (page, path) => page.goto(`${WEB}/owner${path}`);
 
-/** Presses the sheet's button and waits for the sheet to close: the server accepted it. */
+/** Presses the sheet's button and waits for the sheet to close: the server accepted it. A sheet can be open over another one. */
 async function save(page, sheet) {
-  await id(page, 'sheet-confirm').click();
+  await id(page, sheet).getByTestId('sheet-confirm').click();
   await id(page, sheet).waitFor({ state: 'detached' });
 }
 const toast = async (page, text) => {
@@ -103,7 +103,7 @@ async function figures(page, server, name, want) {
   const expected = [row.onHand, row.reserved, row.available].map((q) => written(q, row.baseUnit));
   for (let i = 0; i < 20; i++) {
     shown.length = 0;
-    for (const key of ['stock-on-hand', 'stock-reserved', 'stock-available']) shown.push((await text(page, key)).replace(/^(On hand|Reserved|Available) /, ''));
+    for (const key of ['stock-on-hand', 'stock-reserved', 'stock-available']) shown.push((await text(page, key)).replace(/^On hand | held for open tickets$| available$/g, ''));
     if (JSON.stringify(shown) === JSON.stringify(expected)) break;
     await sleep(150);
   }
@@ -121,23 +121,25 @@ async function stockPart(browser) {
   say('== The ingredient list shows what the server holds');
   await id(page, 'ingredient-Ground beef').waitFor();
   const { ingredients } = await server.get('/inventory');
-  for (const i of ingredients) {
-    const row = await text(page, `ingredient-${i.name}`);
-    const want = `On hand ${written(i.onHand, i.baseUnit)} Reserved ${written(i.reserved, i.baseUnit)} Available ${written(i.available, i.baseUnit)}`;
-    check(row.endsWith(want), `${i.name}: ${want}${row.endsWith(want) ? '' : ` (screen: ${row})`}`);
-  }
-  const lacking = await text(page, 'missing-coverage');
-  check(lacking.includes('Chef special') && lacking.includes('No recipe') && lacking.includes('No station'), 'the menu item without a recipe or station is named');
+  /** A row of the list: what there is, and what is held only when something is. */
+  const line = (i) => `${i.name} ${written(i.onHand, i.baseUnit)} on hand${Number(i.reserved) ? ` · ${written(i.reserved, i.baseUnit)} held for tickets` : ''}`;
+  for (const i of ingredients) same(await text(page, `ingredient-${i.name}`), line(i), `the row of ${i.name}`);
+  same(await id(page, 'stock-low').count(), 0, 'nothing runs low, so nothing says it does');
+  same(await text(page, 'missing-coverage'), '1 dish doesn’t track stock', 'the way to the menu');
   await look(page, 'inventory', { dark: true });
   await id(page, 'inventory-search').fill('bun');
   check((await page.locator('[data-testid^="ingredient-"]').count()) === 1, 'search narrows the list to Burger buns');
   await id(page, 'inventory-search').fill('zzz');
   await page.getByText('No results for “zzz”').waitFor();
   await id(page, 'inventory-search').fill('');
-  await id(page, 'inventory-filter-attention').check();
-  await id(page, 'no-alerts').waitFor();
-  await look(page, 'inventory-no-alerts');
-  await id(page, 'inventory-filter-all').check();
+  await id(page, 'missing-coverage').click();
+  await id(page, 'menu-Chef special').waitFor();
+  same(new URL(page.url()).pathname + new URL(page.url()).search, '/owner/menu?show=without-recipe', 'the menu opens on the dishes without a recipe');
+  check((await id(page, 'menu-filter-without-recipe').isChecked()) && (await page.locator('[data-testid^="menu-"]').filter({ hasText: 'stock not tracked' }).count()) === 1, 'the filter is on, and one dish is listed');
+  const lacking = await text(page, 'menu-Chef special');
+  check(lacking.includes('Chef special') && lacking.includes('No recipe') && lacking.includes('No station'), 'the dish without a recipe or station is named');
+  await id(page, 'back').click();
+  await id(page, 'ingredient-Ground beef').waitFor();
 
   say('== Adding an ingredient');
   await id(page, 'add-ingredient').click();
@@ -155,10 +157,12 @@ async function stockPart(browser) {
   await save(page, 'add-ingredient-sheet');
   await toast(page, 'Ingredient added');
   same(Number((await server.ingredient('Red onions')).onHand), 2.5, 'Red onions on the server');
-  await eventually(async () => (await text(page, 'ingredient-Red onions')).includes('Low'), true, 'below its warning level, it is marked low in words');
-  await id(page, 'inventory-filter-attention').check();
-  check((await page.locator('[data-testid^="ingredient-"]').count()) === 1, 'stock alerts lists only Red onions');
-  await id(page, 'inventory-filter-all').check();
+  await eventually(() => id(page, 'stock-low').locator('[data-testid^="ingredient-"]').allInnerTexts().then((rows) => rows.join().replace(/\s+/g, ' ')), 'Red onions 2.5 kg on hand', 'what runs low, under a title that says so');
+  check((await text(page, 'stock-low')).startsWith('Running low'), 'and that title comes first');
+  same(await page.locator('[data-testid^="ingredient-"]').first().getAttribute('data-testid'), 'ingredient-Red onions', 'the first ingredient of the list');
+  check((await text(page, 'stock-rest')).startsWith('Everything else'), 'the rest has its own title');
+  same(await id(page, 'stock-rest').getByTestId('ingredient-Red onions').count(), 0, 'Red onions among the rest');
+  await look(page, 'inventory-running-low');
 
   say('== Add stock, waste and count on Ground beef');
   await id(page, 'ingredient-Ground beef').click();
@@ -344,40 +348,111 @@ async function stockPart(browser) {
   );
   check(held.sheets === 0, 'and nothing of the closed sheet is left on the screen');
 
-  say('== Counting while stock is moving, in three steps');
-  await id(page, 'ingredient-details').click();
-  // Starting opens the amount at once; whoever counts a full walk-in closes it and comes back.
-  await id(page, 'action-count-long').click();
-  await id(page, 'stock-sheet').waitFor();
-  await page.getByRole('button', { name: 'Cancel' }).click();
-  await id(page, 'count-open').waitFor();
-  check((await text(page, 'count-expected')).includes('8.95 kg'), 'the count remembers what the books said when it started: 8.95 kg');
+  say('== A count while the kitchen keeps working');
   const beef = await server.ingredient('Ground beef');
-  await server.command('inventory.receive', { ingredientId: beef.id, quantity: '1', unit: 'kg' });
-  await id(page, 'count-record').click();
-  await id(page, 'quantity-field').fill('8.8');
-  await look(page, 'count-in-three-steps-amount');
-  await save(page, 'stock-sheet');
-  await id(page, 'count-observed').filter({ hasText: '8.8 kg' }).waitFor();
-  await look(page, 'count-in-three-steps');
-  await id(page, 'count-finalize').click();
-  await toast(page, 'Count finalized');
-  same(Number((await server.ingredient('Ground beef')).onHand), 9.8, 'the delivery during the count is kept (8.8 counted + 1 delivered)');
-  await id(page, 'action-count-long').click();
-  await id(page, 'quantity-field').fill('4');
-  await id(page, 'count-ambiguous').check();
-  await save(page, 'stock-sheet');
-  await id(page, 'count-finalize').click();
-  await toast(page, 'Stock count marked for recount');
-  same(Number((await server.ingredient('Ground beef')).onHand), 9.8, 'a count nobody is sure of changes nothing');
-  await page.getByText('Needs recount').first().waitFor();
-  await id(page, 'action-count-long').click();
+  const beefNow = async () => Number((await server.ingredient('Ground beef')).onHand);
+  const beefCounts = async () => (await server.get(`/inventory/${beef.id}`)).counts;
+  const openCounts = async () => (await beefCounts()).filter((c) => c.status === 'open').length;
+  /** Opens Count, lets `meanwhile` happen on another device, types an amount and presses Save. */
+  const count = async (amount, meanwhile) => {
+    await id(page, 'action-count').click();
+    await id(page, 'stock-sheet').waitFor();
+    await meanwhile();
+    await id(page, 'quantity-field').fill(amount);
+    await id(page, 'sheet-confirm').click();
+  };
+  const receive = (quantity) => server.command('inventory.receive', { ingredientId: beef.id, quantity, unit: 'kg' });
+  await count('8.8', () => receive('1'));
+  await id(page, 'count-moved').waitFor();
+  same(await text(page, 'count-moved'), '1 kg came in while you counted. Did you count before or after? Before After Not sure', 'the one question');
+  same(await beefNow(), 9.95, 'nothing is saved before it is answered');
+  await look(page, 'count-question', { dark: true });
+  await page.keyboard.press('Escape');
+  await id(page, 'stock-sheet').waitFor({ state: 'detached' });
+  same(await text(page, 'refusal'), 'Nothing was saved Count the shelf once more, then save. OK', 'what not knowing leads to');
+  await page.keyboard.press('Enter');
+  await id(page, 'refusal').waitFor({ state: 'detached' });
+  await eventually(focused, 'action-count', 'the keyboard is back on Count');
+  await eventually(openCounts, 0, 'counts left open after Escape, which is not knowing');
+  same(await beefNow(), 9.95, 'and Ground beef is as it was');
+  await count('8.8', () => receive('0.5'));
+  await look(page, 'count-question-of-a-delivery');
+  await id(page, 'count-before').click();
+  await id(page, 'stock-sheet').waitFor({ state: 'detached' });
+  await figures(page, server, 'Ground beef', { onHand: 9.3, reserved: 0 });
+  check(true, 'counted before the delivery: 8.8 counted + 0.5 delivered');
+  await count('9.8', () => server.command('inventory.recordSpoilage', { ingredientId: beef.id, quantity: '0.1', unit: 'kg', reason: 'Dropped' }));
+  same((await text(page, 'count-moved')).split(' Did')[0], '0.1 kg went to waste while you counted.', 'what the question says of waste');
+  await id(page, 'count-after').click();
+  await id(page, 'stock-sheet').waitFor({ state: 'detached' });
+  await figures(page, server, 'Ground beef', { onHand: 9.8, reserved: 0 });
+  check(true, 'counted after the waste: 9.8 is what there is');
+  await count('9.7', () => receive('0.3'));
+  await id(page, 'count-not-sure').click();
+  same(await text(page, 'refusal'), 'Nothing was saved Count the shelf once more, then save. OK', 'what not knowing leads to');
+  await page.keyboard.press('Enter');
+  await id(page, 'refusal').waitFor({ state: 'detached' });
+  await eventually(openCounts, 0, 'counts left open after “Not sure”');
+  await figures(page, server, 'Ground beef', { onHand: 10.1, reserved: 0 });
+  await count('10', async () => {
+    await receive('0.5');
+    await server.command('inventory.recordSpoilage', { ingredientId: beef.id, quantity: '0.5', unit: 'kg', reason: 'Dropped' });
+  });
+  same((await text(page, 'count-moved')).split(' Did')[0], 'Stock came in and went out while you counted.', 'as much in as out is asked about too');
+  await id(page, 'count-not-sure').click();
+  await page.keyboard.press('Enter');
+  await id(page, 'refusal').waitFor({ state: 'detached' });
+  await eventually(openCounts, 0, 'counts left open');
+  await count('9.8', () => {});
+  await toast(page, 'Count saved. On hand changed by −0.3 kg.');
+  await figures(page, server, 'Ground beef', { onHand: 9.8, reserved: 0 });
+  await id(page, 'action-count').click();
   await id(page, 'stock-sheet').waitFor();
   await page.keyboard.press('Escape');
+  await eventually(openCounts, 0, 'counts left open by a canceled one');
+
+  say('== A count an earlier version left open is finished or discarded');
+  const leftOpen = async (amount, timing) => {
+    const { countId } = await server.command('inventory.openCount', { ingredientId: beef.id });
+    if (amount) await server.command('inventory.recordCount', { countId, observedQuantity: amount, unit: 'kg', timing });
+    await id(page, 'count-open').waitFor();
+  };
+  await leftOpen('8.8', 'confirmed');
+  await id(page, 'count-observed').filter({ hasText: '8.8 kg' }).waitFor();
+  await receive('1');
+  await look(page, 'count-left-open');
+  await id(page, 'count-finalize').click();
+  await toast(page, 'Count finalized');
+  await figures(page, server, 'Ground beef', { onHand: 9.8, reserved: 0 });
+  check(true, 'the delivery during the count is kept (8.8 counted + 1 delivered)');
+  await leftOpen('4', 'ambiguous');
+  await id(page, 'count-finalize').click();
+  await toast(page, 'Stock count marked for recount');
+  same(await beefNow(), 9.8, 'a count nobody is sure of changes nothing');
+  await leftOpen();
+  await id(page, 'count-record').click();
+  await id(page, 'quantity-field').fill('9.8');
+  await save(page, 'stock-sheet');
+  await id(page, 'count-open').waitFor({ state: 'detached' });
+  same([await openCounts(), await beefNow()], [0, 9.8], 'one without an amount is finished from its own button: open counts, and beef');
+  await leftOpen('4', 'confirmed');
+  await id(page, 'action-count').click();
+  await id(page, 'confirm').waitFor();
+  check((await text(page, 'confirm')).includes('counted 4 kg. If you start over, that amount is discarded.'), `a new count says what it replaces: “${await text(page, 'confirm')}”`);
+  await look(page, 'count-not-finished');
+  await id(page, 'confirm-yes').click();
+  await id(page, 'quantity-field').fill('9.8');
+  await save(page, 'stock-sheet');
+  same([await openCounts(), await beefNow()], [0, 9.8], 'started over: open counts, and beef');
+  await leftOpen('4', 'confirmed');
   await id(page, 'count-discard').click();
   await look(page, 'discard-count');
   await id(page, 'confirm-yes').click();
-  await id(page, 'action-count-long').waitFor();
+  await toast(page, 'Count discarded. On hand stays as it was.');
+  await id(page, 'count-open').waitFor({ state: 'detached' });
+  same([await openCounts(), await beefNow()], [0, 9.8], 'discarded: open counts, and beef');
+  await id(page, 'ingredient-details').click();
+  await page.getByText('Needs recount').first().waitFor();
   await page.getByText('Discarded').first().waitFor();
 
   say('== A long history, page by page');
@@ -439,9 +514,11 @@ async function stockPart(browser) {
   say('== A recipe for a menu item: the link fails, and trying again does not make a second recipe');
   const recipesBefore = (await server.get('/recipes')).recipes.length;
   await go(page, '/setup/recipes');
-  same(await text(page, 'coverage-summary'), '5 of 6 items track stock', 'the best sellers screen');
-  await look(page, 'best-sellers', { dark: true });
-  await id(page, 'bestseller-Chef special').click();
+  same(await text(page, 'coverage-summary'), '5 of 6 dishes track stock', 'the menu');
+  same(await page.evaluate(() => location.pathname + location.search), '/owner/menu?show=without-recipe', 'where the old address of the best sellers leads');
+  await look(page, 'menu-without-recipe', { dark: true });
+  await id(page, 'menu-Chef special').click();
+  await id(page, 'menu-write-recipe').click();
   check((await id(page, 'recipe-name').inputValue()) === 'Chef special', 'the recipe starts with the item’s name');
   await id(page, 'component-new').click();
   await id(page, 'new-ingredient-name').fill('red onions');
@@ -458,48 +535,60 @@ async function stockPart(browser) {
     refused += 1;
     return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: { code: 'BUSY', message: 'The server is busy. Try again.' } }) });
   });
-  await id(page, 'sheet-confirm').click();
+  await id(page, 'recipe-editor').getByTestId('sheet-confirm').click();
   await id(page, 'form-refusal').waitFor();
   same([refused, (await server.get('/recipes')).recipes.length - recipesBefore], [1, 1], 'link attempts refused, and recipes added so far');
   await look(page, 'recipe-editor-link-failed');
   await page.unroute('**/commands');
   await save(page, 'recipe-editor');
-  await toast(page, 'Chef special now tracks stock');
+  same(await text(page, 'menu-recipe-said'), 'Recipe published', 'what a screen reader is told in the dish, which is still open');
+  same(await id(page, 'menu-recipe').evaluate((el) => el.selectedOptions[0].textContent), 'Chef special', 'its recipe there');
+  same(await focused(), 'menu-write-recipe', 'the keyboard is back on the button that opened the recipe');
+  await look(page, 'dish-with-its-new-recipe');
+  await page.keyboard.press('Escape');
   const recipesNow = (await server.get('/recipes')).recipes.filter((r) => r.name === 'Chef special');
   same([recipesNow.length, recipesNow[0].versionNumber, recipesNow[0].menuItems.length], [1, 1, 1], 'Chef special on the server: recipes, version, menu items linked');
-  await eventually(() => text(page, 'coverage-summary'), '6 of 6 items track stock', 'the best sellers screen');
+  await eventually(() => text(page, 'coverage-summary'), '6 of 6 dishes track stock', 'the menu');
+  same(await text(page, 'menu-all-tracked'), 'Every dish has a recipe', 'and the list of dishes without a recipe');
 
-  say('== Sending a category to its stations, checked item by item');
+  say('== Sending a category to its stations, checked dish by dish');
   const before = await server.routing();
   await go(page, '/setup/categories');
   await id(page, 'category-Sides').waitFor();
-  await look(page, 'categories');
+  same(await page.evaluate(() => location.pathname + location.search), '/owner/menu', 'where the old address of the categories leads');
+  same(await text(page, 'needs-station'), 'Needs a station Chef special Choose station Their tickets can’t reach the kitchen until you choose one.', 'what comes first: the dish whose tickets wait');
+  await look(page, 'menu', { dark: true });
   await id(page, 'category-Sides').click();
-  check(await id(page, 'sheet-confirm').isDisabled(), 'items that go to different stations start with nothing chosen, and Save is off');
+  check(await id(page, 'sheet-confirm').isDisabled(), 'dishes that go to different stations start with nothing chosen, and Save is off');
   await id(page, 'category-station-Grill').check();
   await id(page, 'category-station-Fry').check();
   await look(page, 'category-stations', { dark: true });
   await save(page, 'category-sheet');
-  await toast(page, '2 items sent to their stations');
-  same(await server.routing(), { ...before, Fries: ['Grill', 'Fry'], 'House salad': ['Grill', 'Fry'] }, 'every item’s stations on the server: only the two sides changed');
+  await toast(page, '2 dishes sent to their stations');
+  same(await server.routing(), { ...before, Fries: ['Grill', 'Fry'], 'House salad': ['Grill', 'Fry'] }, 'every dish’s stations on the server: only the two sides changed');
   await id(page, 'category-none').click();
   await id(page, 'category-station-Assembly').check();
   await save(page, 'category-sheet');
-  await toast(page, '1 item sent to its stations');
+  await toast(page, '1 dish sent to its stations');
   same((await server.routing())['Chef special'], ['Assembly'], 'Chef special, which has no category');
+  await id(page, 'needs-station').waitFor({ state: 'detached' });
 
-  say('== One item at a time');
-  await id(page, 'routing-by-item').click();
+  say('== One dish at a time');
+  await go(page, '/setup/menu');
   await id(page, 'menu-House salad').click();
   await id(page, 'menu-station-Grill').uncheck();
   await id(page, 'menu-station-Fry').uncheck();
   await id(page, 'menu-station-Assembly').check();
-  await look(page, 'menu-item');
+  await look(page, 'menu-item', { dark: true });
   await save(page, 'menu-item-sheet');
   await toast(page, 'House salad saved');
   const salad = (await server.get('/menu')).items.find((i) => i.name === 'House salad');
   same([(await server.routing())['House salad'], salad.recipeName, salad.quantityKind], [['Assembly'], 'House salad', 'count'], 'House salad: new station, same recipe, still by the portion');
-  await look(page, 'menu', { dark: true });
+  await id(page, 'menu-search').fill('sides');
+  same(await page.locator('.o-section:has([data-testid^="category-"]) [data-testid^="menu-"]').evaluateAll((rows) => rows.map((row) => row.dataset.testid).sort()), ['menu-Fries', 'menu-House salad'], 'the dishes found by their category');
+  await id(page, 'menu-search').fill('zzz');
+  await page.getByText('No results for “zzz”').waitFor();
+  await id(page, 'menu-search').fill('');
 
   say('== A station breaks down: its open work goes to another one, its dishes stay');
   const heldBefore = await server.ingredient('Ground beef');
@@ -557,24 +646,27 @@ async function stockPart(browser) {
   await id(page, 'ingredient-Ground beef').waitFor();
   check((await id(page, 'load-error').count()) === 0, '“Try again” brings the list back');
 
-  say('== A count names what it sets, and a list that did not load is not an empty one');
+  say('== A count names what it counts, and a list that did not load is not an empty one');
   await go(page, `/inventory/${(await server.ingredient('Potatoes')).id}`);
   await id(page, 'action-count').click();
-  same(await text(page, 'counted'), 'Enter what you counted.', 'before a number is typed');
-  const room = await id(page, 'counted').evaluate((el) => el.offsetHeight);
+  await id(page, 'stock-sheet').waitFor();
+  same(await text(page, 'stock-sheet').then((words) => words.split(' Quantity')[0]), 'Count Potatoes', 'what is counted');
+  check((await text(page, 'stock-sheet')).includes('Count everything on the shelf. What is held for tickets is part of it.'), 'and that everything on the shelf belongs to it');
+  const room = await id(page, 'stock-sheet').evaluate((el) => el.offsetHeight);
+  check(await id(page, 'sheet-confirm').isDisabled(), 'nothing to save before a number is typed');
   await id(page, 'quantity-field').fill('11.6');
-  same(await text(page, 'counted'), 'Sets Potatoes to 11.6 kg on hand.', 'the ingredient, the amount and the unit, right above the button');
-  same(await text(page, 'sheet-confirm'), 'Record count', 'and the button says what it does');
-  same(await id(page, 'counted').evaluate((el) => el.offsetHeight), room, 'nothing moved when the number came');
+  same(await text(page, 'sheet-confirm'), 'Save', 'the button');
+  same(await id(page, 'stock-sheet').evaluate((el) => el.offsetHeight), room, 'nothing moved when the number came');
   await look(page, 'count-sheet');
   await page.keyboard.press('Escape');
+  await id(page, 'stock-sheet').waitFor({ state: 'detached' });
   await page.route('**/recipes', (route) => (route.request().resourceType() === 'document' ? route.continue() : route.abort()));
   await go(page, '/setup/menu');
   await id(page, 'menu-Burger').click();
   await id(page, 'menu-recipes-error').waitFor();
-  check((await text(page, 'menu-recipes-error')).startsWith('Couldn’t load the recipes.'), 'recipes that did not load are not shown as none');
+  check((await text(page, 'menu-recipes-error')).startsWith('The recipes couldn’t be loaded, so this one stays as it is.'), 'recipes that did not load are not shown as none');
   check(await id(page, 'menu-recipe').isDisabled(), 'and nothing can be chosen from a list that is not there');
-  same(await id(page, 'menu-recipe').evaluate((el) => el.selectedOptions[0].textContent), 'Burger', 'the recipe the item has is still named');
+  same(await id(page, 'menu-recipe').evaluate((el) => el.selectedOptions[0].textContent), 'Burger', 'the recipe the dish has is still named');
   await look(page, 'menu-item-not-loaded');
   await page.unroute('**/recipes');
   await id(page, 'menu-recipes-error').getByRole('button').click();
@@ -617,11 +709,38 @@ async function stockPart(browser) {
   await id(limited, 'action-count').click();
   await id(limited, 'quantity-field').fill('11');
   await save(limited, 'stock-sheet');
+  await toast(limited, 'Counted amount saved. An owner or manager finalizes it.');
   await id(limited, 'count-observed').filter({ hasText: '11 kg' }).waitFor();
   check((await id(limited, 'count-finalize').count()) === 0, 'they can count, but applying the count is left to someone who may correct stock');
   same(Number((await server.ingredient('Potatoes')).onHand), 11.6, 'and until then Potatoes stays as it was');
   await look(limited, 'count-waiting-for-a-manager');
   check((await limited.locator('[data-testid^="reverse-"]').count()) === 0, 'they are not offered Reverse');
+  const unfinished = (await server.get('/menu')).items.find((i) => i.name === 'House salad');
+  await server.command('config.mapMenuItem', { menuItemId: unfinished.id, recipeId: null, stationIds: unfinished.stationIds, quantityKind: 'count' });
+  await go(limited, '/inventory');
+  await eventually(() => text(limited, 'not-set-up'), 'Menu items not fully set up House salad No recipe · stock not tracked Soda No recipe · stock not tracked The owner or a manager can finish them in Menu.', 'which dishes the numbers leave out, to read');
+  same(await id(limited, 'not-set-up').locator('a, button').count(), 0, 'things to press there');
+  await look(limited, 'inventory-without-the-menu');
+  await id(limited, 'inventory-recipes').click();
+  await id(limited, 'recipe-Burger').waitFor();
+  check(true, 'without the menu, the recipes are opened from Inventory');
+  await id(limited, 'back').click();
+  await id(limited, 'ingredient-Potatoes').waitFor();
+  await go(page, `/inventory/${(await server.ingredient('Potatoes')).id}`);
+  await id(page, 'count-by').filter({ hasText: 'Morgan Shift' }).waitFor();
+  await look(page, 'count-of-somebody-else');
+  await id(page, 'count-finalize').click();
+  await figures(page, server, 'Potatoes', { onHand: 11, reserved: 0 });
+
+  say('== Someone who may read the menu but not change it');
+  const reader = { email: 'riley.reader@example.test', password: 'synthetic-menu-reader' };
+  const asked = await server.command('access.invite', { displayName: 'Riley Reader', email: reader.email, role: 'manager', permissions: ['pos.manage', 'kitchen.view'] });
+  await http('POST', `${API}/auth/invitations/redeem`, { body: { code: asked.shownOnce.code, password: reader.password } });
+  const reading = await open(browser, PHONE, 'reading', reader, '/menu');
+  await id(reading, 'menu-Burger').waitFor();
+  same(await reading.locator('.o-body button').count(), 0, 'buttons on the menu');
+  check((await text(reading, 'menu-Burger')).includes('Goes to '), 'where a dish goes is there to read');
+  await look(reading, 'phone-menu-to-read');
   await go(limited, '/setup/opening-count');
   await limited.getByRole('heading', { name: 'No access' }).waitFor();
   await look(limited, 'opening-count-no-access');
@@ -636,6 +755,12 @@ async function stockPart(browser) {
   await id(phone, 'ingredient-details').click();
   await id(phone, 'history').waitFor();
   await look(phone, 'phone-details');
+  await go(phone, '/menu');
+  await id(phone, 'menu-Burger').waitFor();
+  await look(phone, 'phone-menu', { dark: true });
+  await id(phone, 'menu-Burger').click();
+  await id(phone, 'menu-item-sheet').waitFor();
+  await look(phone, 'phone-dish');
   await go(phone, '/recipes');
   await id(phone, 'recipe-Burger').click();
   await id(phone, 'edit-recipe').click();
@@ -657,14 +782,13 @@ async function setupPart(browser) {
   await id(page, 'setup-progress').waitFor();
   same(await text(page, 'setup-progress'), '1 of 11 steps done', 'the checklist');
   const addresses = await page.locator('[data-testid^="setup-"][href]').evaluateAll((els) => els.map((el) => el.getAttribute('href').replace('/owner', '')));
-  same(addresses, ['/setup/restaurant', '/setup/pos', '/setup/pos', '/setup/pos', '/setup/stations', '/setup/categories', '/setup/devices', '/setup/team', '/setup/test-ticket', '/setup/recipes', '/setup/opening-count'], 'each step opens its own screen');
+  same(addresses, ['/setup/restaurant', '/setup/pos', '/setup/pos', '/setup/pos', '/setup/stations', '/menu', '/setup/devices', '/setup/team', '/setup/test-ticket', '/menu?show=without-recipe', '/setup/opening-count'], 'each step opens its own screen');
   await look(page, 'phone-checklist', { dark: true });
   for (const [path, title, name] of [
     ['/inventory', 'No ingredients yet', 'phone-inventory-empty'],
     ['/recipes', 'No recipes yet', 'phone-recipes-empty'],
-    ['/setup/menu', 'No menu items', 'phone-menu-empty'],
-    ['/setup/categories', 'No menu items', 'phone-categories-empty'],
-    ['/setup/recipes', 'No menu items', 'phone-best-sellers-empty'],
+    ['/menu', 'No menu items', 'phone-menu-empty'],
+    ['/menu?show=without-recipe', 'No menu items', 'phone-menu-without-recipe-empty'],
     ['/setup/opening-count', 'No ingredients yet', 'phone-opening-count-empty'],
   ]) {
     await go(page, path);
@@ -702,25 +826,29 @@ async function setupPart(browser) {
   await server.command('pos.importMenu', { connectionId: connected.connectionId });
 
   say('== [setup] The menu goes to its stations, category by category');
-  await go(page, '/setup/categories');
-  for (const [category, stations, message] of [
-    ['Mains', ['Grill'], '2 items sent to their stations'],
-    ['Sides', ['Fryer', 'Salads'], '2 items sent to their stations'],
-    ['Drinks', ['Salads'], '1 item sent to its stations'],
-    ['none', ['Grill'], '1 item sent to its stations'],
+  await go(page, '/menu');
+  const needing = () => page.locator('[data-testid^="needs-station-"], [data-testid^="needs-category-"]').evaluateAll((rows) => rows.map((row) => row.dataset.testid).sort().join());
+  await eventually(needing, 'needs-category-Mains,needs-category-Sides,needs-station-Chef special,needs-station-Soda', 'a category is one row while none of its dishes has a station, and one dish alone is a dish');
+  await look(page, 'phone-menu-needs-stations', { dark: true });
+  for (const [row, station, stations, message] of [
+    ['needs-category-Mains', 'category', ['Grill'], '2 dishes sent to their stations'],
+    ['category-Sides', 'category', ['Fryer', 'Salads'], '2 dishes sent to their stations'],
+    ['category-Drinks', 'category', ['Salads'], '1 dish sent to its stations'],
+    ['needs-station-Chef special', 'menu', ['Grill'], 'Chef special saved'],
   ]) {
-    await id(page, `category-${category}`).click();
-    for (const s of stations) await id(page, `category-station-${s}`).check();
-    if (category === 'Sides') await look(page, 'phone-category-stations');
-    await save(page, 'category-sheet');
+    await id(page, row).click();
+    for (const s of stations) await id(page, `${station}-station-${s}`).check();
+    if (row === 'category-Sides') await look(page, 'phone-category-stations');
+    await save(page, station === 'menu' ? 'menu-item-sheet' : 'category-sheet');
     await toast(page, message);
   }
+  await id(page, 'needs-station').waitFor({ state: 'detached' });
   same(
     await server.routing(),
     { 'Brisket by weight': ['Grill'], Burger: ['Grill'], 'Chef special': ['Grill'], Fries: ['Fryer', 'Salads'], 'House salad': ['Fryer', 'Salads'], Soda: ['Salads'] },
-    'every item’s stations on the server',
+    'every dish’s stations on the server',
   );
-  await look(page, 'phone-categories');
+  await look(page, 'phone-menu-routed');
 
   say('== [setup] The first ticket');
   await go(page, '/setup/test-ticket');
@@ -732,9 +860,10 @@ async function setupPart(browser) {
   await look(page, 'phone-test-ticket-arrived');
 
   say('== [setup] A first recipe, then the opening count');
-  await go(page, '/setup/recipes');
-  same(await text(page, 'coverage-summary'), '0 of 6 items track stock', 'the best sellers screen');
-  await id(page, 'bestseller-Burger').click();
+  await go(page, '/menu?show=without-recipe');
+  same(await text(page, 'coverage-summary'), '0 of 6 dishes track stock', 'the menu');
+  await id(page, 'menu-Burger').click();
+  await id(page, 'menu-write-recipe').click();
   for (const [i, [name, unit, amount]] of [['Beef patties', 'each', '1'], ['Cheddar', 'g', '25'], ['Buns', 'each', '1']].entries()) {
     if (i > 0) await id(page, 'add-component').click();
     await id(page, 'component').nth(i).getByTestId('component-new').click();
@@ -745,10 +874,12 @@ async function setupPart(browser) {
     await id(page, 'component').nth(i).getByTestId('component-amount').fill(amount);
   }
   await save(page, 'recipe-editor');
-  await toast(page, 'Burger now tracks stock');
+  same(await text(page, 'menu-recipe-said'), 'Recipe published', 'what is said in the dish');
+  await save(page, 'menu-item-sheet');
+  await toast(page, 'Burger saved');
   const { recipes } = await server.get('/recipes');
   same(recipes.map((r) => [r.name, Object.fromEntries(r.components.map((c) => [c.ingredient, `${Number(c.enteredQuantity)} ${c.enteredUnit}`]).sort())]), [['Burger', { 'Beef patties': '1 each', Buns: '1 each', Cheddar: '25 g' }]], 'the recipe on the server');
-  await eventually(() => text(page, 'coverage-summary'), '1 of 6 items tracks stock', 'the best sellers screen');
+  await eventually(() => text(page, 'coverage-summary'), '1 of 6 dishes tracks stock', 'the menu');
 
   await go(page, '/setup/opening-count');
   await id(page, 'opening-Buns').waitFor();

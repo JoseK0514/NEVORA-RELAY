@@ -342,15 +342,15 @@ async function owner(browser, server, options, shape) {
     await page.locator('[data-testid^="reverse-"]').first().click();
     await id(page, 'reason-choice-Entered twice').click();
     await saysOnce(page, 'an entry reversed', /^Entry reversed\. \d(\.\d{1,3})? kg on hand now\.$/, send);
-    await id(page, 'action-count-long').click();
-    await id(page, 'quantity-field').fill('3');
-    await saysOnce(page, 'a counted amount', 'Counted amount saved. Finalize the count to apply it.', send);
+    await id(page, 'back').click();
+    await id(page, 'action-count').waitFor();
+    // One an earlier version left open, with its amount.
+    const { countId } = await server.command('inventory.openCount', { ingredientId: page.url().split('/').pop() });
+    await server.command('inventory.recordCount', { countId, observedQuantity: '3', unit: 'kg', timing: 'confirmed' });
     await saysOnce(page, 'a count finalized', 'Count finalized. 3 kg on hand now.', () => id(page, 'count-finalize').click());
-    await id(page, 'action-count-long').click();
-    await id(page, 'stock-sheet').waitFor();
-    await page.keyboard.press('Escape');
+    await server.command('inventory.openCount', { ingredientId: page.url().split('/').pop() });
     await id(page, 'count-discard').click();
-    check((await text(page, 'confirm')).includes('stays at 3 kg on hand'), 'discarding a count says what happens to the stock');
+    check((await text(page, 'confirm')).includes('On hand stays as it is.'), 'discarding a count says what happens to the stock');
     await saysOnce(page, 'a count discarded', 'Count discarded. On hand stays as it was.', () => id(page, 'confirm-yes').click());
   }
 
@@ -366,10 +366,10 @@ async function owner(browser, server, options, shape) {
     await page.context().close();
     return;
   }
-  await go(page, '/setup/menu');
+  await go(page, '/menu');
   await id(page, 'menu-Burger').click();
   await id(page, 'menu-item-sheet').waitFor();
-  await saysOnce(page, 'a menu item', / saved$/, send);
+  await saysOnce(page, 'a dish', / saved$/, send);
   await go(page, '/setup/team');
   await id(page, 'member-Marco Manager').click();
   await saysOnce(page, 'someone’s access', 'Access updated for Marco Manager', send);

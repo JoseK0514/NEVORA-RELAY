@@ -137,9 +137,11 @@ test('what runs low comes first, and every ingredient is in one place', () => {
 });
 
 test('an ingredient says in one line what there is and what is held', () => {
-  const line = { onHand: '4.850000', reserved: '0.450000', baseUnit: 'kg', openCountId: 'c1' };
+  const line = { onHand: '4.850000', reserved: '0.450000', available: '4.400000', status: 'ok', baseUnit: 'kg', openCountId: 'c1' };
   assert.equal(stockLine(line), '4.85 kg on hand · 0.45 kg held for tickets · count in progress');
   assert.equal(stockLine({ ...line, reserved: '0.000000', openCountId: null }), '4.85 kg on hand');
+  assert.equal(stockLine({ ...line, onHand: '3', reserved: '5', available: '-2.000000', status: 'negative', openCountId: null }), '3 kg on hand · 5 kg held for tickets · 2 kg short');
+  assert.equal(stockLine({ ...line, onHand: '-2', reserved: '0', available: '-2', status: 'negative', openCountId: null }), '-2 kg on hand', 'the amount says it itself');
 });
 
 test('the ingredient answer carries what its screens read', () => {

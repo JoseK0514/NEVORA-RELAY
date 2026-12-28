@@ -19,6 +19,8 @@ import type { IngredientDetail, Movement, StockCount } from './types.ts';
 export interface StockMoves {
   /** Below zero when more left than came in. */
   net: string;
+  /** Whether anything moved at all. A delivery and as much used add up to nothing, and still somebody may have counted between the two. */
+  happened: boolean;
   cause: 'tickets' | 'waste' | 'deliveries' | 'several';
   /**
    * Somebody put the books right meanwhile. Nothing left the shelf for it, but a count that was open
@@ -41,7 +43,7 @@ export function movesAfter(entries: readonly Entry[], start: number, end = Numbe
   const real = within.filter((m) => !BOOK_ENTRIES.has(m.kind) && m.correctsMovementId === null && !takenBack.has(m.id));
   const causes = new Set(real.map((m) => CAUSES[m.kind] ?? 'several'));
   const [only = 'several'] = causes;
-  return { net: total(real.map((m) => m.quantity)), cause: causes.size === 1 ? only : 'several', booksChanged: within.some((m) => BOOK_ENTRIES.has(m.kind)) };
+  return { net: total(real.map((m) => m.quantity)), happened: real.length > 0, cause: causes.size === 1 ? only : 'several', booksChanged: within.some((m) => BOOK_ENTRIES.has(m.kind)) };
 }
 
 /** What happened, for the person who was counting meanwhile. */
@@ -55,6 +57,7 @@ export function movesText(moves: StockMoves, unit: string): string {
     case 'deliveries':
       return t('%@ came in while you counted.', amount);
     default:
+      if (sign(moves.net) === 0) return t('Stock came in and went out while you counted.');
       return sign(moves.net) === -1 ? t('On hand went down by %@ while you counted.', amount) : t('On hand went up by %@ while you counted.', amount);
   }
 }
@@ -75,13 +78,17 @@ export type Answer = 'before' | 'after';
  * - `moved`: more moved between the question and its answer.
  * - `booksChanged`: an earlier entry was reversed meanwhile.
  * - `closed`: finished or discarded on another device.
- * - `interrupted`: the first count was dropped and the next one could not be opened.
+ * - `interrupted`: the first count was dropped here, and nothing is known of the next one.
  */
 export type Again = 'notSure' | 'moved' | 'booksChanged' | 'closed' | 'interrupted';
 
 export type Step =
-  /** `adjustment`: how far on hand was off. `waits`: for somebody who may finalize it. */
-  | { kind: 'saved'; adjustment: string | null; onHand: string | null; waits: boolean }
+  /**
+   * `adjustment`: how far on hand was off. `waits`: for somebody who may finalize it. `earlier`: an
+   * earlier Save went through although its answer never came, and another amount was typed since:
+   * the one that was saved.
+   */
+  | { kind: 'saved'; adjustment: string | null; onHand: string | null; waits: boolean; earlier?: string }
   | { kind: 'ask'; moves: StockMoves }
   | { kind: 'again'; why: Again };
 
@@ -109,7 +116,8 @@ const again = (why: Again): Step => ({ kind: 'again', why });
 const textOr = (value: unknown): string | null => (typeof value === 'string' ? value : null);
 const refusedAs = (error: unknown, code: string): boolean => error instanceof ApiError && error.code === code;
 
-const OVER = ['COUNT_CLOSED', 'COUNT_ALREADY_FINALIZED'];
+const isOver = (error: unknown): boolean => refusedAs(error, 'COUNT_CLOSED') || refusedAs(error, 'COUNT_ALREADY_FINALIZED');
+const sameAmount = (a: Typed, b: Typed): boolean => a.unit === b.unit && total([a.quantity]) === total([b.quantity]);
 
 interface Opened {
   id: string;
@@ -132,7 +140,10 @@ export class CountSession {
   private saving = false;
   private left = false;
   private waits = false;
+  /** The last amount the server may have. */
   private sent: Typed | null = null;
+  /** This began to drop its own count, so finding it dropped is nobody else's doing. */
+  private dropping = false;
   /** What was typed when the question came up, and the last entry the answer is about. */
   private asked: { typed: Typed; lastEntry: number } | null = null;
 
@@ -174,7 +185,7 @@ export class CountSession {
       const { movements } = detail;
       const moves = movesAfter(movements, this.cutoff);
       const lastEntry = Math.max(this.cutoff, movements[0]?.sequence ?? 0);
-      if (sign(moves.net) !== 0) {
+      if (moves.happened) {
         this.asked = { typed, lastEntry };
         return { kind: 'ask', moves };
       }
@@ -218,6 +229,7 @@ export class CountSession {
    * Start, so nothing is saved and nothing is guessed.
    */
   private async startOver(typed: Typed, lastEntry: number): Promise<Step> {
+    this.dropping = true;
     await CountSession.drop(this.countId, this.server);
     this.open = false;
     try {
@@ -227,9 +239,10 @@ export class CountSession {
       this.mine.add(next.id);
       this.open = true;
       this.startedHere = true;
+      this.dropping = false;
       this.asked = null;
       const { movements } = await this.history(lastEntry);
-      if (sign(movesAfter(movements, lastEntry, next.cutoff).net) !== 0) return again('moved');
+      if (movesAfter(movements, lastEntry, next.cutoff).happened) return again('moved');
     } catch {
       return again('interrupted');
     }
@@ -237,8 +250,15 @@ export class CountSession {
   }
 
   private async finish(typed: Typed): Promise<Step> {
+    const before = this.sent;
     this.sent = typed;
-    await this.server.send('inventory.recordCount', { countId: this.countId, observedQuantity: typed.quantity, unit: typed.unit, timing: 'confirmed' });
+    try {
+      await this.server.send('inventory.recordCount', { countId: this.countId, observedQuantity: typed.quantity, unit: typed.unit, timing: 'confirmed' });
+    } catch (error) {
+      // Refused, so the server does not have this amount: what it saved can only be the one before.
+      if (isOver(error)) this.sent = before;
+      throw error;
+    }
     if (!this.finalizes) {
       this.open = false;
       this.waits = true;
@@ -267,8 +287,13 @@ export class CountSession {
     const own = counts.find((c) => c.id === this.countId);
     if (!own || own.status === 'open') return null;
     this.open = false;
-    const wentThrough = own.status === 'finalized' && this.sent?.quantity === typed.quantity && this.sent.unit === typed.unit;
-    return wentThrough ? { kind: 'saved', adjustment: own.adjustment, onHand: ingredient.onHand, waits: false } : again('closed');
+    const { sent } = this;
+    if (sent && own.status === 'finalized') {
+      const saved = { kind: 'saved', adjustment: own.adjustment, onHand: ingredient.onHand, waits: false } as const;
+      return sameAmount(sent, typed) ? saved : { ...saved, earlier: display(sent.quantity, sent.unit) };
+    }
+    if (sent && own.status === 'needs_recount') return again('booksChanged');
+    return again(this.dropping && own.status === 'void' ? 'interrupted' : 'closed');
   }
 
   private async whileSaving(typed: Typed, work: () => Promise<Step>): Promise<Step> {
@@ -276,7 +301,7 @@ export class CountSession {
     try {
       return await work();
     } catch (error) {
-      const over = OVER.some((code) => refusedAs(error, code)) ? this.ended(await this.server.read(null), typed) : null;
+      const over = isOver(error) ? this.ended(await this.server.read(null), typed) : null;
       if (over) return over;
       throw error;
     } finally {

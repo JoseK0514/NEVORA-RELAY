@@ -151,8 +151,10 @@ const ownerScreens = (now) => [
   [`/inventory/${now.potatoes}`],
   [`/inventory/${now.buns}/details`],
   ['/recipes'],
+  ['/menu'],
+  ['/menu?show=without-recipe'],
   [`/recipes/${now.recipe}`],
-  ...['', '/checklist', '/menu', '/categories', '/stations', '/recipes', '/opening-count', '/test-ticket', '/team', '/devices', '/pin', '/email', '/password', '/recovery-code', '/sign-ins', '/delete-account', '/pos', '/restaurant', '/problems', '/audit', '/export', '/recovery', '/simulated-pos', '/nothing-here'].map((path) => [`/setup${path}`]),
+  ...['', '/checklist', '/stations', '/opening-count', '/test-ticket', '/team', '/devices', '/pin', '/email', '/password', '/recovery-code', '/sign-ins', '/delete-account', '/pos', '/restaurant', '/problems', '/audit', '/export', '/recovery', '/simulated-pos', '/nothing-here'].map((path) => [`/setup${path}`]),
 ];
 const ownerSheets = (now) => [
   ['/inventory', (page) => page.getByTestId('add-ingredient').click()],
@@ -163,8 +165,12 @@ const ownerSheets = (now) => [
     await page.getByTestId('add-recipe').click();
     await page.getByTestId('component-new').click();
   }],
-  ['/setup/menu', (page) => first(page, 'menu-').click()],
-  ['/setup/categories', (page) => first(page, 'category-').click()],
+  ['/menu', (page) => page.locator('button[data-testid^="menu-"]').first().click()],
+  ['/menu', async (page) => {
+    await page.locator('button[data-testid^="menu-"]').first().click();
+    await page.getByTestId('menu-write-recipe').click();
+  }],
+  ['/menu', (page) => first(page, 'category-').click()],
   ['/setup/stations', (page) => first(page, 'station-remove-').click()],
   ['/setup/stations', (page) => first(page, 'station-move-').click()],
   ['/setup', (page) => page.getByTestId('add-location').click()],
@@ -275,7 +281,7 @@ export function rounds(browsers, now, out, { only = () => true, misfit, shots = 
       }
       await signIn(page, now.fresh);
       await page.getByTestId('setup').waitFor();
-      await visit(page, `${size}, nothing yet`, ['/today', '/orders', '/overview', '/inventory', '/recipes', '/setup/checklist', '/setup/menu', '/setup/stations', '/setup/team', '/setup/devices', '/setup/pos', '/setup/problems'].map((path) => [path]));
+      await visit(page, `${size}, nothing yet`, ['/today', '/orders', '/overview', '/inventory', '/recipes', '/setup/checklist', '/menu', '/setup/stations', '/setup/team', '/setup/devices', '/setup/pos', '/setup/problems'].map((path) => [path]));
       await page.context().close();
     },
     async demo(size) {
@@ -412,7 +418,7 @@ export function rounds(browsers, now, out, { only = () => true, misfit, shots = 
       await signIn(page, HARBOR);
       await page.getByTestId('setup').waitFor();
       const ofPlace = (url) => /\/api\/v1\/locations\/[^/]+\/(?!events)/.test(url.pathname);
-      for (const path of ['/today', '/orders', '/overview', `/orders/${now.orders['8201']}`, '/inventory', `/inventory/${now.beef}`, `/inventory/${now.beef}/details`, '/recipes', `/recipes/${now.recipe}`, '/setup/menu', '/setup/team', '/setup/pos', '/setup/audit']) {
+      for (const path of ['/today', '/orders', '/overview', `/orders/${now.orders['8201']}`, '/inventory', `/inventory/${now.beef}`, `/inventory/${now.beef}/details`, '/recipes', `/recipes/${now.recipe}`, '/menu', '/setup/team', '/setup/pos', '/setup/audit']) {
         const name = path.replace(/[0-9a-f]{8}-[0-9a-f-]{27}/g, 'one');
         const letGo = await holdBack(page, ofPlace);
         await page.setViewportSize({ width: 1180, height: 820 });
