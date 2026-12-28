@@ -359,7 +359,7 @@ struct TodayScreen: View {
             }
             .accessibilityIdentifier("today-low")
         } else {
-            NavigationLink { InventoryScreen(workspace: workspace, alertsOnly: true) } label: {
+            NavigationLink { InventoryScreen(workspace: workspace) } label: {
                 NeedWords(text: stock.text, action: String(localized: "See them"), symbol: "shippingbox.fill", tone: tone)
             }
             .accessibilityIdentifier("today-low")

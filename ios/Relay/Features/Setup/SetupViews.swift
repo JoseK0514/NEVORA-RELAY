@@ -180,7 +180,8 @@ struct SetupScreen: View {
     @ViewBuilder private func destination(_ key: String) -> some View {
         switch key {
         case "pos_connect", "pos_map", "menu": IntegrationScreen(workspace: workspace)
-        case "stations", "routing": MenuScreen(workspace: workspace)
+        case "stations": StationsScreen(workspace: workspace)
+        case "routing": MenuScreen(workspace: workspace)
         case "test_ticket": TestTicketScreen(workspace: workspace)
         case "recipes": MenuScreen(workspace: workspace, show: .withoutRecipe)
         case "opening_count": OpeningCountScreen(workspace: workspace)

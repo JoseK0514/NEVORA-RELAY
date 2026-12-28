@@ -295,6 +295,10 @@ struct RecipeEditorSheet: View {
     /// Set when the recipe is being written for one menu item: publishing links the two, so the
     /// item tracks stock from the next ticket on.
     var menuItem: MenuCatalog.Item?
+    /// The other dishes on the menu with this recipe. They change with it.
+    let sharedWith: [String]
+    /// Called with the recipe's id and name, for a page that goes on with it.
+    let published: ((String, String) -> Void)?
     let done: () -> Void
 
     struct ComponentDraft: Identifiable {
@@ -334,9 +338,12 @@ struct RecipeEditorSheet: View {
     private static let units = Quantity.trackingUnits
 
     /// Filled in before it is first drawn: a form that fills itself after it opened moves under the finger.
-    init(existing: RecipeList.Recipe?, menuItem: MenuCatalog.Item? = nil, done: @escaping () -> Void) {
+    init(existing: RecipeList.Recipe?, menuItem: MenuCatalog.Item? = nil, sharedWith: [String] = [], published: ((String, String) -> Void)? = nil,
+         done: @escaping () -> Void) {
         self.existing = existing
         self.menuItem = menuItem
+        self.sharedWith = sharedWith
+        self.published = published
         self.done = done
         let draft = Self.draft(existing, for: menuItem)
         _name = State(initialValue: draft.name)
@@ -396,7 +403,9 @@ struct RecipeEditorSheet: View {
             FormSection {
                 TextField("Recipe name", text: $name).accessibilityIdentifier("recipe-name")
             } footer: {
-                if existing != nil {
+                if existing != nil, !sharedWith.isEmpty {
+                    Text("Also changes \(sharedWith.formatted()). Open tickets keep the version they started with.")
+                } else if existing != nil {
                     Text("Open tickets keep the version they started with.")
                 } else if let menuItem {
                     Text("Publishing links this recipe to \(menuItem.name), so selling it reserves and uses the stock below.")
@@ -634,184 +643,9 @@ struct RecipeEditorSheet: View {
             }
             guard linked else { return false }
         }
+        if let publishedRecipeId { published?(publishedRecipeId, name.trimmingCharacters(in: .whitespaces)) }
         done()
         return true
-    }
-}
-
-// MARK: - Menu and routing
-
-/// Links each POS menu item to a recipe and to the stations that must each mark it ready.
-struct MenuRoutingScreen: View {
-    @EnvironmentObject private var model: AppModel
-    @EnvironmentObject private var live: LiveStore
-    @StateObject private var loader = Loader<MenuCatalog>("/menu")
-    let workspace: Workspace
-    @StateObject private var feedback = ActionRunner()
-    @State private var editing: MenuCatalog.Item?
-
-    var body: some View {
-        LoadedContent(loader: loader, retry: load) { menu in
-            List {
-                if menu.items.isEmpty {
-                    ContentUnavailableView {
-                        Label("No menu items", systemImage: "menucard")
-                    } description: {
-                        Text("Connect the POS and import its menu first.").foregroundStyle(Color.quiet)
-                    }
-                } else {
-                    FormSection {
-                        ForEach(menu.items) { item in
-                            RowButton(allowed: workspace.canAny(["config.manage", "recipes.manage"])) {
-                                editing = item
-                            } label: {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    NameAndMore {
-                                        Text(item.variationName.map { "\(item.name) (\($0))" } ?? item.name).font(.headline).foregroundStyle(.primary)
-                                    } more: {
-                                        // Without a recipe an item still works: only a missing station stops its tickets.
-                                        if item.stationIds.isEmpty { StatusBadge(text: String(localized: "No station"), tone: .warning) }
-                                    }
-                                    Text(item.recipeName.map { String(localized: "Recipe: \($0)") } ?? String(localized: "No recipe · stock not tracked"))
-                                        .font(.subheadline)
-                                        .foregroundStyle(Color.quiet)
-                                    Text(stationText(item, menu))
-                                        .font(.subheadline)
-                                        .foregroundStyle(Color.quiet)
-                                    if item.quantityKind == "weighed" {
-                                        Text("Sold by weight").font(.caption).foregroundStyle(Color.quiet)
-                                    }
-                                }
-                                .contentShape(Rectangle())
-                            }
-                            .accessibilityElement(children: .combine)
-                            .accessibilityIdentifier("menu-\(item.name)")
-                        }
-                    }
-                }
-            }
-            .refreshable { await load() }
-            .sheet(item: $editing) { item in
-                MenuItemSheet(item: item, stations: menu.stations) {
-                    feedback.confirm(String(localized: "\(item.name) saved"))
-                    Task { await load() }
-                }
-            }
-        }
-        .navigationTitle("Menu and routing")
-        .task(id: live.changeCount) { await load() }
-        .actionFeedback(feedback)
-    }
-
-    private func stationText(_ item: MenuCatalog.Item, _ menu: MenuCatalog) -> String {
-        let labels = item.stationIds.compactMap { id in menu.stations.first { $0.id == id }?.label }
-        return labels.isEmpty ? String(localized: "No station · tickets will be blocked") : String(localized: "Stations: \(labels.joined(separator: " + "))")
-    }
-
-    private func load() async {
-        await loader.load { try await model.get("/menu") }
-    }
-}
-
-struct MenuItemSheet: View {
-    @EnvironmentObject private var model: AppModel
-    @StateObject private var runner = ActionRunner()
-    let item: MenuCatalog.Item
-    let stations: [StationRef]
-    let done: () -> Void
-    @State private var link: RecipeLink
-    @State private var stationIds: Set<String>
-    @State private var quantityKind: String
-    /// Why the recipes to choose from are not here.
-    @State private var recipesError: String?
-
-    init(item: MenuCatalog.Item, stations: [StationRef], done: @escaping () -> Void) {
-        self.item = item
-        self.stations = stations
-        self.done = done
-        _link = State(initialValue: RecipeLink(recipeId: item.recipeId, recipeName: item.recipeName))
-        _stationIds = State(initialValue: Set(item.stationIds))
-        _quantityKind = State(initialValue: item.quantityKind)
-    }
-
-    var body: some View {
-        FormSheet(title: item.name, confirmTitle: String(localized: "Save"), runner: runner, confirm: submit) {
-            FormSection {
-                Picker("Recipe", selection: $link.chosen) {
-                    Text("No recipe · stock not tracked").tag("")
-                    ForEach(link.choices) { Text($0.name).tag($0.id) }
-                }
-                // Until the recipes are here, no recipe would be the only other choice.
-                .disabled(!link.loaded)
-                .quietChoice()
-                .accessibilityIdentifier("menu-recipe")
-                if let recipesError {
-                    let notice = String(localized: "The recipes couldn’t be loaded, so this one stays as it is. \(recipesError)")
-                    Label(notice, systemImage: "exclamationmark.triangle.fill")
-                        .foregroundStyle(Color.statusWarning)
-                        .spoken(as: notice)
-                        .accessibilityIdentifier("menu-recipes-error")
-                    Button("Try again") { Task { await loadRecipes() } }
-                        .frame(minHeight: 44)
-                        .accessibilityIdentifier("menu-recipes-retry")
-                }
-            }
-            FormSection {
-                if stations.isEmpty {
-                    Text("There are no stations yet. Add one under Setup, then Stations.").foregroundStyle(Color.quiet)
-                }
-                ForEach(stations) { station in
-                    Toggle(station.label, isOn: Binding(
-                        get: { stationIds.contains(station.id) },
-                        set: { if $0 { stationIds.insert(station.id) } else { stationIds.remove(station.id) } }
-                    ))
-                    .accessibilityIdentifier("menu-station-\(station.label)")
-                }
-            } header: {
-                Text("Stations that prepare it")
-            } footer: {
-                // Its line stays, so the next section does not move when a station is switched on.
-                Text("No station · tickets will be blocked")
-                    .foregroundStyle(Color.statusWarning)
-                    .opacity(stationIds.isEmpty && !stations.isEmpty ? 1 : 0)
-                    .accessibilityHidden(!stationIds.isEmpty || stations.isEmpty)
-                    .accessibilityIdentifier("menu-no-station")
-            }
-            FormSection {
-                Picker("Sold", selection: $quantityKind) {
-                    Text("By the portion").tag("count")
-                    Text("By weight").tag("weighed")
-                }
-                .quietChoice()
-            } footer: {
-                Text("By weight: the weight on the ticket multiplies the recipe.")
-            }
-        }
-        .task { await loadRecipes() }
-    }
-
-    private func loadRecipes() async {
-        do {
-            let list: RecipeList = try await model.get("/recipes")
-            link.read(list.recipes.filter { $0.currentVersionId != nil }.map { RecipeLink.Choice(id: $0.id, name: $0.name) })
-            recipesError = nil
-        } catch is CancellationError {
-            // The sheet was closed.
-        } catch {
-            recipesError = error.userMessage
-        }
-    }
-
-    private func submit() async -> Bool {
-        let ordered = stations.map(\.id).filter(stationIds.contains)
-        var payload: [String: JSONValue] = [
-            "menuItemId": .string(item.id), "stationIds": .array(ordered.map { .string($0) }), "quantityKind": .string(quantityKind),
-        ]
-        // Left out, the server keeps the recipe the item has.
-        if let recipe = link.change { payload["recipeId"] = recipe }
-        let ok = await runner.run("map") { try await model.command("config.mapMenuItem", .object(payload)) }
-        if ok { done() }
-        return ok
     }
 }
 
