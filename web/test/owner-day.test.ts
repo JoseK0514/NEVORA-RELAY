@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { match, tabAfter, tabOf } from '../src/owner/match.ts';
-import { needsYou } from '../src/owner/day/attention.ts';
+import { needsYou, urgentFirst } from '../src/owner/day/attention.ts';
 import { fixFor, jobToRetry, ordersSentText, outcomesOf, problemText, problemTitle, resolvable, unconfirmed } from '../src/owner/day/problems.ts';
 import { passwordWords } from '../src/owner/passwords.ts';
 import * as words from '../src/owner/day/words.ts';
@@ -94,6 +94,12 @@ test('a service day is a calendar date and never moves with a time zone', () => 
   assert.equal(words.shiftDay('2026-03-01', -1), '2026-02-28');
   assert.equal(words.shiftDay('2026-12-31', 1), '2027-01-01');
   assert.equal(words.shiftDay('2026-03-08', 1), '2026-03-09', 'the clock change does not repeat a day');
+  // Each tap counts from the day asked for last, and none goes past today.
+  assert.equal(words.stepDay(null, -1, '2026-01-02'), '2026-01-01');
+  assert.equal(words.stepDay(words.stepDay(null, -1, '2026-01-02'), -1, '2026-01-02'), '2025-12-31');
+  assert.equal(words.stepDay('2025-12-31', 1, '2026-01-02'), '2026-01-01');
+  assert.equal(words.stepDay('2026-01-01', 1, '2026-01-02'), null, 'today is not an earlier day');
+  assert.equal(words.stepDay('nonsense', -1, '2026-01-02'), '2026-01-01');
   assert.equal(words.isDay('2026-12-24'), true);
   for (const wrong of ['', '2026-02-30', '2026-12', 'yesterday', '0026-12-24']) assert.equal(words.isDay(wrong), false, wrong);
 });
@@ -200,16 +206,26 @@ test('each thing on Today leads to where it is handled, and says so', () => {
   assert.deepEqual(only({ needsDecision: 1 }, () => false), [undefined, undefined], 'someone without the kitchen reads it, and has nothing to press');
 });
 
+test('what keeps a ticket from being cooked is not behind “See all”', () => {
+  const types = ['MISSING_RECIPE', 'INCOMPLETE_STOCK_ESTIMATE', 'UNROUTED_ITEM', 'NEGATIVE_STOCK', 'ORDER_INTAKE_FAILED', 'AMBIGUOUS_REVISION', 'RECONCILIATION_FAILED'];
+  const problems = types.map((type) => ({ ...(problem(type) as object), id: type })) as never[];
+  assert.deepEqual(urgentFirst(problems as { type: string }[]).map((item) => item.type), ['UNROUTED_ITEM', 'ORDER_INTAKE_FAILED', 'AMBIGUOUS_REVISION', 'RECONCILIATION_FAILED', 'MISSING_RECIPE', 'INCOMPLETE_STOCK_ESTIMATE', 'NEGATIVE_STOCK']);
+  const rows = needsYou({ ...known, today: attention({ openExceptions: types.length }), problems });
+  assert.deepEqual(rows.map((row) => row.problem?.type ?? row.text), ['UNROUTED_ITEM', 'ORDER_INTAKE_FAILED', 'AMBIGUOUS_REVISION', 'See all 7 problems']);
+});
+
 test('three problems are rows of their own, each with its fix, and the rest are one tap away', () => {
   const four = ['a', 'b', 'c', 'd'].map((id) => ({ ...(problem('UNROUTED_ITEM') as object), id }));
   const rows = needsYou({ ...known, today: attention({ openExceptions: 4 }), problems: four as never });
   assert.deepEqual(rows.map((row) => row.text), ['Soup has no station', 'Soup has no station', 'Soup has no station', 'See all 4 problems']);
   assert.deepEqual([rows[0]?.action, rows[0]?.fix?.kind, rows[0]?.to], ['Choose its station', 'route', undefined]);
   assert.equal(rows[3]?.to, '/setup/problems');
-  const [stuck] = needsYou({ ...known, today: attention({ openExceptions: 1 }), problems: [problem('SOMETHING_NEW')] });
-  assert.deepEqual([stuck?.action, stuck?.to], ['See what happened', '/setup/problems'], 'without a fix it opens where it is explained');
+  const one = needsYou({ ...known, today: attention({ openExceptions: 1 }), problems: [problem('SOMETHING_NEW')] });
+  assert.deepEqual([one[0]?.action, one[0]?.to], ['See what happened', '/setup/problems'], 'without a fix it opens where it is explained');
+  assert.deepEqual(one.slice(1).map((row) => [row.text, row.to]), [['See details or close a problem', '/setup/problems']], 'the way to the list is there for a single problem too');
+  assert.deepEqual(needsYou({ ...known, today: attention(), problems: [] }), [], 'and not without one');
   const pos = needsYou({ ...known, today: attention({ openExceptions: 1, pos: { status: 'degraded' } }), problems: [problem('POS_CONNECTION_DEGRADED')] });
-  assert.deepEqual(pos.map((row) => row.key), ['pos'], 'the same trouble is not said twice');
+  assert.deepEqual(pos.map((row) => row.text), ['The POS connection needs a look', 'See details or close a problem'], 'the same trouble is not said twice, and its notice can still be closed');
 });
 
 // MARK: Closing a ticket
@@ -290,6 +306,8 @@ test('someone who may not fix it reads who can', () => {
 
 test('a problem is described without the long way round', () => {
   assert.equal(problemTitle(problem('UNROUTED_ITEM')), 'Soup has no station');
+  assert.equal(problemTitle(problem('INCOMPLETE_STOCK_ESTIMATE')), 'Stock wasn’t fully counted for Soup');
+  assert.equal(problemTitle(problem('INCOMPLETE_STOCK_ESTIMATE', { itemName: null })), 'Stock use is incomplete');
   assert.equal(problemTitle(problem('UNROUTED_ITEM', { menuItemId: null })), 'Soup is not in the menu yet');
   assert.equal(problemText(problem('UNROUTED_ITEM')), 'Order #12 waits for it. Choose where it is made, and every order waiting for it goes to the kitchen.');
   assert.equal(problemText(problem('UNROUTED_ITEM', { menuItemId: null })), 'Order #12 has an item that is new in the POS. Refresh the menu, then choose its station.');

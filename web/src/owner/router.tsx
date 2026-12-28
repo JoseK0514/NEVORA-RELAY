@@ -145,6 +145,12 @@ export function navigate(path: string, { replace = false, named }: { replace?: b
   leaveFor(path, replace || depth(pathOf(path) ?? '') === 1 ? 'across' : 'on', { replace, named });
 }
 
+/** From an address that only stands for another one. Where that one was opened from is where the way back leads. */
+export function sendOn(path: string): void {
+  history.replaceState({ ...visit(), tab: tabAfter(pathOf(path) ?? path, tabHere()), at } satisfies Visit, '', `${BASE}${path}`);
+  turn('across', () => window.scrollTo(0, 0), false);
+}
+
 function leaveFor(path: string, way: Step, { replace = false, named }: { replace?: boolean; named?: string } = {}): void {
   if (replace) history.replaceState({ at } satisfies Visit, '', `${BASE}${path}`);
   else {

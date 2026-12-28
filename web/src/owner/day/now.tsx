@@ -10,7 +10,7 @@ import { Empty, Feedback, LinkButton, Row, Screen, Section, useActions, useLoad,
 import { useOpenedFrom } from '../router.tsx';
 import { toMore } from '../setup.ts';
 import type { Part } from '../skeleton.tsx';
-import { mayUseKitchen } from './attention.ts';
+import { mayReadNow, mayUseKitchen } from './attention.ts';
 import type { Overview } from './shapes.ts';
 
 /** The pass's board, for the owner: the same tickets and the same actions as the kitchen's own screens. */
@@ -46,7 +46,7 @@ export function KitchenScreen() {
       <header className="o-title">
         <h1 tabIndex={-1}>{t('Kitchen')}</h1>
         <div className="o-actions">
-          <LinkButton to="/overview" title={t('Right now')} icon="grid" small testId="kitchen-now" />
+          {owner.canAny(mayReadNow) ? <LinkButton to="/overview" title={t('Right now')} icon="grid" small testId="kitchen-now" /> : null}
           <SampleOrderButton runner={runner} />
         </div>
       </header>

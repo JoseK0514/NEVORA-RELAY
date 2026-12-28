@@ -341,6 +341,16 @@
         }
       }
     },
+    "%@ short" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "faltan %@"
+          }
+        }
+      }
+    },
     "%@ started" : {
       "localizations" : {
         "es" : {
@@ -2471,6 +2481,16 @@
         }
       }
     },
+    "Close this page and add the screen again. The code nobody saw expires by itself." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cierra esta página y agrega la pantalla otra vez. El código que nadie vio vence solo."
+          }
+        }
+      }
+    },
     "Close ticket" : {
       "localizations" : {
         "es" : {
@@ -3957,6 +3977,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Todas las órdenes de días anteriores están terminadas o cerradas."
+          }
+        }
+      }
+    },
+    "Everything else" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo demás"
           }
         }
       }
@@ -8971,6 +9001,16 @@
         }
       }
     },
+    "Problems and records" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avisos y registros"
+          }
+        }
+      }
+    },
     "Processed by the server" : {
       "localizations" : {
         "es" : {
@@ -10521,6 +10561,16 @@
         }
       }
     },
+    "See details or close a problem" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver detalles o cerrar un aviso"
+          }
+        }
+      }
+    },
     "See diagnostics" : {
       "localizations" : {
         "es" : {
@@ -11771,6 +11821,16 @@
         }
       }
     },
+    "Stock came in and went out while you counted." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mientras contabas entró y salió inventario."
+          }
+        }
+      }
+    },
     "Stock count discarded" : {
       "localizations" : {
         "es" : {
@@ -11927,6 +11987,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Inventario usado"
+          }
+        }
+      }
+    },
+    "Stock wasn’t fully counted for %@" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Falta descontar inventario de %@"
           }
         }
       }
@@ -12451,6 +12521,16 @@
         }
       }
     },
+    "The invitation is in the list without its code. Cancel it there, then invite them again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La invitación está en la lista sin su código. Cancélala allí e invita a la persona otra vez."
+          }
+        }
+      }
+    },
     "The item" : {
       "localizations" : {
         "es" : {
@@ -12617,6 +12697,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El dueño o un gerente puede contar el inventario."
+          }
+        }
+      }
+    },
+    "The owner or a manager can finish them in Menu." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El dueño o un gerente puede terminarlos en Menú."
           }
         }
       }
@@ -14837,6 +14927,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tu correo ya está confirmado."
+          }
+        }
+      }
+    },
+    "Your first amount, %@, was already saved. To change it, count again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu primera cantidad, %@, ya estaba guardada. Para cambiarla, cuenta otra vez."
           }
         }
       }

@@ -378,11 +378,9 @@ async function owner(browser, server, options, shape) {
   await saysOnce(page, 'the opening count', '1 ingredient counted. On hand is now what you typed.', () => id(page, 'opening-save').click(), { drawn: true, leaves: true, picture: 'tablet-opening-count' });
 
   say('== A code that is shown once');
-  await go(page, '/setup/devices');
+  await go(page, '/setup/team');
   await id(page, 'pair-device').click();
-  await id(page, 'device-label').fill('Spare tablet');
-  await id(page, 'device-mode').getByText('Pass screen').click();
-  await send();
+  await id(page, 'screen-pass').click();
   const code = (await id(page, 'one-time-code').innerText()).trim();
   const pictures = await page.evaluate(() => window.__left.length);
   await id(page, 'code-done').click();

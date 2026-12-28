@@ -71,7 +71,7 @@
 
 /* A day, between the arrows to the ones around it. */
 .d-days { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
-.d-days p { flex: 1; min-height: 48px; display: grid; align-content: center; gap: 2px; text-align: center; }
+.d-days p { flex: 1; min-height: 48px; display: grid; align-content: center; gap: 2px; text-align: center; text-wrap: balance; }
 .d-step { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border: 0; border-radius: var(--r-control); background: var(--tint); color: var(--accent); cursor: pointer; }
 .d-step:disabled { background: var(--neutral-fill); color: var(--faint); cursor: default; }
 @media (hover: hover) { .d-step:not(:disabled):hover { background: var(--tint-strong); } }

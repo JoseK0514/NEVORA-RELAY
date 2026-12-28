@@ -59,29 +59,34 @@ async function signUpAndSetUp(page) {
   await id(page, 'setup-progress').waitFor();
   await shot(page, '01-checklist');
   await measure(page, 'checklist');
-  await id(page, 'setup-pos').or(page.locator('[data-testid^="setup-"][href$="/setup/pos"]')).first().click();
+  await id(page, 'setup-pos').click();
   await at(page, '/setup/pos');
   await id(page, 'connect-pos').click();
   await save(page, 'connect-sheet');
   await id(page, 'integration-status').waitFor();
-  await sleep(500);
+  // The POS is asked for its locations; with one alone there is nothing to choose.
   const choice = page.locator('[data-testid^="pos-location-"]').first();
+  await choice.or(id(page, 'integration-status').filter({ hasText: 'Waiting for the first order' })).first().waitFor();
   if (await choice.count()) await choice.click();
-  await eventually(async () => (await text(page, 'integration-status')).includes('Mapped'), true, 'the POS is connected and mapped');
+  await eventually(async () => (await text(page, 'integration-status')).includes('Waiting for the first order'), true, 'the POS is connected and mapped');
   await back(page, '/setup/checklist');
 
-  await page.locator('[data-testid^="setup-"][href$="/setup/stations"]').click();
+  // Stations, and where each dish is made, are both on the menu.
+  await id(page, 'setup-stations').click();
+  await page.waitForURL((url) => ['/owner/menu', '/owner/setup/categories'].includes(url.pathname));
+  await back(page, '/setup/checklist');
+  await go(page, '/setup/stations');
   await id(page, 'preset-Grill').click();
   await id(page, 'station-Grill').waitFor();
-  await back(page, '/setup/checklist');
-  await page.locator('[data-testid^="setup-"][href$="/setup/categories"]').click();
+  await go(page, '/setup/categories');
   await id(page, 'category-Mains').click();
   await id(page, 'category-station-Grill').check();
   await save(page, 'category-sheet');
-  await back(page, '/setup/checklist');
+  await go(page, '/setup/checklist');
+  check((await text(page, 'setup-stations')).includes('Next: choose where each dish is made'), 'with stations there and one of the categories sent, the step says what is left of it');
 
   say('== The first ticket');
-  await page.locator('[data-testid^="setup-"][href$="/setup/test-ticket"]').click();
+  await id(page, 'setup-test').click();
   await id(page, 'send-test-ticket').click();
   await id(page, 'test-ticket-arrived').waitFor({ timeout: 30_000 });
   check(true, 'the screen notices the first ticket through the event stream');
@@ -89,10 +94,10 @@ async function signUpAndSetUp(page) {
 }
 
 async function recipeAndCount(page, server) {
-  say('== A recipe from the row on Today that counts what tracks stock');
-  await id(page, 'tab-today').click();
-  await id(page, 'today-coverage').click();
-  await at(page, '/setup/recipes');
+  say('== A recipe, from the checklist');
+  await id(page, 'setup-recipes').click();
+  await page.waitForURL((url) => ['/owner/menu', '/owner/setup/recipes'].includes(url.pathname));
+  await go(page, '/setup/recipes');
   await id(page, 'bestseller-Burger').click();
   for (const [i, [name, unit, amount]] of [['Ground beef', 'kg', '0.150'], ['Buns', 'each', '1']].entries()) {
     if (i > 0) await id(page, 'add-component').click();
@@ -109,7 +114,6 @@ async function recipeAndCount(page, server) {
   same(await id(page, 'component').first().getByTestId('component-amount').inputValue(), '0.150', 'a change elsewhere leaves a half-written recipe alone');
   await save(page, 'recipe-editor');
   await eventually(() => text(page, 'coverage-summary').then((t) => t.startsWith('1 of ')), true, 'one item tracks stock');
-  await back(page, '/today');
 
   say('== The opening count, typed while something changes elsewhere');
   await go(page, '/setup/opening-count');
@@ -125,7 +129,7 @@ async function recipeAndCount(page, server) {
 
 async function theBurgers(browser, page, server) {
   say('== A kitchen screen, paired and unlocked from the owner’s own screens');
-  const line = await openKitchenScreen(browser, page, { name: NAME, label: 'Grill tablet', stations: ['Grill'], pin: '8362' });
+  const line = await openKitchenScreen(browser, page, { name: NAME, stations: ['Grill'], pin: '8362' });
 
   // Nobody started the setup ticket, so its one burger took the recipe written after it came.
   await eventually(() => server.stock('Ground beef').then((s) => s.reserved), 0.15, 'beef held for the first ticket since the dish has a recipe');
@@ -176,8 +180,8 @@ async function theBurgers(browser, page, server) {
   await id(page, `handoff-${ticket}`).click();
   await id(page, 'toast').waitFor();
   await id(page, 'tab-today').click();
-  await eventually(() => text(page, 'today-remakes-value'), '1', 'remakes today');
-  await eventually(() => text(page, 'today-completed-value'), '1', 'orders completed today');
+  await eventually(async () => (await text(page, 'today-remakes')).includes('1 remade · 1 wasted'), true, 'remakes and waste today');
+  await eventually(async () => (await text(page, 'today-completed')).includes('1 handed off'), true, 'orders handed off today');
 
   say('== A new PIN for someone locks the kitchen screen they had unlocked');
   await server.command('access.setPin', { pin: '5917' });
@@ -203,7 +207,7 @@ async function whatThePartsShare(browser, page, server) {
     [`/inventory/${beef.id}`, 'action-receive', 'dialog[open]'],
     ['/inventory', 'add-ingredient', 'dialog[open]'],
     ['/setup/team', 'invite-person', 'dialog[open]'],
-    ['/setup', 'sign-out', 'dialog[open]'],
+    ['/setup/account', 'sign-out', 'dialog[open]'],
   ]) {
     await go(page, address);
     await id(page, opener).focus();
@@ -211,7 +215,7 @@ async function whatThePartsShare(browser, page, server) {
     await page.locator(sheet).waitFor();
     await page.keyboard.press('Escape');
     await page.locator(sheet).waitFor({ state: 'detached' });
-    await eventually(focused, opener, `focus after closing a sheet on ${address === '/setup' ? 'Setup' : address.split('/')[1]}`);
+    await eventually(focused, opener, `focus after closing a sheet on ${address === '/setup/account' ? 'My account' : address.split('/')[1]}`);
   }
 
   say('== A half-typed amount in a sheet survives a change elsewhere');

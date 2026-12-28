@@ -145,7 +145,7 @@ await run({ name: 'states', database: 'relay_test_webstates', folders: ['loading
   const ingredient = (await api.get('/inventory')).ingredients[0];
   const recipe = (await api.get('/recipes')).recipes[0];
   const NAMED = { [`/orders/${order.id}`]: `#${order.displayReference}`, [`/inventory/${ingredient.id}`]: ingredient.name, [`/recipes/${recipe.id}`]: recipe.name };
-  const SCREENS = ['/today', '/today/completed', '/orders', '/overview', '/days', '/kitchen', '/inventory', '/recipes', '/setup', '/setup/checklist', '/setup/menu', '/setup/categories', '/setup/stations', '/setup/recipes', '/setup/opening-count', '/setup/team', '/setup/devices', '/setup/email', '/setup/password', '/setup/recovery-code', '/setup/sign-ins', '/setup/delete-account', '/setup/pos', '/setup/restaurant', '/setup/problems', '/setup/audit', '/setup/export', '/setup/recovery', '/setup/simulated-pos', `/inventory/${ingredient.id}/details`, ...Object.keys(NAMED)];
+  const SCREENS = ['/today', '/today/completed', '/orders', '/today/report', '/today?day=2026-01-05', '/overview', '/kitchen', '/inventory', '/recipes', '/setup', '/setup/checklist', '/setup/menu', '/setup/categories', '/setup/stations', '/setup/recipes', '/setup/opening-count', '/setup/more', '/setup/account', '/setup/support', '/setup/team', '/setup/email', '/setup/password', '/setup/recovery-code', '/setup/sign-ins', '/setup/delete-account', '/setup/pos', '/setup/restaurant', '/setup/problems', '/setup/audit', '/setup/export', '/setup/recovery', '/setup/simulated-pos', `/inventory/${ingredient.id}/details`, ...Object.keys(NAMED)];
 
   for (const [name, shape, colorScheme] of [['tablet', TABLET, 'light'], ['phone', PHONE, 'dark']]) {
     say(`== Every owner screen opened with slow answers, on a ${name}`);
@@ -459,7 +459,7 @@ await run({ name: 'states', database: 'relay_test_webstates', folders: ['loading
     const owner = await (await browser.newContext({ ...shape, colorScheme, locale: 'en-US' })).newPage();
     watch(owner, `demo ${name}`);
     await signIn(owner);
-    await owner.goto(`${OWNER}/setup`);
+    await owner.goto(`${OWNER}/setup/more`);
     await settled(owner);
     const done = await slow(owner, 1500, '**/demo-restaurant');
     await id(owner, 'open-demo').click();

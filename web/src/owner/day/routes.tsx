@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { TESTING_TOOLS } from '../../tools.ts';
 import { useOwner } from '../kit.tsx';
-import { navigate, type OwnerRoute, useQuery } from '../router.tsx';
+import { type OwnerRoute, sendOn, useQuery } from '../router.tsx';
 import { AccountScreen, accountRoutes } from './account.tsx';
 import { ChecklistScreen } from './checklist.tsx';
 import { ReportScreen } from './days.tsx';
@@ -52,7 +52,7 @@ function SentOn({ way }: { way: Way }) {
   const owner = useOwner();
   const [query] = useQuery();
   const to = way(query, owner.can);
-  useEffect(() => navigate(to, { replace: true }), [to]);
+  useEffect(() => sendOn(to), [to]);
   return null;
 }
 

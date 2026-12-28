@@ -61,6 +61,12 @@ export function whyNotDay(day: string, today: string): string | null {
 /** Whether an address asks for a service day the server can answer for. */
 export const isDay = (day: string): boolean => /^2\d{3}-\d{2}-\d{2}$/.test(day) && shiftDay(day, 0) === day;
 
+/** The day a tap on an arrow leads to, counted from the one asked for last. Null is today, which nothing comes after. */
+export function stepDay(asked: string | null, by: 1 | -1, today: string): string | null {
+  const next = shiftDay(asked && isDay(asked) ? asked : today, by);
+  return next < today ? next : null;
+}
+
 export function shiftDay(day: string, by: number): string {
   const date = dayAt(day);
   if (!date) return day;
@@ -129,10 +135,6 @@ export function joinPages<T extends { id: string }>(first: readonly T[], more: b
 
 export const coverageText = (coverage: { tracked: number; total: number }): string =>
   coverage.tracked === 1 ? t('1 of %lld items tracks stock', coverage.total) : t('%lld of %lld items track stock', coverage.tracked, coverage.total);
-
-/** What to do next about recipes: ten at a time, and the number itself once it is small. */
-export const recipesLeft = (count: number): string =>
-  count > 10 ? t('Add recipes for your next ten') : count === 1 ? t('1 item has no recipe yet') : t('%lld items have no recipe yet', count);
 
 /** The same words the kitchen screens use, so an order reads the same everywhere. */
 export function kitchenWords(state: string): string {
@@ -230,6 +232,8 @@ const audit = (): Record<string, string> => ({
   'config.station.created': t('Station added'),
   'config.station.updated': t('Station changed'),
   'config.station.work_moved': t('Station’s work moved to another station'),
+  // Only in the practice kitchen, which nothing calls by the server's name for it.
+  'demo.order.sent': t('Order sent to the kitchen'),
   'exception.item_routed': t('Station chosen for an item'),
   'exception.resolved': t('Problem closed'),
   'export.created': t('Export created'),

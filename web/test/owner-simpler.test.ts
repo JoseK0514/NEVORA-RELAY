@@ -141,8 +141,8 @@ test('an ingredient with a problem of its own is not said twice', () => {
 test('stock comes after the kitchen and its problems, and before what is left to set up', () => {
   const day = today(low('a', 'Buns', 'low'));
   const needs = needsYou({ today: { ...day, attention: { ...day.attention, inRecovery: false, lateNow: 1, oldTickets: 0, needsDecision: 0, openExceptions: 1, pos: { status: 'verified' } } }, setup: { ...setup(), kitchenLive: true }, problems: [negative('b')] as never, demo: false, canAny: () => true });
-  assert.deepEqual(needs.map((need) => need.key), ['late', 'problem', 'stock', 'setup']);
-  assert.deepEqual(needs.map((need) => need.action), ['See them', 'Count or add stock', 'Count or add stock', '0 of 2 steps done']);
+  assert.deepEqual(needs.map((need) => need.key), ['late', 'problem', 'problems', 'stock', 'setup']);
+  assert.deepEqual(needs.map((need) => need.action), ['See them', 'Count or add stock', undefined, 'Count or add stock', '0 of 2 steps done']);
 });
 
 test('an order with a replacement is one order', () => {

@@ -99,7 +99,7 @@ export function problemTitle({ type, status, itemName, menuItemId }: Pick<Except
     case 'NEGATIVE_STOCK':
       return t('Stock doesn’t add up');
     case 'INCOMPLETE_STOCK_ESTIMATE':
-      return t('Stock use is incomplete');
+      return itemName ? t('Stock wasn’t fully counted for %@', itemName) : t('Stock use is incomplete');
     case 'AMBIGUOUS_REVISION':
       return t('Two versions of one order');
     case 'LATE_CHANGE_AFTER_HANDOFF':

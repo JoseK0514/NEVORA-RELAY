@@ -37,7 +37,7 @@ async function signIn(page, who) {
 }
 
 /** Every owner screen of the practice kitchen that has something to show. */
-const SCREENS = ['/today', '/today/completed', '/orders', '/overview', '/days', '/kitchen', '/inventory', '/recipes', '/setup', '/setup/menu', '/setup/categories', '/setup/stations', '/setup/recipes', '/setup/opening-count', '/setup/team', '/setup/devices', '/setup/email', '/setup/password', '/setup/recovery-code', '/setup/sign-ins', '/setup/pin', '/setup/restaurant', '/setup/problems', '/setup/audit', '/setup/export', '/setup/recovery', '/setup/nothing-here'];
+const SCREENS = ['/today', '/today/completed', '/orders', '/today/report', '/overview', '/kitchen', '/inventory', '/recipes', '/setup', '/setup/menu', '/setup/categories', '/setup/stations', '/setup/recipes', '/setup/opening-count', '/setup/more', '/setup/account', '/setup/team', '/setup/email', '/setup/password', '/setup/recovery-code', '/setup/sign-ins', '/setup/pin', '/setup/restaurant', '/setup/problems', '/setup/audit', '/setup/export', '/setup/recovery', '/setup/nothing-here'];
 
 async function everyScreen(browser, shape, name, language = 'en') {
   const page = await (await browser.newContext({ ...shape, locale: language === 'es' ? 'es-MX' : 'en-US' })).newPage();
@@ -97,9 +97,12 @@ await run({ name: 'demo', database: 'relay_test_webdemo', seed: false, folders: 
   await settled(page);
   same(await id(page, 'overview-setup').count(), 0, 'setup rows on Today');
   same(await id(page, 'today-pos').count(), 0, 'POS rows on Today');
-  check((await id(page, 'today-headline').innerText()).includes('Nothing needs you right now'), 'with nothing late, open or broken, Today says so in one calm sentence');
+  same((await text(page, 'today-calm')).trim(), 'Nothing needs your attention right now.', 'with nothing late, open or broken, Today says so in one calm sentence');
   await go(page, '/setup');
-  for (const row of ['add-location', 'more-setup', 'more-integration', 'more-simpos', 'open-demo']) same(await id(page, row).count(), 0, `“${row}” rows in Setup`);
+  for (const address of ['/setup', '/setup/more', '/setup/restaurant']) {
+    await go(page, address);
+    for (const row of ['add-location', 'more-setup', 'more-integration', 'more-simpos', 'more-support', 'open-demo']) same(await id(page, row).count(), 0, `“${row}” rows in ${address}`);
+  }
   await go(page, '/overview');
   same(await page.getByRole('heading', { name: 'POS', exact: true }).count(), 0, 'POS sections on Right now');
   same(await id(page, 'overview-setup').count(), 0, 'setup rows on Right now');
@@ -119,7 +122,7 @@ await run({ name: 'demo', database: 'relay_test_webdemo', seed: false, folders: 
   await shot(page, '02-kitchen');
 
   say('== Training: two burgers and a replacement on a paired kitchen screen');
-  const line = await openKitchenScreen(browser, page, { name: NAME, label: 'Training tablet', stations: ['Grill'], pin: '7351' });
+  const line = await openKitchenScreen(browser, page, { name: NAME, stations: ['Grill'], pin: '7351' });
   await id(line, 'start-group-101-1').waitFor();
   same((await calledPretend(line)).join(', ') || 'none', 'none', 'words for something pretended on the kitchen screen');
   await go(page, '/inventory');
@@ -197,7 +200,7 @@ await run({ name: 'demo', database: 'relay_test_webdemo', seed: false, folders: 
   same(await id(page, 'overview-setup').count(), 1, 'its setup row on Today');
 
   say('== Back and forth, and what opens first');
-  await go(page, '/setup');
+  await go(page, '/setup/more');
   same(await id(page, 'open-demo').locator('.o-row-title').innerText(), 'Open the practice kitchen', 'the offer in a real restaurant');
   await id(page, 'open-demo').click();
   await at(page, '/today');

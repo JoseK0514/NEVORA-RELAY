@@ -15,7 +15,7 @@ import { Review } from './days.tsx';
 import { EmptyCard, Note, useZone } from './parts.tsx';
 import { useFixes } from './records.tsx';
 import type { DailyReview, ExceptionItem, SetupProgress, Today } from './shapes.ts';
-import { amount, completedOrders, dash, dateTime, duration, isDay, join, lateOrders, placeOf, serviceDay, shiftDay, time } from './words.ts';
+import { amount, completedOrders, dash, dateTime, duration, isDay, join, lateOrders, placeOf, serviceDay, stepDay, time } from './words.ts';
 
 const TODAY_SHAPE: Part[] = [{ rows: 1 }, { title: true, rows: 2, icon: true, detail: 1 }, { title: true, rows: 5, detail: 1, end: true }];
 const LIST_SHAPE: Part[] = [{ rows: 4, detail: 1, end: true, foot: true }];
@@ -59,11 +59,13 @@ function useDay(): { load: Loaded<Today>; setup: SetupProgress | null; problems:
   const setup = useLoad<SetupProgress>(told ? '/setup' : null);
   const reviews = owner.canAny(mayReview);
   const problems = useLoad<{ exceptions: ExceptionItem[] }>(reviews ? '/exceptions' : null, { status: 'open' });
-  return { load: together(together(load, told ? setup : null), reviews ? problems : null), setup: setup.data, problems: problems.data?.exceptions ?? null };
+  // A list that could not be read again may name one that is solved by now: then they are only counted.
+  const open = problems.error ? null : (problems.data?.exceptions ?? null);
+  return { load: together(together(load, told ? setup : null), reviews ? problems : null), setup: setup.data, problems: open };
 }
 
 /** An earlier day: the one asked for, and the last one that has arrived. */
-function useEarlierDay(): { day: string | null; load: Loaded<DailyReview>; shown: DailyReview | null; first: boolean; go: (day: string | null) => void } {
+function useEarlierDay(): { day: string | null; load: Loaded<DailyReview>; shown: DailyReview | null; first: boolean; go: (day: string | null) => void; step: (by: 1 | -1, today: string) => void } {
   const owner = useOwner();
   const [query, setQuery] = useQuery();
   const asked = query.get('day');
@@ -74,7 +76,16 @@ function useEarlierDay(): { day: string | null; load: Loaded<DailyReview>; shown
   const next = day ? (load.data ?? shown) : null;
   if (next !== shown) setShown(next);
   // Opened by its address, the page waits for that day as it does for everything else.
-  return { day, load, shown: next, first: day !== null && day === opened && next === null, go: (to) => setQuery({ day: to ?? '' }) };
+  const go = (to: string | null) => setQuery({ day: to ?? '' });
+  return {
+    day,
+    load,
+    shown: next,
+    first: day !== null && day === opened && next === null,
+    go,
+    // From the address, which already has the last tap: two quick ones go two days.
+    step: (by, today) => go(stepDay(new URLSearchParams(location.search).get('day'), by, today)),
+  };
 }
 
 export function TodayScreen() {
@@ -94,7 +105,7 @@ export function TodayScreen() {
     >
       {(today) => (
         <>
-          <DayRow today={today.serviceDay} asked={earlier.day} go={earlier.go} />
+          <DayRow today={today.serviceDay} asked={earlier.day} step={(by) => earlier.step(by, today.serviceDay)} />
           {earlier.day && earlier.load.error && !earlier.load.data ? (
             <LoadFailed load={earlier.load} />
           ) : earlier.shown ? (
@@ -116,17 +127,16 @@ export function TodayScreen() {
 }
 
 /** The day being read, between the arrows to the one before and the one after. Never past today. */
-function DayRow({ today, asked, go }: { today: string; asked: string | null; go: (day: string | null) => void }) {
+function DayRow({ today, asked, step }: { today: string; asked: string | null; step: (by: 1 | -1) => void }) {
   const owner = useOwner();
   const { place, session } = owner.state;
   const shown = asked ?? today;
   const several = session ? placesOf(session).length > 1 : false;
   const steps = owner.can('orders.view');
-  const next = shiftDay(shown, 1);
   return (
     <section className="d-days" aria-label={t('Day')}>
       {steps ? (
-        <button type="button" className="d-step" aria-label={t('Previous day')} onClick={() => go(shiftDay(shown, -1))} data-testid="day-previous">
+        <button type="button" className="d-step" aria-label={t('Previous day')} onClick={() => step(-1)} data-testid="day-previous">
           <span className="d-flip">
             <Icon name="chevron" />
           </span>
@@ -137,7 +147,7 @@ function DayRow({ today, asked, go }: { today: string; asked: string | null; go:
         {several ? <span className="quiet small">{place?.location.name}</span> : null}
       </p>
       {steps ? (
-        <button type="button" className="d-step" aria-label={t('Next day')} disabled={asked === null} onClick={() => go(next < today ? next : null)} data-testid="day-next">
+        <button type="button" className="d-step" aria-label={t('Next day')} disabled={asked === null} onClick={() => step(1)} data-testid="day-next">
           <Icon name="chevron" />
         </button>
       ) : null}
@@ -190,7 +200,6 @@ function Numbers({ today }: { today: Today }) {
   const owner = useOwner();
   const n = today.numbers;
   const orders = ordersToday(today.tickets);
-  const again = n.remakes + n.wasted;
   return (
     <Section title={t('The day so far')} testId="today-numbers">
       {/* The list that can be searched, with every order of the day. Someone who may not see orders gets the ones handed off. */}
@@ -213,7 +222,7 @@ function Numbers({ today }: { today: Today }) {
         tone={n.lateOrders > 0 ? 'warning' : 'neutral'}
         quiet={n.lateOrders === 0}
       />
-      <NumberRow to="/today/remakes" testId="today-remakes" title={t('Remakes and waste')} detail={t('%lld remade · %lld wasted', n.remakes, n.wasted)} value={`${again}`} quiet={again === 0} />
+      <NumberRow to="/today/remakes" testId="today-remakes" title={t('Remakes and waste')} detail={t('%lld remade · %lld wasted', n.remakes, n.wasted)} />
       {owner.can('orders.view') ? <Row to="/today/report" title={t('Full report')} testId="today-report" /> : null}
     </Section>
   );
@@ -224,10 +233,11 @@ function NumberRow({ to, title, detail, value, spoken, tone = 'neutral', quiet, 
   to: string;
   title: string;
   detail?: string;
-  value: string;
+  /** Left out where the line under the title already has the counts. */
+  value?: string;
   spoken?: string;
   tone?: Tone;
-  quiet: boolean;
+  quiet?: boolean;
   testId: string;
 }) {
   return (
@@ -236,14 +246,14 @@ function NumberRow({ to, title, detail, value, spoken, tone = 'neutral', quiet, 
       tone={tone}
       title={title}
       detail={detail}
-      value={
+      value={value === undefined ? undefined : (
         <span className={quiet ? 'd-number d-number-quiet' : 'd-number'}>
           <span aria-hidden={spoken ? 'true' : undefined} data-testid={`${testId}-value`}>
             {value}
           </span>
           {spoken ? <span className="sr-only">{spoken}</span> : null}
         </span>
-      }
+      )}
       testId={testId}
     />
   );

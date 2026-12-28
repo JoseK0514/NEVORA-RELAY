@@ -141,7 +141,7 @@ const sheet = (page) => page.locator('dialog[open]').last();
 
 /** Every owner screen, then every sheet: what to press to open it. */
 const ownerScreens = (now) => [
-  ...['/today', '/today/completed', '/today/times', '/today/late', '/today/old', '/today/remakes', '/today/low', '/today/waste', '/orders', '/overview', '/days', '/kitchen'].map((path) => [path]),
+  ...['/today', '/today/completed', '/today/times', '/today/late', '/today/old', '/today/remakes', '/today/report', '/today?day=2026-01-05', '/orders', '/overview', '/kitchen'].map((path) => [path]),
   [`/orders/${now.orders['8201']}`],
   [`/orders/${now.orders['8202']}`],
   [`/orders/${now.orders['8201']}/portions/${now.attempt}`],
@@ -152,7 +152,7 @@ const ownerScreens = (now) => [
   [`/inventory/${now.buns}/details`],
   ['/recipes'],
   [`/recipes/${now.recipe}`],
-  ...['', '/checklist', '/menu', '/categories', '/stations', '/recipes', '/opening-count', '/test-ticket', '/team', '/devices', '/pin', '/email', '/password', '/recovery-code', '/sign-ins', '/delete-account', '/pos', '/restaurant', '/problems', '/audit', '/export', '/recovery', '/simulated-pos', '/nothing-here'].map((path) => [`/setup${path}`]),
+  ...['', '/checklist', '/menu', '/categories', '/stations', '/recipes', '/opening-count', '/test-ticket', '/more', '/support', '/account', '/team', '/pin', '/email', '/password', '/recovery-code', '/sign-ins', '/delete-account', '/pos', '/restaurant', '/problems', '/audit', '/export', '/recovery', '/simulated-pos', '/nothing-here'].map((path) => [`/setup${path}`]),
 ];
 const ownerSheets = (now) => [
   ['/inventory', (page) => page.getByTestId('add-ingredient').click()],
@@ -167,17 +167,26 @@ const ownerSheets = (now) => [
   ['/setup/categories', (page) => first(page, 'category-').click()],
   ['/setup/stations', (page) => first(page, 'station-remove-').click()],
   ['/setup/stations', (page) => first(page, 'station-move-').click()],
-  ['/setup', (page) => page.getByTestId('add-location').click()],
+  ['/setup/restaurant', (page) => page.getByTestId('add-location').click()],
   ['/setup/problems', (page) => page.getByTestId('fix-problem').first().click()],
-  ['/setup/team', (page) => page.getByTestId('invite-person').click()],
+  ['/today', (page) => page.getByTestId('fix-UNROUTED_ITEM').click()],
+  ['/setup/team', async (page) => {
+    await page.getByTestId('invite-person').click();
+    await page.getByTestId('invite-choices').click();
+    await page.getByTestId('invite-stations').click();
+  }],
+  ['/setup/support', (page) => page.getByTestId('give-support').click()],
   ['/setup/team', (page) => page.locator('button[data-testid^="member-"]').first().click()],
-  ['/setup/devices', (page) => page.getByTestId('pair-device').click()],
+  ['/setup/team', async (page) => {
+    await page.getByTestId('pair-device').click();
+    await page.getByTestId('screen-several').click();
+  }],
   ['/setup/restaurant', (page) => page.getByTestId('zone').click()],
   ['/setup/problems', (page) => page.getByTestId('resolve-exception').first().click()],
   ['/setup/pos', (page) => page.getByTestId('disconnect-pos').click()],
   ['/setup/simulated-pos', (page) => page.getByTestId('simpos-new-ticket').click()],
   ['/setup/simulated-pos', (page) => first(page, 'simpos-order-').click()],
-  ['/setup', (page) => page.getByTestId('sign-out').click()],
+  ['/setup/account', (page) => page.getByTestId('sign-out').click()],
   [`/orders/${now.orders['8202']}`, (page) => first(page, 'order-decision-').click()],
 ];
 
@@ -258,7 +267,7 @@ export function rounds(browsers, now, out, { only = () => true, misfit, shots = 
     /** Nothing on any list yet, and what comes before a restaurant. */
     async beginnings(size) {
       const page = await open(size, `a new owner ${size}`);
-      for (const [path, name] of [['/', 'sign in'], ['/sign-up', 'sign up'], ['/invitation', 'invitation'], ['/password-code', 'password code'], ['/recovery-code', 'recovery code'], ['/forgot-password', 'ways back in'], ['/email-code', 'emailed code'], ['/new-password', 'new password']]) {
+      for (const [path, name] of [['/', 'sign in'], ['/sign-up', 'sign up'], ['/invitation', 'invitation'], ['/code', 'any code'], ['/password-code', 'password code'], ['/recovery-code', 'recovery code'], ['/forgot-password', 'ways back in'], ['/email-code', 'emailed code'], ['/new-password', 'new password']]) {
         if (!only(name)) continue;
         await page.goto(`${OWNER}${path}`);
         await page.locator('.o-access h2').first().waitFor();
@@ -275,7 +284,7 @@ export function rounds(browsers, now, out, { only = () => true, misfit, shots = 
       }
       await signIn(page, now.fresh);
       await page.getByTestId('setup').waitFor();
-      await visit(page, `${size}, nothing yet`, ['/today', '/orders', '/overview', '/inventory', '/recipes', '/setup/checklist', '/setup/menu', '/setup/stations', '/setup/team', '/setup/devices', '/setup/pos', '/setup/problems'].map((path) => [path]));
+      await visit(page, `${size}, nothing yet`, ['/today', '/orders', '/overview', '/inventory', '/recipes', '/setup/checklist', '/setup/menu', '/setup/stations', '/setup/more', '/setup/support', '/setup/team', '/setup/pos', '/setup/problems'].map((path) => [path]));
       await page.context().close();
     },
     async demo(size) {
@@ -288,7 +297,7 @@ export function rounds(browsers, now, out, { only = () => true, misfit, shots = 
         // It opens on the address that was asked for, which was Setup.
         await page.getByTestId('setup').waitFor({ timeout: 40_000 });
       }
-      await visit(page, `${size}, demo`, [['/today'], ['/kitchen'], ['/setup']]);
+      await visit(page, `${size}, demo`, [['/today'], ['/kitchen'], ['/setup'], ['/setup/more']]);
       await page.context().close();
     },
     /** A paired screen: who is working, the PIN, the tickets, a row opened, and what can be reported. */

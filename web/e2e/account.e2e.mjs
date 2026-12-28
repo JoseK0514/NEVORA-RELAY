@@ -78,8 +78,8 @@ await run({ name: 'account', database: 'relay_test_webaccount' }, async (browser
   await withPassword(page, HARBOR);
   await signedIn(page);
   same(await kept(page), [true, false], 'kept in the tab, and not in the browser');
-  await go(page, '/setup');
-  check((await text(page, 'more-email')).includes('Not confirmed yet'), 'Setup says that the email is not confirmed');
+  await go(page, '/setup/account');
+  check((await text(page, 'more-email')).includes('Not confirmed yet'), 'My account says that the email is not confirmed');
   await id(page, 'more-email').scrollIntoViewIfNeeded();
   await shot(page, 'my-account');
   await id(page, 'more-email').click();
@@ -125,7 +125,7 @@ await run({ name: 'account', database: 'relay_test_webaccount' }, async (browser
 
   say('== Signing out clears the browser, and an emailed code signs in again, to stay');
   const signOut = async (on) => {
-    await go(on, '/setup');
+    await go(on, '/setup/account');
     await id(on, 'sign-out').click();
     await id(on, 'confirm-yes').click();
     await id(on, 'signin-email').waitFor();
@@ -199,7 +199,7 @@ await run({ name: 'account', database: 'relay_test_webaccount' }, async (browser
   await id(quiet, 'signin-email').waitFor();
   await withPassword(quiet, HARBOR);
   await signedIn(quiet);
-  await go(quiet, '/setup');
+  await go(quiet, '/setup/account');
   same(await id(quiet, 'more-email').evaluate((el) => el.tagName), 'DIV', 'the email is shown, with nothing to open');
   await quiet.context().close();
 
@@ -214,7 +214,7 @@ await run({ name: 'account', database: 'relay_test_webaccount' }, async (browser
   for (const path of ['/', '/sign-up']) {
     await go(trial, path);
     await id(trial, 'signin-email').waitFor();
-    same([await id(trial, 'go-signup').count(), await id(trial, 'go-invitation').count()], [0, 1], `at ${path}, setting up a restaurant is not offered and an invitation code is`);
+    same([await id(trial, 'go-signup').count(), await id(trial, 'go-code').count()], [0, 1], `at ${path}, setting up a restaurant is not offered and a code is`);
   }
   await measure(trial, 'signing in on a trial server');
   await trial.context().close();
@@ -223,11 +223,11 @@ await run({ name: 'account', database: 'relay_test_webaccount' }, async (browser
   const desk = await open(TABLET, 'desk');
   await withPassword(desk, HARBOR, { stay: true });
   await signedIn(desk);
-  const line = await openKitchenScreen(browser, desk, { name: 'Olivia Owner', label: 'Account line', stations: ['Grill'], pin: '2468' });
+  const line = await openKitchenScreen(browser, desk, { name: 'Olivia Owner', stations: ['Grill'], pin: '2468' });
   const lost = await open(PHONE, 'a lost phone');
   await withPassword(lost, HARBOR);
   await signedIn(lost);
-  await go(desk, '/setup');
+  await go(desk, '/setup/account');
   await id(desk, 'more-sign-ins').click();
   await id(desk, 'sign-in-current').waitFor();
   const current = await text(desk, 'sign-in-current');
@@ -301,7 +301,7 @@ await run({ name: 'account', database: 'relay_test_webaccount' }, async (browser
   same(await id(phone, 'more-pin').count(), 0, 'a PIN, which belongs to a kitchen');
   await look(phone, 'account-without-restaurant');
   await id(phone, 'more-password').click();
-  same(await phone.locator('h1').innerText(), 'Create a password', 'the first password is created, not changed');
+  await eventually(() => phone.locator('h1').innerText(), 'Create a password', 'the first password is created, not changed');
   await id(phone, 'password-new').fill('relay-nora-2026');
   await id(phone, 'password-again').fill('relay-nora-2026');
   before = await count(nora);

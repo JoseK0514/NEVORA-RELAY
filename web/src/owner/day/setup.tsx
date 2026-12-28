@@ -56,7 +56,7 @@ export function SetupScreen() {
           <Row to="/setup/pos" icon="plug" title={t('POS connection')} detail={t('Where tickets come from')} testId="more-integration" />
         ) : null}
         <Row to="/setup/account" icon="person" title={t('My account')} detail={unsaved ? <span className="tone-warning">{t('Your recovery code isn’t saved yet.')}</span> : t('Email, password, PIN and sign out')} testId="my-account" />
-        {hasMore(owner) ? <Row to="/setup/more" icon="dots" title={t('More')} detail={t('Setup checklist, problems and records')} testId="more-more" /> : null}
+        {hasMore(owner) ? <Row to="/setup/more" icon="dots" title={t('More')} detail={moreHolds(owner)} testId="more-more" /> : null}
       </Section>
     </Screen>
   );
@@ -68,6 +68,14 @@ const mayRecover = ['exceptions.manage', 'business.manage', 'diagnostics.view'];
 /** Someone without a Kitchen tab still reads how the stations are doing. */
 const seesStationsOnly = ({ can, canAny }: OwnerModel): boolean => !canAny(mayUseKitchen) && can('orders.view');
 const hasMore = (owner: OwnerModel): boolean => owner.canAny([...mayLeadSetup, ...mayReview, 'audit.view', 'export.run', 'team.manage']) || seesStationsOnly(owner);
+
+/** What this person finds under More, for the row that opens it. */
+function moreHolds({ canAny, state }: OwnerModel): string {
+  const records = canAny(['audit.view', 'export.run']);
+  if (!state.place?.demo && canAny(mayLeadSetup)) return t('Setup checklist, problems and records');
+  if (canAny(mayReview)) return records ? t('Problems and records') : t('Problems');
+  return records ? t('Records') : canAny(['team.manage']) ? t('Support access') : t('Right now');
+}
 
 /** What is needed now and then: the checklist, what went wrong, and the records kept of everything. */
 export function MoreScreen() {

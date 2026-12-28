@@ -362,7 +362,8 @@ async function typeLikeAPerson(browser) {
   };
 }
 
-const PRACTICE = { en: /demo|sample|synthetic|simulat/i, es: /(?<!\p{L})(?:demo|muestra|prueba|sint[eé]tic|simulad)/iu };
+// "Muestra cada porción" and "Muestra más de este plato" say that a button shows something: the verb, not a sample.
+const PRACTICE = { en: /demo|sample|synthetic|simulat/i, es: /(?<!\p{L})(?:demo|muestra(?! cada porción| más de este plato)|prueba|sint[eé]tic|simulad)/iu };
 /** What the page says, to the eye or to a screen reader, that would call the restaurant on it pretended. */
 export async function calledPretend(page, language = 'en') {
   const said = await page.evaluate(() => {
@@ -459,22 +460,26 @@ export async function ownerServer(person) {
 }
 
 /** Sets a PIN on the owner's own screen, pairs a kitchen screen for the given stations and unlocks it with that PIN. */
-export async function openKitchenScreen(browser, page, { name, label, stations, pin }) {
+export async function openKitchenScreen(browser, page, { name, stations, pin }) {
   await page.goto(`${OWNER}/setup/pin`);
   await id(page, 'pin-field').fill(pin);
   await id(page, 'pin-again').fill(pin);
   await id(page, 'pin-save').click();
   await id(page, 'pin-saved').waitFor();
-  await page.goto(`${OWNER}/setup/devices`);
+  await page.goto(`${OWNER}/setup/team`);
   await id(page, 'pair-device').click();
-  await id(page, 'device-label').fill(label);
-  for (const station of stations) await id(page, 'pair-sheet').getByLabel(station, { exact: true }).check();
-  await id(page, 'sheet-confirm').click();
+  // One tap on a station makes the code. Several are chosen first.
+  if (stations.length === 1) await id(page, `screen-${stations[0]}`).click();
+  else {
+    await id(page, 'screen-several').click();
+    for (const station of stations) await id(page, 'pair-sheet').getByLabel(station, { exact: true }).check();
+    await id(page, 'screen-several-create').click();
+  }
   await id(page, 'code-sheet').waitFor();
   const code = await text(page, 'one-time-code');
   await id(page, 'code-done').click();
   const line = await (await browser.newContext({ ...TABLET, locale: 'en-US' })).newPage();
-  watch(line, label);
+  watch(line, `${stations.join(' + ')} screen`);
   await line.goto(WEB);
   await id(line, 'pairing-code').fill(code);
   await id(line, 'pair-submit').click();

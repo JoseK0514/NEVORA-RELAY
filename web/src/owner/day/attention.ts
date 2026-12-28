@@ -9,12 +9,19 @@ import { stepsDone } from './steps.ts';
 export const mayReview = ['exceptions.manage', 'expedite.view', 'diagnostics.view'];
 export const mayLeadSetup = ['config.manage', 'business.manage'];
 export const maySeePos = ['pos.manage', 'diagnostics.view'];
+export const mayReadNow = ['orders.view', 'kitchen.view'];
 export const mayUseKitchen = ['kitchen.view', 'expedite.view', 'kitchen.work'];
 
 export const recoveryText = (): string => t('This location is being recovered. Review open orders and stock.');
 
 /** How many problems are rows of their own before the rest wait behind "See all". */
 const PROBLEM_ROWS = 3;
+
+/** What keeps a ticket from being cooked. */
+const HOLDS_A_TICKET = new Set(['ORDER_INTAKE_FAILED', 'RECONCILIATION_FAILED', 'UNROUTED_ITEM', 'AMBIGUOUS_REVISION']);
+
+/** What keeps a ticket from being cooked comes before what is about stock. Otherwise as the server sends them, the newest first. */
+export const urgentFirst = <P extends Pick<ExceptionItem, 'type'>>(problems: readonly P[]): P[] => [...problems.filter((item) => HOLDS_A_TICKET.has(item.type)), ...problems.filter((item) => !HOLDS_A_TICKET.has(item.type))];
 
 export interface Need {
   key: 'recovery' | 'setup' | 'late' | 'old' | 'decisions' | 'pos' | 'problems' | 'problem' | 'stock';
@@ -62,9 +69,10 @@ export function needsYou({ today, setup, problems, demo, canAny }: Known): Need[
     if (openExceptions > 0 && canAny(mayReview)) needs.push({ key: 'problems', text: openExceptions === 1 ? t('1 problem to review') : t('%lld problems to review', openExceptions), action: t('See them'), tone: 'warning', icon: 'alertCircle', to: '/setup/problems' });
   } else {
     // The row of the POS above already says what a problem about its connection says.
-    const own = posNeed ? problems.filter((item) => !item.type.startsWith('POS_CONNECTION_')) : problems;
+    const own = urgentFirst(posNeed ? problems.filter((item) => !item.type.startsWith('POS_CONNECTION_')) : problems);
     needs.push(...own.slice(0, PROBLEM_ROWS).map((item) => problemRow(item, canAny)));
-    if (own.length > PROBLEM_ROWS) needs.push({ key: 'problems', text: t('See all %lld problems', own.length), tone: 'neutral', icon: 'alertCircle', to: '/setup/problems' });
+    // Always there: a problem can also be closed without its fix, and that is done in the list.
+    if (problems.length > 0) needs.push({ key: 'problems', text: problems.length > PROBLEM_ROWS ? t('See all %lld problems', problems.length) : t('See details or close a problem'), tone: 'neutral', icon: 'alertCircle', to: '/setup/problems' });
   }
   const stock = stockNeed(today, problems ?? []);
   if (stock) needs.push(stockRow(stock, canAny));

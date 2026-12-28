@@ -22,14 +22,18 @@ export function onceCode(receipt: CommandReceipt): string | null {
   return typeof once?.code === 'string' ? once.code : null;
 }
 
-/** Sends what creates a code and hands the code over, which puts the code's sheet in this one's place. */
-async function codeFrom(runner: ActionRunner, done: (code: string) => void, send: () => Promise<CommandReceipt>): Promise<boolean> {
+/**
+ * Sends what creates a code and hands the code over, which puts the code's sheet in this one's place.
+ * The server gives a code once. If that answer was lost, `lost` says what to do instead.
+ */
+async function codeFrom(runner: ActionRunner, done: (code: string) => void, send: () => Promise<CommandReceipt>, lost: () => string): Promise<boolean> {
   let code: string | null = null;
   const ok = await runner.run('code', async () => {
     code = onceCode(await send());
   });
-  if (!ok || code === null) return ok;
-  done(code);
+  if (!ok) return false;
+  if (code === null) runner.fail(new Error(`${t('The code couldn’t be shown')}. ${lost()}`));
+  else done(code);
   return false;
 }
 
@@ -237,6 +241,8 @@ function InviteSheet({ team, support = false, done, onClose }: { team: Team; sup
   const [stations, setStations] = useState<string[]>([]);
   const [reason, setReason] = useState('');
   const [hours, setHours] = useState(24);
+  /** It was made, and its code never arrived: another one would only add a second. */
+  const [lost, setLost] = useState(false);
   const needed = stillNeeded(name, email, support ? { reason } : { permissions });
   const submit = () =>
     codeFrom(
@@ -248,9 +254,13 @@ function InviteSheet({ team, support = false, done, onClose }: { team: Team; sup
           email: email.trim(),
           ...(support ? { role: 'support', reason: reason.trim(), accessHours: hours } : { role, permissions: [...permissions].sort(), ...(stations.length > 0 ? { stationIds: [...stations].sort() } : {}) }),
         }),
+      () => {
+        setLost(true);
+        return t('The invitation is in the list without its code. Cancel it there, then invite them again.');
+      },
     );
   return (
-    <FormSheet title={support ? t('Support access') : t('Invite')} confirm={t('Create code')} disabled={needed !== null} runner={runner} submit={submit} onClose={onClose} testId="invite-sheet">
+    <FormSheet title={support ? t('Support access') : t('Invite')} confirm={t('Create code')} disabled={needed !== null || lost} runner={runner} submit={submit} onClose={onClose} testId="invite-sheet">
       <Field label={t('Name')}>{(id) => <input id={id} autoComplete="off" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} data-testid="invite-name" />}</Field>
       <Field label={t('Email')} hint={t('Relay doesn’t email the invitation. You give them the code.')}>
         {(id, describedBy) => <input id={id} type="email" autoComplete="off" autoCapitalize="none" spellCheck={false} aria-describedby={describedBy} value={email} onChange={(e) => setEmail(e.target.value)} data-testid="invite-email" />}
@@ -441,7 +451,7 @@ function MemberSheet({ member, team, done, onCode, onClose }: { member: Member; 
       {pinPart}
       {member.canResetPassword ? (
         <div className="d-block">
-          <ActionButton title={t('Create password code')} kind="plain" small pending={runner.isPending('code')} onClick={() => void codeFrom(runner, onCode, () => owner.command('access.createPasswordReset', { membershipId: id }))} testId="password-code" />
+          <ActionButton title={t('Create password code')} kind="plain" small pending={runner.isPending('code')} onClick={() => void codeFrom(runner, onCode, () => owner.command('access.createPasswordReset', { membershipId: id }), () => t('Choose “Create password code” again to make a new one.'))} testId="password-code" />
           <p className="o-note">{t('Use it if %@ forgot their password. It works once, for one hour.', member.displayName)}</p>
         </div>
       ) : null}
@@ -539,15 +549,21 @@ function AddScreenSheet({ list, done, onClose }: { list: DeviceList; done: (code
   const [chosen, setChosen] = useState<string[]>([]);
   /** Which button was pressed: only that one shows that it is working. */
   const [making, setMaking] = useState<string | null>(null);
+  /** It was made, and its code never arrived: another tap would add a second screen. */
+  const [lost, setLost] = useState(false);
   const busy = runner.isPending('code');
+  const off = busy || lost;
   const taken = [...list.devices.filter((d) => d.status === 'active'), ...list.pendingEnrollments].map((d) => d.label);
   const make = (key: string, name: string, mode: string, stationIds?: string[]) => {
     runner.dismiss();
     setMaking(key);
-    void codeFrom(runner, done, () => owner.command('access.createEnrollment', { label: nextScreenName(name, taken), mode, ...(stationIds ? { stationIds } : {}) }));
+    void codeFrom(runner, done, () => owner.command('access.createEnrollment', { label: nextScreenName(name, taken), mode, ...(stationIds ? { stationIds } : {}) }), () => {
+      setLost(true);
+      return t('Close this page and add the screen again. The code nobody saw expires by itself.');
+    });
   };
   const choice = (key: string, title: string, icon: IconName, go: () => void) => (
-    <Row key={key} icon={icon} title={title} disabled={busy} trailing={busy && making === key ? <span className="spinner" aria-hidden="true" /> : undefined} onClick={go} testId={key} />
+    <Row key={key} icon={icon} title={title} disabled={off} trailing={busy && making === key ? <span className="spinner" aria-hidden="true" /> : undefined} onClick={go} testId={key} />
   );
   const several = list.stations.filter((s) => chosen.includes(s.id));
   // Not while the code is being made: it is shown only once.
@@ -569,12 +585,12 @@ function AddScreenSheet({ list, done, onClose }: { list: DeviceList; done: (code
         <div className="o-ways">
           {list.stations.length > 1 ? (
             <Fold title={t('More than one station')} testId="screen-several">
-              <Checks legend={t('Stations')} options={list.stations.map((s) => [s.id, s.label, busy] as const)} value={chosen} onChange={setChosen} testId="stations" />
+              <Checks legend={t('Stations')} options={list.stations.map((s) => [s.id, s.label, off] as const)} value={chosen} onChange={setChosen} testId="stations" />
               <ActionButton
                 title={t('Create code')}
                 small
                 pending={busy && making === 'several'}
-                disabled={several.length === 0 || busy}
+                disabled={several.length === 0 || off}
                 onClick={() => make('several', several.map((s) => s.label).join(' + '), 'station', several.map((s) => s.id))}
                 testId="screen-several-create"
               />

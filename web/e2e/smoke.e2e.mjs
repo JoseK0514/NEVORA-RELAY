@@ -39,7 +39,7 @@ await run({ name: 'smoke', database: 'relay_test_websmoke' }, async (browser, ou
   await look(owner, 'today');
 
   say('== A kitchen screen is paired and unlocked, and makes a ticket');
-  const line = await openKitchenScreen(browser, owner, { name: 'Olivia Owner', label: 'Smoke line', stations: ['Grill'], pin: PIN });
+  const line = await openKitchenScreen(browser, owner, { name: 'Olivia Owner', stations: ['Grill'], pin: PIN });
   await look(line, 'board-empty');
   const { token } = await http('POST', `${API}/auth/signin`, { body: HARBOR });
   const { businesses } = await http('GET', `${API}/session`, { token });
