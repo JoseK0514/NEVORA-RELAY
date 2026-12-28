@@ -259,8 +259,27 @@ await run({ name: 'demo', database: 'relay_test_webdemo', seed: false, folders: 
   same(await place(anew), OWN, 'signing in opens the real restaurant before the practice kitchen');
   await anew.context().close();
 
-  say('== Someone removed from one restaurant stays signed in to their own');
+  say('== A cook who signs in on their own phone reads where they work');
   const own = await person.at(OWN);
+  const COOK = { email: 'cleo.cook@example.test', password: 'cleo-cooks-2026' };
+  const cook = await own.command('access.invite', { email: COOK.email, displayName: 'Cleo Cook', role: 'kitchen' });
+  await http('POST', `${API}/auth/invitations/redeem`, { body: { code: cook.shownOnce.code, password: COOK.password, pin: '482715' } });
+  const pocket = await (await browser.newContext({ ...PHONE, locale: 'en-US' })).newPage();
+  watch(pocket, 'cook');
+  await pocket.goto(OWNER);
+  await id(pocket, 'signin-email').fill(COOK.email);
+  await id(pocket, 'signin-password').fill(COOK.password);
+  await id(pocket, 'signin-submit').click();
+  await id(pocket, 'kitchen-staff').waitFor();
+  same(await id(pocket, 'create-restaurant').count(), 0, 'forms for a restaurant they do not have');
+  await shot(pocket, '04-cook-own-phone');
+  await measure(pocket, 'a cook on their own phone');
+  await id(pocket, 'own-restaurant').click();
+  await id(pocket, 'create-restaurant').waitFor();
+  check(true, 'and can still start one of their own');
+  await pocket.context().close();
+
+  say('== Someone removed from one restaurant stays signed in to their own');
   const invited = await own.command('access.invite', { email: MANAGER.email, displayName: 'Mina Manager', role: 'manager' });
   const { token } = await http('POST', `${API}/auth/invitations/redeem`, { body: { code: invited.shownOnce.code, password: MANAGER.password } });
   await http('POST', `${API}/businesses`, { token, body: { businessName: HERS, locationName: 'Main kitchen', timezone: 'UTC' } });
