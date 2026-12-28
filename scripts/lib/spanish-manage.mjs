@@ -1026,4 +1026,11 @@ export const MANAGE = {
   'adjusted %@': 'ajustado %@',
   // Who did it
   'POS intake': 'Punto de venta',
+  'Open orders need %@ more %@ than you have.': 'Las órdenes abiertas necesitan %1$@ más de %2$@ de lo que hay.',
+  'The POS could not be reached. Try again.': 'No se pudo conectar con el punto de venta. Intenta de nuevo.',
+  'Start undone': 'Comienzo deshecho',
+  'Practice order sent': 'Orden de práctica enviada',
+  'Practice kitchen closed': 'Cocina de práctica cerrada',
+  'POS update failed': 'Falló una actualización del punto de venta',
+  'POS update applied': 'Actualización del punto de venta aplicada',
 };

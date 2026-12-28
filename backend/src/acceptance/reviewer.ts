@@ -25,7 +25,7 @@ export async function prepareReviewer(runtime: AppDeps, email: string, password:
       if (await ctx.tx.maybeOne("SELECT 1 FROM audit_events WHERE location_id = $1 AND action = 'demo.review.parked' LIMIT 1", [ctx.locationId])) return;
       const { orderNumber, externalOrderId } = await putSampleOrder(ctx);
       if (orderNumber !== '103') throw new Error('Use a fresh two-order demo for the recovery exercise.');
-      const message = 'Simulated interruption';
+      const message = 'The connection was interrupted';
       const inbox = await ctx.tx.one(
         "UPDATE provider_inbox SET processing_state = 'failed', outcome = $3, processed_at = now() WHERE location_id = $1 AND external_order_id = $2 AND processing_state = 'pending' RETURNING id",
         [ctx.locationId, externalOrderId, message],

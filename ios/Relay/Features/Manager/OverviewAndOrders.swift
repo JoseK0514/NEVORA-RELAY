@@ -597,9 +597,12 @@ struct OrderDetailScreen: View {
                     }
                 }
                 // Kept for tracing an order back to the POS; not needed to read the order.
-                FormSection("POS record") {
-                    ValueRow(label: String(localized: "POS reference"), value: detail.order.externalOrderId)
-                    ValueRow(label: String(localized: "POS revision"), value: "\(detail.order.revisionNo)")
+                // The practice kitchen has no POS.
+                if !workspace.isDemo {
+                    FormSection("POS record") {
+                        ValueRow(label: String(localized: "POS reference"), value: detail.order.externalOrderId)
+                        ValueRow(label: String(localized: "POS revision"), value: "\(detail.order.revisionNo)")
+                    }
                 }
                 if workspace.can("exceptions.manage"), detail.lines.contains(where: { $0.blockedReason != nil }) {
                     FormSection {

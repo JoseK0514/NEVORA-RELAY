@@ -182,11 +182,11 @@ export class SimulatedPosAdapter implements PosAdapter {
         signal: AbortSignal.timeout(8000),
       });
     } catch (e) {
-      throw new ProviderUnavailableError(`Simulated POS is unreachable: ${(e as Error).message}`);
+      throw new ProviderUnavailableError('The POS could not be reached. Try again.', { cause: e });
     }
-    if (res.status === 401 || res.status === 403) throw new ProviderAuthError('The Simulated POS rejected these credentials.');
+    if (res.status === 401 || res.status === 403) throw new ProviderAuthError('The POS rejected these credentials.');
     if (res.status === 404) return null;
-    if (!res.ok) throw new ProviderUnavailableError(`Simulated POS answered ${res.status}.`);
+    if (!res.ok) throw new ProviderUnavailableError(`The POS answered ${res.status}.`);
     return res.json();
   }
 
@@ -198,13 +198,13 @@ export class SimulatedPosAdapter implements PosAdapter {
   async listChangedOrders(conn: ScopedConnection, cursor: string): Promise<OrderChangePage> {
     const loc = conn.externalLocationId ? `&location=${encodeURIComponent(conn.externalLocationId)}` : '';
     const page = await this.get(conn, `/orders?cursor=${encodeURIComponent(cursor)}&limit=50${loc}`);
-    if (!page) throw new ProviderUnavailableError('Simulated POS did not return an order page.');
+    if (!page) throw new ProviderUnavailableError('The POS did not return an order page.');
     return { orders: (page.orders as unknown[]).map((o) => this.normalizeOrder(o)), nextCursor: String(page.next_cursor), hasMore: page.has_more === true };
   }
 
   async fetchMenu(conn: ScopedConnection): Promise<ProviderMenuSnapshot> {
     const c = await this.get(conn, '/catalog');
-    if (!c) throw new ProviderUnavailableError('Simulated POS did not return a catalog.');
+    if (!c) throw new ProviderUnavailableError('The POS did not return a catalog.');
     return {
       revision: String(c.revision),
       items: (c.items as any[]).map((i) => ({
@@ -221,7 +221,7 @@ export class SimulatedPosAdapter implements PosAdapter {
 
   async listLocations(conn: ScopedConnection): Promise<Array<{ externalLocationId: string; name: string }>> {
     const r = await this.get(conn, '/locations');
-    if (!r) throw new ProviderUnavailableError('Simulated POS did not return locations.');
+    if (!r) throw new ProviderUnavailableError('The POS did not return locations.');
     return (r.locations as any[]).map((l) => ({ externalLocationId: l.id, name: l.name }));
   }
 }

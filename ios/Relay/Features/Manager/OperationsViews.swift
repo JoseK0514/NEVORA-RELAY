@@ -40,7 +40,7 @@ struct IntegrationScreen: View {
                         if let at = connection.lastReconciledAt {
                             ValueRow(label: String(localized: "Last full check"), value: Format.dateTime(at, timeZone: workspace.timeZone))
                         }
-                        if let error = connection.lastError {
+                        if let error = connection.lastError.map(PracticeKitchen.sentence) {
                             Label(error, systemImage: "exclamationmark.triangle.fill").foregroundStyle(Color.statusWarning)
                                 .spoken(as: error)
                         }
@@ -75,7 +75,7 @@ struct IntegrationScreen: View {
                             ForEach(status.failedWork) { job in
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(Self.jobName(job.type)).font(.headline)
-                                    if let error = job.lastError { Text(error).font(.subheadline) }
+                                    if let error = job.lastError.map(PracticeKitchen.sentence) { Text(error).font(.subheadline) }
                                     Text("Tried \(job.attempts) of \(job.maxAttempts) times").font(.caption).foregroundStyle(Color.quiet)
                                     Text(POSWork.label(job.state)).font(.subheadline.weight(.semibold))
                                     if job.state == "needs_review" {
@@ -754,7 +754,7 @@ struct ResolveExceptionSheet: View {
         FormSheet(title: item.isJob ? String(localized: "Close notice") : String(localized: "Resolve"),
                   confirmTitle: item.isJob ? String(localized: "Close notice") : String(localized: "Resolve"),
                   confirmDisabled: !ReasonField.valid(note), runner: runner, confirm: submit) {
-            FormSection { Text(item.closingEffect == nil ? item.summary : item.title) }
+            FormSection { Text(item.closingEffect == nil ? PracticeKitchen.sentence(item.summary) : item.title) }
             FormSection {
                 Picker("Outcome", selection: $resolution) {
                     ForEach(item.outcomes, id: \.self) { Text(Self.outcomeName($0)).tag($0) }
@@ -1141,12 +1141,14 @@ struct LocationSettingsScreen: View {
             FormSection {
                 ActionButton(title: String(localized: "Save"), pending: runner.isPending("save"), disabled: draft.name.isEmpty || !changed) {
                     let sending = draft
-                    Task {
+                    var payload: [String: JSONValue] = [
+                        "timezone": .string(sending.timezone), "serviceDayCutoff": .string(sending.cutoff), "targetTicketMinutes": .int(sending.targetMinutes),
+                    ]
+                    // The practice kitchen is shown under another name than the one the server keeps.
+                    if sending.name != stored?.name { payload["name"] = .string(sending.name) }
+                    Task { [payload] in
                         let ok = await runner.run("save") {
-                            try await model.command("config.updateLocation", [
-                                "name": .string(sending.name), "timezone": .string(sending.timezone), "serviceDayCutoff": .string(sending.cutoff),
-                                "targetTicketMinutes": .int(sending.targetMinutes),
-                            ])
+                            try await model.command("config.updateLocation", .object(payload))
                         }
                         if ok {
                             stored = sending
