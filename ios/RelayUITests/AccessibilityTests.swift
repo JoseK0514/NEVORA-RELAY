@@ -91,8 +91,11 @@ final class AccessibilityTests: RelayUITestCase {
         openTab("Setup")
         waitFor(element("more-team"), "the Setup list", timeout: 30)
         audit("setup")
-        tap("more-team", opening: "invite-person")
+        tap("more-team", opening: "member-\(Fixtures.owner.name)")
         audit("team-and-devices")
+        // At this text size the team fills a phone's screen, and what comes after it is further down.
+        scroll(to: element("invite-person"), "Invite someone")
+        capture("team-invite")
         goBack()
 
         // The station screen, on a paired device unlocked by a cook.

@@ -39,6 +39,7 @@ struct TeamAndDevicesScreen: View {
         let team: Team?
         let devices: DeviceList?
     }
+    @Environment(\.dynamicTypeSize) private var typeSize
     @StateObject private var loader = Loader<Snapshot>("/team-and-devices")
     @StateObject private var runner = ActionRunner()
     let workspace: Workspace
@@ -71,6 +72,8 @@ struct TeamAndDevicesScreen: View {
             .refreshable { await load() }
         }
         .navigationTitle(seesTeam ? Text("Team and devices") : Text("Devices"))
+        // In larger text the big title is cut on a phone; the small one is whole.
+        .navigationBarTitleDisplayMode(typeSize > .large ? .inline : .automatic)
         .sheet(item: $sheet) { sheet in
             switch sheet {
             case let .invite(team):

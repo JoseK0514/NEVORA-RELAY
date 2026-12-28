@@ -299,6 +299,8 @@ final class OwnerFormTests: RelayUITestCase {
 
     func testInvitationGuidanceFollowsFocusAndRole() {
         openSetup("more-team")
+        waitFor(element("member-\(Fixtures.owner.name)"), "the team", timeout: 30)
+        scroll(to: element("invite-person"), "Invite someone")
         tap("invite-person", opening: "invite-name")
         let confirm = sheetConfirmation
         waitFor(element("invite-name-help"), "name guidance")
@@ -373,6 +375,7 @@ final class OwnerFormTests: RelayUITestCase {
 
     func testSpanishPairingAndRotation() {
         openSetup("more-team", spanish: true)
+        waitFor(element("member-\(Fixtures.owner.name)"), "the team", timeout: 30)
         scroll(to: element("pair-device"), "a kitchen screen")
         tap("pair-device", opening: "screen-Grill")
         waitFor(app.navigationBars["Agregar una pantalla de cocina"], "the title in Spanish")
