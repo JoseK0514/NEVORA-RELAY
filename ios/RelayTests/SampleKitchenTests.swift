@@ -3,41 +3,34 @@ import XCTest
 @testable import Relay
 
 final class SampleKitchenTests: XCTestCase {
-    func testPresetSizesAndFreshState() {
-        let empty = SampleKitchen(.empty)
-        XCTAssertTrue(empty.stock.isEmpty && empty.menu.isEmpty && empty.orders.isEmpty)
-        var lunch = SampleKitchen(.orders)
-        XCTAssertEqual(lunch.stock.count, 3)
-        XCTAssertEqual(lunch.menu.count, 2)
-        XCTAssertEqual(lunch.orders.map(\.id), [101, 102])
-        XCTAssertFalse(lunch.advance(101, from: .ready))
-        XCTAssertTrue(lunch.advance(101, from: .waiting))
-        XCTAssertFalse(lunch.advance(101, from: .waiting))
-        XCTAssertEqual(lunch.stock.map(\.count), [7, 7, 6])
-        XCTAssertTrue(lunch.advance(101, from: .cooking))
-        XCTAssertTrue(lunch.advance(101, from: .ready))
-        XCTAssertFalse(lunch.advance(101, from: .served))
-        XCTAssertEqual(lunch.stock.map(\.count), [7, 7, 6])
-        XCTAssertEqual(lunch.active.count, 1)
-        XCTAssertEqual(SampleKitchen(.orders).stock.first?.count, 8)
-        XCTAssertTrue(empty.orders.isEmpty)
+    private func pair(_ owner: String = "empty.new@relay.example.test", _ lunch: String = "lunch.sol@relay.example.test") throws -> String {
+        let logins = ["empty": ["email": owner, "password": UUID().uuidString],
+                      "orders": ["email": lunch, "password": UUID().uuidString]]
+        return String(decoding: try JSONSerialization.data(withJSONObject: logins), as: UTF8.self)
     }
 
-    func testBuildFromEmptyAndPreventNegativeStock() {
-        var kitchen = SampleKitchen(.empty)
-        XCTAssertFalse(kitchen.addIngredient("  ", count: 1))
-        XCTAssertTrue(kitchen.addIngredient(" Bread ", count: 1))
-        XCTAssertFalse(kitchen.addIngredient("bread", count: 1))
-        XCTAssertFalse(kitchen.addDish("Toast", ingredients: [5]))
-        XCTAssertTrue(kitchen.addDish("Toast", ingredients: [0]))
-        XCTAssertTrue(kitchen.send(0))
-        XCTAssertTrue(kitchen.send(0))
-        XCTAssertTrue(kitchen.advance(101, from: .waiting))
-        XCTAssertFalse(kitchen.advance(102, from: .waiting))
-        XCTAssertEqual(kitchen.stock[0].count, 0)
-        XCTAssertTrue(kitchen.restock(0, by: 2))
-        XCTAssertTrue(kitchen.advance(102, from: .waiting))
-        XCTAssertEqual(kitchen.stock[0].count, 1)
+    func testPresetSizesAndFreshState() throws {
+        let logins = try XCTUnwrap(SampleAccount.decode(pair()))
+        XCTAssertEqual(logins.count, 2)
+        XCTAssertNotEqual(logins["empty"]?.email, logins["orders"]?.email)
+        XCTAssertNil(SampleSignIn().selection)
+        var form = SampleSignIn()
+        form.choose(.orders)
+        XCTAssertFalse(form.manual)
+        form.choose(nil)
+        XCTAssertTrue(form.manual)
+        XCTAssertNil(form.selection)
+        XCTAssertNil(SampleAccount.orders.login(for: nil))
+    }
+
+    func testOnlyTheTwoDedicatedTrialIdentitiesCanBeSelected() throws {
+        XCTAssertNil(SampleAccount.decode("{}"))
+        XCTAssertNil(SampleAccount.decode("invalid"))
+        XCTAssertNil(SampleAccount.decode(try pair("empty.new@example.org")))
+        XCTAssertNil(SampleAccount.decode(try pair("empty.new@elsewhere@relay.example.test")))
+        XCTAssertNil(SampleAccount.decode(try pair("lunch.sol@relay.example.test")))
+        XCTAssertNil(SampleAccount.decode(try pair("empty.new@relay.example.test", "empty.new@relay.example.test")))
+        XCTAssertNil(SampleAccount.decode(try pair("empty.new@relay.example.test", "lunch.abc@relay.example.test.evil")))
     }
 }
 #endif

@@ -21,26 +21,19 @@ struct WelcomeView: View {
 
     var body: some View {
         #if RELAY_SAMPLES || DEBUG
-        if let active = sample.active {
-            SampleWorkspace(active) { sample = SampleSignIn() }
-        } else {
-            form
-                .sheet(isPresented: $sample.choosing) {
-                    SamplePicker(selected: sample.selection) { account in
-                        focus = nil
-                        problem = nil
-                        if account != nil {
-                            email = ""
-                            password = ""
-                            model.keepSignedIn = false
-                        }
-                        sample.choose(account)
+        form
+            .sheet(isPresented: $sample.choosing) {
+                SamplePicker(selected: sample.selection) { account in
+                    focus = nil
+                    problem = nil
+                    if account != nil {
+                        email = ""
+                        password = ""
+                        model.keepSignedIn = false
                     }
+                    sample.choose(account)
                 }
-                .task(id: sample.manual) {
-                    if sample.manual { await model.prepareManualSignIn() }
-                }
-        }
+            }
         #else
         form
         #endif
@@ -175,7 +168,21 @@ struct WelcomeView: View {
         guard !runner.busy else { return }
         #if RELAY_SAMPLES || DEBUG
         if sample.usesPicker {
-            sample.submit()
+            guard let account = sample.selection else {
+                sample.choosing = true
+                return
+            }
+            guard let login = account.login(for: model.meta) else {
+                problem = SampleAccount.unavailable
+                return
+            }
+            focus = nil
+            problem = nil
+            Task {
+                await runner.run("signin") {
+                    try await model.signIn(email: login.email, password: login.password)
+                }
+            }
             return
         }
         #endif

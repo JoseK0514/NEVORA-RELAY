@@ -126,14 +126,6 @@ final class AppModel: ObservableObject {
         api.sessionToken = Keychain.get(Self.sessionKey)
         api.deviceToken = Keychain.get(Self.deviceKey)
         selectedLocationId = UserDefaults.standard.string(forKey: "selectedLocationId")
-        #if RELAY_SAMPLES || DEBUG
-        // A signed-out trial user can practice entirely offline. Never replace a
-        // saved sign-in or a paired device with the account picker.
-        if SampleAccount.enabled, api.sessionToken == nil, api.deviceToken == nil {
-            phase = .signedOut
-            return
-        }
-        #endif
         if !quietly { phase = .launching }
         do {
             meta = try await api.get("/meta", credential: .none)
@@ -174,14 +166,6 @@ final class AppModel: ObservableObject {
             if phase == .deviceLocked, deviceContext == nil { phase = .unreachable }
         }
     }
-
-    #if RELAY_SAMPLES || DEBUG
-    func prepareManualSignIn() async {
-        guard SampleAccount.enabled, phase == .signedOut, let api, meta == nil else { return }
-        let result: ServerMeta? = try? await api.get("/meta", credential: .none)
-        if !Task.isCancelled, phase == .signedOut { meta = result }
-    }
-    #endif
 
     private func showSignedOutOrLocked() async {
         guard let api else { return }

@@ -1,101 +1,13 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "Add dish" : {
+    "Changes are saved in this trial account. Use fictional information only." : {
       "extractionState" : "manual",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Añadir plato"
-          }
-        }
-      }
-    },
-    "Add ingredient" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Añadir ingrediente"
-          }
-        }
-      }
-    },
-    "Add stock" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Añadir existencias"
-          }
-        }
-      }
-    },
-    "Add your first ingredient" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Añade tu primer ingrediente"
-          }
-        }
-      }
-    },
-    "Burger" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hamburguesa"
-          }
-        }
-      }
-    },
-    "Burger buns" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Panes de hamburguesa"
-          }
-        }
-      }
-    },
-    "Burger patties" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Carnes de hamburguesa"
-          }
-        }
-      }
-    },
-    "Cheese slices" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rebanadas de queso"
-          }
-        }
-      }
-    },
-    "Cheeseburger" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hamburguesa con queso"
+            "value" : "Los cambios se guardan en esta cuenta de prueba. Usa solo información ficticia."
           }
         }
       }
@@ -111,28 +23,6 @@
         }
       }
     },
-    "Choose ingredients" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elige los ingredientes"
-          }
-        }
-      }
-    },
-    "Create your first dish" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Crea tu primer plato"
-          }
-        }
-      }
-    },
     "Empty kitchen" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -144,13 +34,13 @@
         }
       }
     },
-    "Leave kitchen" : {
+    "Explore a restaurant with a few orders and ingredients." : {
       "extractionState" : "manual",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Salir de la cocina"
+            "value" : "Explora un restaurante con algunas órdenes e ingredientes."
           }
         }
       }
@@ -166,61 +56,6 @@
         }
       }
     },
-    "Name" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nombre"
-          }
-        }
-      }
-    },
-    "No open orders" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No hay órdenes abiertas"
-          }
-        }
-      }
-    },
-    "No orders yet" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Todavía no hay órdenes"
-          }
-        }
-      }
-    },
-    "No password needed" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No hace falta contraseña"
-          }
-        }
-      }
-    },
-    "No password needed. Practice changes are cleared when you leave." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No hace falta contraseña. Los cambios de práctica se borran al salir."
-          }
-        }
-      }
-    },
     "Opens the list of kitchens and email sign-in." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -232,101 +67,46 @@
         }
       }
     },
-    "Practice changes are cleared when you leave." : {
+    "Password, choose an account" : {
       "extractionState" : "manual",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los cambios de práctica se borran al salir."
+            "value" : "Contraseña, elige una cuenta"
           }
         }
       }
     },
-    "Quantity" : {
+    "Saved password" : {
       "extractionState" : "manual",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cantidad"
+            "value" : "Contraseña guardada"
           }
         }
       }
     },
-    "Send an order" : {
+    "Set up a new restaurant from the beginning." : {
       "extractionState" : "manual",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enviar una orden"
+            "value" : "Configura un restaurante nuevo desde cero."
           }
         }
       }
     },
-    "Start with no orders, dishes or ingredients." : {
+    "This account is unavailable. Choose another account." : {
       "extractionState" : "manual",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Empieza sin órdenes, platos ni ingredientes."
-          }
-        }
-      }
-    },
-    "Starting an order uses one of each ingredient in the dish." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Al empezar una orden se usa una unidad de cada ingrediente del plato."
-          }
-        }
-      }
-    },
-    "Tap a dish to send one order to the kitchen." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Toca un plato para enviar una orden a la cocina."
-          }
-        }
-      }
-    },
-    "To make" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Por preparar"
-          }
-        }
-      }
-    },
-    "Try two orders, two dishes and three ingredients." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prueba con dos órdenes, dos platos y tres ingredientes."
-          }
-        }
-      }
-    },
-    "Use a different name, up to 50 characters." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Usa otro nombre de hasta 50 caracteres."
+            "value" : "Esta cuenta no está disponible. Elige otra cuenta."
           }
         }
       }

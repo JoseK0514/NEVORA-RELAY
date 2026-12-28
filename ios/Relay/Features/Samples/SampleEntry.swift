@@ -6,17 +6,12 @@ struct SampleSignIn {
     var choosing = false
     var manual = false
     var selection: SampleAccount?
-    var active: SampleAccount?
-    var usesPicker: Bool { SampleAccount.enabled && !manual }
+    var usesPicker: Bool { SampleAccount.logins != nil && !manual }
 
     mutating func choose(_ account: SampleAccount?) {
         selection = account
         manual = account == nil
         choosing = false
-    }
-
-    mutating func submit() {
-        if let selection { active = selection } else { choosing = true }
     }
 }
 
@@ -53,8 +48,9 @@ struct SampleFields: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text("Password"))
-        .accessibilityValue(Text(sample.selection == nil ? SampleAccount.pickerTitle : practice("No password needed")))
+        .accessibilityLabel(Text(practice("Password, choose an account")))
+        .accessibilityHint(Text(practice("Opens the list of kitchens and email sign-in.")))
+        .accessibilityValue(Text(sample.selection == nil ? SampleAccount.pickerTitle : practice("Saved password")))
         .accessibilityIdentifier(sample.selection == nil ? "sample-password" : "sample-filled")
     }
 }
@@ -74,8 +70,8 @@ struct SamplePicker: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ScaledMetric(relativeTo: .body) private var rowGap: CGFloat = 5
+    @ScaledMetric(relativeTo: .body) private var iconWidth: CGFloat = 32
 
     var body: some View {
         NavigationStack {
@@ -87,8 +83,8 @@ struct SamplePicker: View {
                             choose(account)
                         } label: {
                             HStack(spacing: 16) {
-                                Image(systemName: account.icon).symbolVariant(.fill).font(.title2)
-                                    .foregroundStyle(Color.accentColor).frame(width: 32)
+                                Image(systemName: account.icon).font(.body)
+                                    .foregroundStyle(Color.accentColor).frame(minWidth: iconWidth)
                                     .accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: rowGap) {
                                     Text(account.title).font(.headline)
@@ -130,7 +126,7 @@ struct SamplePicker: View {
                 }
             }
         }
-        .presentationDetents(reduceMotion || typeSize >= .xxLarge ? [.large] : [.height(424), .large])
+        .presentationDetents(typeSize > .large ? [.large] : [.medium, .large])
         .presentationDragIndicator(.visible)
     }
 }
