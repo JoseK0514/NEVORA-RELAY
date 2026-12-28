@@ -79,6 +79,8 @@ export function TestTicketScreen() {
   // The practice POS has no till to ring up an order on.
   const asks = !canSend && owner.canAny(maySeePos);
   const pos = useLoad<IntegrationStatus>(asks ? '/integration' : null);
+  // Without a POS of its own no ticket comes by itself, so nothing here looks as if one were on its way.
+  const comes = !asks || (pos.data ? pos.data.connection !== null && pos.data.connection.provider !== 'simulated' : pos.error !== null);
   const runner = useActions();
   const back = useBackToSetup(toChecklist);
   const arrived = load.data?.steps.find((s) => s.key === 'test_ticket')?.done ?? false;
@@ -107,7 +109,7 @@ export function TestTicketScreen() {
                 </>
               ) : (
                 <>
-                  <span className="s-waiting-mark"><span className="spinner" aria-hidden="true" /></span>
+                  {comes ? <span className="s-waiting-mark"><span className="spinner" aria-hidden="true" /></span> : <span className="s-waiting-mark quiet"><Icon name="clock" size={44} /></span>}
                   <h2 data-testid="test-ticket-waiting">{t('No ticket has arrived yet')}</h2>
                   {asks && !pos.data && !pos.error ? (
                     <p className="quiet loading" aria-hidden="true">
@@ -115,7 +117,9 @@ export function TestTicketScreen() {
                     </p>
                   ) : (
                     <p className="quiet" data-testid="test-ticket-how">
-                      {pos.data?.connection?.provider === 'simulated'
+                      {pos.data && !pos.data.connection
+                        ? t('Tickets reach the kitchen through a POS connection.')
+                        : pos.data?.connection?.provider === 'simulated'
                         ? t('The practice POS doesn’t send orders here. This step finishes with the first order from your own POS.')
                         : t('Ring up one order on your POS. Look for it on the Kitchen tab a few seconds later.')}
                     </p>

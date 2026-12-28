@@ -77,7 +77,7 @@ export function RecipeScreen({ recipeId }: { recipeId: string }) {
   const back = useOpenedFrom((path) => path.startsWith('/inventory/'), { to: '/recipes', label: t('Recipes') });
   const zone = owner.state.place?.location.timezone;
   const recipe = load.data?.recipes.find((r) => r.id === recipeId);
-  // A new version is written over the newest one: a recipe kept from before waits for the server's answer.
+  // A new version is written over the newest one: a recipe from before, or from before the last change here, waits for the server's answer.
   return (
     <Screen
       title={recipe?.name ?? (load.data ? t('Recipe') : null)}
@@ -88,7 +88,7 @@ export function RecipeScreen({ recipeId }: { recipeId: string }) {
       also={versions.data}
       runner={runner}
       testId="recipe"
-      actions={(recipe || !load.data) && owner.can('recipes.manage') ? <ActionButton title={t('Edit')} disabled={!recipe || load.earlier || load.error !== null} icon="pencil" small onClick={() => setEditing(true)} testId="edit-recipe" /> : undefined}
+      actions={(recipe || !load.data) && owner.can('recipes.manage') ? <ActionButton title={t('Edit')} disabled={!recipe || load.earlier || load.behind || load.error !== null} icon="pencil" small onClick={() => setEditing(true)} testId="edit-recipe" /> : undefined}
     >
       {() =>
         recipe ? (

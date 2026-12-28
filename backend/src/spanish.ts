@@ -349,7 +349,7 @@ const SENTENCES: Record<string, string> = {
   '%@ has a modifier with no recipe rule. Kitchen work continues; its stock estimate is incomplete.':
     '%@ tiene un modificador sin regla en la receta. La cocina sigue igual, pero su inventario queda incompleto.',
   '%@ on-hand is below zero (%@). Count or receive stock.': '%1$@ está por debajo de cero (%2$@). Cuéntalo o registra una entrega.',
-  'Open orders need %@ more %@ than you have.': 'Las órdenes abiertas necesitan %1$@ más de %2$@ de lo que hay.',
+  'Open orders need %@ more %@ than you have.': 'Faltan %1$@ de %2$@ para las órdenes abiertas.',
   '%@ is over-committed: reserved demand exceeds on-hand by %@.': 'No alcanza %1$@: las órdenes abiertas necesitan %2$@ más de lo que hay.',
   'The POS sent two different versions of order %@. Check it in the POS before acting on it.':
     'El punto de venta mandó dos versiones distintas de la orden %@. Revísala ahí antes de seguir.',

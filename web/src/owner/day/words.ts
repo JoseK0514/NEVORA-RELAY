@@ -199,7 +199,9 @@ export function closedTicket(detail: Pick<OrderDetail, 'runs' | 'timeline'>): { 
 export const blockedReason = (reason: string): string => (reason === 'unrouted' ? t('No station is set for this item') : humanize(reason));
 
 const audit = (): Record<string, string> => ({
-  'demo.order.sent': t('Order sent to the kitchen'),
+  'demo.order.sent': t('Practice order sent'),
+  'demo.ended': t('Practice kitchen closed'),
+  'demo.review.parked': t('POS update failed'),
   'access.device.enrolled': t('Device paired'),
   'access.device.revoked': t('Device removed'),
   'access.enrollment.created': t('Pairing code created'),
@@ -250,12 +252,15 @@ const audit = (): Record<string, string> => ({
   'kitchen.task.ready': t('Portion marked ready'),
   'kitchen.task.recalled': t('Portion marked not ready'),
   'kitchen.task.started': t('Portion started'),
+  'kitchen.task.start_undone': t('Start undone'),
   'kitchen.ticket.closed': t('Ticket closed by a manager'),
   'location.created': t('Location added'),
   'order.revision.applied': t('Order updated from the POS'),
   'orders.reprocessed': t('Order tried again'),
   'pos.connected': t('POS connected'),
   'pos.disconnected': t('POS disconnected'),
+  'pos.job.failed': t('POS update failed'),
+  'pos.job.reprocessed': t('POS update applied'),
   'pos.job.retried': t('Failed POS work retried'),
   'pos.location.mapped': t('POS location chosen'),
   'pos.menu.imported': t('Menu updated from the POS'),

@@ -39,6 +39,11 @@ const changed = () => {
 };
 if (typeof window !== 'undefined') {
   at = visit().at ?? 0;
+  // The browser would move the page being left to the place of the next one before it is turned. Here it is
+  // done while turning, and what the browser did for a page that is loaded again is done here too.
+  history.scrollRestoration = 'manual';
+  window.addEventListener('pagehide', () => history.replaceState({ ...visit(), scroll: window.scrollY }, ''));
+  if (visit().scroll) returnTo(visit().scroll ?? 0);
   window.addEventListener('popstate', (event) => {
     const { at: now = 0, scroll = 0 } = visit();
     const way = now > at ? 'on' : 'back';
@@ -106,11 +111,12 @@ export function readingNow(): () => void {
  * the new one is ready, and turns from one to the other like a page. Without that, or for someone who
  * asked for less motion, the new one fades in (wait.css).
  */
-function turn(way: Step, place: () => void, drawn = true): void {
+function turn(way: Step, place: () => void, drawn = true, first: () => void = () => {}): void {
   step = way;
   const root = document.documentElement;
   turned = drawn && typeof document.startViewTransition === 'function' && document.visibilityState === 'visible' && window.matchMedia('(prefers-reduced-motion: no-preference)').matches;
   if (!turned) {
+    first();
     changed();
     place();
     return;
@@ -122,7 +128,10 @@ function turn(way: Step, place: () => void, drawn = true): void {
       held.done = done;
     });
     reading = held;
-    flushSync(changed);
+    flushSync(() => {
+      first();
+      changed();
+    });
     place();
     if (held.left > 0) await Promise.race([whole, new Promise((done) => setTimeout(done, HOLD_MS))]);
     if (reading === held) reading = null;
@@ -141,11 +150,18 @@ function turn(way: Step, place: () => void, drawn = true): void {
 /** How far below a tab an address is. A tab itself is 1. */
 const depth = (path: string) => path.split('/').filter(Boolean).length;
 
-export function navigate(path: string, { replace = false, named }: { replace?: boolean; named?: string } = {}): void {
-  leaveFor(path, replace || depth(pathOf(path) ?? '') === 1 ? 'across' : 'on', { replace, named });
+interface Going {
+  replace?: boolean;
+  named?: string;
+  /** What changes together with the screen, such as the restaurant: the one before is still shown until then. */
+  first?: () => void;
 }
 
-function leaveFor(path: string, way: Step, { replace = false, named }: { replace?: boolean; named?: string } = {}): void {
+export function navigate(path: string, going: Going = {}): void {
+  leaveFor(path, going.replace || depth(pathOf(path) ?? '') === 1 ? 'across' : 'on', going);
+}
+
+function leaveFor(path: string, way: Step, { replace = false, named, first }: Going = {}): void {
   if (replace) history.replaceState({ at } satisfies Visit, '', `${BASE}${path}`);
   else {
     const from = here();
@@ -154,7 +170,7 @@ function leaveFor(path: string, way: Step, { replace = false, named }: { replace
     history.pushState({ from, fromTitle: document.title.split(' · ')[0], named, tab: tabAfter(pathOf(path) ?? path, tabHere()), at } satisfies Visit, '', `${BASE}${path}`);
   }
   // An address that only stands for another is no step that anybody took.
-  turn(way, () => window.scrollTo(0, 0), !replace);
+  turn(way, () => window.scrollTo(0, 0), !replace, first);
 }
 
 /** Goes to the screen a back button names: a real step back when that is where this one was opened from. */
