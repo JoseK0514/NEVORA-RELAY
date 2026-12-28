@@ -573,6 +573,35 @@ async function stockPart(browser) {
   await page.keyboard.press('Escape');
   const recipesNow = (await server.get('/recipes')).recipes.filter((r) => r.name === 'Chef special');
   same([recipesNow.length, recipesNow[0].versionNumber, recipesNow[0].menuItems.length], [1, 1, 1], 'Chef special on the server: recipes, version, menu items linked');
+
+  say('== A recipe is edited from the menu only in its newest version');
+  await page.goto(`${WEB}/owner/menu`);
+  await id(page, 'menu-Chef special').waitFor();
+  await id(page, 'tab-inventory').click();
+  await id(page, 'ingredient-Halibut').waitFor();
+  let allow;
+  const letGo = new Promise((resolve) => {
+    allow = resolve;
+  });
+  await page.route('**/recipes', async (route) => {
+    await letGo;
+    await route.continue();
+  });
+  await page.goBack();
+  await id(page, 'menu-Chef special').click();
+  check(await id(page, 'menu-write-recipe').isDisabled(), 'the recipe kept from before cannot be edited until the server has answered');
+  allow();
+  await eventually(() => id(page, 'menu-write-recipe').isEnabled(), true, 'and then it can');
+  await page.unroute('**/recipes');
+  await id(page, 'menu-write-recipe').click();
+  await id(page, 'component-amount').first().fill('0.3');
+  await save(page, 'recipe-editor');
+  await id(page, 'menu-write-recipe').click();
+  same(await id(page, 'component-amount').first().inputValue(), '0.3', 'edited again at once, it starts from the version just published');
+  await page.keyboard.press('Escape');
+  await id(page, 'recipe-editor').waitFor({ state: 'detached' });
+  await page.keyboard.press('Escape');
+  await page.goto(`${WEB}/owner/menu?show=without-recipe`);
   await eventually(() => text(page, 'coverage-summary'), '6 of 6 dishes track stock', 'the menu');
   same(await text(page, 'menu-all-tracked'), 'Every dish has a recipe', 'and the list of dishes without a recipe');
 

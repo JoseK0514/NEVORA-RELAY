@@ -31,13 +31,15 @@ export interface Dish {
  * Publishes a new recipe or a new version of one. With `menuItem`, publishing also links the two,
  * so the item tracks stock from the next ticket on. The server checks units and quantities.
  */
-export function RecipeEditor({ existing, menuItem = null, atModifiers = false, sharedWith = [], onClose, done }: {
+export function RecipeEditor({ existing, menuItem = null, atModifiers = false, sharedWith = [], reread, onClose, done }: {
   existing: Recipe | null;
   menuItem?: Dish | null;
   /** Opened to decide a modifier: go to that part. */
   atModifiers?: boolean;
   /** Opened from one dish: the others that this recipe is for. */
   sharedWith?: string[];
+  /** Reads the recipes again before this closes, so the next edit starts from the version just published. */
+  reread?: () => Promise<unknown>;
   onClose: () => void;
   /** Called with the recipe that was published, and its name. */
   done: (recipeId: string | null, name: string) => void;
@@ -100,7 +102,10 @@ export function RecipeEditor({ existing, menuItem = null, atModifiers = false, s
   };
 
   const submit = async () => {
-    const ok = await runner.run('publish', () => publisher.publish(draft, ingredients));
+    const ok = await runner.run('publish', async () => {
+      await publisher.publish(draft, ingredients);
+      await reread?.();
+    });
     if (ok) done(publisher.recipeId, draft.name.trim());
     return ok;
   };

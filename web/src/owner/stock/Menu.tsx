@@ -215,11 +215,12 @@ function DishSheet({ dish, menu, recipes, onClose, done }: { dish: MenuItem; men
             {/* Until the recipes are here, no recipe would be the only other choice. */}
             {(id, describedBy) => <Select id={id} describedBy={describedBy} value={recipeId} onChange={setRecipeId} options={options} disabled={!known} testId="menu-recipe" />}
           </Field>
-          {recipes.error && !known ? <Banner tone="warning" text={t('The recipes couldn’t be loaded, so this one stays as it is. %@', recipes.error)} action={t('Try again')} onAction={() => void recipes.reload()} testId="menu-recipes-error" /> : null}
-          {/* One button in one place: it writes the recipe while there is none, and edits the chosen one after. */}
+          {recipes.error && (!known || recipeId) ? <Banner tone="warning" text={t('The recipes couldn’t be loaded, so this one stays as it is. %@', recipes.error)} action={t('Try again')} onAction={() => void recipes.reload()} testId="menu-recipes-error" /> : null}
+          {/* One button in one place: it writes the recipe while there is none, and edits the chosen one after.
+              A new version is written over the newest one: a recipe kept from before waits for the server's answer. */}
           {owner.can('recipes.manage') ? (
             <div>
-              <ActionButton title={recipeId ? t('Edit recipe') : t('Write a recipe')} icon={recipeId ? 'pencil' : 'plus'} kind="plain" small disabled={recipeId !== '' && !recipe} onClick={() => setWriting({ recipe })} testId="menu-write-recipe" />
+              <ActionButton title={recipeId ? t('Edit recipe') : t('Write a recipe')} icon={recipeId ? 'pencil' : 'plus'} kind="plain" small disabled={recipeId !== '' && (!recipe || recipes.earlier || recipes.error !== null)} onClick={() => setWriting({ recipe })} testId="menu-write-recipe" />
             </div>
           ) : null}
           <p className="sr-only" role="status" data-testid="menu-recipe-said">{said}</p>
@@ -234,6 +235,7 @@ function DishSheet({ dish, menu, recipes, onClose, done }: { dish: MenuItem; men
       {writing ? (
         <RecipeEditor
           existing={writing.recipe}
+          reread={recipes.reload}
           menuItem={writing.recipe ? null : dish}
           sharedWith={writing.recipe ? alsoUsing(menu, writing.recipe.id, dish) : []}
           onClose={() => setWriting(null)}

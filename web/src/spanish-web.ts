@@ -297,7 +297,6 @@ export const WEB_SPANISH: Record<string, string> = {
   'Opening count: %@ counted, %@ expected': 'Conteo inicial: %1$@ contados, %2$@ esperados',
   'Closed by a manager: it was cooked.': 'La cerró un gerente: sí se cocinó.',
   'Closed by a manager: it was not cooked.': 'La cerró un gerente: no se cocinó.',
-  'Start undone': 'Inicio deshecho',
   'Start undone: the count already included this': 'Inicio deshecho: el conteo ya lo incluía',
   'Quantity reduced in the POS before cooking started.': 'Se redujo la cantidad en el punto de venta antes de empezar a cocinar.',
   'Removed in the POS before cooking started.': 'Se quitó en el punto de venta antes de empezar a cocinar.',
