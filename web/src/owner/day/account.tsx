@@ -74,9 +74,9 @@ export function AccountScreen() {
         <ConfirmSheet
           title={t('Sign out of Relay on this device?')}
           confirm={t('Sign out')}
-          act={() => {
+          act={async () => {
+            await owner.signOut();
             navigate('/', { replace: true });
-            void owner.signOut();
           }}
           onClose={() => setLeaving(false)}
         />
