@@ -4,6 +4,10 @@ enum ManagerTab: Hashable {
     case today, kitchen, inventory, setup
 }
 
+enum TodayRoute: Hashable {
+    case stations, kitchen
+}
+
 /// Owner and manager navigation: four tabs along the bottom on iPhone and iPad. Today is what
 /// happened, Kitchen is what is happening, Inventory is what is on the shelf, and Setup is
 /// everything that is arranged once and then left alone.
@@ -17,23 +21,41 @@ struct ManagerShell: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     let workspace: Workspace
     @State private var tab: ManagerTab = .today
+    @State private var todayPath: [TodayRoute] = []
+
+    private var kitchen: some View {
+        BoardScreen(workspace: workspace, mode: .expediter)
+            .navigationTitle("Kitchen")
+            .managerToolbar()
+            .modifier(SampleOrderToolbar(isDemo: workspace.isDemo && workspace.canAny(["config.manage", "pos.manage"])))
+    }
 
     var body: some View {
         TabView(selection: $tab) {
             if workspace.canAny(["orders.view", "kitchen.view"]) {
                 Tab("Today", systemImage: "sun.max", value: ManagerTab.today) {
-                    NavigationStack { TodayScreen(workspace: workspace, tab: $tab) }.environment(\.horizontalSizeClass, sizeClass)
+                    NavigationStack(path: $todayPath) {
+                        TodayScreen(workspace: workspace)
+                            .navigationDestination(for: TodayRoute.self) { route in
+                                switch route {
+                                case .stations:
+                                    OverviewScreen(workspace: workspace, tab: $tab) {
+                                        // Replace the station summary so one native swipe returns
+                                        // to the original Today list at its existing scroll offset.
+                                        todayPath = [.kitchen]
+                                    }
+                                case .kitchen:
+                                    kitchen.navigationBarTitleDisplayMode(.inline)
+                                }
+                            }
+                    }
+                    .environment(\.horizontalSizeClass, sizeClass)
                 }
             }
             if workspace.canAny(["kitchen.view", "expedite.view", "kitchen.work"]) {
                 Tab("Kitchen", systemImage: "flame", value: ManagerTab.kitchen) {
-                    NavigationStack {
-                        BoardScreen(workspace: workspace, mode: .expediter)
-                            .navigationTitle("Kitchen")
-                            .managerToolbar()
-                            .modifier(SampleOrderToolbar(isDemo: workspace.isDemo && workspace.canAny(["config.manage", "pos.manage"])))
-                    }
-                    .environment(\.horizontalSizeClass, sizeClass)
+                    NavigationStack { kitchen }
+                        .environment(\.horizontalSizeClass, sizeClass)
                 }
             }
             if workspace.can("inventory.view") {

@@ -13,7 +13,7 @@ private struct TodayContent<Content: View>: View {
     @Environment(\.scenePhase) private var phase
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
-    @StateObject private var loader = Loader<TodaySnapshot>()
+    @ObservedObject var loader: Loader<TodaySnapshot>
     @State private var nextCheck: ContinuousClock.Instant?
     let includeSetup: Bool
     @ViewBuilder let content: (Today, SetupProgress?) -> Content
@@ -37,7 +37,7 @@ private struct TodayContent<Content: View>: View {
     private func load() async {
         await loader.load {
             let today: Today = try await model.get("/today")
-            var setup: SetupProgress?
+            var setup = loader.value?.setup
             if includeSetup { setup = try? await model.get("/setup") }
             try Task.checkCancellation()
             return TodaySnapshot(today: today, setup: setup)
@@ -58,109 +58,131 @@ private struct TodayContent<Content: View>: View {
 struct TodayScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
+    // The numbers and their lists read the same response. Keep it visible during
+    // navigation while the destination refreshes, including the late-ticket timer.
+    @StateObject private var loader = Loader<TodaySnapshot>()
     @StateObject private var demoRunner = ActionRunner()
     let workspace: Workspace
-    @Binding var tab: ManagerTab
+    @State private var atEnd = false
+    @State private var resumeAtEnd = false
 
     var body: some View {
-        TodayContent(includeSetup: workspace.canAny(["config.manage", "business.manage"])) { today, setup in
-            List {
-                if live.interrupted {
-                    FormSection {
-                        Banner(text: connectionText, tone: .warning)
-                            .listRowInsets(EdgeInsets())
-                            .accessibilityIdentifier("connection-banner")
+        TodayContent(loader: loader, includeSetup: workspace.canAny(["config.manage", "business.manage"])) { today, setup in
+            ScrollViewReader { reader in
+                todayList(today, setup: setup)
+                    .contentMargins(.bottom, 0, for: .scrollContent)
+                    .safeAreaPadding(.bottom, 16)
+                    .onScrollGeometryChange(for: Bool.self) { geometry in
+                        let end = geometry.contentSize.height + geometry.contentInsets.bottom - geometry.containerSize.height
+                        return geometry.contentOffset.y > -geometry.contentInsets.top + 1 && geometry.contentOffset.y >= end - 1
+                    } action: { _, pinned in atEnd = pinned }
+                    .onDisappear { resumeAtEnd = atEnd }
+                    .onAppear {
+                        // List briefly estimates offscreen sections again on return. Keep the
+                        // final section anchored only if the user actually reached the end.
+                        if resumeAtEnd { reader.scrollTo(workspace.can("orders.view") ? "today-earlier" : "today-right-now", anchor: .bottom) }
                     }
-                }
-                attention(today, setup: setup)
-                if workspace.isDemo, workspace.canAny(["config.manage", "pos.manage"]) { DemoSection(runner: demoRunner) }
-                FormSection {
-                    number(.completed, id: "today-completed", title: String(localized: "Orders completed"), value: "\(today.numbers.ordersCompleted)",
-                           symbol: "checkmark.seal", quiet: today.numbers.ordersCompleted == 0)
-                    number(.times, id: "today-average", title: String(localized: "Average time"), caption: String(localized: "From the kitchen to handoff"),
-                           value: today.numbers.averageTicketSeconds.map { Format.duration(seconds: $0) } ?? "—",
-                           symbol: "clock", quiet: today.numbers.averageTicketSeconds == nil)
-                    number(.late, id: "today-late", title: String(localized: "Late orders"), caption: String(localized: "Longer than \(today.targetTicketMinutes) min"),
-                           value: "\(today.numbers.lateOrders)", symbol: "exclamationmark.circle",
-                           tone: today.numbers.lateOrders > 0 ? .warning : .neutral, quiet: today.numbers.lateOrders == 0)
-                    number(.remakes, id: "today-remakes", title: String(localized: "Remakes"), value: "\(today.numbers.remakes)", symbol: "arrow.triangle.2.circlepath",
-                           quiet: today.numbers.remakes == 0)
-                    number(.low, id: "today-low", title: String(localized: "Running low"), value: "\(today.numbers.runningLow)", symbol: "shippingbox",
-                           tone: today.low.contains(where: { $0.status == "negative" }) ? .critical : (today.numbers.runningLow > 0 ? .warning : .neutral),
-                           quiet: today.numbers.runningLow == 0)
-                    number(.waste, id: "today-wasted", title: String(localized: "Wasted"), value: "\(today.numbers.wasted)", symbol: "trash", quiet: today.numbers.wasted == 0)
-                } header: {
-                    Text(dayAndPlace(today.serviceDay))
-                }
-                oldTickets(today)
-                // Stock grows item by item: while some of the menu has no recipe, say how far it
-                // has come and offer the next items.
-                if today.coverage.total > 0, today.coverage.tracked < today.coverage.total, workspace.can("recipes.manage") {
-                    FormSection {
-                        NavigationLink {
-                            BestSellersScreen(workspace: workspace)
-                        } label: {
-                            Label {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(Self.coverageText(today.coverage))
-                                    Text(today.coverage.tracked == 0
-                                        ? String(localized: "Start with your ten best sellers")
-                                        : Self.recipesLeft(today.coverage.total - today.coverage.tracked))
-                                        .font(.footnote)
-                                        .foregroundStyle(Color.quiet)
-                                }
-                            } icon: {
-                                Image(systemName: "book")
-                            }
-                        }
-                        .accessibilityIdentifier("today-coverage")
-                    }
-                }
-                FormSection {
-                    if workspace.can("orders.view") {
-                        NavigationLink {
-                            OrdersScreen(workspace: workspace)
-                        } label: {
-                            Label {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("Orders")
-                                    Text("Search every ticket by number, table or item").font(.footnote).foregroundStyle(Color.quiet)
-                                }
-                            } icon: {
-                                Image(systemName: "list.bullet.rectangle")
-                            }
-                        }
-                        .accessibilityIdentifier("tile-orders-today")
-                    }
-                    if workspace.canAny(["orders.view", "kitchen.view"]) {
-                        NavigationLink {
-                            OverviewScreen(workspace: workspace, tab: $tab)
-                        } label: {
-                            Label("Right now, station by station", systemImage: "square.grid.2x2")
-                        }
-                        .accessibilityIdentifier("today-right-now")
-                    }
-                    if workspace.can("orders.view") {
-                        NavigationLink {
-                            DailyReviewScreen(workspace: workspace)
-                        } label: {
-                            Label {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("Earlier days")
-                                    Text("Yesterday and before, one day at a time").font(.footnote).foregroundStyle(Color.quiet)
-                                }
-                            } icon: {
-                                Image(systemName: "calendar")
-                            }
-                        }
-                        .accessibilityIdentifier("today-earlier")
-                    }
-                }
             }
         }
         .navigationTitle("Today")
         .managerToolbar()
         .actionFeedback(demoRunner)
+    }
+
+    private func todayList(_ today: Today, setup: SetupProgress?) -> some View {
+        List {
+            if live.interrupted {
+                FormSection {
+                    Banner(text: connectionText, tone: .warning)
+                        .listRowInsets(EdgeInsets())
+                        .accessibilityIdentifier("connection-banner")
+                }
+            }
+            attention(today, setup: setup)
+            if workspace.isDemo, workspace.canAny(["config.manage", "pos.manage"]) { DemoSection(runner: demoRunner) }
+            FormSection {
+                number(.completed, id: "today-completed", title: String(localized: "Orders completed"), value: "\(today.numbers.ordersCompleted)",
+                       symbol: "checkmark.seal", quiet: today.numbers.ordersCompleted == 0)
+                number(.times, id: "today-average", title: String(localized: "Average time"), caption: String(localized: "From the kitchen to handoff"),
+                       value: today.numbers.averageTicketSeconds.map { Format.duration(seconds: $0) } ?? "—",
+                       symbol: "clock", quiet: today.numbers.averageTicketSeconds == nil)
+                number(.late, id: "today-late", title: String(localized: "Late orders"), caption: String(localized: "Longer than \(today.targetTicketMinutes) min"),
+                       value: "\(today.numbers.lateOrders)", symbol: "exclamationmark.circle",
+                       tone: today.numbers.lateOrders > 0 ? .warning : .neutral, quiet: today.numbers.lateOrders == 0)
+                number(.remakes, id: "today-remakes", title: String(localized: "Remakes"), value: "\(today.numbers.remakes)", symbol: "arrow.triangle.2.circlepath",
+                       quiet: today.numbers.remakes == 0)
+                number(.low, id: "today-low", title: String(localized: "Running low"), value: "\(today.numbers.runningLow)", symbol: "shippingbox",
+                       tone: today.low.contains(where: { $0.status == "negative" }) ? .critical : (today.numbers.runningLow > 0 ? .warning : .neutral),
+                       quiet: today.numbers.runningLow == 0)
+                number(.waste, id: "today-wasted", title: String(localized: "Wasted"), value: "\(today.numbers.wasted)", symbol: "trash", quiet: today.numbers.wasted == 0)
+            } header: {
+                Text(dayAndPlace(today.serviceDay))
+            }
+            oldTickets(today)
+            // Stock grows item by item: while some of the menu has no recipe, say how far it
+            // has come and offer the next items.
+            if today.coverage.total > 0, today.coverage.tracked < today.coverage.total, workspace.can("recipes.manage") {
+                FormSection {
+                    NavigationLink {
+                        BestSellersScreen(workspace: workspace)
+                    } label: {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(Self.coverageText(today.coverage))
+                                Text(today.coverage.tracked == 0
+                                    ? String(localized: "Start with your ten best sellers")
+                                    : Self.recipesLeft(today.coverage.total - today.coverage.tracked))
+                                    .font(.footnote)
+                                    .foregroundStyle(Color.quiet)
+                            }
+                        } icon: {
+                            Image(systemName: "book")
+                        }
+                    }
+                    .accessibilityIdentifier("today-coverage")
+                }
+            }
+            FormSection {
+                if workspace.can("orders.view") {
+                    NavigationLink {
+                        OrdersScreen(workspace: workspace)
+                    } label: {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Orders")
+                                Text("Search every ticket by number, table or item").font(.footnote).foregroundStyle(Color.quiet)
+                            }
+                        } icon: {
+                            Image(systemName: "list.bullet.rectangle")
+                        }
+                    }
+                    .accessibilityIdentifier("tile-orders-today")
+                }
+                if workspace.canAny(["orders.view", "kitchen.view"]) {
+                    NavigationLink(value: TodayRoute.stations) {
+                        Label("Right now, station by station", systemImage: "square.grid.2x2")
+                    }
+                    .id("today-right-now")
+                    .accessibilityIdentifier("today-right-now")
+                }
+                if workspace.can("orders.view") {
+                    NavigationLink {
+                        DailyReviewScreen(workspace: workspace)
+                    } label: {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Earlier days")
+                                Text("Yesterday and before, one day at a time").font(.footnote).foregroundStyle(Color.quiet)
+                            }
+                        } icon: {
+                            Image(systemName: "calendar")
+                        }
+                    }
+                    .id("today-earlier")
+                    .accessibilityIdentifier("today-earlier")
+                }
+            }
+        }
     }
 
     static func coverageText(_ coverage: SetupProgress.Coverage) -> String {
@@ -238,23 +260,13 @@ struct TodayScreen: View {
             case .recovery:
                 NavigationLink { RecoveryScreen(workspace: workspace) } label: { words }
             case .late:
-                NavigationLink { TodayListScreen(workspace: workspace, kind: .late) } label: { words }
+                NavigationLink { TodayListScreen(loader: loader, workspace: workspace, kind: .late) } label: { words }
             case .oldTickets:
-                NavigationLink { TodayListScreen(workspace: workspace, kind: .old) } label: { words }
+                NavigationLink { TodayListScreen(loader: loader, workspace: workspace, kind: .old) } label: { words }
             case .decisions:
                 if workspace.canAny(["kitchen.view", "expedite.view", "kitchen.work"]) {
-                    Button {
-                        tab = .kitchen
-                    } label: {
-                        HStack {
-                            words
-                            Spacer()
-                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color(.tertiaryLabel)).accessibilityHidden(true)
-                        }
-                        .frame(minHeight: 32)
-                        .contentShape(Rectangle())
-                    }
-                    .accessibilityHint(Text("Opens the kitchen"))
+                    NavigationLink(value: TodayRoute.kitchen) { words }
+                        .accessibilityHint(Text("Opens the kitchen"))
                 } else {
                     words
                 }
@@ -297,7 +309,7 @@ struct TodayScreen: View {
                 ForEach(old.prefix(3)) { OldTicketRow(ticket: $0, workspace: workspace) }
                 if old.count > 3 {
                     NavigationLink {
-                        TodayListScreen(workspace: workspace, kind: .old)
+                        TodayListScreen(loader: loader, workspace: workspace, kind: .old)
                     } label: {
                         Text("Show all \(old.count)")
                     }
@@ -316,7 +328,7 @@ struct TodayScreen: View {
     private func number(_ kind: TodayListScreen.Kind, id: String, title: String, caption: String? = nil, value: String, symbol: String,
                         tone: Tone = .neutral, quiet: Bool = false) -> some View {
         NavigationLink {
-            TodayListScreen(workspace: workspace, kind: kind)
+            TodayListScreen(loader: loader, workspace: workspace, kind: kind)
         } label: {
             TodayNumber(title: title, caption: caption, value: value, symbol: symbol, tone: tone, quiet: quiet)
         }
@@ -421,11 +433,12 @@ private struct OldTicketRow: View {
 struct TodayListScreen: View {
     enum Kind { case completed, times, late, old, remakes, low, waste }
 
+    fileprivate let loader: Loader<TodaySnapshot>
     let workspace: Workspace
     let kind: Kind
 
     var body: some View {
-        TodayContent(includeSetup: false) { today, _ in
+        TodayContent(loader: loader, includeSetup: false) { today, _ in
             List {
                 switch kind {
                 case .completed: completed(today)

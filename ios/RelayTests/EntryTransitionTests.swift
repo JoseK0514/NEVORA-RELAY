@@ -12,3 +12,29 @@ final class EntryTransitionTests: XCTestCase {
         }
     }
 }
+
+extension EntryTransitionTests {
+    /// A loading animation must not reach the incoming list's own layout transaction.
+    @MainActor func testFirstResponseDoesNotAnimateListLayout() async {
+        let loader = Loader<String>()
+        let appeared = expectation(description: "The real list replaces the loading rows")
+        var firstLayout = true
+        let screen = LoadedContent(loader: loader, retry: {}) { value in
+            List { Text(value) }
+                .transaction { transaction in
+                    guard firstLayout else { return }
+                    firstLayout = false
+                    XCTAssertNil(transaction.animation, "Loading must not animate the list's safe area or row positions")
+                    appeared.fulfill()
+                }
+        }
+        let host = UIHostingController(rootView: screen)
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+        window.rootViewController = host
+        window.isHidden = false
+        defer { window.isHidden = true }
+        host.view.layoutIfNeeded()
+        await loader.load { "First row" }
+        await fulfillment(of: [appeared], timeout: 4)
+    }
+}

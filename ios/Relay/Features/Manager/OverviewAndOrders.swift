@@ -5,13 +5,18 @@ import SwiftUI
 struct OverviewScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
-    @StateObject private var loader = Loader<Overview>()
-    @State private var setup: SetupProgress?
+    private struct Snapshot {
+        let overview: Overview
+        let setup: SetupProgress?
+    }
+    @StateObject private var loader = Loader<Snapshot>()
     let workspace: Workspace
     @Binding var tab: ManagerTab
+    let openKitchen: () -> Void
 
     var body: some View {
-        LoadedContent(loader: loader, retry: load) { overview in
+        LoadedContent(loader: loader, retry: load) { snapshot in
+            let overview = snapshot.overview
             List {
                 if live.interrupted {
                     FormSection {
@@ -30,7 +35,7 @@ struct OverviewScreen: View {
                         }
                     }
                 }
-                if let setup, !setup.complete {
+                if let setup = snapshot.setup, !setup.complete {
                     FormSection {
                         NavigationLink {
                             SetupScreen(workspace: workspace)
@@ -49,12 +54,12 @@ struct OverviewScreen: View {
                 FormSection("Tickets right now") {
                     if overview.kitchen.needsDecision > 0 {
                         drill(String(localized: "Waiting for a decision"), overview.kitchen.needsDecision, symbol: "pencil.circle.fill",
-                              tone: .warning, id: "tile-decisions") { tab = .kitchen }
+                              tone: .warning, id: "tile-decisions", action: openKitchen)
                     }
                     drill(String(localized: "Ready to hand off"), overview.kitchen.ready, symbol: "checkmark.circle.fill",
-                          tone: overview.kitchen.ready > 0 ? .good : .neutral, id: "tile-ready") { tab = .kitchen }
-                    drill(String(localized: "In the kitchen"), overview.kitchen.cooking, symbol: "flame.fill", id: "tile-cooking") { tab = .kitchen }
-                    drill(String(localized: "Held"), overview.kitchen.held, symbol: "pause.circle.fill", id: "tile-held") { tab = .kitchen }
+                          tone: overview.kitchen.ready > 0 ? .good : .neutral, id: "tile-ready", action: openKitchen)
+                    drill(String(localized: "In the kitchen"), overview.kitchen.cooking, symbol: "flame.fill", id: "tile-cooking", action: openKitchen)
+                    drill(String(localized: "Held"), overview.kitchen.held, symbol: "pause.circle.fill", id: "tile-held", action: openKitchen)
                     if let oldest = overview.kitchen.oldestOpenAt {
                         LabeledContent {
                             ElapsedLabel(since: oldest, showsIcon: false).foregroundStyle(Color.quiet)
@@ -63,6 +68,8 @@ struct OverviewScreen: View {
                         }
                     }
                 }
+                // The pushed board has the same access requirements as the Kitchen tab.
+                .disabled(!workspace.canAny(["kitchen.view", "expedite.view", "kitchen.work"]))
                 if workspace.can("orders.view") {
                     FormSection {
                         NavigationLink {
@@ -211,9 +218,17 @@ struct OverviewScreen: View {
     }
 
     private func load() async {
-        await loader.load { try await model.get("/overview") }
-        if workspace.canAny(["config.manage", "business.manage"]) {
-            setup = try? await model.get("/setup")
+        await loader.load {
+            // The setup row sits above the tickets. Publish them together so it never
+            // pushes a row out from under a finger when the second request finishes.
+            async let overview: Overview = model.get("/overview")
+            var setup: SetupProgress?
+            if workspace.canAny(["config.manage", "business.manage"]) {
+                setup = try? await model.get("/setup")
+            }
+            let snapshot = try await Snapshot(overview: overview, setup: setup)
+            try Task.checkCancellation()
+            return snapshot
         }
     }
 }

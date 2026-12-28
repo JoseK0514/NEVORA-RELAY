@@ -426,18 +426,11 @@ final class Loader<Value>: ObservableObject {
 /// Standard screen body: loading, failed with retry, permission denied, or content (kept visible
 /// and marked when a refresh fails).
 struct LoadedContent<Value, Content: View>: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @ObservedObject var loader: Loader<Value>
     let retry: () async -> Void
     @ViewBuilder let content: (Value) -> Content
 
     var body: some View {
-        // The content fades in over the placeholder once. Later answers replace it without motion.
-        Group { state }
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: loader.value == nil)
-    }
-
-    @ViewBuilder private var state: some View {
         if let value = loader.value {
             content(value)
                 .safeAreaInset(edge: .top, spacing: 0) {
@@ -459,7 +452,10 @@ struct LoadedContent<Value, Content: View>: View {
         } else if let error = loader.error {
             ErrorState(message: error) { Task { await retry() } }
         } else {
+            // Animating the replacement also fades the large navigation title and
+            // animates the incoming list's insets. Leave motion to the navigation stack.
             LoadingRows()
+                .transition(.identity)
         }
     }
 }

@@ -9,6 +9,8 @@ struct WelcomeView: View {
     @State private var problem: String?
     @State private var legalPage: LegalPage?
     @FocusState private var focus: Field?
+    @State private var emailFrame = CGRect.null
+    @State private var passwordFrame = CGRect.null
 
     private enum Field { case email, password }
 
@@ -28,11 +30,13 @@ struct WelcomeView: View {
                 FormSection {
                     EmailField(text: $email, identifier: "signin-email")
                         .focused($focus, equals: .email)
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { emailFrame = $0 }
                         .submitLabel(.next)
                         .onSubmit { focus = .password }
                     SecureField("Password", text: $password)
                         .credentialType(.password)
                         .focused($focus, equals: .password)
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { passwordFrame = $0 }
                         .submitLabel(.go)
                         .onSubmit { signIn() }
                         .accessibilityIdentifier("signin-password")
@@ -81,11 +85,23 @@ struct WelcomeView: View {
                 }
                 AboutSection(page: $legalPage)
             }
+            .scrollDismissesKeyboard(.interactively)
+            // Listen alongside the form so buttons still work and switching fields keeps the keyboard.
+            .simultaneousGesture(SpatialTapGesture(coordinateSpace: .global).onEnded { tap in
+                guard focus != nil, !emailFrame.contains(tap.location), !passwordFrame.contains(tap.location) else { return }
+                focus = nil
+            })
             .legalSheet($legalPage)
             .onChange(of: email) { _, _ in problem = nil }
             .onChange(of: password) { _, now in if !now.isEmpty { problem = nil } }
             .navigationTitle("Relay")
             .toolbar {
+                if focus != nil {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button("Done") { focus = nil }
+                            .accessibilityIdentifier("signin-keyboard-done")
+                    }
+                }
                 if let label = model.environmentLabel {
                     ToolbarItem(placement: .topBarTrailing) { EnvironmentBadge(label: label) }
                 }
