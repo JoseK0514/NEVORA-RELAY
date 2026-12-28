@@ -1410,7 +1410,7 @@ async function newRestaurant(browser, watch) {
   await id(page, 'overview-setup').click();
   await page.waitForURL(`${OWNER}/setup/checklist`);
   await settled(page);
-  same(await rows(page, 'setup-').and(page.locator('a')).count(), 6, 'steps: four for the kitchen, two for stock');
+  await eventually(() => rows(page, 'setup-').and(page.locator('a')).count(), 6, 'steps: four for the kitchen, two for stock');
   await measure(page, 'setup checklist, phone');
   await shot(page, '13-checklist-phone', true);
   await id(page, 'setup-pos').click();
@@ -1564,7 +1564,7 @@ async function secondPlace(browser, watch) {
 async function outage(page, api) {
   say('== The server goes away and comes back');
   await go(page, '/today');
-  const stew = async () => (await needs(page)).filter((title) => title === 'Old stew has no station').length;
+  const stew = async () => (await needs(page)).filter((title) => title === 'Old stew is not in the menu yet').length;
   same(await stew(), 0, 'rows about the stew, which was settled by hand');
   await stopService('api');
   await id(page, 'connection-banner').waitFor({ timeout: 45_000 });
@@ -1574,7 +1574,7 @@ async function outage(page, api) {
   await measure(page, 'today, reconnecting');
   await startService('api');
   await id(page, 'connection-banner').waitFor({ state: 'detached', timeout: 45_000 });
-  // The stew still has no station; the chef's special got one earlier in this run.
+  // The POS sells the stew without listing it in its menu.
   await api.ticket('8110', '5', [{ catalogId: 'itm_stew', qty: '1', hold: 'NONE' }]);
   await eventually(stew, 1, 'after the outage Today catches up on its own', 45_000);
 }

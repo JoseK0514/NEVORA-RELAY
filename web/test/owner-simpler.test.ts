@@ -90,7 +90,10 @@ test('a recovery code is known by its length, and six digits came by email', () 
 
 const store = (): TokenStore & { kept: Record<string, string | null> } => {
   const kept: Record<string, string | null> = { session: 'old' };
-  return { kept, get: (key) => kept[key] ?? null, set: (key, value) => void (kept[key] = value) };
+  const set = (key: string, value: string | null) => {
+    kept[key] = value;
+  };
+  return { kept, get: (key) => kept[key] ?? null, set };
 };
 const answering = (status: number, body: unknown) => {
   const asked: { path: string; body: unknown; headers: Record<string, string> }[] = [];
