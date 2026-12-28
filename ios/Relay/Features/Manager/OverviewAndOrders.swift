@@ -1,89 +1,30 @@
 import SwiftUI
 
-/// What is happening right now, station by station, with every number leading to the records
-/// behind it. Opened from Today.
+/// What is happening right now, station by station. Opened from the Kitchen tab, over the tickets it counts.
 struct OverviewScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
-    private struct Snapshot {
-        let overview: Overview
-        let setup: SetupProgress?
-    }
-    @StateObject private var loader = Loader<Snapshot>("/overview")
+    @StateObject private var loader = Loader<Overview>("/overview")
     let workspace: Workspace
-    let openKitchen: () -> Void
 
     var body: some View {
-        LoadedContent(loader: loader, retry: load, notice: live.interrupted ? connectionText : nil) { snapshot in
-            let overview = snapshot.overview
+        LoadedContent(loader: loader, retry: load, notice: live.interrupted ? connectionText : nil) { overview in
             List {
-                if overview.authority.status == "recovery" {
-                    FormSection {
-                        NavigationLink {
-                            RecoveryScreen(workspace: workspace)
-                        } label: {
-                            Label("This location is being recovered. Review open orders and stock.", systemImage: "cross.case.fill")
-                                .foregroundStyle(Color.statusCritical)
-                        }
-                    }
-                }
-                if let setup = snapshot.setup, !setup.complete {
-                    FormSection {
-                        NavigationLink {
-                            SetupScreen(workspace: workspace)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Label("Finish setting up", systemImage: "checklist").font(.headline)
-                                Text("\(setup.completedCount) of \(setup.steps.count) steps done")
-                                    .font(.subheadline)
-                                    .foregroundStyle(Color.quiet)
-                            }
-                        }
-                        .accessibilityIdentifier("overview-setup")
-                    }
-                }
                 // What needs someone now, most urgent first.
                 FormSection("Tickets right now") {
                     // There with a zero too: coming and going, it would move the rows under a finger.
-                    drill(String(localized: "Waiting for a decision"), overview.kitchen.needsDecision, symbol: "pencil.circle.fill",
-                          tone: overview.kitchen.needsDecision > 0 ? .warning : .neutral, id: "tile-decisions", action: openKitchen)
-                    drill(String(localized: "Ready to hand off"), overview.kitchen.ready, symbol: "checkmark.circle.fill",
-                          tone: overview.kitchen.ready > 0 ? .good : .neutral, id: "tile-ready", action: openKitchen)
-                    drill(String(localized: "In the kitchen"), overview.kitchen.cooking, symbol: "flame.fill", id: "tile-cooking", action: openKitchen)
-                    drill(String(localized: "Held"), overview.kitchen.held, symbol: "pause.circle.fill", id: "tile-held", action: openKitchen)
+                    count(String(localized: "Waiting for a decision"), overview.kitchen.needsDecision, symbol: "pencil.circle.fill",
+                          tone: overview.kitchen.needsDecision > 0 ? .warning : .neutral, id: "tile-decisions")
+                    count(String(localized: "Ready to hand off"), overview.kitchen.ready, symbol: "checkmark.circle.fill",
+                          tone: overview.kitchen.ready > 0 ? .good : .neutral, id: "tile-ready")
+                    count(String(localized: "In the kitchen"), overview.kitchen.cooking, symbol: "flame.fill", id: "tile-cooking")
+                    count(String(localized: "Held"), overview.kitchen.held, symbol: "pause.circle.fill", id: "tile-held")
                     if let oldest = overview.kitchen.oldestOpenAt {
                         LabeledContent {
                             ElapsedLabel(since: oldest, showsIcon: false).foregroundStyle(Color.quiet)
                         } label: {
                             Label("Oldest open ticket", systemImage: "clock")
                         }
-                    }
-                }
-                // The pushed board has the same access requirements as the Kitchen tab.
-                .disabled(!workspace.canAny(["kitchen.view", "expedite.view", "kitchen.work"]))
-                if workspace.can("orders.view") {
-                    FormSection {
-                        NavigationLink {
-                            OrdersScreen(workspace: workspace, serviceDay: overview.serviceDay)
-                        } label: {
-                            LabeledContent {
-                                Text("\(overview.kitchen.ordersToday)").monospacedDigit().foregroundStyle(Color.quiet)
-                            } label: {
-                                Label("Orders", systemImage: "list.bullet.rectangle")
-                            }
-                        }
-                        .accessibilityIdentifier("tile-orders-today")
-                        NavigationLink {
-                            OrdersScreen(workspace: workspace, initialState: "handed_off", serviceDay: overview.serviceDay)
-                        } label: {
-                            LabeledContent {
-                                Text("\(overview.kitchen.handedOffToday)").monospacedDigit().foregroundStyle(Color.quiet)
-                            } label: {
-                                Label("Handed off", systemImage: "checkmark.seal")
-                            }
-                        }
-                    } header: {
-                        Text("Today · \(Format.serviceDay(overview.serviceDay))")
                     }
                 }
                 if !overview.stations.isEmpty {
@@ -109,69 +50,6 @@ struct OverviewScreen: View {
                         }
                     }
                 }
-                if workspace.can("inventory.view") {
-                    FormSection("Stock") {
-                        // Only what needs a look; a row of zeros says nothing.
-                        if overview.inventory.negative == 0, overview.inventory.low == 0, overview.inventory.incompleteCoverage == 0 {
-                            Label("No stock warnings", systemImage: "checkmark.circle").foregroundStyle(Color.quiet)
-                        }
-                        if overview.inventory.negative > 0 {
-                            listing(String(localized: "Below zero"), overview.inventory.negative, symbol: "minus.circle.fill",
-                                  tone: .critical, id: "tile-negative") { InventoryScreen(workspace: workspace, alertsOnly: true) }
-                        }
-                        if overview.inventory.low > 0 {
-                            listing(String(localized: "Running low"), overview.inventory.low, symbol: "exclamationmark.triangle.fill",
-                                  tone: .warning, id: "tile-low") { InventoryScreen(workspace: workspace, alertsOnly: true) }
-                        }
-                        if overview.inventory.incompleteCoverage > 0 {
-                            listing(String(localized: "Menu items without stock tracking"), overview.inventory.incompleteCoverage, symbol: "questionmark.circle",
-                                  tone: .warning, id: "tile-coverage") {
-                                if workspace.can("recipes.manage") { BestSellersScreen(workspace: workspace) } else { InventoryScreen(workspace: workspace) }
-                            }
-                        }
-                    }
-                }
-                FormSection("Exceptions") {
-                    if overview.exceptions.open == 0 {
-                        Label("No open exceptions", systemImage: "checkmark.circle").foregroundStyle(Color.quiet)
-                    } else {
-                        ForEach(overview.exceptions.latest) { item in
-                            NavigationLink {
-                                ExceptionsScreen(workspace: workspace)
-                            } label: {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(item.summary)
-                                    Text(Format.dateTime(item.createdAt, timeZone: workspace.timeZone)).font(.caption).foregroundStyle(Color.quiet)
-                                }
-                            }
-                        }
-                        if overview.exceptions.open > overview.exceptions.latest.count {
-                            NavigationLink("See all \(overview.exceptions.open)") { ExceptionsScreen(workspace: workspace) }
-                        }
-                    }
-                }
-                FormSection("POS") {
-                    if let integration = overview.integration {
-                        RowLink(allowed: workspace.canAny(["pos.manage", "diagnostics.view"])) {
-                            IntegrationScreen(workspace: workspace)
-                        } label: {
-                            NameAndMore {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(PracticeKitchen.shown(integration.displayName))
-                                    if let last = integration.lastAppliedAt {
-                                        Text("Last ticket received \(Format.dateTime(last, timeZone: workspace.timeZone))")
-                                            .font(.caption)
-                                            .foregroundStyle(Color.quiet)
-                                    }
-                                }
-                            } more: {
-                                IntegrationBadge(status: integration.status)
-                            }
-                        }
-                    } else {
-                        Label("No POS connected", systemImage: "bolt.slash").foregroundStyle(Color.quiet)
-                    }
-                }
             }
             .refreshable { await load() }
         }
@@ -188,52 +66,25 @@ struct OverviewScreen: View {
         return String(localized: "Reconnecting. These numbers may be out of date.")
     }
 
-    private func drill(_ label: String, _ value: Int, symbol: String, tone: Tone = .neutral, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack {
-                Label(label, systemImage: symbol).foregroundStyle(tone.textColor)
-                Spacer()
-                // A count that is not zero is the thing to read; zeros step back.
-                Text("\(value)")
-                    .monospacedDigit()
-                    .fontWeight(value > 0 ? .semibold : .regular)
-                    .foregroundStyle(value > 0 ? Color.primary : Color.quiet)
-                Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Color(.tertiaryLabel)).accessibilityHidden(true)
-            }
-            .frame(minHeight: 32)
-            .contentShape(Rectangle())
+    private func count(_ label: String, _ value: Int, symbol: String, tone: Tone = .neutral, id: String) -> some View {
+        HStack {
+            Label(label, systemImage: symbol).foregroundStyle(tone.textColor)
+            Spacer()
+            // A count that is not zero is the thing to read; zeros step back.
+            Text("\(value)")
+                .monospacedDigit()
+                .fontWeight(value > 0 ? .semibold : .regular)
+                .foregroundStyle(value > 0 ? Color.primary : Color.quiet)
         }
-        // In the list's own style the whole row takes the tap, not only the words in it.
-        .accessibilityElement(children: .combine)
+        .frame(minHeight: 32)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(label))
         .accessibilityValue(Text("\(value)"))
         .accessibilityIdentifier(id)
     }
 
-    /// The same row for what opens a page of its own.
-    private func listing<Page: View>(_ label: String, _ value: Int, symbol: String, tone: Tone, id: String, @ViewBuilder page: () -> Page) -> some View {
-        NavigationLink(destination: page) {
-            LabeledContent {
-                Text("\(value)").monospacedDigit().fontWeight(.semibold).foregroundStyle(.primary)
-            } label: {
-                Label(label, systemImage: symbol).foregroundStyle(tone.textColor)
-            }
-        }
-        .accessibilityIdentifier(id)
-    }
-
     private func load() async {
-        await loader.load {
-            // The setup row sits above the tickets. Publish them together so it never
-            // pushes a row out from under a finger when the second request finishes.
-            async let overview: Overview = model.get("/overview")
-            var setup: SetupProgress?
-            if workspace.canAny(["config.manage", "business.manage"]) {
-                setup = (try? await model.get("/setup")) ?? loader.value?.setup
-            }
-            let snapshot = try await Snapshot(overview: overview, setup: setup)
-            try Task.checkCancellation()
-            return snapshot
-        }
+        await loader.load { try await model.get("/overview") }
     }
 }
 

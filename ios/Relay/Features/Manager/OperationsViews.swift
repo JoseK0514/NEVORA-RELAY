@@ -83,7 +83,7 @@ struct IntegrationScreen: View {
                                             RetryPOSButton(jobID: job.id, runner: runner, reload: load)
                                                 .buttonStyle(.bordered)
                                                 .disabled(loader.stale)
-                                        } else { Text("Ask a manager who can resolve exceptions to retry.") }
+                                        } else { Text("Ask a manager to try it again.") }
                                     }
                                 }
                             }
@@ -453,7 +453,7 @@ private extension View {
     }
 }
 
-// MARK: - Exceptions
+// MARK: - Problems
 
 /// What went wrong, and on each problem the one step that puts it right. Someone who may not take
 /// that step reads who can.
@@ -466,26 +466,11 @@ struct ExceptionsScreen: View {
     @State private var status = "open"
     /// Which of the two lists is on screen.
     @State private var shown = "open"
-    @State private var step: Step?
+    @State private var step: ProblemStep?
 
     private struct Trigger: Equatable {
         let change: Int
         let status: String
-    }
-
-    /// The sheet a problem's button opens, with what it needs already loaded.
-    private enum Step: Identifiable {
-        case resolve(ExceptionList.Item)
-        case stations(ExceptionList.Item, [StationRef])
-        case recipe(ExceptionList.Item, RecipeList.Recipe?, MenuCatalog.Item?)
-
-        var id: String {
-            switch self {
-            case let .resolve(item): return "resolve-\(item.id)"
-            case let .stations(item, _): return "stations-\(item.id)"
-            case let .recipe(item, _, _): return "recipe-\(item.id)"
-            }
-        }
     }
 
     var body: some View {
@@ -494,14 +479,14 @@ struct ExceptionsScreen: View {
                 FormSection {
                     Picker("Show", selection: $status) {
                         Text("Open").tag("open")
-                        Text("Resolved").tag("resolved")
+                        Text("Solved").tag("resolved")
                     }
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("exceptions-filter")
                 }
                 if list.exceptions.isEmpty {
                     FormSection {
-                        Label(shown == "open" ? "No open exceptions" : "Nothing has been resolved yet", systemImage: "checkmark.circle")
+                        Label(shown == "open" ? "No open problems" : "Nothing has been solved yet", systemImage: "checkmark.circle")
                             .foregroundStyle(Color.quiet)
                     }
                 }
@@ -515,9 +500,12 @@ struct ExceptionsScreen: View {
             .glides(list.exceptions.map(\.id))
             .refreshable { await load() }
         }
-        .navigationTitle("Exceptions")
+        .navigationTitle("Problems")
         .sheet(item: $step) { step in
-            stepSheet(step)
+            ProblemStepSheet(step: step) { words in
+                runner.confirm(words)
+                Task { await load() }
+            }
         }
         .task(id: Trigger(change: live.changeCount, status: status)) { await load() }
         .refreshPOSWork(while: loader.stale || loader.value?.exceptions.contains { POSWork.active($0.jobState) } == true, reload: load)
@@ -534,7 +522,14 @@ struct ExceptionsScreen: View {
             .accessibilityElement(children: .combine)
             if item.status == "open", let fix = ProblemFix(item) {
                 if fix.allowed(workspace.can) {
-                    fixRow(item, fix)
+                    ProblemFixControl(item: item, fix: fix, steps: steps, runner: runner) { running in
+                        HStack {
+                            Label(fix.action, systemImage: fix.symbol).fontWeight(.semibold)
+                            Spacer()
+                            if running { ProgressView() }
+                        }
+                        .frame(minHeight: 44)
+                    }
                 } else {
                     Label(fix.whoCan, systemImage: "person.fill.questionmark").font(.subheadline).foregroundStyle(Color.quiet)
                 }
@@ -551,7 +546,7 @@ struct ExceptionsScreen: View {
                     if workspace.can("exceptions.manage") {
                         RetryPOSButton(jobID: jobID, runner: runner, reload: load).disabled(loader.stale)
                     } else {
-                        Text("Ask a manager who can resolve exceptions to retry.")
+                        Text("Ask a manager to try it again.")
                     }
                 }
             }
@@ -575,116 +570,11 @@ struct ExceptionsScreen: View {
         }
     }
 
-    @ViewBuilder private func fixRow(_ item: ExceptionList.Item, _ fix: ProblemFix) -> some View {
-        switch fix {
-        case .chooseStations:
-            fixButton(item, String(localized: "Choose its station"), symbol: "arrow.triangle.branch") { try await chooseStations(item) }
-        case .refreshMenu:
-            fixButton(item, String(localized: "Refresh the menu from the POS"), symbol: "arrow.down.circle") { try await refreshMenu(item) }
-        case let .writeRecipe(menuItemId):
-            fixButton(item, String(localized: "Add its recipe"), symbol: "book") { try await writeRecipe(item, menuItemId) }
-        case let .editRecipe(recipeId):
-            fixButton(item, String(localized: "Open its recipe"), symbol: "book") { try await editRecipe(item, recipeId) }
-        case let .checkStock(ingredientId):
-            NavigationLink {
-                IngredientDetailScreen(workspace: workspace, ingredientId: ingredientId, name: nil)
-            } label: {
-                Label("Count or add stock", systemImage: "shippingbox")
-            }
-            .accessibilityIdentifier("fix-\(item.type)")
-        case .countStock:
-            NavigationLink {
-                InventoryScreen(workspace: workspace)
-            } label: {
-                Label("Count its ingredients", systemImage: "shippingbox")
-            }
-            .accessibilityIdentifier("fix-\(item.type)")
-        }
-    }
-
-    private func fixButton(_ item: ExceptionList.Item, _ title: String, symbol: String, _ action: @escaping () async throws -> Void) -> some View {
-        Button {
-            Task { await runner.run("fix-\(item.id)", action) }
-        } label: {
-            HStack {
-                Label(title, systemImage: symbol).fontWeight(.semibold)
-                Spacer()
-                if runner.isPending("fix-\(item.id)") { ProgressView() }
-            }
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
-        }
-        .disabled(runner.busy)
-        .accessibilityIdentifier("fix-\(item.type)")
-    }
-
-    private func chooseStations(_ item: ExceptionList.Item) async throws {
-        let menu: MenuCatalog = try await model.get("/menu")
-        step = .stations(item, menu.stations)
-    }
-
-    /// Brings in the new item, then goes straight on to choosing its station.
-    private func refreshMenu(_ item: ExceptionList.Item) async throws {
-        let integration: IntegrationStatus = try await model.get("/integration")
-        guard let connection = integration.connection else {
-            stop(String(localized: "The POS is not connected"), String(localized: "Connect it under Setup, then POS connection. The menu comes from there."))
-            return
-        }
-        try await model.command("pos.importMenu", ["connectionId": .string(connection.id)])
-        await load()
-        // Gone from the list means that it was put right meanwhile.
-        guard let now = loader.value?.exceptions.first(where: { $0.id == item.id }), now.status == "open" else { return }
-        if now.menuItemId == nil {
-            stop(String(localized: "Still not in the menu"), String(localized: "The menu is up to date, and the POS doesn’t list this item in it. Check the item in the POS, then refresh again."))
-        } else if ProblemFix.chooseStations.allowed(workspace.can) {
-            try await chooseStations(now)
-        } else {
-            runner.confirm(String(localized: "Menu updated"))
-        }
-    }
-
-    private func writeRecipe(_ item: ExceptionList.Item, _ menuItemId: String) async throws {
-        let menu: MenuCatalog = try await model.get("/menu")
-        guard let dish = menu.items.first(where: { $0.id == menuItemId }) else {
-            stop(String(localized: "No longer in the menu"), String(localized: "The POS doesn’t sell this item any more, so it needs no recipe. Choose Resolve to close the problem."))
-            return
-        }
-        // Somebody may have given it one since this list was read.
-        if let recipeId = dish.recipeId { return try await editRecipe(item, recipeId) }
-        step = .recipe(item, nil, dish)
-    }
-
-    private func editRecipe(_ item: ExceptionList.Item, _ recipeId: String) async throws {
-        let list: RecipeList = try await model.get("/recipes")
-        guard let recipe = list.recipes.first(where: { $0.id == recipeId }) else {
-            stop(String(localized: "Recipe not found"), String(localized: "Pull down to refresh this list and try again."))
-            return
-        }
-        step = .recipe(item, recipe, nil)
-    }
-
-    private func stop(_ title: String, _ message: String) {
-        runner.failure = ActionRunner.Failure(title: title, message: message, reasons: [])
-    }
-
-    @ViewBuilder private func stepSheet(_ step: Step) -> some View {
-        switch step {
-        case let .resolve(item):
-            ResolveExceptionSheet(item: item) {
-                finished(item.isJob ? String(localized: "Notice closed. The update still needs review.") : String(localized: "Exception resolved"))
-            }
-        case let .stations(item, stations):
-            RouteItemSheet(item: item, stations: stations) { finished($0) }
-        case let .recipe(_, recipe, dish):
-            RecipeEditorSheet(existing: recipe, menuItem: dish) {
-                finished(String(localized: "Recipe saved. Portions nobody has started use it from now on."))
-            }
-        }
-    }
-
-    private func finished(_ words: String) {
-        runner.confirm(words)
-        Task { await load() }
+    private var steps: ProblemSteps {
+        ProblemSteps(model: model, runner: runner, workspace: workspace, reload: {
+            await load()
+            return loader.value?.exceptions ?? []
+        }, show: { step = $0 })
     }
 
     private func load() async {
@@ -711,7 +601,7 @@ struct RouteItemSheet: View {
         FormSheet(title: String(localized: "Choose station"), confirmTitle: String(localized: "Send"), confirmDisabled: chosen.isEmpty, runner: runner, confirm: submit) {
             FormSection {
                 if stations.isEmpty {
-                    Text("There are no stations yet. Add one under Setup, then Stations.").foregroundStyle(Color.quiet)
+                    Text("There are no stations yet. Add one under Setup, then Menu.").foregroundStyle(Color.quiet)
                 }
                 StationToggles(stations: stations, selection: $chosen)
             } header: {
@@ -866,123 +756,66 @@ struct AuditScreen: View {
 
 // MARK: - Daily review
 
-struct DailyReviewScreen: View {
-    @EnvironmentObject private var model: AppModel
-    @StateObject private var loader = Loader<DailyReview>("/daily-review")
+/// An earlier day, in place of today's numbers on Today.
+struct DailyReviewSections: View {
+    let review: DailyReview
     let workspace: Workspace
-    @State private var serviceDay: String?
 
     var body: some View {
-        LoadedContent(loader: loader, retry: load) { review in
-            List {
-                FormSection {
-                    VStack(alignment: .leading, spacing: 10) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(Format.serviceDay(review.serviceDay)).font(.headline)
-                            // Its line stays on other days too, so the buttons under it do not move as they are tapped.
-                            Text("Today so far").font(.subheadline).foregroundStyle(Color.quiet)
-                                .opacity(review.isToday ? 1 : 0)
-                                .accessibilityHidden(!review.isToday)
-                        }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("review-day")
-                        ViewThatFits(in: .horizontal) {
-                            HStack(spacing: 8) { dayButtons(review) }
-                            VStack(spacing: 8) { dayButtons(review) }
-                        }
-                    }
-                } footer: {
-                    Text(windowText(review.window))
-                }
-                FormSection("Kitchen") {
-                    ValueRow(label: String(localized: "Orders"), value: "\(review.kitchen.orders)")
-                    ValueRow(label: String(localized: "Handoffs"), value: "\(review.kitchen.handoffs)")
-                    ValueRow(label: String(localized: "Portions started"), value: "\(review.kitchen.portionsStarted)")
-                    ValueRow(label: String(localized: "Remakes"), value: "\(review.kitchen.remakes)")
-                    ValueRow(label: String(localized: "Replacements after handoff"), value: "\(review.kitchen.replacementRuns)")
-                    ValueRow(label: String(localized: "Canceled orders"), value: "\(review.kitchen.canceledOrders)")
-                    if let seconds = review.kitchen.averagePrepSeconds {
-                        ValueRow(label: String(localized: "Average start to ready"), value: Format.elapsed(since: Date(timeIntervalSinceNow: -Double(seconds))))
-                    }
-                }
-                FormSection {
-                    if review.usage.isEmpty { Text("No stock moved.").foregroundStyle(Color.quiet) }
-                    ForEach(review.usage) { usage in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(usage.name).font(.headline)
-                            Text("Used \(Quantity.display(usage.consumed, unit: usage.baseUnit)) · received \(Quantity.display(usage.received, unit: usage.baseUnit)) · spoiled \(Quantity.display(usage.spoiled, unit: usage.baseUnit)) · adjusted \(Quantity.display(usage.adjusted, unit: usage.baseUnit))")
-                                .font(.subheadline)
-                                .monospacedDigit()
-                                .foregroundStyle(Color.quiet)
-                        }
-                        .accessibilityElement(children: .combine)
-                    }
-                } header: {
-                    Text("Stock")
-                }
-                FormSection("Prepared food not served") {
-                    if review.preparedFood.dispositions.isEmpty, review.preparedFood.unclassified == 0 {
-                        Text("None.").foregroundStyle(Color.quiet)
-                    }
-                    ForEach(review.preparedFood.dispositions, id: \.classification) { entry in
-                        ValueRow(label: DispositionPicker.name(entry.classification), value: "\(entry.portions)")
-                    }
-                    if review.preparedFood.unclassified > 0 {
-                        ValueRow(label: String(localized: "Not classified yet"), value: "\(review.preparedFood.unclassified)", tone: .warning)
-                    }
-                }
-                FormSection("Exceptions") {
-                    ValueRow(label: String(localized: "Raised"), value: "\(review.exceptions.opened)")
-                    ValueRow(label: String(localized: "Still open"), value: "\(review.exceptions.stillOpen)", tone: review.exceptions.stillOpen > 0 ? .warning : .neutral)
-                }
-                FormSection {
-                    NavigationLink("Orders for this day") { OrdersScreen(workspace: workspace, serviceDay: review.serviceDay) }
-                }
+        FormSection {
+            NavigationLink { OrdersScreen(workspace: workspace, serviceDay: review.serviceDay) } label: {
+                Label("Orders for this day", systemImage: "list.bullet.rectangle")
             }
-            .refreshable { await load() }
+            .accessibilityIdentifier("review-orders")
         }
-        .navigationTitle("Daily review")
-        .task(id: serviceDay) { await load() }
-    }
-
-    /// Named, not only arrows: this is where somebody looks for yesterday.
-    @ViewBuilder private func dayButtons(_ review: DailyReview) -> some View {
-        Button { shift(review.serviceDay, by: -1) } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "chevron.left").accessibilityHidden(true)
-                Text("Previous day")
+        FormSection("Kitchen") {
+            ValueRow(label: String(localized: "Orders"), value: "\(review.kitchen.orders)")
+            ValueRow(label: String(localized: "Handoffs"), value: "\(review.kitchen.handoffs)")
+            ValueRow(label: String(localized: "Portions started"), value: "\(review.kitchen.portionsStarted)")
+            ValueRow(label: String(localized: "Remakes"), value: "\(review.kitchen.remakes)")
+            ValueRow(label: String(localized: "Replacements after handoff"), value: "\(review.kitchen.replacementRuns)")
+            ValueRow(label: String(localized: "Canceled orders"), value: "\(review.kitchen.canceledOrders)")
+            if let seconds = review.kitchen.averagePrepSeconds {
+                ValueRow(label: String(localized: "Average start to ready"), value: Format.elapsed(since: Date(timeIntervalSinceNow: -Double(seconds))))
             }
-            .frame(maxWidth: .infinity, minHeight: 30)
         }
-        .buttonStyle(.bordered)
-        .accessibilityIdentifier("day-previous")
-        Button { shift(review.serviceDay, by: 1) } label: {
-            HStack(spacing: 8) {
-                Text("Next day")
-                Image(systemName: "chevron.right").accessibilityHidden(true)
+        FormSection {
+            if review.usage.isEmpty { Text("No stock moved.").foregroundStyle(Color.quiet) }
+            ForEach(review.usage) { usage in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(usage.name).font(.headline)
+                    Text("Used \(Quantity.display(usage.consumed, unit: usage.baseUnit)) · received \(Quantity.display(usage.received, unit: usage.baseUnit)) · spoiled \(Quantity.display(usage.spoiled, unit: usage.baseUnit)) · adjusted \(Quantity.display(usage.adjusted, unit: usage.baseUnit))")
+                        .font(.subheadline)
+                        .monospacedDigit()
+                        .foregroundStyle(Color.quiet)
+                }
+                .accessibilityElement(children: .combine)
             }
-            .frame(maxWidth: .infinity, minHeight: 30)
+        } header: {
+            Text("Stock")
         }
-        .buttonStyle(.bordered)
-        .disabled(review.isToday)
-        .accessibilityIdentifier("day-next")
+        FormSection("Prepared food not served") {
+            if review.preparedFood.dispositions.isEmpty, review.preparedFood.unclassified == 0 {
+                Text("None.").foregroundStyle(Color.quiet)
+            }
+            ForEach(review.preparedFood.dispositions, id: \.classification) { entry in
+                ValueRow(label: DispositionPicker.name(entry.classification), value: "\(entry.portions)")
+            }
+            if review.preparedFood.unclassified > 0 {
+                ValueRow(label: String(localized: "Not classified yet"), value: "\(review.preparedFood.unclassified)", tone: .warning)
+            }
+        }
+        FormSection("Problems") {
+            ValueRow(label: String(localized: "Raised"), value: "\(review.exceptions.opened)")
+            ValueRow(label: String(localized: "Still open"), value: "\(review.exceptions.stillOpen)", tone: review.exceptions.stillOpen > 0 ? .warning : .neutral)
+        }
+        FormSection {} footer: { Text(windowText(review.window)) }
     }
 
     private func windowText(_ window: DailyReview.Window) -> String {
         let start = Format.clockTime(window.cutoff)
         let zone = Format.zoneCity(window.timezone)
         return String(localized: "A service day runs from \(start) until \(start) the next day, \(zone) time.")
-    }
-
-    /// Counts on from the day asked for last, so two quick taps go two days.
-    private func shift(_ day: String, by days: Int) {
-        guard let moved = ServiceDay.moved(serviceDay ?? day, by: days),
-              days < 0 || moved <= ServiceDay.current(timeZone: workspace.timeZone, cutoff: workspace.location.serviceDayCutoff) else { return }
-        serviceDay = moved
-    }
-
-    private func load() async {
-        await loader.load(keep: serviceDay == nil) { try await model.get("/daily-review", query: ["serviceDay": serviceDay]) }
     }
 }
 
@@ -1110,7 +943,7 @@ struct LocationSettingsScreen: View {
 
     var body: some View {
         Form {
-            FormSection("Restaurant") {
+            FormSection {
                 TextField("Name", text: $name).properName().accessibilityIdentifier("location-name")
                 NavigationLink {
                     TimeZonePicker(selection: $timezone)
@@ -1163,8 +996,28 @@ struct LocationSettingsScreen: View {
                     SaveNote(text: String(localized: "Changes not saved yet"), symbol: "pencil.circle", done: false, identifier: "settings-unsaved")
                 }
             }
+            if workspace.showsPOS || workspace.mayAddLocation {
+                FormSection {
+                    if workspace.showsPOS {
+                        NavigationLink {
+                            IntegrationScreen(workspace: workspace)
+                        } label: {
+                            Label("POS connection", systemImage: "point.3.connected.trianglepath.dotted")
+                        }
+                        .accessibilityIdentifier("more-integration")
+                    }
+                    if workspace.mayAddLocation {
+                        NavigationLink {
+                            AddLocationScreen(workspace: workspace)
+                        } label: {
+                            Label("Add location", systemImage: "plus.circle")
+                        }
+                        .accessibilityIdentifier("add-location")
+                    }
+                }
+            }
         }
-        .navigationTitle("Restaurant settings")
+        .navigationTitle("Restaurant")
         .onAppear {
             // Coming back from the time zone list must not throw away what was typed.
             guard stored == nil else { return }

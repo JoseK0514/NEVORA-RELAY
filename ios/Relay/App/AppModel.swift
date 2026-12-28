@@ -19,6 +19,12 @@ struct Workspace: Equatable {
     func can(_ permission: String) -> Bool { location.permissions.contains(permission) }
     func canAny(_ permissions: [String]) -> Bool { permissions.contains(where: can) }
     var isSharedDevice: Bool { deviceMode != nil }
+    /// The practice kitchen has no POS to connect.
+    var showsPOS: Bool { !isDemo && canAny(["pos.manage", "diagnostics.view"]) }
+    /// From the owner's own sign-in only, and never in the practice kitchen, which has one location.
+    var mayAddLocation: Bool { role == "owner" && !isDemo && !isSharedDevice }
+    var seesKitchen: Bool { canAny(["kitchen.view", "expedite.view", "kitchen.work"]) }
+    var seesProblems: Bool { canAny(["exceptions.manage", "expedite.view", "diagnostics.view"]) }
 }
 
 /// Session, device pairing and routing between the app's top-level states.
@@ -567,6 +573,16 @@ final class AppModel: ObservableObject {
         } catch let error as APIError where error.isSessionEnded || error.isLocked {
             accessLost(error)
             throw error
+        }
+    }
+
+    /// What a code opens. Nil from a server that can't tell yet: then the person says it.
+    func kindOfCode(_ code: String) async throws -> CodeKind? {
+        do {
+            let answer: CodeKindAnswer = try await ask("/auth/code/kind", ["code": .string(code)], .pairing)
+            return answer.kind
+        } catch let error as APIError where error.status == 404 {
+            return nil
         }
     }
 
