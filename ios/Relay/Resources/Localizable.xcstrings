@@ -901,16 +901,6 @@
         }
       }
     },
-    "A new synthetic merchant with a sample menu is created for this location." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se crea para este local un comercio de prueba con un menú de muestra."
-          }
-        }
-      }
-    },
     "A recipe lists the ingredients one portion uses, so selling it reserves and uses the right stock." : {
       "localizations" : {
         "es" : {
@@ -927,16 +917,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aparece aquí lo que se rehace cuando un cocinero o el pase avisa de un error."
-          }
-        }
-      }
-    },
-    "A sample kitchen with sample orders, for showing Relay and training staff. It has its own stock and records." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Una cocina de muestra con órdenes de muestra, para enseñar Relay y practicar. Tiene su propio inventario y sus registros."
           }
         }
       }
@@ -997,16 +977,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Clave API"
-          }
-        }
-      }
-    },
-    "About this build" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sobre esta versión"
           }
         }
       }
@@ -2541,6 +2511,16 @@
         }
       }
     },
+    "Connects Relay’s practice POS, with a ready menu. Your own POS comes later." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conecta el punto de venta de práctica de Relay, con un menú listo. El tuyo viene después."
+          }
+        }
+      }
+    },
     "Consumed" : {
       "localizations" : {
         "es" : {
@@ -2851,16 +2831,6 @@
         }
       }
     },
-    "Credentials are stored encrypted on the server and never shown again." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estos datos se guardan cifrados en el servidor y no se vuelven a mostrar."
-          }
-        }
-      }
-    },
     "Current" : {
       "localizations" : {
         "es" : {
@@ -2917,16 +2887,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Llegó dañado"
-          }
-        }
-      }
-    },
-    "Data" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Datos"
           }
         }
       }
@@ -3071,42 +3031,12 @@
         }
       }
     },
-    "Demo" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Demo"
-          }
-        }
-      }
-    },
-    "Demo restaurant" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Restaurante de prueba"
-          }
-        }
-      }
-    },
     "Details" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Detalles"
-          }
-        }
-      }
-    },
-    "Dev" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dev"
           }
         }
       }
@@ -3661,16 +3591,6 @@
         }
       }
     },
-    "Environment" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Entorno"
-          }
-        }
-      }
-    },
     "Environment: %@" : {
       "localizations" : {
         "es" : {
@@ -3737,16 +3657,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Todas las órdenes de días anteriores están terminadas o cerradas."
-          }
-        }
-      }
-    },
-    "Everything here is a sample. No POS is connected and nothing touches a real restaurant." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aquí todo es de muestra. No hay punto de venta conectado y nada toca un restaurante real."
           }
         }
       }
@@ -4181,16 +4091,6 @@
         }
       }
     },
-    "Getting a fresh demo ready" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Preparando una prueba nueva"
-          }
-        }
-      }
-    },
     "Getting in" : {
       "localizations" : {
         "es" : {
@@ -4201,12 +4101,12 @@
         }
       }
     },
-    "Getting the demo restaurant ready" : {
+    "Getting the practice kitchen ready" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Preparando el restaurante de prueba"
+            "value" : "Preparando la cocina de práctica"
           }
         }
       }
@@ -5281,16 +5181,6 @@
         }
       }
     },
-    "Live" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reales"
-          }
-        }
-      }
-    },
     "Loading ingredients and modifiers…" : {
       "localizations" : {
         "es" : {
@@ -5487,6 +5377,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Mal hecho"
+          }
+        }
+      }
+    },
+    "Main kitchen" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cocina principal"
           }
         }
       }
@@ -7291,12 +7191,12 @@
         }
       }
     },
-    "Open the demo restaurant" : {
+    "Open the practice kitchen" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abrir el restaurante de prueba"
+            "value" : "Abrir la cocina de práctica"
           }
         }
       }
@@ -7377,6 +7277,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Orden %@ entregada"
+          }
+        }
+      }
+    },
+    "Order %@ is on its way to the kitchen" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La orden %@ va camino a la cocina"
           }
         }
       }
@@ -7841,16 +7751,6 @@
         }
       }
     },
-    "POS provider" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Punto de venta"
-          }
-        }
-      }
-    },
     "POS record" : {
       "localizations" : {
         "es" : {
@@ -8297,6 +8197,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Porciones empezadas"
+          }
+        }
+      }
+    },
+    "Practice POS" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Punto de venta de práctica"
           }
         }
       }
@@ -8871,6 +8781,16 @@
         }
       }
     },
+    "Relay Kitchen" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relay Kitchen"
+          }
+        }
+      }
+    },
     "Relay can’t send email right now, so this has to wait. Try again later." : {
       "localizations" : {
         "es" : {
@@ -8957,6 +8877,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Relay abre el local nuevo cuando está listo. Vuelve a este en Ajustes, luego Cambiar de local."
+          }
+        }
+      }
+    },
+    "Relay stores these encrypted and never shows them again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relay los guarda cifrados y no los vuelve a mostrar."
           }
         }
       }
@@ -9371,6 +9301,36 @@
         }
       }
     },
+    "Reset" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restablecer"
+          }
+        }
+      }
+    },
+    "Reset this kitchen?" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Restablecer esta cocina?"
+          }
+        }
+      }
+    },
+    "Reset this kitchen…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restablecer esta cocina…"
+          }
+        }
+      }
+    },
     "Resolution" : {
       "localizations" : {
         "es" : {
@@ -9681,16 +9641,6 @@
         }
       }
     },
-    "Sample order %@ is on its way to the kitchen" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La orden de muestra %@ va camino a la cocina"
-          }
-        }
-      }
-    },
     "Save" : {
       "localizations" : {
         "es" : {
@@ -9911,16 +9861,6 @@
         }
       }
     },
-    "Send a sample order" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mandar una orden de muestra"
-          }
-        }
-      }
-    },
     "Send a test ticket" : {
       "localizations" : {
         "es" : {
@@ -9937,6 +9877,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Envía otra vez si la reposición sigue siendo correcta."
+          }
+        }
+      }
+    },
+    "Send an order to the kitchen" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mandar una orden a la cocina"
           }
         }
       }
@@ -10177,16 +10127,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Un PIN nuevo cierra la sesión de esta persona en los dispositivos que esté usando."
-          }
-        }
-      }
-    },
-    "Settings saved" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajustes guardados"
           }
         }
       }
@@ -10687,36 +10627,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Empiézalo antes de marcarlo como listo."
-          }
-        }
-      }
-    },
-    "Start over" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Empezar de nuevo"
-          }
-        }
-      }
-    },
-    "Start the demo over?" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Empezar la prueba de nuevo?"
-          }
-        }
-      }
-    },
-    "Start the demo over…" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Empezar la prueba de nuevo…"
           }
         }
       }
@@ -11231,16 +11141,6 @@
         }
       }
     },
-    "Synthetic test data" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Datos de prueba"
-          }
-        }
-      }
-    },
     "System" : {
       "localizations" : {
         "es" : {
@@ -11681,6 +11581,16 @@
         }
       }
     },
+    "The kitchen has 12 open orders. Finish one, then send another." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cocina tiene 12 órdenes abiertas. Termina una y manda otra."
+          }
+        }
+      }
+    },
     "The kitchen is live. Next: stock" : {
       "localizations" : {
         "es" : {
@@ -11857,6 +11767,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El dueño o un gerente puede actualizar el menú desde el punto de venta."
+          }
+        }
+      }
+    },
+    "The practice kitchen has one location. Add locations in your own restaurant." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cocina de práctica tiene un solo local. Agrega locales en tu propio restaurante."
+          }
+        }
+      }
+    },
+    "The practice kitchen is still getting ready. Try again." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cocina de práctica todavía se está preparando. Inténtalo de nuevo."
+          }
+        }
+      }
+    },
+    "The practice kitchen works without a POS. Connect one in your own restaurant." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cocina de práctica funciona sin punto de venta. Conéctalo en tu propio restaurante."
           }
         }
       }
@@ -12047,16 +11987,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esto es de una estación que no tienes asignada."
-          }
-        }
-      }
-    },
-    "This build connects to the Simulated POS only. It sends synthetic tickets through the same path a real POS would use. No real POS is contacted." : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta versión se conecta solo al punto de venta simulado. Manda órdenes de prueba por el mismo camino que usaría uno real. No se contacta ningún punto de venta real."
           }
         }
       }
@@ -12791,22 +12721,22 @@
         }
       }
     },
+    "Try a practice kitchen" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Probar una cocina de práctica"
+          }
+        }
+      }
+    },
     "Try again" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Intentar de nuevo"
-          }
-        }
-      }
-    },
-    "Try the demo restaurant" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Probar el restaurante de prueba"
           }
         }
       }
@@ -13031,12 +12961,12 @@
         }
       }
     },
-    "Use an existing simulator merchant" : {
+    "Use an existing account" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Usar un comercio que ya existe en el simulador"
+            "value" : "Usar una cuenta que ya existe"
           }
         }
       }
@@ -13721,6 +13651,16 @@
         }
       }
     },
+    "You can only send these orders in the practice kitchen." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estas órdenes solo se mandan en la cocina de práctica."
+          }
+        }
+      }
+    },
     "You can try again now." : {
       "localizations" : {
         "es" : {
@@ -13741,12 +13681,12 @@
         }
       }
     },
-    "You get a fresh demo restaurant with full shelves. Tickets, changes and paired devices in this one are left behind." : {
+    "You get full shelves and fresh orders. Current tickets, changes and paired devices are removed." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tienes un restaurante de prueba nuevo con todo el inventario. Las órdenes, los cambios y los dispositivos vinculados de este se quedan atrás."
+            "value" : "Recibes los estantes llenos y órdenes nuevas. Las órdenes, los cambios y los dispositivos vinculados de ahora se quitan."
           }
         }
       }

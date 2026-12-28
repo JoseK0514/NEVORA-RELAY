@@ -21,6 +21,29 @@ final class SignInTransitionTests: RelayUITestCase {
 }
 
 extension SignInTransitionTests {
+    /// Build 3 lost the first tap on every link of the sign-in form, with and without the keyboard.
+    func testEverySignInLinkOpensOnTheFirstTap() {
+        launch(reset: true)
+        waitForFirstScreen()
+        let links = [("go-pair", "pair-code"), ("go-invitation", "invite-code"), ("go-signup", "signup-name"), ("go-forgot-password", "go-recovery-code")]
+        for typing in [false, true] {
+            for (link, opens) in links {
+                if typing {
+                    scroll(to: element("signin-email"), "Email", direction: .down)
+                    element("signin-email").tap()
+                    waitUntil("the cursor is in the email field", timeout: 6) { self.hasCursor("signin-email") }
+                }
+                let row = element(link)
+                scroll(to: row, link)
+                row.tap()
+                XCTAssertTrue(element(opens).waitForExistence(timeout: 8), "\(link) opens \(opens) on the first tap, typing: \(typing)")
+                XCTAssertFalse(element(link).isHittable, "\(link) left the sign-in form")
+                goBack()
+                waitFor(element("signin-submit"), "the sign-in form")
+            }
+        }
+    }
+
     func testTapOutsideSignInFieldsDismissesKeyboardWithoutStealingFocus() {
         launch(reset: true)
         waitForFirstScreen()

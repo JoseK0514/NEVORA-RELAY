@@ -34,7 +34,7 @@ final class DemoRestaurantTests: RelayUITestCase {
         let api = try OwnerAPI(email: email, password: password)
         let first = api.locationId
         tap("demo-start-over")
-        confirmDialog("Start over")
+        confirmDialog("Reset")
         waitUntil("a fresh demo restaurant replaces the first", timeout: 60) {
             guard let now = try? OwnerAPI(email: email, password: password).locationId else { return false }
             return now != first

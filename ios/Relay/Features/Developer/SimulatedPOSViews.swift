@@ -161,7 +161,6 @@ struct SimulatedPOSScreen: View {
             }
         }
         .navigationTitle("Simulated POS")
-        .managerToolbar()
         .task(id: live.changeCount) { await load() }
         .actionFeedback(runner)
     }

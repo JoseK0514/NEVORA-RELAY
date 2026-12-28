@@ -346,8 +346,6 @@ export const SPANISH = {
     'Esta copia de Relay no está configurada para llegar a un servidor, así que todavía no hay dónde iniciar sesión. Pide a quien te dio la app una copia que sí lo esté.',
   'Can’t reach the server': 'No hay conexión con el servidor',
   'Check that this device is connected. Relay keeps trying on its own.': 'Revisa que este dispositivo tenga conexión. Relay sigue intentando solo.',
-  Dev: 'Dev',
-  Demo: 'Demo',
   'Use a kitchen device': 'Usa un dispositivo de la cocina',
   'Your account works on a device the restaurant has paired. Open Relay on that device and enter your PIN.':
     'Tu cuenta funciona en un dispositivo que el restaurante haya vinculado. Abre Relay en ese dispositivo y escribe tu PIN.',

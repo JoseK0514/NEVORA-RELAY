@@ -20,7 +20,7 @@ enum StationPresets {
 struct CategoryRoutingScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
-    @StateObject private var loader = Loader<MenuCatalog>()
+    @StateObject private var loader = Loader<MenuCatalog>("/menu")
     @StateObject private var feedback = ActionRunner()
     let workspace: Workspace
     @State private var editing: MenuCatalog.Category?
@@ -79,7 +79,6 @@ struct CategoryRoutingScreen: View {
         }
         .navigationTitle("Send the menu to stations")
         .navigationBarTitleDisplayMode(.inline)
-        .managerToolbar()
         .task(id: live.changeCount) { await load() }
         .actionFeedback(feedback)
     }
@@ -173,7 +172,7 @@ struct CategoryStationsSheet: View {
 struct TestTicketScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
-    @StateObject private var loader = Loader<SetupProgress>()
+    @StateObject private var loader = Loader<SetupProgress>("/setup")
     @StateObject private var runner = ActionRunner()
     let workspace: Workspace
 
@@ -218,7 +217,6 @@ struct TestTicketScreen: View {
         }
         .navigationTitle("Send a test ticket")
         .navigationBarTitleDisplayMode(.inline)
-        .managerToolbar()
         .task(id: live.changeCount) { await load() }
         // A ticket rung up on the POS arrives on its own time: keep looking while this screen is open.
         .task {
@@ -261,7 +259,7 @@ struct TestTicketScreen: View {
 struct BestSellersScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
-    @StateObject private var loader = Loader<MenuCatalog>()
+    @StateObject private var loader = Loader<MenuCatalog>("/menu")
     @StateObject private var feedback = ActionRunner()
     let workspace: Workspace
     @State private var writing: MenuCatalog.Item?
@@ -336,7 +334,6 @@ struct BestSellersScreen: View {
         }
         .navigationTitle("Recipes for your best sellers")
         .navigationBarTitleDisplayMode(.inline)
-        .managerToolbar()
         .sheet(item: $writing) { item in
             RecipeEditorSheet(existing: nil, menuItem: item) {
                 feedback.confirm(String(localized: "\(item.name) now tracks stock"))
@@ -362,7 +359,7 @@ struct BestSellersScreen: View {
 struct OpeningCountScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
-    @StateObject private var loader = Loader<InventoryList>()
+    @StateObject private var loader = Loader<InventoryList>("/inventory")
     @StateObject private var runner = ActionRunner()
     let workspace: Workspace
     /// What has been typed, by ingredient. A line left empty is not counted.
@@ -457,7 +454,6 @@ struct OpeningCountScreen: View {
         }
         .navigationTitle("Opening count")
         .navigationBarTitleDisplayMode(.inline)
-        .managerToolbar()
         .task(id: live.changeCount) { await load() }
         .actionFeedback(runner)
     }

@@ -4,7 +4,7 @@ import SwiftUI
 struct RecipesScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
-    @StateObject private var loader = Loader<RecipeList>()
+    @StateObject private var loader = Loader<RecipeList>("/recipes")
     @StateObject private var feedback = ActionRunner()
     let workspace: Workspace
     @State private var creating = false
@@ -21,7 +21,7 @@ struct RecipesScreen: View {
                 } else {
                     ForEach(list.recipes) { recipe in
                         NavigationLink {
-                            RecipeDetailScreen(workspace: workspace, recipeId: recipe.id)
+                            RecipeDetailScreen(workspace: workspace, recipe: recipe)
                         } label: {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(recipe.name).font(.headline)
@@ -43,7 +43,6 @@ struct RecipesScreen: View {
             .refreshable { await load() }
         }
         .navigationTitle("Recipes")
-        .managerToolbar()
         .toolbar {
             if workspace.can("recipes.manage") {
                 ToolbarItem(placement: .primaryAction) {
@@ -70,14 +69,25 @@ struct RecipesScreen: View {
 struct RecipeDetailScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
-    @StateObject private var loader = Loader<RecipeList>()
+    @StateObject private var loader: Loader<RecipeList>
     @StateObject private var feedback = ActionRunner()
     /// Read apart from the recipe, so it can fail on its own. It says so then, and what was read before stays.
-    @StateObject private var versions = Loader<RecipeVersions>()
+    @StateObject private var versions: Loader<RecipeVersions>
     @State private var versionsReadAt: Date?
     let workspace: Workspace
-    let recipeId: String
+    /// As the list had it when it was tapped.
+    private let tapped: RecipeList.Recipe
     @State private var editing = false
+
+    init(workspace: Workspace, recipe: RecipeList.Recipe) {
+        self.workspace = workspace
+        tapped = recipe
+        _loader = StateObject(wrappedValue: Loader("/recipes", known: RecipeList(recipes: [recipe])))
+        _versions = StateObject(wrappedValue: Loader("/recipes/\(recipe.id)/versions", known: RecipeVersions(currentOf: recipe)))
+    }
+
+    private var recipeId: String { tapped.id }
+    private var current: RecipeList.Recipe? { loader.value?.recipes.first { $0.id == recipeId } }
 
     var body: some View {
         LoadedContent(loader: loader, retry: load) { list in
@@ -104,28 +114,28 @@ struct RecipeDetailScreen: View {
                     versionsSection
                 }
                 .refreshable { await load() }
-                .toolbar {
-                    if workspace.can("recipes.manage") {
-                        ToolbarItem(placement: .primaryAction) {
-                            Button("Edit") { editing = true }.accessibilityIdentifier("edit-recipe")
-                        }
-                    }
-                }
-                .sheet(isPresented: $editing) {
-                    RecipeEditorSheet(existing: recipe) {
-                        feedback.confirm(String(localized: "New version published. Open tickets keep the version they were released with."))
-                        Task { await load() }
-                    }
-                }
-                .navigationTitle(recipe.name)
             } else {
                 ContentUnavailableView("Recipe not found", systemImage: "book")
             }
         }
+        .navigationTitle((current ?? tapped).name)
         .navigationBarTitleDisplayMode(.inline)
-        .managerToolbar()
+        .toolbar {
+            if workspace.can("recipes.manage") {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Edit") { editing = true }.disabled(current == nil).accessibilityIdentifier("edit-recipe")
+                }
+            }
+        }
+        .sheet(isPresented: $editing) {
+            RecipeEditorSheet(existing: current ?? tapped) {
+                feedback.confirm(String(localized: "New version published. Open tickets keep the version they were released with."))
+                Task { await load() }
+            }
+        }
         .actionFeedback(feedback)
-        .task(id: live.changeCount) { await load() }
+        .task(id: live.changeCount) { await loadRecipe() }
+        .task(id: live.changeCount) { await loadVersions() }
     }
 
     @ViewBuilder private var versionsSection: some View {
@@ -180,8 +190,12 @@ struct RecipeDetailScreen: View {
     }
 
     private func load() async {
-        await loader.load { try await model.get("/recipes") }
+        await loadRecipe()
         await loadVersions()
+    }
+
+    private func loadRecipe() async {
+        await loader.load { try await model.get("/recipes") }
     }
 
     private func loadVersions() async {
@@ -620,7 +634,7 @@ struct RecipeEditorSheet: View {
 struct MenuRoutingScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
-    @StateObject private var loader = Loader<MenuCatalog>()
+    @StateObject private var loader = Loader<MenuCatalog>("/menu")
     let workspace: Workspace
     @StateObject private var feedback = ActionRunner()
     @State private var editing: MenuCatalog.Item?
@@ -680,7 +694,6 @@ struct MenuRoutingScreen: View {
             }
         }
         .navigationTitle("Menu and routing")
-        .managerToolbar()
         .task(id: live.changeCount) { await load() }
         .actionFeedback(feedback)
     }
@@ -797,7 +810,7 @@ struct MenuItemSheet: View {
 struct StationsScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
-    @StateObject private var loader = Loader<MenuCatalog>()
+    @StateObject private var loader = Loader<MenuCatalog>("/menu")
     @StateObject private var runner = ActionRunner()
     let workspace: Workspace
     @State private var adding = false
@@ -887,7 +900,6 @@ struct StationsScreen: View {
             .refreshable { await load() }
         }
         .navigationTitle("Stations")
-        .managerToolbar()
         .toolbar {
             if workspace.can("config.manage") {
                 ToolbarItem(placement: .primaryAction) {

@@ -58,7 +58,6 @@ struct AddLocationScreen: View {
         }
         .navigationTitle("Add location")
         .navigationBarTitleDisplayMode(.inline)
-        .managerToolbar()
         .actionFeedback(runner)
     }
 

@@ -16,7 +16,7 @@ struct StockStatusBadge: View {
 struct InventoryScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
-    @StateObject private var loader = Loader<InventoryList>()
+    @StateObject private var loader = Loader<InventoryList>("/inventory")
     let workspace: Workspace
     @StateObject private var feedback = ActionRunner()
     @State private var adding = false
@@ -66,7 +66,7 @@ struct InventoryScreen: View {
                     FormSection {
                         ForEach(shown) { ingredient in
                             NavigationLink {
-                                IngredientDetailScreen(workspace: workspace, ingredientId: ingredient.id)
+                                IngredientDetailScreen(workspace: workspace, row: ingredient)
                             } label: {
                                 IngredientRow(ingredient: ingredient)
                             }
@@ -101,7 +101,6 @@ struct InventoryScreen: View {
             .refreshable { await load() }
         }
         .navigationTitle("Inventory")
-        .managerToolbar()
         .searchable(text: $search, prompt: Text("Ingredient"))
         .toolbar {
             if workspace.can("inventory.manage") {
@@ -235,12 +234,14 @@ struct AddIngredientSheet: View {
 struct IngredientDetailScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
-    @StateObject private var loader = Loader<IngredientDetail>()
+    @StateObject private var loader: Loader<IngredientDetail>
     @StateObject private var runner = ActionRunner()
     let workspace: Workspace
     let ingredientId: String
+    /// What the tapped row called it, so the page has its title from the start.
+    private let name: String?
     /// The everyday screen (figures and the three things people record) or the records behind it.
-    var mode: Mode = .summary
+    private let mode: Mode
     @State private var sheet: StockSheet?
     @State private var correcting: IngredientDetail.Movement?
     @State private var voiding: IngredientDetail.Count?
@@ -250,6 +251,23 @@ struct IngredientDetailScreen: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     enum Mode { case summary, records }
+
+    init(workspace: Workspace, ingredientId: String, name: String?, mode: Mode = .summary) {
+        self.workspace = workspace
+        self.ingredientId = ingredientId
+        self.name = name
+        self.mode = mode
+        _loader = StateObject(wrappedValue: Loader("/inventory/\(ingredientId)"))
+    }
+
+    /// From the stock list, whose row already has the figures.
+    init(workspace: Workspace, row: InventoryList.Ingredient) {
+        self.workspace = workspace
+        ingredientId = row.id
+        name = row.name
+        mode = .summary
+        _loader = StateObject(wrappedValue: Loader("/inventory/\(row.id)", known: IngredientDetail(row)))
+    }
 
     enum StockSheet: Identifiable {
         case receive, spoilage, countNow, record(IngredientDetail.Count), conversion, threshold, rename
@@ -298,6 +316,11 @@ struct IngredientDetailScreen: View {
                             .foregroundStyle(Color.quiet)
                             .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("stock-today")
+                        } else if loader.partial {
+                            // Its place is kept, so the rows under it stay where they are.
+                            Text("Used today \(Quantity.display("0", unit: ingredient.baseUnit))")
+                                .font(.subheadline)
+                                .hidden()
                         }
                     } footer: {
                         if ingredient.estimated {
@@ -392,7 +415,7 @@ struct IngredientDetailScreen: View {
                 if mode == .summary {
                     FormSection {
                         NavigationLink {
-                            IngredientDetailScreen(workspace: workspace, ingredientId: ingredientId, mode: .records)
+                            IngredientDetailScreen(workspace: workspace, ingredientId: ingredientId, name: ingredient.name, mode: .records)
                         } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Details")
@@ -409,7 +432,7 @@ struct IngredientDetailScreen: View {
                     FormSection("Reserved for tickets") {
                         ForEach(detail.reservations) { reservation in
                             RowLink(allowed: workspace.can("orders.view")) {
-                                OrderDetailScreen(workspace: workspace, orderId: reservation.orderId)
+                                OrderDetailScreen(workspace: workspace, orderId: reservation.orderId, reference: reservation.orderReference)
                             } label: {
                                 ValueRow(label: ["#\(reservation.orderReference)", reservation.itemName, String(localized: "portion \(reservation.portionNo)")]
                                              .compactMap { $0 }.joined(separator: " · "),
@@ -517,9 +540,8 @@ struct IngredientDetailScreen: View {
                 }
             }
         }
-        .navigationTitle(mode == .records ? String(localized: "Details") : loader.value?.ingredient.name ?? (loader.error == nil ? "" : String(localized: "Ingredient")))
+        .navigationTitle(mode == .records ? String(localized: "Details") : loader.value?.ingredient.name ?? name ?? String(localized: "Ingredient"))
         .navigationBarTitleDisplayMode(.inline)
-        .managerToolbar()
         .task(id: live.changeCount) { await load() }
         .actionFeedback(runner)
         .sheet(item: $correcting) { movement in
@@ -651,7 +673,7 @@ struct IngredientDetailScreen: View {
 
         Group {
             if let orderId = movement.orderId, workspace.can("orders.view") {
-                NavigationLink { OrderDetailScreen(workspace: workspace, orderId: orderId) } label: { content }
+                NavigationLink { OrderDetailScreen(workspace: workspace, orderId: orderId, reference: movement.orderReference) } label: { content }
             } else {
                 content
             }

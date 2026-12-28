@@ -34,7 +34,7 @@ enum PermissionText {
 struct TeamScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
-    @StateObject private var loader = Loader<Team>()
+    @StateObject private var loader = Loader<Team>("/team")
     @StateObject private var runner = ActionRunner()
     let workspace: Workspace
     @State private var inviting = false
@@ -96,7 +96,6 @@ struct TeamScreen: View {
             Text("The code for \(invitation.displayName) stops working. You can invite them again later.")
         }
         .navigationTitle("Team")
-        .managerToolbar()
         .toolbar {
             if workspace.can("team.manage") {
                 ToolbarItem(placement: .primaryAction) {
@@ -537,7 +536,7 @@ struct MemberSheet: View {
 struct DevicesScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
-    @StateObject private var loader = Loader<DeviceList>()
+    @StateObject private var loader = Loader<DeviceList>("/devices")
     @StateObject private var runner = ActionRunner()
     let workspace: Workspace
     @State private var pairing = false
@@ -612,7 +611,6 @@ struct DevicesScreen: View {
             }
         }
         .navigationTitle("Devices")
-        .managerToolbar()
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button { pairing = true } label: { Label("Pair a device", systemImage: "plus") }

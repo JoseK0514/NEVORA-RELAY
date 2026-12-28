@@ -90,7 +90,6 @@ struct MyAccountScreen: View {
         }
         .legalSheet($legalPage)
         .navigationTitle("My account")
-        .managerToolbar()
         .actionFeedback(runner)
         .refreshable { await model.reloadSession() }
         .navigationDestination(isPresented: $changingEmail) {
@@ -208,7 +207,6 @@ struct ChangeEmailScreen: View {
         }
         .navigationTitle("Change email")
         .navigationBarTitleDisplayMode(.inline)
-        .managerToolbar()
         .actionFeedback(runner)
         .onChange(of: email) { _, _ in problem = nil }
         .onChange(of: password) { _, now in if !now.isEmpty { passwordProblem = nil } }
@@ -304,7 +302,6 @@ struct CreatePasswordScreen: View {
         }
         .navigationTitle("Create a password")
         .navigationBarTitleDisplayMode(.inline)
-        .managerToolbar()
         .actionFeedback(runner)
         .navigationDestination(item: $step) { step in
             EmailCodeView(step: step, purpose: .proof, title: String(localized: "Create a password"), minimumPassword: model.minimumPasswordLength,
@@ -333,7 +330,7 @@ struct CreatePasswordScreen: View {
 /// Every device where this person is signed in. This one first.
 struct SignInsScreen: View {
     @EnvironmentObject private var model: AppModel
-    @StateObject private var loader = Loader<SignInList>()
+    @StateObject private var loader = Loader<SignInList>("/auth/sessions")
     @StateObject private var runner = ActionRunner()
     @State private var ending: SignInList.SignIn?
     @State private var endingOthers = false
@@ -360,7 +357,6 @@ struct SignInsScreen: View {
         }
         .navigationTitle("Where you’re signed in")
         .navigationBarTitleDisplayMode(.inline)
-        .managerToolbar()
         .actionFeedback(runner)
         .task { await load() }
         .confirmationDialog(endingOthersTitle, isPresented: $endingOthers, titleVisibility: .visible) {
@@ -469,9 +465,8 @@ struct ChangePinScreen: View {
                 ActionButton(title: String(localized: "Save PIN"), pending: runner.isPending("pin")) { save() }
                     .formButton()
                     .accessibilityIdentifier("pin-save")
-                if saved {
-                    Label("PIN saved", systemImage: "checkmark.circle.fill").foregroundStyle(Color.statusGood).accessibilityIdentifier("pin-saved")
-                }
+            } footer: {
+                if saved { SaveNote(text: String(localized: "PIN saved"), identifier: "pin-saved") }
             }
         }
         // Typing again means a new, unsaved PIN: the earlier confirmation no longer describes the form.
@@ -482,7 +477,6 @@ struct ChangePinScreen: View {
         .onChange(of: again) { _, now in if !now.isEmpty { problem = nil } }
         .navigationTitle("My PIN")
         .navigationBarTitleDisplayMode(.inline)
-        .managerToolbar()
         .actionFeedback(runner)
     }
 
@@ -499,7 +493,7 @@ struct ChangePinScreen: View {
         if again.isEmpty { return refuse(String(localized: "Enter the same PIN again."), .again) }
         if pin != again { return refuse(String(localized: "The two PINs don’t match."), .again) }
         Task {
-            let ok = await runner.run("pin", success: String(localized: "PIN saved")) {
+            let ok = await runner.run("pin") {
                 do {
                     try await model.command("access.setPin", ["pin": .string(pin)])
                 } catch let error as APIError where error.code == "INVALID_PIN" {
@@ -514,6 +508,7 @@ struct ChangePinScreen: View {
                 pin = ""
                 again = ""
                 saved = true
+                announce(String(localized: "PIN saved"))
             }
         }
     }
@@ -579,7 +574,6 @@ struct RecoveryCodeScreen: View {
         .onChange(of: password) { _, now in if !now.isEmpty { problem = nil } }
         .navigationTitle("Recovery code")
         .navigationBarTitleDisplayMode(.inline)
-        .managerToolbar()
         .actionFeedback(runner)
         .navigationDestination(item: $step) { step in
             EmailCodeView(step: step, purpose: .proof, button: String(localized: "Make a new code"),
@@ -683,9 +677,8 @@ struct ChangePasswordScreen: View {
                 ActionButton(title: String(localized: "Change password"), pending: runner.isPending("password")) { save() }
                     .formButton()
                     .accessibilityIdentifier("password-save")
-                if saved {
-                    Label("Password changed", systemImage: "checkmark.circle.fill").foregroundStyle(Color.statusGood).accessibilityIdentifier("password-changed")
-                }
+            } footer: {
+                if saved { SaveNote(text: String(localized: "Password changed"), identifier: "password-changed") }
             }
         }
         // Typing again means another, unsaved change: the earlier confirmation no longer describes the form.
@@ -696,7 +689,6 @@ struct ChangePasswordScreen: View {
         .onChange(of: current) { _, now in if !now.isEmpty, problem?.field == .current { problem = nil } }
         .navigationTitle("Change password")
         .navigationBarTitleDisplayMode(.inline)
-        .managerToolbar()
         .actionFeedback(runner)
         .sheet(item: $code) { code in
             OneTimeCodeView(title: String(localized: "Recovery code"),
@@ -713,7 +705,7 @@ struct ChangePasswordScreen: View {
         }
         problem = nil
         Task {
-            let ok = await runner.run("password", success: String(localized: "Password changed")) {
+            let ok = await runner.run("password") {
                 do {
                     code = try await model.changePassword(current: current, new: new).map(IdentifiedText.init(text:))
                 } catch let error as APIError where error.code == "WRONG_PASSWORD" {
@@ -731,6 +723,7 @@ struct ChangePasswordScreen: View {
                 current = ""
                 new = ""
                 saved = true
+                announce(String(localized: "Password changed"))
             }
         }
     }

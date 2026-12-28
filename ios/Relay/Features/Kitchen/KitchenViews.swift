@@ -8,7 +8,6 @@ enum BoardMode {
 struct KitchenShell: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
-    @Environment(\.horizontalSizeClass) private var sizeClass
     let workspace: Workspace
     let mode: BoardMode
     @State private var confirmSignOut = false
@@ -32,9 +31,6 @@ struct KitchenShell: View {
                         } else {
                             Button("Sign out") { confirmSignOut = true }
                         }
-                    }
-                    ToolbarItem(placement: .topBarTrailing) {
-                        if let label = model.environmentLabel { EnvironmentBadge(label: label, compact: sizeClass == .compact) }
                     }
                 }
                 .confirmationDialog("Sign out of the kitchen board?", isPresented: $confirmSignOut, titleVisibility: .visible) {

@@ -60,7 +60,7 @@ struct TodayScreen: View {
     @EnvironmentObject private var live: LiveStore
     // The numbers and their lists read the same response. Keep it visible during
     // navigation while the destination refreshes, including the late-ticket timer.
-    @StateObject private var loader = Loader<TodaySnapshot>()
+    @StateObject private var loader = Loader<TodaySnapshot>("/today")
     @StateObject private var demoRunner = ActionRunner()
     let workspace: Workspace
     @State private var atEnd = false
@@ -85,7 +85,6 @@ struct TodayScreen: View {
             }
         }
         .navigationTitle("Today")
-        .managerToolbar()
         .actionFeedback(demoRunner)
     }
 
@@ -412,7 +411,7 @@ private struct OldTicketRow: View {
 
     var body: some View {
         RowLink(allowed: workspace.can("orders.view")) {
-            OrderDetailScreen(workspace: workspace, orderId: ticket.orderId)
+            OrderDetailScreen(workspace: workspace, orderId: ticket.orderId, reference: ticket.displayReference)
         } label: {
             NameAndMore {
                 VStack(alignment: .leading, spacing: 4) {
@@ -453,7 +452,6 @@ struct TodayListScreen: View {
         }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
-        .managerToolbar()
     }
 
     private var title: String {
@@ -483,7 +481,7 @@ struct TodayListScreen: View {
             FormSection {
                 ForEach(rows) { ticket in
                     NavigationLink {
-                        OrderDetailScreen(workspace: workspace, orderId: ticket.orderId)
+                        OrderDetailScreen(workspace: workspace, orderId: ticket.orderId, reference: ticket.displayReference)
                     } label: {
                         ticketRow(ticket)
                     }
@@ -530,7 +528,7 @@ struct TodayListScreen: View {
             FormSection {
                 ForEach(rows) { ticket in
                     NavigationLink {
-                        OrderDetailScreen(workspace: workspace, orderId: ticket.orderId)
+                        OrderDetailScreen(workspace: workspace, orderId: ticket.orderId, reference: ticket.displayReference)
                     } label: {
                         ticketRow(ticket)
                     }
@@ -620,7 +618,7 @@ struct TodayListScreen: View {
             FormSection {
                 ForEach(today.remakes) { remake in
                     NavigationLink {
-                        OrderDetailScreen(workspace: workspace, orderId: remake.orderId)
+                        OrderDetailScreen(workspace: workspace, orderId: remake.orderId, reference: remake.displayReference)
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(remake.itemName ?? String(localized: "Item")).font(.headline)
@@ -655,7 +653,7 @@ struct TodayListScreen: View {
             FormSection {
                 ForEach(today.low) { item in
                     NavigationLink {
-                        IngredientDetailScreen(workspace: workspace, ingredientId: item.ingredientId)
+                        IngredientDetailScreen(workspace: workspace, ingredientId: item.ingredientId, name: item.name)
                     } label: {
                         NameAndMore {
                             VStack(alignment: .leading, spacing: 4) {
@@ -712,13 +710,13 @@ struct TodayListScreen: View {
         .accessibilityElement(children: .combine)
         if let orderId = item.orderId, workspace.can("orders.view") {
             NavigationLink {
-                OrderDetailScreen(workspace: workspace, orderId: orderId)
+                OrderDetailScreen(workspace: workspace, orderId: orderId, reference: item.displayReference)
             } label: {
                 label
             }
         } else if let ingredientId = item.ingredientId, workspace.can("inventory.view") {
             NavigationLink {
-                IngredientDetailScreen(workspace: workspace, ingredientId: ingredientId)
+                IngredientDetailScreen(workspace: workspace, ingredientId: ingredientId, name: item.name)
             } label: {
                 label
             }

@@ -67,7 +67,6 @@ struct DeleteAccountScreen: View {
         .navigationTitle("Delete account")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(runner.isPending("delete"))
-        .managerToolbar()
         .actionFeedback(runner)
         .onChange(of: password) { _, now in if !now.isEmpty { problem = nil } }
         .onChange(of: plan) { _, _ in choiceProblem = nil }

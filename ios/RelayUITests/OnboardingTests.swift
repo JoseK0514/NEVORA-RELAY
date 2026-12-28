@@ -21,8 +21,7 @@ final class OnboardingTests: RelayUITestCase {
 
         launch(reset: true)
         waitForFirstScreen("signin-submit", "the sign-in screen")
-        let badge = waitFor(element("environment-badge"), "the environment badge")
-        try assertDemoBadge(badge)
+        try assertDevelopmentServer()
         capture("01-welcome")
 
         // Account and restaurant.

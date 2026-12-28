@@ -597,14 +597,9 @@ export const MANAGE = {
   'The POS didn’t send its locations. %@': 'El punto de venta no mandó sus locales. %@',
   'The POS didn’t send its locations.': 'El punto de venta no mandó sus locales.',
   'Connect POS': 'Conectar punto de venta',
-  'This build connects to the Simulated POS only. It sends synthetic tickets through the same path a real POS would use. No real POS is contacted.':
-    'Esta versión se conecta solo al punto de venta simulado. Manda órdenes de prueba por el mismo camino que usaría uno real. No se contacta ningún punto de venta real.',
-  'Use an existing simulator merchant': 'Usar un comercio que ya existe en el simulador',
   'Merchant ID': 'ID del comercio',
   'API key': 'Clave API',
   'Signing secret': 'Secreto de firma',
-  'Credentials are stored encrypted on the server and never shown again.': 'Estos datos se guardan cifrados en el servidor y no se vuelven a mostrar.',
-  'A new synthetic merchant with a sample menu is created for this location.': 'Se crea para este local un comercio de prueba con un menú de muestra.',
   'Open': 'Abierto',
   'Resolved': 'Resuelto',
   'No open exceptions': 'No hay avisos abiertos',
@@ -682,15 +677,8 @@ export const MANAGE = {
   'Target time per order': 'Tiempo meta por orden',
   'From when an order reaches the kitchen until it is handed off. An order that takes longer counts as late on Today, and its clock in the kitchen changes colour at this time.':
     'Desde que la orden llega a la cocina hasta que se entrega. Si tarda más, cuenta como tarde en Hoy, y su reloj en la cocina cambia de color.',
-  'Settings saved': 'Ajustes guardados',
   'Saved': 'Guardado',
   'Changes not saved yet': 'Cambios sin guardar',
-  'About this build': 'Sobre esta versión',
-  'Environment': 'Entorno',
-  'POS provider': 'Punto de venta',
-  'Data': 'Datos',
-  'Synthetic test data': 'Datos de prueba',
-  'Live': 'Reales',
   'City or region': 'Ciudad o región',
   'This location was restored from a backup.': 'Este local se restauró desde una copia de seguridad.',
   'Anything done after the backup was taken may be missing. Confirm each order and stock balance below, then resume.':
@@ -875,7 +863,7 @@ export const MANAGE = {
     'Aquí aparece la comida que se cayó o salió mal, y el inventario registrado como desperdicio.',
   'A dropped or wrongly made item is listed as the item. Stock thrown away before it was used is listed as the ingredient.':
     'Lo que se cayó o salió mal aparece como plato. Lo que se tiró antes de usarlo aparece como ingrediente.',
-  // Locations, the demo and the first steps
+  // Locations and the first steps
   'Name, e.g. Harbor branch': 'Nombre, por ejemplo: Local del puerto',
   'The new location starts empty, with its own menu, stations, stock, devices and team. Nothing changes at the others.':
     'El local nuevo empieza vacío, con su propio menú, estaciones, inventario, dispositivos y equipo. En los demás no cambia nada.',
@@ -883,24 +871,34 @@ export const MANAGE = {
     'Las órdenes después de medianoche y antes de esta hora cuentan para el día anterior. Puedes cambiar las dos cosas después.',
   'Relay opens the new location when it is ready. Go back to this one under Setup, then Switch location.':
     'Relay abre el local nuevo cuando está listo. Vuelve a este en Ajustes, luego Cambiar de local.',
-  'Open the demo restaurant': 'Abrir el restaurante de prueba',
-  'Try the demo restaurant': 'Probar el restaurante de prueba',
-  'Getting the demo restaurant ready': 'Preparando el restaurante de prueba',
-  'A sample kitchen with sample orders, for showing Relay and training staff. It has its own stock and records.':
-    'Una cocina de muestra con órdenes de muestra, para enseñar Relay y practicar. Tiene su propio inventario y sus registros.',
-  'Send a sample order': 'Mandar una orden de muestra',
   'Sending': 'Mandando',
-  'Start the demo over…': 'Empezar la prueba de nuevo…',
-  'Getting a fresh demo ready': 'Preparando una prueba nueva',
-  'Start over': 'Empezar de nuevo',
-  'You get a fresh demo restaurant with full shelves. Tickets, changes and paired devices in this one are left behind.':
-    'Tienes un restaurante de prueba nuevo con todo el inventario. Las órdenes, los cambios y los dispositivos vinculados de este se quedan atrás.',
+  // The practice kitchen and its POS
+  'Relay Kitchen': 'Relay Kitchen',
+  'Main kitchen': 'Cocina principal',
+  'Practice POS': 'Punto de venta de práctica',
+  'Use an existing account': 'Usar una cuenta que ya existe',
+  'Relay stores these encrypted and never shows them again.': 'Relay los guarda cifrados y no los vuelve a mostrar.',
+  'Connects Relay’s practice POS, with a ready menu. Your own POS comes later.':
+    'Conecta el punto de venta de práctica de Relay, con un menú listo. El tuyo viene después.',
+  'Open the practice kitchen': 'Abrir la cocina de práctica',
+  'Try a practice kitchen': 'Probar una cocina de práctica',
+  'Getting the practice kitchen ready': 'Preparando la cocina de práctica',
+  'Send an order to the kitchen': 'Mandar una orden a la cocina',
+  'Order %@ is on its way to the kitchen': 'La orden %@ va camino a la cocina',
+  'Reset this kitchen…': 'Restablecer esta cocina…',
+  'Reset this kitchen?': '¿Restablecer esta cocina?',
+  'Reset': 'Restablecer',
+  'You get full shelves and fresh orders. Current tickets, changes and paired devices are removed.':
+    'Recibes los estantes llenos y órdenes nuevas. Las órdenes, los cambios y los dispositivos vinculados de ahora se quitan.',
+  'You can only send these orders in the practice kitchen.': 'Estas órdenes solo se mandan en la cocina de práctica.',
+  'The kitchen has 12 open orders. Finish one, then send another.': 'La cocina tiene 12 órdenes abiertas. Termina una y manda otra.',
+  'The practice kitchen has one location. Add locations in your own restaurant.':
+    'La cocina de práctica tiene un solo local. Agrega locales en tu propio restaurante.',
+  'The practice kitchen works without a POS. Connect one in your own restaurant.':
+    'La cocina de práctica funciona sin punto de venta. Conéctalo en tu propio restaurante.',
+  'The practice kitchen is still getting ready. Try again.': 'La cocina de práctica todavía se está preparando. Inténtalo de nuevo.',
   'Go to %@': 'Ir a %@',
   'Set up your own restaurant': 'Configurar tu propio restaurante',
-  'Demo restaurant': 'Restaurante de prueba',
-  'Everything here is a sample. No POS is connected and nothing touches a real restaurant.':
-    'Aquí todo es de muestra. No hay punto de venta conectado y nada toca un restaurante real.',
-  'Sample order %@ is on its way to the kitchen': 'La orden de muestra %@ va camino a la cocina',
   'Choose your stations first, then come back to send the menu to them.': 'Primero elige tus estaciones, y luego vuelve para mandarles el menú.',
   'Categories from your POS': 'Categorías de tu punto de venta',
   'Every item in a category goes to the stations you choose. An item with more than one station is ready only when each has marked it ready.':
@@ -989,7 +987,6 @@ export const MANAGE = {
   'Open order #%@': 'Abrir la orden n.º %@',
   'Orders for this day': 'Órdenes de este día',
   'See all %lld': 'Ver los %lld',
-  'Start the demo over?': '¿Empezar la prueba de nuevo?',
   'Sign out without creating the restaurant?': '¿Cerrar sesión sin crear el restaurante?',
   'Grill': 'Parrilla',
   'Fryer': 'Freidora',

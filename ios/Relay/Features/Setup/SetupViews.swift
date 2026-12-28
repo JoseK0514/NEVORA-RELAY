@@ -82,9 +82,6 @@ struct CreateRestaurantView: View {
                         Button("Cancel") { dismiss() }.disabled(runner.busy)
                     }
                 }
-                if let label = model.environmentLabel {
-                    ToolbarItem(placement: .topBarTrailing) { EnvironmentBadge(label: label) }
-                }
             }
             .actionFeedback(runner)
             // Not while the answer is on its way: it could no longer be shown.
@@ -102,7 +99,7 @@ struct CreateRestaurantView: View {
 struct SetupScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
-    @StateObject private var loader = Loader<SetupProgress>()
+    @StateObject private var loader = Loader<SetupProgress>("/setup")
     @StateObject private var feedback = ActionRunner()
     let workspace: Workspace
     @State private var connecting = false
@@ -150,7 +147,6 @@ struct SetupScreen: View {
             .refreshable { await load() }
         }
         .navigationTitle("Setup checklist")
-        .managerToolbar()
         .sheet(isPresented: $connecting) {
             ConnectPOSSheet { outcome in
                 switch outcome {

@@ -95,6 +95,18 @@ struct ServerMeta: Decodable {
     var allowsSignUp: Bool { environment.name != "acceptance" }
 }
 
+/// The server made the practice kitchen with names that people do not see.
+enum PracticeKitchen {
+    static func shown(_ name: String) -> String {
+        switch name {
+        case "Demo restaurant": return String(localized: "Relay Kitchen")
+        case "Sample kitchen": return String(localized: "Main kitchen")
+        case "Simulated POS", "Sample orders": return String(localized: "Practice POS")
+        default: return name
+        }
+    }
+}
+
 struct SessionOverview: Decodable {
     struct User: Decodable {
         let id: String
@@ -120,7 +132,7 @@ struct SessionOverview: Decodable {
     }
     struct Location: Decodable, Identifiable, Hashable {
         let id: String
-        let name: String
+        private let givenName: String
         let timezone: String
         let serviceDayCutoff: String
         /// Minutes a ticket may take before it counts as late. Absent from an older server.
@@ -129,17 +141,30 @@ struct SessionOverview: Decodable {
         let status: String
         let permissions: [String]
         let stationIds: [String]?
+
+        private enum CodingKeys: String, CodingKey {
+            case id, timezone, serviceDayCutoff, targetTicketMinutes, authorityEpoch, status, permissions, stationIds
+            case givenName = "name"
+        }
+
+        var name: String { PracticeKitchen.shown(givenName) }
     }
     struct Business: Decodable, Identifiable {
         let id: String
-        let name: String
+        private let givenName: String
         let synthetic: Bool
-        /// The demo restaurant with sample orders. Absent from an older server.
+        /// The practice kitchen, with orders of its own. Absent from an older server.
         let demo: Bool?
         let role: String
         let membershipId: String
         let locations: [Location]
 
+        private enum CodingKeys: String, CodingKey {
+            case id, synthetic, demo, role, membershipId, locations
+            case givenName = "name"
+        }
+
+        var name: String { PracticeKitchen.shown(givenName) }
         var isDemo: Bool { demo == true }
     }
     struct Environment: Decodable {
@@ -195,12 +220,20 @@ struct DeviceContext: Decodable {
         var id: String { membershipId }
     }
     let device: Device
-    let businessName: String
-    let locationName: String
+    private let givenBusinessName: String
+    private let givenLocationName: String
     let stations: [StationRef]
     let staff: [Staff]
     /// People whose own PIN may remove this device's pairing from its lock screen.
     let canUnpair: [Staff]
+
+    private enum CodingKeys: String, CodingKey {
+        case device, stations, staff, canUnpair
+        case givenBusinessName = "businessName", givenLocationName = "locationName"
+    }
+
+    var businessName: String { PracticeKitchen.shown(givenBusinessName) }
+    var locationName: String { PracticeKitchen.shown(givenLocationName) }
 }
 
 struct StationRef: Decodable, Identifiable, Hashable {
@@ -866,6 +899,21 @@ struct IngredientDetail: Decodable {
     let nextBeforeSequence: Int?
     let counts: [Count]
     let usedByRecipes: [RecipeUse]
+
+    /// What the row in the stock list already says, so the page is there as soon as the row is tapped.
+    /// Nil when a count is open: that is a whole section the row knows nothing about.
+    init?(_ row: InventoryList.Ingredient) {
+        guard row.openCountId == nil else { return nil }
+        ingredient = Ingredient(id: row.id, name: row.name, baseUnit: row.baseUnit, dimension: row.dimension, lowStockThreshold: row.lowStockThreshold,
+                                active: true, onHand: row.onHand, reserved: row.reserved, available: row.available, status: row.status,
+                                quarantined: row.quarantined, estimated: row.estimated, usedToday: nil, wastedToday: nil)
+        conversions = []
+        reservations = []
+        movements = []
+        nextBeforeSequence = nil
+        counts = []
+        usedByRecipes = []
+    }
 }
 
 struct RecipeList: Decodable {
@@ -921,6 +969,13 @@ struct RecipeVersions: Decodable {
         let openTickets: Int
     }
     let versions: [Version]
+
+    /// The version in use, which the recipe itself already tells. The earlier ones follow it.
+    init?(currentOf recipe: RecipeList.Recipe) {
+        guard let id = recipe.currentVersionId, let number = recipe.versionNumber, let at = recipe.publishedAt else { return nil }
+        let components = recipe.components.map { Component(ingredient: $0.ingredient, baseUnit: $0.baseUnit, baseQuantity: $0.baseQuantity) }
+        versions = [Version(id: id, versionNumber: number, current: true, publishedAt: at, publishedBy: recipe.publishedBy, components: components, openTickets: 0)]
+    }
 }
 
 struct MenuCatalog: Decodable {

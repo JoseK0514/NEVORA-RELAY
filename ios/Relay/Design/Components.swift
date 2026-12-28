@@ -221,37 +221,6 @@ struct ButtonWords: View {
     }
 }
 
-/// Marks non-production builds and synthetic data wherever staff could mistake them for the real thing.
-struct EnvironmentBadge: View {
-    let label: String
-    /// Shows only the environment name, "Dev" for Development, where a title shares the bar. The full
-    /// word cut off longer titles on iPhone.
-    var compact = false
-
-    private var shown: String {
-        guard compact else { return label }
-        let name = label.components(separatedBy: " · ").first ?? label
-        return name == "Development" ? String(localized: "Dev") : name
-    }
-
-    var body: some View {
-        Text(shown)
-            .font(.caption.weight(.semibold))
-            .lineLimit(1)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(Color.orange.opacity(0.2), in: Capsule())
-            .overlay(Capsule().strokeBorder(Color.orange.opacity(0.6), lineWidth: 1))
-            // A bar cannot grow with the text, so the badge stops growing where it would be cut off
-            // and offers the full label in the large content viewer and to VoiceOver instead.
-            .dynamicTypeSize(...DynamicTypeSize.xLarge)
-            .fixedSize()
-            .accessibilityShowsLargeContentViewer { Text(label) }
-            .accessibilityLabel(Text("Environment: \(label)"))
-            .accessibilityIdentifier("environment-badge")
-    }
-}
-
 /// A full-width notice at the top of a screen.
 struct Banner: View {
     let text: String
@@ -292,7 +261,8 @@ private struct WaitStages: ViewModifier {
             .opacity(visible ? 1 : 0)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: visible)
             .task {
-                try? await Task.sleep(for: .milliseconds(180))
+                // Longer than a page takes to slide in: most answers are there by then.
+                try? await Task.sleep(for: .milliseconds(500))
                 guard !Task.isCancelled else { return }
                 visible = true
                 try? await Task.sleep(for: .seconds(7))
@@ -392,31 +362,89 @@ struct NothingFound: View {
     }
 }
 
-/// Loads one server response and keeps the last good copy while it reloads.
+/// The last answers of the server while one person is in one restaurant, so a page that was read
+/// before opens complete. It is read again right away. Nothing here outlives the session or is written down.
+@MainActor
+enum KeptAnswers {
+    private static var answers: [String: (value: Any, at: ContinuousClock.Instant)] = [:]
+    /// Goes up when the person or the place changes: an answer asked for before that is not kept after it.
+    private(set) static var turn = 0
+    /// Longer ago than this, a page waits for the new answer instead of showing the old one first.
+    static let lifetime: Duration = .seconds(600)
+
+    static func last<Value>(_ name: String, now: ContinuousClock.Instant = .now) -> Value? {
+        guard let kept = answers[name], now - kept.at < lifetime else { return nil }
+        return kept.value as? Value
+    }
+
+    static func keep(_ value: Any, as name: String, askedIn asked: Int, at: ContinuousClock.Instant = .now) {
+        guard asked == turn else { return }
+        answers[name] = (value, at)
+    }
+
+    static func drop(_ name: String) { answers[name] = nil }
+
+    static func forget() {
+        answers = [:]
+        turn += 1
+    }
+}
+
+/// Loads one server response and keeps the last good copy while it reloads. With a name, a page opened
+/// again starts from the answer it had before; `known` is what the row that was tapped already said.
 @MainActor
 final class Loader<Value>: ObservableObject {
     @Published private(set) var value: Value?
+    /// True while the page shows only what the tapped row said, until the first answer.
+    @Published private(set) var partial = false
+    private let name: String?
+    /// Requests are numbered, so an answer that comes late does not replace a newer one.
+    private var asked = 0
+    private var answered = 0
+
+    init(_ name: String? = nil, known: Value? = nil) {
+        self.name = name
+        value = name.flatMap { KeptAnswers.last($0) }
+        guard value == nil, let known else { return }
+        value = known
+        partial = true
+    }
+
     @Published private(set) var error: String?
     @Published private(set) var denied = false
     @Published private(set) var loading = false
     /// True when the copy on screen could not be refreshed.
     @Published private(set) var stale = false
 
-    func load(_ fetch: () async throws -> Value) async {
+    /// `keep` is false for an answer the page would not open with, such as a filtered list.
+    func load(keep: Bool = true, _ fetch: () async throws -> Value) async {
+        asked += 1
+        let mine = asked
+        let turn = KeptAnswers.turn
         loading = true
-        defer { loading = false }
+        defer { if mine == asked { loading = false } }
         do {
-            value = try await fetch()
+            let answer = try await fetch()
+            // A newer request was answered already: this one says how things were before it.
+            guard mine > answered else { return }
+            answered = mine
+            value = answer
+            partial = false
+            if keep, let name { KeptAnswers.keep(answer, as: name, askedIn: turn) }
             error = nil
             denied = false
             stale = false
         } catch is CancellationError {
             // The screen went away or a newer load replaced this one.
         } catch let apiError as APIError where apiError.status == 403 {
+            guard mine > answered else { return }
+            answered = mine
+            if let name { KeptAnswers.drop(name) }
             value = nil
             denied = true
             error = apiError.message
         } catch {
+            guard mine > answered else { return }
             self.error = error.userMessage
             stale = value != nil
         }
@@ -429,10 +457,18 @@ struct LoadedContent<Value, Content: View>: View {
     @ObservedObject var loader: Loader<Value>
     let retry: () async -> Void
     @ViewBuilder let content: (Value) -> Content
+    @Environment(\.isPresented) private var isPresented
+    /// The page has finished sliding in. What arrives before that waits for it, so nothing changes on the way.
+    @State private var settled = false
+    /// Something was drawn while there was no content, so the content fades in instead of cutting in.
+    @State private var waited = false
+
+    private var mayChange: Bool { settled || !waited || !isPresented }
 
     var body: some View {
-        if let value = loader.value {
+        if let value = loader.value, mayChange {
             content(value)
+                .modifier(ArrivesSoftly(waited: waited))
                 .safeAreaInset(edge: .top, spacing: 0) {
                     if loader.stale {
                         Banner(text: String(localized: "Showing the last loaded information. It may be out of date."), tone: .warning,
@@ -442,21 +478,41 @@ struct LoadedContent<Value, Content: View>: View {
                             .background(.bar)
                     }
                 }
-        } else if loader.denied {
+        } else if loader.denied, mayChange {
             ContentUnavailableView {
                 Label("No access", systemImage: "lock.fill")
             } description: {
                 Text(loader.error ?? String(localized: "Your role doesn’t include this. Ask an owner or manager."))
                     .foregroundStyle(Color.quiet)
             }
-        } else if let error = loader.error {
+        } else if let error = loader.error, mayChange {
             ErrorState(message: error) { Task { await retry() } }
         } else {
             // Animating the replacement also fades the large navigation title and
             // animates the incoming list's insets. Leave motion to the navigation stack.
             LoadingRows()
                 .transition(.identity)
+                .onAppear { waited = true }
+                .task {
+                    try? await Task.sleep(for: .milliseconds(400))
+                    if !Task.isCancelled { settled = true }
+                }
         }
+    }
+}
+
+/// Content that somebody waited for fades in where it stands. Only its opacity is animated: its rows are
+/// laid out before, so nothing moves.
+private struct ArrivesSoftly: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let waited: Bool
+    @State private var visible = false
+
+    func body(content: Content) -> some View {
+        content
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.18)) { $0.opacity(visible || !waited ? 1 : 0) }
+            .background(Color(.systemGroupedBackground))
+            .onAppear { visible = true }
     }
 }
 
@@ -1277,4 +1333,59 @@ struct IdentifiedText: Identifiable {
 struct SharedFile: Identifiable {
     let id = UUID()
     let url: URL
+}
+
+/// Under a save button: whether what is on the form is saved. It stands in the section's footer, so it
+/// has its own space, no line between it and the button, and nothing moves when it comes and goes.
+struct SaveNote: View {
+    let text: String
+    var symbol = "checkmark.circle.fill"
+    var done = true
+    let identifier: String
+
+    var body: some View {
+        Label(text, systemImage: symbol)
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(done ? Color.statusGood : Color.quiet)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 8)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier(identifier)
+    }
+}
+
+/// A tap beside the fields puts the keyboard away. It only listens: the link or button under the finger
+/// gets the same tap, which a SwiftUI tap gesture on a form keeps from the form's own links.
+struct TapBesideFields: UIGestureRecognizerRepresentable {
+    let active: Bool
+    let action: () -> Void
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            var view = touch.view
+            while let here = view {
+                if here is UITextField { return false }
+                view = here.superview
+            }
+            return true
+        }
+
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
+    }
+
+    func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+    func makeUIGestureRecognizer(context: Context) -> UITapGestureRecognizer {
+        let recognizer = UITapGestureRecognizer()
+        recognizer.cancelsTouchesInView = false
+        recognizer.delaysTouchesEnded = false
+        recognizer.delegate = context.coordinator
+        return recognizer
+    }
+
+    func updateUIGestureRecognizer(_ recognizer: UITapGestureRecognizer, context: Context) { recognizer.isEnabled = active }
+
+    func handleUIGestureRecognizerAction(_ recognizer: UITapGestureRecognizer, context: Context) {
+        if recognizer.state == .ended { action() }
+    }
 }

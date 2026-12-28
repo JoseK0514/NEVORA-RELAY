@@ -6,7 +6,7 @@ import SwiftUI
 struct IntegrationScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
-    @StateObject private var loader = Loader<IntegrationStatus>()
+    @StateObject private var loader = Loader<IntegrationStatus>("/integration")
     @StateObject private var runner = ActionRunner()
     let workspace: Workspace
     @State private var choices: ProviderLocations?
@@ -23,7 +23,7 @@ struct IntegrationScreen: View {
                 if let connection = status.connection {
                     FormSection {
                         NameAndMore {
-                            Text(connection.displayName).font(.headline)
+                            Text(PracticeKitchen.shown(connection.displayName)).font(.headline)
                         } more: {
                             IntegrationBadge(status: connection.status)
                         }
@@ -135,10 +135,12 @@ struct IntegrationScreen: View {
                 }
                 if let capabilities = status.capabilities {
                     FormSection {
-                        ValueRow(label: String(localized: "Provider"), value: capabilities.displayName)
-                        ValueRow(label: String(localized: "Support level"), value: Self.supportLevel(capabilities.supportLevel))
+                        ValueRow(label: String(localized: "Provider"), value: PracticeKitchen.shown(capabilities.displayName))
+                        if capabilities.supportLevel != "simulated" {
+                            ValueRow(label: String(localized: "Support level"), value: Format.humanize(capabilities.supportLevel))
+                        }
                         ValueRow(label: String(localized: "Sends readiness back to the POS"), value: capabilities.fulfillmentWriteBack ? String(localized: "Yes") : String(localized: "No"))
-                        ForEach(capabilities.limitations, id: \.self) { limitation in
+                        ForEach(capabilities.supportLevel == "simulated" ? [] : capabilities.limitations, id: \.self) { limitation in
                             Label(limitation, systemImage: "info.circle").font(.subheadline)
                         }
                     } header: {
@@ -149,7 +151,6 @@ struct IntegrationScreen: View {
             .refreshable { await load() }
         }
         .navigationTitle("POS connection")
-        .managerToolbar()
         .sheet(isPresented: $connecting) {
             ConnectPOSSheet { outcome in
                 Task {
@@ -226,13 +227,6 @@ struct IntegrationScreen: View {
         case "ingest": return String(localized: "Applying a ticket from the POS")
         case "reconcile": return String(localized: "Checking for missed tickets")
         default: return Format.humanize(type)
-        }
-    }
-
-    static func supportLevel(_ level: String) -> String {
-        switch level {
-        case "simulated": return String(localized: "Simulated POS")
-        default: return Format.humanize(level)
         }
     }
 
@@ -359,19 +353,14 @@ struct ConnectPOSSheet: View {
         FormSheet(title: String(localized: "Connect POS"), confirmTitle: String(localized: "Connect"),
                   confirmDisabled: useExisting && (merchantId.isEmpty || apiKey.isEmpty || signingSecret.isEmpty), runner: runner, confirm: submit) {
             FormSection {
-                ValueRow(label: String(localized: "Provider"), value: model.meta?.provider.label ?? String(localized: "Simulated POS"))
-            } footer: {
-                Text("This build connects to the Simulated POS only. It sends synthetic tickets through the same path a real POS would use. No real POS is contacted.")
-            }
-            FormSection {
-                Toggle("Use an existing simulator merchant", isOn: $useExisting)
+                Toggle("Use an existing account", isOn: $useExisting)
                 if useExisting {
                     TextField("Merchant ID", text: $merchantId).textInputAutocapitalization(.never).autocorrectionDisabled()
                     SecureField("API key", text: $apiKey)
                     SecureField("Signing secret", text: $signingSecret)
                 }
             } footer: {
-                Text(useExisting ? String(localized: "Credentials are stored encrypted on the server and never shown again.") : String(localized: "A new synthetic merchant with a sample menu is created for this location."))
+                Text(useExisting ? String(localized: "Relay stores these encrypted and never shows them again.") : String(localized: "Connects Relay’s practice POS, with a ready menu. Your own POS comes later."))
             }
         }
     }
@@ -468,7 +457,7 @@ private extension View {
 struct ExceptionsScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
-    @StateObject private var loader = Loader<ExceptionList>()
+    @StateObject private var loader = Loader<ExceptionList>("/exceptions?open")
     @StateObject private var runner = ActionRunner()
     let workspace: Workspace
     @State private var status = "open"
@@ -518,7 +507,6 @@ struct ExceptionsScreen: View {
             .refreshable { await load() }
         }
         .navigationTitle("Exceptions")
-        .managerToolbar()
         .sheet(item: $step) { step in
             stepSheet(step)
         }
@@ -544,9 +532,9 @@ struct ExceptionsScreen: View {
             }
             ValueRow(label: String(localized: "Raised"), value: Format.dateTime(item.createdAt, timeZone: workspace.timeZone))
             if let orderId = item.orderId, let reference = item.orderReference, workspace.can("orders.view") {
-                NavigationLink("Open order #\(reference)") { OrderDetailScreen(workspace: workspace, orderId: orderId) }
+                NavigationLink("Open order #\(reference)") { OrderDetailScreen(workspace: workspace, orderId: orderId, reference: reference) }
             }
-            // History can be the only route back to a dismissed job. A demo has no POS setup screen.
+            // History can be the only route back to a dismissed job. A practice kitchen has no POS setup screen.
             if item.isJob, item.status == "open" || item.jobState != "succeeded" {
                 if !item.unconfirmedJobHistory {
                     Text(POSWork.label(item.jobState)).font(.headline).accessibilityIdentifier("pos-job-state")
@@ -590,7 +578,7 @@ struct ExceptionsScreen: View {
             fixButton(item, String(localized: "Open its recipe"), symbol: "book") { try await editRecipe(item, recipeId) }
         case let .checkStock(ingredientId):
             NavigationLink {
-                IngredientDetailScreen(workspace: workspace, ingredientId: ingredientId)
+                IngredientDetailScreen(workspace: workspace, ingredientId: ingredientId, name: nil)
             } label: {
                 Label("Count or add stock", systemImage: "shippingbox")
             }
@@ -691,7 +679,7 @@ struct ExceptionsScreen: View {
     }
 
     private func load() async {
-        await loader.load { try await model.get("/exceptions", query: ["status": status]) }
+        await loader.load(keep: status == "open") { try await model.get("/exceptions", query: ["status": status]) }
     }
 }
 
@@ -798,7 +786,7 @@ struct ResolveExceptionSheet: View {
 
 struct AuditScreen: View {
     @EnvironmentObject private var model: AppModel
-    @StateObject private var loader = Loader<AuditLog>()
+    @StateObject private var loader = Loader<AuditLog>("/audit")
     @StateObject private var runner = ActionRunner()
     let workspace: Workspace
     @State private var older: [AuditLog.Event] = []
@@ -838,7 +826,6 @@ struct AuditScreen: View {
             .refreshable { await load() }
         }
         .navigationTitle("Audit log")
-        .managerToolbar()
         .task { await load() }
         .actionFeedback(runner)
     }
@@ -870,7 +857,7 @@ struct AuditScreen: View {
 
 struct DailyReviewScreen: View {
     @EnvironmentObject private var model: AppModel
-    @StateObject private var loader = Loader<DailyReview>()
+    @StateObject private var loader = Loader<DailyReview>("/daily-review")
     let workspace: Workspace
     @State private var serviceDay: String?
 
@@ -941,7 +928,6 @@ struct DailyReviewScreen: View {
             .refreshable { await load() }
         }
         .navigationTitle("Daily review")
-        .managerToolbar()
         .task(id: serviceDay) { await load() }
     }
 
@@ -980,7 +966,7 @@ struct DailyReviewScreen: View {
     }
 
     private func load() async {
-        await loader.load { try await model.get("/daily-review", query: ["serviceDay": serviceDay]) }
+        await loader.load(keep: serviceDay == nil) { try await model.get("/daily-review", query: ["serviceDay": serviceDay]) }
     }
 }
 
@@ -1046,7 +1032,6 @@ struct ExportScreen: View {
             }
         }
         .navigationTitle("Export")
-        .managerToolbar()
         .sheet(item: $file) { file in
             ExportReadySheet(file: file)
         }
@@ -1138,7 +1123,7 @@ struct LocationSettingsScreen: View {
                 ActionButton(title: String(localized: "Save"), pending: runner.isPending("save"), disabled: draft.name.isEmpty || !changed) {
                     let sending = draft
                     Task {
-                        let ok = await runner.run("save", success: String(localized: "Settings saved")) {
+                        let ok = await runner.run("save") {
                             try await model.command("config.updateLocation", [
                                 "name": .string(sending.name), "timezone": .string(sending.timezone), "serviceDayCutoff": .string(sending.cutoff),
                                 "targetTicketMinutes": .int(sending.targetMinutes),
@@ -1147,28 +1132,23 @@ struct LocationSettingsScreen: View {
                         if ok {
                             stored = sending
                             savedOnce = true
+                            announce(String(localized: "Saved"))
                             await model.reloadSession()
                         }
                     }
                 }
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
+                .formButton()
                 .accessibilityIdentifier("save-settings")
+            } footer: {
                 // Gone again as soon as anything is edited, so it never claims unsaved changes are saved.
                 if savedOnce, !changed {
-                    Label("Saved", systemImage: "checkmark.circle.fill").foregroundStyle(Color.statusGood).accessibilityIdentifier("settings-saved")
+                    SaveNote(text: String(localized: "Saved"), identifier: "settings-saved")
                 } else if changed {
-                    Label("Changes not saved yet", systemImage: "pencil.circle").foregroundStyle(Color.quiet).accessibilityIdentifier("settings-unsaved")
+                    SaveNote(text: String(localized: "Changes not saved yet"), symbol: "pencil.circle", done: false, identifier: "settings-unsaved")
                 }
-            }
-            FormSection("About this build") {
-                ValueRow(label: String(localized: "Environment"), value: model.environmentLabel ?? "—")
-                ValueRow(label: String(localized: "POS provider"), value: model.meta?.provider.label ?? "—")
-                ValueRow(label: String(localized: "Data"), value: model.session?.environment.synthetic == true ? String(localized: "Synthetic test data") : String(localized: "Live"))
             }
         }
         .navigationTitle("Restaurant settings")
-        .managerToolbar()
         .onAppear {
             // Coming back from the time zone list must not throw away what was typed.
             guard stored == nil else { return }
@@ -1241,7 +1221,7 @@ struct TimeZonePicker: View {
 struct RecoveryScreen: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var live: LiveStore
-    @StateObject private var loader = Loader<RecoveryStatus>()
+    @StateObject private var loader = Loader<RecoveryStatus>("/recovery")
     @StateObject private var runner = ActionRunner()
     let workspace: Workspace
     @State private var counting: Counting?
@@ -1337,7 +1317,6 @@ struct RecoveryScreen: View {
             .refreshable { await load() }
         }
         .navigationTitle("Recovery")
-        .managerToolbar()
         .sheet(item: $counting) { item in
             RecoveryCountSheet(balance: item.balance) { quantity in
                 try await model.command("recovery.decide", Self.decision(item.caseId, "stock", item.balance.ingredientId, "set_counted", quantity))

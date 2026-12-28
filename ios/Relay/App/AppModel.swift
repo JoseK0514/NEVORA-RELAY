@@ -88,13 +88,6 @@ final class AppModel: ObservableObject {
         self.appLock.started(signedIn: Keychain.get(Self.sessionKey) != nil, paired: Keychain.get(Self.deviceKey) != nil)
     }
 
-    /// Preserve the server environment for routing. A synthetic kitchen is always marked as a demo.
-    var environmentLabel: String? {
-        if (session?.environment.synthetic ?? meta?.environment.synthetic) == true {
-            return String(localized: "Demo")
-        }
-        return session?.environment.label ?? meta?.environment.label
-    }
     var minimumPasswordLength: Int { meta?.minimumPasswordLength ?? 10 }
     /// Without mail, everything that needs it is left out.
     var sendsEmail: Bool { meta?.sendsEmail == true }
@@ -252,6 +245,7 @@ final class AppModel: ObservableObject {
     func select(locationId: String?) {
         if locationId != selectedLocationId || live == nil || live?.locationId != locationId {
             // Nothing from one location or business is carried into another.
+            KeptAnswers.forget()
             live?.clear()
             live = nil
             selectedLocationId = locationId
@@ -697,6 +691,7 @@ final class AppModel: ObservableObject {
 
     private func leaveSession(message: String?, good: Bool = false) {
         // Drop everything scoped to the person and place before showing anything else.
+        KeptAnswers.forget()
         live?.clear()
         live = nil
         session = nil
@@ -714,6 +709,8 @@ final class AppModel: ObservableObject {
     }
 
     private func setSessionToken(_ token: String?) {
+        // Another person may have entered their PIN: they see what they may see, read again.
+        if token != api?.sessionToken { KeptAnswers.forget() }
         api?.sessionToken = token
         Keychain.set(token, for: Self.sessionKey)
     }
