@@ -714,7 +714,7 @@ struct TicketHeader: View {
     private var serviceLine: String {
         var parts = [Format.serviceType(order.serviceType)]
         if let table = order.tableRef, !table.isEmpty { parts.append(String(localized: "Table \(table)")) }
-        if let pickup = order.pickupRef, !pickup.isEmpty { parts.append(String(localized: "Pickup \(pickup)")) }
+        if let pickup = order.pickupRef, !pickup.isEmpty { parts.append(String(localized: "Pickup \(PracticeKitchen.guest(pickup))")) }
         return parts.joined(separator: " · ")
     }
 }
@@ -1487,7 +1487,7 @@ struct StationTicket: View {
     private func notReady(_ entry: KitchenWork.Entry) -> some View {
         notReadyFace { act([entry.task], .notReady) }
             .disabled(runner.isPending(entry.task.id))
-            .accessibilityLabel(Text("Mark \(entry.portion.displayName), portion \(entry.portion.portionNo) not ready"))
+            .accessibilityLabel(Text("Undo Ready for \(entry.portion.displayName), portion \(entry.portion.portionNo)"))
             .accessibilityIdentifier("recall-\(order.displayReference)-\(entry.portion.portionNo)")
             .held(isHeld([entry]))
     }
@@ -1503,8 +1503,11 @@ struct StationTicket: View {
 /// decision and how many are still being made.
 struct PassSummary: View {
     let orders: [BoardOrder]
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
+        // With very large text the line is longer than the screen: its end fades, so there is more to see.
+        let fade: CGFloat = typeSize.isAccessibilitySize ? 32 : 0
         let ready = orders.filter { $0.readiness == "ready" }.count
         let decisions = orders.filter { !$0.changes.isEmpty }.count
         let held = orders.filter { $0.readiness == "held" }.count
@@ -1512,9 +1515,15 @@ struct PassSummary: View {
         let making = orders.filter { $0.readiness != "handed_off" }.count - ready - held
         // Always one line: a second one would push every ticket down.
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) { badges(ready, decisions, making, held) }
+            HStack(spacing: 8) { badges(ready, decisions, making, held) }.padding(.trailing, fade)
         }
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        .mask {
+            HStack(spacing: 0) {
+                Rectangle()
+                LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: fade)
+            }
+        }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("pass-summary")
     }

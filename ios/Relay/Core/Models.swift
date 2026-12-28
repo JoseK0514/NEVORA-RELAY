@@ -105,6 +105,15 @@ enum PracticeKitchen {
         default: return name
         }
     }
+
+    /// Who a practice order is for.
+    static func guest(_ name: String) -> String {
+        switch name {
+        case "Sample guest": return "Maria"
+        case "Sample driver": return "Luis"
+        default: return name
+        }
+    }
 }
 
 struct SessionOverview: Decodable {

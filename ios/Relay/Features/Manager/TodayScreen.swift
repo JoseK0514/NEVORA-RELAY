@@ -588,7 +588,7 @@ struct TodayListScreen: View {
         } else {
             FormSection {
                 ForEach(rows) { ticket in
-                    NavigationLink {
+                    RowLink(allowed: workspace.can("orders.view")) {
                         OrderDetailScreen(workspace: workspace, orderId: ticket.orderId, reference: ticket.displayReference)
                     } label: {
                         ticketRow(ticket)
@@ -633,7 +633,7 @@ struct TodayListScreen: View {
         } else {
             FormSection {
                 ForEach(rows) { ticket in
-                    NavigationLink {
+                    RowLink(allowed: workspace.can("orders.view")) {
                         OrderDetailScreen(workspace: workspace, orderId: ticket.orderId, reference: ticket.displayReference)
                     } label: {
                         ticketRow(ticket)
@@ -694,7 +694,7 @@ struct TodayListScreen: View {
     static func place(_ serviceType: String, table: String?, pickup: String?) -> String {
         var parts = [Format.serviceType(serviceType)]
         if let table, !table.isEmpty { parts.append(String(localized: "Table \(table)")) }
-        if let pickup, !pickup.isEmpty { parts.append(pickup) }
+        if let pickup, !pickup.isEmpty { parts.append(PracticeKitchen.guest(pickup)) }
         return parts.joined(separator: " · ")
     }
 
@@ -723,7 +723,7 @@ struct TodayListScreen: View {
         } else {
             FormSection("Remade") {
                 ForEach(today.remakes) { remake in
-                    NavigationLink {
+                    RowLink(allowed: workspace.can("orders.view")) {
                         OrderDetailScreen(workspace: workspace, orderId: remake.orderId, reference: remake.displayReference)
                     } label: {
                         VStack(alignment: .leading, spacing: 4) {

@@ -246,6 +246,8 @@ final class DailyWorkUITests: RelayUITestCase {
         try Faults.clear()
         scroll(to: element("recipe-versions-retry"), "Try again")
         tap("recipe-versions-retry")
+        // The version in use stands there from the start, so what says that they were read is the notice leaving.
+        waitUntil("the versions were read", timeout: 30) { !self.element("recipe-versions-error").exists }
         waitFor(app.staticTexts["Version 1"], "the versions", timeout: 30)
         XCTAssertFalse(element("recipe-versions-error").exists)
         capture("work-23-versions")
@@ -301,6 +303,16 @@ final class DailyWorkUITests: RelayUITestCase {
         try XCTSkipUnless(Conductor.isAvailable, "Needs the test conductor: run ./scripts/ios-test ui")
         launch(reset: true, throughProxy: true, timeZone: "America/New_York")
         waitForFirstScreen("signin-submit", "the sign-in screen")
+        // With an earlier version of the Fries recipe, which only the held answer knows about.
+        let api = try OwnerAPI()
+        let recipes = try XCTUnwrap(api.get("/recipes")["recipes"] as? [[String: Any]])
+        let fries = try XCTUnwrap(recipes.first { $0["name"] as? String == "Fries" })
+        let uses = try XCTUnwrap(fries["components"] as? [[String: Any]])
+        XCTAssertEqual((fries["modifierRules"] as? [Any])?.count, 0, "Publishing it again as it is needs no modifiers")
+        try api.command("config.publishRecipe", [
+            "recipeId": try XCTUnwrap(fries["id"] as? String), "name": "Fries",
+            "components": uses.map { ["ingredientId": $0["ingredientId"] ?? "", "quantity": $0["enteredQuantity"] ?? "", "unit": $0["enteredUnit"] ?? ""] },
+        ])
         signIn()
         waitFor(element("today-completed"), "Today", timeout: 60)
 
@@ -310,7 +322,7 @@ final class DailyWorkUITests: RelayUITestCase {
         tap("ingredient-Burger buns", opening: "action-count")
         XCTAssertFalse(element("stock-today").exists, "The answer is still on its way")
         let parts = [element("action-receive"), element("action-count"), element("ingredient-details")]
-        assertStill(parts, "An ingredient") {
+        try assertStill(parts, "An ingredient") {
             try Faults.clear()
             self.waitFor(self.element("stock-today"), "what was used today", timeout: 30)
         }
@@ -322,7 +334,8 @@ final class DailyWorkUITests: RelayUITestCase {
         scroll(to: element("recipe-Fries"), "Fries in the list")
         try Faults.set(.hold, "GET .*/versions$")
         tap("recipe-Fries", opening: "edit-recipe")
-        assertStill([app.staticTexts["On the menu as"].firstMatch], "A recipe") {
+        XCTAssertFalse(app.staticTexts["Version 1"].exists, "The answer is still on its way")
+        try assertStill([app.staticTexts["On the menu as"].firstMatch], "A recipe") {
             try Faults.clear()
             self.waitFor(self.app.staticTexts["Version 1"], "the versions", timeout: 30)
         }

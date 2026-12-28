@@ -186,6 +186,10 @@ struct TestTicketScreen: View {
     /// The practice POS has no till to ring up an order on.
     private var ownPOSFirst: Bool { pos.value?.connection?.provider == "simulated" && !canSendOne }
 
+    private var mayReadPOS: Bool { workspace.canAny(["pos.manage", "diagnostics.view"]) }
+    /// Which of the two sentences is right is not known yet: its place stays empty until it is.
+    private var unsure: Bool { mayReadPOS && pos.value == nil && pos.error == nil }
+
     var body: some View {
         LoadedContent(loader: loader, retry: load) { setup in
             let arrived = setup.steps.first { $0.key == "test_ticket" }?.done ?? false
@@ -206,6 +210,8 @@ struct TestTicketScreen: View {
                             : String(localized: "Ring up one order on your POS. Look for it on the Kitchen tab a few seconds later."))
                             .font(.subheadline)
                             .foregroundStyle(Color.quiet)
+                            .opacity(unsure ? 0 : 1)
+                            .accessibilityHidden(unsure)
                     }
                 }
                 #if DEBUG
@@ -220,7 +226,7 @@ struct TestTicketScreen: View {
                     } header: {
                         Text("Testing tools")
                     } footer: {
-                        Text("Sends one synthetic ticket from the Simulated POS through the same intake path a real POS uses. Not part of release builds.")
+                        Text("Sends one test ticket the same way a real POS does. Not part of release builds.")
                     }
                 }
                 #endif
@@ -230,6 +236,9 @@ struct TestTicketScreen: View {
         .navigationTitle("Send a test ticket")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: live.changeCount) { await load() }
+        .task(id: live.changeCount) {
+            if mayReadPOS { await pos.load { try await model.get("/integration") } }
+        }
         // A ticket rung up on the POS arrives on its own time: keep looking while this screen is open.
         .task {
             while !Task.isCancelled, !arrived {
@@ -260,8 +269,6 @@ struct TestTicketScreen: View {
     #endif
 
     private func load() async {
-        // First, so the words are right from the start.
-        if workspace.canAny(["pos.manage", "diagnostics.view"]) { await pos.load { try await model.get("/integration") } }
         await loader.load { try await model.get("/setup") }
     }
 }

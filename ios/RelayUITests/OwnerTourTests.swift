@@ -176,7 +176,7 @@ final class OwnerTourTests: RelayUITestCase {
         openTab("Setup")
         let areas: [(id: String, name: String)] = [
             // In the order they are on screen, so the list only ever has to scroll one way.
-            ("more-setup", "setup"), ("more-menu", "menu-routing"), ("more-categories", "category-routing"), ("more-stations", "stations"),
+            ("more-setup", "setup"), ("more-categories", "category-routing"), ("more-menu", "menu-routing"), ("more-stations", "stations"),
             ("more-team", "team"), ("more-devices", "devices"), ("more-integration", "integration"), ("more-settings", "settings"),
             ("more-daily", "daily-review"), ("more-exceptions", "exceptions"), ("more-audit", "audit"), ("more-simpos", "simulated-pos"),
         ]

@@ -65,7 +65,7 @@ final class UndoStartTests: RelayUITestCase {
         try expectBeef(api, used: stillStarted + Decimal(string: "0.150")!, from: before, "the offer ended: the Start stands")
 
         // Ready is taken back in the same place, and moves no stock. When the 30 seconds run out
-        // before the tap, "Not ready" stands there and does the same.
+        // before the tap, "Undo Ready" stands there and does the same.
         var ready = UndoResult.unclear
         for _ in 1 ... 3 where ready == .unclear {
             press(element("ready-\(ticket)-1"))

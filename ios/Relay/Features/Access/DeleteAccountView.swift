@@ -78,7 +78,6 @@ struct DeleteAccountScreen: View {
         .navigationBarBackButtonHidden(runner.isPending("delete"))
         .actionFeedback(runner)
         .onChange(of: password) { _, now in if !now.isEmpty { problem = nil } }
-        .onChange(of: plan) { _, _ in choiceProblem = nil }
         .task { if loader.value == nil { await load() } }
     }
 
@@ -116,7 +115,10 @@ struct DeleteAccountScreen: View {
 
     private func choice(_ choice: DeletionPlan.Choice, _ title: String, _ restaurant: DeletionPreview.Restaurant) -> some View {
         let chosen = plan[restaurant.businessId] == choice
-        return Button { plan[restaurant.businessId] = choice } label: {
+        return Button {
+            choiceProblem = nil
+            plan[restaurant.businessId] = choice
+        } label: {
             HStack {
                 Text(title).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 12)

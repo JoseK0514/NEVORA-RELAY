@@ -66,7 +66,7 @@ export const SAMPLE_ORDERS: SampleOrder[] = [
   },
   {
     service: 'takeout',
-    pickup: 'Sample guest',
+    pickup: 'Maria',
     lines: [
       { item: 'smp_chicken', qty: 1 },
       { item: 'smp_rings', qty: 1 },
@@ -91,7 +91,7 @@ export const SAMPLE_ORDERS: SampleOrder[] = [
   },
   {
     service: 'delivery',
-    pickup: 'Sample driver',
+    pickup: 'Luis',
     lines: [
       { item: 'smp_burger', qty: 1, mods: ['smp_patty', 'smp_well_done'] },
       { item: 'smp_fries', qty: 2 },

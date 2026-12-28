@@ -299,7 +299,7 @@ struct OrderRow: View {
     private var place: String {
         var parts = [Format.serviceType(order.serviceType)]
         if let table = order.tableRef, !table.isEmpty { parts.append(String(localized: "Table \(table)")) }
-        if let pickup = order.pickupRef, !pickup.isEmpty { parts.append(pickup) }
+        if let pickup = order.pickupRef, !pickup.isEmpty { parts.append(PracticeKitchen.guest(pickup)) }
         return parts.joined(separator: " · ")
     }
 }
@@ -552,7 +552,7 @@ struct OrderDetailScreen: View {
     private func place(_ order: OrderDetail.Header) -> String {
         var parts = [Format.serviceType(order.serviceType)]
         if let table = order.tableRef, !table.isEmpty { parts.append(String(localized: "Table \(table)")) }
-        if let pickup = order.pickupRef, !pickup.isEmpty { parts.append(pickup) }
+        if let pickup = order.pickupRef, !pickup.isEmpty { parts.append(PracticeKitchen.guest(pickup)) }
         return parts.joined(separator: " · ")
     }
 

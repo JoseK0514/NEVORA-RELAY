@@ -580,7 +580,8 @@ struct ExceptionsScreen: View {
     private func load() async {
         let asked = status
         await loader.load(keep: status == "open") { try await model.get("/exceptions", query: ["status": status]) }
-        if asked == status, !loader.stale { shown = asked }
+        // Given up on for a newer one, or failed: the rows on screen are still those of the other choice.
+        if asked == status, !Task.isCancelled, !loader.stale, loader.error == nil { shown = asked }
     }
 }
 

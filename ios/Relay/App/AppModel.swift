@@ -162,7 +162,8 @@ final class AppModel: ObservableObject {
         } catch let error as APIError where error.status == 401 || error.status == 404 {
             if phase == .deviceLocked { await showSignedOutOrLocked() }
         } catch {
-            if phase == .deviceLocked { phase = .unreachable }
+            // What was read before still opens it: a moment without the server must not take the PIN pad away.
+            if phase == .deviceLocked, deviceContext == nil { phase = .unreachable }
         }
     }
 

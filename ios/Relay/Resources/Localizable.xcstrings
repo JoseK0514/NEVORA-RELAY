@@ -821,6 +821,16 @@
         }
       }
     },
+    "A PIN has 4 to 8 digits. Clear it to keep the old one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un PIN tiene de 4 a 8 dígitos. Bórralo para conservar el anterior."
+          }
+        }
+      }
+    },
     "A PIN has at most 8 digits." : {
       "localizations" : {
         "es" : {
@@ -5481,16 +5491,6 @@
         }
       }
     },
-    "Mark %@, portion %lld not ready" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Marcar %1$@, porción %2$lld, como no listo"
-          }
-        }
-      }
-    },
     "Mark %@, portion %lld ready" : {
       "localizations" : {
         "es" : {
@@ -10071,12 +10071,12 @@
         }
       }
     },
-    "Sends one synthetic ticket from the Simulated POS through the same intake path a real POS uses. Not part of release builds." : {
+    "Sends one test ticket the same way a real POS does. Not part of release builds." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Manda una orden de prueba desde el punto de venta simulado por el mismo camino que usa uno real. No está en la versión final."
+            "value" : "Envía una comanda de prueba igual que un POS real. No forma parte de las versiones publicadas."
           }
         }
       }
@@ -12927,6 +12927,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Deshacer listo de %@"
+          }
+        }
+      }
+    },
+    "Undo Ready for %@, portion %lld" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deshacer Listo: %1$@, porción %2$lld"
           }
         }
       }
