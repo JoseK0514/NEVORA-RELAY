@@ -843,12 +843,14 @@ private struct AmountSection: View {
     @Binding var quantity: String
     @Binding var unit: String
 
+    private var wrong: Bool { Quantity.isWrong(quantity) }
     private var units: [String] { Quantity.entryUnits(for: ingredient.baseUnit, packs: conversions.map(\.fromUnit)) }
 
     var body: some View {
         FormSection {
             TextField("Quantity", text: $quantity)
                 .keyboardType(.decimalPad)
+                .accessibilityHint(wrong ? Text("Enter a number, for example 5 or 2.5.") : Text(verbatim: ""))
                 .accessibilityIdentifier("quantity-field")
             if units.count > 1 {
                 UnitButtons(units: units, unit: $unit)
@@ -858,9 +860,11 @@ private struct AmountSection: View {
         } header: {
             Text(ingredient.name)
         } footer: {
-            if Quantity.isWrong(quantity) {
-                Text("Enter a number, for example 5 or 2.5.").foregroundStyle(Color.statusCritical)
-            }
+            // Its line stays, so what is below does not move while an amount is typed.
+            Text("Enter a number, for example 5 or 2.5.")
+                .foregroundStyle(Color.statusCritical)
+                .opacity(wrong ? 1 : 0)
+                .accessibilityHidden(!wrong)
         }
     }
 }
