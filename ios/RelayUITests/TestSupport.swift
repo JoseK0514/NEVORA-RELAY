@@ -403,6 +403,10 @@ class RelayUITestCase: XCTestCase {
 
     /// Taps a button twice, as a nervous finger does.
     func pressTwice(_ target: XCUIElement) {
+        // A button that has just come under a finger takes no tap for a moment and is no button to the
+        // system either, so asking where it can be tapped would fail.
+        Thread.sleep(forTimeInterval: 1)
+        _ = target.waitForExistence(timeout: 5)
         for _ in 0..<4 where !target.isHittable {
             guard dragTowards(target) else { break }
         }
