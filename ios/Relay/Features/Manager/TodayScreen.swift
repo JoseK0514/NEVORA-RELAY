@@ -505,7 +505,7 @@ struct DayReportScreen: View {
 /// One of the four numbers: what it is, an optional line saying how it is measured, and the number.
 /// A zero steps back so the numbers that need reading stand out; colour is never the only signal,
 /// because the number itself says it.
-private struct TodayNumber: View {
+struct TodayNumber: View {
     let title: String
     var caption: String?
     let value: String

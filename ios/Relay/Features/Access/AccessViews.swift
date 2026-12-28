@@ -9,6 +9,9 @@ struct WelcomeView: View {
     @State private var problem: String?
     @State private var legalPage: LegalPage?
     @FocusState private var focus: Field?
+    #if RELAY_SAMPLES || DEBUG
+    @State private var sample = SampleSignIn()
+    #endif
 
     private enum Field { case email, password }
 
@@ -17,6 +20,33 @@ struct WelcomeView: View {
     }
 
     var body: some View {
+        #if RELAY_SAMPLES || DEBUG
+        if let active = sample.active {
+            SampleWorkspace(active) { sample = SampleSignIn() }
+        } else {
+            form
+                .sheet(isPresented: $sample.choosing) {
+                    SamplePicker(selected: sample.selection) { account in
+                        focus = nil
+                        problem = nil
+                        if account != nil {
+                            email = ""
+                            password = ""
+                            model.keepSignedIn = false
+                        }
+                        sample.choose(account)
+                    }
+                }
+                .task(id: sample.manual) {
+                    if sample.manual { await model.prepareManualSignIn() }
+                }
+        }
+        #else
+        form
+        #endif
+    }
+
+    private var form: some View {
         NavigationStack {
             Form {
                 NoticeSection()
@@ -26,24 +56,32 @@ struct WelcomeView: View {
                         .formButton()
                 }
                 FormSection {
-                    EmailField(text: $email, identifier: "signin-email")
-                        .focused($focus, equals: .email)
-                        .submitLabel(.next)
-                        .onSubmit { focus = .password }
-                    SecureField("Password", text: $password)
-                        .credentialType(.password)
-                        .focused($focus, equals: .password)
-                        .submitLabel(.go)
-                        .onSubmit { signIn() }
-                        .accessibilityIdentifier("signin-password")
+                    #if RELAY_SAMPLES || DEBUG
+                    if sample.usesPicker {
+                        SampleFields(sample: $sample)
+                    } else {
+                        credentials
+                    }
+                    #else
+                    credentials
+                    #endif
                 } header: {
                     Text("Sign in")
                 } footer: {
                     if let problem {
                         FieldProblem(text: problem, identifier: "signin-problem")
                     }
+                    #if RELAY_SAMPLES || DEBUG
+                    if sample.selection != nil {
+                        Text(SampleAccount.reminder)
+                    }
+                    #endif
                 }
+                #if RELAY_SAMPLES || DEBUG
+                if !sample.usesPicker { KeepSignedInSection() }
+                #else
                 KeepSignedInSection()
+                #endif
                 FormSection {
                     ActionButton(title: String(localized: "Sign in"), pending: runner.isPending("signin"), action: signIn)
                         .formButton()
@@ -86,6 +124,20 @@ struct WelcomeView: View {
             .navigationBarTitleDisplayMode(.inline)
             .contentMargins(.top, 0, for: .scrollContent)
             .toolbar {
+                #if RELAY_SAMPLES || DEBUG
+                if sample.manual {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            focus = nil
+                            sample.choosing = true
+                        } label: {
+                            Label(SampleAccount.pickerTitle, systemImage: "person.crop.circle")
+                        }
+                        .disabled(runner.busy)
+                        .accessibilityIdentifier("sample-back")
+                    }
+                }
+                #endif
                 if focus != nil {
                     ToolbarItem(placement: .topBarLeading) {
                         Button("Done") { focus = nil }
@@ -105,9 +157,28 @@ struct WelcomeView: View {
         }
     }
 
+    @ViewBuilder private var credentials: some View {
+        EmailField(text: $email, identifier: "signin-email")
+            .focused($focus, equals: .email)
+            .submitLabel(.next)
+            .onSubmit { focus = .password }
+        SecureField("Password", text: $password)
+            .credentialType(.password)
+            .focused($focus, equals: .password)
+            .submitLabel(.go)
+            .onSubmit { signIn() }
+            .accessibilityIdentifier("signin-password")
+    }
+
     /// The button always answers: with the sign-in, or with what is still missing.
     private func signIn() {
         guard !runner.busy else { return }
+        #if RELAY_SAMPLES || DEBUG
+        if sample.usesPicker {
+            sample.submit()
+            return
+        }
+        #endif
         if !Typed.isEmail(email) { return refuse(Typed.emailProblem(email), .email) }
         if password.isEmpty { return refuse(String(localized: "Enter your password."), .password) }
         // The keyboard is gone before Today comes in.

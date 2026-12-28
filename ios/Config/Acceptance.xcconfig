@@ -3,3 +3,4 @@
 RELAY_API_HOST = relay-acceptance-api.onrender.com
 RELAY_PRIVACY_PAGE = relay.nevora.team/privacy
 RELAY_SUPPORT_PAGE = relay.nevora.team/support
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) RELAY_SAMPLES

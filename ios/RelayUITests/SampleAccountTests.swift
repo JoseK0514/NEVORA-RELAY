@@ -1,0 +1,140 @@
+import XCTest
+
+final class SampleAccountTests: RelayUITestCase {
+    // An unreachable API makes an accidental dependency on hosted sign-in fail this test.
+    private func offline(_ arguments: [String] = []) {
+        app.launchEnvironment["RELAY_UI_TESTING"] = "1"
+        app.launchEnvironment["RELAY_UI_RESET"] = "1"
+        app.launchEnvironment["RELAY_API_BASE_URL"] = "http://127.0.0.1:1"
+        app.launchArguments = ["-relay-samples"] + arguments
+        app.launch()
+        XCTAssertTrue(element("sample-picker").waitForExistence(timeout: 8))
+    }
+
+    private func choose(_ name: String) {
+        element("sample-picker").tap()
+        let choice = waitFor(element("sample-\(name)"), name, timeout: 4)
+        XCTAssertTrue(choice.isHittable)
+        choice.tap()
+        let open = waitFor(element("signin-submit"), "Sign in to the selected kitchen", timeout: 4)
+        XCTAssertTrue(element("sample-filled").waitForExistence(timeout: 4))
+        if name == "orders" { capture("sample-selected") }
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+        open.tap()
+        waitFor(element("sample-total"), "Today", timeout: 5)
+    }
+
+    func testBothKitchensOfflineAndManualSignIn() {
+        offline()
+        XCTAssertTrue(element("signin-submit").isHittable)
+        XCTAssertTrue(element("sample-password").exists)
+        XCTAssertTrue(element("go-forgot-password").exists)
+        XCTAssertTrue(element("go-code").exists)
+        capture("sample-entry")
+        element("signin-submit").tap()
+        waitFor(element("sample-empty"), "Empty choice", timeout: 4)
+        XCTAssertTrue(element("sample-orders").isHittable)
+        XCTAssertTrue(element("sample-email").isHittable)
+        capture("sample-choices")
+        tap("sample-cancel")
+        XCTAssertFalse(element("sample-filled").exists)
+        choose("empty")
+        XCTAssertEqual(element("sample-total").value as? String, "0")
+        capture("sample-empty-today")
+        openTab("Inventory")
+        XCTAssertTrue(element("sample-add-stock").exists)
+        XCTAssertFalse(element("sample-stock-0").exists)
+        openTab("Setup")
+        tap("sample-exit")
+        choose("orders")
+        XCTAssertEqual(element("sample-total").value as? String, "2")
+        capture("sample-orders-today")
+        openTab("Kitchen")
+        waitFor(element("sample-start-101"), "first order")
+        XCTAssertTrue(element("sample-start-102").exists)
+        XCTAssertFalse(element("sample-start-103").exists)
+        capture("sample-board")
+        tap("sample-start-101")
+        tap("sample-ready-101")
+        tap("sample-handoff-101")
+        XCTAssertFalse(element("sample-handoff-101").exists)
+        openTab("Inventory")
+        XCTAssertEqual(element("sample-stock-0").value as? String, "7")
+        XCTAssertTrue(element("sample-stock-2").exists)
+        XCTAssertFalse(element("sample-stock-3").exists)
+        openTab("Setup")
+        tap("sample-exit")
+        choose("empty")
+        XCTAssertEqual(element("sample-total").value as? String, "0")
+        openTab("Setup")
+        tap("sample-exit")
+        tap("sample-picker")
+        tap("sample-email")
+        XCTAssertTrue(element("signin-email").waitForExistence(timeout: 5))
+        XCTAssertTrue(element("signin-password").exists)
+        XCTAssertFalse(element("sample-filled").exists)
+        tap("sample-back")
+        XCTAssertTrue(element("sample-orders").waitForExistence(timeout: 5))
+        tap("sample-empty")
+        XCTAssertTrue(element("sample-picker").waitForExistence(timeout: 5))
+        XCTAssertTrue(element("sample-filled").exists)
+    }
+
+    func testSpanishLargeTextCanChooseWithoutKeyboard() {
+        offline(["-AppleLanguages", "(es)", "-AppleLocale", "es_PR", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityL"])
+        tap("sample-picker")
+        let empty = waitFor(element("sample-empty"), "Cocina vacía")
+        XCTAssertTrue(empty.label.contains("Cocina vacía"), empty.label)
+        XCTAssertGreaterThanOrEqual(empty.frame.height, 44)
+        capture("sample-spanish")
+        scroll(to: element("sample-orders"), "Cocina con órdenes")
+        tap("sample-orders")
+        tap("signin-submit")
+        XCTAssertEqual(waitFor(element("sample-total"), "Hoy").value as? String, "2")
+        XCTAssertFalse(app.keyboards.firstMatch.exists)
+    }
+
+    func testFirstDishCanBeSentFromEmpty() {
+        offline()
+        choose("empty")
+        openTab("Inventory")
+        tap("sample-add-stock")
+        type("Bread", into: "sample-name")
+        tap("sample-save")
+        XCTAssertEqual(waitFor(element("sample-stock-0"), "Bread").value as? String, "1")
+        tap("sample-add-dish")
+        type("Toast", into: "sample-name")
+        XCTAssertFalse(element("sample-save").isEnabled)
+        let toggle = element("sample-use-0")
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        tap("sample-save")
+        openTab("Kitchen")
+        tap("sample-send")
+        tap("sample-send-0")
+        tap("sample-start-101")
+        XCTAssertTrue(element("sample-ready-101").waitForExistence(timeout: 5))
+        openTab("Inventory")
+        XCTAssertEqual(element("sample-stock-0").value as? String, "0")
+    }
+
+    func testManualSessionStillRestoresInsteadOfShowingSamples() throws {
+        try assertDevelopmentServer()
+        launch(reset: true, extraArguments: ["-relay-samples"])
+        waitForFirstScreen("sample-picker", "Choose an account")
+        tap("sample-picker")
+        tap("sample-email")
+        signIn()
+        waitFor(element("today-completed"), "Signed-in Today")
+        XCTAssertFalse(element("sample-total").exists)
+        app.terminate()
+        launch(reset: false, extraArguments: ["-relay-samples"])
+        waitFor(element("today-completed"), "Restored Today")
+        XCTAssertFalse(element("sample-picker").exists)
+        openTab("Setup")
+        tap("my-account")
+        scroll(to: element("sign-out"), "Sign out")
+        tap("sign-out")
+        confirmDialog("Sign out")
+        XCTAssertTrue(element("sample-picker").waitForExistence(timeout: 8))
+    }
+}
