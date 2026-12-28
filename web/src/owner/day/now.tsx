@@ -8,7 +8,8 @@ import { Elapsed, ServerClock, TicketTarget, type Tone, useStore } from '../../u
 import { SampleOrderButton } from '../demo.tsx';
 import { Empty, Feedback, Row, Screen, Section, together, useActions, useLoad, useOwner } from '../kit.tsx';
 import type { Part } from '../skeleton.tsx';
-import { IntegrationBadge, Note, useZone } from './parts.tsx';
+import { IntegrationBadge, Note, useUnits, useZone } from './parts.tsx';
+import { plainSummary } from './problems.ts';
 import type { Overview } from './shapes.ts';
 import { mayReview, maySeePos, recoveryText, useSetupProgress } from './today.tsx';
 import { dateTime, providerName, serviceDay } from './words.ts';
@@ -81,6 +82,7 @@ export function OverviewScreen() {
 
 function RightNow() {
   const owner = useOwner();
+  const unitOf = useUnits();
   const zone = useZone();
   const load = useLoad<Overview>('/overview');
   const setupLoad = useSetupProgress();
@@ -141,7 +143,7 @@ function RightNow() {
           <Section title={t('Exceptions')}>
             {now.exceptions.open === 0 ? <Row icon="done" title={t('No open exceptions')} /> : null}
             {now.exceptions.latest.map((item) => (
-              <Row key={item.id} to={owner.canAny(mayReview) ? '/setup/problems' : undefined} title={item.summary} detail={dateTime(item.createdAt, zone)} />
+              <Row key={item.id} to={owner.canAny(mayReview) ? '/setup/problems' : undefined} title={plainSummary(item, unitOf)} detail={dateTime(item.createdAt, zone)} />
             ))}
             {now.exceptions.open > now.exceptions.latest.length && owner.canAny(mayReview) ? <Row to="/setup/problems" title={t('See all %lld', now.exceptions.open)} /> : null}
           </Section>

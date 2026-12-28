@@ -1,6 +1,8 @@
 // What fixes a problem, so that a problem carries the button for it. Someone who may not do it
 // reads who can, instead of a button that would be refused.
 import { t } from '../../i18n.ts';
+import { posSaid } from '../../names.ts';
+import { amount, display } from '../quantity.ts';
 import type { ExceptionItem } from './shapes.ts';
 import { jobRunning, jobStateName } from './words.ts';
 
@@ -67,14 +69,32 @@ export function fixFor(item: Pick<ExceptionItem, 'type' | 'menuItemId' | 'recipe
 /** The server refuses to resolve a late change apart from its order, and a retry that is still on its way. */
 export const resolvable = (item: JobItem): boolean => item.type !== 'LATE_CHANGE_AFTER_HANDOFF' && (!isJob(item) || jobToRetry(item) !== null);
 
+export type UnitOf = (ingredient: string) => string | undefined;
+
+const ABOUT_POS = ['POS_CONNECTION_INVALID', 'POS_CONNECTION_DEGRADED', 'ORDER_INTAKE_FAILED', 'RECONCILIATION_FAILED'];
+/** "X is over-committed: reserved demand exceeds on-hand by 4.000000.", as the server says it in either language. */
+const SHORT = [/^(.+) is over-committed: reserved demand exceeds on-hand by (\d+(?:\.\d+)?)\.$/, /^No alcanza (.+): las órdenes abiertas necesitan (\d+(?:\.\d+)?) más de lo que hay\.$/];
+
+/** The server's own sentence in plain words: nothing of the inside of a POS, and amounts as the app writes them. `unitOf` gives an ingredient's unit, where it is known. */
+export function plainSummary({ type, summary }: Pick<ExceptionItem, 'type' | 'summary'>, unitOf?: UnitOf): string {
+  if (ABOUT_POS.includes(type)) return posSaid(summary);
+  if (type !== 'NEGATIVE_STOCK') return summary;
+  const [, name, missing] = SHORT.map((form) => form.exec(summary)).find(Boolean) ?? [];
+  if (!name || !missing) return summary.replace(/-?\d+\.\d{6}(?!\d)/g, (exact) => amount(exact));
+  // "4 each more" is not how anyone says it.
+  const unit = unitOf?.(name);
+  const size = unit && unit !== 'each' ? display(missing, unit) : amount(missing);
+  return t('Open orders need %@ more %@ than you have.', size, name);
+}
+
 /** The server's sentence, except where it still describes the long way round. */
-export function problemText(item: JobItem & Pick<ExceptionItem, 'itemName' | 'menuItemId' | 'orderReference' | 'summary'>): string {
+export function problemText(item: JobItem & Pick<ExceptionItem, 'itemName' | 'menuItemId' | 'orderReference' | 'summary'>, unitOf?: UnitOf): string {
   if (isJob(item)) {
     if (unconfirmed(item)) return jobStateName(item.jobState);
     if (item.status !== 'open') return item.resolution === 'reprocessed' ? jobStateName('succeeded') : t('The notice was closed without confirming the update.');
     if (jobRunning(item.jobState)) return t('The server hasn’t confirmed the update yet. Check the kitchen before making another ticket.');
   }
-  if (item.type !== 'UNROUTED_ITEM' || !item.itemName || item.status !== 'open') return item.summary;
+  if (item.type !== 'UNROUTED_ITEM' || !item.itemName || item.status !== 'open') return plainSummary(item, unitOf);
   const { itemName, orderReference } = item;
   if (item.menuItemId === null)
     return orderReference

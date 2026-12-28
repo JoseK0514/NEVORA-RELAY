@@ -12,8 +12,8 @@ import { type Dish, RecipeEditor } from '../stock/RecipeEditor.tsx';
 import { Counted } from '../stock/StockSheets.tsx';
 import type { MenuCatalog, Recipe, RecipeList, Station } from '../stock/types.ts';
 import { inOrder, itemTitle } from '../stock/words.ts';
-import { Choices, EmptyCard, Fact, Note, useZone } from './parts.tsx';
-import { fixFor, isJob, jobToRetry, mayRoute, ordersSentText, outcomesOf, problemText, resolvable, unconfirmed } from './problems.ts';
+import { Choices, EmptyCard, Fact, Note, useUnits, useZone } from './parts.tsx';
+import { fixFor, isJob, jobToRetry, mayRoute, ordersSentText, outcomesOf, plainSummary, problemText, resolvable, unconfirmed } from './problems.ts';
 import type { AuditLog, DailyReview, ExceptionItem, IntegrationStatus, RecoveryStatus } from './shapes.ts';
 import { actorName, amount, auditAction, dash, dateTime, decisionWords, jobRunning, jobStateName, join, joinPages, kitchenWords, knownReason, parseAmount, problemName, REVIEWED as reviewed, reasonValid, resolutionName, serviceDay, unitLabel, whyNotDay } from './words.ts';
 
@@ -35,6 +35,7 @@ export function ProblemsScreen() {
   const back = useOpenedFrom((path) => path === '/today' || path === '/overview', toSetup);
   const [resolving, setResolving] = useState<ExceptionItem | null>(null);
   const fixes = useFixes(runner);
+  const unitOf = useUnits();
   // Also after a refusal: someone else may have tried it again first.
   const retry = async (jobId: string) => {
     await runner.run(`retry-${jobId}`, () => owner.command('pos.retryJob', { jobId }));
@@ -53,7 +54,7 @@ export function ProblemsScreen() {
                 <Section key={item.id} title={problemName(item.type)} testId="exception">
                   <div className="o-row d-stack">
                     {isJob(item) && item.orderReference ? <strong>{t('Order #%@', item.orderReference)}</strong> : null}
-                    <p>{problemText(item)}</p>
+                    <p>{problemText(item, unitOf)}</p>
                     <JobState item={item} />
                     <ProblemActions item={item} fixes={fixes} resolve={() => setResolving(item)} retry={retryOf(item, exceptions)} again={retry} busy={runner} />
                   </div>
@@ -222,6 +223,7 @@ function RouteSheet({ item, dish, stationIds: current, stations, done, onClose }
 function ResolveSheet({ item, done, onClose }: { item: ExceptionItem; done: () => void; onClose: () => void }) {
   const owner = useOwner();
   const runner = useActions();
+  const unitOf = useUnits();
   // A dish still without a station can’t be closed as fixed: choosing its station closes the problem.
   const stuck = item.type === 'UNROUTED_ITEM';
   const job = isJob(item);
@@ -235,7 +237,7 @@ function ResolveSheet({ item, done, onClose }: { item: ExceptionItem; done: () =
   };
   return (
     <FormSheet title={job ? t('Close notice') : t('Resolve')} confirm={job ? t('Close notice') : t('Resolve')} disabled={!reasonValid(note)} runner={runner} submit={submit} onClose={onClose} testId="resolve-sheet">
-      <p>{item.summary}</p>
+      <p>{plainSummary(item, unitOf)}</p>
       <Choices legend={t('Outcome')} options={outcomes.map((each) => [each, resolutionName(each)] as const)} value={resolution} onChange={setResolution} />
       {job ? <p>{t('This closes only the notice. The update stays in Failed work until someone retries it.')}</p> : null}
       {stuck ? <p>{t('The kitchen will not make this dish for this order.')}</p> : null}

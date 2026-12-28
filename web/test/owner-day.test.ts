@@ -1,8 +1,10 @@
 // The owner's day in the browser: addresses, wording and numbers, and that the server still sends
 // every field these screens read. The recorded answers come from the server's own contract tests.
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { globSync, readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { setLanguage } from '../src/i18n.ts';
+import { alreadyKnown, remember } from '../src/owner/memory.ts';
 import { match, tabAfter, tabOf } from '../src/owner/match.ts';
 import { needsYou } from '../src/owner/day/attention.ts';
 import { fixFor, jobToRetry, ordersSentText, outcomesOf, problemText, resolvable, unconfirmed } from '../src/owner/day/problems.ts';
@@ -251,6 +253,54 @@ test('POS work that failed is tried again, and only the server calls it done', (
   assert.equal(unconfirmed(earlier), true, 'an earlier server wrote this when the retry was only queued');
   assert.equal(problemText(earlier), 'Failed · needs review');
   assert.equal(problemText(job('succeeded', { status: 'resolved', resolution: 'reprocessed' })), 'Processed by the server');
+});
+
+test('what the server says about the inside of its practice POS is not shown', () => {
+  const away = 'The POS could not be reached. Try again.';
+  for (const type of ['POS_CONNECTION_DEGRADED', 'RECONCILIATION_FAILED', 'ORDER_INTAKE_FAILED'])
+    for (const summary of ['The check for missed tickets failed: Simulated POS is unreachable: fetch failed', 'El punto de venta simulado no está encendido: fetch failed'])
+      assert.equal(problemText(problem(type, { sourceType: 'job', jobState: 'needs_review', summary })), away, `${type}: ${summary}`);
+  const plain = 'An order update from the POS could not be read: The order came without its items.';
+  assert.equal(problemText(problem('ORDER_INTAKE_FAILED', { sourceType: 'job', jobState: 'needs_review', summary: plain })), plain);
+  assert.equal(problemText(problem('MISSING_RECIPE', { summary: 'Demo burger has no recipe.' })), 'Demo burger has no recipe.', 'a dish keeps the name it was given');
+});
+
+test('stock that is promised twice is said in plain words, with the amount as the app writes it', () => {
+  const short = (summary: string) => problem('NEGATIVE_STOCK', { summary });
+  const english = short('Ground beef is over-committed: reserved demand exceeds on-hand by 4.000000.');
+  assert.equal(problemText(english), 'Open orders need 4 more Ground beef than you have.');
+  assert.equal(problemText(english, () => 'kg'), 'Open orders need 4 kg more Ground beef than you have.');
+  assert.equal(problemText(short('Burger buns is over-committed: reserved demand exceeds on-hand by 1200.500000.'), () => 'each'), 'Open orders need 1,200.5 more Burger buns than you have.');
+  assert.equal(problemText(short('Salt on-hand is below zero (-0.250000). Count or receive stock.')), 'Salt on-hand is below zero (-0.25). Count or receive stock.');
+  setLanguage('es');
+  try {
+    assert.equal(problemText(short('No alcanza Carne molida: las órdenes abiertas necesitan 4.000000 más de lo que hay.'), () => 'kg'), 'Las órdenes abiertas necesitan 4 kg de Carne molida más de lo que hay.');
+  } finally {
+    setLanguage('en');
+  }
+});
+
+test('everything the server writes in the audit log has a name', () => {
+  const root = new URL('../../backend/src/', import.meta.url).pathname;
+  const written = new Set<string>();
+  for (const file of globSync('**/*.ts', { cwd: root })) {
+    const source = readFileSync(`${root}${file}`, 'utf8');
+    for (const [, name = ''] of source.matchAll(/\baudit\(\s*'([a-z_.]+)'/g)) written.add(name);
+    for (const [statement] of source.matchAll(/INSERT INTO audit_events[\s\S]{0,700}/g)) for (const [, name = ''] of statement.matchAll(/'((?:access|business|location|recovery|export)\.[a-z_.]+)'/g)) written.add(name);
+  }
+  assert.ok(written.size > 50, `only ${written.size} found`);
+  const names = readFileSync(new URL('../src/owner/day/words.ts', import.meta.url), 'utf8');
+  assert.deepEqual([...written].filter((name) => !names.includes(`'${name}': t(`)), []);
+});
+
+test('what a list said last about a row is what its page starts with', () => {
+  const owner = { state: { live: null, place: { location: { id: 'here' } } } } as never;
+  const list = (filter: string, state: string) => remember(owner, JSON.stringify(['here', '/orders', { filter }]), { data: { state }, at: 1 });
+  list('all', 'held');
+  list('active', 'cooking');
+  assert.deepEqual(alreadyKnown(owner, '/orders'), [{ state: 'cooking' }, { state: 'held' }]);
+  list('all', 'ready');
+  assert.deepEqual(alreadyKnown(owner, '/orders'), [{ state: 'ready' }, { state: 'cooking' }], 'a list read again is the newest');
 });
 
 test('someone who may not fix it reads who can', () => {

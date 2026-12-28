@@ -427,8 +427,26 @@ async function stockPart(browser) {
   await look(page, 'recipe-editor', { dark: true });
   await id(page, 'component-amount').nth(1).fill('0.18');
   await id(page, 'rule-mod_gluten_free').selectOption('none');
+  let answer;
+  const answered = new Promise((resolve) => (answer = resolve));
+  await page.route('**/recipes', async (route) => {
+    await answered;
+    await route.abort();
+  });
   await save(page, 'recipe-editor');
+  await sleep(300);
+  check(await id(page, 'edit-recipe').isDisabled(), 'Edit is off while the page still holds the recipe from before');
+  answer();
+  await id(page, 'load-error').waitFor();
+  check((await id(page, 'edit-recipe').isDisabled()) && (await text(page, 'load-error')).startsWith('Couldn’t refresh.'), 'and stays off when the new one could not be read, which is said');
+  await page.unroute('**/recipes');
+  await id(page, 'load-error').getByRole('button').click();
   await id(page, 'version-2').waitFor();
+  await eventually(() => id(page, 'edit-recipe').isEnabled(), true, 'with the new version read, Edit is on again');
+  await id(page, 'edit-recipe').click();
+  same(await id(page, 'component-amount').nth(1).inputValue(), '0.18', 'and starts from the new amount');
+  await page.keyboard.press('Escape');
+  await id(page, 'recipe-editor').waitFor({ state: 'detached' });
   const burger = (await server.get('/recipes')).recipes.find((r) => r.name === 'Burger');
   same(
     [burger.versionNumber, Object.fromEntries(burger.components.map((c) => [c.ingredient, Number(c.enteredQuantity)])), burger.modifierRules.map((r) => [r.externalModifierId, r.effect, Number(r.deltaBaseQuantity ?? 0)]).sort()],
@@ -726,6 +744,17 @@ async function setupPart(browser) {
   await go(page, '/setup/test-ticket');
   await id(page, 'test-ticket-waiting').waitFor();
   await look(page, 'phone-test-ticket-waiting', { dark: true });
+  // As in the app a restaurant gets: the practice POS is there, and nothing to send a ticket with.
+  await page.route('**/api/v1/meta', async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), developmentControls: false } });
+  });
+  await go(page, '/setup/test-ticket');
+  await page.getByText('This step finishes with the first order from your own POS.').waitFor();
+  same([await page.locator('.spinner').count(), await id(page, 'send-test-ticket').count()], [0, 0], 'where no ticket can come by itself, nothing turns as if one were on its way');
+  await look(page, 'phone-test-ticket-not-yet');
+  await page.unroute('**/api/v1/meta');
+  await go(page, '/setup/test-ticket');
   await id(page, 'send-test-ticket').click();
   await id(page, 'test-ticket-arrived').waitFor({ timeout: 30_000 });
   check(await step('test_ticket'), 'the ticket reached the kitchen, and the screen noticed on its own');

@@ -88,9 +88,9 @@ export function SetupScreen() {
         <ConfirmSheet
           title={t('Sign out of Relay on this device?')}
           confirm={t('Sign out')}
-          act={() => {
+          act={async () => {
+            await owner.signOut();
             navigate('/', { replace: true });
-            void owner.signOut();
           }}
           onClose={() => setLeaving(false)}
         />
@@ -149,10 +149,7 @@ export function LocationScreen() {
                   icon={p.demo ? 'flame' : 'storefront'}
                   title={p.location.name}
                   detail={role(p.role)}
-                  onClick={() => {
-                    owner.choose(p);
-                    navigate('/setup');
-                  }}
+                  onClick={() => navigate('/setup', { first: () => owner.choose(p) })}
                   trailing={
                     current ? (
                       <span className="tone-info d-current">
@@ -255,13 +252,15 @@ export function RestaurantScreen() {
   const [form, setForm] = useState(stored);
   const [savedOnce, setSavedOnce] = useState(false);
   const sending: Settings = { ...form, name: form.name.trim() };
-  const changed = (Object.keys(stored) as (keyof Settings)[]).some((key) => sending[key] !== stored[key]);
+  const edited = (Object.keys(stored) as (keyof Settings)[]).filter((key) => sending[key] !== stored[key]);
+  const changed = edited.length > 0;
   const valid = sending.name !== '' && /^\d{2}:\d{2}$/.test(sending.serviceDayCutoff);
   const patch = (next: Partial<Settings>) => setForm((before) => ({ ...before, ...next }));
   const minutes = form.targetTicketMinutes;
   const save = async () => {
     if (!valid || !changed) return;
-    if (await runner.run('save', () => owner.command('config.updateLocation', { ...sending }))) {
+    // Only what was edited: the practice kitchen's name on screen is not the one the server keeps.
+    if (await runner.run('save', () => owner.command('config.updateLocation', Object.fromEntries(edited.map((key) => [key, sending[key]]))))) {
       setStored(sending);
       setSavedOnce(true);
       try {

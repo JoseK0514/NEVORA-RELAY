@@ -23,3 +23,6 @@ export const guestNamed = (name: string): string => (name === 'Sample guest' ? '
 
 /** The POS that Relay brings along has gone by two names on the server. */
 export const posNamed = (name: string): string => (name === 'Simulated POS' || name === 'Practice POS' ? t('Practice POS') : name);
+
+/** What the server says about the POS. A sentence that names the one Relay brings along is about its insides: what matters is that it did not answer. */
+export const posSaid = (sentence: string): string => (/simulat|simulad|synthetic|sint[eé]tic|sample|demo/i.test(sentence) ? t('The POS could not be reached. Try again.') : sentence);

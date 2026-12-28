@@ -263,6 +263,8 @@ function MemberSheet({ member, team, done, onCode, onClose }: { member: Member; 
   const [permissions, setPermissions] = useState<string[]>(member.permissions ?? []);
   const [stations, setStations] = useState<string[]>(member.stationIds ?? []);
   const [pin, setPin] = useState('');
+  /** Saved by itself, because the rest of this sheet was refused after it. */
+  const [pinKept, setPinKept] = useState(false);
   const [removing, setRemoving] = useState(false);
   const option = team.roles.find((r) => r.role === member.role);
   const allowed = [...new Set([...(option?.allowed ?? []), ...(member.permissions ?? [])])];
@@ -270,11 +272,18 @@ function MemberSheet({ member, team, done, onCode, onClose }: { member: Member; 
   const kitchen = member.role === 'kitchen';
   const setNewPin = () => runner.run('pin', () => owner.command('access.setPin', { membershipId: id, pin }));
   const pinSet = () => done(t('New PIN set for %@', member.displayName));
-  // A PIN that was typed goes with everything else here. If either is refused, the sheet stays, with both.
+  // A PIN that was typed goes with everything else here. If either is refused, the sheet stays, with what is not saved yet.
   const save = async () => {
+    setPinKept(false);
     if (pin && !(await setNewPin())) return false;
     const ok = await runner.run('grant', () => owner.command('access.updateGrant', { membershipId: id, permissions: [...permissions].sort(), ...(kitchen ? { stationIds: [...stations].sort() } : {}) }));
-    if (!ok) return false;
+    if (!ok) {
+      if (pin) {
+        setPin('');
+        setPinKept(true);
+      }
+      return false;
+    }
     if (pin) pinSet();
     else done(t('Access updated for %@', member.displayName));
     return true;
@@ -355,6 +364,11 @@ function MemberSheet({ member, team, done, onCode, onClose }: { member: Member; 
   }
   return (
     <FormSheet title={member.displayName} confirm={t('Save')} disabled={permissions.length === 0 || short} runner={runner} submit={save} onClose={onClose} testId="member-sheet">
+      {pinKept ? (
+        <p className="o-good" role="status" data-testid="member-pin-kept">
+          <Icon name="done" /> <span>{t('New PIN set for %@', member.displayName)}</span>
+        </p>
+      ) : null}
       {facts}
       <PermissionChecks allowed={allowed} value={permissions} onChange={setPermissions} />
       {kitchen && team.stations.length > 0 ? <StationChecks stations={team.stations} value={stations} onChange={setStations} /> : null}
