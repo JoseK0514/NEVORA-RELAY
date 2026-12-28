@@ -34,7 +34,7 @@ iPhone and iPad ran on GitHub's Macs. After the first full pass only the sign-in
 | --- | --- | --- |
 | Build and unit tests, kitchen, phone, accessibility, two devices at once | `1fdf67e` | Passed: [run 52272680872](https://github.com/JoseK0514/NEVORA-RELAY/actions/runs/52272680872) |
 | Owner, iPhone (English and Spanish) and iPad | `b305191`, the same app | Passed: [run 52276244974](https://github.com/JoseK0514/NEVORA-RELAY/actions/runs/52276244974) |
-| Account and sign-in | `7f13166` | Still running: [run 52289505873](https://github.com/JoseK0514/NEVORA-RELAY/actions/runs/52289505873) |
+| Account and sign-in | `7f13166` | Signing in passed, with every link on the first tap. Account care, and Spanish, dark and large text, are still running: [run 52289505873](https://github.com/JoseK0514/NEVORA-RELAY/actions/runs/52289505873) |
 | Web: types, 244 unit tests, WebKit and Firefox | `7f13166` | Passed: [run 52289509392](https://github.com/JoseK0514/NEVORA-RELAY/actions/runs/52289509392) |
 | Web in Chromium: account, joined, Spanish, layout | `7f13166` | Passed: 52, 49, 11 and 43 checks |
 | Web in Chromium: the other runs | `186c528` or earlier | Passed. Of the web, only the order of two links changed after it |
@@ -42,7 +42,7 @@ iPhone and iPad ran on GitHub's Macs. After the first full pass only the sign-in
 
 The run 52272680872 shows a failure: its account group stopped at the new check for "I have a code". `7f13166` corrects the page.
 
-Pictures: `screens/simple-1-iphone.png`, `simple-2-iphone.png`, `simple-3-ipad.png`, `simple-4-saved.png`.
+Pictures: `screens/simple-1-iphone.png`, `simple-2-iphone.png`, `simple-3-ipad.png`, `simple-4-saved.png`, `simple-5-sign-in.png`.
 
 ## Found in the first full round and fixed
 
