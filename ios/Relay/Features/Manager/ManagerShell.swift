@@ -22,9 +22,11 @@ struct ManagerShell: View {
         BoardScreen(workspace: workspace, mode: .expediter)
             .navigationTitle("Kitchen")
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    NavigationLink { OverviewScreen(workspace: workspace) } label: { Label("Right now", systemImage: "square.grid.2x2") }
-                        .accessibilityIdentifier("kitchen-now")
+                if workspace.canAny(["orders.view", "kitchen.view"]) {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        NavigationLink { OverviewScreen(workspace: workspace) } label: { Label("Right now", systemImage: "square.grid.2x2") }
+                            .accessibilityIdentifier("kitchen-now")
+                    }
                 }
             }
             .modifier(PracticeOrderToolbar(isDemo: workspace.isDemo && workspace.canAny(["config.manage", "pos.manage"])))
@@ -115,7 +117,7 @@ struct SetupTabScreen: View {
                     }
                 }
                 if MoreScreen.hasSomething(for: workspace) {
-                    row(String(localized: "More"), String(localized: "Setup checklist, problems and records"), symbol: "ellipsis.circle", id: "more-more") {
+                    row(String(localized: "More"), MoreScreen.contents(for: workspace), symbol: "ellipsis.circle", id: "more-more") {
                         MoreScreen(workspace: workspace)
                     }
                 }
@@ -176,6 +178,13 @@ struct MoreScreen: View {
     static func hasSomething(for workspace: Workspace) -> Bool {
         workspace.canAny(["config.manage", "business.manage", "exceptions.manage", "expedite.view", "diagnostics.view", "audit.view", "export.run", "team.manage"])
             || seesStationsOnly(workspace)
+    }
+
+    /// What this person finds there, for the row that opens it.
+    static func contents(for workspace: Workspace) -> String {
+        if !workspace.isDemo, workspace.canAny(["config.manage", "business.manage"]) { return String(localized: "Setup checklist, problems and records") }
+        if workspace.seesProblems { return workspace.canAny(["audit.view", "export.run"]) ? String(localized: "Problems and records") : String(localized: "Problems") }
+        return workspace.canAny(["audit.view", "export.run"]) ? String(localized: "Records") : String(localized: "Right now")
     }
 
     /// Someone without a Kitchen tab still reads how the stations are doing.

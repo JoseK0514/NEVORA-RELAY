@@ -32,6 +32,9 @@ final class CountSession: Identifiable {
         var adjustment: String?
         var onHand: String?
         var waits = false
+        /// Set when an earlier Save went through, although its answer never came, and another amount
+        /// was typed since: the one that was saved.
+        var earlier: String?
     }
 
     enum Again: Equatable {
@@ -71,6 +74,8 @@ final class CountSession: Identifiable {
     private var cutoff: Int
     private let server: Server
     private var sent: Typed?
+    /// This session began to drop its own count, so finding it dropped is nobody else's doing.
+    private var dropping = false
     /// What was typed when the question came up, and the last entry the answer is about.
     private var asked: (typed: Typed, lastEntry: Int)?
 
@@ -112,12 +117,17 @@ final class CountSession: Identifiable {
         if let mine = detail.counts.first(where: { $0.id == countId }), mine.status != "open" {
             isOpen = false
             // The answer to the last try was lost on its way, and the count went through.
-            if mine.status == "finalized", sent == typed { return .saved(Saved(adjustment: mine.adjustment, onHand: detail.ingredient.onHand)) }
+            if let sent, mine.status == "finalized" {
+                return .saved(Saved(adjustment: mine.adjustment, onHand: detail.ingredient.onHand,
+                                    earlier: sent == typed ? nil : Quantity.display(sent.quantity, unit: sent.unit)))
+            }
+            if sent != nil, mine.status == "needs_recount" { return .again(.booksChanged) }
+            if dropping { return .again(.interrupted) }
             return .again(.closed)
         }
         let moves = StockMoves(detail.movements, after: cutoff)
         let lastEntry = max(cutoff, detail.movements.first?.sequence ?? 0)
-        if moves.net != 0 {
+        if moves.happened {
             asked = (typed, lastEntry)
             return .ask(moves)
         }
@@ -149,14 +159,16 @@ final class CountSession: Identifiable {
     /// long as nothing moved in between. If something did, a sum would go wrong when a cook undoes a
     /// Start, so nothing is saved and nothing is guessed.
     private func startOver(_ typed: Typed, since lastEntry: Int) async throws -> Step {
+        dropping = true
         try await Self.drop(countId, server)
         isOpen = false
         do {
             let next = try await Self.open(ingredientId, server)
             (countId, cutoff, isOpen, startedHere) = (next.id, next.cutoff, true, true)
+            dropping = false
             asked = nil
             let detail = try await history(downTo: lastEntry)
-            guard StockMoves(detail.movements, after: lastEntry, upTo: cutoff).net == 0 else { return .again(.moved) }
+            guard !StockMoves(detail.movements, after: lastEntry, upTo: cutoff).happened else { return .again(.moved) }
         } catch {
             return .again(.interrupted)
         }

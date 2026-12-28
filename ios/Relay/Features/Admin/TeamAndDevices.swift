@@ -510,7 +510,7 @@ struct InviteSheet: View {
                         }
                     }
                 } footer: {
-                    if showsChoices { guidance(requirements.permissionProblem, id: "invite-permissions-help") }
+                    if showsChoices || requirements.permissionProblem != nil { guidance(requirements.permissionProblem, id: "invite-permissions-help") }
                 }
             }
         }
@@ -540,10 +540,15 @@ struct InviteSheet: View {
             let receipt = try await model.command("access.invite", .object(payload))
             shown = receipt.shownOnceCode
         }
-        // The sheet stays, and shows the code.
-        if ok, let shown {
+        guard ok else { return false }
+        done()
+        if let shown {
+            // The sheet stays, and shows the code.
             code = IdentifiedText(text: shown)
-            done()
+        } else {
+            // The answer with the code was lost, and it is given once.
+            runner.failure = ActionRunner.Failure(title: String(localized: "The code couldn’t be shown"),
+                                                  message: String(localized: "The invitation is in the list without its code. Cancel it there, then invite them again."), reasons: [])
         }
         return false
     }
@@ -844,9 +849,13 @@ struct AddScreenSheet: View {
         let ok = await runner.run(key) {
             shown = try await model.command("access.createEnrollment", .object(payload)).shownOnceCode
         }
-        if ok, let shown {
+        guard ok else { return }
+        done()
+        if let shown {
             code = IdentifiedText(text: shown)
-            done()
+        } else {
+            // The answer with the code was lost, and it is given once. The unused one expires.
+            runner.failure = ActionRunner.Failure(title: String(localized: "The code couldn’t be shown"), message: String(localized: "Close this page and add the screen again. The code nobody saw expires by itself."), reasons: [])
         }
     }
 }

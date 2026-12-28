@@ -51,7 +51,7 @@ struct InventoryScreen: View {
                         // With nothing above it, it is simply the list.
                         FormSection { rows(rest) } footer: { Text("These are estimates until you count.") }
                     } else {
-                        FormSection { rows(rest) } header: { Text("In stock") } footer: { Text("These are estimates until you count.") }
+                        FormSection { rows(rest) } header: { Text("Everything else") } footer: { Text("These are estimates until you count.") }
                     }
                 }
                 if words.isEmpty { recipes(inventory) }
@@ -120,6 +120,24 @@ struct InventoryScreen: View {
                 }
                 .accessibilityIdentifier("inventory-recipes")
             }
+            // They cannot put it right, and still have to know which dishes the numbers leave out.
+            if !inventory.missingCoverage.isEmpty {
+                FormSection {
+                    ForEach(inventory.missingCoverage) { dish in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(dish.name).font(.headline)
+                            if dish.missingRecipe { Text("No recipe · stock not tracked").font(.subheadline).foregroundStyle(Color.quiet) }
+                            if dish.unrouted { Text("No station · tickets will be blocked").font(.subheadline).foregroundStyle(Color.statusWarning) }
+                        }
+                        .frame(minHeight: 44)
+                        .accessibilityElement(children: .combine)
+                    }
+                } header: {
+                    Text("Menu items not fully set up")
+                } footer: {
+                    Text("The owner or a manager can finish them in Menu.")
+                }
+            }
         }
     }
 
@@ -153,6 +171,10 @@ struct IngredientRow: View {
         var parts = [String(localized: "\(Quantity.display(ingredient.onHand, unit: ingredient.baseUnit)) on hand")]
         if let held = Quantity.decimal(ingredient.reserved), held != 0 {
             parts.append(String(localized: "\(Quantity.display(ingredient.reserved, unit: ingredient.baseUnit)) held for tickets"))
+            // More is promised than there is: without this, "Below zero" stands beside an amount that is not.
+            if ingredient.status == "negative", let left = Quantity.decimal(ingredient.available), left < 0 {
+                parts.append(String(localized: "\(Quantity.display("\(left.magnitude)", unit: ingredient.baseUnit)) short"))
+            }
         }
         if ingredient.openCountId != nil { parts.append(String(localized: "count in progress")) }
         return parts.joined(separator: " · ")
@@ -655,7 +677,8 @@ struct IngredientDetailScreen: View {
         case let .saved(saved)?:
             runner.confirm(saved.waits
                 ? String(localized: "Counted amount saved. An owner or manager finalizes it.")
-                : Self.withOnHand(Self.countSaved(saved.adjustment, unit: unit), saved.onHand, unit: unit))
+                : Self.withOnHand(saved.earlier.map { String(localized: "Your first amount, \($0), was already saved. To change it, count again.") }
+                    ?? Self.countSaved(saved.adjustment, unit: unit), saved.onHand, unit: unit))
         case let .again(why)?:
             runner.failure = ActionRunner.Failure(title: String(localized: "Nothing was saved"), message: why.words, reasons: [])
         case nil:

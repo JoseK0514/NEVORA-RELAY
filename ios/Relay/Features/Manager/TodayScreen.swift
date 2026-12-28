@@ -109,9 +109,9 @@ struct TodayScreen: View {
                     }
             }
         }
-        .navigationTitle(review == nil ? Text("Today") : Text("Earlier day"))
+        .navigationTitle(wantedDay == nil ? Text("Today") : Text("Earlier day"))
         .toolbar {
-            if review != nil {
+            if wantedDay != nil {
                 ToolbarItem(placement: .primaryAction) {
                     Button("Today") { backToToday() }.accessibilityIdentifier("day-today")
                 }
@@ -135,7 +135,9 @@ struct TodayScreen: View {
                     .opacity(wantedDay == review.serviceDay ? 1 : 0.4)
                     .disabled(wantedDay != review.serviceDay)
             } else {
-                thisDay(snapshot)
+                Group { thisDay(snapshot) }
+                    .opacity(wantedDay == nil ? 1 : 0.4)
+                    .disabled(wantedDay != nil)
             }
         }
     }
@@ -182,11 +184,16 @@ struct TodayScreen: View {
         guard moved < today else { return backToToday() }
         wantedDay = moved
         Task {
-            var answer: DailyReview?
-            let ok = await runner.run("day-\(moved)") { answer = try await model.get("/daily-review", query: ["serviceDay": moved]) }
+            let answer: Result<DailyReview, Error>
+            do { answer = .success(try await model.get("/daily-review", query: ["serviceDay": moved])) } catch { answer = .failure(error) }
             // Somebody has tapped on since: that day's own answer is coming.
             guard wantedDay == moved else { return }
-            if ok, let answer { review = answer } else { wantedDay = review?.serviceDay }
+            switch answer {
+            case let .success(day): review = day
+            case let .failure(error):
+                wantedDay = review?.serviceDay
+                runner.fail(error)
+            }
         }
     }
 
@@ -248,14 +255,17 @@ struct TodayScreen: View {
         // While the kitchen is being set up, connecting the POS is one of its steps and not an alarm.
         let first = TodayAttention.list(today.attention, hasPOS: !workspace.isDemo, seesProblems: workspace.seesProblems && snapshot.problems == nil)
             .filter { !(settingUp && $0.kind == .posOff) }
-        let problems = snapshot.problems ?? []
+        let problems = ExceptionList.Item.urgentFirst(snapshot.problems ?? [])
         let stock = StockNeed.from(today, problems: problems)
         FormSection {
             if settingUp, let unfinished { setupRow(unfinished) }
             ForEach(first) { attentionRow($0) }
             ForEach(problems.prefix(Self.problemRows)) { problemRow($0) }
-            if problems.count > Self.problemRows {
-                NavigationLink { ExceptionsScreen(workspace: workspace) } label: { Text("See all \(problems.count) problems") }
+            // Always there: a problem can also be closed without its fix, and that is done in the list.
+            if !problems.isEmpty {
+                NavigationLink { ExceptionsScreen(workspace: workspace) } label: {
+                    Text(problems.count > Self.problemRows ? String(localized: "See all \(problems.count) problems") : String(localized: "See details or close a problem"))
+                }
                     .accessibilityIdentifier("today-problems")
             }
             if let stock { stockRow(stock) }
@@ -489,7 +499,7 @@ private struct TodayNumber: View {
         .frame(minHeight: 44)
         // The number is announced as the row's value, set where the row is made.
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(caption.map { "\(title), \($0)" } ?? title))
+        .accessibilityLabel(Text(caption.map { value.isEmpty ? title : "\(title), \($0)" } ?? title))
     }
 
     private var name: some View {
