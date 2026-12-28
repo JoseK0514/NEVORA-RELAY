@@ -513,7 +513,7 @@ function PairSheet({ stations, done, onClose }: { stations: readonly StationRef[
       <Field label={t('Device name')}>{(id) => <input id={id} autoComplete="off" maxLength={60} placeholder={t('e.g. Grill tablet')} value={label} onChange={(e) => setLabel(e.target.value)} data-testid="device-label" />}</Field>
       <div>
         <Choices legend={t('Used as')} options={['station', 'expediter', 'manager'].map((each) => [each, deviceMode(each)] as const)} value={mode} onChange={setMode} testId="device-mode" />
-        <p className="o-note">{t('It can only do kitchen work, whoever unlocks it.')}</p>
+        {mode === 'manager' ? null : <p className="o-note">{t('It can only do kitchen work, whoever unlocks it.')}</p>}
       </div>
       {station ? stations.length === 0 ? <Banner tone="warning" text={t('There are no stations yet. Add one under Setup, then Stations.')} /> : <StationChecks legend={t('Shows tickets for')} hint="" stations={stations} value={chosen} onChange={setChosen} /> : null}
       {/* Why there is no code yet. Its line stays, so the buttons do not move while the sheet is filled in. */}

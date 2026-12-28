@@ -649,7 +649,10 @@ struct MemberSheet: View {
                 if member.canRemove ?? true { removeSection }
             }
         } else {
-            FormSheet(title: member.displayName, confirmTitle: String(localized: "Set PIN"), confirmDisabled: !pinValid, runner: runner, confirm: {
+            // Without a PIN to set there is only Remove access, and the button just closes the sheet.
+            FormSheet(title: member.displayName, confirmTitle: member.canSetPin == false ? String(localized: "Done") : String(localized: "Set PIN"),
+                      confirmDisabled: member.canSetPin != false && !pinValid, runner: runner, confirm: {
+                if member.canSetPin == false { return true }
                 let ok = await setPin()
                 if ok { done(String(localized: "New PIN set for \(member.displayName)")) }
                 return ok

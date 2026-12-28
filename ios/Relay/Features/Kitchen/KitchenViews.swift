@@ -1093,15 +1093,13 @@ struct TotalsStrip: View {
                                 .fontWeight(.bold)
                                 .monospacedDigit()
                             if KitchenWork.warns(total.portion) {
-                                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.statusCritical)
+                                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(chosen ? Color.white : Color.statusCritical)
                             }
                             Text(name)
                         }
                         .font(.subheadline)
-                        .frame(minHeight: 30)
                     }
-                    .buttonStyle(.bordered)
-                    .tint(chosen ? Color.actionFill : nil)
+                    .buttonStyle(ChoiceButtonStyle(chosen: chosen))
                     .accessibilityLabel(Text("\(KitchenWords.counted(total.count, name)) to make"))
                     .accessibilityHint(Text("Outlines the tickets with this item"))
                     .accessibilityAddTraits(chosen ? .isSelected : [])
@@ -1154,7 +1152,7 @@ struct StationTicket: View {
         .card()
         .overlay {
             if highlighted {
-                RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.actionFill, lineWidth: 3)
+                RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.accentColor, lineWidth: 3)
             }
         }
         .follows(layout, with: $fresh)
