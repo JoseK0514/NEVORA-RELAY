@@ -90,7 +90,9 @@ test('how long an order took', () => {
 });
 
 test('a service day is a calendar date and never moves with a time zone', () => {
-  assert.equal(words.serviceDay('2026-12-24'), 'Thursday, December 24, 2026');
+  assert.equal(words.serviceDay('2026-12-24', true), 'Thursday, December 24, 2026');
+  assert.equal(words.serviceDay('2026-12-24', false), 'Thursday, December 24', 'one line on a phone');
+  assert.equal(words.serviceDay('2019-12-24'), 'Tuesday, December 24, 2019', 'another year is said');
   assert.equal(words.shiftDay('2026-03-01', -1), '2026-02-28');
   assert.equal(words.shiftDay('2026-12-31', 1), '2027-01-01');
   assert.equal(words.shiftDay('2026-03-08', 1), '2026-03-09', 'the clock change does not repeat a day');

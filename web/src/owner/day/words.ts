@@ -45,17 +45,17 @@ export function clockTime(text: string): string {
 
 const dayAt = (day: string): Date | null => (/^\d{4}-\d{2}-\d{2}$/.test(day) ? new Date(`${day}T00:00:00Z`) : null);
 
-/** A service day ("2026-12-24") as a calendar date, never moved by a time zone. */
-export function serviceDay(day: string): string {
+/** A service day ("2026-12-24") as a calendar date, never moved by a time zone. The year is said only when it is another one. */
+export function serviceDay(day: string, withYear = !day.startsWith(`${new Date().getFullYear()}-`)): string {
   const date = dayAt(day);
-  return date ? new Intl.DateTimeFormat(locale(), { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }).format(date) : day;
+  return date ? new Intl.DateTimeFormat(locale(), { weekday: 'long', month: 'long', day: 'numeric', year: withYear ? 'numeric' : undefined, timeZone: 'UTC' }).format(date) : day;
 }
 
 /** Why this day cannot be exported, or null. `day` is what a date field holds: empty unless it is a whole date. */
 export function whyNotDay(day: string, today: string): string | null {
   if (!day) return t('Enter the whole date: day, month and year.');
   if (!/^2\d{3}-\d{2}-\d{2}$/.test(day)) return t('Check the year.');
-  return day > today ? t('That day hasn’t started yet. The latest is %@.', serviceDay(today)) : null;
+  return day > today ? t('That day hasn’t started yet. The latest is %@.', serviceDay(today, true)) : null;
 }
 
 /** Whether an address asks for a service day the server can answer for. */
