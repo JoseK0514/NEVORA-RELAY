@@ -6,7 +6,7 @@ merged to `main`.
 | | |
 | --- | --- |
 | Base | `e90bde6` on `development`, the certified release after Build 3 |
-| Candidate | `7f13166309b32182a779d94c158140d893069efb`, branch `relay-simple` |
+| Candidate | `7f13166309b32182a779d94c158140d893069efb`, built on `relay-simple`, added to `development` on 28 December with José's approval |
 | What each screen becomes | [The simplified app](../design/simplified-app.md) |
 
 ## What José approved, and what it is now

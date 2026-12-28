@@ -1,4 +1,4 @@
-**Newest version** · [The simpler app: what changed, checks and what is open](relay-simpler.md), on the branch `relay-simple`
+**Newest version** · [The simpler app: what changed, checks and what is open](relay-simpler.md)
 
 **Certified release** · [After Build 3: what changed, checks and what is open](relay-after-build-3.md)
 
