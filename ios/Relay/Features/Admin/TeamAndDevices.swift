@@ -479,7 +479,16 @@ struct MemberSheet: View {
     }
 
     private var pinFooter: some View {
-        Text("A new PIN signs them out of kitchen devices.")
+        // Both keep their place, so nothing moves while the PIN is typed.
+        ZStack(alignment: .topLeading) {
+            let short = !pin.isEmpty && !pinValid
+            Text("A new PIN signs them out of kitchen devices.").opacity(short ? 0 : 1).accessibilityHidden(short)
+            Text(managesAll ? "A PIN has 4 to 8 digits. Clear it to keep the old one." : "A PIN has 4 to 8 digits.")
+                .foregroundStyle(Color.statusWarning)
+                .opacity(short ? 1 : 0)
+                .accessibilityHidden(!short)
+                .accessibilityIdentifier("member-pin-help")
+        }
     }
 
     /// For someone who signs in with a password and forgot it. Making a code changes nothing until it is used.
@@ -700,9 +709,10 @@ struct EnrollmentSheet: View {
 
     /// Why there is no code yet.
     private var waitsFor: some View {
-        Text(label.trimmingCharacters(in: .whitespaces).isEmpty ? String(localized: "Type a name for the device.") : String(localized: "Choose at least one station."))
-            .opacity(valid || (mode == "station" && stations.isEmpty) ? 0 : 1)
-            .accessibilityHidden(valid)
+        let hidden = valid || (mode == "station" && stations.isEmpty)
+        return Text(label.trimmingCharacters(in: .whitespaces).isEmpty ? String(localized: "Type a name for the device.") : String(localized: "Choose at least one station."))
+            .opacity(hidden ? 0 : 1)
+            .accessibilityHidden(hidden)
             .accessibilityIdentifier("device-help")
     }
 

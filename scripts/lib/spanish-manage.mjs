@@ -907,6 +907,9 @@ export const MANAGE = {
     'Para recibir avisos, abre un ingrediente, luego Detalles, y pon su nivel de aviso.',
   'The practice POS doesn’t send orders here. This step finishes with the first order from your own POS.':
     'El punto de venta de práctica no manda órdenes aquí. Este paso termina con la primera orden de tu propio punto de venta.',
+  'A PIN has 4 to 8 digits. Clear it to keep the old one.': 'Un PIN tiene de 4 a 8 dígitos. Bórralo para conservar el anterior.',
+  'Sends one test ticket the same way a real POS does. Not part of release builds.':
+    'Envía una comanda de prueba igual que un POS real. No forma parte de las versiones publicadas.',
   // The practice kitchen and its POS
   'Relay Kitchen': 'Relay Kitchen',
   'Main kitchen': 'Cocina principal',
@@ -951,8 +954,6 @@ export const MANAGE = {
   'A ticket has reached the kitchen': 'Ya llegó una orden a la cocina',
   'No ticket has arrived yet': 'Todavía no llega ninguna orden',
   'Send a test ticket': 'Mandar orden de prueba',
-  'Sends one synthetic ticket from the Simulated POS through the same intake path a real POS uses. Not part of release builds.':
-    'Manda una orden de prueba desde el punto de venta simulado por el mismo camino que usa uno real. No está en la versión final.',
   'Test ticket sent to the kitchen': 'Orden de prueba enviada a la cocina',
   'No recipe yet': 'Todavía sin receta',
   'Write recipe': 'Escribir receta',

@@ -127,7 +127,7 @@ struct RecipeDetailScreen: View {
         .toolbar {
             if workspace.can("recipes.manage") {
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Edit") { editing = true }.disabled(current == nil).accessibilityIdentifier("edit-recipe")
+                    Button("Edit") { editing = true }.disabled(current == nil || !loader.fresh).accessibilityIdentifier("edit-recipe")
                 }
             }
         }

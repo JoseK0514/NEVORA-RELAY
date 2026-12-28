@@ -16,6 +16,9 @@ struct EmailChallenge: Decodable, Equatable {
 enum EmailCodeUse: Equatable {
     case signIn, newPassword, signUp, confirmAddress, changeAddress, proof
 
+    /// A right code leads out of the sign-in screens.
+    var signsIn: Bool { self == .signIn || self == .newPassword || self == .signUp }
+
     /// For signing in and a forgotten password nobody is told whether the address has an account.
     func sent(to email: String) -> String {
         switch self {

@@ -171,6 +171,8 @@ struct EmailCodeView: View {
         if let confirm, await !confirm() { return }
         problem = nil
         let code = code
+        // The page that comes in after signing in must not find the keyboard still up.
+        if purpose.signsIn { focus = nil }
         do {
             try await challenges.use { try await send($0, code, password) }
             focus = nil
@@ -185,12 +187,14 @@ struct EmailCodeView: View {
             case "WEAK_PASSWORD", "SAME_PASSWORD": passwordRefused(message)
             default:
                 problem = message
+                focus = .code
                 announce(message)
             }
         } catch is CancellationError {
             // Said elsewhere, or given up.
         } catch {
             problem = error.userMessage
+            focus = .code
             announce(error.userMessage)
         }
     }

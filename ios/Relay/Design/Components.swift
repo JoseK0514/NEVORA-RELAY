@@ -338,12 +338,16 @@ struct ErrorState: View {
         } description: {
             Text(message).foregroundStyle(Color.quiet)
         } actions: {
-            Button("Try again", action: retry)
-                .buttonStyle(.borderedProminent)
-                .tint(Color.actionFill)
-                .controlSize(.large)
-                .disabled(busy)
-                .overlay { if busy { ProgressView() } }
+            Button(action: retry) {
+                Text("Try again")
+                    .opacity(busy ? 0 : 1)
+                    .overlay { if busy { ProgressView() } }
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(Color.actionFill)
+            .controlSize(.large)
+            .disabled(busy)
+            .accessibilityLabel(Text(busy ? "Trying…" : "Try again"))
         }
     }
 }
@@ -419,6 +423,9 @@ final class Loader<Value>: ObservableObject {
     @Published private(set) var loading = false
     /// True when the copy on screen could not be refreshed.
     @Published private(set) var stale = false
+    /// True once the server has answered this page. Until then it may show an earlier answer, which is
+    /// good to read and not to edit from.
+    @Published private(set) var fresh = false
 
     /// `keep` is false for an answer the page would not open with, such as a filtered list.
     func load(keep: Bool = true, _ fetch: () async throws -> Value) async {
@@ -438,6 +445,7 @@ final class Loader<Value>: ObservableObject {
             error = nil
             denied = false
             stale = false
+            fresh = true
         } catch is CancellationError {
             // The screen went away or a newer load replaced this one.
         } catch let apiError as APIError where apiError.status == 403 {
@@ -471,6 +479,11 @@ struct LoadedContent<Value, Content: View>: View {
     @State private var waited = false
 
     private var mayChange: Bool { settled || !waited || !isPresented }
+    private var retryTitle: String { loader.loading ? String(localized: "Trying…") : String(localized: "Retry") }
+
+    private func tryAgain() {
+        if !loader.loading { Task { await retry() } }
+    }
 
     var body: some View {
         if let value = loader.value, mayChange {
@@ -478,12 +491,11 @@ struct LoadedContent<Value, Content: View>: View {
                 .modifier(ArrivesSoftly(waited: waited))
                 .safeAreaInset(edge: .top, spacing: 0) {
                     if let notice {
-                        above(Banner(text: notice, tone: .warning).accessibilityIdentifier("connection-banner"))
+                        above(Banner(text: notice, tone: .warning, actionTitle: loader.stale ? retryTitle : nil, action: tryAgain)
+                            .accessibilityIdentifier("connection-banner"))
                     } else if loader.stale {
                         above(Banner(text: String(localized: "Showing the last loaded information. It may be out of date."), tone: .warning,
-                                     actionTitle: loader.loading ? String(localized: "Trying…") : String(localized: "Retry")) {
-                            if !loader.loading { Task { await retry() } }
-                        })
+                                     actionTitle: retryTitle, action: tryAgain))
                     }
                 }
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: notice != nil || loader.stale)
@@ -1307,25 +1319,29 @@ struct OneTimeCodeView: View {
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 20) {
-                Text(explanation)
-                    .multilineTextAlignment(.center)
-                    .foregroundStyle(Color.quiet)
-                CodeCard(code: code)
-                Text("You can’t see this code again after you close it.")
-                    .font(.footnote)
-                    .foregroundStyle(Color.quiet)
-                    .multilineTextAlignment(.center)
-                ShareLink(item: code) {
-                    Label("Share code", systemImage: "square.and.arrow.up")
-                        .frame(maxWidth: .infinity, minHeight: 28)
+            ScrollView {
+                VStack(spacing: 20) {
+                    Text(explanation)
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(Color.quiet)
+                        .fixedSize(horizontal: false, vertical: true)
+                    CodeCard(code: code)
+                    Text("You can’t see this code again after you close it.")
+                        .font(.footnote)
+                        .foregroundStyle(Color.quiet)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ShareLink(item: code) {
+                        Label("Share code", systemImage: "square.and.arrow.up")
+                            .frame(maxWidth: .infinity, minHeight: 28)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+                    .accessibilityIdentifier("code-share")
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
-                .accessibilityIdentifier("code-share")
-                Spacer()
+                .padding()
             }
-            .padding()
+            .scrollBounceBehavior(.basedOnSize)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
