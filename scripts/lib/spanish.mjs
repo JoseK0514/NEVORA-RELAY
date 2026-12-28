@@ -102,7 +102,7 @@ export const SPANISH = {
   'There is no Start to undo here.': 'Aquí no hay ningún inicio que deshacer.',
   'Mark %@, portion %lld ready': 'Marcar %1$@, porción %2$lld, como listo',
   'Not ready': 'No está listo',
-  'Mark %@, portion %lld not ready': 'Marcar %1$@, porción %2$lld, como no listo',
+  'Undo Ready for %@, portion %lld': 'Deshacer Listo: %1$@, porción %2$lld',
   'Ready to hand off: %lld': 'Listas para entregar: %lld',
   'Needs a decision: %lld': 'Hay que decidir: %lld',
   'Being made: %lld': 'En preparación: %lld',

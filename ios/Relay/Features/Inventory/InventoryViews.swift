@@ -274,6 +274,11 @@ struct IngredientDetailScreen: View {
         ingredientId = row.id
         name = row.name
         mode = .summary
+        // The row is newer than what this page showed last time: opening with the old figures would change them in sight.
+        let last: IngredientDetail? = KeptAnswers.last("/inventory/\(row.id)")
+        if let old = last?.ingredient, (old.onHand, old.reserved, old.available, old.status) != (row.onHand, row.reserved, row.available, row.status) {
+            KeptAnswers.drop("/inventory/\(row.id)")
+        }
         _loader = StateObject(wrappedValue: Loader("/inventory/\(row.id)", known: IngredientDetail(row)))
     }
 
@@ -550,7 +555,7 @@ struct IngredientDetailScreen: View {
                 }
             }
         }
-        .navigationTitle(mode == .records ? String(localized: "Details") : loader.value?.ingredient.name ?? name ?? String(localized: "Ingredient"))
+        .navigationTitle(mode == .records ? String(localized: "Details") : loader.value?.ingredient.name ?? name ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: live.changeCount) { await load() }
         .actionFeedback(runner)
@@ -692,6 +697,7 @@ struct IngredientDetailScreen: View {
                         Button { correcting = movement } label: { Label("Reverse this entry", systemImage: "arrow.uturn.backward") }
                     }
                 }
+                .accessibilityElement(children: .contain)
             } else {
                 content
             }
