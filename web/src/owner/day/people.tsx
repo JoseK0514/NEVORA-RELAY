@@ -52,6 +52,8 @@ function useWatchWhile(waiting: boolean, reload: () => Promise<void>): void {
   }, [waiting, reload]);
 }
 
+/** A screen named after its station says it once. */
+const otherThan = (name: string, stations: string): string => (stations === name ? '' : stations);
 const listStations = (ids: readonly string[] | null, stations: readonly StationRef[]): string => stations.filter((s) => ids?.includes(s.id)).map((s) => s.label).join(', ');
 
 const seesTeam = ['team.manage', 'team.kitchen'];
@@ -517,7 +519,7 @@ function KitchenScreens({ list, runner }: { list: DeviceList; runner: ActionRunn
             </span>
             <span className="o-words">
               <span className="o-row-title">{device.label}</span>
-              <span className="o-row-detail">{join([deviceMode(device.mode), listStations(device.stationIds, list.stations)])}</span>
+              <span className="o-row-detail">{join([deviceMode(device.mode), otherThan(device.label, listStations(device.stationIds, list.stations))])}</span>
               <span className="o-row-detail">
                 <Icon name={device.unlockedBy ? 'person' : 'lock'} size={16} /> {device.unlockedBy ? t('In use by %@', device.unlockedBy) : t('Locked')}
               </span>

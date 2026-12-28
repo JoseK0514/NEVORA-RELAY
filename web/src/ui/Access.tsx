@@ -107,8 +107,8 @@ export function Pair({ state, model }: { state: AppState; model: AppModel }) {
       <a className="link" href="/owner" data-testid="go-owner">
         {t('Owner or manager? Sign in here')}
       </a>
-      <a className="link" href="/owner/invitation" data-testid="go-invitation">
-        {t('I have an invitation code')}
+      <a className="link" href="/owner/code" data-testid="go-code">
+        {t('I have a code')}
       </a>
       <LegalLinks />
     </Frame>
@@ -363,6 +363,7 @@ export function Unlock({ state, model }: { state: AppState; model: AppModel }) {
   const [removing, setRemoving] = useState(false);
   if (!context) return <Launching />;
 
+  // A screen named after its station says it once.
   const stations = context.stations.map((station) => station.label).join(' + ');
   return (
     <Frame>
@@ -372,7 +373,7 @@ export function Unlock({ state, model }: { state: AppState; model: AppModel }) {
         </p>
         <p data-testid="device-label">
           {context.device.label}
-          {context.device.mode === 'expediter' ? ` · ${t('Pass')}` : stations ? ` · ${stations}` : ''}
+          {context.device.mode === 'expediter' ? ` · ${t('Pass')}` : stations && stations !== context.device.label ? ` · ${stations}` : ''}
         </p>
       </div>
       {state.notice ? <Banner text={state.notice} tone="warning" testId="access-notice" /> : null}

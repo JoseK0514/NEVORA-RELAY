@@ -166,7 +166,7 @@ export function SignedOut({ model, state }: Props) {
         </Frame>
       );
     case 'noRestaurant':
-      return <CreateRestaurant model={model} />;
+      return <NoRestaurant model={model} kitchenStaff={state.session?.kitchenStaff === true} />;
     default:
       if (path === '/sign-up' && takesNewRestaurants(state)) return <SignUp model={model} state={state} />;
       if (path === '/code') return <EnterCode {...page} />;
@@ -691,6 +691,26 @@ function Invitation({ model, state, typed, put }: Page) {
         <Refused text={refusal?.message} />
         <Submit title={t('Accept invitation')} busy={busy} disabled={!valid} testId="invite-submit" />
       </form>
+    </Frame>
+  );
+}
+
+/** Signed in, and nothing to manage: a new owner, or someone whose work is on a kitchen screen. */
+function NoRestaurant({ model, kitchenStaff }: { model: OwnerModel; kitchenStaff: boolean }) {
+  const [own, setOwn] = useState(false);
+  if (!kitchenStaff || own) return <CreateRestaurant model={model} />;
+  return (
+    <Frame title={t('Use a kitchen device')}>
+      <p data-testid="kitchen-staff">{t('Your account works on a device the restaurant has paired. Open Relay on that device and enter your PIN.')}</p>
+      <Link to="/account" className="link" data-testid="go-account">
+        {t('My account')}
+      </Link>
+      <button type="button" className="link" onClick={() => setOwn(true)} data-testid="own-restaurant">
+        {t('Create restaurant')}
+      </button>
+      <button type="button" className="link" onClick={() => void model.signOut()} data-testid="sign-out">
+        {t('Sign out')}
+      </button>
     </Frame>
   );
 }

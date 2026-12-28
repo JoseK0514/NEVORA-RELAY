@@ -37,7 +37,7 @@ final class OwnerTourTests: RelayUITestCase {
         goBack()
         goBack()
         signIn()
-        waitFor(element("today-completed"), "Today", timeout: 60)
+        waitFor(element("review-day"), "Today", timeout: 60)
         try assertDevelopmentServer()
         // A dish has no station: Today is not calm, and says it with the button that puts it right.
         let problems = try XCTUnwrap((api.get("/today")["attention"] as? [String: Any])?["openExceptions"] as? Int, "the open problems from the server")
@@ -70,6 +70,7 @@ final class OwnerTourTests: RelayUITestCase {
             return "\(remakes) remade · \(wasted) wasted"
         }
         // Stock is said in one row: the ingredient by name, or how many there are.
+        scroll(to: element("day-previous"), "the top of Today", direction: .down)
         waitUntil("Today says what runs low as the server has it", timeout: 30) {
             guard let now = try? api.get("/today"), let low = now["low"] as? [[String: Any]] else { return false }
             guard self.element("today-low").exists else { return low.allSatisfy { $0["status"] as? String == "negative" } }
@@ -97,6 +98,10 @@ final class OwnerTourTests: RelayUITestCase {
         // Orders: search, open, timeline.
         scroll(to: element("today-completed"), "Orders on Today", direction: .down)
         tap("today-completed")
+        waitFor(element("order-\(ticket)"), "the order in the list of today", timeout: 40)
+        // From one day to all of them: an older ticket is found here too.
+        tap("orders-every-day")
+        waitUntil("the list is of every day", timeout: 20) { !self.element("orders-every-day").exists && self.element("order-\(ticket)").exists }
         tap("order-\(ticket)", timeout: 40)
         waitFor(app.navigationBars["#\(ticket)"], "the order detail", timeout: 30)
         capture("02-order-detail")
@@ -370,7 +375,7 @@ final class OwnerTourTests: RelayUITestCase {
         tap("switch-location", opening: "location-\(first)")
         capture("location-switch")
         tap("location-\(first)")
-        waitFor(element("today-completed"), "Today at the first location", timeout: 60)
+        waitFor(element("review-day"), "Today at the first location", timeout: 60)
         openTab("Inventory")
         waitFor(element("ingredient-Ground beef"), "the first location's own stock", timeout: 40)
     }

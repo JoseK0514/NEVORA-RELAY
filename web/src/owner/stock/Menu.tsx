@@ -169,7 +169,7 @@ function CategorySheet({ category, stations, onClose, done }: { category: MenuCa
         stations={stations}
         chosen={chosen}
         onChange={setChosen}
-        hint={category.items === 1 ? t('Portions already in the kitchen stay where they are.') : t('Sends all %lld dishes to these stations. Portions already in the kitchen stay where they are.', category.items)}
+        hint={category.items === 1 ? t('Portions already in the kitchen stay where they are.') : t('Sends its %lld dishes to these stations. Portions already in the kitchen stay where they are.', category.items)}
         testId="category-station"
       />
     </FormSheet>

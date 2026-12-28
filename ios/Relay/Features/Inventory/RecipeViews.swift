@@ -722,7 +722,7 @@ struct StationsScreen: View {
                             .accessibilityIdentifier("station-\(station.label)")
                         }
                     } footer: {
-                        Text("Closing a station? Move its work first.")
+                        if workspace.can("config.manage") { Text("Closing a station? Move its work first.") }
                     }
                 }
                 let presets = StationPresets.missing(from: menu.stations)

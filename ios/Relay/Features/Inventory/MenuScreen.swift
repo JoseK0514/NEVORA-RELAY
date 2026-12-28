@@ -297,7 +297,7 @@ struct CategoryStationsSheet: View {
             } footer: {
                 Text(category.items == 1
                     ? String(localized: "Portions already in the kitchen stay where they are.")
-                    : String(localized: "Sends all \(category.items) dishes to these stations. Portions already in the kitchen stay where they are."))
+                    : String(localized: "Sends its \(category.items) dishes to these stations. Portions already in the kitchen stay where they are."))
             }
         }
     }

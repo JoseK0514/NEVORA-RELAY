@@ -330,7 +330,7 @@ struct IngredientDetailScreen: View {
                 if mode == .summary {
                     FormSection {
                         StockLevel(ingredient: ingredient)
-                        if ingredient.status == "negative" {
+                        if ingredient.status == "negative", (Quantity.decimal(ingredient.onHand) ?? 0) < 0 {
                             Label("More was used than recorded as received. Count this ingredient to correct it.", systemImage: "exclamationmark.triangle.fill")
                                 .font(.subheadline)
                                 .foregroundStyle(Color.statusCritical)

@@ -44,7 +44,7 @@ export function StationsScreen() {
                 </Empty>
               </Section>
             ) : (
-              <Section title={t('Your stations')} footer={t('Closing a station? Move its work first.')}>
+              <Section title={t('Your stations')} footer={manage ? t('Closing a station? Move its work first.') : undefined}>
                 {stations.map((station) => (
                   <Row
                     key={station.id}

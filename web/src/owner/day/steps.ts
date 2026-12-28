@@ -74,6 +74,16 @@ const ADDRESS: Record<GroupKey, string> = {
 };
 export const groupAddress = (key: GroupKey): string => ADDRESS[key];
 
+/** Who the server lets into the screen of each step. */
+export const OPENS_STEP: Record<GroupKey, string[]> = {
+  pos: ['pos.manage', 'diagnostics.view'],
+  stations: ['recipes.manage', 'config.manage', 'pos.manage'],
+  people: ['team.manage', 'team.kitchen', 'devices.manage'],
+  test: ['config.manage', 'business.manage'],
+  recipes: ['recipes.manage', 'config.manage', 'pos.manage'],
+  count: ['inventory.view'],
+};
+
 /** How much is done, over the steps as they are shown: the kitchen's four until it is live, and then the stock's two. */
 export function stepsDone(setup: Pick<SetupProgress, 'steps' | 'kitchenLive'>): string {
   const all = setup.kitchenLive ? stockGroups(setup) : kitchenGroups(setup);

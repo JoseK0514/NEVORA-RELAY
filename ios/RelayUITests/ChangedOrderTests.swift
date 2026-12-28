@@ -108,7 +108,7 @@ final class ChangedOrderTests: RelayUITestCase {
         launch(reset: true)
         waitForFirstScreen("signin-submit", "the sign-in screen")
         signIn()
-        waitFor(element("today-completed"), "Today", timeout: 60)
+        waitFor(element("review-day"), "Today", timeout: 60)
         openTab("Setup")
         tap("more-more", opening: "more-exceptions")
         tap("more-exceptions")

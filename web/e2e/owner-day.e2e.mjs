@@ -317,6 +317,20 @@ async function rightNowAndDays(page, api) {
   await id(page, 'day-today').click();
   await id(page, 'today-attention').waitFor();
   check(new URL(page.url()).search === '', 'one tap leads back to today from any day');
+  await eventually(() => page.evaluate(() => document.activeElement?.tagName), 'H1', 'the keyboard goes on from the title once that button is gone');
+  // The browser's Back leaves an earlier day, however many days back, and not the page.
+  await go(page, '/setup');
+  await id(page, 'tab-today').click();
+  await id(page, 'today-attention').waitFor();
+  await id(page, 'day-previous').click();
+  await id(page, 'days-kitchen').waitFor();
+  await id(page, 'day-previous').click();
+  await page.goBack();
+  await eventually(() => text(page, 'review-day'), shown, 'Back leads to today');
+  await id(page, 'today-attention').waitFor();
+  await page.goBack();
+  await page.waitForURL(`${OWNER}/setup`);
+  check(true, 'and once more to where Today was opened from');
 
   // The first answer is slow. Two more taps at once go two more days, and that late answer does not win.
   const dayOf = (days) => new Date(Date.parse(`${review.serviceDay}T12:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10);
@@ -836,7 +850,7 @@ async function problemsFixed(page, browser, api, watch) {
   await signIn(manager, 'manager@harbor.example.test');
   await go(manager, '/setup/problems');
   const theirs = id(manager, 'exception').filter({ hasText: 'Soup of the day' }).first();
-  same((await theirs.getByTestId('fix-problem').innerText()).trim(), 'Refresh the menu from the POS', 'what a manager may do about it');
+  same((await theirs.getByTestId('fix-problem').innerText()).trim(), 'Update the menu from the POS', 'what a manager may do about it');
   same(await theirs.getByTestId('fix-ask').count(), 0, 'words sending a manager to someone else');
   await measure(manager, 'exceptions, manager, phone');
   await shot(manager, '10-problems-manager-phone');

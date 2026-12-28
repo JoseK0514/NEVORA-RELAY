@@ -39,7 +39,7 @@ export const outcomesOf = (item: Pick<ExceptionItem, 'type' | 'sourceType'>): st
 export function fixFor(item: Pick<ExceptionItem, 'type' | 'menuItemId' | 'recipeId' | 'orderId' | 'orderReference' | 'sourceId' | 'jobState'>, canAny: (permissions: string[]) => boolean): Fix | null {
   switch (item.type) {
     case 'UNROUTED_ITEM':
-      if (item.menuItemId === null) return mayRefreshMenu(canAny) ? { kind: 'menu', title: t('Refresh the menu from the POS') } : { kind: 'ask', text: t('The owner or a manager can refresh the menu from the POS.') };
+      if (item.menuItemId === null) return mayRefreshMenu(canAny) ? { kind: 'menu', title: t('Update the menu from the POS') } : { kind: 'ask', text: t('The owner or a manager can update the menu from the POS.') };
       return canAny(mayRoute) ? { kind: 'route', title: t('Choose its station') } : { kind: 'ask', text: t('The owner or a manager can choose its station.') };
     case 'MISSING_RECIPE':
     case 'UNMAPPED_MODIFIER':
@@ -98,7 +98,7 @@ export function problemText(item: JobItem & Pick<ExceptionItem, 'menuItemId' | '
   if (item.type !== 'UNROUTED_ITEM' || item.status !== 'open') return plainSummary(item, unitOf);
   const order = item.orderReference ? t('Order #%@', item.orderReference) : t('The order');
   return item.menuItemId === null
-    ? t('%@ has an item that is new in the POS. Refresh the menu, then choose its station.', order)
+    ? t('%@ has an item that is new in the POS. Update the menu, then choose its station.', order)
     : t('%@ waits for it. Choose where it is made, and every order waiting for it goes to the kitchen.', order);
 }
 

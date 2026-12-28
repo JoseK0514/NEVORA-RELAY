@@ -207,7 +207,7 @@ final class DailyWorkUITests: RelayUITestCase {
         launch(reset: true, throughProxy: true, timeZone: "America/New_York")
         waitForFirstScreen("signin-submit", "the sign-in screen")
         signIn()
-        waitFor(element("today-completed"), "Today", timeout: 60)
+        waitFor(element("review-day"), "Today", timeout: 60)
 
         // The recipes cannot be read: the sheet says so, keeps the recipe, and still saves the rest.
         try Faults.set(.refuse, "GET .*/recipes$")
@@ -315,7 +315,7 @@ final class DailyWorkUITests: RelayUITestCase {
             "components": uses.map { ["ingredientId": $0["ingredientId"] ?? "", "quantity": $0["enteredQuantity"] ?? "", "unit": $0["enteredUnit"] ?? ""] },
         ])
         signIn()
-        waitFor(element("today-completed"), "Today", timeout: 60)
+        waitFor(element("review-day"), "Today", timeout: 60)
 
         openTab("Inventory")
         scroll(to: element("ingredient-Burger buns"), "Burger buns in the list")
@@ -377,7 +377,8 @@ final class DailyWorkUITests: RelayUITestCase {
         launch(reset: true, timeZone: "America/New_York")
         waitForFirstScreen("signin-submit", "the sign-in screen")
         signIn()
-        waitFor(element("today-completed"), "Today", timeout: 60)
+        waitFor(element("review-day"), "Today", timeout: 60)
+        scroll(to: element("today-average"), "Average time")
         tap("today-average")
         reveal("time-\(ticket)", "the ticket in the list")
         XCTAssertFalse(element("zone-note").exists, "The device shows the restaurant's own time")
@@ -415,7 +416,7 @@ final class DailyWorkUITests: RelayUITestCase {
         button("day-next").tap()
         waitUntil("as many days back as forth", timeout: 30) { self.element("review-day").label == yesterday }
         tap("day-today")
-        waitUntil("today again", timeout: 20) { self.element("review-day").label == day && self.element("today-completed").exists }
+        waitUntil("today again", timeout: 20) { self.element("review-day").label == day && !self.element("day-today").exists }
 
         openTab("Setup")
         tap("more-settings", opening: "location-timezone")
@@ -506,7 +507,8 @@ final class DailyWorkUITests: RelayUITestCase {
         capture("work-37-closed-largest-text")
         app.terminate()
         launch(reset: false, timeZone: "Europe/Paris")
-        waitForFirstScreen("today-average", "Today on a device in another zone")
+        waitForFirstScreen("review-day", "Today on a device in another zone")
+        scroll(to: element("today-average"), "Average time")
         tap("today-average")
         XCTAssertTrue(waitFor(element("zone-note"), "whose times these are", timeout: 40).label.contains("Eastern"))
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "zone-note").count, 1, "Said once")

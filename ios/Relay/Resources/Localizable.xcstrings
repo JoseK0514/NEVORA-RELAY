@@ -161,7 +161,7 @@
         }
       }
     },
-    "%@ has an item that is new in the POS. Refresh the menu, then choose its station." : {
+    "%@ has an item that is new in the POS. Update the menu, then choose its station." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -566,7 +566,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld entregadas"
+            "value" : "Entregadas: %lld"
           }
         }
       }
@@ -766,7 +766,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%1$lld rehechos · %2$lld a la merma"
+            "value" : "Rehechos: %1$lld · Desperdicio: %2$lld"
           }
         }
       }
@@ -3036,7 +3036,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Conecta tu POS"
+            "value" : "Conecta tu punto de venta"
           }
         }
       }
@@ -6831,6 +6831,16 @@
         }
       }
     },
+    "New problems" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avisos nuevos"
+          }
+        }
+      }
+    },
     "New recipe" : {
       "localizations" : {
         "es" : {
@@ -7757,6 +7767,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sin configurar"
+          }
+        }
+      }
+    },
+    "Not solved" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin resolver"
           }
         }
       }
@@ -10061,16 +10081,6 @@
         }
       }
     },
-    "Refresh the menu from the POS" : {
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Actualizar el menú desde el punto de venta"
-          }
-        }
-      }
-    },
     "Refunded" : {
       "localizations" : {
         "es" : {
@@ -10346,7 +10356,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rehechos y merma"
+            "value" : "Rehechos y desperdicio"
           }
         }
       }
@@ -11226,7 +11236,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verlo"
+            "value" : "Ver"
           }
         }
       }
@@ -11286,7 +11296,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Verlos"
+            "value" : "Ver cuáles"
           }
         }
       }
@@ -11451,7 +11461,7 @@
         }
       }
     },
-    "Sends all %lld dishes to these stations. Portions already in the kitchen stay where they are." : {
+    "Sends all %lld items to these stations. Portions already in the kitchen stay where they are." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -11461,7 +11471,7 @@
         }
       }
     },
-    "Sends all %lld items to these stations. Portions already in the kitchen stay where they are." : {
+    "Sends its %lld dishes to these stations. Portions already in the kitchen stay where they are." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -11757,6 +11767,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ver todo (%lld)"
+          }
+        }
+      }
+    },
+    "Show every day" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver todos los días"
           }
         }
       }
@@ -13341,12 +13361,12 @@
         }
       }
     },
-    "The menu is up to date, and the POS doesn’t list this item in it. Check the item in the POS, then refresh again." : {
+    "The menu is up to date, and the POS doesn’t list this item in it. Check the item in the POS, then update the menu again." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El menú está al día, y el punto de venta no incluye este plato. Revísalo ahí y actualiza otra vez."
+            "value" : "El menú está al día, y el punto de venta no incluye este plato. Revísalo ahí y actualiza el menú otra vez."
           }
         }
       }
@@ -13461,7 +13481,7 @@
         }
       }
     },
-    "The owner or a manager can refresh the menu from the POS." : {
+    "The owner or a manager can update the menu from the POS." : {
       "localizations" : {
         "es" : {
           "stringUnit" : {

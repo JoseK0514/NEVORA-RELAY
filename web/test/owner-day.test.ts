@@ -203,8 +203,9 @@ test('each thing on Today leads to where it is handled, and says so', () => {
     const [need] = needsYou({ ...known, today: attention(now), canAny });
     return [need?.to, need?.action];
   };
-  assert.deepEqual(only({ oldTickets: 1 }), ['/today/old', 'See them']);
-  assert.deepEqual(only({ lateNow: 1 }), ['/today/late', 'See them']);
+  assert.deepEqual(only({ oldTickets: 1 }), ['/today/old', 'See it']);
+  assert.deepEqual(only({ lateNow: 1 }), ['/today/late', 'See it']);
+  assert.deepEqual(only({ lateNow: 2 }), ['/today/late', 'See them']);
   assert.deepEqual(only({ needsDecision: 1 }), ['/kitchen', 'Open the kitchen']);
   assert.deepEqual(only({ pos: null }), ['/setup/pos', 'Connect it']);
   assert.deepEqual(only({ needsDecision: 1 }, () => false), [undefined, undefined], 'someone without the kitchen reads it, and has nothing to press');
@@ -263,7 +264,7 @@ test('each problem has the button that fixes it', () => {
     return fix && 'title' in fix ? fix.title : null;
   };
   assert.equal(title(problem('UNROUTED_ITEM')), 'Choose its station');
-  assert.equal(title(problem('UNROUTED_ITEM', { menuItemId: null })), 'Refresh the menu from the POS', 'an item the menu lacks comes first');
+  assert.equal(title(problem('UNROUTED_ITEM', { menuItemId: null })), 'Update the menu from the POS', 'an item the menu lacks comes first');
   assert.equal(title(problem('MISSING_RECIPE')), 'Add its recipe');
   assert.equal(title(problem('UNMAPPED_MODIFIER', { recipeId: 'r' })), 'Open its recipe');
   assert.deepEqual(fixFor(problem('NEGATIVE_STOCK'), everything), { kind: 'open', title: 'Count or add stock', to: '/inventory/s' });
@@ -362,7 +363,7 @@ test('a problem is described without the long way round', () => {
   assert.equal(problemTitle(problem('INCOMPLETE_STOCK_ESTIMATE', { itemName: null })), 'Stock use is incomplete');
   assert.equal(problemTitle(problem('UNROUTED_ITEM', { menuItemId: null })), 'Soup is not in the menu yet');
   assert.equal(problemText(problem('UNROUTED_ITEM')), 'Order #12 waits for it. Choose where it is made, and every order waiting for it goes to the kitchen.');
-  assert.equal(problemText(problem('UNROUTED_ITEM', { menuItemId: null })), 'Order #12 has an item that is new in the POS. Refresh the menu, then choose its station.');
+  assert.equal(problemText(problem('UNROUTED_ITEM', { menuItemId: null })), 'Order #12 has an item that is new in the POS. Update the menu, then choose its station.');
   assert.equal(problemText(problem('MISSING_RECIPE')), 'S');
   assert.equal(problemText(problem('UNROUTED_ITEM', { status: 'resolved' })), 'S', 'once resolved, what was recorded');
   assert.equal(ordersSentText('Soup', 0), 'Stations saved for Soup. No order was waiting.');

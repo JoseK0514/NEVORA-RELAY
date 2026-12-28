@@ -101,6 +101,10 @@ final class NeedsYouTests: XCTestCase {
         return try RelayJSON.decoder.decode(ExceptionList.Item.self, from: Data(json.utf8))
     }
 
+    func testFiveRowsInAllAndAProblemAlwaysHasOne() {
+        XCTAssertEqual([0, 2, 3, 4, 7].map(ExceptionList.Item.rows(beside:)), [3, 3, 2, 1, 1])
+    }
+
     func testWhatHoldsATicketComesFirst() throws {
         let problems = try ["MISSING_RECIPE", "INCOMPLETE_STOCK_ESTIMATE", "UNROUTED_ITEM", "NEGATIVE_STOCK", "ORDER_INTAKE_FAILED"].map { type in
             try RelayJSON.decoder.decode(ExceptionList.Item.self, from: Data("""

@@ -35,6 +35,8 @@ export interface SessionOverview {
   sessionKind: string;
   device: { id: string; label: string; mode: string; locationId: string; stationIds: string[] } | null;
   businesses: { id: string; name: string; role: string; demo?: boolean; locations: SessionLocation[] }[];
+  /** Cooks or works the pass somewhere, which is done on a paired kitchen screen. Absent from an older server. */
+  kitchenStaff?: boolean;
   environment: { name: string; label: string; synthetic: boolean };
   idleLockSeconds: number;
   /** This kitchen screen was left alone: it shows its tickets, and the next step asks for a PIN. */

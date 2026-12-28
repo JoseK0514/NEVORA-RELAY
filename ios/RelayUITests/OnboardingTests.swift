@@ -221,7 +221,7 @@ final class OnboardingTests: RelayUITestCase {
         // Grill screen (pairing codes last 15 minutes, so this one is made now).
         let pairingCode = try api.pairingCode(label: "Grill phone", mode: "station", stationIds: [try XCTUnwrap(stationIds["Grill"])])
         goBack()
-        openTab("Setup")
+        openMyAccount()
         scroll(to: element("sign-out"), "Sign out")
         tap("sign-out")
         confirmDialog("Sign out")
@@ -291,7 +291,7 @@ final class OwnerFormTests: RelayUITestCase {
         launch(reset: true, extraArguments: spanish ? ["-AppleLanguages", "(es)", "-AppleLocale", "es_PR"] : [])
         waitForFirstScreen()
         signIn()
-        waitFor(element("today-completed"), "Today", timeout: 60)
+        waitFor(element("review-day"), "Today", timeout: 60)
         openTab(spanish ? "Ajustes" : "Setup")
         scroll(to: element(area), area)
         tap(area)

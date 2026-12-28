@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { ApiClient, ApiError, type TokenStore } from '../src/api.ts';
 import { cleanCode, isEmailed, isWhole, knownKind, toKind } from '../src/owner/codeKind.ts';
-import { needsYou, ordersToday, stockNeed } from '../src/owner/day/attention.ts';
+import { needsYou, problemRows, ordersToday, stockNeed } from '../src/owner/day/attention.ts';
 import { nextScreenName } from '../src/owner/day/screenName.ts';
 import { groupAddress, kitchenGroups, stepsDone, stockGroups, whatIsLeft, whereSetupStands } from '../src/owner/day/steps.ts';
 import { OwnerModel } from '../src/owner/model.ts';
@@ -145,7 +145,16 @@ test('stock comes after the kitchen and its problems, and before what is left to
   const day = today(low('a', 'Buns', 'low'));
   const needs = needsYou({ today: { ...day, attention: { ...day.attention, inRecovery: false, lateNow: 1, oldTickets: 0, needsDecision: 0, openExceptions: 1, pos: { status: 'verified' } } }, setup: { ...setup(), kitchenLive: true }, problems: [negative('b')] as never, demo: false, canAny: () => true });
   assert.deepEqual(needs.map((need) => need.key), ['late', 'problem', 'problems', 'stock', 'setup']);
-  assert.deepEqual(needs.map((need) => need.action), ['See them', 'Count or add stock', undefined, 'Count or add stock', '0 of 2 steps done']);
+  assert.deepEqual(needs.map((need) => need.action), ['See it', 'Count or add stock', undefined, 'Count or add stock', '0 of 2 steps done']);
+});
+
+test('Today keeps its numbers in sight: five rows in all, and a problem always has one', () => {
+  assert.deepEqual([0, 2, 3, 4, 7].map(problemRows), [3, 3, 2, 1, 1]);
+  const day = today(low('a', 'Buns', 'low'));
+  const many = ['w', 'x', 'y', 'z'].map((id) => ({ ...negative(id), id }));
+  const needs = needsYou({ today: { ...day, attention: { ...day.attention, inRecovery: false, lateNow: 1, oldTickets: 2, needsDecision: 0, openExceptions: 4, pos: { status: 'verified' } } }, setup: null, problems: many as never, demo: false, canAny: () => true });
+  assert.deepEqual(needs.map((need) => need.key), ['late', 'old', 'problem', 'problem', 'problems', 'stock']);
+  assert.equal(needs.find((need) => need.key === 'problems')?.text, 'See all 4 problems');
 });
 
 test('an order with a replacement is one order', () => {

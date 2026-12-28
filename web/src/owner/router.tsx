@@ -23,6 +23,8 @@ interface Visit {
   scroll?: number;
   /** Which entry of this visit it is, so that Back can be told from Forward. */
   at?: number;
+  /** The same screen with something else chosen (`stepInto`): Back leads to it as it was. */
+  within?: boolean;
 }
 const visit = (): Visit => (history.state as Visit | null) ?? {};
 const here = () => `${location.pathname.slice(BASE.length).replace(/\/+$/, '') || '/'}${location.search}`;
@@ -187,6 +189,21 @@ function leaveFor(address: string, way: Step, { replace = false, named, first }:
   }
   // An address that only stands for another is no step that anybody took.
   turn(way, () => window.scrollTo(0, 0), !replace, first);
+}
+
+/** Another view of the same screen, such as an earlier day: Back returns to the one before, and leaves the screen after that. */
+export function stepInto(search: string): void {
+  history.replaceState({ ...visit(), scroll: window.scrollY }, '');
+  at += 1;
+  history.pushState({ ...visit(), at, scroll: 0, within: true } satisfies Visit, '', `${location.pathname}${search}`);
+  changed();
+}
+
+/** Leaves such a view by its own button. False where it was opened by its address, and nothing is behind it. */
+export function stepOut(): boolean {
+  if (!visit().within) return false;
+  history.back();
+  return true;
 }
 
 /** Goes to the screen a back button names: a real step back when that is where this one was opened from. */

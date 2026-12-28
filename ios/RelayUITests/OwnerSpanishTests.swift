@@ -28,7 +28,7 @@ final class OwnerSpanishTests: RelayUITestCase {
         launch(reset: true, extraArguments: spanish)
         waitForFirstScreen()
         signIn()
-        waitFor(element("today-completed"), "Today", timeout: 60)
+        waitFor(element("review-day"), "Today", timeout: 60)
         read("today")
         for (id, name) in [("today-average", "times"), ("today-completed", "orders"), ("today-remakes", "remakes"), ("today-report", "day")] {
             open(id, name)
@@ -40,7 +40,7 @@ final class OwnerSpanishTests: RelayUITestCase {
                 goBack()
             }
             goBack()
-            waitFor(element("today-completed"), "Today again", timeout: 20)
+            waitFor(element(id), "Today again", timeout: 20)
         }
 
         openTab("Inventario")

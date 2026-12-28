@@ -8,7 +8,7 @@ import { ActionButton, Badge, Icon, type Tone } from '../../ui/parts.tsx';
 import { DemoSection } from '../demo.tsx';
 import { type Loaded, LoadFailed, Row, Screen, Section, together, useActions, useLoad, useOwner } from '../kit.tsx';
 import { placesOf } from '../model.ts';
-import { useQuery } from '../router.tsx';
+import { stepInto, stepOut, useQuery } from '../router.tsx';
 import type { Part } from '../skeleton.tsx';
 import { mayLeadSetup, mayReview, type Need, needsYou, ordersToday } from './attention.ts';
 import { Review } from './days.tsx';
@@ -76,7 +76,10 @@ function useEarlierDay(): { day: string | null; load: Loaded<DailyReview>; shown
   const next = day ? (load.data ?? shown) : null;
   if (next !== shown) setShown(next);
   // Opened by its address, the page waits for that day as it does for everything else.
-  const go = (to: string | null) => setQuery({ day: to ?? '' });
+  const go = (to: string | null) => {
+    if (to && !new URLSearchParams(location.search).get('day')) stepInto(`?day=${to}`);
+    else if (to || !stepOut()) setQuery({ day: to ?? '' });
+  };
   return {
     day,
     load,

@@ -112,7 +112,9 @@ struct OrdersScreen: View {
     let workspace: Workspace
     /// The choice the page opens with. Its answer is the one kept for the next time.
     private let initialState: String
-    private let serviceDay: String?
+    private let initialDay: String?
+    /// Nil shows every day.
+    @State private var serviceDay: String?
     @State private var search = ""
     @State private var state: String
     @State private var asked = false
@@ -127,17 +129,19 @@ struct OrdersScreen: View {
     init(workspace: Workspace, initialState: String = "", serviceDay: String? = nil) {
         self.workspace = workspace
         self.initialState = initialState
-        self.serviceDay = serviceDay
+        initialDay = serviceDay
+        _serviceDay = State(initialValue: serviceDay)
         _state = State(initialValue: initialState)
         _loader = StateObject(wrappedValue: Loader("/orders?\(serviceDay ?? "")|\(initialState)"))
     }
 
-    private var filterKey: String { "\(search)|\(state)" }
+    private var filterKey: String { "\(search)|\(state)|\(serviceDay ?? "")" }
 
     private struct Trigger: Equatable {
         let change: Int
         let search: String
         let state: String
+        let day: String?
     }
 
     private let states: [(String, String)] = [
@@ -156,6 +160,9 @@ struct OrdersScreen: View {
                     .accessibilityIdentifier("orders-filter")
                     if let serviceDay {
                         ValueRow(label: String(localized: "Service day"), value: Format.serviceDay(serviceDay))
+                        Button("Show every day") { self.serviceDay = nil }
+                            .frame(minHeight: 44)
+                            .accessibilityIdentifier("orders-every-day")
                     }
                 }
                 if list.orders.isEmpty {
@@ -208,7 +215,7 @@ struct OrdersScreen: View {
         .navigationTitle("Orders")
         .actionFeedback(runner)
         .searchable(text: $search, prompt: Text("Ticket, table or item"))
-        .task(id: Trigger(change: live.changeCount, search: search, state: state)) {
+        .task(id: Trigger(change: live.changeCount, search: search, state: state, day: serviceDay)) {
             // Wait briefly so typing does not send a request per letter. The page itself opens at once.
             if asked { try? await Task.sleep(for: .milliseconds(250)) }
             guard !Task.isCancelled else { return }
@@ -223,7 +230,7 @@ struct OrdersScreen: View {
 
     private func load() async {
         let key = filterKey
-        await loader.load(keep: search.isEmpty && state == initialState) {
+        await loader.load(keep: search.isEmpty && state == initialState && serviceDay == initialDay) {
             let list: OrderList = try await model.get("/orders", query: [
                 "q": search.isEmpty ? nil : search, "state": state.isEmpty ? nil : state, "serviceDay": serviceDay, "limit": "100",
             ])

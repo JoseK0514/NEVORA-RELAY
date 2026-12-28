@@ -1091,6 +1091,8 @@ export async function sessionOverview(deps: AuthDeps, session: SessionInfo): Pro
       ? { id: session.device.id, label: session.device.label, mode: session.device.mode, locationId: session.device.locationId, stationIds: session.device.stationIds }
       : null,
     businesses,
+    // They work somewhere, on a paired kitchen screen: without this their own phone looks like a new owner's.
+    kitchenStaff: !session.device && memberships.some((m) => m.role === 'kitchen' || m.role === 'expediter'),
     environment: { name: deps.config.env, label: deps.config.environmentLabel, synthetic: true, simulatedPos: true },
     idleLockSeconds: deps.config.idleLockMinutes * 60,
     // This kitchen screen was left alone: it shows its tickets, and acting takes a PIN.

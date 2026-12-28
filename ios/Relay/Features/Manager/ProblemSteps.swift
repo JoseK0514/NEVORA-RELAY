@@ -58,7 +58,7 @@ struct ProblemSteps {
         // Gone from the list means that it was put right meanwhile.
         guard let now = await reload().first(where: { $0.id == item.id }), now.status == "open" else { return }
         if now.menuItemId == nil {
-            stop(String(localized: "Still not in the menu"), String(localized: "The menu is up to date, and the POS doesn’t list this item in it. Check the item in the POS, then refresh again."))
+            stop(String(localized: "Still not in the menu"), String(localized: "The menu is up to date, and the POS doesn’t list this item in it. Check the item in the POS, then update the menu again."))
         } else if ProblemFix.chooseStations.allowed(workspace.can) {
             try await chooseStations(now)
         } else {

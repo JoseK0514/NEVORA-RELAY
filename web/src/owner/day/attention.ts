@@ -14,7 +14,7 @@ export const mayUseKitchen = ['kitchen.view', 'expedite.view', 'kitchen.work'];
 
 export const recoveryText = (): string => t('This location is being recovered. Review open orders and stock.');
 
-/** How many problems are rows of their own before the rest wait behind "See all". */
+/** The most problems that are rows of their own, before the rest wait behind "See all". */
 const PROBLEM_ROWS = 3;
 
 /** What keeps a ticket from being cooked. */
@@ -50,6 +50,9 @@ export interface Known {
   canAny: (permissions: string[]) => boolean;
 }
 
+/** How many problems have a row of their own beside `others`: five rows in all, so the numbers below stay in sight. */
+export const problemRows = (others: number): number => Math.min(PROBLEM_ROWS, Math.max(1, 5 - others));
+
 export function needsYou({ today, setup, problems, demo, canAny }: Known): Need[] {
   const { inRecovery, lateNow, oldTickets, needsDecision, openExceptions, pos } = today.attention;
   const needs: Need[] = [];
@@ -59,22 +62,23 @@ export function needsYou({ today, setup, problems, demo, canAny }: Known): Need[
   const left: Need[] = unfinished ? [{ key: 'setup', text: settingUp ? t('Finish setting up the kitchen') : t('The kitchen is live. Next: stock'), action: stepsDone(unfinished), tone: 'neutral', icon: 'checklist', to: '/setup/checklist' }] : [];
   if (settingUp) needs.push(...left);
   if (inRecovery) needs.push({ key: 'recovery', text: recoveryText(), action: t('Review them'), tone: 'critical', icon: 'firstAid', to: '/setup/recovery' });
-  if (lateNow > 0) needs.push({ key: 'late', text: lateNow === 1 ? t('1 order is late right now') : t('%lld orders are late right now', lateNow), action: t('See them'), tone: 'warning', icon: 'clock', to: '/today/late' });
-  if (oldTickets > 0) needs.push({ key: 'old', text: oldTickets === 1 ? t('1 ticket is still open from an earlier day') : t('%lld tickets are still open from an earlier day', oldTickets), action: t('See them'), tone: 'warning', icon: 'hourglass', to: '/today/old' });
+  if (lateNow > 0) needs.push({ key: 'late', text: lateNow === 1 ? t('1 order is late right now') : t('%lld orders are late right now', lateNow), action: lateNow === 1 ? t('See it') : t('See them'), tone: 'warning', icon: 'clock', to: '/today/late' });
+  if (oldTickets > 0) needs.push({ key: 'old', text: oldTickets === 1 ? t('1 ticket is still open from an earlier day') : t('%lld tickets are still open from an earlier day', oldTickets), action: oldTickets === 1 ? t('See it') : t('See them'), tone: 'warning', icon: 'hourglass', to: '/today/old' });
   if (needsDecision > 0) needs.push({ key: 'decisions', text: needsDecision === 1 ? t('1 order needs a decision') : t('%lld orders need a decision', needsDecision), tone: 'warning', icon: 'pencil', ...(canAny(mayUseKitchen) ? { to: '/kitchen', action: t('Open the kitchen') } : {}) });
   const posNeed = demo ? null : posRow(pos, settingUp, canAny(maySeePos));
   if (posNeed) needs.push(posNeed);
+  const stock = stockNeed(today, problems ?? []);
   if (problems === null) {
     // How many there are is known even while the list could not be read.
-    if (openExceptions > 0 && canAny(mayReview)) needs.push({ key: 'problems', text: openExceptions === 1 ? t('1 problem to review') : t('%lld problems to review', openExceptions), action: t('See them'), tone: 'warning', icon: 'alertCircle', to: '/setup/problems' });
+    if (openExceptions > 0 && canAny(mayReview)) needs.push({ key: 'problems', text: openExceptions === 1 ? t('1 problem to review') : t('%lld problems to review', openExceptions), action: openExceptions === 1 ? t('See it') : t('See them'), tone: 'warning', icon: 'alertCircle', to: '/setup/problems' });
   } else {
     // The row of the POS above already says what a problem about its connection says.
     const own = urgentFirst(posNeed ? problems.filter((item) => !item.type.startsWith('POS_CONNECTION_')) : problems);
-    needs.push(...own.slice(0, PROBLEM_ROWS).map((item) => problemRow(item, canAny)));
+    const rows = problemRows(needs.length + (stock ? 1 : 0) + (settingUp ? 0 : left.length));
+    needs.push(...own.slice(0, rows).map((item) => problemRow(item, canAny)));
     // Always there: a problem can also be closed without its fix, and that is done in the list.
-    if (problems.length > 0) needs.push({ key: 'problems', text: problems.length > PROBLEM_ROWS ? t('See all %lld problems', problems.length) : t('See details or close a problem'), tone: 'neutral', icon: 'alertCircle', to: '/setup/problems' });
+    if (problems.length > 0) needs.push({ key: 'problems', text: problems.length > rows ? t('See all %lld problems', problems.length) : t('See details or close a problem'), tone: 'neutral', icon: 'alertCircle', to: '/setup/problems' });
   }
-  const stock = stockNeed(today, problems ?? []);
   if (stock) needs.push(stockRow(stock, canAny));
   if (!settingUp) needs.push(...left);
   return needs;

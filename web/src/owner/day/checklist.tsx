@@ -2,12 +2,12 @@
 // the server, so it survives closing the page and continues on any device.
 import { t } from '../../i18n.ts';
 import { Icon } from '../../ui/parts.tsx';
-import { Screen, Section, useLoad } from '../kit.tsx';
+import { Screen, Section, useLoad, useOwner } from '../kit.tsx';
 import { Link } from '../router.tsx';
 import { toMore, useBackToSetup } from '../setup.ts';
 import type { Part } from '../skeleton.tsx';
 import type { SetupProgress } from './shapes.ts';
-import { groupAddress, groupTitle, kitchenGroups, type SetupGroup, stockGroups, whatIsLeft, whereSetupStands } from './steps.ts';
+import { groupAddress, groupTitle, kitchenGroups, OPENS_STEP, type SetupGroup, stockGroups, whatIsLeft, whereSetupStands } from './steps.ts';
 
 const SHAPE: Part[] = [{ as: 'line' }, { rows: 4, icon: true, detail: 1 }, { title: true, rows: 2, icon: true, detail: 1, foot: true }];
 
@@ -45,8 +45,9 @@ export function ChecklistScreen() {
 function Step({ group, next }: { group: SetupGroup; next: boolean }) {
   const { key, done } = group;
   const left = whatIsLeft(group);
-  return (
-    <Link to={groupAddress(key)} className="o-row o-row-link" data-testid={`setup-${key}`}>
+  const opens = useOwner().canAny(OPENS_STEP[key]);
+  const words = (
+    <>
       <span className={`o-icon ${done ? 'tone-good' : next ? 'tone-info' : ''}`}>
         <Icon name={done ? 'done' : next ? 'next' : 'circle'} size={24} />
       </span>
@@ -55,6 +56,19 @@ function Step({ group, next }: { group: SetupGroup; next: boolean }) {
         {left ? <span className={next ? 'd-do' : 'o-row-detail'}>{left}</span> : null}
       </span>
       <span className="sr-only">{done ? t('Done') : next ? t('Next step') : t('Not done')}</span>
+    </>
+  );
+  // Someone who may not do a step still reads how far it is.
+  if (!opens) {
+    return (
+      <div className="o-row" data-testid={`setup-${key}`}>
+        {words}
+      </div>
+    );
+  }
+  return (
+    <Link to={groupAddress(key)} className="o-row o-row-link" data-testid={`setup-${key}`}>
+      {words}
       <Icon name="chevron" size={16} />
     </Link>
   );

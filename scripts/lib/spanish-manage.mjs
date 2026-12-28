@@ -45,7 +45,7 @@ export const MANAGE = {
   '1 problem to review': '1 aviso por revisar',
   '%lld problems to review': '%lld avisos por revisar',
   'The owner or a manager can choose its station.': 'El dueño o un gerente puede elegir su estación.',
-  'The owner or a manager can refresh the menu from the POS.': 'El dueño o un gerente puede actualizar el menú desde el punto de venta.',
+  'The owner or a manager can update the menu from the POS.': 'El dueño o un gerente puede actualizar el menú desde el punto de venta.',
   'The owner or a manager can change the recipe.': 'El dueño o un gerente puede cambiar la receta.',
   'The owner or a manager can count the stock.': 'El dueño o un gerente puede contar el inventario.',
   '%@ is not in the menu yet': '%@ todavía no está en el menú',
@@ -62,7 +62,7 @@ export const MANAGE = {
   'Order changed after handoff': 'La orden cambió después de entregarse',
   'Order #%@': 'Orden n.º %@',
   'The order': 'La orden',
-  '%@ has an item that is new in the POS. Refresh the menu, then choose its station.':
+  '%@ has an item that is new in the POS. Update the menu, then choose its station.':
     '%@ tiene un plato nuevo en el punto de venta. Actualiza el menú y luego elige su estación.',
   '%@ waits for it. Choose where it is made, and every order waiting for it goes to the kitchen.':
     '%@ lo está esperando. Elige dónde se prepara, y todas las órdenes que lo esperan van a la cocina.',
@@ -415,7 +415,7 @@ export const MANAGE = {
   '1 dish sent to its stations': '1 plato enviado a sus estaciones',
   '%lld dishes sent to their stations': '%lld platos enviados a sus estaciones',
   'Portions already in the kitchen stay where they are.': 'Las porciones que ya están en la cocina se quedan donde están.',
-  'Sends all %lld dishes to these stations. Portions already in the kitchen stay where they are.':
+  'Sends its %lld dishes to these stations. Portions already in the kitchen stay where they are.':
     'Manda los %lld platos a estas estaciones. Las porciones que ya están en la cocina se quedan donde están.',
   'There are no stations yet. Add one at the end of the menu.': 'Todavía no hay estaciones. Agrega una al final del menú.',
   'Write a recipe': 'Escribir una receta',
@@ -591,7 +591,9 @@ export const MANAGE = {
   'Note': 'Nota',
   'Resolved by': 'Lo resolvió',
   'Choose its station': 'Elegir su estación',
-  'Refresh the menu from the POS': 'Actualizar el menú desde el punto de venta',
+  'New problems': 'Avisos nuevos',
+  'Show every day': 'Ver todos los días',
+  'Not solved': 'Sin resolver',
   'Add its recipe': 'Agregar su receta',
   'Open its recipe': 'Abrir su receta',
   'Count or add stock': 'Contar o registrar entrega',
@@ -600,8 +602,8 @@ export const MANAGE = {
   'Connect it under Setup, then POS connection. The menu comes from there.':
     'Conéctalo en Ajustes, luego Punto de venta. El menú viene de ahí.',
   'Still not in the menu': 'Todavía no está en el menú',
-  'The menu is up to date, and the POS doesn’t list this item in it. Check the item in the POS, then refresh again.':
-    'El menú está al día, y el punto de venta no incluye este plato. Revísalo ahí y actualiza otra vez.',
+  'The menu is up to date, and the POS doesn’t list this item in it. Check the item in the POS, then update the menu again.':
+    'El menú está al día, y el punto de venta no incluye este plato. Revísalo ahí y actualiza el menú otra vez.',
   'No longer in the menu': 'Ya no está en el menú',
   'The POS doesn’t sell this item any more, so it needs no recipe. Choose Resolve to close the problem.':
     'El punto de venta ya no vende este plato, así que no necesita receta. Elige Resolver para cerrar el aviso.',
@@ -733,7 +735,7 @@ export const MANAGE = {
   'Decide this on the Kitchen tab.': 'Decide esto en Cocina.',
   'Someone at the pass or a manager decides what happens to this item.': 'Alguien del pase o un gerente decide qué pasa con este plato.',
   '%@ handed off': '%@ entregada',
-  '%lld handed off': '%lld entregadas',
+  '%lld handed off': 'Entregadas: %lld',
   'In the kitchen for %@ so far · late': 'Lleva %@ en la cocina · tarde',
   'In the kitchen for %@ so far': 'Lleva %@ en la cocina',
   'In the kitchen for %@ · late': 'Estuvo %@ en la cocina · tarde',
@@ -1019,11 +1021,11 @@ export const MANAGE = {
   'Problems': 'Avisos',
   'Problem closed': 'Aviso cerrado',
   'Remade': 'Rehecho',
-  'Remakes and waste': 'Rehechos y merma',
+  'Remakes and waste': 'Rehechos y desperdicio',
   'Review them': 'Revísalas',
   'See all %lld problems': 'Ver los %lld avisos',
-  'See it': 'Verlo',
-  'See them': 'Verlos',
+  'See it': 'Ver',
+  'See them': 'Ver cuáles',
   'See what happened': 'Ver qué pasó',
   'See what is wrong': 'Ver qué falla',
   'Sends test tickets the same way a real POS does. Not part of release builds.':
@@ -1046,12 +1048,12 @@ export const MANAGE = {
   'Where will the screen stand?': '¿Dónde va a estar la pantalla?',
   'Your owner or manager has it: for this kitchen screen, for joining the team, or for a new password.':
     'Lo tiene tu dueño o gerente: para esta pantalla de cocina, para unirte al equipo o para una contraseña nueva.',
-  '%lld remade · %lld wasted': '%1$lld rehechos · %2$lld a la merma',
+  '%lld remade · %lld wasted': 'Rehechos: %1$lld · Desperdicio: %2$lld',
   '%@ %@ has no station. A manager can choose one on Today.': '%1$@ %2$@ no tiene estación. Un gerente puede elegir una en Hoy.',
   'More than one station': 'Más de una estación',
   'Only some stations': 'Solo algunas estaciones',
   'Change what they can do': 'Cambiar lo que puede hacer',
-  'Connect your POS': 'Conecta tu POS',
+  'Connect your POS': 'Conecta tu punto de venta',
   'Set up your stations': 'Prepara tus estaciones',
   'Add your screens and cooks': 'Agrega tus pantallas y cocineros',
   'Write recipes': 'Escribe recetas',

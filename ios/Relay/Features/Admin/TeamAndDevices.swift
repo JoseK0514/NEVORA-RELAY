@@ -289,7 +289,8 @@ struct TeamAndDevicesScreen: View {
         VStack(alignment: .leading, spacing: 4) {
             Text(device.label).font(.headline)
             let stations = device.stationIds.compactMap { id in list.stations.first { $0.id == id }?.label }
-            Text(stations.isEmpty ? modeText(device.mode) : "\(modeText(device.mode)) · \(stations.joined(separator: ", "))")
+            // A screen named after its station says it once.
+            Text(stations.isEmpty || stations == [device.label] ? modeText(device.mode) : "\(modeText(device.mode)) · \(stations.joined(separator: ", "))")
                 .font(.subheadline)
                 .foregroundStyle(Color.quiet)
             if let who = device.unlockedBy {

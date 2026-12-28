@@ -197,9 +197,9 @@ await run({ name: 'demo', database: 'relay_test_webdemo', seed: false, folders: 
   check(true, 'the screen paired to the old one is unpaired');
   await shot(line, '03-pairing');
   await measure(line, 'pairing a screen');
-  await id(line, 'go-invitation').click();
-  await id(line, 'invite-code').waitFor();
-  check(true, 'someone with an invitation finds the way from the plain address');
+  await id(line, 'go-code').click();
+  await line.waitForURL(`${OWNER}/code`);
+  check(true, 'someone with a code of any kind finds the way from the plain address');
   await line.context().close();
   await at(other, '/today');
   await settled(other);

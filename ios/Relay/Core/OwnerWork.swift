@@ -156,7 +156,7 @@ enum ProblemFix: Equatable {
     var whoCan: String {
         switch self {
         case .chooseStations: return String(localized: "The owner or a manager can choose its station.")
-        case .refreshMenu: return String(localized: "The owner or a manager can refresh the menu from the POS.")
+        case .refreshMenu: return String(localized: "The owner or a manager can update the menu from the POS.")
         case .writeRecipe, .editRecipe: return String(localized: "The owner or a manager can change the recipe.")
         case .checkStock, .countStock: return String(localized: "The owner or a manager can count the stock.")
         }
@@ -253,7 +253,7 @@ extension ExceptionList.Item {
         guard status == "open", type == "UNROUTED_ITEM" else { return PracticeKitchen.sentence(summary) }
         let order = orderReference.map { String(localized: "Order #\($0)") } ?? String(localized: "The order")
         return menuItemId == nil
-            ? String(localized: "\(order) has an item that is new in the POS. Refresh the menu, then choose its station.")
+            ? String(localized: "\(order) has an item that is new in the POS. Update the menu, then choose its station.")
             : String(localized: "\(order) waits for it. Choose where it is made, and every order waiting for it goes to the kitchen.")
     }
 }

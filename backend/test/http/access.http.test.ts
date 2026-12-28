@@ -378,6 +378,12 @@ describe('Passwords, locations and screens left alone', () => {
     const taken = await redeem({ code: theirs.result.shownOnce.code, password: 'a-password-of-mine', pin: '640281', newPassword: true });
     assert.deepEqual([taken.status, taken.body.error?.code], [409, 'ACCOUNT_IN_USE']);
 
+    // On their own phone a cook has nothing to manage, and Relay says where they work instead.
+    const own = (await signIn('cook.main@example.test', 'main-cooks-password')).body.token as string;
+    const phone = (await s.http('GET', '/api/v1/session', { token: own })).body;
+    assert.deepEqual([phone.businesses, phone.kitchenStaff], [[], true]);
+    assert.equal((await s.http('GET', '/api/v1/session', r.owner)).body.kitchenStaff, false);
+
     // A cook only ever typed a PIN. Invited to a second kitchen, they may choose a new password.
     const cook = 'cook.two@example.test';
     await redeem({ code: await invite(r, cook, 'kitchen'), password: 'cooks-first-password', pin: '482715' });

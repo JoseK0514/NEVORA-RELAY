@@ -37,6 +37,8 @@ private struct TodayContent<Content: View>: View {
     let includeSetup: Bool
     var includeProblems = false
     var notice: String?
+    /// What the page shows beside today's numbers, read again with them.
+    var alongside: () async -> Void = {}
     @ViewBuilder let content: (TodaySnapshot) -> Content
 
     var body: some View {
@@ -59,6 +61,8 @@ private struct TodayContent<Content: View>: View {
         await loader.load {
             try await TodaySnapshot.read(model, after: loader.value, setup: includeSetup, problems: includeProblems)
         }
+        guard !Task.isCancelled else { return }
+        await alongside()
         guard !Task.isCancelled else { return }
         guard let today = loader.value?.today,
               let delay = Today.nextLateCheck(in: today.tickets, targetMinutes: today.targetTicketMinutes) else {
@@ -87,12 +91,9 @@ struct TodayScreen: View {
     @State private var atEnd = false
     @State private var resumeAtEnd = false
 
-    /// Past this many, the rest are one tap away: the numbers below stay in sight.
-    private static let problemRows = 3
-
     var body: some View {
         TodayContent(loader: loader, includeSetup: workspace.canAny(["config.manage", "business.manage"]), includeProblems: workspace.seesProblems,
-                     notice: live.interrupted ? connectionText : nil) { snapshot in
+                     notice: live.interrupted ? connectionText : nil, alongside: readDayAgain) { snapshot in
             ScrollViewReader { reader in
                 page(snapshot)
                     .contentMargins(.bottom, 0, for: .scrollContent)
@@ -197,6 +198,13 @@ struct TodayScreen: View {
         }
     }
 
+    /// The earlier day on screen changes too, when one of its tickets is closed. If it can't be read, the one there stays.
+    private func readDayAgain() async {
+        guard let day = wantedDay, review?.serviceDay == day,
+              let again: DailyReview = try? await model.get("/daily-review", query: ["serviceDay": day]), wantedDay == day else { return }
+        review = again
+    }
+
     private func backToToday() {
         wantedDay = nil
         review = nil
@@ -257,14 +265,15 @@ struct TodayScreen: View {
             .filter { !(settingUp && $0.kind == .posOff) }
         let problems = ExceptionList.Item.urgentFirst(snapshot.problems ?? [])
         let stock = StockNeed.from(today, problems: problems)
+        let rows = ExceptionList.Item.rows(beside: first.count + (stock == nil ? 0 : 1) + (unfinished == nil ? 0 : 1))
         FormSection {
             if settingUp, let unfinished { setupRow(unfinished) }
-            ForEach(first) { attentionRow($0) }
-            ForEach(problems.prefix(Self.problemRows)) { problemRow($0) }
+            ForEach(first) { attentionRow($0, today) }
+            ForEach(problems.prefix(rows)) { problemRow($0) }
             // Always there: a problem can also be closed without its fix, and that is done in the list.
             if !problems.isEmpty {
                 NavigationLink { ExceptionsScreen(workspace: workspace) } label: {
-                    Text(problems.count > Self.problemRows ? String(localized: "See all \(problems.count) problems") : String(localized: "See details or close a problem"))
+                    Text(problems.count > rows ? String(localized: "See all \(problems.count) problems") : String(localized: "See details or close a problem"))
                 }
                     .accessibilityIdentifier("today-problems")
             }
@@ -297,17 +306,19 @@ struct TodayScreen: View {
         .accessibilityIdentifier("overview-setup")
     }
 
+    private func seeThem(_ count: Int) -> String { count == 1 ? String(localized: "See it") : String(localized: "See them") }
+
     /// Opens where the thing is handled. Someone who may not go there still reads the sentence.
-    @ViewBuilder private func attentionRow(_ item: TodayAttention) -> some View {
+    @ViewBuilder private func attentionRow(_ item: TodayAttention, _ today: Today) -> some View {
         switch item.kind {
         case .recovery:
             NavigationLink { RecoveryScreen(workspace: workspace) } label: { needWords(item, String(localized: "Review them")) }
                 .accessibilityIdentifier("today-recovery")
         case .late:
-            NavigationLink { TodayListScreen(loader: loader, workspace: workspace, kind: .late) } label: { needWords(item, String(localized: "See them")) }
+            NavigationLink { TodayListScreen(loader: loader, workspace: workspace, kind: .late) } label: { needWords(item, seeThem(today.attention.lateNow ?? 0)) }
                 .accessibilityIdentifier("today-late-now")
         case .oldTickets:
-            NavigationLink { TodayListScreen(loader: loader, workspace: workspace, kind: .old) } label: { needWords(item, String(localized: "See them")) }
+            NavigationLink { TodayListScreen(loader: loader, workspace: workspace, kind: .old) } label: { needWords(item, seeThem(today.attention.oldTickets ?? 0)) }
                 .accessibilityIdentifier("today-old-tickets")
         case .decisions:
             if workspace.seesKitchen {
@@ -326,7 +337,7 @@ struct TodayScreen: View {
                 needWords(item, nil).accessibilityIdentifier("today-pos")
             }
         case .problems:
-            NavigationLink { ExceptionsScreen(workspace: workspace) } label: { needWords(item, String(localized: "See them")) }
+            NavigationLink { ExceptionsScreen(workspace: workspace) } label: { needWords(item, seeThem(today.attention.openExceptions)) }
                 .accessibilityIdentifier("today-problems")
         }
     }

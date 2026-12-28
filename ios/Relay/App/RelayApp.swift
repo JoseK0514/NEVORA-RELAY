@@ -161,7 +161,7 @@ private struct ReadyView: View {
             .modifier(FollowsLive(live: live))
             .id(workspace.locationId)
             .transition(.opacity)
-        } else if model.session?.businesses.isEmpty == false {
+        } else if model.session?.businesses.isEmpty == false || model.session?.kitchenStaff == true {
             NoLocationAccessView()
         } else {
             CreateRestaurantView()
@@ -176,6 +176,7 @@ private struct ReadyView: View {
 /// A member whose work happens on a paired kitchen device, or whose access has no location yet.
 private struct NoLocationAccessView: View {
     @EnvironmentObject private var model: AppModel
+    @State private var creating = false
 
     var body: some View {
         NavigationStack {
@@ -192,8 +193,14 @@ private struct NoLocationAccessView: View {
                 Button("Sign out") { Task { await model.signOut() } }
                     .buttonStyle(.bordered)
                     .controlSize(.large)
+                if model.session?.businesses.isEmpty == true {
+                    Button("Create restaurant") { creating = true }
+                        .frame(minHeight: 44)
+                        .accessibilityIdentifier("own-restaurant")
+                }
             }
             .navigationTitle("Relay")
+            .sheet(isPresented: $creating) { CreateRestaurantView(offersDemo: false) }
         }
     }
 }

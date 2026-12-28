@@ -38,6 +38,10 @@ extension Today {
 }
 
 extension ExceptionList.Item {
+    /// How many problems have a row of their own beside `others`: five rows in all, so the numbers
+    /// below stay in sight. The rest are one tap away.
+    static func rows(beside others: Int) -> Int { min(3, max(1, 5 - others)) }
+
     /// What keeps a ticket from being cooked comes before what is about stock. Otherwise as the
     /// server sends them, the newest first.
     static func urgentFirst(_ problems: [ExceptionList.Item]) -> [ExceptionList.Item] {
@@ -51,7 +55,7 @@ extension ProblemFix {
     var action: String {
         switch self {
         case .chooseStations: return String(localized: "Choose its station")
-        case .refreshMenu: return String(localized: "Refresh the menu from the POS")
+        case .refreshMenu: return String(localized: "Update the menu from the POS")
         case .writeRecipe: return String(localized: "Add its recipe")
         case .editRecipe: return String(localized: "Open its recipe")
         case .checkStock: return String(localized: "Count or add stock")

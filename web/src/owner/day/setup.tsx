@@ -72,7 +72,7 @@ const hasMore = (owner: OwnerModel): boolean => owner.canAny([...mayLeadSetup, .
 /** What this person finds under More, for the row that opens it. */
 function moreHolds({ canAny, state }: OwnerModel): string {
   const records = canAny(['audit.view', 'export.run']);
-  if (!state.place?.demo && canAny(mayLeadSetup)) return t('Setup checklist, problems and records');
+  if (!state.place?.demo && canAny(mayLeadSetup)) return canAny(mayReview) && records ? t('Setup checklist, problems and records') : t('Setup checklist');
   if (canAny(mayReview)) return records ? t('Problems and records') : t('Problems');
   return records ? t('Records') : canAny(['team.manage']) ? t('Support access') : t('Right now');
 }

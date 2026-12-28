@@ -868,7 +868,7 @@ struct DeviceUnlockView: View {
         switch context.device.mode {
         case "station":
             let stations = context.stations.map(\.label).joined(separator: ", ")
-            return stations.isEmpty ? context.device.label : "\(context.device.label) · \(stations)"
+            return stations.isEmpty || stations == context.device.label ? context.device.label : "\(context.device.label) · \(stations)"
         case "expediter":
             return "\(context.device.label) · " + String(localized: "Pass")
         default:

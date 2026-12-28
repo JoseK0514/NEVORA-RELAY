@@ -293,7 +293,7 @@ final class MissingTicketManagerTests: RelayUITestCase {
         launch(reset: true)
         waitForFirstScreen()
         signIn()
-        waitFor(element("today-completed"), "the manager's day", timeout: 60)
+        waitFor(element("review-day"), "the manager's day", timeout: 60)
         Conductor.signal("manager-signed-in")
         Conductor.wait(for: "grill-listening")
         _ = try HTTP.send("POST", "\(conductor)/intake/pause")

@@ -71,7 +71,7 @@ export function IngredientScreen({ ingredientId }: { ingredientId: string }) {
                     {ingredient.quarantined ? <Badge text={t('Needs recovery review')} tone="critical" /> : null}
                   </div>
                 )}
-                {ingredient.status === 'negative' ? <Remark icon="belowZero" tone="critical">{t('More was used than recorded as received. Count this ingredient to correct it.')}</Remark> : null}
+                {ingredient.status === 'negative' && Number(ingredient.onHand) < 0 ? <Remark icon="belowZero" tone="critical">{t('More was used than recorded as received. Count this ingredient to correct it.')}</Remark> : null}
                 {owner.can('inventory.manage') ? (
                   <div className="s-record">
                     <ActionButton title={t('Add stock')} icon="plus" onClick={() => setSheet({ kind: 'entry', entry: { kind: 'receive' } })} testId="action-receive" />
@@ -280,7 +280,7 @@ function HistorySection({ ingredientId, detail, runner, onReverse }: { ingredien
     <Section
       title={t('History')}
       testId="history"
-      footer={correct ? t('To undo an entry, choose “Reverse” on it.') : t('History is never edited. A correction adds a new entry linked to the one it reverses.')}
+      footer={correct ? undefined : t('History is never edited. A correction adds a new entry linked to the one it reverses.')}
     >
       {history.movements.length === 0 ? <p className="s-inset quiet">{t('No stock changes recorded yet.')}</p> : null}
       <ul>

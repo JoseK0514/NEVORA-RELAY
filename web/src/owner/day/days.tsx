@@ -74,8 +74,8 @@ export function Review({ review }: { review: DailyReview }) {
         {preparedFood.unclassified > 0 ? <Fact label={t('Not classified yet')} value={preparedFood.unclassified} tone="warning" /> : null}
       </Section>
       <Section title={t('Problems')}>
-        <Fact label={t('Raised')} value={exceptions.opened} />
-        <Fact label={t('Still open')} value={exceptions.stillOpen} tone={exceptions.stillOpen > 0 ? 'warning' : 'neutral'} />
+        <Fact label={t('New problems')} value={exceptions.opened} />
+        <Fact label={t('Not solved')} value={exceptions.stillOpen} tone={exceptions.stillOpen > 0 ? 'warning' : 'neutral'} />
       </Section>
     </>
   );

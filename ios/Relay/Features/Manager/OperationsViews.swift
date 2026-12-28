@@ -480,7 +480,7 @@ struct ExceptionsScreen: View {
             List {
                 FormSection {
                     Picker("Show", selection: $status) {
-                        Text("Open").tag("open")
+                        Text("Not solved").tag("open")
                         Text("Solved").tag("resolved")
                     }
                     .pickerStyle(.segmented)
@@ -809,8 +809,8 @@ struct DailyReviewSections: View {
             }
         }
         FormSection("Problems") {
-            ValueRow(label: String(localized: "Raised"), value: "\(review.exceptions.opened)")
-            ValueRow(label: String(localized: "Still open"), value: "\(review.exceptions.stillOpen)", tone: review.exceptions.stillOpen > 0 ? .warning : .neutral)
+            ValueRow(label: String(localized: "New problems"), value: "\(review.exceptions.opened)")
+            ValueRow(label: String(localized: "Not solved"), value: "\(review.exceptions.stillOpen)", tone: review.exceptions.stillOpen > 0 ? .warning : .neutral)
         }
         FormSection {} footer: { Text(windowText(review.window)) }
     }

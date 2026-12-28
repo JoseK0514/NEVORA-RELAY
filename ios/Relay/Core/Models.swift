@@ -200,6 +200,8 @@ struct SessionOverview: Decodable {
     let expiresAt: Date
     let device: Device?
     let businesses: [Business]
+    /// Cooks or works the pass somewhere, which is done on a paired kitchen screen. Absent from an older server.
+    let kitchenStaff: Bool?
     let environment: Environment
     let idleLockSeconds: Int
     /// The kitchen screen was left alone: its tickets can be read, and acting takes a PIN. Absent

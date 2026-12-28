@@ -212,8 +212,23 @@ export function Screen<T>({ title, kind, called, back, actions, runner, load, al
   const [first] = useState(() => (body ? 'whole' : known ? 'below' : null));
   const came = useRef<string | null>(first);
   if (body && came.current === null) came.current = isHeld() ? 'whole' : 'late';
+  // What was pressed may be gone with what it did (a solved row, "Try again"): the keyboard goes on from the title.
+  const heading = useRef<HTMLHeadingElement>(null);
+  const pressed = useRef<Element | null>(null);
+  useEffect(() => {
+    if (pressed.current === null || pressed.current.isConnected) return;
+    pressed.current = null;
+    if (document.activeElement === document.body) heading.current?.focus({ preventScroll: true });
+  });
   return (
-    <div className="o-screen" data-testid={testId} data-earlier={load?.earlier || undefined}>
+    <div
+      className="o-screen"
+      data-testid={testId}
+      data-earlier={load?.earlier || undefined}
+      onFocus={(event) => {
+        pressed.current = event.target;
+      }}
+    >
       <header className="o-head">
         {back ? (
           <Link to={back.to} back className="o-back" data-testid="back">
@@ -222,7 +237,7 @@ export function Screen<T>({ title, kind, called, back, actions, runner, load, al
           </Link>
         ) : null}
         <div className="o-title">
-          <h1 tabIndex={-1}>
+          <h1 ref={heading} tabIndex={-1}>
             {name ?? (
               <>
                 <span className="sr-only">{spoken}</span>

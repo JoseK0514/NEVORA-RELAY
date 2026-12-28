@@ -77,7 +77,7 @@ extension SignInTransitionTests {
         launch(reset: true, throughProxy: true)
         waitForFirstScreen()
         signIn()
-        waitFor(element("today-completed"), "Today", timeout: 60)
+        waitFor(element("review-day"), "Today", timeout: 60)
         openTab("Inventory")
         let beef = waitFor(element("ingredient-Ground beef"), "Inventory")
         let beefY = beef.frame.minY

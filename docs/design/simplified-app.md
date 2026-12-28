@@ -24,7 +24,7 @@ the controls that survive. Nothing says demo, sample, simulated or synthetic.
 
 - With several locations, the first row is the current location and opens Switch location.
 - More: Setup checklist, Solved problems, Audit log, Export, Recovery, Support access, Practice kitchen.
-- On a shared device there is no My account: Setup shows My PIN, Lock device and Sign out instead.
+- On a shared device there is no My account: Setup shows My PIN and Lock device instead. Both end the session.
 - In the practice kitchen its own section stays on top: send an order, reset, use your own restaurant.
 - "Your recovery code isn't saved yet." stays on the My account row until it is saved.
 

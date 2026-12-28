@@ -43,7 +43,7 @@ export function ProblemsScreen() {
   };
   return (
     <Screen title={t('Problems')} back={back} runner={runner} testId="problems">
-      <Segments label={t('Show')} value={status} onChange={(value) => setQuery({ show: value === 'resolved' ? value : '' })} options={[{ value: 'open', label: t('Open') }, { value: 'resolved', label: t('Solved') }]} testId="exceptions" />
+      <Segments label={t('Show')} value={status} onChange={(value) => setQuery({ show: value === 'resolved' ? value : '' })} options={[{ value: 'open', label: t('Not solved') }, { value: 'resolved', label: t('Solved') }]} testId="exceptions" />
       <LoadGate load={load} waiting={PROBLEMS_SHAPE}>
         {({ exceptions }) =>
           exceptions.length === 0 ? (
@@ -170,7 +170,7 @@ export function useFixes(runner: ReturnType<typeof useActions>) {
       const { exceptions } = await owner.get<{ exceptions: ExceptionItem[] }>('/exceptions', { status: 'open' });
       const now = exceptions.find((e) => e.id === item.id);
       if (!now) return runner.confirm(t('Menu updated'));
-      if (now.menuItemId === null) return stop(t('Still not in the menu'), t('The menu is up to date, and the POS doesn’t list this item in it. Check the item in the POS, then refresh again.'));
+      if (now.menuItemId === null) return stop(t('Still not in the menu'), t('The menu is up to date, and the POS doesn’t list this item in it. Check the item in the POS, then update the menu again.'));
       if (owner.canAny(mayRoute)) await route(now);
       else runner.confirm(t('Menu updated'));
     },
