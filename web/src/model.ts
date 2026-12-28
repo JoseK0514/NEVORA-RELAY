@@ -3,6 +3,7 @@
 import { ApiClient, ApiError, type CommandReceipt } from './api.ts';
 import { t } from './i18n.ts';
 import { LiveStore } from './live.ts';
+import { deviceNamed, sessionNamed } from './names.ts';
 import type { DeviceContext, Meta, SessionLocation, SessionOverview } from './types.ts';
 
 export type Phase = 'launching' | 'unreachable' | 'unpaired' | 'locked' | 'ready';
@@ -116,7 +117,7 @@ export class AppModel {
     this.set({ session: null, workspace: null });
     if (this.api.deviceToken) {
       try {
-        const deviceContext = await this.api.get<DeviceContext>('/auth/device', { credential: 'device' });
+        const deviceContext = deviceNamed(await this.api.get<DeviceContext>('/auth/device', { credential: 'device' }));
         this.set({ deviceContext, phase: 'locked' });
         return;
       } catch (error) {
@@ -134,7 +135,7 @@ export class AppModel {
   }
 
   private async loadSession(): Promise<void> {
-    const session = await this.api.get<SessionOverview>('/session');
+    const session = sessionNamed(await this.api.get<SessionOverview>('/session'));
     const workspace = workspaceOf(session);
     this.state.live?.stop();
     const live = workspace && workspace.mode !== 'none' ? new LiveStore(this.api, workspace.location.id, (error) => this.accessLost(error)) : null;
@@ -187,7 +188,7 @@ export class AppModel {
 
   /** Who may unlock this device. The page may have been opened on a screen that was left alone, so it is read when it is needed. */
   async readDevice(): Promise<void> {
-    this.set({ deviceContext: await this.api.get<DeviceContext>('/auth/device', { credential: 'device' }) });
+    this.set({ deviceContext: deviceNamed(await this.api.get<DeviceContext>('/auth/device', { credential: 'device' })) });
   }
 
   /**
@@ -212,7 +213,7 @@ export class AppModel {
   private async whoIsIt(live: LiveStore): Promise<SessionOverview | null> {
     for (const pause of [...WHO_PAUSES_MS, null]) {
       try {
-        const session = await this.api.get<SessionOverview>('/session');
+        const session = sessionNamed(await this.api.get<SessionOverview>('/session'));
         return this.state.live === live ? session : null;
       } catch (error) {
         if (this.state.live !== live) return null;

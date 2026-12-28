@@ -3,6 +3,7 @@
 import { t } from '../i18n.ts';
 import { ApiClient, ApiError, type CommandReceipt } from '../api.ts';
 import { LiveStore } from '../live.ts';
+import { sessionNamed } from '../names.ts';
 import type { Meta, SessionLocation, SessionOverview } from '../types.ts';
 import { type PasswordStep, plainly } from './passwords.ts';
 import { type Asked, type AskedOutside, browserName, type Challenge, type OwnerTokens, ownerTokens, rememberAsked, rememberedPlace, rememberPlace } from './session.ts';
@@ -30,7 +31,7 @@ export interface Place {
   businessId: string;
   businessName: string;
   role: string;
-  /** The demo restaurant: sample orders only, kept apart from every real one. */
+  /** The practice kitchen: made by Relay to try things in, and kept apart from every real restaurant. */
   demo: boolean;
   location: SessionLocation & { serviceDayCutoff?: string; targetTicketMinutes?: number };
 }
@@ -125,9 +126,14 @@ export class OwnerModel {
     }
   }
 
+  /** Who is signed in and where they may go, with the names that are shown. Every read of it comes through here. */
+  private async session(): Promise<SessionOverview> {
+    return sessionNamed(await this.api.get<SessionOverview>('/session'));
+  }
+
   /** Reads who is signed in, and opens `goTo` or stays where one was. Call it again after changing a restaurant's settings. */
   async loadSession(goTo?: string): Promise<void> {
-    this.enter(await this.api.get<SessionOverview>('/session'), goTo);
+    this.enter(await this.session(), goTo);
   }
 
   private enter(answer: SessionOverview, goTo?: string): void {
@@ -155,7 +161,7 @@ export class OwnerModel {
       // Whoever starts the demo over here is taken to the new one by that.
       if (!this.state.openingDemo) {
         try {
-          const session = await this.api.get<SessionOverview>('/session');
+          const session = await this.session();
           if (this.state.live !== live) return;
           this.enter(session);
           if (this.state.live !== live) return;
@@ -460,7 +466,7 @@ export class OwnerModel {
       if (error.kind !== 'server' || error.status >= 500) this.unanswered = { wanted, before };
       if (error.code !== 'LOCATION_EXISTS') throw error;
       // It may be the one just asked for, when the answer to that was lost on the way.
-      const session = await this.guarded(() => this.api.get<SessionOverview>('/session'));
+      const session = await this.guarded(() => this.session());
       const made = placesOf(session).find((p) => p.businessId === businessId && !before.has(p.location.id) && p.location.name.toLowerCase() === name)?.location;
       const asAsked = made?.timezone === names.timezone && made.serviceDayCutoff?.slice(0, 5) === names.serviceDayCutoff;
       // Made with other details than these, it is listed from now on, and the name is taken.

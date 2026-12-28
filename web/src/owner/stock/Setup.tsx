@@ -1,7 +1,10 @@
 import { useState } from 'react';
+import { maySeePos } from '../day/attention.ts';
+import type { IntegrationStatus } from '../day/shapes.ts';
 import { t } from '../../i18n.ts';
 import { TESTING_TOOLS } from '../../tools.ts';
 import { ActionButton, Badge, Icon } from '../../ui/parts.tsx';
+import { Bar } from '../../ui/wait.tsx';
 import { DrawnCheck } from '../../ui/messages.tsx';
 import { Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
 import type { Part } from '../skeleton.tsx';
@@ -59,8 +62,8 @@ function StepRow({ step, next }: { step: SetupStep; next: boolean }) {
       </span>
       <span className="o-words">
         <span className="o-row-title">{step.title}</span>
-        {/* A step nobody has begun has nothing to add. The server writes the hour as 04:00; every other screen says 4:00 AM. */}
-        {/^0 /.test(step.detail) ? null : <span className="o-row-detail">{step.key === 'location' ? step.detail.replace(/\b\d{2}:\d{2}\b/, clockTime) : step.detail}</span>}
+        {/* A step nobody has begun has nothing to add. The server writes the hour as 04:00; every other screen says 4:00 AM. Of the POS, done or not says it all: its own screen has the rest. */}
+        {/^0 /.test(step.detail) || step.key === 'pos_connect' || step.key === 'pos_map' ? null : <span className="o-row-detail">{step.key === 'location' ? step.detail.replace(/\b\d{2}:\d{2}\b/, clockTime) : step.detail}</span>}
       </span>
       {next ? <Badge text={t('Next step')} tone="neutral" /> : <span className="sr-only">{step.done ? t('Done') : t('Not done')}</span>}
     </Link>
@@ -72,6 +75,10 @@ export function TestTicketScreen() {
   const owner = useOwner();
   // A ticket rung up on the POS arrives on its own time; the event stream reads this again when it does.
   const load = useLoad<SetupProgress>('/setup');
+  const canSend = TESTING_TOOLS && owner.can('pos.manage') && owner.state.meta?.developmentControls === true;
+  // The practice POS has no till to ring up an order on.
+  const asks = !canSend && owner.canAny(maySeePos);
+  const pos = useLoad<IntegrationStatus>(asks ? '/integration' : null);
   const runner = useActions();
   const back = useBackToSetup(toChecklist);
   const arrived = load.data?.steps.find((s) => s.key === 'test_ticket')?.done ?? false;
@@ -82,7 +89,7 @@ export function TestTicketScreen() {
     const { catalog } = await owner.get<SimState>('/dev/simpos/state');
     // An item sold by the portion, so the test ticket is one plain portion.
     const item = catalog.items.find((i) => i.soldBy !== 'WEIGHT') ?? catalog.items[0];
-    if (!item) throw new Error(t('The Simulated POS has no items to order.'));
+    if (!item) throw new Error(t('The practice POS has no items to order.'));
     await owner.post('/dev/simpos/orders', { table: '1', items: [{ catalogId: item.id, qty: '1', hold: 'NONE', mods: [] }] });
   };
   return (
@@ -102,13 +109,23 @@ export function TestTicketScreen() {
                 <>
                   <span className="s-waiting-mark"><span className="spinner" aria-hidden="true" /></span>
                   <h2 data-testid="test-ticket-waiting">{t('No ticket has arrived yet')}</h2>
-                  <p className="quiet">{t('Ring up one order on your POS. Look for it on the Kitchen tab a few seconds later.')}</p>
+                  {asks && !pos.data && !pos.error ? (
+                    <p className="quiet loading" aria-hidden="true">
+                      <Bar width="16em" />
+                    </p>
+                  ) : (
+                    <p className="quiet" data-testid="test-ticket-how">
+                      {pos.data?.connection?.provider === 'simulated'
+                        ? t('The practice POS doesn’t send orders here. This step finishes with the first order from your own POS.')
+                        : t('Ring up one order on your POS. Look for it on the Kitchen tab a few seconds later.')}
+                    </p>
+                  )}
                 </>
               )}
             </div>
           </Section>
-          {TESTING_TOOLS && owner.can('pos.manage') && owner.state.meta?.developmentControls === true ? (
-            <Section title={t('Testing tools')} footer={t('Sends one sample ticket. Relay contacts no real POS.')}>
+          {canSend ? (
+            <Section title={t('Testing tools')}>
               <div className="s-inset">
                 <ActionButton title={t('Send a test ticket')} icon="send" kind={arrived ? 'plain' : 'action'} pending={runner.isPending('test-ticket')} onClick={() => void runner.run('test-ticket', send, arrived ? t('Another test ticket sent. It appears on the Kitchen tab.') : t('Test ticket sent to the kitchen'))} testId="send-test-ticket" />
               </div>

@@ -486,8 +486,11 @@ struct LoadedContent<Value, Content: View>: View {
     }
 
     var body: some View {
-        if let value = loader.value, mayChange {
-            content(value)
+        // Made as soon as there is a value, also while it still waits to be shown. SwiftUI only tells a page
+        // about its own state once the page has read it: without this, what arrives during the slide is lost.
+        let ready = loader.value.map { content($0) }
+        if let ready, mayChange {
+            ready
                 .modifier(ArrivesSoftly(waited: waited))
                 .safeAreaInset(edge: .top, spacing: 0) {
                     if let notice {

@@ -60,8 +60,8 @@ export function MenuScreen() {
                       {item.quantityKind === 'weighed' ? <span className="s-line small">{t('Sold by weight')}</span> : null}
                     </>
                   }
-                  // "Ready" means food at the pass everywhere else in Relay.
-                  trailing={<Opens on={canEdit}>{item.ready ? null : <Badge text={t('Not set up')} tone="warning" />}</Opens>}
+                  // Without a recipe a dish still works: only a missing station stops its tickets.
+                  trailing={<Opens on={canEdit}>{item.stationIds.length > 0 ? null : <Badge text={t('No station')} tone="warning" />}</Opens>}
                   onClick={canEdit ? () => setEditing(item) : undefined}
                   testId={`menu-${item.name}`}
                 />
@@ -110,7 +110,7 @@ function MenuItemSheet({ item, stations, onClose, done }: { item: MenuItem; stat
       <Field label={t('Recipe')} hint={recipeHint(recipes, published.length, item)}>
         {(id, describedBy) => <Select id={id} describedBy={describedBy} value={recipeId} onChange={setRecipeId} options={options} disabled={!recipes.data} testId="menu-recipe" />}
       </Field>
-      <StationSwitches stations={stations} chosen={chosen} onChange={setChosen} testId="menu-station" />
+      <StationSwitches stations={stations} chosen={chosen} onChange={setChosen} warns testId="menu-station" />
       <div className="s-group">
         <span className="s-label">{t('Sold')}</span>
         <Segments label={t('Sold')} value={quantityKind} onChange={setQuantityKind} options={[{ value: 'count', label: t('By the portion') }, { value: 'weighed', label: t('By weight') }]} testId="menu-sold" />
@@ -132,7 +132,15 @@ export function CategoriesScreen() {
     <Screen title={t('Send the menu to stations')} back={back} load={load} waiting={CATEGORIES_SHAPE} runner={runner} testId="categories">
       {(menu) => {
         if (menu.items.length === 0) return <NoMenuItems />;
-        if (menu.stations.length === 0) return <Nothing icon="grid" title={t('No stations yet')}>{t('Choose your stations first, then come back to send the menu to them.')}</Nothing>;
+        if (menu.stations.length === 0)
+          return (
+            <>
+              <Nothing icon="grid" title={t('No stations yet')}>{t('Choose your stations first, then come back to send the menu to them.')}</Nothing>
+              <Section>
+                <Row title={t('Stations')} to="/setup/stations" testId="categories-stations" />
+              </Section>
+            </>
+          );
         return (
           <>
             <Section title={t('Categories from your POS')} footer={t('An item with several stations is ready when all of them are.')}>

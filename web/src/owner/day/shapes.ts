@@ -208,6 +208,8 @@ export interface DeviceList {
 
 export interface Connection {
   id: string;
+  /** 'simulated' is the practice POS. */
+  provider: string;
   displayName: string;
   status: string;
   externalLocationId: string | null;

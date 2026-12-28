@@ -6,16 +6,15 @@ import { t } from '../i18n.ts';
 import './owner.css';
 import './wait.css';
 import type { LiveStore } from '../live.ts';
-import { ActionButton, Banner, EnvironmentBadge, Icon, type IconName, useStore } from '../ui/parts.tsx';
+import { ActionButton, Banner, Icon, type IconName, useStore } from '../ui/parts.tsx';
 import { MessagesHere, useMessages } from '../ui/messages.tsx';
 import { useInterrupted, WaitingRoom } from '../ui/wait.tsx';
 import { ACCOUNT, accountHome, accountRoutes } from './day/account.tsx';
 import { dayRoutes } from './day/routes.tsx';
 import { browserZone, time, zoneNote } from './day/words.ts';
-import { DemoLabel } from './demo.tsx';
 import { Empty, NoticePlace, OwnerContext, Screen } from './kit.tsx';
 import { OwnerModel, placesOf } from './model.ts';
-import { lastStep, Link, match, navigate, usePath, useTab } from './router.tsx';
+import { lastStep, Link, match, navigate, usePath, useTab, wasTurned } from './router.tsx';
 import { toSetup } from './setup.ts';
 import { SaveRecoveryCode, SignedOut } from './SignIn.tsx';
 import { stockRoutes } from './stock/routes.tsx';
@@ -30,7 +29,7 @@ const tabsFor = (): { path: string; label: string; icon: IconName; needs: string
   { path: '/setup', label: t('Setup'), icon: 'gear', needs: null },
 ];
 
-/** The demo arrives set up and has no POS, so these have nothing to say there. */
+/** The practice kitchen arrives set up and has no POS, so these have nothing to say there. */
 const NOT_IN_DEMO = new Set(['/setup/checklist', '/setup/test-ticket', '/setup/pos', '/setup/simulated-pos']);
 
 /** Addresses that only mean something before signing in. */
@@ -61,8 +60,8 @@ function OwnerScreens() {
       <Rooms model={model} />
       {state.openingDemo ? (
         <WaitingRoom
-          title={state.openingDemo === 'over' ? t('Starting the demo over') : t('Getting the demo restaurant ready')}
-          text={t('A menu, stock on the shelves and two sample orders. This takes a few seconds.')}
+          title={state.openingDemo === 'over' ? t('Resetting this kitchen') : t('Getting the practice kitchen ready')}
+          text={t('A menu, stock on the shelves and two orders. This takes a few seconds.')}
           slow={t('This takes longer than usual. It is still being made, so there is nothing to press again.')}
         />
       ) : null}
@@ -122,14 +121,13 @@ function Rooms({ model }: { model: OwnerModel }) {
     shown.current = inside ? path : null;
   }, [inside, path, saving]);
 
-  if (state.recoveryCode) return <SaveRecoveryCode model={model} state={state} code={state.recoveryCode} />;
+  if (state.recoveryCode) return <SaveRecoveryCode model={model} code={state.recoveryCode} />;
   if (alone) {
     return (
       <OwnerContext.Provider value={model}>
-        <main className="o-main o-alone" ref={main} key={path} data-step={lastStep()}>
+        <main className="o-main o-alone" ref={main} key={path} data-step={lastStep()} data-turned={wasTurned() || undefined}>
           <NoticePlace.Provider value={notices}>{alone}</NoticePlace.Provider>
           <div className="o-notices" ref={setNotices} />
-          {state.meta ? <EnvironmentBadge label={state.meta.environment.label} /> : null}
         </main>
       </OwnerContext.Provider>
     );
@@ -144,10 +142,10 @@ function Rooms({ model }: { model: OwnerModel }) {
   const otherClock = zoneNote(state.place.location.timezone, browserZone());
   if (demo && NOT_IN_DEMO.has(path)) {
     screen = (
-      <Screen title={t('Not in the demo')} back={toSetup}>
+      <Screen title={t('Nothing to do here')} back={toSetup}>
         <div className="o-card">
-          <Empty title={t('The demo restaurant is already set up')} icon="mask" testId="not-in-demo">
-            {t('It has no POS to connect. Send a sample order to see a ticket arrive.')}
+          <Empty title={t('The practice kitchen is already set up')} icon="flame" testId="not-in-demo">
+            {t('It works without a POS. Send an order to the kitchen to see a ticket arrive.')}
           </Empty>
         </div>
       </Screen>
@@ -162,7 +160,6 @@ function Rooms({ model }: { model: OwnerModel }) {
             <span>{state.place.location.name}</span>
             {otherClock ? <span className="o-clock" data-testid="zone-note">{otherClock}</span> : null}
           </p>
-          {demo ? <DemoLabel place="nav" /> : null}
           <ul>
             {tabs.map((tab) => (
               <li key={tab.path}>
@@ -176,13 +173,12 @@ function Rooms({ model }: { model: OwnerModel }) {
           <div className="o-notices" ref={setNotices}>
             {state.live ? <Reconnecting live={state.live} timeZone={state.place.location.timezone} path={path} /> : null}
           </div>
-          {state.meta ? <EnvironmentBadge label={state.meta.environment.label} /> : null}
         </nav>
         {/* A new place starts every screen afresh: nothing of one restaurant shows under another. */}
-        <main className="o-main" ref={main} key={`${state.place.location.id} ${path}`} data-step={lastStep()}>
-          {demo ? <DemoLabel place="top" /> : null}
-          {/* On a phone the tabs have no room for it, and with two locations each screen says whose it is. */}
-          {!demo && several ? (
+        <main className="o-main" ref={main} key={`${state.place.location.id} ${path}`} data-step={lastStep()} data-turned={wasTurned() || undefined}>
+          {/* On a phone the tabs have no room for it, and in the practice kitchen or with
+              two locations each screen says whose it is. */}
+          {demo || several ? (
             <p className="o-here" data-testid="place-note">
               <Icon name="place" size={16} /> {state.place.location.name === state.place.businessName ? state.place.businessName : `${state.place.businessName} · ${state.place.location.name}`}
             </p>

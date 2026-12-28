@@ -52,7 +52,6 @@ async function signUpAndSetUp(page) {
   await id(page, 'location-name').fill('Main kitchen');
   await id(page, 'create-restaurant').click();
   await id(page, 'today').waitFor();
-  check((await id(page, 'demo-label').count()) === 0, 'a real restaurant carries no demo label');
 
   say('== From Today to the checklist, and through its steps');
   await id(page, 'overview-setup').click();
@@ -68,7 +67,7 @@ async function signUpAndSetUp(page) {
   await sleep(500);
   const choice = page.locator('[data-testid^="pos-location-"]').first();
   if (await choice.count()) await choice.click();
-  await eventually(async () => (await text(page, 'integration-status')).includes('Mapped'), true, 'the POS is connected and mapped');
+  await eventually(async () => (await text(page, 'integration-status')).includes('Waiting for the first order'), true, 'the POS is connected and mapped');
   await back(page, '/setup/checklist');
 
   await page.locator('[data-testid^="setup-"][href$="/setup/stations"]').click();
@@ -117,7 +116,7 @@ async function recipeAndCount(page, server) {
   await id(page, 'opening-Ground beef').fill('10');
   const beef = (await server.get('/inventory')).ingredients.find((i) => i.name === 'Ground beef');
   await readAgain(page, '/inventory', () => server.command('inventory.receive', { ingredientId: beef.id, quantity: '1', unit: 'kg' }));
-  await eventually(async () => (await page.getByText('Books say 1 kg').count()) === 1, true, 'the books on screen follow the change');
+  await eventually(async () => (await page.getByText('Relay has 1 kg').count()) === 1, true, 'the books on screen follow the change');
   same(await id(page, 'opening-Ground beef').inputValue(), '10', 'and the count being typed stays');
   await id(page, 'opening-Buns').fill('40');
   await id(page, 'opening-save').click();
@@ -164,7 +163,7 @@ async function theBurgers(browser, page, server) {
   await uses.first().click();
   await at(page, `/orders/${order.id}`);
   await id(page, 'order-items').waitFor();
-  same(await page.locator('h1').innerText(), `#${ticket}`, 'the line opens its order');
+  await eventually(() => page.locator('h1').innerText(), `#${ticket}`, 'the line opens its order', 1000);
   same(await page.locator('[data-testid^="attempt-1-"]').count(), 3, 'portions made for two burgers sold');
   same(await id(page, 'tab-inventory').getAttribute('aria-current'), 'page', 'opened from stock, the order stays in the Inventory tab');
   same(await text(page, 'back'), 'Ground beef details', 'the way back says whose details');

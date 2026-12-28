@@ -5,6 +5,7 @@ import { clock, counted, details, displayName, elapsed, humanize, quantity, serv
 import { t } from '../i18n.ts';
 import { closedByManager, contributes, defaultTargetMinutes, isReplacement, lateWarnings, missing, offered, openChange, owed, passGroups, type PassGroup, REPLACEMENT, spansStations, type StationGroup, stationGroups, type Total, totals, tripName, undoable, undoableReady, visibleOrders, wait, warns, type Entry } from '../kitchen.ts';
 import type { LiveState, LiveStore } from '../live.ts';
+import { guestNamed } from '../names.ts';
 import { changed, type Places, since } from '../places.ts';
 import { ActionRunner, changedElsewhere, type Commander, refusalTitle, SKIPPED, type Workspace } from '../model.ts';
 import type { Slot } from '../slots.ts';
@@ -13,7 +14,7 @@ import { useAwake } from './awake.ts';
 import { ChangeWords, DishDetails, hasDetails } from './Dish.tsx';
 import { chime, makeReady, setSound, soundIsOn, soundSleeps, soundStore, wasWaking } from './chime.ts';
 import { Messages, Toast, useConfirmations, useMessages } from './messages.tsx';
-import { ActionButton, Badge, Banner, Elapsed, EnvironmentBadge, Guarded, Icon, type IconName, ServerClock, Sheet, TicketTarget, type Tone, useNow, useStore } from './parts.tsx';
+import { ActionButton, Badge, Banner, Elapsed, Guarded, Icon, type IconName, ServerClock, Sheet, TicketTarget, type Tone, useNow, useStore } from './parts.tsx';
 import { DecisionSheet, decisionTitle, MistakeSheet, RemakeSheet, ReplacementSheet, type SheetContext } from './Sheets.tsx';
 import { Bar, Loading, Retry, SlowNote, useGlide, useInterrupted, useSlots, useSteadyHeight } from './wait.tsx';
 
@@ -28,7 +29,6 @@ interface BoardProps {
   live: LiveStore;
   workspace: Workspace;
   mode: 'station' | 'expediter';
-  environment: string | null;
   /** On a shared screen: hands it to the next person. Left out where the board is one part of a page. */
   lock?: () => Promise<void>;
 }
@@ -54,7 +54,7 @@ function usePlaces(now: [place: string, step: string][]): Places {
   return next;
 }
 
-export function Board({ model, live, workspace, mode, environment, lock }: BoardProps) {
+export function Board({ model, live, workspace, mode, lock }: BoardProps) {
   const state = useStore(live, live.getState);
   const [runner] = useState(() => new ActionRunner());
   useStore(runner, runner.getVersion);
@@ -227,7 +227,7 @@ export function Board({ model, live, workspace, mode, environment, lock }: Board
       <div className="board">
         <div className="board-top">
           {lock ? (
-            <TopBar live={live} timeZone={workspace.location.timezone} station={station} who={who} known={mode === 'expediter' || !waiting} environment={environment} toast={page ? null : <Toast messages={own} rises />}>
+            <TopBar live={live} timeZone={workspace.location.timezone} station={station} who={who} known={mode === 'expediter' || !waiting} toast={page ? null : <Toast messages={own} rises />}>
               <span className="bar-start">
                 <ActionButton title={t('Lock')} icon="lock" kind="plain" small pending={locking} testId="lock-device" onClick={leave} />
                 <SoundSwitch />
@@ -250,7 +250,7 @@ export function Board({ model, live, workspace, mode, environment, lock }: Board
               <BoardSkeleton pass={mode === 'expediter'} />
             )
           ) : empty ? (
-            <Empty title={mode === 'station' ? t('No tickets for this station') : t('Nothing at the pass')} text={t('New tickets appear here on their own when the POS releases them.')} icon="done" testId="board-empty" />
+            <Empty title={mode === 'station' ? t('No tickets for this station') : t('Nothing at the pass')} text={t('New tickets appear here by themselves.')} icon="done" testId="board-empty" />
           ) : (
             <>
               {mode === 'expediter' ? <PassSummary orders={orders} /> : null}
@@ -372,7 +372,7 @@ interface StatusBarProps {
  * is down it says how old the tickets are, on a screen that was left alone, that acting takes a PIN, and
  * on a page that was just opened, that the browser waits for a tap before it makes a sound.
  */
-function TopBar({ live, timeZone, station, who, known, environment, toast, children }: { live: LiveStore; timeZone: string; station: string; who: string; known: boolean; environment: string | null; toast: ReactNode; children: ReactNode }) {
+function TopBar({ live, timeZone, station, who, known, toast, children }: { live: LiveStore; timeZone: string; station: string; who: string; known: boolean; toast: ReactNode; children: ReactNode }) {
   const { board, lastSyncedAt, serverClockOffset, pinRequired } = useStore(live, live.getState);
   const asleep = useStore(soundStore, soundSleeps) && soundIsOn();
   const old = useInterrupted(live);
@@ -419,7 +419,8 @@ function TopBar({ live, timeZone, station, who, known, environment, toast, child
           </p>
         ) : null}
       </div>
-      {environment ? <EnvironmentBadge label={environment} /> : <span />}
+      {/* As wide as Lock can be, so the name stays in the middle. */}
+      <span />
       {toast}
     </header>
   );
@@ -560,7 +561,7 @@ function NewMark({ until }: { until: number }) {
 function TicketHeader({ order, isNewUntil }: { order: BoardOrder; isNewUntil?: number }) {
   const parts = [];
   if (order.tableRef) parts.push(t('Table %@', order.tableRef));
-  if (order.pickupRef) parts.push(t('Pickup %@', order.pickupRef));
+  if (order.pickupRef) parts.push(t('Pickup %@', guestNamed(order.pickupRef)));
   return (
     <div className="ticket-header">
       <div>
@@ -629,7 +630,7 @@ function Undo({ entries, still, clockOffset, pending, label, testId, since: at, 
   return (
     <span className="either">
       <span className="button button-small" aria-hidden="true">
-        {t('Not ready')}
+        {t('Undo Ready')}
       </span>
       {button}
     </span>
@@ -696,11 +697,11 @@ function StationTicket({ order, gone, runner, highlighted, canReport, clockOffse
       since={sinceOf([entry])}
       className="button button-plain button-small"
       disabled={runner.isPending(entry.task.id)}
-      aria-label={t('Mark %@, portion %lld not ready', displayName(entry.portion), entry.portion.portionNo)}
+      aria-label={t('Undo Ready for %@, portion %lld', displayName(entry.portion), entry.portion.portionNo)}
       onClick={() => act([entry.task], 'kitchen.recallTask', displayName(entry.portion))}
       data-testid={`recall-${ref}-${entry.portion.portionNo}`}
     >
-      {t('Not ready')}
+      {t('Undo Ready')}
     </Guarded>
   );
 
@@ -922,7 +923,7 @@ function PassSummary({ orders }: { orders: BoardOrder[] }) {
 }
 
 /** A released item that no station makes. It holds up the handoff even when all other food is ready. */
-const blockedText = (line: BoardOrder['blockedLines'][number]) => t('%@ %@ is not sent to any station. A manager needs to give it one.', quantity(line.quantity), line.name);
+const blockedText = (line: BoardOrder['blockedLines'][number]) => t('%@ %@ has no station. A manager can choose one under Setup, then Exceptions.', quantity(line.quantity), line.name);
 
 interface PassTicketProps {
   order: BoardOrder;

@@ -106,8 +106,7 @@ dt,
 .chip,
 .link,
 .badge,
-.elapsed,
-.environment {
+.elapsed {
   overflow-wrap: break-word;
 }
 
@@ -411,19 +410,6 @@ button {
 }
 .banner > span {
   flex: 1;
-}
-
-.environment {
-  justify-self: end;
-  padding: 4px 10px;
-  border-radius: 14px;
-  background: var(--neutral-fill);
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  color: var(--quiet);
-  text-align: center;
-  max-width: 100%;
 }
 
 .elapsed {
@@ -1579,11 +1565,6 @@ button.dish {
     justify-items: end;
   }
 }
-@media (min-width: 30.01em) and (max-width: 43.75em) and (min-height: 32.01em) {
-  .bar:has(.toast:not(.toast-leaving)) .environment {
-    opacity: 0;
-  }
-}
 @media (max-width: 30em) {
   /* What is left to make scrolls away on a phone; Lock and who is working stay. */
   .board-top {
@@ -1628,10 +1609,6 @@ button.dish {
   }
   .bar.bar-long:has(.toast) h1 {
     opacity: 1;
-  }
-  .bar .environment {
-    grid-column: 1 / -1;
-    justify-self: center;
   }
   .button {
     padding-inline: 16px;
@@ -1700,9 +1677,6 @@ button.dish {
   }
   .bar h1 {
     text-align: left;
-  }
-  .bar .environment {
-    justify-self: start;
   }
   .row-open {
     padding-left: 0;
