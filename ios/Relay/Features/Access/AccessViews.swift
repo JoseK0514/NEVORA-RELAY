@@ -817,9 +817,7 @@ struct EnterCodeView: View {
             } footer: {
                 // The hint keeps its place under the problem, so Continue does not move.
                 ZStack(alignment: .topLeading) {
-                    Text(verbatim: [String(localized: "Recovery code"), String(localized: "Invitation code"),
-                                    String(localized: "Pairing code"), String(localized: "Password code")]
-                        .formatted(.list(type: .or)))
+                    Text("Your owner or manager has it: for this kitchen screen, for joining the team, or for a new password.")
                         .opacity(problem == nil ? 1 : 0)
                         .accessibilityHidden(problem != nil)
                     if let problem { FieldProblem(text: problem, identifier: "any-code-problem") }

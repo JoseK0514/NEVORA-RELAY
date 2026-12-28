@@ -546,6 +546,9 @@ final class AccountLooksTests: RelayUITestCase {
         capture("looks-\(name)-04-forgot-lost")
         goBack()
         open("go-code", showing: "any-code")
+        if name != "es" {
+            XCTAssertTrue(app.staticTexts["Your owner or manager has it: for this kitchen screen, for joining the team, or for a new password."].exists, "Who gives the code")
+        }
         capture("looks-\(name)-05-code")
         goBack()
         openInvitation(try Person("Lou Look", confirmed: false).invitation(name: "Ivy Look", email: "ivy\(Int(Date().timeIntervalSince1970))@fresh.example.test", role: "kitchen"))
