@@ -181,7 +181,7 @@ export function CodeToKeep({ code, note, also }: { code: string; note?: string; 
       <p className="sr-only" role="status">
         {copied === 'copied' ? t('Code copied') : ''}
       </p>
-      {copied === 'refused' ? <p className="error">{t('The browser didn’t allow copying. Select the code and copy it.')}</p> : null}
+      {copied === 'refused' ? <p className="error" role="alert">{t('The browser didn’t allow copying. Select the code and copy it.')}</p> : null}
     </>
   );
 }
