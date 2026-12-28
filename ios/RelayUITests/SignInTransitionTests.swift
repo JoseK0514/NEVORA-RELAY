@@ -25,6 +25,9 @@ extension SignInTransitionTests {
     func testEverySignInLinkOpensOnTheFirstTap() {
         launch(reset: true)
         waitForFirstScreen()
+        // Someone with a code sees that row whole when the app opens, clear of the home bar.
+        XCTAssertLessThanOrEqual(waitFor(element("go-code"), "I have a code").frame.maxY, app.frame.maxY - 30)
+        capture("signin-first-look")
         let links = [("go-code", "any-code"), ("go-signup", "signup-name"), ("go-forgot-password", "go-recovery-code")]
         for typing in [false, true] {
             for (link, opens) in links {

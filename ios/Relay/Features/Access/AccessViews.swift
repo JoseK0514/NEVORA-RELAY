@@ -21,7 +21,7 @@ struct WelcomeView: View {
             Form {
                 NoticeSection()
                 FormSection {
-                    RelayMark(size: 72)
+                    RelayMark(size: 64)
                         .frame(maxWidth: .infinity)
                         .formButton()
                 }
@@ -81,6 +81,8 @@ struct WelcomeView: View {
             .onChange(of: email) { _, _ in problem = nil }
             .onChange(of: password) { _, now in if !now.isEmpty { problem = nil } }
             .navigationTitle("Relay")
+            // The mark already says it large. The room goes to the last row, which would lie on the home bar.
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 if focus != nil {
                     ToolbarItem(placement: .topBarLeading) {

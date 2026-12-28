@@ -478,16 +478,23 @@ class RelayUITestCase: XCTestCase {
     /// keyboard, and nothing happens.
     private func isBehindKeyboard(_ target: XCUIElement) -> Bool {
         let keyboard = app.keyboards.firstMatch
-        return keyboard.exists && target.frame.midY > keyboard.frame.minY
+        // The row of suggestions stands above the frame that the system gives for the keyboard.
+        return keyboard.exists && target.frame.midY > keyboard.frame.minY - 50
     }
+
+    /// Whether the middle of the element lies on the home bar at the bottom edge, which takes the tap.
+    private func isOnHomeBar(_ target: XCUIElement) -> Bool { target.frame.midY > app.frame.maxY - 20 }
+
+    /// Whether a person would scroll before they tap it.
+    private func isCovered(_ target: XCUIElement) -> Bool { isBehindKeyboard(target) || isOnHomeBar(target) }
 
     /// Taps an element. A tall row at a large text size can have its centre under a bar, where
     /// the system reports no tap point; it is then scrolled a little and tapped near its top.
     func press(_ target: XCUIElement) {
-        if target.isHittable, !isBehindKeyboard(target) { target.tap(); return }
-        if answerPasswordPrompt(), target.isHittable, !isBehindKeyboard(target) { target.tap(); return }
+        if target.isHittable, !isCovered(target) { target.tap(); return }
+        if answerPasswordPrompt(), target.isHittable, !isCovered(target) { target.tap(); return }
         let window = app.frame
-        for _ in 0..<4 where !target.isHittable || isBehindKeyboard(target) {
+        for _ in 0..<4 where !target.isHittable || isCovered(target) {
             guard dragTowards(target) else { break }
         }
         if target.isHittable { target.tap(); return }
@@ -797,15 +804,15 @@ class RelayUITestCase: XCTestCase {
     private func isUnderTitleBar(_ target: XCUIElement) -> Bool {
         let frame = target.frame
         return app.navigationBars.allElementsBoundByIndex.map(\.frame).contains { bar in
-            // The status bar above it covers as much.
-            bar.minX <= frame.midX && frame.midX <= bar.maxX && frame.midY < bar.maxY && frame.midY > bar.minY - 70
+            // The status bar above it covers as much, and what is above the screen cannot be tapped at all.
+            bar.minX <= frame.midX && frame.midX <= bar.maxX && frame.midY < bar.maxY && (frame.midY > bar.minY - 70 || frame.midY < 0)
         }
     }
 
     /// Scrolls a lazily built list until the element exists and can be tapped.
     func scroll(to target: XCUIElement, _ what: String, direction: ScrollDirection = .up, maxSwipes: Int = 8, file: StaticString = #filePath, line: UInt = #line) {
         var swipes = 0
-        while !(target.exists && target.isHittable && !isUnderTitleBar(target)), swipes < maxSwipes {
+        while !(target.exists && target.isHittable && !isUnderTitleBar(target) && !isCovered(target)), swipes < maxSwipes {
             if answerPasswordPrompt() { continue }
             swipes += 1
             // Already in the list: go to where it is, up or down. A swipe could fling past it.
