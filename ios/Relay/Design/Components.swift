@@ -1174,6 +1174,21 @@ private extension View {
     }
 }
 
+/// One of several ready-made choices. The chosen one is filled, with white words, in light and dark appearance.
+struct ChoiceButtonStyle: ButtonStyle {
+    let chosen: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(chosen ? Color.white : Color.accentColor)
+            .padding(.horizontal, 12)
+            .frame(minHeight: 44)
+            .background(chosen ? Color.actionFill : Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .contentShape(Rectangle())
+            .opacity(configuration.isPressed ? 0.7 : 1)
+    }
+}
+
 /// The units an amount can be in, side by side: one tap, with the keyboard still open. (A menu
 /// would close the keyboard first, and on an iPad the tap that opens it would be lost.)
 struct UnitButtons: View {
@@ -1262,10 +1277,8 @@ struct ReasonField: View {
                     } label: {
                         Label(suggestion, systemImage: chosen ? "checkmark" : "plus")
                             .labelStyle(.titleAndIcon)
-                            .frame(minHeight: 30)
                     }
-                    .buttonStyle(.bordered)
-                    .tint(chosen ? Color.actionFill : nil)
+                    .buttonStyle(ChoiceButtonStyle(chosen: chosen))
                     .accessibilityAddTraits(chosen ? .isSelected : [])
                     .accessibilityIdentifier("reason-choice-\(suggestion)")
                 }
