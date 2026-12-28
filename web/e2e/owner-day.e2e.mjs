@@ -200,7 +200,7 @@ async function ordersAndDetail(page, api) {
   await id(page, 'order-items').waitFor();
   const row = all.find((o) => o.displayReference === '8101');
   const detail = await api.get(`/orders/${row.id}`);
-  same(await page.locator('h1').innerText(), '#8101', 'the order’s own title');
+  await eventually(() => page.locator('h1').innerText(), '#8101', 'the order’s own title', 1000);
   same(await rows(page, 'attempt-1-').count(), detail.runs[0].attempts.length, 'portions listed');
   same(await id(page, 'order-timeline').locator('li').count(), detail.timeline.length, 'steps in the timeline');
   check((await text(page, 'run-time-1')).startsWith('In the kitchen for'), 'the order says how long it has been in the kitchen');
