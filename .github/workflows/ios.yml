@@ -19,7 +19,7 @@ on:
       - ".github/workflows/ios.yml"
 
 concurrency:
-  # A targeted diagnostic run must not interrupt the full seven-job release check.
+  # A targeted diagnostic run must not interrupt the full release check.
   # Full pushes and manual "all" runs still supersede one another on the same branch.
   group: ios-${{ github.ref }}-${{ inputs.part || 'all' }}
   cancel-in-progress: true
@@ -146,7 +146,7 @@ jobs:
           retention-days: 14
 
   ui:
-    # Six groups that do not depend on each other, each on its own machine with its own stack.
+    # Seven groups that do not depend on each other, each on its own machine with its own stack.
     name: UI tests (${{ matrix.group }})
     if: inputs.part != 'build'
     runs-on: macos-26
@@ -154,7 +154,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: ${{ fromJSON(contains(fromJSON('["", "all", "build"]'), inputs.part || '') && '["account", "owner", "phone", "kitchen", "acceptance", "accessibility"]' || inputs.part == 'kitchen' && '["kitchen", "acceptance", "accessibility"]' || format('["{0}"]', inputs.part)) }}
+        group: ${{ fromJSON(contains(fromJSON('["", "all", "build"]'), inputs.part || '') && '["account", "owner-ipad", "owner-iphone", "phone", "kitchen", "acceptance", "accessibility"]' || inputs.part == 'owner' && '["owner-ipad", "owner-iphone"]' || inputs.part == 'kitchen' && '["kitchen", "acceptance", "accessibility"]' || format('["{0}"]', inputs.part)) }}
     steps:
       - uses: actions/checkout@v4
       - name: Toolchain

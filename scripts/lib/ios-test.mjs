@@ -35,10 +35,11 @@ const DERIVED = join(IOS, 'build', 'DerivedData');
 const args = process.argv.slice(2);
 const mode = args.find((a) => !a.startsWith('--')) ?? 'all';
 const has = (flag) => args.includes(flag);
-const GROUPS = { forms: ['phone', 'pad'], recovery: ['phone', 'pad'], acceptance: ['phone', 'pad'], phone: ['phone'], kitchen: ['phone'], owner: ['phone', 'pad'], accessibility: ['phone', 'pad'], account: ['phone'], changes: ['phone', 'pad'] };
+const GROUPS = { forms: ['phone', 'pad'], recovery: ['phone', 'pad'], acceptance: ['phone', 'pad'], phone: ['phone'], kitchen: ['phone'], owner: ['phone', 'pad'], 'owner-ipad': ['pad'], 'owner-iphone': ['phone'], accessibility: ['phone', 'pad'], account: ['phone'], changes: ['phone', 'pad'] };
 const group = args.find((a) => a.startsWith('--group='))?.slice('--group='.length) ?? null;
 if (group && !GROUPS[group]) throw new Error(`Unknown group "${group}". Use one of: ${Object.keys(GROUPS).join(', ')}.`);
-const inGroup = (name) => !group || group === name;
+// The owner's group has two halves that CI runs side by side; "owner" is both, one after the other.
+const inGroup = (name) => !group || group === name || (group === 'owner' && name.startsWith('owner-'));
 const uses = (kind) => !group || GROUPS[group].includes(kind);
 const CONDUCTOR_PORT = Number(process.env.RELAY_CONDUCTOR_PORT ?? 4399);
 const PROXY_PORT = Number(process.env.RELAY_TEST_PROXY_PORT ?? 4398);
@@ -355,7 +356,7 @@ async function main() {
   // Only acceptance needs both simulators at once. The other groups open one at a time: a second
   // one that is only waiting its turn makes a small CI machine several times busier.
   const together = !group || group === 'acceptance' || group === 'recovery';
-  const first = group === 'owner' && pad ? pad : phone;
+  const first = (group === 'owner' || group === 'owner-ipad') && pad ? pad : phone;
   if (together) {
     startBoot(phone);
     if (pad) startBoot(pad);
@@ -490,7 +491,7 @@ async function main() {
         results.push(await runTests('changed-order-iphone', phone, ['RelayUITests/ChangedOrderTests'], out, env));
       }
       if (group === 'changes') await changeTo(pad, phone);
-      if (inGroup('owner') || group === 'changes') {
+      if (inGroup('owner-ipad') || group === 'changes') {
         say('== An order that changes while it is cooking, and after it left (iPad)');
         results.push(await runTests('changed-order-ipad', pad, ['RelayUITests/ChangedOrderTests'], out, env));
       }
@@ -547,15 +548,18 @@ async function main() {
           sh('xcrun', ['simctl', 'delete', small.udid], { allowFailure: true });
         }
       }
-      if (inGroup('owner')) {
+      if (inGroup('owner-ipad')) {
         say('== Reconnect, changed order and revocation (iPad)');
         results.push(await runTests('reconnect-ipad', pad, ['RelayUITests/ReconnectTests'], out, env));
-        say('== Owner tour (iPad, then iPhone)');
+        say('== Owner tour (iPad)');
         // An open replacement from the change tests can turn late during an unrelated
         // assertion. Give each tour its own orders, stock and service clock.
         await freshStack();
         results.push(await runTests('owner-tour-ipad', pad, ['RelayUITests/OwnerTourTests'], out, env));
-        await changeTo(phone, pad);
+      }
+      if (group === 'owner') await changeTo(phone, pad);
+      if (inGroup('owner-iphone')) {
+        say('== Owner tour (iPhone)');
         await freshStack();
         results.push(await runTests('owner-tour-iphone', phone, ['RelayUITests/OwnerTourTests'], out, env));
         say('== Every owner screen in Spanish (iPhone)');
