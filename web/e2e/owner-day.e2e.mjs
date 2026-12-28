@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs';
 import { startService, stopService } from '../../scripts/lib/stack.mjs';
 import { join } from 'node:path';
 import { inDatabase } from './database.mjs';
-import { API, check, checkpoints, clockOff, eventually, http, id, measure, OWNER, PHONE, run, say, sleep, TABLET, WEB, watch } from './lib.mjs';
+import { API, calledPretend, check, checkpoints, clockOff, eventually, http, id, measure, OWNER, PHONE, run, say, sleep, TABLET, WEB, watch } from './lib.mjs';
 
 let OUT;
 const PASSWORD = 'relay-demo-2026';
@@ -320,14 +320,19 @@ async function people(page, browser, api, watch) {
   say('== Changing and ending someone’s access');
   await id(page, 'member-Mara Manager').click();
   await id(page, 'member-pin').fill('1111');
-  await id(page, 'member-pin-save').click();
+  await id(page, 'sheet-confirm').click();
   await id(page, 'form-refusal').waitFor();
-  check(true, 'an easy-to-guess PIN is refused inside the sheet');
+  check((await id(page, 'member-pin').inputValue()) === '1111', 'an easy-to-guess PIN is refused inside the sheet, which stays with what was typed');
+  await id(page, 'member-pin').fill('72');
+  check(await id(page, 'sheet-confirm').isDisabled(), 'Save waits while the PIN typed is too short to be one');
   await id(page, 'member-pin').fill('7294');
-  await id(page, 'member-pin-save').click();
-  await page.getByText('PIN set').waitFor();
   await shot(page, '08-member');
   await measure(page, 'member sheet');
+  await id(page, 'sheet-confirm').click();
+  await page.getByText('New PIN set for Mara Manager').waitFor();
+  check((await api.get('/team')).members.find((m) => m.displayName === 'Mara Manager').hasPin, 'the PIN typed is saved with the rest');
+  await id(page, 'member-sheet').waitFor({ state: 'detached' });
+  await id(page, 'member-Mara Manager').click();
   await id(page, 'remove-access').click();
   await id(page, 'remove-sheet').waitFor();
   check(await id(page, 'sheet-confirm').isDisabled(), 'removing access asks why first');
@@ -452,13 +457,14 @@ async function forgottenPasswords(page, guest, browser, api, watch) {
   await measure(manager, 'team, manager');
   await shot(manager, '08-team-manager');
   await id(manager, 'member-Gary Grill').click();
-  same((await id(manager, 'permissions').count()) + (await id(manager, 'sheet-confirm').count()) + (await id(manager, 'password-code').count()), 0, 'permissions, Save and a password code in the manager’s sheet');
+  same((await id(manager, 'permissions').count()) + (await id(manager, 'password-code').count()), 0, 'permissions and a password code in the manager’s sheet');
+  same(await text(manager, 'sheet-confirm'), 'Set PIN', 'the one thing it does');
+  check(await id(manager, 'sheet-confirm').isDisabled(), 'which waits for a PIN');
   await id(manager, 'member-pin').fill('5937');
-  await id(manager, 'member-pin-save').click();
-  await manager.getByText('PIN set').waitFor();
   await measure(manager, 'member sheet, manager');
   await shot(manager, '08-member-manager');
-  await id(manager, 'member-done').click();
+  await id(manager, 'sheet-confirm').click();
+  await manager.getByText('New PIN set for Gary Grill').waitFor();
   await id(manager, 'member-sheet').waitFor({ state: 'detached' });
   await id(manager, 'member-Tia Temporary').click();
   await id(manager, 'remove-access').click();
@@ -977,6 +983,7 @@ async function restaurantAndRecords(page, browser, api, watch) {
   await id(page, 'target-more').click();
   check(await id(page, 'settings-unsaved').isVisible(), 'a change says it is not saved yet');
   await measure(page, 'settings, changed');
+  check((await calledPretend(page)).length === 0, 'Restaurant settings call nothing pretended');
   await id(page, 'save-settings').click();
   await id(page, 'settings-saved').waitFor();
   same((await api.get('/today')).targetTicketMinutes, 12, 'the server’s target, in minutes');
@@ -1041,9 +1048,9 @@ async function restaurantAndRecords(page, browser, api, watch) {
 }
 
 async function simulatedPos(page, api) {
-  say('== The Simulated POS panel and the POS connection');
+  say('== The practice POS panel and the POS connection');
   await go(page, '/setup/simulated-pos');
-  same(await text(page, 'simpos-label'), 'Simulated POS · synthetic tickets only', 'the panel says what it is');
+  same(await text(page, 'simpos-label'), 'Practice POS · testing only', 'the panel says what it is');
   await id(page, 'simpos-new-ticket').click();
   await id(page, 'sim-qty-itm_fries-more').click();
   await id(page, 'sim-qty-itm_fries-more').click();
@@ -1060,7 +1067,7 @@ async function simulatedPos(page, api) {
   await eventually(async () => (await api.get(`/orders/${sent.id}`)).order.kitchenState, 'canceled', 'canceling it in the POS cancels it in the kitchen');
   await go(page, '/setup/pos');
   const pos = await api.get('/integration');
-  check((await text(page, 'integration-status')).includes('Verified'), 'a connection that has carried a ticket is Verified');
+  check((await text(page, 'integration-status')).includes('Working'), 'a connection that has carried a ticket is Working');
   check((await text(page, 'intake-applied')).includes(`${pos.intake.applied}`), `events applied: ${pos.intake.applied}`);
   await id(page, 'reconcile').click();
   await id(page, 'toast').waitFor();

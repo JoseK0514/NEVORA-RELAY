@@ -37,18 +37,18 @@ function App() {
     case 'launching':
       return <Launching />;
     case 'unreachable':
-      return <Unreachable state={state} model={model} />;
+      return <Unreachable model={model} />;
     case 'unpaired':
       return <Pair state={state} model={model} />;
     case 'locked':
       return <Unlock state={state} model={model} />;
     case 'ready': {
-      const { workspace, live, session } = state;
+      const { workspace, live } = state;
       if (workspace && live && workspace.mode !== 'none') {
         return (
           <>
             <PinAsked.Provider value={state.pinAsked}>
-              <Board key={workspace.location.id} model={model} live={live} workspace={workspace} mode={workspace.mode} environment={session?.environment.label ?? state.meta?.environment.label ?? null} lock={() => model.lock()} />
+              <Board key={workspace.location.id} model={model} live={live} workspace={workspace} mode={workspace.mode} lock={() => model.lock()} />
             </PinAsked.Provider>
             {state.pinAsked ? <PinSheet state={state} model={model} /> : null}
           </>

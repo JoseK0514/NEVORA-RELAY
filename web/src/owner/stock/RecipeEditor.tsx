@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../../i18n.ts';
 import { ActionButton, Banner, Icon } from '../../ui/parts.tsx';
 import { Field, FormSheet, useActions, useOwner } from '../kit.tsx';
-import { entryUnits } from '../quantity.ts';
+import { entryUnits, usualWeight } from '../quantity.ts';
 import { UnitField } from './Inventory.tsx';
 import { AmountField, LongSelect, Remark, Select, TextField } from './parts.tsx';
 import { type ComponentDraft, draftOf, emptyComponent, NO_RULE, publishable, type RecipeDraft, RecipePublisher, type RuleDraft, type RuleEffect } from './recipe.ts';
@@ -236,7 +236,7 @@ function RuleEditor({ modifier, rule, ingredients, options, onChange }: {
  */
 function NewIngredient({ taken, pending, onCreate, onCancel }: { taken: string[]; pending: boolean; onCreate: (name: string, unit: string) => void; onCancel: () => void }) {
   const [name, setName] = useState('');
-  const [unit, setUnit] = useState('kg');
+  const [unit, setUnit] = useState<string>(usualWeight);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => box.current?.querySelector('input')?.focus(), []);
   const wanted = name.trim();
@@ -255,7 +255,7 @@ function NewIngredient({ taken, pending, onCreate, onCancel }: { taken: string[]
     >
       <div className="s-pair">
         <TextField label={t('New ingredient name')} value={name} onChange={setName} error={exists ? t('%@ is already in the list. Choose it above.', wanted) : null} testId="new-ingredient-name" />
-        <UnitField value={unit} onChange={setUnit} testId="new-ingredient-unit" />
+        <UnitField value={unit} onChange={setUnit} hint={t('You can’t change this unit later. You can add pack sizes.')} testId="new-ingredient-unit" />
       </div>
       <div className="s-inset-row">
         <ActionButton title={t('Create ingredient')} small pending={pending} disabled={!ready} onClick={() => onCreate(wanted, unit)} testId="new-ingredient-create" />

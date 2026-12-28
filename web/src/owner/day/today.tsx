@@ -15,7 +15,7 @@ import { amount, completedOrders, coverageText, dash, dateTime, duration, join, 
 export { mayReview, maySeePos, recoveryText };
 export const mayLeadSetup = ['config.manage', 'business.manage'];
 
-/** What is left to set up, for those who can. Someone else is not told about it, and the demo arrives ready. */
+/** What is left to set up, for those who can. Someone else is not told about it, and the practice kitchen arrives ready. */
 export function useSetupProgress(): Loaded<SetupProgress> | null {
   const owner = useOwner();
   const told = owner.canAny(mayLeadSetup) && !owner.state.place?.demo;
@@ -24,8 +24,8 @@ export function useSetupProgress(): Loaded<SetupProgress> | null {
 }
 
 const TODAY_SHAPE: Part[] = [{ rows: 1, icon: true }, { title: true, rows: 6, end: true }, { rows: 1, detail: 1 }, { rows: 3 }];
-/** The demo starts with its sample orders, and there is nothing to set up. */
-const DEMO_SHAPE: Part[] = [{ title: true, rows: 1, icon: true, foot: true }, { rows: 1, icon: true }, { title: true, rows: 6, end: true }, { rows: 1, detail: 1 }, { rows: 3 }];
+/** The practice kitchen starts with orders of its own, and there is nothing to set up. */
+const DEMO_SHAPE: Part[] = [{ rows: 1, icon: true }, { rows: 1, icon: true }, { title: true, rows: 6, end: true }, { rows: 1, detail: 1 }, { rows: 3 }];
 const LIST_SHAPE: Part[] = [{ rows: 4, detail: 1, end: true, foot: true }];
 
 const AGAIN_MS = 15_000;
@@ -116,7 +116,7 @@ export function TodayScreen() {
             <Section>
               {owner.can('orders.view') ? <Row to="/orders" title={t('Orders')} testId="tile-orders-today" /> : null}
               <Row to="/overview" title={t('Right now, station by station')} testId="today-right-now" />
-              {owner.can('orders.view') ? <Row to="/days" title={t('Earlier days')} testId="today-earlier" /> : null}
+              {owner.can('orders.view') ? <Row to="/days" title={t('Daily review')} testId="today-earlier" /> : null}
             </Section>
           </>
         );
@@ -267,6 +267,7 @@ function Completed({ today }: { today: Today }) {
 }
 
 function Times({ today, rows, lateOnly = false }: { today: Today; rows: Today['tickets']; lateOnly?: boolean }) {
+  const owner = useOwner();
   const target = today.targetTicketMinutes;
   const average = today.numbers.averageTicketSeconds;
   if (rows.length === 0) {
@@ -283,7 +284,7 @@ function Times({ today, rows, lateOnly = false }: { today: Today; rows: Today['t
   return (
     <Section
       title={!lateOnly && average !== null ? t('Average %@ · target %lld min', duration(average), target) : undefined}
-      footer={t('An order is late after %lld min. Change it in Restaurant settings.', target)}
+      footer={owner.can('config.manage') ? t('An order is late after %lld min. Change it under Setup, then Restaurant settings.', target) : t('An order is late after %lld min.', target)}
     >
       {rows.map((ticket) => (
         <TicketRow key={ticket.runId} ticket={ticket} testId={`time-${ticket.displayReference}`} />
@@ -369,7 +370,7 @@ function Low({ today }: { today: Today }) {
       </EmptyCard>
     ) : (
       <EmptyCard title={t('Nothing is running low')} icon="done">
-        {t('Set a warning level on an ingredient to see it here.')}
+        {t('To get a warning, open an ingredient, then Details, and set its warning level.')}
       </EmptyCard>
     );
   }

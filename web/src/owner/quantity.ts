@@ -68,6 +68,12 @@ export function unitLabel(unit: string): string {
 const WEIGHTS = ['kg', 'g', 'lb', 'oz'];
 const VOLUMES = ['l', 'ml'];
 
+/** Where stock is bought by the pound, a new ingredient starts in pounds. A browser that names no region says nothing about it. */
+export function usualWeight(language: string = globalThis.navigator?.language ?? ''): 'lb' | 'kg' {
+  const region = language.match(/[-_]([A-Za-z]{2})(?![A-Za-z])/)?.[1]?.toUpperCase() ?? '';
+  return ['US', 'PR', 'VI', 'GU', 'AS', 'MP'].includes(region) ? 'lb' : 'kg';
+}
+
 /** The units an ingredient can be tracked in. */
 export const BASE_UNITS = [...WEIGHTS, ...VOLUMES, 'each'];
 

@@ -1,5 +1,6 @@
 // Addresses for the owner screens: /owner/today, /owner/inventory/:id and so on.
 import { type AnchorHTMLAttributes, type ReactNode, useMemo, useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import { type Params, tabAfter, tabOf } from './match.ts';
 
 export { match, type Params } from './match.ts';
@@ -20,6 +21,8 @@ interface Visit {
   /** The tab it belongs to, where that depends on where it was opened from. */
   tab?: string | null;
   scroll?: number;
+  /** Which entry of this visit it is, so that Back can be told from Forward. */
+  at?: number;
 }
 const visit = (): Visit => (history.state as Visit | null) ?? {};
 const here = () => `${location.pathname.slice(BASE.length).replace(/\/+$/, '') || '/'}${location.search}`;
@@ -27,18 +30,29 @@ const pathOf = (address: string) => address.split('?')[0];
 
 const tabHere = (): string | null => visit().tab ?? tabOf(pathOf(here()) ?? '/');
 
+/** The entry of the browser's history that is on screen. */
+let at = 0;
+
 const listeners = new Set<() => void>();
 const changed = () => {
   for (const listener of listeners) listener();
 };
 if (typeof window !== 'undefined') {
-  window.addEventListener('popstate', () => {
-    step = 'back';
-    changed();
-    // Back to a long list: at the row that was opened, not at the top.
-    const { scroll } = visit();
-    if (scroll) returnTo(scroll);
+  at = visit().at ?? 0;
+  window.addEventListener('popstate', (event) => {
+    const { at: now = 0, scroll = 0 } = visit();
+    const way = now > at ? 'on' : 'back';
+    at = now;
+    // Back to a long list: at the row that was opened, not at the top. A browser that slides the page
+    // under a finger by itself has already shown the step.
+    turn(way, () => goTo(scroll), !event.hasUAVisualTransition);
   });
+}
+
+/** Where a screen is read from. At once where there is room for it, so it does not come up at another place first. */
+function goTo(scroll: number): void {
+  if (document.documentElement.scrollHeight - window.innerHeight >= scroll) window.scrollTo(0, scroll);
+  else returnTo(scroll);
 }
 
 /** Goes down to where a screen was left. A list that is still loading is waited for, unless the person moves first. */
@@ -62,29 +76,92 @@ type Step = 'on' | 'back' | 'across';
 let step: Step = 'across';
 export const lastStep = (): Step => step;
 
+// MARK: From one screen to the next
+
+/** A screen whose answer is this quick comes up whole. After that its placeholder shows what is still to come. */
+const HOLD_MS = 160;
+/** What the screen coming up is still reading, while it is held. */
+let reading: { left: number; done: () => void } | null = null;
+let turned = false;
+let turning: ViewTransition | null = null;
+
+/** The last step was drawn as a whole, the screen before with the one after: neither needs a movement of its own. */
+export const wasTurned = (): boolean => turned;
+/** The next screen is made but not shown yet: what comes now is there from its first moment. */
+export const isHeld = (): boolean => reading !== null;
+
+/** Something the screen coming up needs is being read. Call what it returns once that is on the screen. */
+export function readingNow(): () => void {
+  const held = reading;
+  if (!held) return () => {};
+  held.left += 1;
+  return () => {
+    held.left -= 1;
+    if (held.left === 0) held.done();
+  };
+}
+
+/**
+ * Puts the next screen in the place of the one before. The browser keeps a picture of the old one until
+ * the new one is ready, and turns from one to the other like a page. Without that, or for someone who
+ * asked for less motion, the new one fades in (wait.css).
+ */
+function turn(way: Step, place: () => void, drawn = true): void {
+  step = way;
+  const root = document.documentElement;
+  turned = drawn && typeof document.startViewTransition === 'function' && document.visibilityState === 'visible' && window.matchMedia('(prefers-reduced-motion: no-preference)').matches;
+  if (!turned) {
+    changed();
+    place();
+    return;
+  }
+  root.dataset.turn = way;
+  const mine = document.startViewTransition(async () => {
+    const held = { left: 0, done: () => {} };
+    const whole = new Promise<void>((done) => {
+      held.done = done;
+    });
+    reading = held;
+    flushSync(changed);
+    place();
+    if (held.left > 0) await Promise.race([whole, new Promise((done) => setTimeout(done, HOLD_MS))]);
+    if (reading === held) reading = null;
+  });
+  turning = mine;
+  const over = () => {
+    if (turning !== mine) return;
+    turning = null;
+    delete root.dataset.turn;
+  };
+  // Another step before this one is over ends it early, which is no failure.
+  mine.ready.catch(() => {});
+  mine.finished.then(over, over);
+}
+
 /** How far below a tab an address is. A tab itself is 1. */
 const depth = (path: string) => path.split('/').filter(Boolean).length;
 
 export function navigate(path: string, { replace = false, named }: { replace?: boolean; named?: string } = {}): void {
-  step = replace || depth(pathOf(path) ?? '') === 1 ? 'across' : 'on';
-  if (replace) history.replaceState(null, '', `${BASE}${path}`);
+  leaveFor(path, replace || depth(pathOf(path) ?? '') === 1 ? 'across' : 'on', { replace, named });
+}
+
+function leaveFor(path: string, way: Step, { replace = false, named }: { replace?: boolean; named?: string } = {}): void {
+  if (replace) history.replaceState({ at } satisfies Visit, '', `${BASE}${path}`);
   else {
     const from = here();
     history.replaceState({ ...visit(), scroll: window.scrollY }, '');
-    history.pushState({ from, fromTitle: document.title.split(' · ')[0], named, tab: tabAfter(pathOf(path) ?? path, tabHere()) } satisfies Visit, '', `${BASE}${path}`);
+    at += 1;
+    history.pushState({ from, fromTitle: document.title.split(' · ')[0], named, tab: tabAfter(pathOf(path) ?? path, tabHere()), at } satisfies Visit, '', `${BASE}${path}`);
   }
-  window.scrollTo(0, 0);
-  changed();
+  // An address that only stands for another is no step that anybody took.
+  turn(way, () => window.scrollTo(0, 0), !replace);
 }
 
 /** Goes to the screen a back button names: a real step back when that is where this one was opened from. */
 export function goBack(to: string): void {
   const { from } = visit();
   if (from && pathOf(from) === pathOf(to)) history.back();
-  else {
-    navigate(to);
-    step = 'back';
-  }
+  else leaveFor(to, 'back');
 }
 
 /** Where this screen was opened from, for one that several lists open. `fallback` when it was opened by its address. */

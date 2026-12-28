@@ -1,8 +1,18 @@
 /* Waiting and arriving on the owner's screens. What both sides share is in ../ui/wait.css. */
 
-/* From one screen to the next. A step forward comes a little from the right, a step back from the left. */
+/* From one screen to the next. A step forward comes a little from the right, a step back from the left.
+   A browser that can draw both screens at once does so below, and then nothing moves by itself. */
 .o-screen,
 .o-body {
+  animation: 160ms ease-out backwards arrive;
+}
+.o-main[data-turned] > .o-screen,
+.o-body[data-came="whole"],
+.o-body[data-came="below"] {
+  animation: none;
+}
+/* What was known stays as it is, and the rest comes up below it. */
+.o-body[data-came="below"] > :not(:first-child) {
   animation: 160ms ease-out backwards arrive;
 }
 .o-body {
@@ -35,6 +45,56 @@
   }
 }
 
+/* The whole step. The old screen leaves before the new one is there, so their words never lie over each
+   other, and the tabs do not take part: they stay where they are. */
+::view-transition {
+  background: var(--bg);
+  pointer-events: none;
+}
+html[data-turn] .o-nav {
+  view-transition-name: tabs;
+}
+html[data-turn] .toast-region:has(.toast) {
+  view-transition-name: said;
+}
+::view-transition-group(*) {
+  animation-duration: 0s;
+}
+::view-transition-old(tabs),
+::view-transition-old(said) {
+  display: none;
+}
+::view-transition-new(tabs),
+::view-transition-new(said) {
+  animation: none;
+}
+::view-transition-old(root) {
+  mix-blend-mode: normal;
+  animation: 80ms ease-in both leave;
+}
+::view-transition-new(root) {
+  mix-blend-mode: normal;
+  animation: 240ms cubic-bezier(0.2, 0, 0, 1) 50ms backwards come;
+}
+html[data-turn="on"] {
+  --turn: 28px;
+}
+html[data-turn="back"] {
+  --turn: -28px;
+}
+@keyframes leave {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--turn, 0px) * -0.5));
+  }
+}
+@keyframes come {
+  from {
+    opacity: 0;
+    transform: translateX(var(--turn, 0px));
+  }
+}
+
 /* What the connection is doing: beside the tabs, or right above them on a phone. It has a place of
    its own there, so the screen being read does not move. */
 .o-notices {
@@ -45,9 +105,6 @@
 .o-notices:empty,
 .o-notices:has(.connection) > .stale {
   display: none;
-}
-.o-notices:not(:empty) + .environment {
-  margin-top: 0;
 }
 .o-notices .banner {
   flex-wrap: wrap;

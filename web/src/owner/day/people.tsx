@@ -110,7 +110,7 @@ export function TeamScreen() {
               team={team}
               onClose={close}
               done={(code) =>
-                setSheet({ kind: 'code', code: { title: t('Invitation code'), explanation: t('Give this code to the person you invited. They enter it in Relay under “I have an invitation code”.'), code } })
+                setSheet({ kind: 'code', code: { title: t('Invitation code'), explanation: t('Give this code to the person you invited. On their own phone they open Relay and tap “I have an invitation code”. A kitchen screen doesn’t take it.'), code } })
               }
             />
           ) : null}
@@ -164,7 +164,7 @@ function MemberRow({ member, team, open }: { member: Member; team: Team; open: (
         {stations ? <span className="o-row-detail">{t('Stations: %@', stations)}</span> : null}
         {!member.hasPin && member.role !== 'support' ? (
           <span className="tone-warning small">
-            <Icon name="alert" size={16} /> {t('No PIN yet: can’t unlock kitchen devices')}
+            <Icon name="alert" size={16} /> {member.isYou ? t('No PIN yet. Set it under Setup, then My PIN.') : member.canSetPin && opens ? t('No PIN yet. Tap to set one.') : t('No PIN yet: can’t unlock kitchen devices')}
           </span>
         ) : null}
         {member.expiresAt ? (
@@ -268,13 +268,16 @@ function MemberSheet({ member, team, done, onCode, onClose }: { member: Member; 
   const allowed = [...new Set([...(option?.allowed ?? []), ...(member.permissions ?? [])])];
   const id = member.membershipId;
   const kitchen = member.role === 'kitchen';
+  const setNewPin = () => runner.run('pin', () => owner.command('access.setPin', { membershipId: id, pin }));
+  const pinSet = () => done(t('New PIN set for %@', member.displayName));
+  // A PIN that was typed goes with everything else here. If either is refused, the sheet stays, with both.
   const save = async () => {
+    if (pin && !(await setNewPin())) return false;
     const ok = await runner.run('grant', () => owner.command('access.updateGrant', { membershipId: id, permissions: [...permissions].sort(), ...(kitchen ? { stationIds: [...stations].sort() } : {}) }));
-    if (ok) done(t('Access updated for %@', member.displayName));
-    return ok;
-  };
-  const setNewPin = async () => {
-    if (await runner.run('pin', () => owner.command('access.setPin', { membershipId: id, pin }), t('PIN set'))) setPin('');
+    if (!ok) return false;
+    if (pin) pinSet();
+    else done(t('Access updated for %@', member.displayName));
+    return true;
   };
   // One sheet at a time: asking for the reason takes this one's place.
   if (removing) {
@@ -307,14 +310,6 @@ function MemberSheet({ member, team, done, onCode, onClose }: { member: Member; 
       <Field label={t('New PIN (4 to 8 digits)')} hint={t('A new PIN signs them out of kitchen devices.')}>
         {(fieldId, describedBy) => <input id={fieldId} type="password" inputMode="numeric" autoComplete="off" maxLength={8} aria-describedby={describedBy} value={pin} onChange={(e) => setPin(e.target.value)} data-testid="member-pin" />}
       </Field>
-      <ActionButton title={t('Set PIN')} kind="plain" small disabled={!pinWellFormed(pin)} pending={runner.isPending('pin')} onClick={() => void setNewPin()} testId="member-pin-save" />
-      <p role="status">
-        {runner.feedback?.kind === 'success' ? (
-          <span className="o-good">
-            <Icon name="done" /> {runner.feedback.message}
-          </span>
-        ) : null}
-      </p>
     </div>
   ) : member.role !== 'owner' && !member.isYou ? (
     <p className="o-note" data-testid="member-pin-elsewhere">
@@ -329,7 +324,21 @@ function MemberSheet({ member, team, done, onCode, onClose }: { member: Member; 
       <p className="o-note">{t('Takes effect immediately on every device.')}</p>
     </div>
   ) : null;
-  // Only a PIN and a way out: there is nothing here to save, so nothing asks to be saved.
+  // Someone who only looks after the kitchen staff: a PIN and a way out, or the way out alone.
+  if (!team.canManageAll && member.canSetPin) {
+    const set = async () => {
+      const ok = await setNewPin();
+      if (ok) pinSet();
+      return ok;
+    };
+    return (
+      <FormSheet title={member.displayName} confirm={t('Set PIN')} disabled={!pinWellFormed(pin)} runner={runner} submit={set} onClose={onClose} testId="member-sheet">
+        {facts}
+        {pinPart}
+        {removePart}
+      </FormSheet>
+    );
+  }
   if (!team.canManageAll) {
     return (
       <Sheet title={member.displayName} onClose={onClose} testId="member-sheet">
@@ -344,7 +353,7 @@ function MemberSheet({ member, team, done, onCode, onClose }: { member: Member; 
     );
   }
   return (
-    <FormSheet title={member.displayName} confirm={t('Save')} disabled={permissions.length === 0} runner={runner} submit={save} onClose={onClose} testId="member-sheet">
+    <FormSheet title={member.displayName} confirm={t('Save')} disabled={permissions.length === 0 || (pin !== '' && !pinWellFormed(pin))} runner={runner} submit={save} onClose={onClose} testId="member-sheet">
       {facts}
       <PermissionChecks allowed={allowed} value={permissions} onChange={setPermissions} />
       {kitchen && team.stations.length > 0 ? <StationChecks stations={team.stations} value={stations} onChange={setStations} /> : null}
@@ -475,7 +484,13 @@ function PairSheet({ stations, done, onClose }: { stations: readonly StationRef[
         <Choices legend={t('Used as')} options={['station', 'expediter', 'manager'].map((each) => [each, deviceMode(each)] as const)} value={mode} onChange={setMode} testId="device-mode" />
         <p className="o-note">{t('It can only do kitchen work, whoever unlocks it.')}</p>
       </div>
-      {station ? stations.length === 0 ? <Banner tone="warning" text={t('Add stations first.')} /> : <StationChecks legend={t('Shows tickets for')} hint="" stations={stations} value={chosen} onChange={setChosen} /> : null}
+      {station ? stations.length === 0 ? <Banner tone="warning" text={t('There are no stations yet. Add one under Setup, then Stations.')} /> : <StationChecks legend={t('Shows tickets for')} hint="" stations={stations} value={chosen} onChange={setChosen} /> : null}
+      {/* Why there is no code yet. Its line stays, so the buttons do not move while the sheet is filled in. */}
+      {station && stations.length === 0 ? null : (
+        <p className="o-note o-held" role="status" data-testid="device-help">
+          {label.trim() === '' ? t('Type a name for the device.') : valid ? null : t('Choose at least one station.')}
+        </p>
+      )}
     </FormSheet>
   );
 }

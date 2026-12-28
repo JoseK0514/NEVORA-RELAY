@@ -10,7 +10,7 @@ import { prepare, rounds, SHAPES, twice } from './layout.e2e.mjs';
 import { check, run, say } from './lib.mjs';
 
 /** What people wrote in this restaurant: names, notes and reasons stay as they were typed. These read like Relay's own words. */
-const TYPED = ['Demo restaurant', 'Main', 'Grill', 'Fryer', 'Pickup', 'Brisket by weight', 'Add cheese', 'Wilted at open', 'Sauce on the side, please', 'Port of Spain', 'Isle of Man'];
+const TYPED = ['Main', 'Grill', 'Fryer', 'Pickup', 'Brisket by weight', 'Add cheese', 'Wilted at open', 'Sauce on the side, please', 'Port of Spain', 'Isle of Man'];
 
 await run({ name: 'spanish', database: 'relay_test_webspanish' }, async (browser, out) => {
   const large = await twice(browser);

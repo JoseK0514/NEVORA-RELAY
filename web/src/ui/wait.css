@@ -167,7 +167,7 @@
     transition: translate 200ms ease-out;
   }
 }
-/* No room for two notices between the buttons and the environment: the switch still says the second. */
+/* No room for two notices beside the buttons: the switch still says the second. */
 @media (min-width: 30.01em) and (max-width: 60em) {
   .bar-notice > span + span {
     display: none;
@@ -192,7 +192,7 @@
   .bar-title {
     position: static;
   }
-  /* On a phone it takes the line under the name, where the environment is written otherwise. */
+  /* On a phone it takes the line under the name, which is kept free for it. */
   .bar-notice {
     inset: auto 12px 3px;
     min-height: calc(1.47rem + 10px);
@@ -207,9 +207,6 @@
   .bar-notice .icon {
     display: inline;
     vertical-align: -0.16em;
-  }
-  .bar-noted .environment {
-    visibility: hidden;
   }
 }
 /* With text about twice as large the name has a line of its own. */

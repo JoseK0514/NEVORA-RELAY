@@ -1,12 +1,12 @@
-// The demo restaurant: a ready kitchen with sample orders, for showing Relay to someone and for
-// training staff before a POS is connected. The server keeps it as a restaurant of its own, so
-// nothing done in it can reach a real restaurant. The same offers and words as the iPad app
-// (ios/Relay/Features/Setup/DemoRestaurant.swift).
+// The practice kitchen: a ready one with orders to send, for showing Relay to someone and for
+// training staff before a POS is connected. The server keeps it as a restaurant of its own, which it
+// calls the demo, so nothing done in it can reach a real one. The same offers and words as the
+// iPad app (ios/Relay/Features/Setup/DemoRestaurant.swift).
 import { useState } from 'react';
 import { t } from '../i18n.ts';
 import type { ActionRunner } from '../model.ts';
 import { useMessages } from '../ui/messages.tsx';
-import { ActionButton, Icon } from '../ui/parts.tsx';
+import { ActionButton } from '../ui/parts.tsx';
 import { ConfirmSheet, FormSheet, Row, Section, useActions, useOwner } from './kit.tsx';
 import { placesOf } from './model.ts';
 import { RestaurantFields, useRestaurantForm } from './restaurant.tsx';
@@ -25,25 +25,14 @@ const Working = ({ on, words }: { on: boolean; words: string }) =>
     </>
   ) : null;
 
-/** Says on every screen of the demo that it is one: beside the tabs, or above the title on a phone. */
-export function DemoLabel({ place }: { place: 'nav' | 'top' }) {
-  return (
-    <p className={`o-demo o-demo-${place}`} data-testid="demo-label">
-      <Icon name="mask" size={16} />
-      <span>{t('Demo · sample data')}</span>
-    </p>
-  );
-}
-
 /** Offered to someone without a restaurant, and from Setup in a real one. */
 export function OpenDemoRow({ exists, pending, disabled = false, open }: { exists: boolean; pending: boolean; disabled?: boolean; open: () => void }) {
   return (
     <Row
-      icon="mask"
-      title={exists ? t('Open the demo restaurant') : t('Try the demo restaurant')}
-      detail={t('Sample orders and stock, to try Relay and train staff.')}
+      icon="flame"
+      title={exists ? t('Open the practice kitchen') : t('Try a practice kitchen')}
       disabled={disabled || pending}
-      trailing={<Working on={pending} words={t('Getting the demo restaurant ready')} />}
+      trailing={<Working on={pending} words={t('Getting the practice kitchen ready')} />}
       onClick={open}
       testId="open-demo"
     />
@@ -58,13 +47,13 @@ export function OpenDemoSection({ runner }: { runner: ActionRunner }) {
     if (await runner.run('open-demo', () => owner.openDemo())) navigate('/today');
   };
   return (
-    <Section title={t('Demo restaurant')}>
+    <Section>
       <OpenDemoRow exists={exists} pending={runner.isPending('open-demo')} open={() => void open()} />
     </Section>
   );
 }
 
-/** Sends the next sample order to the demo kitchen, by the same path a POS order takes. */
+/** Sends the next order to the practice kitchen, by the same path a POS order takes. */
 function useSampleOrder(runner: ActionRunner) {
   const owner = useOwner();
   const send = async () => {
@@ -72,7 +61,7 @@ function useSampleOrder(runner: ActionRunner) {
     const sent = await runner.run('sample-order', async () => {
       number = String((await owner.command('demo.sendOrder', {})).result?.orderNumber ?? '');
     });
-    if (sent) runner.confirm(t('Sample order %@ is on its way to the kitchen', number));
+    if (sent) runner.confirm(t('Order %@ is on its way to the kitchen', number));
   };
   return { offered: owner.state.place?.demo === true && owner.canAny(maySend), sending: runner.isPending('sample-order'), send: () => void send() };
 }
@@ -80,10 +69,10 @@ function useSampleOrder(runner: ActionRunner) {
 /** On the Kitchen tab, so a trainer never has to leave the board. */
 export function SampleOrderButton({ runner }: { runner: ActionRunner }) {
   const { offered, sending, send } = useSampleOrder(runner);
-  return offered ? <ActionButton title={t('Send a sample order')} icon="send" kind="plain" small pending={sending} onClick={send} testId="demo-send-kitchen" /> : null;
+  return offered ? <ActionButton title={t('Send an order to the kitchen')} icon="send" kind="plain" small pending={sending} onClick={send} testId="demo-send-kitchen" /> : null;
 }
 
-/** At the top of Today and Setup in the demo. Setup also offers to start over or to go to a real restaurant. */
+/** At the top of Today and Setup in the practice kitchen. Setup also offers to reset it or to go to a real restaurant. */
 export function DemoSection({ runner, full = false }: { runner: ActionRunner; full?: boolean }) {
   const owner = useOwner();
   const { offered, sending, send } = useSampleOrder(runner);
@@ -97,11 +86,11 @@ export function DemoSection({ runner, full = false }: { runner: ActionRunner; fu
   const close = () => setSheet(null);
   return (
     <>
-      <Section title={t('Demo restaurant')} footer={t('Everything here is a sample. No POS is connected.')} testId="demo-section">
-        {offered ? <Row icon="send" title={t('Send a sample order')} disabled={sending} trailing={<Working on={sending} words={t('Sending')} />} onClick={send} testId="demo-send" /> : null}
+      <Section testId="demo-section">
+        {offered ? <Row icon="send" title={t('Send an order to the kitchen')} disabled={sending} trailing={<Working on={sending} words={t('Sending')} />} onClick={send} testId="demo-send" /> : null}
         {lead ? (
           <>
-            <Row icon="undo" title={t('Start the demo over…')} onClick={() => setSheet('over')} testId="demo-start-over" />
+            <Row icon="undo" title={t('Reset this kitchen…')} onClick={() => setSheet('over')} testId="demo-start-over" />
             {own ? (
               <Row
                 icon="swap"
@@ -120,14 +109,14 @@ export function DemoSection({ runner, full = false }: { runner: ActionRunner; fu
       </Section>
       {sheet === 'over' ? (
         <ConfirmSheet
-          title={t('Start the demo over?')}
-          message={t('You get a new demo with full shelves. The tickets, changes and paired devices of this one don’t carry over.')}
-          confirm={t('Start over')}
+          title={t('Reset this kitchen?')}
+          message={t('You get full shelves and fresh orders. Current tickets, changes and paired devices are removed.')}
+          confirm={t('Reset')}
           act={async () => {
             await owner.openDemo(true);
             navigate('/today');
           }}
-          done={() => messages?.show(t('A fresh demo is ready. Shelves are full again.'), true)}
+          done={() => messages?.show(t('This kitchen is ready. Shelves are full again.'), true)}
           onClose={close}
         />
       ) : null}

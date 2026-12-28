@@ -20,7 +20,7 @@ export function SimulatedPosScreen() {
   const [sheet, setSheet] = useState<SimSheet | null>(null);
   if (!offered) {
     return (
-      <Screen title="Simulated POS" back={toSetup}>
+      <Screen title="Practice POS" back={toSetup}>
         <EmptyCard title="Not available here" icon="lock" testId="refused">
           The testing tools are only on development servers.
         </EmptyCard>
@@ -40,7 +40,7 @@ export function SimulatedPosScreen() {
   const close = () => setSheet(null);
   return (
     <Screen
-      title="Simulated POS"
+      title="Practice POS"
       back={toSetup}
       runner={runner}
       load={load}
@@ -50,7 +50,7 @@ export function SimulatedPosScreen() {
       {(sim) => (
         <>
           <Section>
-            <Note icon="hammer" tone="warning" title={<span data-testid="simpos-label">Simulated POS · synthetic tickets only</span>}>
+            <Note icon="hammer" tone="warning" title={<span data-testid="simpos-label">Practice POS · testing only</span>}>
               Tickets sent here travel the real intake path: signed webhook, stored before it is acknowledged, then applied by the worker.
             </Note>
           </Section>
@@ -115,7 +115,7 @@ export function SimulatedPosScreen() {
           {sheet?.kind === 'new' ? <TicketSheet
               catalog={sim.catalog}
               done={() => {
-                runner.confirm('Ticket sent from the Simulated POS');
+                runner.confirm('Ticket sent from the practice POS');
                 void load.reload();
               }}
               onClose={close}
