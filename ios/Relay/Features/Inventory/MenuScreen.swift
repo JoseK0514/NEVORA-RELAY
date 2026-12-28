@@ -331,6 +331,11 @@ struct MenuItemSheet: View {
     @State private var quantityKind: String
     /// Why the recipes to choose from are not here.
     @State private var recipesError: String?
+    /// Whether the recipes are as the server has them now. Editing from an older copy would put back
+    /// amounts that were replaced since.
+    @State private var recipesFresh = false
+    @State private var recipesAsked = 0
+    @State private var opening = false
     @State private var writing: Writing?
 
     private struct Writing: Identifiable {
@@ -410,7 +415,7 @@ struct MenuItemSheet: View {
                 Text("By weight: the weight on the ticket multiplies the recipe.")
             }
         }
-        .task { if !link.loaded { await loadRecipes() } }
+        .task { await loadRecipes(quietly: link.loaded) }
         .sheet(item: $writing) { writing in
             RecipeEditorSheet(existing: writing.recipe, menuItem: writing.recipe == nil ? item : nil,
                               sharedWith: writing.recipe.map { book.alsoUsing($0.id, besides: item) } ?? [], published: wrote) {
@@ -422,15 +427,25 @@ struct MenuItemSheet: View {
     /// One button in one place: it writes the recipe while there is none, and edits the chosen one after.
     private var writeButton: some View {
         Button {
-            writing = Writing(recipe: recipes[link.chosen])
+            Task { await openRecipe() }
         } label: {
             Label(link.chosen.isEmpty ? String(localized: "Write a recipe") : String(localized: "Edit recipe"),
                   systemImage: link.chosen.isEmpty ? "plus.circle" : "pencil")
                 .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
                 .contentShape(Rectangle())
         }
-        .disabled(!link.chosen.isEmpty && recipes[link.chosen] == nil)
+        .disabled(opening || (!link.chosen.isEmpty && recipes[link.chosen] == nil))
         .accessibilityIdentifier("menu-write-recipe")
+    }
+
+    private func openRecipe() async {
+        if !link.chosen.isEmpty, !recipesFresh {
+            opening = true
+            await loadRecipes()
+            opening = false
+            guard recipesFresh, recipes[link.chosen] != nil else { return }
+        }
+        writing = Writing(recipe: recipes[link.chosen])
     }
 
     /// A new recipe is linked to the dish as it is published, so the dish has it from here on.
@@ -439,20 +454,26 @@ struct MenuItemSheet: View {
             link = RecipeLink(recipeId: id, recipeName: name)
             link.read(Self.choices(Array(recipes.values)))
         }
+        recipesFresh = false
         published()
         Task { await loadRecipes() }
     }
 
-    private func loadRecipes() async {
+    /// `quietly`: there are recipes to choose from already, so a failure is said only when one is edited.
+    private func loadRecipes(quietly: Bool = false) async {
+        recipesAsked += 1
+        let mine = recipesAsked
         do {
             let list: RecipeList = try await model.get("/recipes")
+            guard mine == recipesAsked else { return }
             link.read(Self.choices(list.recipes))
             recipes = Dictionary(list.recipes.map { ($0.id, $0) }) { first, _ in first }
             recipesError = nil
+            recipesFresh = true
         } catch is CancellationError {
             // The sheet was closed.
         } catch {
-            recipesError = error.userMessage
+            if mine == recipesAsked, !quietly { recipesError = error.userMessage }
         }
     }
 

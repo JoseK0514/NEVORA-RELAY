@@ -134,8 +134,8 @@ export const connect = defineHandler({
       if (!deps.services.simulator) throw unprocessable('SIMULATOR_UNAVAILABLE', 'The Simulated POS is only available in a development environment.');
       try {
         creds = await deps.services.simulator.provision(`Synthetic restaurant ${scope.businessId.slice(0, 8)}`, webhookUrl);
-      } catch (e) {
-        throw new RelayError(503, 'PROVIDER_UNAVAILABLE', `The Simulated POS is not running: ${(e as Error).message}`, {}, true);
+      } catch {
+        throw new RelayError(503, 'PROVIDER_UNAVAILABLE', 'The POS could not be reached. Try again.', {}, true);
       }
     } else {
       throw unprocessable('INCOMPLETE_CREDENTIALS', 'Enter the merchant ID, API key and signing secret together.');

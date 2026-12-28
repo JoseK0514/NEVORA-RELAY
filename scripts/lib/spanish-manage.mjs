@@ -1222,4 +1222,11 @@ export const MANAGE = {
   'It works once, for one hour.': 'Sirve una sola vez, durante una hora.',
   'Name, warning level, pack sizes, history': 'Nombre, nivel de aviso, tamaños de paquete, historial',
   'Restaurant name': 'Nombre del restaurante',
+  'Open orders need %@ more %@ than you have.': 'Las órdenes abiertas necesitan %1$@ más de %2$@ de lo que hay.',
+  'The POS could not be reached. Try again.': 'No se pudo conectar con el punto de venta. Intenta de nuevo.',
+  'Start undone': 'Comienzo deshecho',
+  'Practice order sent': 'Orden de práctica enviada',
+  'Practice kitchen closed': 'Cocina de práctica cerrada',
+  'POS update failed': 'Falló una actualización del punto de venta',
+  'POS update applied': 'Actualización del punto de venta aplicada',
 };

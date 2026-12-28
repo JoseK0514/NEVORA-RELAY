@@ -106,6 +106,20 @@ enum PracticeKitchen {
         }
     }
 
+    /// A sentence of the server about a problem. What a technician would want to know after the colon
+    /// is left out where it names the practice POS, and amounts read as they do everywhere else.
+    static func sentence(_ said: String) -> String {
+        if let short = said.wholeMatch(of: #/(.+) is over-committed: reserved demand exceeds on-hand by (\d+(?:\.\d+)?)\./#) {
+            return String(localized: "Open orders need \(Quantity.display(String(short.2))) more \(String(short.1)) than you have.")
+        }
+        let internals = #/(?i)simulat|simulad|synthetic/#
+        if said.contains(internals) {
+            if let colon = said.range(of: ": "), !said[..<colon.lowerBound].contains(internals) { return String(said[..<colon.lowerBound]) + "." }
+            return String(localized: "The POS could not be reached. Try again.")
+        }
+        return said.replacing(#/-?\d+\.\d{6}\b/#) { Quantity.display(String($0.output)) }
+    }
+
     /// Who a practice order is for.
     static func guest(_ name: String) -> String {
         switch name {
@@ -584,9 +598,16 @@ struct Overview: Decodable {
         struct Item: Decodable, Identifiable {
             let id: String
             let type: String
-            let summary: String
+            private let said: String
             let orderId: String?
             let createdAt: Date
+
+            private enum CodingKeys: String, CodingKey {
+                case id, type, orderId, createdAt
+                case said = "summary"
+            }
+
+            var summary: String { PracticeKitchen.sentence(said) }
         }
         let open: Int
         let latest: [Item]

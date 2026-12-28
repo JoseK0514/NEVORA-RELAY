@@ -250,7 +250,7 @@ extension ExceptionList.Item {
             }
             if POSWork.active(jobState) { return String(localized: "The server hasn’t confirmed the update yet. Check the kitchen before making another ticket.") }
         }
-        guard status == "open", type == "UNROUTED_ITEM" else { return summary }
+        guard status == "open", type == "UNROUTED_ITEM" else { return PracticeKitchen.sentence(summary) }
         let order = orderReference.map { String(localized: "Order #\($0)") } ?? String(localized: "The order")
         return menuItemId == nil
             ? String(localized: "\(order) has an item that is new in the POS. Refresh the menu, then choose its station.")
