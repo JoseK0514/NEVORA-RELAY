@@ -1,53 +1,39 @@
-// Daily review: one service day at a time, today or earlier.
+// What one service day came to: today in full, or an earlier day in place on Today.
 import { t } from '../../i18n.ts';
-import { Icon } from '../../ui/parts.tsx';
-import { LoadGate, Row, Screen, Section, useLoad } from '../kit.tsx';
-import { Bar } from '../../ui/wait.tsx';
-import { useOpenedFrom, useQuery } from '../router.tsx';
+import { Row, Screen, Section, useLoad } from '../kit.tsx';
 import { Fact, Note } from './parts.tsx';
 import type { Part } from '../skeleton.tsx';
 import type { DailyReview } from './shapes.ts';
-import { amount, clockTime, dispositionName, duration, serviceDay, shiftDay, zoneCity } from './words.ts';
+import { amount, clockTime, dispositionName, duration, serviceDay, zoneCity } from './words.ts';
 
-const REVIEW_SHAPE: Part[] = [{ as: 'facts', title: true, rows: 6, foot: true }, { title: true, rows: 3, detail: 1 }];
+const REVIEW_SHAPE: Part[] = [{ rows: 1, icon: true }, { as: 'facts', title: true, rows: 6, foot: true }, { title: true, rows: 3, detail: 1 }];
 
-export function DaysScreen() {
-  const [query, setQuery] = useQuery();
-  const day = query.get('day');
-  const load = useLoad<DailyReview>('/daily-review', { serviceDay: day });
-  const back = useOpenedFrom((path) => path === '/today' || path === '/setup', { to: '/today', label: t('Today') });
-  const shown = load.data?.serviceDay ?? day;
+/** Everything the server adds up for today: what an earlier day shows in place on Today. */
+export function ReportScreen() {
+  const load = useLoad<DailyReview>('/daily-review');
   return (
-    <Screen title={t('Daily review')} back={back} testId="days">
-      {shown || !load.error ? (
-        <section className="d-days" aria-label={t('Service day')}>
-          <button type="button" className="d-step" aria-label={t('Previous day')} disabled={!shown} onClick={() => shown && setQuery({ day: shiftDay(shown, -1) })} data-testid="day-before">
-            <span className="d-flip">
-              <Icon name="chevron" />
-            </span>
-          </button>
-          <p aria-live="polite">
-            <strong data-testid="service-day">{shown ? serviceDay(shown) : <Bar width="11em" />}</strong>
-            {/* Its line is there on every day, so that stepping through them moves nothing. */}
-            <span className="quiet small">{load.data?.isToday ? t('Today so far') : '\u00a0'}</span>
+    <Screen title={t('Full report')} back={{ to: '/today', label: t('Today') }} load={load} waiting={REVIEW_SHAPE} testId="report">
+      {(review) => (
+        <>
+          <p className="d-standing" data-testid="report-day">
+            {serviceDay(review.serviceDay)}
           </p>
-          <button type="button" className="d-step" aria-label={t('Next day')} disabled={!load.data || load.data.isToday} onClick={() => shown && setQuery({ day: shiftDay(shown, 1) })} data-testid="day-after">
-            <Icon name="chevron" />
-          </button>
-        </section>
-      ) : null}
-      <LoadGate load={load} waiting={REVIEW_SHAPE}>
-        {(review) => <Review review={review} />}
-      </LoadGate>
+          <Review review={review} />
+        </>
+      )}
     </Screen>
   );
 }
 
-function Review({ review }: { review: DailyReview }) {
+/** What one service day came to. */
+export function Review({ review }: { review: DailyReview }) {
   const { kitchen, usage, preparedFood, exceptions, window } = review;
   const start = clockTime(window.cutoff);
   return (
     <>
+      <Section>
+        <Row to={`/orders?day=${review.serviceDay}`} icon="receipt" title={t('Orders for this day')} testId="days-to-orders" />
+      </Section>
       <Section title={t('Kitchen')} footer={t('A service day runs from %@ until %@ the next day, %@ time.', start, start, zoneCity(window.timezone))} testId="days-kitchen">
         <Fact label={t('Orders')} value={kitchen.orders} testId="days-orders" />
         <Fact label={t('Handoffs')} value={kitchen.handoffs} />
@@ -87,12 +73,9 @@ function Review({ review }: { review: DailyReview }) {
         ))}
         {preparedFood.unclassified > 0 ? <Fact label={t('Not classified yet')} value={preparedFood.unclassified} tone="warning" /> : null}
       </Section>
-      <Section title={t('Exceptions')}>
+      <Section title={t('Problems')}>
         <Fact label={t('Raised')} value={exceptions.opened} />
         <Fact label={t('Still open')} value={exceptions.stillOpen} tone={exceptions.stillOpen > 0 ? 'warning' : 'neutral'} />
-      </Section>
-      <Section>
-        <Row to={`/orders?day=${review.serviceDay}`} icon="receipt" title={t('Orders for this day')} testId="days-to-orders" />
       </Section>
     </>
   );

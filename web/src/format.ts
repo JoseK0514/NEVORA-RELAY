@@ -52,9 +52,9 @@ export function role(value: string): string {
     case 'manager':
       return t('Manager');
     case 'kitchen':
-      return t('Kitchen');
+      return t('Cook');
     case 'expediter':
-      return t('Expediter');
+      return t('Pass');
     case 'support':
       return t('Support');
     default:

@@ -10,6 +10,25 @@ export const toSetup = {
     return t('Setup');
   },
 };
+/** Records, problems and what is opened once in a while. */
+export const toMore = {
+  to: '/setup/more',
+  get label() {
+    return t('More');
+  },
+};
+export const toRestaurant = {
+  to: '/setup/restaurant',
+  get label() {
+    return t('Restaurant');
+  },
+};
+export const toAccount = {
+  to: '/setup/account',
+  get label() {
+    return t('My account');
+  },
+};
 export const toChecklist = {
   to: '/setup/checklist',
   get label() {
@@ -17,7 +36,7 @@ export const toChecklist = {
   },
 };
 
-const LEADS_HERE = new Set(['/setup', '/setup/checklist', '/setup/categories', '/setup/stations', '/setup/menu', '/setup/recipes', '/today', '/overview', '/inventory']);
+const LEADS_HERE = new Set(['/setup', '/setup/more', '/setup/restaurant', '/menu', '/setup/checklist', '/setup/categories', '/setup/stations', '/setup/menu', '/setup/recipes', '/today', '/overview', '/inventory']);
 
 /** `otherwise` is where back goes when the screen was opened by its address. */
 export const useBackToSetup = (otherwise = toSetup): { to: string; label: string } => useOpenedFrom((path) => LEADS_HERE.has(path), otherwise);

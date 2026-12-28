@@ -1,49 +1,126 @@
-// What needs the owner now, most urgent first. The first one is the sentence at the top of Today;
-// the others are rows under it.
+// What needs the owner now, most urgent first: each thing with what pressing it does. The same order
+// and words as the iPhone app (ios/Relay/Features/Manager/TodayScreen.swift, ios/Relay/Core/NeedsYou.swift).
 import { t } from '../../i18n.ts';
 import type { IconName, Tone } from '../../ui/parts.tsx';
-import type { SetupProgress, Today } from './shapes.ts';
+import { type Fix, fixFor, problemTitle } from './problems.ts';
+import type { ExceptionItem, SetupProgress, Today } from './shapes.ts';
+import { stepsDone } from './steps.ts';
 
 export const mayReview = ['exceptions.manage', 'expedite.view', 'diagnostics.view'];
+export const mayLeadSetup = ['config.manage', 'business.manage'];
 export const maySeePos = ['pos.manage', 'diagnostics.view'];
-const maySeeKitchen = ['kitchen.view', 'expedite.view', 'kitchen.work'];
+export const mayUseKitchen = ['kitchen.view', 'expedite.view', 'kitchen.work'];
 
 export const recoveryText = (): string => t('This location is being recovered. Review open orders and stock.');
 
+/** How many problems are rows of their own before the rest wait behind "See all". */
+const PROBLEM_ROWS = 3;
+
 export interface Need {
-  key: 'recovery' | 'setup' | 'late' | 'old' | 'decisions' | 'pos' | 'problems';
+  key: 'recovery' | 'setup' | 'late' | 'old' | 'decisions' | 'pos' | 'problems' | 'problem' | 'stock';
+  /** What it is. */
   text: string;
-  detail?: string;
+  /** What pressing it does. Without one it is somebody else's to handle. */
+  action?: string;
   tone: Tone;
   icon: IconName;
   /** Where it is handled, for someone who may open it. */
   to?: string;
+  /** What that screen is called, when it is named after what this is about. */
+  named?: string;
+  /** The open problem it is, and what fixes it here. */
+  problem?: ExceptionItem;
+  fix?: Extract<Fix, { kind: 'route' | 'menu' | 'recipe' }>;
 }
 
-export function needsYou(today: Pick<Today, 'attention' | 'oldTickets'>, setup: SetupProgress | null, demo: boolean, canAny: (permissions: string[]) => boolean): Need[] {
+export interface Known {
+  today: Pick<Today, 'attention' | 'oldTickets' | 'low' | 'numbers'>;
+  /** What is left to set up; null for someone who does not set up, and in the practice kitchen. */
+  setup: SetupProgress | null;
+  /** The open problems; null for someone who may not see them, or while they could not be read. */
+  problems: readonly ExceptionItem[] | null;
+  demo: boolean;
+  canAny: (permissions: string[]) => boolean;
+}
+
+export function needsYou({ today, setup, problems, demo, canAny }: Known): Need[] {
   const { inRecovery, lateNow, oldTickets, needsDecision, openExceptions, pos } = today.attention;
   const needs: Need[] = [];
-  const settingUp = setup !== null && !setup.complete;
-  if (inRecovery) needs.push({ key: 'recovery', text: recoveryText(), tone: 'critical', icon: 'firstAid', to: '/setup/recovery' });
-  if (lateNow > 0) needs.push({ key: 'late', text: lateNow === 1 ? t('1 order is late') : t('%lld orders are late', lateNow), tone: 'warning', icon: 'clock', to: '/today/late' });
-  if (oldTickets > 0) {
-    const only = today.oldTickets.length === 1 && canAny(['orders.view']) ? today.oldTickets[0] : undefined;
-    needs.push({ key: 'old', text: oldTickets === 1 ? t('1 ticket from an earlier day is still open') : t('%lld tickets from earlier days are still open', oldTickets), tone: 'warning', icon: 'hourglass', to: only ? `/orders/${only.orderId}` : '/today/old' });
+  const unfinished = setup !== null && !setup.complete ? setup : null;
+  const settingUp = unfinished !== null && !unfinished.kitchenLive;
+  // Before the kitchen is live, setting it up comes before anything it would report. After that, what is left is stock.
+  const left: Need[] = unfinished ? [{ key: 'setup', text: settingUp ? t('Finish setting up the kitchen') : t('The kitchen is live. Next: stock'), action: stepsDone(unfinished), tone: 'neutral', icon: 'checklist', to: '/setup/checklist' }] : [];
+  if (settingUp) needs.push(...left);
+  if (inRecovery) needs.push({ key: 'recovery', text: recoveryText(), action: t('Review them'), tone: 'critical', icon: 'firstAid', to: '/setup/recovery' });
+  if (lateNow > 0) needs.push({ key: 'late', text: lateNow === 1 ? t('1 order is late right now') : t('%lld orders are late right now', lateNow), action: t('See them'), tone: 'warning', icon: 'clock', to: '/today/late' });
+  if (oldTickets > 0) needs.push({ key: 'old', text: oldTickets === 1 ? t('1 ticket is still open from an earlier day') : t('%lld tickets are still open from an earlier day', oldTickets), action: t('See them'), tone: 'warning', icon: 'hourglass', to: '/today/old' });
+  if (needsDecision > 0) needs.push({ key: 'decisions', text: needsDecision === 1 ? t('1 order needs a decision') : t('%lld orders need a decision', needsDecision), tone: 'warning', icon: 'pencil', ...(canAny(mayUseKitchen) ? { to: '/kitchen', action: t('Open the kitchen') } : {}) });
+  const posNeed = demo ? null : posRow(pos, settingUp, canAny(maySeePos));
+  if (posNeed) needs.push(posNeed);
+  if (problems === null) {
+    // How many there are is known even while the list could not be read.
+    if (openExceptions > 0 && canAny(mayReview)) needs.push({ key: 'problems', text: openExceptions === 1 ? t('1 problem to review') : t('%lld problems to review', openExceptions), action: t('See them'), tone: 'warning', icon: 'alertCircle', to: '/setup/problems' });
+  } else {
+    // The row of the POS above already says what a problem about its connection says.
+    const own = posNeed ? problems.filter((item) => !item.type.startsWith('POS_CONNECTION_')) : problems;
+    needs.push(...own.slice(0, PROBLEM_ROWS).map((item) => problemRow(item, canAny)));
+    if (own.length > PROBLEM_ROWS) needs.push({ key: 'problems', text: t('See all %lld problems', own.length), tone: 'neutral', icon: 'alertCircle', to: '/setup/problems' });
   }
-  if (needsDecision > 0) needs.push({ key: 'decisions', text: needsDecision === 1 ? t('1 order needs a decision') : t('%lld orders need a decision', needsDecision), tone: 'warning', icon: 'pencil', to: canAny(maySeeKitchen) ? '/kitchen' : '/orders' });
-  // Before the kitchen is live, setting it up comes before anything it would report.
-  if (settingUp && !setup.kitchenLive) needs.push({ key: 'setup', text: t('Finish setting up the kitchen'), detail: t('%lld of %lld steps done', setup.completedCount, setup.steps.length), tone: 'neutral', icon: 'checklist', to: '/setup/checklist' });
-  // The demo has no POS to connect.
-  const posOff = pos === null || pos.status === 'disconnected';
-  if (!demo && (posOff || pos.status === 'degraded')) {
-    needs.push({
-      key: 'pos',
-      text: posOff ? t('The POS is not connected') : t('The POS connection needs a look'),
-      tone: posOff ? 'critical' : 'warning',
-      icon: posOff ? 'unplugged' : 'alert',
-      to: canAny(maySeePos) ? '/setup/pos' : undefined,
-    });
-  }
-  if (openExceptions > 0 && canAny(mayReview)) needs.push({ key: 'problems', text: openExceptions === 1 ? t('1 problem needs a look') : t('%lld problems need a look', openExceptions), tone: 'warning', icon: 'alertCircle', to: '/setup/problems' });
+  const stock = stockNeed(today, problems ?? []);
+  if (stock) needs.push(stockRow(stock, canAny));
+  if (!settingUp) needs.push(...left);
   return needs;
 }
+
+function posRow(pos: Today['attention']['pos'], settingUp: boolean, opens: boolean): Need | null {
+  const off = pos === null || pos.status === 'disconnected';
+  // While the kitchen is being set up, connecting the POS is one of its steps and not an alarm.
+  if (off ? settingUp : pos.status !== 'degraded') return null;
+  return {
+    key: 'pos',
+    text: off ? t('POS not connected') : t('The POS connection needs a look'),
+    tone: off ? 'critical' : 'warning',
+    icon: off ? 'unplugged' : 'alert',
+    ...(opens ? { to: '/setup/pos', action: off ? t('Connect it') : t('See what is wrong') } : {}),
+  };
+}
+
+/** A problem with what puts it right. One without that opens in the list, where it says what happened and can be closed. */
+function problemRow(item: ExceptionItem, canAny: Known['canAny']): Need {
+  const row = { key: 'problem', text: problemTitle(item), tone: 'warning', icon: 'alertCircle', problem: item } as const;
+  const fix = fixFor(item, canAny);
+  if (fix?.kind === 'open') return { ...row, action: fix.title, to: fix.to };
+  if (fix && fix.kind !== 'ask') return { ...row, action: fix.title, fix };
+  return { ...row, action: t('See what happened'), to: '/setup/problems' };
+}
+
+export interface StockNeed {
+  text: string;
+  belowZero: boolean;
+  /** Set when it is about one ingredient, which then opens by itself. */
+  ingredient: { id: string; name: string } | null;
+}
+
+/** What Today says about stock: one row, whatever the number of ingredients. `problems` are rows already, so an ingredient below zero is not said twice. */
+export function stockNeed(today: Pick<Today, 'low' | 'numbers'>, problems: readonly Pick<ExceptionItem, 'type' | 'sourceType' | 'sourceId'>[]): StockNeed | null {
+  const many = (count: number) => (count === 1 ? t('1 ingredient is running low') : t('%lld ingredients are running low', count));
+  // Someone who may not see the stock list still reads that there is something.
+  if (today.low.length === 0) return today.numbers.runningLow > 0 ? { text: many(today.numbers.runningLow), belowZero: false, ingredient: null } : null;
+  const told = new Set(problems.filter((item) => item.type === 'NEGATIVE_STOCK' && item.sourceType === 'ingredient').map((item) => item.sourceId));
+  const left = today.low.filter((item) => !told.has(item.ingredientId));
+  const [first] = left;
+  if (!first) return null;
+  const belowZero = left.some((item) => item.status === 'negative');
+  if (left.length > 1) return { text: many(left.length), belowZero, ingredient: null };
+  return { text: belowZero ? t('Below zero: %@', first.name) : t('Running low: %@', first.name), belowZero, ingredient: { id: first.ingredientId, name: first.name } };
+}
+
+function stockRow({ text, belowZero, ingredient }: StockNeed, canAny: Known['canAny']): Need {
+  const row: Need = { key: 'stock', text, tone: belowZero ? 'critical' : 'warning', icon: 'package' };
+  if (!canAny(['inventory.view'])) return row;
+  if (!ingredient) return { ...row, action: t('See them'), to: '/inventory?show=attention' };
+  return { ...row, action: canAny(['inventory.manage']) ? t('Count or add stock') : t('See it'), to: `/inventory/${ingredient.id}`, named: ingredient.name };
+}
+
+/** Orders that reached the kitchen today. A replacement belongs to its order. */
+export const ordersToday = (tickets: readonly { orderId: string }[]): number => new Set(tickets.map((ticket) => ticket.orderId)).size;

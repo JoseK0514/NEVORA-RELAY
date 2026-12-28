@@ -21,13 +21,13 @@ export function match(pattern: string, path: string): Params | null {
 }
 
 /** The tab a screen belongs to, by the first part of its address. */
-const TAB_OF: Record<string, string> = { today: '/today', orders: '/today', overview: '/today', days: '/today', kitchen: '/kitchen', inventory: '/inventory', recipes: '/inventory', setup: '/setup' };
+const TAB_OF: Record<string, string> = { today: '/today', orders: '/today', overview: '/kitchen', days: '/today', kitchen: '/kitchen', inventory: '/inventory', recipes: '/inventory', setup: '/setup', menu: '/setup' };
 
 export function tabOf(path: string): string | null {
   return TAB_OF[path.split('/')[1] ?? ''] ?? null;
 }
 
-/** The tab once `path` is opened from a screen of the tab `from`: an order is read from many lists, and stays in the tab it was opened from. */
+/** The tab once `path` is opened from a screen of the tab `from`: an order is read from many lists, and stays in the tab it was opened from. So does Right now, which not everyone opens from the Kitchen tab. */
 export function tabAfter(path: string, from: string | null): string | null {
-  return (/^\/orders\/./.test(path) ? from : null) ?? tabOf(path);
+  return (/^\/(orders\/.|overview$)/.test(path) ? from : null) ?? tabOf(path);
 }

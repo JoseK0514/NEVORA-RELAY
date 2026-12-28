@@ -1,11 +1,11 @@
 // The records kept of everything: problems, the audit log, exports, and recovery after a restore.
 import { useEffect, useState } from 'react';
 import { t } from '../../i18n.ts';
-import type { ActionRunner } from '../../model.ts';
+import { type ActionRunner, SKIPPED } from '../../model.ts';
 import { ActionButton, Icon, type IconName } from '../../ui/parts.tsx';
 import { Field, FormSheet, LinkButton, LoadGate, ReasonField, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
 import { useOpenedFrom, useQuery } from '../router.tsx';
-import { toSetup } from '../setup.ts';
+import { toMore } from '../setup.ts';
 import type { Part } from '../skeleton.tsx';
 import { Segments, StationSwitches } from '../stock/parts.tsx';
 import { type Dish, RecipeEditor } from '../stock/RecipeEditor.tsx';
@@ -13,11 +13,11 @@ import { Counted } from '../stock/StockSheets.tsx';
 import type { MenuCatalog, Recipe, RecipeList, Station } from '../stock/types.ts';
 import { inOrder, itemTitle } from '../stock/words.ts';
 import { Choices, EmptyCard, Fact, Note, useZone } from './parts.tsx';
-import { fixFor, isJob, jobToRetry, mayRoute, ordersSentText, outcomesOf, problemText, resolvable, unconfirmed } from './problems.ts';
+import { fixFor, isJob, jobToRetry, mayRoute, ordersSentText, outcomesOf, problemText, problemTitle, resolvable, unconfirmed } from './problems.ts';
 import type { AuditLog, DailyReview, ExceptionItem, IntegrationStatus, RecoveryStatus } from './shapes.ts';
-import { actorName, amount, auditAction, dash, dateTime, decisionWords, jobRunning, jobStateName, join, joinPages, kitchenWords, knownReason, parseAmount, problemName, REVIEWED as reviewed, reasonValid, resolutionName, serviceDay, unitLabel, whyNotDay } from './words.ts';
+import { actorName, amount, auditAction, dash, dateTime, decisionWords, jobRunning, jobStateName, join, joinPages, kitchenWords, knownReason, parseAmount, REVIEWED as reviewed, reasonValid, resolutionName, serviceDay, unitLabel, whyNotDay } from './words.ts';
 
-// MARK: Exceptions
+// MARK: Problems
 
 const PROBLEMS_SHAPE: Part[] = [
   { title: true, rows: 1, detail: 2 },
@@ -32,7 +32,7 @@ export function ProblemsScreen() {
   const [query, setQuery] = useQuery();
   const status = query.get('show') === 'resolved' ? 'resolved' : 'open';
   const load = useLoad<{ exceptions: ExceptionItem[] }>('/exceptions', { status }, ({ exceptions }) => exceptions.some((item) => jobRunning(item.jobState)));
-  const back = useOpenedFrom((path) => path === '/today' || path === '/overview', toSetup);
+  const back = useOpenedFrom((path) => path === '/today' || path === '/overview', toMore);
   const [resolving, setResolving] = useState<ExceptionItem | null>(null);
   const fixes = useFixes(runner);
   // Also after a refusal: someone else may have tried it again first.
@@ -41,16 +41,16 @@ export function ProblemsScreen() {
     await load.reload();
   };
   return (
-    <Screen title={t('Exceptions')} back={back} runner={runner} testId="problems">
-      <Segments label={t('Show')} value={status} onChange={(value) => setQuery({ show: value === 'resolved' ? value : '' })} options={[{ value: 'open', label: t('Open') }, { value: 'resolved', label: t('Resolved') }]} testId="exceptions" />
+    <Screen title={t('Problems')} back={back} runner={runner} testId="problems">
+      <Segments label={t('Show')} value={status} onChange={(value) => setQuery({ show: value === 'resolved' ? value : '' })} options={[{ value: 'open', label: t('Open') }, { value: 'resolved', label: t('Solved') }]} testId="exceptions" />
       <LoadGate load={load} waiting={PROBLEMS_SHAPE}>
         {({ exceptions }) =>
           exceptions.length === 0 ? (
-            <EmptyCard title={status === 'open' ? t('No open exceptions') : t('Nothing has been resolved yet')} icon="done" testId="exceptions-empty" />
+            <EmptyCard title={status === 'open' ? t('No open problems') : t('Nothing has been solved yet')} icon="done" testId="exceptions-empty" />
           ) : (
             <>
               {exceptions.map((item) => (
-                <Section key={item.id} title={problemName(item.type)} testId="exception">
+                <Section key={item.id} title={problemTitle(item)} testId="exception">
                   <div className="o-row d-stack">
                     {isJob(item) && item.orderReference ? <strong>{t('Order #%@', item.orderReference)}</strong> : null}
                     <p>{problemText(item)}</p>
@@ -70,7 +70,7 @@ export function ProblemsScreen() {
           )
         }
       </LoadGate>
-      {resolving ? <ResolveSheet item={resolving} done={() => runner.confirm(isJob(resolving) ? t('Notice closed. The update still needs review.') : t('Exception resolved'))} onClose={() => setResolving(null)} /> : null}
+      {resolving ? <ResolveSheet item={resolving} done={() => runner.confirm(isJob(resolving) ? t('Notice closed. The update still needs review.') : t('Problem closed'))} onClose={() => setResolving(null)} /> : null}
       {fixes.sheet}
     </Screen>
   );
@@ -145,10 +145,15 @@ function ProblemActions({ item, fixes, resolve, retry, again, busy }: ProblemAct
 type FixSheet = { kind: 'route'; item: ExceptionItem; dish: Dish; stationIds: string[]; stations: Station[] } | { kind: 'recipe'; dish: Dish; recipe: Recipe | null; modifiers: boolean };
 
 /** Starts a fix: reads what its sheet needs, then opens the sheet here, over the problem it is about. */
-function useFixes(runner: ReturnType<typeof useActions>) {
+export function useFixes(runner: ReturnType<typeof useActions>) {
   const owner = useOwner();
   const [sheet, setSheet] = useState<FixSheet | null>(null);
   const close = () => setSheet(null);
+  /** The step cannot be taken, and why: said in place of the usual refusal. */
+  const stop = (title: string, message: string): never => {
+    runner.fail(new Error(message), title);
+    throw SKIPPED;
+  };
   const keyOf = (item: ExceptionItem) => `fix-${item.id}`;
   const route = async (item: ExceptionItem) => {
     const { items, stations } = await owner.get<MenuCatalog>('/menu');
@@ -159,14 +164,14 @@ function useFixes(runner: ReturnType<typeof useActions>) {
     /** The menu is read from the POS, and the item that was missing goes straight on to its stations. */
     menu: async (item) => {
       const { connection } = await owner.get<IntegrationStatus>('/integration');
-      if (!connection) throw new Error(t('The POS is not connected. Connect it in Setup first.'));
+      if (!connection) return stop(t('The POS is not connected'), t('Connect it under Setup, then Restaurant. The menu comes from there.'));
       await owner.command('pos.importMenu', { connectionId: connection.id });
       const { exceptions } = await owner.get<{ exceptions: ExceptionItem[] }>('/exceptions', { status: 'open' });
       const now = exceptions.find((e) => e.id === item.id);
       if (!now) return runner.confirm(t('Menu updated'));
-      if (now.menuItemId === null) throw new Error(item.itemName ? t('The menu is up to date, but the POS does not list %@. Add it to the menu in the POS, then try again.', item.itemName) : t('The menu is up to date, but the POS does not list this item. Add it to the menu in the POS, then try again.'));
+      if (now.menuItemId === null) return stop(t('Still not in the menu'), t('The menu is up to date, and the POS doesn’t list this item in it. Check the item in the POS, then refresh again.'));
       if (owner.canAny(mayRoute)) await route(now);
-      else runner.confirm(t('Menu updated. An owner or manager can choose its station.'));
+      else runner.confirm(t('Menu updated'));
     },
     recipe: async (item) => {
       const [{ items }, { recipes }] = await Promise.all([owner.get<MenuCatalog>('/menu'), owner.get<RecipeList>('/recipes')]);
@@ -182,7 +187,7 @@ function useFixes(runner: ReturnType<typeof useActions>) {
       sheet?.kind === 'route' ? (
         <RouteSheet {...sheet} done={(sent) => runner.confirm(ordersSentText(sheet.dish.name, sent))} onClose={close} />
       ) : sheet?.kind === 'recipe' ? (
-        <RecipeEditor existing={sheet.recipe} menuItem={sheet.dish} atModifiers={sheet.modifiers} done={() => runner.confirm(t('Recipe published'))} onClose={close} />
+        <RecipeEditor existing={sheet.recipe} menuItem={sheet.dish} atModifiers={sheet.modifiers} done={() => runner.confirm(t('Recipe saved. Portions nobody has started use it from now on.'))} onClose={close} />
       ) : null,
   };
 }
@@ -194,8 +199,8 @@ function useFixes(runner: ReturnType<typeof useActions>) {
 function dishOf(item: ExceptionItem, items: MenuCatalog['items']): Dish {
   const listed = items.find((m) => m.id === item.menuItemId);
   if (listed) return { id: listed.id, name: itemTitle(listed) };
-  if (!item.menuItemId) throw new Error(t('This item is not in the menu yet. Update the menu first.'));
-  return { id: item.menuItemId, name: item.itemName ?? t('This item'), sold: false };
+  if (!item.menuItemId) throw new Error(t('Item not in the menu yet'));
+  return { id: item.menuItemId, name: item.itemName ?? t('The item'), sold: false };
 }
 
 /** Where an item is prepared, and with the same tap the orders waiting for it. */
@@ -213,7 +218,7 @@ function RouteSheet({ item, dish, stationIds: current, stations, done, onClose }
     return ok;
   };
   return (
-    <FormSheet title={dish.name} confirm={t('Save and send')} disabled={stationIds.length === 0} runner={runner} submit={submit} onClose={onClose} testId="route-sheet">
+    <FormSheet title={t('Where is %@ made?', dish.name)} confirm={t('Send')} disabled={stationIds.length === 0} runner={runner} submit={submit} onClose={onClose} testId="route-sheet">
       <StationSwitches stations={stations} chosen={chosen} onChange={setChosen} hint={dish.sold === false ? t('The POS no longer sells this item. Waiting orders go to the kitchen now.') : t('Waiting orders go to the kitchen now.')} testId="route-station" />
     </FormSheet>
   );
@@ -271,7 +276,7 @@ export function AuditScreen() {
     if (log) setOlder((now) => now && { ...now, events: joinPages(log.events, log.nextBefore !== null, now.events, happenedAt) });
   }, [log]);
   return (
-    <Screen title={t('Audit log')} back={toSetup} runner={runner} load={load} waiting={AUDIT_SHAPE} testId="audit">
+    <Screen title={t('Audit log')} back={toMore} runner={runner} load={load} waiting={AUDIT_SHAPE} testId="audit">
       {(log) => {
         if (log.events.length === 0) return <EmptyCard title={t('No activity recorded')} icon="records" />;
         const next = older ? older.next : log.nextBefore;
@@ -337,7 +342,7 @@ export function ExportScreen() {
   }, [typed, settled]);
   if (!owner.can('export.run')) {
     return (
-      <Screen title={t('Export')} back={toSetup}>
+      <Screen title={t('Export')} back={toMore}>
         <EmptyCard title={t('No access')} icon="lock" testId="refused">
           {t('Your role doesn’t include exporting records.')}
         </EmptyCard>
@@ -351,7 +356,7 @@ export function ExportScreen() {
       setFile(name);
     });
   return (
-    <Screen title={t('Export')} back={toSetup} runner={runner} testId="export">
+    <Screen title={t('Export')} back={toMore} runner={runner} testId="export">
       <div className="o-card d-form d-export-day">
         <Field label={t('Service day')} error={settled ? refusal : null} hint={refusal ? t('Finish typing the date.') : today === null && review.error ? t('Today’s date couldn’t be read, so only today can be exported.') : chosen === null ? '\u00a0' : chosen === today ? t('Today so far · %@', serviceDay(chosen)) : serviceDay(chosen)}>
           {(id, describedBy) => (
@@ -409,7 +414,7 @@ export function RecoveryScreen() {
   const zone = useZone();
   const runner = useActions();
   const load = useLoad<RecoveryStatus>('/recovery');
-  const back = useOpenedFrom((path) => path === '/today' || path === '/overview', toSetup);
+  const back = useOpenedFrom((path) => path === '/today' || path === '/overview', toMore);
   const [counting, setCounting] = useState<Balance | null>(null);
   const busy = runner.pending.size > 0;
   const decide = (caseId: string, subjectType: 'order' | 'stock', subjectId: string, decision: string, said: string) =>

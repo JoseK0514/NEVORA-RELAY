@@ -79,8 +79,7 @@ export function OrdersScreen() {
       return { key, older: next };
     });
   }, [list, key, owner]);
-  const back = day ? { to: '/overview', label: t('Right now') } : { to: '/today', label: t('Today') };
-  const from = useOpenedFrom((path) => ['/today', '/overview', '/days'].includes(path), back);
+  const from = useOpenedFrom((path) => ['/today', '/today/report'].includes(path), { to: '/today', label: t('Today') });
 
   return (
     <Screen title={t('Orders')} back={from} runner={runner} testId="orders">

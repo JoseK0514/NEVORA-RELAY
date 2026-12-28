@@ -6,72 +6,95 @@ import { defaultTargetMinutes } from '../../kitchen.ts';
 import { TESTING_TOOLS } from '../../tools.ts';
 import { ActionButton, Icon } from '../../ui/parts.tsx';
 import { DemoSection, OpenDemoSection } from '../demo.tsx';
-import { AccountRows } from './account.tsx';
 import { useMessages } from '../../ui/messages.tsx';
-import { ConfirmSheet, Field, FormSheet, Row, Screen, Section, useActions, useOwner } from '../kit.tsx';
-import { placesOf } from '../model.ts';
+import { Field, FormSheet, Row, Screen, Section, useActions, useOwner } from '../kit.tsx';
+import { type OwnerModel, placesOf } from '../model.ts';
 import { navigate } from '../router.tsx';
-import { toSetup, useBackToSetup } from '../setup.ts';
+import { toAccount, toSetup, useBackToSetup } from '../setup.ts';
 import { SaveRow, ZoneField } from './parts.tsx';
-import { mayLeadSetup, mayReview, maySeePos } from './today.tsx';
+import { mayLeadSetup, mayReview, maySeePos, mayUseKitchen } from './attention.ts';
 import { join, pinWellFormed } from './words.ts';
 
+/** What is arranged once and then left alone, in five rows. Each says what is behind it. */
 export function SetupScreen() {
   const owner = useOwner();
-  const { place, session, meta } = owner.state;
+  const { place, session } = owner.state;
   const runner = useActions();
-  const [leaving, setLeaving] = useState(false);
-  const [adding, setAdding] = useState(false);
   if (!place || !session) return null;
-  // The practice kitchen arrives ready and has no POS to connect.
-  const real = !place.demo;
   const several = placesOf(session).length > 1;
-  const lead = owner.canAny(mayLeadSetup);
+  // The practice kitchen has no POS to connect.
+  const pos = !place.demo && owner.canAny(maySeePos);
+  const unsaved = session.user.recoveryCodeSaved === false;
+  const who = join([place.location.name, session.user.displayName, role(place.role)]);
   return (
     <Screen title={t('Setup')} runner={runner} testId="setup">
-      <Section>
-        <div className="o-row d-who">
-          <span className="o-words">
-            <strong>{place.businessName}</strong>
-            <span className="o-row-detail">{join([place.location.name, session.user.displayName, role(place.role)])}</span>
-          </span>
-        </div>
-        {several ? <Row to="/setup/location" icon="swap" title={t('Switch location')} testId="more-switch" /> : null}
-        {lead && real ? <Row to="/setup/checklist" icon="checklist" title={t('Setup checklist')} testId="more-setup" /> : null}
-        {/* The practice kitchen has one location, and only an owner may add to a real restaurant. */}
-        {real && place.role === 'owner' ? <Row icon="plus" title={t('Add location')} onClick={() => setAdding(true)} testId="add-location" /> : null}
+      <Section testId="setup-place">
+        {several ? (
+          <Row
+            to="/setup/location"
+            title={place.businessName}
+            detail={
+              <>
+                {who}
+                <span className="d-do">{t('Switch location')}</span>
+              </>
+            }
+            testId="more-switch"
+          />
+        ) : (
+          <Row title={place.businessName} detail={who} />
+        )}
       </Section>
       <DemoSection runner={runner} full />
-      {/* A section is shown only when this person can open something in it. */}
-      {owner.canAny(['recipes.manage', 'config.manage', 'pos.manage']) ? (
-        <Section title={t('Menu and stations')}>
-          <Row to="/setup/categories" icon="category" title={t('Send the menu to stations')} testId="more-categories" />
-          <Row to="/setup/menu" icon="routing" title={t('Menu and routing')} testId="more-menu" />
-          <Row to="/setup/stations" icon="grid" title={t('Stations')} testId="more-stations" />
-          {/* Recipes live with the stock they use. They stay here for someone without the Inventory tab. */}
-          {owner.can('inventory.view') ? null : <Row to="/setup/recipes" icon="book" title={t('Recipes')} testId="more-recipes" />}
-        </Section>
-      ) : null}
-      {owner.canAny(['team.manage', 'team.kitchen', 'devices.manage']) ? (
-        <Section title={t('Team and devices')}>
-          {owner.canAny(['team.manage', 'team.kitchen']) ? <Row to="/setup/team" icon="people" title={t('Team')} testId="more-team" /> : null}
-          {owner.can('devices.manage') ? <Row to="/setup/devices" icon="tablet" title={t('Devices')} testId="more-devices" /> : null}
-        </Section>
-      ) : null}
-      <AccountRows />
-      {lead || (real && owner.canAny(maySeePos)) ? (
-        <Section title={real ? t('POS and restaurant') : t('Restaurant')}>
-          {real && owner.canAny(maySeePos) ? <Row to="/setup/pos" icon="plug" title={t('POS connection')} testId="more-integration" /> : null}
-          {lead ? <Row to="/setup/restaurant" icon="storefront" title={t('Restaurant settings')} testId="more-settings" /> : null}
-        </Section>
-      ) : null}
-      {owner.canAny(['orders.view', 'audit.view', 'export.run', 'business.manage', ...mayReview]) ? (
+      <Section>
+        {/* A row is shown only when this person can open something behind it. */}
+        {owner.canAny(['recipes.manage', 'config.manage', 'pos.manage']) ? <Row to="/menu" icon="book" title={t('Menu')} detail={t('Dishes, their stations and recipes')} testId="more-menu" /> : null}
+        {owner.canAny(mayOpenTeam) ? <Row to="/setup/team" icon="people" title={t('Team and devices')} detail={t('People, PINs and kitchen screens')} testId="more-team" /> : null}
+        {owner.canAny(mayLeadSetup) ? (
+          <Row to="/setup/restaurant" icon="storefront" title={t('Restaurant')} detail={pos ? t('Name, hours, late tickets and POS') : t('Name, hours and late tickets')} testId="more-settings" />
+        ) : pos ? (
+          <Row to="/setup/pos" icon="plug" title={t('POS connection')} detail={t('Where tickets come from')} testId="more-integration" />
+        ) : null}
+        <Row to="/setup/account" icon="person" title={t('My account')} detail={unsaved ? <span className="tone-warning">{t('Your recovery code isn’t saved yet.')}</span> : t('Email, password, PIN and sign out')} testId="my-account" />
+        {hasMore(owner) ? <Row to="/setup/more" icon="dots" title={t('More')} detail={t('Setup checklist, problems and records')} testId="more-more" /> : null}
+      </Section>
+    </Screen>
+  );
+}
+
+const mayOpenTeam = ['team.manage', 'team.kitchen', 'devices.manage'];
+const mayRecover = ['exceptions.manage', 'business.manage', 'diagnostics.view'];
+
+/** Someone without a Kitchen tab still reads how the stations are doing. */
+const seesStationsOnly = ({ can, canAny }: OwnerModel): boolean => !canAny(mayUseKitchen) && can('orders.view');
+const hasMore = (owner: OwnerModel): boolean => owner.canAny([...mayLeadSetup, ...mayReview, 'audit.view', 'export.run', 'team.manage']) || seesStationsOnly(owner);
+
+/** What is needed now and then: the checklist, what went wrong, and the records kept of everything. */
+export function MoreScreen() {
+  const owner = useOwner();
+  const runner = useActions();
+  const { place, meta } = owner.state;
+  // The practice kitchen arrives ready.
+  const real = !place?.demo;
+  if (!hasMore(owner)) return <NoAccess title={t('More')} />;
+  const list = [
+    real && owner.canAny(mayLeadSetup) ? <Row key="setup" to="/setup/checklist" icon="checklist" title={t('Setup checklist')} testId="more-setup" /> : null,
+    owner.canAny(mayReview) ? <Row key="problems" to="/setup/problems" icon="alertCircle" title={t('Problems')} testId="more-exceptions" /> : null,
+    seesStationsOnly(owner) ? <Row key="now" to="/overview" icon="grid" title={t('Right now')} testId="more-now" /> : null,
+    owner.canAny(mayRecover) ? <Row key="recovery" to="/setup/recovery" icon="firstAid" title={t('Recovery')} testId="more-recovery" /> : null,
+  ].filter(Boolean);
+  return (
+    <Screen title={t('More')} back={toSetup} runner={runner} testId="more">
+      {list.length > 0 ? <Section>{list}</Section> : null}
+      {owner.canAny(['audit.view', 'export.run']) ? (
         <Section title={t('Records')}>
-          {owner.can('orders.view') ? <Row to="/days" icon="calendar" title={t('Daily review')} testId="more-daily" /> : null}
-          {owner.canAny(mayReview) ? <Row to="/setup/problems" icon="alertCircle" title={t('Exceptions')} testId="more-exceptions" /> : null}
           {owner.can('audit.view') ? <Row to="/setup/audit" icon="records" title={t('Audit log')} testId="more-audit" /> : null}
           {owner.can('export.run') ? <Row to="/setup/export" icon="export" title={t('Export')} testId="more-export" /> : null}
-          {owner.canAny(['exceptions.manage', 'business.manage', 'diagnostics.view']) ? <Row to="/setup/recovery" icon="firstAid" title={t('Recovery')} testId="more-recovery" /> : null}
+        </Section>
+      ) : null}
+      {real && owner.can('team.manage') ? (
+        <Section>
+          <Row to="/setup/support" icon="shield" title={t('Support access')} testId="more-support" />
         </Section>
       ) : null}
       <OpenDemoSection runner={runner} />
@@ -79,21 +102,6 @@ export function SetupScreen() {
         <Section title={t('Testing tools')}>
           <Row to="/setup/simulated-pos" icon="hammer" title={t('Practice POS')} testId="more-simpos" />
         </Section>
-      ) : null}
-      <Section>
-        <Row icon="signOut" tone="critical" title={<span className="tone-critical">{t('Sign out')}</span>} onClick={() => setLeaving(true)} testId="sign-out" />
-      </Section>
-      {adding ? <AddLocationSheet onClose={() => setAdding(false)} /> : null}
-      {leaving ? (
-        <ConfirmSheet
-          title={t('Sign out of Relay on this device?')}
-          confirm={t('Sign out')}
-          act={() => {
-            navigate('/', { replace: true });
-            void owner.signOut();
-          }}
-          onClose={() => setLeaving(false)}
-        />
       ) : null}
     </Screen>
   );
@@ -190,7 +198,7 @@ export function PinScreen() {
     }
   };
   return (
-    <Screen title={t('My PIN')} back={toSetup} runner={runner} testId="pin">
+    <Screen title={t('My PIN')} back={toAccount} runner={runner} testId="pin">
       <form
         className="d-form-plain"
         onSubmit={(event) => {
@@ -254,6 +262,10 @@ export function RestaurantScreen() {
   }));
   const [form, setForm] = useState(stored);
   const [savedOnce, setSavedOnce] = useState(false);
+  const [adding, setAdding] = useState(false);
+  // The practice kitchen has one location and no POS, and only an owner may add to a real restaurant.
+  const pos = !place?.demo && owner.canAny(maySeePos);
+  const adds = !place?.demo && place?.role === 'owner';
   const sending: Settings = { ...form, name: form.name.trim() };
   const changed = (Object.keys(stored) as (keyof Settings)[]).some((key) => sending[key] !== stored[key]);
   const valid = sending.name !== '' && /^\d{2}:\d{2}$/.test(sending.serviceDayCutoff);
@@ -272,9 +284,9 @@ export function RestaurantScreen() {
     }
   };
   const back = useBackToSetup();
-  if (!owner.canAny(mayLeadSetup)) return <NoAccess title={t('Restaurant settings')} />;
+  if (!owner.canAny(mayLeadSetup)) return <NoAccess title={t('Restaurant')} />;
   return (
-    <Screen title={t('Restaurant settings')} back={back} runner={runner} testId="restaurant">
+    <Screen title={t('Restaurant')} back={back} runner={runner} testId="restaurant">
       <form
         className="d-form-plain"
         onSubmit={(event) => {
@@ -311,6 +323,13 @@ export function RestaurantScreen() {
           ) : null}
         </SaveRow>
       </form>
+      {pos || adds ? (
+        <Section>
+          {pos ? <Row to="/setup/pos" icon="plug" title={t('POS connection')} testId="more-integration" /> : null}
+          {adds ? <Row icon="plus" title={t('Add location')} onClick={() => setAdding(true)} testId="add-location" /> : null}
+        </Section>
+      ) : null}
+      {adding ? <AddLocationSheet onClose={() => setAdding(false)} /> : null}
     </Screen>
   );
 }

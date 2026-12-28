@@ -4,7 +4,7 @@
 import { useState } from 'react';
 import { ActionButton, Badge, Banner, Icon, Sheet } from '../../ui/parts.tsx';
 import { Field, FormSheet, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
-import { toSetup } from '../setup.ts';
+import { toMore } from '../setup.ts';
 import { Checks, Choices, EmptyCard, Note } from './parts.tsx';
 import { Stepper } from './setup.tsx';
 import type { SimLine, SimOrder, SimState } from './shapes.ts';
@@ -20,7 +20,7 @@ export function SimulatedPosScreen() {
   const [sheet, setSheet] = useState<SimSheet | null>(null);
   if (!offered) {
     return (
-      <Screen title="Practice POS" back={toSetup}>
+      <Screen title="Practice POS" back={toMore}>
         <EmptyCard title="Not available here" icon="lock" testId="refused">
           The testing tools are only on development servers.
         </EmptyCard>
@@ -41,7 +41,7 @@ export function SimulatedPosScreen() {
   return (
     <Screen
       title="Practice POS"
-      back={toSetup}
+      back={toMore}
       runner={runner}
       load={load}
       testId="simpos"

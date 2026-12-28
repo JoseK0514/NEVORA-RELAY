@@ -11,6 +11,7 @@ import { useMessages } from '../ui/messages.tsx';
 import { Banner, Icon } from '../ui/parts.tsx';
 import { tx } from '../ui/words.tsx';
 import { Retry, SlowNote } from '../ui/wait.tsx';
+import { type CodeKind, isEmailed, isWhole, knownKind } from './codeKind.ts';
 import { CodeField, CodeStep, complete, Resend } from './code.tsx';
 import { Choices, CodeToKeep } from './day/parts.tsx';
 import { pinWellFormed } from './day/words.ts';
@@ -18,7 +19,7 @@ import { OpenDemoRow } from './demo.tsx';
 import { ConfirmSheet, Field } from './kit.tsx';
 import type { OwnerModel, OwnerState, Redeemed } from './model.ts';
 import { RestaurantFields, useRestaurantForm } from './restaurant.tsx';
-import { Link, navigate, usePath } from './router.tsx';
+import { Link, navigate, useOpenedFrom, usePath } from './router.tsx';
 import { type AskedOutside, recallAsked, rememberAsked } from './session.ts';
 
 interface Props {
@@ -39,15 +40,20 @@ const toWaysIn = {
   },
 };
 
+/** The pages that use a code are also opened from the one box for all of them. */
+const fromCode = (path: string): boolean => path === '/code';
+
 /** Who asked for which code, and what an invitation still needs: kept while one goes from page to page here. */
 interface Typed {
   email: string;
   remember: boolean;
   asked: AskedOutside | null;
+  /** What was typed under “I have a code”, for the page that uses it. */
+  code: string;
   invitation: { code: string; password: string; pin: string; known: Known };
 }
 type Known = 'new' | 'known' | 'forgot';
-const NOTHING: Typed = { email: '', remember: false, asked: null, invitation: { code: '', password: '', pin: '', known: 'new' } };
+const NOTHING: Typed = { email: '', remember: false, asked: null, code: '', invitation: { code: '', password: '', pin: '', known: 'new' } };
 
 interface Page extends Props {
   typed: Typed;
@@ -156,10 +162,11 @@ export function SignedOut({ model, state }: Props) {
       return <CreateRestaurant model={model} />;
     default:
       if (path === '/sign-up' && takesNewRestaurants(state)) return <SignUp model={model} state={state} />;
+      if (path === '/code') return <EnterCode {...page} />;
       if (path === '/invitation') return <Invitation {...page} />;
       if (path === '/forgot-password') return <WaysIn {...page} />;
       if (path === '/recovery-code') return <RecoveryCode {...page} />;
-      if (path === '/password-code') return <PasswordCode model={model} state={state} />;
+      if (path === '/password-code') return <PasswordCode {...page} />;
       // Without mail these two have nothing to offer.
       if (path === '/email-code' && mailWorks(state)) return <EmailCode {...page} />;
       if (path === '/new-password' && mailWorks(state)) return <NewPassword {...page} />;
@@ -241,15 +248,124 @@ function SignIn({ model, state, typed, put }: Page) {
             <Way text={t('Set up a restaurant')} />
           </Link>
         ) : null}
-        <Link to="/invitation" className="o-row o-row-link" data-testid="go-invitation">
-          <Way text={t('I have an invitation code')} />
+        <Link to="/code" className="o-row o-row-link" data-testid="go-code">
+          <Way text={t('I have a code')} />
         </Link>
-        <a href="/" className="o-row o-row-link" data-testid="go-pair">
-          <Way text={t('Pair this device with a kitchen')} />
-        </a>
       </section>
       <LegalLinks />
     </Frame>
+  );
+}
+
+/** A code for a kitchen screen that cannot be used, in words that say what to do about it. */
+function whyNotPaired(error: unknown): string | null {
+  const code = error instanceof ApiError ? error.code : null;
+  if (code === 'NOT_FOUND') return t('That code isn’t right. Check it and try again.');
+  return code === 'PAIRING_CODE_USED' || code === 'PAIRING_CODE_EXPIRED' ? t('This pairing code no longer works. Ask a manager for a new one.') : null;
+}
+
+/** Any code Relay gives, in one box. A code for a kitchen screen pairs this browser at once; the others open the page that uses them, with the code already in it. */
+function EnterCode({ model, typed, put }: Page) {
+  const { code } = typed;
+  const field = useRef<HTMLInputElement>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  /** The server can't tell what the code is for: the person says it. */
+  const [asks, setAsks] = useState(false);
+  const { busy, refusal, send, forget } = useSend();
+  useEffect(() => field.current?.focus({ preventScroll: true }), []);
+  const refuse = (words: string) => {
+    setProblem(words);
+    field.current?.focus({ preventScroll: true });
+  };
+  const open = async (kind: CodeKind) => {
+    if (kind === 'invitation') put({ invitation: { ...typed.invitation, code: code.trim() } });
+    if (kind !== 'pairing') return navigate(kind === 'invitation' ? '/invitation' : kind === 'recovery' ? '/recovery-code' : '/password-code');
+    try {
+      await model.pairHere(code.trim());
+      location.assign('/');
+    } catch (error) {
+      const words = whyNotPaired(error);
+      if (!words) throw error;
+      refuse(words);
+    }
+  };
+  const go = async () => {
+    if (isEmailed(code)) return refuse(t('That looks like a code from an email. Enter it on the screen that asked for your email.'));
+    if (!isWhole(code)) return refuse(t('Enter the whole code.'));
+    const kind = knownKind(code) ?? (await model.kindOfCode(code.trim()));
+    if (kind === null) return setAsks(true);
+    if (kind === 'unknown') return refuse(t('That code isn’t right. Check each letter and number.'));
+    await open(kind);
+  };
+  return (
+    <Frame title={t('I have a code')} back={toSignIn}>
+      <form className="o-form" onSubmit={onSubmit(() => !asks && void send(go))} noValidate>
+        <div className="o-field">
+          <label htmlFor="any-code">{t('Code')}</label>
+          <input
+            ref={field}
+            id="any-code"
+            className="d-mono"
+            autoComplete="off"
+            autoCapitalize="characters"
+            autoCorrect="off"
+            spellCheck={false}
+            maxLength={40}
+            aria-describedby="any-code-note"
+            aria-invalid={problem ? true : undefined}
+            readOnly={busy}
+            value={code}
+            onChange={(e) => {
+              put({ code: e.target.value });
+              setProblem(null);
+              setAsks(false);
+              forget();
+            }}
+            data-testid="any-code"
+          />
+          <div id="any-code-note">
+            <div role="alert">
+              {problem ? (
+                <p className="o-note tone-critical" data-testid="any-code-problem">
+                  {problem}
+                </p>
+              ) : null}
+            </div>
+            {problem ? null : <p className="o-note">{t('Your owner or manager has it: for this kitchen screen, for joining the team, or for a new password.')}</p>}
+          </div>
+        </div>
+        <Refused text={refusal?.message} />
+        {asks ? (
+          <WhatFor disabled={busy} pick={(kind) => void send(() => open(kind))} />
+        ) : (
+          <Submit title={t('Continue')} busy={busy} disabled={false} testId="any-code-submit" />
+        )}
+      </form>
+    </Frame>
+  );
+}
+
+/** Asked where the server is older than this page and cannot say it. */
+function WhatFor({ disabled, pick }: { disabled: boolean; pick: (kind: CodeKind) => void }) {
+  const title = useRef<HTMLHeadingElement>(null);
+  // The button that was pressed is gone: go on from the question.
+  useEffect(() => title.current?.focus({ preventScroll: true }), []);
+  const choice = (kind: CodeKind, text: string) => (
+    <button type="button" className="o-row o-row-link" disabled={disabled} onClick={() => pick(kind)} data-testid={`code-for-${kind}`}>
+      <Way text={text} />
+    </button>
+  );
+  return (
+    <section className="o-lost" aria-labelledby="what-for">
+      <h2 id="what-for" ref={title} tabIndex={-1}>
+        {t('What is it for?')}
+      </h2>
+      <div className="o-ways">
+        {choice('pairing', t('This kitchen screen'))}
+        {choice('invitation', t('Joining the team'))}
+        {choice('password', t('A new password'))}
+      </div>
+    </section>
   );
 }
 
@@ -307,7 +423,7 @@ function WaysIn({ state }: Page) {
           <Way text={t('My recovery code')} detail={t('For owners. The code you saved when you made your account.')} />
         </Link>
         <Link to="/password-code" className="o-row o-row-link" data-testid="go-password-code">
-          <Way text={t('I have a code from the owner')} detail={t('For managers. The owner makes it in Relay, under Team.')} />
+          <Way text={t('I have a code from the owner')} detail={t('For managers. The owner makes it under Setup, then Team and devices.')} />
         </Link>
       </nav>
       <section className="o-lost" aria-labelledby="lost-code">
@@ -424,17 +540,17 @@ function SignUp({ model, state }: Props) {
 }
 
 /** The code comes from the owner, in person. It chooses a new password and signs in with it. */
-function PasswordCode({ model, state }: Props) {
-  const [code, setCode] = useState('');
+function PasswordCode({ model, state, typed }: Page) {
+  const back = useOpenedFrom(fromCode, toWaysIn);
+  const [code, setCode] = useState(typed.code.trim());
   const [password, setPassword] = useState('');
   const { busy, refusal, send } = useSend();
   const least = leastOf(state);
   const valid = code.trim().length >= 6 && password.length >= least;
   return (
-    <Frame title={t('Use a code from the owner')} back={toWaysIn}>
-      <p className="quiet">{t('Ask the owner of your restaurant for a password code. They create it in Relay, under Team, and give it to you in person.')}</p>
+    <Frame title={t('Use a code from the owner')} back={back}>
       <form className="o-form" onSubmit={onSubmit(() => valid && void send(() => model.resetPassword(code.trim(), password)))} noValidate>
-        <Field label={t('Password code')} hint={t('It works once, for one hour.')}>
+        <Field label={t('Password code')} hint={t('Ask the owner for it. They make it under Setup, then Team and devices. It works once, for one hour.')}>
           {(id, describedBy) => (
             <input id={id} className="d-mono" autoComplete="one-time-code" autoCapitalize="characters" autoCorrect="off" spellCheck={false} maxLength={40} aria-describedby={describedBy} value={code} onChange={(e) => setCode(e.target.value)} data-testid="reset-code" />
           )}
@@ -452,13 +568,14 @@ function PasswordCode({ model, state }: Props) {
 /** An owner has nobody to ask for a code, and uses the one they saved when they made the account. */
 function RecoveryCode({ model, state, typed, put }: Page) {
   const { email } = typed;
-  const [code, setCode] = useState('');
+  const back = useOpenedFrom(fromCode, toWaysIn);
+  const [code, setCode] = useState(typed.code.trim());
   const [password, setPassword] = useState('');
   const { busy, refusal, send } = useSend();
   const least = leastOf(state);
   const valid = email.includes('@') && code.trim().length >= 6 && password.length >= least;
   return (
-    <Frame title={t('Use your recovery code')} back={toWaysIn}>
+    <Frame title={t('Use your recovery code')} back={back}>
       <p className="quiet">{t('Use the newest code Relay gave you. Earlier ones no longer work.')}</p>
       <form className="o-form" onSubmit={onSubmit(() => valid && void send(() => model.recover(email.trim(), code.trim(), password)))} noValidate>
         <EmailField value={email} onChange={(next) => put({ email: next })} testId="recover-email" />
@@ -509,6 +626,7 @@ const passwordFor = (least: number): Record<Known, { label: string; hint: string
 /** Accepting an invitation sets the person's own password and PIN. The code is handed over by whoever invited them. */
 function Invitation({ model, state, typed, put }: Page) {
   const { code, password, pin, known } = typed.invitation;
+  const back = useOpenedFrom(fromCode, toSignIn);
   const set = (patch: Partial<Typed['invitation']>) => put({ invitation: { ...typed.invitation, ...patch } });
   const [accepted, setAccepted] = useState<Redeemed | null>(null);
   const pinField = useRef<HTMLInputElement>(null);
@@ -535,11 +653,11 @@ function Invitation({ model, state, typed, put }: Page) {
   }
   const redeem = async () => {
     const answer = await model.redeem(code.trim(), password, pin || null, known === 'forgot');
-    put({ invitation: NOTHING.invitation });
+    put({ code: '', invitation: NOTHING.invitation });
     if (!answer.token) setAccepted(answer);
   };
   return (
-    <Frame title={t('Invitation')} back={toSignIn}>
+    <Frame title={t('Invitation')} back={back}>
       <form className="o-form" onSubmit={onSubmit(() => valid && void send(redeem))} noValidate>
         <Field label={t('Invitation code')} hint={t('The person who invited you has it.')}>
           {(id, describedBy) => (

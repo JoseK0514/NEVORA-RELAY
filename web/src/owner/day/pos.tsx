@@ -9,8 +9,9 @@ import { ActionButton, Icon } from '../../ui/parts.tsx';
 import { Field, FormSheet, ReasonSheet, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
 import type { OwnerModel } from '../model.ts';
 import { Retry } from '../../ui/wait.tsx';
-import { useBackToSetup } from '../setup.ts';
+import { toRestaurant, toSetup, useBackToSetup } from '../setup.ts';
 import { type Part, SkeletonRows } from '../skeleton.tsx';
+import { mayLeadSetup } from './attention.ts';
 import { EmptyCard, Fact, IntegrationBadge, useZone } from './parts.tsx';
 import type { Connection, IntegrationStatus, ProviderLocations } from './shapes.ts';
 import { connectionExplanation, dateTime, dayAwareTime, jobName, jobRunning, jobStateName, join, posEvent, posOutcome, providerName, supportLevel } from './words.ts';
@@ -33,7 +34,7 @@ export function PosScreen() {
   const load = useLoad<IntegrationStatus>('/integration', undefined, ({ failedWork }) => failedWork.some((job) => jobRunning(job.state)));
   const [sheet, setSheet] = useState<'connect' | 'disconnect' | null>(null);
   const manages = owner.can('pos.manage');
-  const back = useBackToSetup();
+  const back = useBackToSetup(owner.canAny(mayLeadSetup) ? toRestaurant : toSetup);
   const close = () => setSheet(null);
   // Also after a refusal: someone else may have tried it again first.
   const retry = async (jobId: string) => {
@@ -138,7 +139,7 @@ export function PosScreen() {
                         ) : owner.can('exceptions.manage') ? (
                           <ActionButton title={t('Try again')} kind="plain" small pending={runner.isPending(`retry-${job.id}`)} onClick={() => void retry(job.id)} testId="retry-job" />
                         ) : (
-                          <span className="o-row-detail">{t('Ask a manager who can resolve exceptions to retry.')}</span>
+                          <span className="o-row-detail">{t('Ask a manager to try it again.')}</span>
                         )}
                       </div>
                     ))}

@@ -95,7 +95,7 @@ export function Pair({ state, model }: { state: AppState; model: AppModel }) {
           />
         </label>
         <p id="pair-help" className="quiet">
-          {t('A manager creates this code under Setup, then Devices. It expires after a few minutes.')}
+          {t('A manager makes this code under Setup, then Team and devices. It expires after a few minutes.')}
         </p>
         <Refusal text={error} testId="pair-error" />
         <button type="submit" className="button button-action" disabled={!ready || busy} aria-busy={busy || undefined} data-testid="pair-submit">
@@ -223,7 +223,7 @@ function RemovePairing({ context, model, onClose }: { context: DeviceContext; mo
   return (
     <Sheet title={t('Remove pairing')} onClose={onClose} testId="remove-pairing">
       {context.canUnpair.length === 0 ? (
-        <p>{t('No owner or manager has a PIN yet, so the pairing can’t be removed here. An owner or manager can remove this device from their own phone, under Setup, then Devices.')}</p>
+        <p>{t('No owner or manager has a PIN yet, so the pairing can’t be removed here. An owner or manager can remove this device from their own phone, under Setup, then Team and devices.')}</p>
       ) : person ? (
         <>
           <PinEntry value={pin} onChange={setPin} label={t('Enter PIN for %@', person.displayName)} error={error} testId="unpair-pin" />
@@ -269,7 +269,7 @@ function WhoAndPin({ people, unlock, title }: { people: Person[]; unlock: (membe
     }
   }
 
-  if (people.length === 0) return <p data-testid="no-staff">{t('Nobody with a PIN can use this screen yet. Owner: set yours under Setup, then My PIN. Staff choose theirs when they accept the invitation.')}</p>;
+  if (people.length === 0) return <p data-testid="no-staff">{t('Nobody with a PIN can use this screen yet. Owner: set yours on your own phone, under Setup, then My account. Staff choose theirs when they accept the invitation.')}</p>;
   if (!person) {
     return (
       <>

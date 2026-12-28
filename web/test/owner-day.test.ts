@@ -5,7 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { match, tabAfter, tabOf } from '../src/owner/match.ts';
 import { needsYou } from '../src/owner/day/attention.ts';
-import { fixFor, jobToRetry, ordersSentText, outcomesOf, problemText, resolvable, unconfirmed } from '../src/owner/day/problems.ts';
+import { fixFor, jobToRetry, ordersSentText, outcomesOf, problemText, problemTitle, resolvable, unconfirmed } from '../src/owner/day/problems.ts';
 import { passwordWords } from '../src/owner/passwords.ts';
 import * as words from '../src/owner/day/words.ts';
 
@@ -33,10 +33,10 @@ test('an address matches one screen, and what is in it is decoded', () => {
 });
 
 test('each screen keeps its tab marked', () => {
-  for (const path of ['/today', '/today/late', '/orders', '/orders/8f/portions/2', '/overview', '/days']) assert.equal(tabOf(path), '/today', path);
-  assert.equal(tabOf('/kitchen'), '/kitchen');
+  for (const path of ['/today', '/today/late', '/orders', '/orders/8f/portions/2', '/days']) assert.equal(tabOf(path), '/today', path);
+  for (const path of ['/kitchen', '/overview']) assert.equal(tabOf(path), '/kitchen', path);
   for (const path of ['/inventory', '/inventory/items/3', '/recipes', '/recipes/8f']) assert.equal(tabOf(path), '/inventory', path);
-  assert.equal(tabOf('/setup/pos'), '/setup');
+  for (const path of ['/setup/pos', '/menu']) assert.equal(tabOf(path), '/setup', path);
   assert.equal(tabOf('/nowhere'), null);
 });
 
@@ -47,15 +47,17 @@ test('an order stays in the tab it was opened from', () => {
   assert.equal(tabAfter('/orders/8f', null), '/today', 'opened by its address');
   assert.equal(tabAfter('/orders', '/inventory'), '/today', 'the list of orders has a tab of its own');
   assert.equal(tabAfter('/inventory/3', '/today'), '/inventory');
+  assert.equal(tabAfter('/overview', '/setup'), '/setup', 'Right now, for someone without the Kitchen tab');
+  assert.equal(tabAfter('/overview', '/kitchen'), '/kitchen');
 });
 
 test('no two of the day screens share an address, and the agreed ones are all there', () => {
   const source = ['routes', 'account'].map((file) => readFileSync(new URL(`../src/owner/day/${file}.tsx`, import.meta.url), 'utf8')).join('\n');
-  const paths = [...source.matchAll(/path: '([^']+)'/g)].map((found) => found[1]);
+  const paths = [...source.matchAll(/(?:path: |^ +\[)'(\/[^']+)'/gm)].map((found) => found[1]);
   assert.equal(new Set(paths).size, paths.length);
-  const agreed = '/today /orders /orders/:id /overview /days /kitchen /setup /setup/team /setup/devices /setup/pin /setup/email /setup/password /setup/recovery-code /setup/sign-ins /setup/delete-account /setup/pos /setup/restaurant /setup/problems /setup/audit /setup/export /setup/recovery /setup/simulated-pos';
+  const agreed = '/today /orders /orders/:id /overview /days /kitchen /menu /setup /setup/more /setup/account /setup/checklist /setup/support /setup/team /setup/devices /setup/pin /setup/email /setup/password /setup/recovery-code /setup/sign-ins /setup/delete-account /setup/pos /setup/restaurant /setup/problems /setup/audit /setup/export /setup/recovery /setup/simulated-pos /today/report /today/low /today/waste';
   for (const path of agreed.split(' ')) assert.ok(paths.includes(path), `${path} has no screen`);
-  for (const kind of ['old', 'completed', 'times', 'late', 'remakes', 'low', 'waste']) assert.ok(source.includes(`'${kind}'`), `/today/${kind} has no screen`);
+  for (const kind of ['old', 'completed', 'times', 'late', 'remakes']) assert.ok(source.includes(`'${kind}'`), `/today/${kind} has no screen`);
 });
 
 // MARK: Numbers and dates in words
@@ -92,6 +94,8 @@ test('a service day is a calendar date and never moves with a time zone', () => 
   assert.equal(words.shiftDay('2026-03-01', -1), '2026-02-28');
   assert.equal(words.shiftDay('2026-12-31', 1), '2027-01-01');
   assert.equal(words.shiftDay('2026-03-08', 1), '2026-03-09', 'the clock change does not repeat a day');
+  assert.equal(words.isDay('2026-12-24'), true);
+  for (const wrong of ['', '2026-02-30', '2026-12', 'yesterday', '0026-12-24']) assert.equal(words.isDay(wrong), false, wrong);
 });
 
 test('times are in the restaurant’s time zone, with the date once it is another day', () => {
@@ -159,34 +163,53 @@ test('small wording', () => {
 
 // MARK: What needs the owner
 
-const attention = (now: Record<string, unknown> = {}) => ({ attention: { ...fixture('today').attention, needsDecision: 0, openExceptions: 0, lateNow: 0, oldTickets: 0, ...now }, oldTickets: [] as never[] });
+const attention = (now: Record<string, unknown> = {}) => ({ ...fixture('today'), attention: { ...fixture('today').attention, needsDecision: 0, openExceptions: 0, lateNow: 0, oldTickets: 0, ...now }, oldTickets: [] as never[], low: [] as never[], numbers: { ...fixture('today').numbers, runningLow: 0 } });
 const everything = () => true;
+const known = { setup: null, problems: [], demo: false, canAny: everything };
 
 test('Today starts with the most urgent thing, and is calm when there is nothing', () => {
-  const texts = (now: Record<string, unknown>, setup: unknown = null, demo = false, can: (p: string[]) => boolean = everything) => needsYou(attention(now), setup as never, demo, can).map((n) => n.text);
+  const texts = (now: Record<string, unknown>, setup: unknown = null, demo = false, canAny: (p: string[]) => boolean = everything, problems: unknown = null) =>
+    needsYou({ today: attention(now), setup: setup as never, problems: problems as never, demo, canAny }).map((n) => n.text);
   assert.deepEqual(texts({}), []);
   assert.deepEqual(texts({ unclassifiedPortions: 3 }), [], 'nothing can be done about these any more, so they do not call for anyone');
   assert.deepEqual(texts({ openExceptions: 2, needsDecision: 1, oldTickets: 1, lateNow: 3, inRecovery: true, pos: { status: 'degraded' } }), [
     'This location is being recovered. Review open orders and stock.',
-    '3 orders are late',
-    '1 ticket from an earlier day is still open',
+    '3 orders are late right now',
+    '1 ticket is still open from an earlier day',
     '1 order needs a decision',
     'The POS connection needs a look',
-    '2 problems need a look',
+    '2 problems to review',
   ]);
-  assert.deepEqual(texts({ pos: null }), ['The POS is not connected']);
-  assert.deepEqual(texts({ pos: null }, null, true), [], 'the demo has no POS');
+  assert.deepEqual(texts({ pos: null }), ['POS not connected']);
+  assert.deepEqual(texts({ pos: null }, null, true), [], 'the practice kitchen has no POS');
   assert.deepEqual(texts({ openExceptions: 1 }, null, false, () => false), [], 'nobody is sent to a screen they may not open');
-  const setup = { complete: false, kitchenLive: false, completedCount: 2, steps: Array(8).fill(null) };
-  assert.deepEqual(texts({ pos: null }, setup), ['Finish setting up the kitchen', 'The POS is not connected']);
-  assert.deepEqual(texts({}, { ...setup, kitchenLive: true }), [], 'a kitchen that works does not call for attention');
+  const setup = { ...fixture('setup-in-progress'), complete: false, kitchenLive: false };
+  assert.deepEqual(texts({ pos: null, lateNow: 1 }, setup), ['Finish setting up the kitchen', '1 order is late right now'], 'connecting the POS is one of the steps, and no alarm');
+  assert.deepEqual(texts({ lateNow: 1 }, { ...setup, kitchenLive: true }), ['1 order is late right now', 'The kitchen is live. Next: stock'], 'a kitchen that works comes first, and what is left is last');
 });
 
-test('each thing on Today leads to where it is handled', () => {
-  const one = { ...attention({ oldTickets: 1 }), oldTickets: [{ orderId: 'o1' }] as never };
-  assert.equal(needsYou(one, null, false, everything)[0]?.to, '/orders/o1', 'one old ticket opens itself');
-  assert.equal(needsYou(one, null, false, () => false)[0]?.to, '/today/old');
-  assert.equal(needsYou(attention({ lateNow: 1 }), null, false, everything)[0]?.to, '/today/late');
+test('each thing on Today leads to where it is handled, and says so', () => {
+  const only = (now: Record<string, unknown>, canAny = everything as (p: string[]) => boolean) => {
+    const [need] = needsYou({ ...known, today: attention(now), canAny });
+    return [need?.to, need?.action];
+  };
+  assert.deepEqual(only({ oldTickets: 1 }), ['/today/old', 'See them']);
+  assert.deepEqual(only({ lateNow: 1 }), ['/today/late', 'See them']);
+  assert.deepEqual(only({ needsDecision: 1 }), ['/kitchen', 'Open the kitchen']);
+  assert.deepEqual(only({ pos: null }), ['/setup/pos', 'Connect it']);
+  assert.deepEqual(only({ needsDecision: 1 }, () => false), [undefined, undefined], 'someone without the kitchen reads it, and has nothing to press');
+});
+
+test('three problems are rows of their own, each with its fix, and the rest are one tap away', () => {
+  const four = ['a', 'b', 'c', 'd'].map((id) => ({ ...(problem('UNROUTED_ITEM') as object), id }));
+  const rows = needsYou({ ...known, today: attention({ openExceptions: 4 }), problems: four as never });
+  assert.deepEqual(rows.map((row) => row.text), ['Soup has no station', 'Soup has no station', 'Soup has no station', 'See all 4 problems']);
+  assert.deepEqual([rows[0]?.action, rows[0]?.fix?.kind, rows[0]?.to], ['Choose its station', 'route', undefined]);
+  assert.equal(rows[3]?.to, '/setup/problems');
+  const [stuck] = needsYou({ ...known, today: attention({ openExceptions: 1 }), problems: [problem('SOMETHING_NEW')] });
+  assert.deepEqual([stuck?.action, stuck?.to], ['See what happened', '/setup/problems'], 'without a fix it opens where it is explained');
+  const pos = needsYou({ ...known, today: attention({ openExceptions: 1, pos: { status: 'degraded' } }), problems: [problem('POS_CONNECTION_DEGRADED')] });
+  assert.deepEqual(pos.map((row) => row.key), ['pos'], 'the same trouble is not said twice');
 });
 
 // MARK: Closing a ticket
@@ -219,11 +242,11 @@ test('each problem has the button that fixes it', () => {
     const fix = fixFor(item, everything);
     return fix && 'title' in fix ? fix.title : null;
   };
-  assert.equal(title(problem('UNROUTED_ITEM')), 'Choose stations');
-  assert.equal(title(problem('UNROUTED_ITEM', { menuItemId: null })), 'Update the menu', 'an item the menu lacks comes first');
-  assert.equal(title(problem('MISSING_RECIPE')), 'Add the recipe');
-  assert.equal(title(problem('UNMAPPED_MODIFIER', { recipeId: 'r' })), 'Open the recipe');
-  assert.deepEqual(fixFor(problem('NEGATIVE_STOCK'), everything), { kind: 'open', title: 'Count or receive it', to: '/inventory/s' });
+  assert.equal(title(problem('UNROUTED_ITEM')), 'Choose its station');
+  assert.equal(title(problem('UNROUTED_ITEM', { menuItemId: null })), 'Refresh the menu from the POS', 'an item the menu lacks comes first');
+  assert.equal(title(problem('MISSING_RECIPE')), 'Add its recipe');
+  assert.equal(title(problem('UNMAPPED_MODIFIER', { recipeId: 'r' })), 'Open its recipe');
+  assert.deepEqual(fixFor(problem('NEGATIVE_STOCK'), everything), { kind: 'open', title: 'Count or add stock', to: '/inventory/s' });
   assert.deepEqual(fixFor(problem('LATE_CHANGE_AFTER_HANDOFF'), everything), { kind: 'open', title: 'Decide on the order', to: '/orders/o' });
   assert.equal(resolvable(problem('LATE_CHANGE_AFTER_HANDOFF')), false);
   assert.equal(fixFor(problem('SOMETHING_NEW'), everything), null);
@@ -262,12 +285,14 @@ test('someone who may not fix it reads who can', () => {
   assert.equal(fixFor(problem('UNROUTED_ITEM', { menuItemId: null }), manager)?.kind, 'menu', 'a manager refreshes the menu too');
   const shift = (wanted: string[]) => wanted.some((p) => p === 'exceptions.manage' || p === 'diagnostics.view');
   const fix = fixFor(problem('UNROUTED_ITEM', { menuItemId: null }), shift);
-  assert.ok(fix?.kind === 'ask' && fix.text.includes('Ask an owner or manager'), 'someone who manages neither the POS nor the setup cannot');
+  assert.ok(fix?.kind === 'ask' && fix.text.includes('owner or a manager'), 'someone who manages neither the POS nor the setup cannot');
 });
 
 test('a problem is described without the long way round', () => {
-  assert.equal(problemText(problem('UNROUTED_ITEM')), 'Soup on order #12 has no station. The kitchen has not received it.');
-  assert.ok(problemText(problem('UNROUTED_ITEM', { menuItemId: null })).includes('not in the menu here yet'));
+  assert.equal(problemTitle(problem('UNROUTED_ITEM')), 'Soup has no station');
+  assert.equal(problemTitle(problem('UNROUTED_ITEM', { menuItemId: null })), 'Soup is not in the menu yet');
+  assert.equal(problemText(problem('UNROUTED_ITEM')), 'Order #12 waits for it. Choose where it is made, and every order waiting for it goes to the kitchen.');
+  assert.equal(problemText(problem('UNROUTED_ITEM', { menuItemId: null })), 'Order #12 has an item that is new in the POS. Refresh the menu, then choose its station.');
   assert.equal(problemText(problem('MISSING_RECIPE')), 'S');
   assert.equal(problemText(problem('UNROUTED_ITEM', { status: 'resolved' })), 'S', 'once resolved, what was recorded');
   assert.equal(ordersSentText('Soup', 0), 'Stations saved for Soup. No order was waiting.');

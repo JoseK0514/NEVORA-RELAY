@@ -4,10 +4,23 @@
 /* Today's numbers: large enough to read across a counter, aligned at the end of the row. */
 .d-number { font-size: 1.45rem; font-weight: 720; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .d-number-quiet { color: var(--quiet); font-weight: 450; }
-/* The one sentence at the top of Today. */
-.d-headline .o-row { min-height: 72px; }
-.d-headline .o-row-title { font-size: 1.16rem; font-weight: 680; letter-spacing: -0.015em; text-wrap: balance; }
-.d-headline + .o-row { border-top: 1px solid var(--line); }
+/* What pressing the row does, under what the row is about. */
+.d-do { display: block; color: var(--accent); font-size: 0.94rem; font-weight: 600; }
+.o-row-title > .d-do { font-size: inherit; }
+/* Where things stand: one line above the rows it is about. */
+.d-standing { font-size: 1.12rem; font-weight: 650; letter-spacing: -0.01em; text-wrap: balance; }
+/* What belongs to a day. While another one is on its way, the one before stands back. */
+.d-review { transition: opacity 160ms; }
+.d-review[inert] { opacity: 0.4; }
+/* A row that opens to show what is under it. */
+.d-fold > .icon { transition: rotate 160ms; rotate: 90deg; }
+.d-fold[aria-expanded="true"] > .icon { rotate: 270deg; }
+.d-folded { border-top: 1px solid var(--line); }
+.o-ways .d-folded { display: grid; gap: 14px; justify-items: start; padding: 14px 18px 18px; }
+.d-folded + .o-row { border-top: 1px solid var(--line); }
+@media (prefers-reduced-motion: reduce) { .d-review, .d-fold > .icon { transition: none; } }
+.d-where { display: grid; gap: 10px; }
+.d-where h3 { font-size: 1rem; }
 .d-ref { font-variant-numeric: tabular-nums; font-weight: 700; }
 .d-aside { color: var(--quiet); font-weight: 450; font-size: 0.94rem; }
 .d-summary { display: block; color: var(--text); }
@@ -56,9 +69,9 @@
 .d-timeline li { display: flex; gap: 16px; padding: 9px 18px; }
 .d-timeline-at { flex: none; width: 5.2em; color: var(--quiet); font-size: 0.92rem; line-height: 1.5; font-variant-numeric: tabular-nums; }
 
-/* Daily review: a day at a time. */
+/* A day, between the arrows to the ones around it. */
 .d-days { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px; border-radius: var(--r-card); background: var(--surface); box-shadow: var(--shadow-card); }
-.d-days p { display: grid; gap: 2px; text-align: center; }
+.d-days p { flex: 1; min-height: 48px; display: grid; align-content: center; gap: 2px; text-align: center; }
 .d-step { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border: 0; border-radius: var(--r-control); background: var(--tint); color: var(--accent); cursor: pointer; }
 .d-step:disabled { background: var(--neutral-fill); color: var(--faint); cursor: default; }
 @media (hover: hover) { .d-step:not(:disabled):hover { background: var(--tint-strong); } }

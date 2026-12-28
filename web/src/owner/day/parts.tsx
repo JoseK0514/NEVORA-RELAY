@@ -1,5 +1,5 @@
 // Pieces shared by the owner's day, people and records screens.
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useId, useState } from 'react';
 import { t } from '../../i18n.ts';
 import { ActionButton, Badge, Icon, type IconName, Sheet, type Tone } from '../../ui/parts.tsx';
 import { Empty, Field, type Loaded, useOwner } from '../kit.tsx';
@@ -36,6 +36,27 @@ export function Note({ icon, tone = 'neutral', title, children }: { icon?: IconN
         {children ? <span className="o-row-detail">{children}</span> : null}
       </span>
     </div>
+  );
+}
+
+/** A row that opens to show what is under it: what most people never need, one tap away. */
+export function Fold({ title, children, testId }: { title: string; children: ReactNode; testId: string }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <>
+      <button type="button" className="o-row o-row-link d-fold" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(!open)} data-testid={testId}>
+        <span className="o-words">
+          <span className="o-row-title">{title}</span>
+        </span>
+        <Icon name="chevron" size={16} />
+      </button>
+      {open ? (
+        <div id={id} className="d-folded">
+          {children}
+        </div>
+      ) : null}
+    </>
   );
 }
 

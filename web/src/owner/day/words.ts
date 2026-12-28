@@ -58,6 +58,9 @@ export function whyNotDay(day: string, today: string): string | null {
   return day > today ? t('That day hasn’t started yet. The latest is %@.', serviceDay(today)) : null;
 }
 
+/** Whether an address asks for a service day the server can answer for. */
+export const isDay = (day: string): boolean => /^2\d{3}-\d{2}-\d{2}$/.test(day) && shiftDay(day, 0) === day;
+
 export function shiftDay(day: string, by: number): string {
   const date = dayAt(day);
   if (!date) return day;
@@ -228,7 +231,7 @@ const audit = (): Record<string, string> => ({
   'config.station.updated': t('Station changed'),
   'config.station.work_moved': t('Station’s work moved to another station'),
   'exception.item_routed': t('Station chosen for an item'),
-  'exception.resolved': t('Exception resolved'),
+  'exception.resolved': t('Problem closed'),
   'export.created': t('Export created'),
   'inventory.conversion.set': t('Pack size saved'),
   'inventory.count.finalized': t('Stock count finalized'),
@@ -270,7 +273,7 @@ export const orderWords = (state: string): string => ({ completed: t('Completed'
 const paymentWords = (state: string): string =>
   ({ unpaid: t('Unpaid'), paid: t('Paid'), partially_refunded: t('Partially refunded'), refunded: t('Refunded') })[state] ?? humanize(state);
 
-/** The sale and its payment. "Open" alone is said of an exception elsewhere, and Spanish needs to know of what. */
+/** The sale and its payment. "Open" alone is said of a problem elsewhere, and Spanish needs to know of what. */
 export function saleWords(state: string, payment: string): string {
   const paid = paymentWords(payment);
   if (state === 'open') return t('Open · %@', paid);
@@ -279,21 +282,6 @@ export function saleWords(state: string, payment: string): string {
 
 /** Stock held for a portion: still held, used, or let go. */
 export const reservationWords = (state: string): string => ({ active: t('Active'), consumed: t('Consumed'), released: t('Released') })[state] ?? humanize(state);
-
-/** What an exception is about, over its card. */
-export const problemName = (type: string): string =>
-  ({
-    UNROUTED_ITEM: t('Unrouted item'),
-    MISSING_RECIPE: t('Missing recipe'),
-    UNMAPPED_MODIFIER: t('Unmapped modifier'),
-    NEGATIVE_STOCK: t('Negative stock'),
-    INCOMPLETE_STOCK_ESTIMATE: t('Incomplete stock estimate'),
-    LATE_CHANGE_AFTER_HANDOFF: t('Late change after handoff'),
-    POS_CONNECTION_INVALID: t('Pos connection invalid'),
-    POS_CONNECTION_DEGRADED: t('Pos connection degraded'),
-    ORDER_INTAKE_FAILED: t('POS order update'),
-    RECONCILIATION_FAILED: t('Check for missed tickets'),
-  })[type] ?? humanize(type.toLowerCase());
 
 /** The note this app sends when an order or a balance is confirmed after a restore. */
 export const REVIEWED = 'Reviewed after restore';
@@ -351,7 +339,7 @@ const permissions = (): Record<string, string> => ({
   'kitchen.resolve': t('Decide on changed items'),
   'kitchen.remake': t('Order remakes and replacements'),
   'orders.view': t('See orders and history'),
-  'exceptions.manage': t('Resolve exceptions'),
+  'exceptions.manage': t('Close problems'),
   'audit.view': t('See the audit log'),
   'export.run': t('Export records'),
   'diagnostics.view': t('See diagnostics'),

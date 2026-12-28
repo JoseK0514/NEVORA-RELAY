@@ -1,10 +1,11 @@
 // Who is signed in as an owner or manager, which restaurant they are looking at, and how the
 // owner screens talk to the server. Every number and every rule stays on the server.
 import { t } from '../i18n.ts';
-import { ApiClient, ApiError, type CommandReceipt } from '../api.ts';
+import { ApiClient, ApiError, browserTokens, type CommandReceipt, type TokenStore } from '../api.ts';
 import { LiveStore } from '../live.ts';
 import { sessionNamed } from '../names.ts';
 import type { Meta, SessionLocation, SessionOverview } from '../types.ts';
+import { type CodeKind, toKind } from './codeKind.ts';
 import { type PasswordStep, plainly } from './passwords.ts';
 import { type Asked, type AskedOutside, browserName, type Challenge, type OwnerTokens, ownerTokens, rememberAsked, rememberedPlace, rememberPlace } from './session.ts';
 
@@ -342,6 +343,23 @@ export class OwnerModel {
     const answer = await plainly('invitation', () => this.api.post<Redeemed>('/auth/invitations/redeem', { code, password, ...(pin ? { pin } : {}), ...(newPassword ? { newPassword } : {}), ...this.on(false) }, 'none'));
     if (answer.token) await this.goIn(answer.token);
     return answer;
+  }
+
+  /** What a code is for. `null` where the server is older and cannot say: then the person does. Looking uses nothing up. */
+  async kindOfCode(code: string): Promise<CodeKind | null> {
+    try {
+      return toKind((await plainly('code', () => this.api.post<{ kind: string }>('/auth/code/kind', { code }, 'none'))).kind);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 404) return null;
+      throw error;
+    }
+  }
+
+  /** Makes this browser one of the kitchen's screens. It goes on at the address of those screens. */
+  async pairHere(code: string, kitchen: TokenStore = browserTokens): Promise<void> {
+    const { deviceToken } = await this.api.post<{ deviceToken: string }>('/auth/devices/enroll', { code }, 'none');
+    kitchen.set('session', null);
+    kitchen.set('device', deviceToken);
   }
 
   /** Uses the code an owner handed over to choose a new password, and signs in with it. */

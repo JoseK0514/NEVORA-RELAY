@@ -923,7 +923,7 @@ function PassSummary({ orders }: { orders: BoardOrder[] }) {
 }
 
 /** A released item that no station makes. It holds up the handoff even when all other food is ready. */
-const blockedText = (line: BoardOrder['blockedLines'][number]) => t('%@ %@ has no station. A manager can choose one under Setup, then Exceptions.', quantity(line.quantity), line.name);
+const blockedText = (line: BoardOrder['blockedLines'][number]) => t('%@ %@ has no station. A manager can choose one on Today.', quantity(line.quantity), line.name);
 
 interface PassTicketProps {
   order: BoardOrder;

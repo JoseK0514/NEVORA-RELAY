@@ -10,7 +10,7 @@ import { ActionButton, Banner, Icon, type IconName, useStore } from '../ui/parts
 import { MessagesHere, useMessages } from '../ui/messages.tsx';
 import { useInterrupted, WaitingRoom } from '../ui/wait.tsx';
 import { ACCOUNT, accountHome, accountRoutes } from './day/account.tsx';
-import { dayRoutes } from './day/routes.tsx';
+import { dayRoutes, oldAddresses } from './day/routes.tsx';
 import { browserZone, time, zoneNote } from './day/words.ts';
 import { Empty, NoticePlace, OwnerContext, Screen } from './kit.tsx';
 import { OwnerModel, placesOf } from './model.ts';
@@ -19,7 +19,7 @@ import { toSetup } from './setup.ts';
 import { SaveRecoveryCode, SignedOut } from './SignIn.tsx';
 import { stockRoutes } from './stock/routes.tsx';
 
-const routes = [...dayRoutes, ...stockRoutes];
+const routes = [...dayRoutes, ...stockRoutes, ...oldAddresses];
 
 /** The four tabs of the iPad app, each shown to those who can open something in it. */
 const tabsFor = (): { path: string; label: string; icon: IconName; needs: string[] | null }[] => [
@@ -33,7 +33,7 @@ const tabsFor = (): { path: string; label: string; icon: IconName; needs: string
 const NOT_IN_DEMO = new Set(['/setup/checklist', '/setup/test-ticket', '/setup/pos', '/setup/simulated-pos']);
 
 /** Addresses that only mean something before signing in. */
-const BEFORE = new Set(['/', '/sign-up', '/invitation', '/password-code', '/recovery-code', '/forgot-password', '/email-code', '/new-password', ACCOUNT]);
+const BEFORE = new Set(['/', '/sign-up', '/code', '/invitation', '/password-code', '/recovery-code', '/forgot-password', '/email-code', '/new-password', ACCOUNT]);
 
 const screenAt = (path: string, among: typeof routes) => {
   for (const route of among) {
@@ -94,7 +94,7 @@ function Rooms({ model }: { model: OwnerModel }) {
   const tabs = tabsFor().filter((tab) => tab.needs === null || model.canAny(tab.needs));
   const home = tabs[0]?.path ?? '/setup';
   useEffect(() => {
-    if (ready && BEFORE.has(path)) navigate(path === ACCOUNT ? '/setup' : home, { replace: true });
+    if (ready && BEFORE.has(path)) navigate(path === ACCOUNT ? '/setup/account' : home, { replace: true });
   }, [ready, path, home]);
   // What was open belongs to a restaurant that is no longer there: start at the beginning of the next.
   const { moves } = state;

@@ -9,26 +9,26 @@ import { tx } from '../../ui/words.tsx';
 import { CodeStep, ProofFields, Secret, useProof } from '../code.tsx';
 import { ConfirmSheet, Empty, Field, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
 import type { RestaurantChoice } from '../model.ts';
-import type { OwnerRoute } from '../router.tsx';
+import { navigate, type OwnerRoute } from '../router.tsx';
 import type { Asked } from '../session.ts';
-import { toSetup } from '../setup.ts';
+import { toAccount, toSetup } from '../setup.ts';
 import { Choices, OneTimeCodeSheet, SaveRow } from './parts.tsx';
 import type { Deletion, SignIns } from './shapes.ts';
 import { browserZone, dateAlone, dateTime, dayAwareTime, listed, whatCloses } from './words.ts';
 
-const toAccount = {
+const toOutside = {
   to: '/account',
   get label() {
     return t('My account');
   },
 };
 
-/** Back to Setup, or to the page that stands in for it while there is no restaurant. */
-const useWayBack = () => (useOwner().state.place ? toSetup : toAccount);
+/** Back to My account: under Setup, or on its own while there is no restaurant. */
+const useWayBack = () => (useOwner().state.place ? toAccount : toOutside);
 /** Times are by the restaurant's clock, as everywhere, and by this browser's where there is none. */
 const useClock = () => useOwner().state.place?.location.timezone ?? browserZone();
 
-export function AccountRows() {
+function AccountRows() {
   const owner = useOwner();
   const { place, session, meta } = owner.state;
   if (!session) return null;
@@ -37,7 +37,7 @@ export function AccountRows() {
   // Without mail an address can neither be confirmed nor changed, so there is nothing to open.
   const address = mail ? `${user.email} · ${user.emailConfirmed ? t('Confirmed') : t('Not confirmed yet')}` : user.email;
   return (
-    <Section title={place ? t('My account') : undefined}>
+    <Section>
       {/* A PIN is for the kitchen screens of one restaurant. */}
       {place ? <Row to="/setup/pin" icon="pin" title={t('My PIN')} testId="more-pin" /> : null}
       {user.email ? <Row to={mail ? '/setup/email' : undefined} icon="envelope" title={t('Email')} detail={address} testId="more-email" /> : null}
@@ -50,11 +50,37 @@ export function AccountRows() {
   );
 }
 
-function AccountScreen() {
+function OutsideScreen() {
   return (
     <Screen title={t('My account')} back={{ to: '/', label: t('Your restaurant') }} testId="account">
       <AccountRows />
       <LegalLinks />
+    </Screen>
+  );
+}
+
+/** Everything about the person at the screen, down to the way out. */
+export function AccountScreen() {
+  const owner = useOwner();
+  const [leaving, setLeaving] = useState(false);
+  return (
+    <Screen title={t('My account')} back={toSetup} testId="account">
+      <AccountRows />
+      <Section>
+        <Row icon="signOut" tone="critical" title={<span className="tone-critical">{t('Sign out')}</span>} onClick={() => setLeaving(true)} testId="sign-out" />
+      </Section>
+      <LegalLinks />
+      {leaving ? (
+        <ConfirmSheet
+          title={t('Sign out of Relay on this device?')}
+          confirm={t('Sign out')}
+          act={() => {
+            navigate('/', { replace: true });
+            void owner.signOut();
+          }}
+          onClose={() => setLeaving(false)}
+        />
+      ) : null}
     </Screen>
   );
 }
@@ -488,4 +514,4 @@ export const accountRoutes: OwnerRoute[] = [
   { path: '/setup/delete-account', render: () => <DeleteAccountScreen /> },
 ];
 export const ACCOUNT = '/account';
-export const accountHome: OwnerRoute = { path: ACCOUNT, render: () => <AccountScreen /> };
+export const accountHome: OwnerRoute = { path: ACCOUNT, render: () => <OutsideScreen /> };

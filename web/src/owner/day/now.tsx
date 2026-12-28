@@ -6,14 +6,12 @@ import type { Workspace } from '../../model.ts';
 import { Board } from '../../ui/Board.tsx';
 import { Elapsed, ServerClock, TicketTarget, type Tone, useStore } from '../../ui/parts.tsx';
 import { SampleOrderButton } from '../demo.tsx';
-import { Empty, Feedback, Row, Screen, Section, together, useActions, useLoad, useOwner } from '../kit.tsx';
+import { Empty, Feedback, LinkButton, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
+import { useOpenedFrom } from '../router.tsx';
+import { toMore } from '../setup.ts';
 import type { Part } from '../skeleton.tsx';
-import { IntegrationBadge, Note, useZone } from './parts.tsx';
+import { mayUseKitchen } from './attention.ts';
 import type { Overview } from './shapes.ts';
-import { mayReview, maySeePos, recoveryText, useSetupProgress } from './today.tsx';
-import { dateTime, providerName, serviceDay } from './words.ts';
-
-const mayUseKitchen = ['kitchen.view', 'expedite.view', 'kitchen.work'];
 
 /** The pass's board, for the owner: the same tickets and the same actions as the kitchen's own screens. */
 export function KitchenScreen() {
@@ -47,7 +45,10 @@ export function KitchenScreen() {
     <div className="d-kitchen" data-testid="kitchen">
       <header className="o-title">
         <h1 tabIndex={-1}>{t('Kitchen')}</h1>
-        <SampleOrderButton runner={runner} />
+        <div className="o-actions">
+          <LinkButton to="/overview" title={t('Right now')} icon="grid" small testId="kitchen-now" />
+          <SampleOrderButton runner={runner} />
+        </div>
       </header>
       <Board model={owner} live={live} workspace={workspace} mode="expediter" />
       <Feedback runner={runner} />
@@ -66,7 +67,7 @@ function OnServerClock({ live, children }: { live: LiveStore; children: ReactNod
   return <ServerClock value={serverClockOffset}>{children}</ServerClock>;
 }
 
-const NOW_SHAPE: Part[] = [{ title: true, rows: 3, end: true }, { title: true, rows: 3, detail: 1 }, { title: true, rows: 2, end: true }];
+const NOW_SHAPE: Part[] = [{ title: true, rows: 5, end: true }, { title: true, rows: 3, detail: 1 }];
 
 export function OverviewScreen() {
   const { live } = useOwner().state;
@@ -79,38 +80,28 @@ export function OverviewScreen() {
   );
 }
 
+/** The kitchen in numbers: how many tickets are at each point, and what waits at each station. */
 function RightNow() {
   const owner = useOwner();
-  const zone = useZone();
   const load = useLoad<Overview>('/overview');
-  const setupLoad = useSetupProgress();
-  const setup = setupLoad?.data;
   const kitchen = owner.canAny(mayUseKitchen) ? '/kitchen' : undefined;
+  // Someone without the Kitchen tab opens this from More.
+  const back = useOpenedFrom((path) => path === '/kitchen' || path === '/setup/more', kitchen ? { to: kitchen, label: t('Kitchen') } : toMore);
   return (
-    <Screen title={t('Right now')} back={{ to: '/today', label: t('Today') }} load={together(load, setupLoad)} also={setup} waiting={NOW_SHAPE} testId="overview">
-      {(now) => (
+    <Screen title={t('Right now')} back={back} load={load} waiting={NOW_SHAPE} testId="overview">
+      {({ kitchen: tickets, stations }) => (
         <TicketTarget value={owner.state.place?.location.targetTicketMinutes ?? 10}>
-          {now.authority.status === 'recovery' ? (
-            <Section>
-              <Row to="/setup/recovery" icon="firstAid" tone="critical" title={recoveryText()} />
-            </Section>
-          ) : null}
-          {setup && !setup.complete ? (
-            <Section>
-              <Row to="/setup/checklist" icon="checklist" title={t('Finish setting up')} detail={t('%lld of %lld steps done', setup.completedCount, setup.steps.length)} testId="overview-setup" />
-            </Section>
-          ) : null}
-          {/* What needs someone now, most urgent first. */}
           <Section title={t('Tickets right now')}>
-            {now.kitchen.needsDecision > 0 ? <Count to={kitchen} title={t('Waiting for a decision')} count={now.kitchen.needsDecision} tone="warning" testId="tile-decisions" /> : null}
-            <Count to={kitchen} title={t('Ready to hand off')} count={now.kitchen.ready} tone={now.kitchen.ready > 0 ? 'good' : 'neutral'} testId="tile-ready" />
-            <Count to={kitchen} title={t('In the kitchen')} count={now.kitchen.cooking} testId="tile-cooking" />
-            <Count to={kitchen} title={t('Held')} count={now.kitchen.held} testId="tile-held" />
-            {now.kitchen.oldestOpenAt ? <Row title={t('Oldest open ticket')} trailing={<Elapsed since={now.kitchen.oldestOpenAt} />} /> : null}
+            {/* There with a zero too: coming and going, it would move the rows under a finger. */}
+            <Count to={kitchen} title={t('Waiting for a decision')} count={tickets.needsDecision} tone={tickets.needsDecision > 0 ? 'warning' : 'neutral'} testId="tile-decisions" />
+            <Count to={kitchen} title={t('Ready to hand off')} count={tickets.ready} tone={tickets.ready > 0 ? 'good' : 'neutral'} testId="tile-ready" />
+            <Count to={kitchen} title={t('In the kitchen')} count={tickets.cooking} testId="tile-cooking" />
+            <Count to={kitchen} title={t('Held')} count={tickets.held} testId="tile-held" />
+            {tickets.oldestOpenAt ? <Row title={t('Oldest open ticket')} trailing={<Elapsed since={tickets.oldestOpenAt} />} /> : null}
           </Section>
-          {now.stations.length > 0 ? (
+          {stations.length > 0 ? (
             <Section title={t('Portions at each station')} testId="overview-stations">
-              {now.stations.map((station) => (
+              {stations.map((station) => (
                 <Row
                   key={station.id}
                   title={station.label}
@@ -123,48 +114,6 @@ function RightNow() {
               ))}
             </Section>
           ) : null}
-          {owner.can('orders.view') ? (
-            <Section title={t('Today · %@', serviceDay(now.serviceDay))}>
-              <Count to={`/orders?day=${now.serviceDay}`} title={t('Orders')} count={now.kitchen.ordersToday} testId="overview-orders" />
-              <Count to={`/orders?day=${now.serviceDay}&state=handed_off`} title={t('Handed off')} count={now.kitchen.handedOffToday} testId="overview-handed-off" />
-            </Section>
-          ) : null}
-          {owner.can('inventory.view') ? (
-            <Section title={t('Stock')}>
-              {/* Only what needs a look; a row of zeros says nothing. */}
-              {now.inventory.negative + now.inventory.low + now.inventory.incompleteCoverage === 0 ? <Row icon="done" title={t('No stock warnings')} /> : null}
-              {now.inventory.negative > 0 ? <Count to="/inventory?show=attention" title={t('Below zero')} count={now.inventory.negative} tone="critical" testId="tile-negative" /> : null}
-              {now.inventory.low > 0 ? <Count to="/inventory?show=attention" title={t('Running low')} count={now.inventory.low} tone="warning" testId="tile-low" /> : null}
-              {now.inventory.incompleteCoverage > 0 ? <Count to="/inventory" title={t('Menu items without stock tracking')} count={now.inventory.incompleteCoverage} tone="warning" testId="tile-coverage" /> : null}
-            </Section>
-          ) : null}
-          <Section title={t('Exceptions')}>
-            {now.exceptions.open === 0 ? <Row icon="done" title={t('No open exceptions')} /> : null}
-            {now.exceptions.latest.map((item) => (
-              <Row key={item.id} to={owner.canAny(mayReview) ? '/setup/problems' : undefined} title={item.summary} detail={dateTime(item.createdAt, zone)} />
-            ))}
-            {now.exceptions.open > now.exceptions.latest.length && owner.canAny(mayReview) ? <Row to="/setup/problems" title={t('See all %lld', now.exceptions.open)} /> : null}
-          </Section>
-          {owner.state.place?.demo ? null : (
-            <Section title={t('POS')}>
-              {now.integration ? (
-                <Row
-                  to={owner.canAny(maySeePos) ? '/setup/pos' : undefined}
-                  title={providerName(now.integration.displayName)}
-                  detail={
-                    <>
-                      <span className="d-badges">
-                        <IntegrationBadge status={now.integration.status} />
-                      </span>
-                      {now.integration.lastAppliedAt ? <span className="d-reason">{t('Last ticket received %@', dateTime(now.integration.lastAppliedAt, zone))}</span> : null}
-                    </>
-                  }
-                />
-              ) : (
-                <Note icon="unplugged" title={t('No POS connected')} />
-              )}
-            </Section>
-          )}
         </TicketTarget>
       )}
     </Screen>

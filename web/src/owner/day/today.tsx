@@ -1,31 +1,23 @@
-// Today: the owner's day in six numbers, each opening the list it counts, so a number can always
-// be checked against what is behind it. A problem appears as a row of its own only while it exists.
-import { type ReactNode, useEffect } from 'react';
+// Today: what needs the owner, each thing with what to do about it, and four numbers that open the list
+// they count. The arrows beside the date show an earlier day in the same place. The same order and words
+// as the iPhone app (ios/Relay/Features/Manager/TodayScreen.swift).
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { t } from '../../i18n.ts';
 import { remakeReason } from '../../format.ts';
-import { Badge, type Tone } from '../../ui/parts.tsx';
+import { ActionButton, Badge, Icon, type Tone } from '../../ui/parts.tsx';
 import { DemoSection } from '../demo.tsx';
-import { type Loaded, Row, Screen, Section, StockBadge, together, useActions, useLoad, useOwner } from '../kit.tsx';
+import { type Loaded, LoadFailed, Row, Screen, Section, together, useActions, useLoad, useOwner } from '../kit.tsx';
+import { placesOf } from '../model.ts';
+import { useQuery } from '../router.tsx';
 import type { Part } from '../skeleton.tsx';
-import { mayReview, maySeePos, type Need, needsYou, recoveryText } from './attention.ts';
-import { EmptyCard, useZone } from './parts.tsx';
-import type { SetupProgress, Today } from './shapes.ts';
-import { amount, completedOrders, coverageText, dash, dateTime, duration, join, lateOrders, placeOf, recipesLeft, serviceDay, time } from './words.ts';
+import { mayLeadSetup, mayReview, type Need, needsYou, ordersToday } from './attention.ts';
+import { Review } from './days.tsx';
+import { EmptyCard, Note, useZone } from './parts.tsx';
+import { useFixes } from './records.tsx';
+import type { DailyReview, ExceptionItem, SetupProgress, Today } from './shapes.ts';
+import { amount, completedOrders, dash, dateTime, duration, isDay, join, lateOrders, placeOf, serviceDay, shiftDay, time } from './words.ts';
 
-export { mayReview, maySeePos, recoveryText };
-export const mayLeadSetup = ['config.manage', 'business.manage'];
-
-/** What is left to set up, for those who can. Someone else is not told about it, and the practice kitchen arrives ready. */
-export function useSetupProgress(): Loaded<SetupProgress> | null {
-  const owner = useOwner();
-  const told = owner.canAny(mayLeadSetup) && !owner.state.place?.demo;
-  const load = useLoad<SetupProgress>(told ? '/setup' : null);
-  return told ? load : null;
-}
-
-const TODAY_SHAPE: Part[] = [{ rows: 1, icon: true }, { title: true, rows: 6, end: true }, { rows: 1, detail: 1 }, { rows: 3 }];
-/** The practice kitchen starts with orders of its own, and there is nothing to set up. */
-const DEMO_SHAPE: Part[] = [{ rows: 1, icon: true }, { rows: 1, icon: true }, { title: true, rows: 6, end: true }, { rows: 1, detail: 1 }, { rows: 3 }];
+const TODAY_SHAPE: Part[] = [{ rows: 1 }, { title: true, rows: 2, icon: true, detail: 1 }, { title: true, rows: 5, detail: 1, end: true }];
 const LIST_SHAPE: Part[] = [{ rows: 4, detail: 1, end: true, foot: true }];
 
 const AGAIN_MS = 15_000;
@@ -58,74 +50,176 @@ function useToday(): Loaded<Today> {
   return load;
 }
 
-export function TodayScreen() {
+/** What Today is made of. All of it is there before the page is, so that nothing pushes the numbers down later. */
+function useDay(): { load: Loaded<Today>; setup: SetupProgress | null; problems: ExceptionItem[] | null } {
   const owner = useOwner();
   const load = useToday();
-  const setup = useSetupProgress();
+  // Someone who does not set up is not told what is left, and the practice kitchen arrives ready.
+  const told = owner.canAny(mayLeadSetup) && !owner.state.place?.demo;
+  const setup = useLoad<SetupProgress>(told ? '/setup' : null);
+  const reviews = owner.canAny(mayReview);
+  const problems = useLoad<{ exceptions: ExceptionItem[] }>(reviews ? '/exceptions' : null, { status: 'open' });
+  return { load: together(together(load, told ? setup : null), reviews ? problems : null), setup: setup.data, problems: problems.data?.exceptions ?? null };
+}
+
+/** An earlier day: the one asked for, and the last one that has arrived. */
+function useEarlierDay(): { day: string | null; load: Loaded<DailyReview>; shown: DailyReview | null; first: boolean; go: (day: string | null) => void } {
+  const owner = useOwner();
+  const [query, setQuery] = useQuery();
+  const asked = query.get('day');
+  const day = asked && isDay(asked) && owner.can('orders.view') ? asked : null;
+  const [opened] = useState(day);
+  const load = useLoad<DailyReview>(day ? '/daily-review' : null, { serviceDay: day });
+  const [shown, setShown] = useState<DailyReview | null>(null);
+  const next = day ? (load.data ?? shown) : null;
+  if (next !== shown) setShown(next);
+  // Opened by its address, the page waits for that day as it does for everything else.
+  return { day, load, shown: next, first: day !== null && day === opened && next === null, go: (to) => setQuery({ day: to ?? '' }) };
+}
+
+export function TodayScreen() {
   const runner = useActions();
+  const { load, setup, problems } = useDay();
+  const earlier = useEarlierDay();
+  const also = useMemo(() => [setup, problems], [setup, problems]);
   return (
-    <Screen title={t('Today')} load={together(load, setup)} also={setup?.data} runner={runner} waiting={owner.state.place?.demo ? DEMO_SHAPE : TODAY_SHAPE} testId="today">
-      {(today) => {
-        const n = today.numbers;
-        return (
-          <>
-            <DemoSection runner={runner} />
-            <Attention today={today} setup={setup?.data ?? null} />
-            {today.oldTickets.length > 0 ? <OldTickets today={today} atMost={5} /> : null}
-            <Section title={serviceDay(today.serviceDay)} testId="today-numbers">
-              <NumberRow to="/today/completed" testId="today-completed" title={t('Orders completed')} value={`${n.ordersCompleted}`} quiet={n.ordersCompleted === 0} />
-              <NumberRow
-                to="/today/times"
-                testId="today-average"
-                title={t('Average time')}
-                detail={t('From the kitchen to handoff')}
-                value={n.averageTicketSeconds === null ? dash : duration(n.averageTicketSeconds)}
-                spoken={n.averageTicketSeconds === null ? t('No orders handed off yet') : undefined}
-                quiet={n.averageTicketSeconds === null}
-              />
-              <NumberRow
-                to="/today/late"
-                testId="today-late"
-                title={t('Late orders')}
-                detail={t('Longer than %lld min', today.targetTicketMinutes)}
-                value={`${n.lateOrders}`}
-                tone={n.lateOrders > 0 ? 'warning' : 'neutral'}
-                quiet={n.lateOrders === 0}
-              />
-              <NumberRow to="/today/remakes" testId="today-remakes" title={t('Remakes')} value={`${n.remakes}`} quiet={n.remakes === 0} />
-              <NumberRow
-                to="/today/low"
-                testId="today-low"
-                title={t('Running low')}
-                value={`${n.runningLow}`}
-                tone={today.low.some((item) => item.status === 'negative') ? 'critical' : n.runningLow > 0 ? 'warning' : 'neutral'}
-                quiet={n.runningLow === 0}
-              />
-              <NumberRow to="/today/waste" testId="today-wasted" title={t('Wasted')} value={`${n.wasted}`} quiet={n.wasted === 0} />
-            </Section>
-            {today.coverage.total > 0 && today.coverage.tracked < today.coverage.total && owner.can('recipes.manage') ? (
-              <Section>
-                <Row
-                  to="/setup/recipes"
-                  title={coverageText(today.coverage)}
-                  detail={today.coverage.tracked === 0 ? t('Start with your ten best sellers') : recipesLeft(today.coverage.total - today.coverage.tracked)}
-                  testId="today-coverage"
-                />
-              </Section>
-            ) : null}
-            <Section>
-              {owner.can('orders.view') ? <Row to="/orders" title={t('Orders')} testId="tile-orders-today" /> : null}
-              <Row to="/overview" title={t('Right now, station by station')} testId="today-right-now" />
-              {owner.can('orders.view') ? <Row to="/days" title={t('Daily review')} testId="today-earlier" /> : null}
-            </Section>
-          </>
-        );
-      }}
+    <Screen
+      title={earlier.day ? t('Earlier day') : t('Today')}
+      actions={earlier.day ? <ActionButton title={t('Today')} kind="plain" small onClick={() => earlier.go(null)} testId="day-today" /> : undefined}
+      load={together(load, earlier.first ? earlier.load : null)}
+      also={also}
+      runner={runner}
+      waiting={TODAY_SHAPE}
+      testId="today"
+    >
+      {(today) => (
+        <>
+          <DayRow today={today.serviceDay} asked={earlier.day} go={earlier.go} />
+          {earlier.day && earlier.load.error && !earlier.load.data ? (
+            <LoadFailed load={earlier.load} />
+          ) : earlier.shown ? (
+            // Another day is on its way: these are not the numbers of the date above.
+            <div className="o-body d-review" inert={earlier.shown.serviceDay !== earlier.day}>
+              <Review review={earlier.shown} />
+            </div>
+          ) : (
+            <div className="o-body d-review" inert={earlier.day !== null}>
+              <NeedsYou today={today} setup={setup} problems={problems} runner={runner} />
+              <DemoSection runner={runner} />
+              <Numbers today={today} />
+            </div>
+          )}
+        </>
+      )}
     </Screen>
   );
 }
 
-/** One of the six numbers. A zero steps back, so the numbers that need reading stand out. */
+/** The day being read, between the arrows to the one before and the one after. Never past today. */
+function DayRow({ today, asked, go }: { today: string; asked: string | null; go: (day: string | null) => void }) {
+  const owner = useOwner();
+  const { place, session } = owner.state;
+  const shown = asked ?? today;
+  const several = session ? placesOf(session).length > 1 : false;
+  const steps = owner.can('orders.view');
+  const next = shiftDay(shown, 1);
+  return (
+    <section className="d-days" aria-label={t('Day')}>
+      {steps ? (
+        <button type="button" className="d-step" aria-label={t('Previous day')} onClick={() => go(shiftDay(shown, -1))} data-testid="day-previous">
+          <span className="d-flip">
+            <Icon name="chevron" />
+          </span>
+        </button>
+      ) : null}
+      <p aria-live="polite" data-testid="review-day">
+        <strong>{serviceDay(shown)}</strong>
+        {several ? <span className="quiet small">{place?.location.name}</span> : null}
+      </p>
+      {steps ? (
+        <button type="button" className="d-step" aria-label={t('Next day')} disabled={asked === null} onClick={() => go(next < today ? next : null)} data-testid="day-next">
+          <Icon name="chevron" />
+        </button>
+      ) : null}
+    </section>
+  );
+}
+
+const TEST_IDS: Record<Exclude<Need['key'], 'problem'>, string> = {
+  recovery: 'today-recovery',
+  setup: 'overview-setup',
+  late: 'today-late-now',
+  old: 'today-old',
+  decisions: 'today-decisions',
+  pos: 'today-pos',
+  problems: 'today-problems',
+  stock: 'today-low',
+};
+
+/** Everything that needs someone, most urgent first. The whole row does what its second line says. */
+function NeedsYou({ today, setup, problems, runner }: { today: Today; setup: SetupProgress | null; problems: ExceptionItem[] | null; runner: ReturnType<typeof useActions> }) {
+  const owner = useOwner();
+  const fixes = useFixes(runner);
+  const needs = needsYou({ today, setup, problems, demo: owner.state.place?.demo === true, canAny: owner.canAny });
+  return (
+    <>
+      <Section title={t('Needs you')} testId="today-attention">
+        {needs.length === 0 ? <Row icon="done" tone="good" title={t('Nothing needs your attention right now.')} testId="today-calm" /> : null}
+        {needs.map(({ key, text, action, tone, icon, to, named, problem, fix }) => (
+          <Row
+            key={problem?.id ?? key}
+            icon={icon}
+            tone={tone}
+            title={text}
+            detail={action ? <span className="d-do">{action}</span> : undefined}
+            to={to}
+            named={named}
+            onClick={problem && fix ? () => void fixes.start(problem, fix.kind) : undefined}
+            disabled={fixes.busy}
+            trailing={problem && fixes.pending(problem) ? <span className="spinner" aria-hidden="true" /> : undefined}
+            testId={problem ? `${fix || to !== '/setup/problems' ? 'fix' : 'problem'}-${problem.type}` : TEST_IDS[key as keyof typeof TEST_IDS]}
+          />
+        ))}
+      </Section>
+      {fixes.sheet}
+    </>
+  );
+}
+
+function Numbers({ today }: { today: Today }) {
+  const owner = useOwner();
+  const n = today.numbers;
+  const orders = ordersToday(today.tickets);
+  const again = n.remakes + n.wasted;
+  return (
+    <Section title={t('The day so far')} testId="today-numbers">
+      {/* The list that can be searched, with every order of the day. Someone who may not see orders gets the ones handed off. */}
+      <NumberRow to={owner.can('orders.view') ? `/orders?day=${today.serviceDay}` : '/today/completed'} testId="today-completed" title={t('Orders')} detail={t('%lld handed off', n.ordersCompleted)} value={`${orders}`} quiet={orders === 0} />
+      <NumberRow
+        to="/today/times"
+        testId="today-average"
+        title={t('Average time')}
+        detail={t('From the kitchen to handoff')}
+        value={n.averageTicketSeconds === null ? dash : duration(n.averageTicketSeconds)}
+        spoken={n.averageTicketSeconds === null ? t('No orders handed off yet') : undefined}
+        quiet={n.averageTicketSeconds === null}
+      />
+      <NumberRow
+        to="/today/late"
+        testId="today-late"
+        title={t('Late')}
+        detail={t('Longer than %lld min', today.targetTicketMinutes)}
+        value={`${n.lateOrders}`}
+        tone={n.lateOrders > 0 ? 'warning' : 'neutral'}
+        quiet={n.lateOrders === 0}
+      />
+      <NumberRow to="/today/remakes" testId="today-remakes" title={t('Remakes and waste')} detail={t('%lld remade · %lld wasted', n.remakes, n.wasted)} value={`${again}`} quiet={again === 0} />
+      {owner.can('orders.view') ? <Row to="/today/report" title={t('Full report')} testId="today-report" /> : null}
+    </Section>
+  );
+}
+
+/** One of the four numbers. A zero steps back, so the numbers that need reading stand out. */
 function NumberRow({ to, title, detail, value, spoken, tone = 'neutral', quiet, testId }: {
   to: string;
   title: string;
@@ -155,49 +249,20 @@ function NumberRow({ to, title, detail, value, spoken, tone = 'neutral', quiet, 
   );
 }
 
-const TEST_IDS: Record<Need['key'], string> = {
-  recovery: 'today-recovery',
-  setup: 'overview-setup',
-  late: 'today-late-now',
-  old: 'today-old',
-  decisions: 'today-decisions',
-  pos: 'today-pos',
-  problems: 'today-problems',
-};
-
-/** One sentence that says whether the owner is needed, and for what first. Anything else that needs them is a row under it. */
-function Attention({ today, setup }: { today: Today; setup: SetupProgress | null }) {
-  const owner = useOwner();
-  const [first, ...rest] = needsYou(today, setup, owner.state.place?.demo === true, owner.canAny);
-  const row = (need: Need) => <Row key={need.key} to={need.to} icon={need.icon} tone={need.tone} title={need.text} detail={need.detail} testId={TEST_IDS[need.key]} />;
-  return (
-    <Section testId="today-attention">
-      <div className="d-headline" data-testid="today-headline">
-        {first ? row(first) : <Row icon="done" tone="good" title={t('Nothing needs you right now')} testId="today-calm" />}
-      </div>
-      {rest.map(row)}
-      {/* The kitchen works without the stock part, so it does not call for attention. */}
-      {setup?.kitchenLive && !setup.complete ? (
-        <Row to="/setup/checklist" icon="checklist" title={t('The kitchen is live. Next: stock')} detail={t('%lld of %lld steps done', setup.completedCount, setup.steps.length)} testId="overview-setup" />
-      ) : null}
-    </Section>
-  );
-}
-
 /** Tickets of an earlier service day that nobody finished. They are not among today's numbers. */
-function OldTickets({ today, atMost = Number.POSITIVE_INFINITY }: { today: Today; atMost?: number }) {
+function Old({ today }: { today: Today }) {
   const owner = useOwner();
   const zone = useZone();
-  const rows = today.oldTickets.slice(0, atMost);
-  const more = today.oldTickets.length > rows.length;
-  const closes = owner.can('exceptions.manage');
+  if (today.oldTickets.length === 0) {
+    return (
+      <EmptyCard title={t('No old tickets')} icon="done">
+        {t('Every ticket from an earlier day is finished or closed.')}
+      </EmptyCard>
+    );
+  }
   return (
-    <Section
-      title={Number.isFinite(atMost) ? t('Still open from an earlier day') : undefined}
-      footer={closes ? t('Open a ticket to close it.') : t('An owner or manager can close them.')}
-      testId="old-tickets"
-    >
-      {rows.map((ticket) => (
+    <Section footer={owner.can('exceptions.manage') ? t('Open a ticket to close it.') : t('An owner or manager can close them.')} testId="old-tickets">
+      {today.oldTickets.map((ticket) => (
         <Row
           key={ticket.runId}
           to={owner.can('orders.view') ? `/orders/${ticket.orderId}` : undefined}
@@ -208,33 +273,20 @@ function OldTickets({ today, atMost = Number.POSITIVE_INFINITY }: { today: Today
           testId={`old-${ticket.displayReference}`}
         />
       ))}
-      {more ? <Row to="/today/old" title={t('See all %lld', today.oldTickets.length)} testId="old-all" /> : null}
     </Section>
-  );
-}
-
-function Old({ today }: { today: Today }) {
-  return today.oldTickets.length === 0 ? (
-    <EmptyCard title={t('No tickets from earlier days')} icon="done">
-      {t('A ticket nobody finished appears here once its day is over.')}
-    </EmptyCard>
-  ) : (
-    <OldTickets today={today} />
   );
 }
 
 // MARK: The lists behind the numbers
 
-export type TodayList = 'old' | 'completed' | 'times' | 'late' | 'remakes' | 'low' | 'waste';
+export type TodayList = 'old' | 'completed' | 'times' | 'late' | 'remakes';
 
 const LISTS: Record<TodayList, { title: () => string; body: (props: { today: Today }) => ReactNode }> = {
-  old: { title: () => t('Still open from an earlier day'), body: Old },
+  old: { title: () => t('From an earlier day'), body: Old },
   completed: { title: () => t('Orders completed'), body: Completed },
   times: { title: () => t('Time per order'), body: ({ today }) => <Times today={today} rows={today.tickets} /> },
   late: { title: () => t('Late orders'), body: ({ today }) => <Times today={today} rows={lateOrders(today.tickets)} lateOnly /> },
-  remakes: { title: () => t('Remakes today'), body: Remakes },
-  low: { title: () => t('Running low'), body: Low },
-  waste: { title: () => t('Wasted today'), body: Waste },
+  remakes: { title: () => t('Remakes and waste'), body: RemakesAndWaste },
 };
 
 /** The same answer as Today, so a list and the number it was opened from cannot disagree. */
@@ -284,7 +336,7 @@ function Times({ today, rows, lateOnly = false }: { today: Today; rows: Today['t
   return (
     <Section
       title={!lateOnly && average !== null ? t('Average %@ · target %lld min', duration(average), target) : undefined}
-      footer={owner.can('config.manage') ? t('An order is late after %lld min. Change it under Setup, then Restaurant settings.', target) : t('An order is late after %lld min.', target)}
+      footer={owner.can('config.manage') ? t('An order is late after %lld min. Change it under Setup, then Restaurant.', target) : t('An order is late after %lld min.', target)}
     >
       {rows.map((ticket) => (
         <TicketRow key={ticket.runId} ticket={ticket} testId={`time-${ticket.displayReference}`} />
@@ -335,18 +387,27 @@ export function Pair({ top, bottom, tone = 'neutral' }: { top: string; bottom?: 
   );
 }
 
+function RemakesAndWaste({ today }: { today: Today }) {
+  return (
+    <>
+      <Remakes today={today} />
+      <Waste today={today} />
+    </>
+  );
+}
+
 function Remakes({ today }: { today: Today }) {
   const zone = useZone();
   const owner = useOwner();
   if (today.remakes.length === 0) {
     return (
-      <EmptyCard title={t('No remakes today')} icon="done">
-        {t('Remakes appear here when someone reports a mistake.')}
-      </EmptyCard>
+      <Section title={t('Remade')}>
+        <Note icon="done" title={t('Nothing remade today')} />
+      </Section>
     );
   }
   return (
-    <Section>
+    <Section title={t('Remade')} testId="remade">
       {today.remakes.map((remake) => (
         <Row
           key={remake.attemptId}
@@ -360,45 +421,14 @@ function Remakes({ today }: { today: Today }) {
   );
 }
 
-function Low({ today }: { today: Today }) {
-  const owner = useOwner();
-  if (today.low.length === 0) {
-    // The count is visible to everyone who sees Today; the stock itself is not.
-    return today.numbers.runningLow > 0 ? (
-      <EmptyCard title={t('No access to stock')} icon="lock">
-        {today.numbers.runningLow === 1 ? t('1 ingredient is running low.') : t('%lld ingredients are running low.', today.numbers.runningLow)} {t('Your role doesn’t include the stock list.')}
-      </EmptyCard>
-    ) : (
-      <EmptyCard title={t('Nothing is running low')} icon="done">
-        {t('To get a warning, open an ingredient, then Details, and set its warning level.')}
-      </EmptyCard>
-    );
-  }
-  return (
-    <Section>
-      {today.low.map((item) => (
-        <Row
-          key={item.ingredientId}
-          to={owner.can('inventory.view') ? `/inventory/${item.ingredientId}` : undefined}
-          named={item.name}
-          title={item.name}
-          detail={<StockBadge status={item.status} />}
-          trailing={<Pair top={t('%@ available', amount(item.available, item.baseUnit))} bottom={item.lowStockThreshold ? t('Warning at %@', amount(item.lowStockThreshold, item.baseUnit)) : null} />}
-          testId={`low-${item.name}`}
-        />
-      ))}
-    </Section>
-  );
-}
-
 function Waste({ today }: { today: Today }) {
   const zone = useZone();
   const owner = useOwner();
   if (today.waste.length === 0) {
     return (
-      <EmptyCard title={t('Nothing wasted today')} icon="done">
-        {t('Reported mistakes and recorded waste appear here.')}
-      </EmptyCard>
+      <Section title={t('Wasted')}>
+        <Note icon="done" title={t('Nothing wasted today')} />
+      </Section>
     );
   }
   const target = (item: Today['waste'][number]): string | undefined => {
@@ -407,7 +437,7 @@ function Waste({ today }: { today: Today }) {
     return undefined;
   };
   return (
-    <Section>
+    <Section title={t('Wasted')} testId="wasted">
       {today.waste.map((item) => (
         <Row
           key={item.id}
