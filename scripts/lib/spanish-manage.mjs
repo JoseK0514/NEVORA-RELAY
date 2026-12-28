@@ -1200,4 +1200,26 @@ export const MANAGE = {
     'La invitación está en la lista sin su código. Cancélala allí e invita a la persona otra vez.',
   'Close this page and add the screen again. The code nobody saw expires by itself.':
     'Cierra esta página y agrega la pantalla otra vez. El código que nadie vio vence solo.',
+  // What a first-time owner would stop at
+  'Ring up a test order': 'Marca una orden de prueba',
+  'Grill, Fryer, Prep: wherever food is made': 'Parrilla, freidora, preparación: donde se haga comida',
+  'Name, time zone, late tickets and POS': 'Nombre, zona horaria, órdenes tarde y punto de venta',
+  'Name, time zone and late tickets': 'Nombre, zona horaria y órdenes tarde',
+  'Backup recovery': 'Copia de seguridad',
+  'Close problem…': 'Cerrar aviso…',
+  'Close problem': 'Cerrar aviso',
+  'Location name': 'Nombre del local',
+  'The POS doesn’t sell this item any more, so it needs no recipe. You can close this problem.':
+    'El punto de venta ya no vende este plato, así que no necesita receta. Puedes cerrar este aviso.',
+  'Recipe published. Portions nobody has started use it from now on.':
+    'Receta publicada. Las porciones que nadie ha empezado la usan desde ahora.',
+  'I’ve used Relay before': 'Ya he usado Relay',
+  'Add stock, record waste and count': 'Agregar inventario, anotar desperdicio y contar',
+  'Change stations, menu and settings': 'Cambiar estaciones, menú y ajustes',
+  'Removed screens': 'Pantallas quitadas',
+  'Create a password code': 'Crear un código de contraseña',
+  'Tap Create a password code again to make a new one.': 'Toca Crear un código de contraseña otra vez para hacer uno nuevo.',
+  'It works once, for one hour.': 'Sirve una sola vez, durante una hora.',
+  'Name, warning level, pack sizes, history': 'Nombre, nivel de aviso, tamaños de paquete, historial',
+  'Restaurant name': 'Nombre del restaurante',
 };

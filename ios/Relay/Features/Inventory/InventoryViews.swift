@@ -181,6 +181,28 @@ struct IngredientRow: View {
     }
 }
 
+/// An amount with its name above it, like the unit buttons: the name stays when a number is typed, and
+/// has the whole width at every text size.
+struct AmountField: View {
+    let label: String
+    @Binding var text: String
+    let identifier: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(label)
+                .font(.subheadline)
+                .foregroundStyle(Color.quiet)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityHidden(true)
+            TextField(label, text: $text, prompt: Text(verbatim: "0"))
+                .keyboardType(.decimalPad)
+                .frame(minHeight: 44)
+                .accessibilityIdentifier(identifier)
+        }
+    }
+}
+
 struct AddIngredientSheet: View {
     @EnvironmentObject private var model: AppModel
     @StateObject private var runner = ActionRunner()
@@ -207,8 +229,8 @@ struct AddIngredientSheet: View {
                 Text("You can’t change this unit later. You can add pack sizes.")
             }
             FormSection {
-                amountField(String(localized: "On hand now (\(Quantity.unitLabel(unit)))"), text: $opening, identifier: "ingredient-opening")
-                amountField(String(localized: "Warn when below (\(Quantity.unitLabel(unit)))"), text: $threshold, identifier: "ingredient-threshold")
+                AmountField(label: String(localized: "On hand now (\(Quantity.unitLabel(unit)))"), text: $opening, identifier: "ingredient-opening")
+                AmountField(label: String(localized: "Warn when below (\(Quantity.unitLabel(unit)))"), text: $threshold, identifier: "ingredient-threshold")
             } footer: {
                 // Under the last field: said above, it would move the field being typed in.
                 if [opening, threshold].contains(where: Quantity.isWrong) {
@@ -217,22 +239,6 @@ struct AddIngredientSheet: View {
                     Text("Type a name to add it.").foregroundStyle(Color.statusCritical)
                 }
             }
-        }
-    }
-
-    /// Named above, like the unit buttons: the name stays when a number is typed, and has the whole
-    /// width at every text size.
-    private func amountField(_ label: String, text: Binding<String>, identifier: String) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(label)
-                .font(.subheadline)
-                .foregroundStyle(Color.quiet)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityHidden(true)
-            TextField(label, text: text, prompt: Text(verbatim: "0"))
-                .keyboardType(.decimalPad)
-                .frame(minHeight: 44)
-                .accessibilityIdentifier(identifier)
         }
     }
 
@@ -390,7 +396,7 @@ struct IngredientDetailScreen: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Details")
-                                Text("History, pack sizes, warning level, recipes")
+                                Text("Name, warning level, pack sizes, history")
                                     .font(.footnote)
                                     .foregroundStyle(Color.quiet)
                             }
@@ -564,9 +570,6 @@ struct IngredientDetailScreen: View {
                 }
                 .frame(minHeight: 44)
                 .accessibilityIdentifier("count-record")
-                Button("Discard this count", role: .destructive) { voiding = count }
-                    .frame(minHeight: 44)
-                    .accessibilityIdentifier("count-discard")
             }
         } header: {
             Text("Count in progress")
@@ -584,6 +587,14 @@ struct IngredientDetailScreen: View {
                 }
             } footer: {
                 Text("Relay keeps what you received or used after the count started.")
+            }
+        }
+        // Last, and apart from the two that people come here for.
+        if workspace.can("inventory.manage") {
+            FormSection {
+                Button("Discard this count", role: .destructive) { voiding = count }
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("count-discard")
             }
         }
     }
@@ -1063,9 +1074,7 @@ struct ConversionSheet: View {
                 TextField("Pack name, e.g. case", text: $name)
                     .textInputAutocapitalization(.never)
                     .accessibilityIdentifier("pack-name")
-                TextField("\(Quantity.unitLabel(ingredient.baseUnit)) in one pack", text: $amount)
-                    .keyboardType(.decimalPad)
-                    .accessibilityIdentifier("pack-amount")
+                AmountField(label: String(localized: "\(Quantity.unitLabel(ingredient.baseUnit)) in one pack"), text: $amount, identifier: "pack-amount")
             } footer: {
                 if Quantity.isWrong(amount) {
                     Text("Enter a number, for example 5 or 2.5.").foregroundStyle(Color.statusCritical)
@@ -1099,8 +1108,7 @@ struct ThresholdSheet: View {
         FormSheet(title: String(localized: "Low-stock warning"), confirmTitle: String(localized: "Save"),
                   confirmDisabled: !amount.isEmpty && Quantity.parseInput(amount) == nil, runner: runner, confirm: submit) {
             FormSection {
-                TextField("Warn when available is below (\(Quantity.unitLabel(ingredient.baseUnit)))", text: $amount)
-                    .keyboardType(.decimalPad)
+                AmountField(label: String(localized: "Warn when available is below (\(Quantity.unitLabel(ingredient.baseUnit)))"), text: $amount, identifier: "threshold-amount")
             } footer: {
                 if Quantity.isWrong(amount) {
                     Text("Enter a number, for example 5 or 2.5.").foregroundStyle(Color.statusCritical)

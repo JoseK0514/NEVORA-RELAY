@@ -84,7 +84,7 @@ extension SignInTransitionTests {
         capture("motion-inventory")
         XCTAssertEqual(beef.frame.minY, beefY, accuracy: 2, "Inventory keeps its first layout")
         openTab("Today")
-        for (id, title) in [("today-completed", "Orders"), ("today-average", "Time per order"),
+        for (id, title) in [("today-completed", "Orders"), ("today-average", "Average time"),
                             ("today-late", "Late orders"), ("today-remakes", "Remakes and waste")] {
             let row = element(id)
             scroll(to: row, title)

@@ -14,16 +14,18 @@ struct CreateRestaurantView: View {
     @State private var cutoff = Date(timeIntervalSince1970: 4 * 3600)
     @State private var confirmSignOut = false
 
-    private var valid: Bool {
-        !businessName.trimmingCharacters(in: .whitespaces).isEmpty && !locationName.trimmingCharacters(in: .whitespaces).isEmpty
-    }
+    private enum Name { case business, location }
+    @FocusState private var missing: Name?
+
+    private func isBlank(_ name: String) -> Bool { name.trimmingCharacters(in: .whitespaces).isEmpty }
+    private var valid: Bool { !isBlank(businessName) && !isBlank(locationName) }
 
     var body: some View {
         NavigationStack {
             Form {
                 FormSection {
-                    TextField("Business name", text: $businessName).properName().accessibilityIdentifier("business-name")
-                    TextField("First location, e.g. Main kitchen", text: $locationName).properName().accessibilityIdentifier("location-name")
+                    TextField("Restaurant name", text: $businessName).properName().focused($missing, equals: .business).accessibilityIdentifier("business-name")
+                    TextField("First location, e.g. Main kitchen", text: $locationName).properName().focused($missing, equals: .location).accessibilityIdentifier("location-name")
                 } header: {
                     Text("Your restaurant")
                 }
@@ -39,7 +41,9 @@ struct CreateRestaurantView: View {
                     Text("Earlier orders count toward the day before.")
                 }
                 FormSection {
-                    ActionButton(title: String(localized: "Create restaurant"), pending: runner.isPending("create"), disabled: !valid) {
+                    ActionButton(title: String(localized: "Create restaurant"), pending: runner.isPending("create")) {
+                        // A gray button would not say which name is missing.
+                        guard valid else { return missing = isBlank(businessName) ? .business : .location }
                         Task {
                             await runner.run("create") {
                                 try await model.createRestaurant(businessName: businessName.trimmingCharacters(in: .whitespaces),

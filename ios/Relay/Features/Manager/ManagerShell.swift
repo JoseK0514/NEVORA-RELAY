@@ -67,7 +67,6 @@ struct SetupTabScreen: View {
     @EnvironmentObject private var model: AppModel
     @StateObject private var runner = ActionRunner()
     let workspace: Workspace
-    @State private var confirmSignOut = false
 
     private var severalLocations: Bool { (model.session?.businesses ?? []).flatMap(\.locations).count > 1 }
 
@@ -96,7 +95,7 @@ struct SetupTabScreen: View {
                     }
                 }
                 if workspace.canAny(["config.manage", "business.manage"]) {
-                    row(String(localized: "Restaurant"), workspace.showsPOS ? String(localized: "Name, hours, late tickets and POS") : String(localized: "Name, hours and late tickets"),
+                    row(String(localized: "Restaurant"), workspace.showsPOS ? String(localized: "Name, time zone, late tickets and POS") : String(localized: "Name, time zone and late tickets"),
                         symbol: "building.2", id: "more-settings") {
                         LocationSettingsScreen(workspace: workspace)
                     }
@@ -131,13 +130,11 @@ struct SetupTabScreen: View {
                     }
                     .frame(minHeight: 44)
                     .accessibilityIdentifier("lock-device")
-                    SignOutButton(asking: $confirmSignOut)
                 }
             }
         }
         .navigationTitle("Setup")
         .actionFeedback(runner)
-        .asksToSignOut($confirmSignOut)
     }
 
     private var whoAndWhere: some View {
@@ -203,7 +200,7 @@ struct MoreScreen: View {
                     row(String(localized: "Right now"), "square.grid.2x2", id: "more-now") { OverviewScreen(workspace: workspace) }
                 }
                 if workspace.canAny(["exceptions.manage", "business.manage", "diagnostics.view"]) {
-                    row(String(localized: "Recovery"), "cross.case", id: "more-recovery") { RecoveryScreen(workspace: workspace) }
+                    row(String(localized: "Backup recovery"), "cross.case", id: "more-recovery") { RecoveryScreen(workspace: workspace) }
                 }
             }
             if workspace.canAny(["audit.view", "export.run"]) {

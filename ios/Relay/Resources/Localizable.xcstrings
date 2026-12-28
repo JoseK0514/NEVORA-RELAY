@@ -1451,6 +1451,16 @@
         }
       }
     },
+    "Add stock, record waste and count" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agregar inventario, anotar desperdicio y contar"
+          }
+        }
+      }
+    },
     "Add the ingredients your recipes use, with what you have on hand today." : {
       "localizations" : {
         "es" : {
@@ -1971,6 +1981,16 @@
         }
       }
     },
+    "Backup recovery" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copia de seguridad"
+          }
+        }
+      }
+    },
     "Before" : {
       "localizations" : {
         "es" : {
@@ -2297,6 +2317,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cambiar contraseña"
+          }
+        }
+      }
+    },
+    "Change stations, menu and settings" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar estaciones, menú y ajustes"
           }
         }
       }
@@ -2661,12 +2691,32 @@
         }
       }
     },
+    "Close problem" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar aviso"
+          }
+        }
+      }
+    },
     "Close problems" : {
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cerrar avisos"
+          }
+        }
+      }
+    },
+    "Close problem…" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar aviso…"
           }
         }
       }
@@ -3347,6 +3397,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Crear una contraseña"
+          }
+        }
+      }
+    },
+    "Create a password code" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear un código de contraseña"
           }
         }
       }
@@ -4781,6 +4841,16 @@
         }
       }
     },
+    "Grill, Fryer, Prep: wherever food is made" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parrilla, freidora, preparación: donde se haga comida"
+          }
+        }
+      }
+    },
     "Guest cancelled it" : {
       "localizations" : {
         "es" : {
@@ -5451,6 +5521,16 @@
         }
       }
     },
+    "It works once, for one hour." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sirve una sola vez, durante una hora."
+          }
+        }
+      }
+    },
     "Item" : {
       "localizations" : {
         "es" : {
@@ -5547,6 +5627,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Solo se muestra ahora. Puedes crear uno nuevo en Ajustes."
+          }
+        }
+      }
+    },
+    "I’ve used Relay before" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ya he usado Relay"
           }
         }
       }
@@ -5937,6 +6027,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Local elegido. El menú no se trajo."
+          }
+        }
+      }
+    },
+    "Location name" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre del local"
           }
         }
       }
@@ -6477,6 +6577,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nombre, horario, comandas tarde y punto de venta"
+          }
+        }
+      }
+    },
+    "Name, time zone and late tickets" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre, zona horaria y órdenes tarde"
+          }
+        }
+      }
+    },
+    "Name, time zone, late tickets and POS" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre, zona horaria, órdenes tarde y punto de venta"
+          }
+        }
+      }
+    },
+    "Name, warning level, pack sizes, history" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre, nivel de aviso, tamaños de paquete, historial"
           }
         }
       }
@@ -9651,6 +9781,16 @@
         }
       }
     },
+    "Recipe published. Portions nobody has started use it from now on." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Receta publicada. Las porciones que nadie ha empezado la usan desde ahora."
+          }
+        }
+      }
+    },
     "Recipe saved. Portions nobody has started use it from now on." : {
       "localizations" : {
         "es" : {
@@ -10261,6 +10401,16 @@
         }
       }
     },
+    "Removed screens" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pantallas quitadas"
+          }
+        }
+      }
+    },
     "Removed: %@" : {
       "localizations" : {
         "es" : {
@@ -10591,6 +10741,16 @@
         }
       }
     },
+    "Restaurant name" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombre del restaurante"
+          }
+        }
+      }
+    },
     "Restaurant settings" : {
       "localizations" : {
         "es" : {
@@ -10757,6 +10917,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ahora mismo, estación por estación"
+          }
+        }
+      }
+    },
+    "Ring up a test order" : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marca una orden de prueba"
           }
         }
       }
@@ -12561,6 +12731,16 @@
         }
       }
     },
+    "Tap Create a password code again to make a new one." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca Crear un código de contraseña otra vez para hacer uno nuevo."
+          }
+        }
+      }
+    },
     "Tap Password code again to make a new one." : {
       "localizations" : {
         "es" : {
@@ -12857,6 +13037,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El punto de venta ya no vende este plato, así que no necesita receta. Elige Resolver para cerrar el aviso."
+          }
+        }
+      }
+    },
+    "The POS doesn’t sell this item any more, so it needs no recipe. You can close this problem." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El punto de venta ya no vende este plato, así que no necesita receta. Puedes cerrar este aviso."
           }
         }
       }

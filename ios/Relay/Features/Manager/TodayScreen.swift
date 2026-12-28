@@ -577,7 +577,7 @@ struct TodayListScreen: View {
     private var title: String {
         switch kind {
         case .completed: return String(localized: "Orders completed")
-        case .times: return String(localized: "Time per order")
+        case .times: return String(localized: "Average time")
         case .late: return String(localized: "Late orders")
         case .old: return String(localized: "From an earlier day")
         case .remakes: return String(localized: "Remakes and waste")
