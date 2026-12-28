@@ -426,6 +426,10 @@ final class AppLockTests: RelayUITestCase {
         // Clear of the tab bar, which floats over the end of the list.
         app.swipeUp()
         toggleOn("app-lock")
+        // On a device whose only check is the passcode, the words do not offer the passcode twice.
+        if app.switches["Ask for the passcode"].exists {
+            XCTAssertTrue(app.staticTexts["When you open Relay, and when you come back after a minute."].exists)
+        }
         capture("lock-01-on")
 
         // Away for longer than the limit: covered, and asked for again.
