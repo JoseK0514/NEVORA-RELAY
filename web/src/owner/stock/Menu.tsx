@@ -60,8 +60,8 @@ export function MenuScreen() {
                       {item.quantityKind === 'weighed' ? <span className="s-line small">{t('Sold by weight')}</span> : null}
                     </>
                   }
-                  // "Ready" means food at the pass everywhere else in Relay.
-                  trailing={<Opens on={canEdit}>{item.ready ? null : <Badge text={t('Not set up')} tone="warning" />}</Opens>}
+                  // Without a recipe a dish still works: only a missing station stops its tickets.
+                  trailing={<Opens on={canEdit}>{item.stationIds.length > 0 ? null : <Badge text={t('No station')} tone="warning" />}</Opens>}
                   onClick={canEdit ? () => setEditing(item) : undefined}
                   testId={`menu-${item.name}`}
                 />

@@ -95,7 +95,7 @@ export function Pair({ state, model }: { state: AppState; model: AppModel }) {
           />
         </label>
         <p id="pair-help" className="quiet">
-          {t('A manager creates this code under Devices. It expires after a few minutes.')}
+          {t('A manager creates this code under Setup, then Devices. It expires after a few minutes.')}
         </p>
         <Refusal text={error} testId="pair-error" />
         <button type="submit" className="button button-action" disabled={!ready || busy} aria-busy={busy || undefined} data-testid="pair-submit">
@@ -269,7 +269,7 @@ function WhoAndPin({ people, unlock, title }: { people: Person[]; unlock: (membe
     }
   }
 
-  if (people.length === 0) return <p data-testid="no-staff">{t('No one can unlock this device yet. A manager needs to invite staff and give them access to this station.')}</p>;
+  if (people.length === 0) return <p data-testid="no-staff">{t('Nobody with a PIN can use this screen yet. Owner: set yours under Setup, then My PIN. Staff choose theirs when they accept the invitation.')}</p>;
   if (!person) {
     return (
       <>

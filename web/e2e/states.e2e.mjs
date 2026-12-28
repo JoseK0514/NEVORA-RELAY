@@ -422,7 +422,7 @@ await run({ name: 'states', database: 'relay_test_webstates', folders: ['loading
   await shot(line, 'undo-ready-offered');
   await id(line, 'recall-803-1').waitFor({ timeout: 40_000 });
   await shot(line, 'undo-ready-over');
-  same(await box(line, 'done-803-1'), word, 'the word Ready when “Not ready” takes the place of Undo');
+  same(await box(line, 'done-803-1'), word, 'the word Ready when “Undo Ready” takes the place of Undo');
   same(await box(line, 'ticket-803'), card, 'its ticket');
   await still(line, 'when Undo goes');
 

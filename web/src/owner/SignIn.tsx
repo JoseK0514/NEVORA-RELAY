@@ -491,7 +491,7 @@ export function SaveRecoveryCode({ model, code }: { model: OwnerModel; code: str
       </h2>
       <p className="quiet">{t('This code gets you back in if you forget your password. Write it down and keep it away from this device. Nobody can look it up for you.')}</p>
       <CodeToKeep code={code} />
-      <p className="quiet small">{t('It’s shown only now. You can make a new one under Setup.')}</p>
+      <p className="quiet small">{t('It’s shown only now. You can make a new one under Setup, then My account.')}</p>
       <button type="button" className="button button-action" onClick={() => model.codeSaved()} data-testid="recovery-saved">
         <span>{t('I saved it')}</span>
       </button>

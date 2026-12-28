@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { t } from '../../i18n.ts';
 import { ActionButton, Badge, Icon } from '../../ui/parts.tsx';
 import { Empty, Field, FormSheet, LinkButton, Row, Screen, Section, StockBadge, useActions, useLoad, useOwner } from '../kit.tsx';
-import { amount, BASE_UNITS, display, parseInput, unitLabel } from '../quantity.ts';
+import { amount, BASE_UNITS, display, parseInput, unitLabel, usualWeight } from '../quantity.ts';
 import { Link, useQuery } from '../router.tsx';
 import type { Part } from '../skeleton.tsx';
 import { Amount, AmountField, Remark, Segments, Select, TextField, wrongAmount } from './parts.tsx';
@@ -51,6 +51,7 @@ export function InventoryScreen() {
               <Section>
                 <Empty title={t('No ingredients yet')} icon="package">
                   {t('Add the ingredients your recipes use, with what you have on hand today.')}
+                  {owner.can('inventory.manage') ? <ActionButton title={t('Add ingredient')} onClick={() => setAdding(true)} testId="add-first-ingredient" /> : null}
                 </Empty>
               </Section>
             ) : (
@@ -141,7 +142,7 @@ function AddIngredientSheet({ onClose, done }: { onClose: () => void; done: (nam
   const owner = useOwner();
   const runner = useActions();
   const [name, setName] = useState('');
-  const [unit, setUnit] = useState('kg');
+  const [unit, setUnit] = useState<string>(usualWeight);
   const [opening, setOpening] = useState('');
   const [threshold, setThreshold] = useState('');
   const submit = async () => {
@@ -161,7 +162,7 @@ function AddIngredientSheet({ onClose, done }: { onClose: () => void; done: (nam
   return (
     <FormSheet title={t('Add ingredient')} confirm={t('Add')} disabled={!name.trim() || wrongAmount(opening) || wrongAmount(threshold)} runner={runner} submit={submit} onClose={onClose} testId="add-ingredient-sheet">
       <TextField label={t('Name')} value={name} onChange={setName} testId="ingredient-name" />
-      <UnitField value={unit} onChange={setUnit} hint={t('Relay always keeps this ingredient in this unit. You can add pack sizes later.')} testId="ingredient-unit" />
+      <UnitField value={unit} onChange={setUnit} hint={t('You can’t change this unit later. You can add pack sizes.')} testId="ingredient-unit" />
       <AmountField label={t('On hand now')} value={opening} onChange={setOpening} unit={unit} testId="ingredient-opening" />
       <AmountField label={t('Warn when below')} value={threshold} onChange={setThreshold} unit={unit} testId="ingredient-threshold" />
     </FormSheet>

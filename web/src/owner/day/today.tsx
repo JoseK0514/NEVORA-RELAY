@@ -267,6 +267,7 @@ function Completed({ today }: { today: Today }) {
 }
 
 function Times({ today, rows, lateOnly = false }: { today: Today; rows: Today['tickets']; lateOnly?: boolean }) {
+  const owner = useOwner();
   const target = today.targetTicketMinutes;
   const average = today.numbers.averageTicketSeconds;
   if (rows.length === 0) {
@@ -283,7 +284,7 @@ function Times({ today, rows, lateOnly = false }: { today: Today; rows: Today['t
   return (
     <Section
       title={!lateOnly && average !== null ? t('Average %@ · target %lld min', duration(average), target) : undefined}
-      footer={t('An order is late after %lld min. Change it in Restaurant settings.', target)}
+      footer={owner.can('config.manage') ? t('An order is late after %lld min. Change it under Setup, then Restaurant settings.', target) : t('An order is late after %lld min.', target)}
     >
       {rows.map((ticket) => (
         <TicketRow key={ticket.runId} ticket={ticket} testId={`time-${ticket.displayReference}`} />
@@ -369,7 +370,7 @@ function Low({ today }: { today: Today }) {
       </EmptyCard>
     ) : (
       <EmptyCard title={t('Nothing is running low')} icon="done">
-        {t('Set a warning level on an ingredient to see it here.')}
+        {t('To get a warning, open an ingredient, then Details, and set its warning level.')}
       </EmptyCard>
     );
   }

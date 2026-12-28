@@ -105,7 +105,7 @@ await run({ name: 'demo', database: 'relay_test_webdemo', seed: false, folders: 
   same(await id(page, 'overview-setup').count(), 0, 'setup rows on Right now');
   await go(page, '/setup/pos');
   await id(page, 'not-in-demo').waitFor();
-  check((await text(page, 'not-in-demo')).includes('Nothing to do here'), 'the POS address says there is nothing to do');
+  check((await page.locator('h1').innerText()).trim() === 'Nothing to do here', 'the POS address says there is nothing to do');
 
   say('== Orders sent from Today, Setup and Kitchen');
   for (const [address, button, number] of [['/today', 'demo-send', '103'], ['/setup', 'demo-send', '104'], ['/kitchen', 'demo-send-kitchen', '105']]) {

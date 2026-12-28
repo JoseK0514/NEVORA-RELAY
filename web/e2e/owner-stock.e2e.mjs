@@ -142,6 +142,8 @@ async function stockPart(browser) {
   say('== Adding an ingredient');
   await id(page, 'add-ingredient').click();
   await look(page, 'add-ingredient');
+  same(await id(page, 'ingredient-unit').inputValue(), 'lb', 'the unit a new ingredient starts in, for a browser from the United States');
+  await id(page, 'ingredient-unit').selectOption('kg');
   await id(page, 'ingredient-name').fill('ground beef');
   await id(page, 'sheet-confirm').click();
   await id(page, 'form-refusal').waitFor();

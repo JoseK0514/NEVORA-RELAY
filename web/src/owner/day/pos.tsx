@@ -4,6 +4,7 @@
 import { useState } from 'react';
 import { t } from '../../i18n.ts';
 import { ApiError } from '../../api.ts';
+import { TESTING_TOOLS } from '../../tools.ts';
 import { ActionButton, Icon } from '../../ui/parts.tsx';
 import { Field, FormSheet, ReasonSheet, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
 import type { OwnerModel } from '../model.ts';
@@ -93,7 +94,7 @@ export function PosScreen() {
                   </div>
                   {connection.externalLocationName ? <Fact label={t('POS location')} value={connection.externalLocationName} /> : null}
                   {connection.lastEventAt ? <Fact label={t('Last event received')} value={dateTime(connection.lastEventAt, zone)} /> : null}
-                  {connection.lastAppliedAt ? <Fact label={t('Last ticket applied')} value={dateTime(connection.lastAppliedAt, zone)} /> : null}
+                  {connection.lastAppliedAt ? <Fact label={t('Last ticket received')} value={dateTime(connection.lastAppliedAt, zone)} /> : null}
                   {connection.lastReconciledAt ? <Fact label={t('Last full check')} value={dateTime(connection.lastReconciledAt, zone)} /> : null}
                 </Section>
                 {manages && connection.externalLocationId === null ? <LocationChoice busy={runner.pending.size > 0} pendingKey={(id) => runner.isPending(`map-${id}`)} choose={(id) => void choose(connection, id)} /> : null}
@@ -296,10 +297,13 @@ function ConnectSheet({ done, onClose }: { done: (outcome: Outcome) => void; onC
   return (
     <FormSheet title={t('Connect POS')} confirm={t('Connect')} disabled={existing && !(merchantId.trim() && apiKey && signingSecret)} runner={runner} submit={submit} onClose={onClose} testId="connect-sheet">
       <div>
-        <label className="choice">
-          <input type="checkbox" checked={existing} onChange={(e) => setExisting(e.target.checked)} data-testid="connect-existing" />
-          <span>{t('Use an existing account')}</span>
-        </label>
+        {/* Only the practice POS can be connected so far, and it has no account of its own. */}
+        {TESTING_TOOLS && owner.state.meta?.developmentControls === true ? (
+          <label className="choice">
+            <input type="checkbox" checked={existing} onChange={(e) => setExisting(e.target.checked)} data-testid="connect-existing" />
+            <span>{t('Use an existing account')}</span>
+          </label>
+        ) : null}
         <p className="o-note">{existing ? t('Relay stores these encrypted and never shows them again.') : t('Connects Relay’s practice POS, with a ready menu. Your own POS comes later.')}</p>
       </div>
       {existing ? (

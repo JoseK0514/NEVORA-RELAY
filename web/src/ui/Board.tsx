@@ -250,7 +250,7 @@ export function Board({ model, live, workspace, mode, lock }: BoardProps) {
               <BoardSkeleton pass={mode === 'expediter'} />
             )
           ) : empty ? (
-            <Empty title={mode === 'station' ? t('No tickets for this station') : t('Nothing at the pass')} text={t('New tickets appear here on their own when the POS releases them.')} icon="done" testId="board-empty" />
+            <Empty title={mode === 'station' ? t('No tickets for this station') : t('Nothing at the pass')} text={t('New tickets appear here by themselves.')} icon="done" testId="board-empty" />
           ) : (
             <>
               {mode === 'expediter' ? <PassSummary orders={orders} /> : null}
@@ -630,7 +630,7 @@ function Undo({ entries, still, clockOffset, pending, label, testId, since: at, 
   return (
     <span className="either">
       <span className="button button-small" aria-hidden="true">
-        {t('Not ready')}
+        {t('Undo Ready')}
       </span>
       {button}
     </span>
@@ -701,7 +701,7 @@ function StationTicket({ order, gone, runner, highlighted, canReport, clockOffse
       onClick={() => act([entry.task], 'kitchen.recallTask', displayName(entry.portion))}
       data-testid={`recall-${ref}-${entry.portion.portionNo}`}
     >
-      {t('Not ready')}
+      {t('Undo Ready')}
     </Guarded>
   );
 
@@ -923,7 +923,7 @@ function PassSummary({ orders }: { orders: BoardOrder[] }) {
 }
 
 /** A released item that no station makes. It holds up the handoff even when all other food is ready. */
-const blockedText = (line: BoardOrder['blockedLines'][number]) => t('%@ %@ is not sent to any station. A manager needs to give it one.', quantity(line.quantity), line.name);
+const blockedText = (line: BoardOrder['blockedLines'][number]) => t('%@ %@ has no station. A manager can choose one under Setup, then Exceptions.', quantity(line.quantity), line.name);
 
 interface PassTicketProps {
   order: BoardOrder;

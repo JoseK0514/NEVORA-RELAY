@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { amount, BASE_UNITS, display, entryUnits, inputText, parseInput, separators, sign, signed } from '../src/owner/quantity.ts';
+import { amount, BASE_UNITS, display, entryUnits, inputText, parseInput, separators, sign, signed, usualWeight } from '../src/owner/quantity.ts';
 import { draftOf, publishable, RecipePublisher, recipePayload } from '../src/owner/stock/recipe.ts';
 import type { IngredientDetail, InventoryList, MenuCatalog, Movement, RecipeList, RecipeVersions, SetupProgress, SimState } from '../src/owner/stock/types.ts';
 import {
@@ -386,4 +386,9 @@ test('an ingredient is found by a part of its name, with or without its accents'
   assert.deepEqual(find('fraiche'), ['Crème fraîche']);
   assert.deepEqual(find(''), names);
   assert.deepEqual(find('zzz'), []);
+});
+
+test('a new ingredient starts in pounds where stock is bought by the pound', () => {
+  for (const language of ['en-US', 'es-US', 'es-PR', 'en-GU', 'en-Latn-US', 'es_VI']) assert.equal(usualWeight(language), 'lb', language);
+  for (const language of ['es-MX', 'en-GB', 'en', 'es', 'es-419', 'fr-CA', '']) assert.equal(usualWeight(language), 'kg', language);
 });

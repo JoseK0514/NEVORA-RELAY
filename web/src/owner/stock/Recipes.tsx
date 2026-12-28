@@ -41,6 +41,7 @@ export function RecipesScreen() {
             {recipes.length === 0 ? (
               <Empty title={t('No recipes yet')} icon="book">
                 {t('A recipe lists what one portion uses.')}
+                {owner.can('recipes.manage') ? <ActionButton title={t('New recipe')} onClick={() => setCreating(true)} testId="add-first-recipe" /> : null}
               </Empty>
             ) : (
               recipes.map((recipe) => (

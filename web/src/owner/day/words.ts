@@ -396,9 +396,9 @@ export function connectionExplanation(status: string): string {
     case 'connected':
       return t('Signed in to the POS. Choose which POS location this kitchen serves.');
     case 'mapped':
-      return t('Linked to a POS location. No ticket has been received and applied yet.');
+      return t('Relay is connected and waits for the first order.');
     case 'verified':
-      return t('A ticket from the POS has been received and applied.');
+      return t('Orders from the POS are arriving.');
     case 'degraded':
       return t('Recent events failed or stopped arriving. Tickets may be missing until this is fixed.');
     case 'disconnected':

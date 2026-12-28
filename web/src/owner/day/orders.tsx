@@ -273,7 +273,7 @@ export function OrderDetailScreen({ id }: { id: string }) {
                 onClick={() => void runner.run('reprocess', () => owner.command('orders.reprocess', { orderId: id }), t('Order checked again with the recipes and stations as they are now'))}
                 testId="reprocess"
               />
-              <p className="o-foot">{t('Use this after fixing the recipe or routing that blocked an item.')}</p>
+              <p className="o-foot">{t('Orders go by themselves once the item has a station. Use this only if this one didn’t.')}</p>
             </div>
           ) : null}
           {deciding && live ? <Decide {...deciding} ctx={{ model: owner, live, board: runner, close: () => setDeciding(null) }} /> : null}

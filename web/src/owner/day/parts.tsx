@@ -83,13 +83,13 @@ export function KitchenStateBadge({ state }: { state: string }) {
 export function IntegrationBadge({ status }: { status: string }) {
   switch (status) {
     case 'verified':
-      return <Badge text={t('Verified')} tone="good" />;
+      return <Badge text={t('Working')} tone="good" />;
     case 'mapped':
-      return <Badge text={t('Mapped · not verified')} tone="info" icon="link" />;
+      return <Badge text={t('Waiting for the first order')} tone="info" icon="link" />;
     case 'connected':
-      return <Badge text={t('Connected · not mapped')} tone="info" icon="link" />;
+      return <Badge text={t('Choose its location')} tone="info" icon="link" />;
     case 'degraded':
-      return <Badge text={t('Degraded')} tone="warning" />;
+      return <Badge text={t('Having problems')} tone="warning" />;
     case 'disconnected':
       return <Badge text={t('Disconnected')} tone="critical" icon="unplugged" />;
     default:
