@@ -274,7 +274,7 @@ test('stock that is promised twice is said in plain words, with the amount as th
   assert.equal(problemText(short('Salt on-hand is below zero (-0.250000). Count or receive stock.')), 'Salt on-hand is below zero (-0.25). Count or receive stock.');
   setLanguage('es');
   try {
-    assert.equal(problemText(short('No alcanza Carne molida: las órdenes abiertas necesitan 4.000000 más de lo que hay.'), () => 'kg'), 'Las órdenes abiertas necesitan 4 kg de Carne molida más de lo que hay.');
+    assert.equal(problemText(short('No alcanza Carne molida: las órdenes abiertas necesitan 4.000000 más de lo que hay.'), () => 'kg'), 'Faltan 4 kg de Carne molida para las órdenes abiertas.');
   } finally {
     setLanguage('en');
   }

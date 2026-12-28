@@ -7246,7 +7246,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las órdenes abiertas necesitan %1$@ más de %2$@ de lo que hay."
+            "value" : "Faltan %1$@ de %2$@ para las órdenes abiertas."
           }
         }
       }
@@ -10816,7 +10816,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Comienzo deshecho"
+            "value" : "Inicio deshecho"
           }
         }
       }
