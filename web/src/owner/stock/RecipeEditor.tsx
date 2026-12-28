@@ -31,7 +31,19 @@ export interface Dish {
  * Publishes a new recipe or a new version of one. With `menuItem`, publishing also links the two,
  * so the item tracks stock from the next ticket on. The server checks units and quantities.
  */
-export function RecipeEditor({ existing, menuItem = null, atModifiers = false, onClose, done }: { existing: Recipe | null; menuItem?: Dish | null; /** Opened to decide a modifier: go to that part. */ atModifiers?: boolean; onClose: () => void; done: () => void }) {
+export function RecipeEditor({ existing, menuItem = null, atModifiers = false, sharedWith = [], reread, onClose, done }: {
+  existing: Recipe | null;
+  menuItem?: Dish | null;
+  /** Opened to decide a modifier: go to that part. */
+  atModifiers?: boolean;
+  /** Opened from one dish: the others that this recipe is for. */
+  sharedWith?: string[];
+  /** Reads the recipes again before this closes, so the next edit starts from the version just published. */
+  reread?: () => Promise<unknown>;
+  onClose: () => void;
+  /** Called with the recipe that was published, and its name. */
+  done: (recipeId: string | null, name: string) => void;
+}) {
   const owner = useOwner();
   const runner = useActions();
   const [draft, setDraft] = useState<RecipeDraft>(() => draftOf(existing, menuItem));
@@ -90,14 +102,19 @@ export function RecipeEditor({ existing, menuItem = null, atModifiers = false, o
   };
 
   const submit = async () => {
-    const ok = await runner.run('publish', () => publisher.publish(draft, ingredients));
-    if (ok) done();
+    const ok = await runner.run('publish', async () => {
+      await publisher.publish(draft, ingredients);
+      await reread?.();
+    });
+    if (ok) done(publisher.recipeId, draft.name.trim());
     return ok;
   };
 
   const options = [{ value: '', label: t('Choose…') }, ...ingredients.map((i) => ({ value: i.id, label: i.name }))];
   const nameHint = existing
-    ? t('Open tickets keep the version they started with.')
+    ? sharedWith.length > 0
+      ? t('Also changes %@. Open tickets keep the version they started with.', sharedWith.join(', '))
+      : t('Open tickets keep the version they started with.')
     : menuItem
       ? menuItem.sold === false
         ? t('The POS no longer sells %@. This recipe counts the stock of its orders that nobody has started.', menuItem.name)

@@ -3,7 +3,7 @@ import { t } from '../../i18n.ts';
 import { ApiError } from '../../api.ts';
 import { ActionButton } from '../../ui/parts.tsx';
 import { ConfirmSheet, Empty, Field, FormSheet, Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
-import { useBackToSetup } from '../setup.ts';
+import { toMenu, useBackToSetup } from '../setup.ts';
 import type { Part } from '../skeleton.tsx';
 import { Select, Switch, TextField } from './parts.tsx';
 import type { MenuCatalog, Station } from './types.ts';
@@ -20,7 +20,7 @@ export function StationsScreen() {
   const runner = useActions();
   const [open, setOpen] = useState<Open | null>(null);
   const manage = owner.can('config.manage');
-  const back = useBackToSetup();
+  const back = useBackToSetup(toMenu);
   const close = () => setOpen(null);
   const add = (label: string) => owner.command('config.createStation', { label });
   return (

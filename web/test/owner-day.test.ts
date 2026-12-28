@@ -37,8 +37,8 @@ test('an address matches one screen, and what is in it is decoded', () => {
 test('each screen keeps its tab marked', () => {
   for (const path of ['/today', '/today/late', '/orders', '/orders/8f/portions/2', '/days']) assert.equal(tabOf(path), '/today', path);
   for (const path of ['/kitchen', '/overview']) assert.equal(tabOf(path), '/kitchen', path);
-  for (const path of ['/inventory', '/inventory/items/3', '/recipes', '/recipes/8f']) assert.equal(tabOf(path), '/inventory', path);
-  for (const path of ['/setup/pos', '/menu']) assert.equal(tabOf(path), '/setup', path);
+  for (const path of ['/inventory', '/inventory/items/3']) assert.equal(tabOf(path), '/inventory', path);
+  for (const path of ['/setup/pos', '/menu', '/recipes', '/recipes/8f']) assert.equal(tabOf(path), '/setup', path);
   assert.equal(tabOf('/nowhere'), null);
 });
 
@@ -57,7 +57,7 @@ test('no two of the day screens share an address, and the agreed ones are all th
   const source = ['routes', 'account'].map((file) => readFileSync(new URL(`../src/owner/day/${file}.tsx`, import.meta.url), 'utf8')).join('\n');
   const paths = [...source.matchAll(/(?:path: |^ +\[)'(\/[^']+)'/gm)].map((found) => found[1]);
   assert.equal(new Set(paths).size, paths.length);
-  const agreed = '/today /orders /orders/:id /overview /days /kitchen /menu /setup /setup/more /setup/account /setup/checklist /setup/support /setup/team /setup/devices /setup/pin /setup/email /setup/password /setup/recovery-code /setup/sign-ins /setup/delete-account /setup/pos /setup/restaurant /setup/problems /setup/audit /setup/export /setup/recovery /setup/simulated-pos /today/report /today/low /today/waste';
+  const agreed = '/today /orders /orders/:id /overview /days /kitchen /setup /setup/more /setup/account /setup/checklist /setup/support /setup/team /setup/devices /setup/pin /setup/email /setup/password /setup/recovery-code /setup/sign-ins /setup/delete-account /setup/pos /setup/restaurant /setup/problems /setup/audit /setup/export /setup/recovery /setup/simulated-pos /today/report /today/low /today/waste';
   for (const path of agreed.split(' ')) assert.ok(paths.includes(path), `${path} has no screen`);
   for (const kind of ['old', 'completed', 'times', 'late', 'remakes']) assert.ok(source.includes(`'${kind}'`), `/today/${kind} has no screen`);
 });

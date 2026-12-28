@@ -5,11 +5,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { amount, BASE_UNITS, display, entryUnits, inputText, parseInput, separators, sign, signed, usualWeight } from '../src/owner/quantity.ts';
+import { groupAddress, kitchenGroups, stockGroups } from '../src/owner/day/steps.ts';
 import { draftOf, publishable, RecipePublisher, recipePayload } from '../src/owner/stock/recipe.ts';
 import type { IngredientDetail, InventoryList, MenuCatalog, Movement, RecipeList, RecipeVersions, SetupProgress, SimState } from '../src/owner/stock/types.ts';
 import {
   canReverse,
-  categoryStations,
+  checkFirst,
   componentText,
   countLines,
   countFinalized,
@@ -17,18 +18,15 @@ import {
   dateTime,
   type History,
   inOrder,
-  itemStations,
   missingPresets,
   movedText,
   namesMatching,
   withOrders,
   movementTitle,
   movementTrace,
-  partTitle,
   ruleText,
-  setupSummary,
-  shownIngredients,
-  stepAddress,
+  stockLine,
+  theRest,
   withNewest,
   withOlder,
   withOnHand,
@@ -121,10 +119,27 @@ test('the inventory answer carries what the list reads', () => {
     for (const figure of [i.onHand, i.reserved, i.available]) assert.match(figure, DECIMAL);
   }
   for (const item of missingCoverage) has(item, ['menuItemId', 'name', 'missingRecipe', 'unrouted'], 'missing coverage');
-  // Beef is being counted, so it is a stock alert even though its level is fine.
-  assert.deepEqual(shownIngredients(ingredients, true, '').map((i) => i.name), ['Ground beef']);
-  assert.deepEqual(shownIngredients(ingredients, false, ' BUN ').map((i) => i.name), ['Burger buns']);
-  assert.equal(shownIngredients(ingredients, false, '').length, ingredients.length);
+  assert.deepEqual(namesMatching(ingredients, (i) => i.name, ' BUN ').map((i) => i.name), ['Burger buns']);
+  assert.equal(namesMatching(ingredients, (i) => i.name, '').length, ingredients.length);
+});
+
+test('what runs low comes first, and every ingredient is in one place', () => {
+  const { ingredients } = fixture<InventoryList>('inventory');
+  const [beef] = ingredients;
+  assert.ok(beef);
+  const made = (name: string, status: string, quarantined = false) => ({ ...beef, name, status, quarantined });
+  const list = [made('Avocado', 'ok'), made('Buns', 'low'), made('Cheese', 'ok', true), made('Dill', 'negative'), made('Eggs', 'low', true)];
+  assert.deepEqual(checkFirst(list).map((i) => i.name), ['Dill', 'Buns', 'Eggs', 'Cheese']);
+  assert.deepEqual(theRest(list).map((i) => i.name), ['Avocado']);
+  assert.equal(checkFirst(ingredients).length + theRest(ingredients).length, ingredients.length);
+});
+
+test('an ingredient says in one line what there is and what is held', () => {
+  const line = { onHand: '4.850000', reserved: '0.450000', available: '4.400000', status: 'ok', baseUnit: 'kg', openCountId: 'c1' };
+  assert.equal(stockLine(line), '4.85 kg on hand · 0.45 kg held for tickets · count in progress');
+  assert.equal(stockLine({ ...line, reserved: '0.000000', openCountId: null }), '4.85 kg on hand');
+  assert.equal(stockLine({ ...line, onHand: '3', reserved: '5', available: '-2.000000', status: 'negative', openCountId: null }), '3 kg on hand · 5 kg held for tickets · 2 kg short');
+  assert.equal(stockLine({ ...line, onHand: '-2', reserved: '0', available: '-2', status: 'negative', openCountId: null }), '-2 kg on hand', 'the amount says it itself');
 });
 
 test('the ingredient answer carries what its screens read', () => {
@@ -133,7 +148,7 @@ test('the ingredient answer carries what its screens read', () => {
   has(beef, ['conversions', 'reservations', 'movements', 'nextBeforeSequence', 'counts', 'usedByRecipes'], 'ingredient answer');
   assert.equal(display(beef.ingredient.usedToday, 'kg', US), '0.3 kg');
   for (const r of beef.reservations) has(r, ['id', 'quantity', 'orderId', 'orderReference', 'itemName', 'portionNo'], 'reservation');
-  for (const c of beef.counts) has(c, ['id', 'status', 'expectedAtCutoff', 'observedQuantity', 'timing', 'adjustment', 'statusReason', 'finalizedBy', 'finalizedAt'], 'count');
+  for (const c of beef.counts) has(c, ['id', 'status', 'cutoffSequence', 'expectedAtCutoff', 'observedQuantity', 'timing', 'adjustment', 'statusReason', 'finalizedBy', 'finalizedAt'], 'count');
   const [correction, spoilage, , forTicket, opening] = beef.movements as [Movement, Movement, Movement, Movement, Movement];
   assert.deepEqual(beef.movements.map(movementTitle), ['Correction', 'Waste', 'Used for a ticket', 'Used for a ticket', 'Opening amount']);
   assert.match(movementTrace(forTicket, 'America/New_York'), /^Ticket #0042 · Burger · portion 1 · Gary Grill · Grill tablet · Jan 15, 2026, 12:30\sPM$/);
@@ -183,7 +198,7 @@ test('history keeps its older pages while the newest page is read again', () => 
   assert.equal(far.next, 29);
 });
 
-test('a one-step count says what it did', () => {
+test('a count says what it did', () => {
   assert.equal(countSaved({ adjustment: '-0.350000' }, 'kg'), 'Count saved. On hand changed by −0.35 kg.');
   assert.equal(countSaved({ adjustment: '0.000000' }, 'kg'), 'Count saved. It matched.');
   assert.equal(countSaved(undefined, 'kg'), 'Count saved');
@@ -308,19 +323,7 @@ test('the menu answer carries what routing reads, category by category', () => {
   const menu = fixture<MenuCatalog>('menu');
   for (const item of menu.items) has(item, ['id', 'name', 'variationName', 'quantityKind', 'recipeId', 'recipeName', 'stationIds', 'ready', 'category'], 'menu item');
   for (const m of menu.modifiers) has(m, ['externalModifierId', 'name'], 'modifier');
-  assert.deepEqual(menu.categories.map((c) => [c.name, categoryStations(c, menu.stations)]), [
-    ['Drinks', 'Goes to Grill'],
-    ['Mains', 'Its items go to different stations'],
-    ['Sides', 'Goes to Grill'],
-    [null, 'Goes to Grill'],
-  ]);
-  const mains = { name: 'Mains', items: 3, stationIds: null };
-  assert.equal(categoryStations({ ...mains, routed: 0 }, menu.stations), 'No station yet · tickets will be blocked');
-  assert.equal(categoryStations({ ...mains, routed: 1 }, menu.stations), '1 of 3 items have a station');
-  const burger = menu.items.find((i) => i.name === 'Burger');
-  assert.ok(burger);
-  assert.equal(itemStations(burger, menu.stations), 'Stations: Grill + Assembly');
-  assert.equal(itemStations({ stationIds: [] }, menu.stations), 'No station · tickets will be blocked');
+  for (const c of menu.categories) has(c, ['name', 'items', 'routed', 'stationIds'], 'category');
   const ids = menu.stations.map((s) => s.id);
   assert.deepEqual(inOrder(new Set([...ids].reverse()), menu.stations), ids, 'stations are sent in the restaurant’s own order');
 });
@@ -330,25 +333,12 @@ test('ready-made stations are offered until the restaurant has them, whatever th
   assert.deepEqual(missingPresets([{ id: '1', label: 'GRILL' }, { id: '2', label: 'Assembly' }]), ['Fryer', 'Prep', 'Pickup']);
 });
 
-test('setup comes in two parts, and every step has a screen', () => {
+test('every step the server keeps is in one that is shown, and each of those opens a screen', () => {
   const underway = fixture<SetupProgress>('setup-in-progress');
-  assert.deepEqual(underway.parts.map(partTitle), ['Part 1 · The kitchen is live', 'Part 2 · Every ingredient accounted for']);
-  assert.equal(setupSummary(underway), '7 of 11 steps done');
-  assert.equal(setupSummary({ ...underway, kitchenLive: true, completedCount: 9 }), 'The kitchen is live. Stock is next: 9 of 11 steps done.');
-  assert.equal(setupSummary(fixture<SetupProgress>('setup-complete')), 'Setup is complete. The kitchen is live and stock is being tracked.');
-  assert.deepEqual(underway.steps.map((s) => stepAddress(s.key)), [
-    '/setup/restaurant',
-    '/setup/pos',
-    '/setup/pos',
-    '/setup/pos',
-    '/setup/stations',
-    '/setup/categories',
-    '/setup/devices',
-    '/setup/team',
-    '/setup/test-ticket',
-    '/setup/recipes',
-    '/setup/opening-count',
-  ]);
+  const shown = [...kitchenGroups(underway), ...stockGroups(underway)];
+  // A restaurant is created with its name and hours, so that step is done before anyone sees the list.
+  assert.deepEqual(['location', ...shown.flatMap((group) => group.steps.map((step) => step.key))].sort(), underway.steps.map((step) => step.key).sort());
+  assert.deepEqual(shown.map((group) => groupAddress(group.key)), ['/setup/pos', '/menu', '/setup/team', '/setup/test-ticket', '/menu?show=without-recipe', '/setup/opening-count']);
   for (const item of fixture<SimState>('simpos-state').catalog.items) has(item, ['id', 'soldBy'], 'Simulated POS item');
 });
 

@@ -3,22 +3,21 @@ import { t } from '../../i18n.ts';
 import { ActionButton, Badge } from '../../ui/parts.tsx';
 import type { ActionRunner } from '../../model.ts';
 import { Bar } from '../../ui/wait.tsx';
-import { ConfirmSheet, ReasonSheet, Row, Screen, Section, StockBadge, useActions, useLoad, useOwner } from '../kit.tsx';
 import { alreadyKnown } from '../memory.ts';
-import { DISCARDED, knownReason } from '../day/words.ts';
+import { ReasonSheet, Row, Screen, Section, StockBadge, useActions, useLoad, useOwner } from '../kit.tsx';
+import { knownReason } from '../day/words.ts';
 import { display, signed } from '../quantity.ts';
 import { Link, useOpenedFrom } from '../router.tsx';
 import type { Part } from '../skeleton.tsx';
+import { useCounting } from './Count.tsx';
 import { Amount, Remark } from './parts.tsx';
-import { ConversionSheet, StockEntrySheet, ThresholdSheet, type StockEntry } from './StockSheets.tsx';
+import { ConversionSheet, RenameSheet, StockEntrySheet, ThresholdSheet, type StockEntry } from './StockSheets.tsx';
 import type { IngredientDetail, InventoryList, Movement, StockCount } from './types.ts';
-import { canReverse, countFinalized, countSaved, dateTime, type History, movementTitle, movementTrace, withNewest, withOlder, withOnHand } from './words.ts';
+import { canReverse, dateTime, type History, movementTitle, movementTrace, withNewest, withOlder, withOnHand } from './words.ts';
 
 const PAGE = { limit: '100' };
 
-type OpenSheet = { kind: 'entry'; entry: StockEntry } | { kind: 'conversion' } | { kind: 'threshold' } | { kind: 'reverse'; movement: Movement } | { kind: 'discard'; count: StockCount };
-
-const enterCount = (countId: string): OpenSheet => ({ kind: 'entry', entry: { kind: 'count', countId } });
+type OpenSheet = { kind: 'entry'; entry: StockEntry } | { kind: 'conversion' } | { kind: 'threshold' } | { kind: 'rename' } | { kind: 'reverse'; movement: Movement };
 
 /** What both screens of an ingredient do: read it, open a sheet over it, and say what was saved. */
 function useIngredient(ingredientId: string, known?: () => IngredientDetail | null) {
@@ -26,18 +25,7 @@ function useIngredient(ingredientId: string, known?: () => IngredientDetail | nu
   const load = useLoad<IngredientDetail>(`/inventory/${encodeURIComponent(ingredientId)}`, PAGE, undefined, known);
   const runner = useActions();
   const [sheet, setSheet] = useState<OpenSheet | null>(null);
-  /**
-   * A count in three steps (start, enter, finalize), for counting while deliveries and tickets
-   * keep moving stock. Starting one is always followed by entering it, so go straight there.
-   */
-  const startLongCount = async () => {
-    let countId: unknown;
-    await runner.run('open-count', async () => {
-      countId = (await owner.command('inventory.openCount', { ingredientId })).result?.countId;
-    });
-    if (typeof countId === 'string') setSheet(enterCount(countId));
-  };
-  return { owner, load, runner, sheet, setSheet, startLongCount };
+  return { owner, load, runner, sheet, setSheet };
 }
 
 const INGREDIENT_SHAPE: Part[] = [{ as: 'figures' }, { rows: 1, detail: 1 }];
@@ -52,7 +40,8 @@ function fromList(lists: InventoryList[], ingredientId: string): IngredientDetai
 /** The everyday screen: the figures, and the three things people record. */
 export function IngredientScreen({ ingredientId }: { ingredientId: string }) {
   const model = useOwner();
-  const { owner, load, runner, sheet, setSheet, startLongCount } = useIngredient(ingredientId, () => fromList(alreadyKnown<InventoryList>(model, '/inventory'), ingredientId));
+  const { owner, load, runner, sheet, setSheet } = useIngredient(ingredientId, () => fromList(alreadyKnown<InventoryList>(model, '/inventory'), ingredientId));
+  const counting = useCounting(ingredientId, load, runner);
   // What was used today and the pack sizes are not on the list. A sheet opened meanwhile gets them as they come.
   const partial = load.data !== null && load.at === null;
   // Opened from the list, from a portion's stock movements or from a recipe: back goes there.
@@ -60,24 +49,22 @@ export function IngredientScreen({ ingredientId }: { ingredientId: string }) {
   return (
     <Screen title={load.data?.ingredient.name ?? null} kind={t('Ingredient')} back={back} load={load} waiting={INGREDIENT_SHAPE} runner={runner} testId="ingredient">
       {(detail) => {
-        const { ingredient, counts } = detail;
+        const { ingredient } = detail;
         const unit = ingredient.baseUnit;
-        const open = counts.find((c) => c.status === 'open');
-        const count = () => {
-          if (open) setSheet(enterCount(open.id));
-          // Someone who may correct stock counts in one step: what is on the shelf now.
-          else if (owner.can('inventory.correct')) setSheet({ kind: 'entry', entry: { kind: 'countNow' } });
-          else void startLongCount();
-        };
         return (
           <>
             <Section footer={ingredient.estimated ? t('An estimate until you count.') : undefined}>
               <div className="s-summary">
-                <dl className="s-figures">
-                  <Figure label={t('On hand')} text={ingredient.onHand} unit={unit} testId="stock-on-hand" />
-                  <Figure label={t('Reserved')} text={ingredient.reserved} unit={unit} testId="stock-reserved" />
-                  <Figure label={t('Available')} text={ingredient.available} unit={unit} testId="stock-available" />
-                </dl>
+                <div className="s-level">
+                  <p data-testid="stock-on-hand">
+                    <span className="s-level-name">{t('On hand')}</span>
+                    <strong><Amount text={ingredient.onHand} unit={unit} /></strong>
+                  </p>
+                  <p className="s-held">
+                    <span data-testid="stock-reserved">{t('%@ held for open tickets', display(ingredient.reserved, unit))}</span>{' '}
+                    <span data-testid="stock-available">{t('%@ available', display(ingredient.available, unit))}</span>
+                  </p>
+                </div>
                 {ingredient.status === 'ok' && !ingredient.quarantined ? null : (
                   <div className="badges">
                     <StockBadge status={ingredient.status} />
@@ -88,7 +75,7 @@ export function IngredientScreen({ ingredientId }: { ingredientId: string }) {
                 {owner.can('inventory.manage') ? (
                   <div className="s-record">
                     <ActionButton title={t('Add stock')} icon="plus" onClick={() => setSheet({ kind: 'entry', entry: { kind: 'receive' } })} testId="action-receive" />
-                    <ActionButton title={t('Count')} icon="numbers" kind="plain" pending={runner.isPending('open-count')} onClick={count} testId="action-count" />
+                    <ActionButton title={t('Count')} icon="numbers" kind="plain" pending={counting.pending} onClick={counting.begin} testId="action-count" />
                     <ActionButton title={t('Waste')} icon="trash" kind="plain" onClick={() => setSheet({ kind: 'entry', entry: { kind: 'spoilage' } })} testId="action-spoilage" />
                   </div>
                 ) : null}
@@ -109,10 +96,11 @@ export function IngredientScreen({ ingredientId }: { ingredientId: string }) {
                 ) : null}
               </div>
             </Section>
-            {open ? <OpenCount count={open} unit={unit} runner={runner} onSheet={setSheet} /> : null}
             <Section>
-              <Row title={t('Details')} detail={t('History, pack sizes, warning level, recipes')} to={`/inventory/${ingredientId}/details`} testId="ingredient-details" />
+              <Row title={t('Details')} detail={t('Name, warning level, pack sizes, history')} to={`/inventory/${ingredientId}/details`} testId="ingredient-details" />
             </Section>
+            {counting.section}
+            {counting.sheets}
             <Sheets sheet={sheet} detail={detail} runner={runner} onClose={() => setSheet(null)} />
           </>
         );
@@ -123,7 +111,7 @@ export function IngredientScreen({ ingredientId }: { ingredientId: string }) {
 
 /** The records behind the figures. */
 export function IngredientDetailsScreen({ ingredientId }: { ingredientId: string }) {
-  const { owner, load, runner, sheet, setSheet, startLongCount } = useIngredient(ingredientId);
+  const { owner, load, runner, sheet, setSheet } = useIngredient(ingredientId);
   // The way back is called what this screen was opened from, until the ingredient says its name.
   const from = useOpenedFrom((path) => path === `/inventory/${ingredientId}`, { to: `/inventory/${ingredientId}`, label: t('Ingredient') });
   const manage = owner.can('inventory.manage');
@@ -133,8 +121,8 @@ export function IngredientDetailsScreen({ ingredientId }: { ingredientId: string
         const { ingredient, counts, conversions, reservations, usedByRecipes } = detail;
         const unit = ingredient.baseUnit;
         const threshold = ingredient.lowStockThreshold;
-        const open = counts.find((c) => c.status === 'open');
-        const closed = counts.filter((c) => c.status !== 'open');
+        // One that was canceled before an amount was typed says nothing about the stock.
+        const closed = counts.filter((c) => c.status !== 'open' && !(c.status === 'void' && c.observedQuantity === null));
         return (
           <>
             <Section title={t('Warning level')}>
@@ -150,12 +138,9 @@ export function IngredientDetailsScreen({ ingredientId }: { ingredientId: string
               />
             </Section>
 
-            {open ? <OpenCount count={open} unit={unit} runner={runner} onSheet={setSheet} /> : null}
-            {manage && !open ? (
-              <Section footer={t('For a long count. Relay keeps the deliveries and tickets that come in meanwhile.')}>
-                <div className="s-inset">
-                  <ActionButton title={t('Count while stock is moving')} icon="hash" kind="plain" pending={runner.isPending('open-count')} onClick={() => void startLongCount()} testId="action-count-long" />
-                </div>
+            {manage ? (
+              <Section title={t('Name')}>
+                <Row title={ingredient.name} trailing={<ActionButton title={t('Rename')} label={t('Rename %@', ingredient.name)} kind="plain" small onClick={() => setSheet({ kind: 'rename' })} testId="action-rename" />} testId="ingredient-called" />
               </Section>
             ) : null}
 
@@ -173,7 +158,7 @@ export function IngredientDetailsScreen({ ingredientId }: { ingredientId: string
             ) : null}
 
             {reservations.length > 0 ? (
-              <Section title={t('Reserved for tickets')} testId="reservations">
+              <Section title={t('Held for open tickets')} testId="reservations">
                 {reservations.map((r) => (
                   <Row
                     key={r.id}
@@ -211,15 +196,6 @@ export function IngredientDetailsScreen({ ingredientId }: { ingredientId: string
   );
 }
 
-function Figure({ label, text, unit, testId }: { label: string; text: string; unit: string; testId: string }) {
-  return (
-    <div data-testid={testId}>
-      <dt>{label}</dt>
-      <dd><Amount text={text} unit={unit} /></dd>
-    </div>
-  );
-}
-
 /** The sheets both screens open. Each one says on the screen below what it saved. */
 function Sheets({ sheet, detail, runner, onClose }: { sheet: OpenSheet | null; detail: IngredientDetail; runner: ActionRunner; onClose: () => void }) {
   const owner = useOwner();
@@ -236,9 +212,7 @@ function Sheets({ sheet, detail, runner, onClose }: { sheet: OpenSheet | null; d
           done={(result) => {
             const unit = ingredient.baseUnit;
             if (entry.kind === 'receive') runner.confirm(withOnHand(t('Stock added'), result, unit));
-            else if (entry.kind === 'spoilage') runner.confirm(withOnHand(t('Waste recorded'), result, unit));
-            else if (entry.kind === 'count') runner.confirm(t('Counted amount saved. Finalize the count to apply it.'));
-            else runner.confirm(withOnHand(countSaved(result, unit), result, unit));
+            else runner.confirm(withOnHand(t('Waste recorded'), result, unit));
           }}
         />
       );
@@ -247,6 +221,8 @@ function Sheets({ sheet, detail, runner, onClose }: { sheet: OpenSheet | null; d
       return <ConversionSheet ingredient={ingredient} onClose={onClose} done={(pack) => runner.confirm(t('Pack size saved: 1 %@ is %@', pack.name, display(pack.amount, ingredient.baseUnit)))} />;
     case 'threshold':
       return <ThresholdSheet ingredient={ingredient} onClose={onClose} done={(level) => runner.confirm(level === null ? t('Low-stock warning turned off') : t('Low-stock warning set at %@', display(level, ingredient.baseUnit)))} />;
+    case 'rename':
+      return <RenameSheet ingredient={ingredient} onClose={onClose} done={(name) => runner.confirm(t('Renamed to %@', name))} />;
     case 'reverse': {
       let reversed: Record<string, unknown> | undefined;
       return (
@@ -263,56 +239,9 @@ function Sheets({ sheet, detail, runner, onClose }: { sheet: OpenSheet | null; d
         />
       );
     }
-    case 'discard':
-      return (
-        <ConfirmSheet
-          title={t('Discard this count?')}
-          message={t('%@ stays at %@ on hand. Relay doesn’t use what you counted.', ingredient.name, display(ingredient.onHand, ingredient.baseUnit))}
-          confirm={t('Discard count')}
-          cancel={t('Keep counting')}
-          act={() => owner.command('inventory.voidCount', { countId: sheet.count.id, reason: DISCARDED })}
-          done={() => runner.confirm(t('Count discarded. On hand stays as it was.'))}
-          onClose={onClose}
-        />
-      );
     default:
       return null;
   }
-}
-
-function OpenCount({ count, unit, runner, onSheet }: { count: StockCount; unit: string; runner: ActionRunner; onSheet: (sheet: OpenSheet) => void }) {
-  const owner = useOwner();
-  const counted = count.observedQuantity;
-  const finalize = async () => {
-    let result: Record<string, unknown> | undefined;
-    const ok = await runner.run('finalize', async () => {
-      result = (await owner.command('inventory.finalizeCount', { countId: count.id })).result;
-    });
-    if (ok) runner.confirm(countFinalized(result, unit));
-  };
-  return (
-    <Section title={t('Count in progress')} testId="count-open" footer={t('Relay keeps what you received or used after the count started.')}>
-      <Row title={t('Expected when the count started')} value={display(count.expectedAtCutoff, unit)} testId="count-expected" />
-      {counted !== null ? <Row title={t('Counted')} value={display(counted, unit)} testId="count-observed" /> : null}
-      {counted !== null && count.timing === 'ambiguous' ? <Remark icon="question" tone="warning">{t('Stock moved during the count and it’s unclear whether it was included.')}</Remark> : null}
-      {counted !== null && !owner.can('inventory.correct') ? <Remark icon="info">{t('An owner or manager finalizes this count.')}</Remark> : null}
-      {owner.can('inventory.manage') ? (
-        <div className="s-inset s-inset-row">
-          {counted !== null && owner.can('inventory.correct') ? (
-            <ActionButton
-              title={t('Finalize count')}
-              icon="seal"
-              pending={runner.isPending('finalize')}
-              onClick={() => void finalize()}
-              testId="count-finalize"
-            />
-          ) : null}
-          <ActionButton title={counted === null ? t('Enter counted amount') : t('Change counted amount')} icon="pencil" kind={counted === null ? 'action' : 'plain'} onClick={() => onSheet(enterCount(count.id))} testId="count-record" />
-          <ActionButton title={t('Discard this count')} kind="plain" onClick={() => onSheet({ kind: 'discard', count })} testId="count-discard" />
-        </div>
-      ) : null}
-    </Section>
-  );
 }
 
 function PastCount({ count, unit }: { count: StockCount; unit: string }) {

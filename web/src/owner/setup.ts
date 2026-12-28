@@ -17,6 +17,12 @@ export const toMore = {
     return t('More');
   },
 };
+export const toMenu = {
+  to: '/menu',
+  get label() {
+    return t('Menu');
+  },
+};
 export const toRestaurant = {
   to: '/setup/restaurant',
   get label() {
@@ -36,7 +42,7 @@ export const toChecklist = {
   },
 };
 
-const LEADS_HERE = new Set(['/setup', '/setup/more', '/setup/restaurant', '/menu', '/setup/checklist', '/setup/categories', '/setup/stations', '/setup/menu', '/setup/recipes', '/today', '/overview', '/inventory']);
+const LEADS_HERE = new Set(['/setup', '/setup/more', '/setup/restaurant', '/menu', '/setup/checklist', '/setup/stations', '/today', '/overview', '/inventory']);
 
 /** `otherwise` is where back goes when the screen was opened by its address. */
 export const useBackToSetup = (otherwise = toSetup): { to: string; label: string } => useOpenedFrom((path) => LEADS_HERE.has(path), otherwise);

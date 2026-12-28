@@ -63,6 +63,5 @@ export const oldAddresses: OwnerRoute[] = (
     ['/days', (query) => (query.get('day') ? `/today?day=${encodeURIComponent(query.get('day') ?? '')}` : '/today')],
     ['/today/low', (_, can) => (can('inventory.view') ? '/inventory?show=attention' : '/today')],
     ['/today/waste', () => '/today/remakes'],
-    ['/menu', (query) => (query.get('show') === 'without-recipe' ? '/setup/recipes' : '/setup/categories')],
   ] satisfies [string, Way][]
 ).map(([path, way]) => ({ path, render: () => <SentOn way={way} /> }));

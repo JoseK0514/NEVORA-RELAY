@@ -1001,7 +1001,6 @@ export const MANAGE = {
     'Dale este código a %@. En su propio teléfono abre Relay y toca “Tengo un código”.',
   'Joining the team': 'Unirme al equipo',
   'Kitchen screens': 'Pantallas de cocina',
-  'Menu': 'Menú',
   'More': 'Más',
   'Name, hours and late tickets': 'Nombre, horario y comandas tarde',
   'Name, hours, late tickets and POS': 'Nombre, horario, comandas tarde y punto de venta',

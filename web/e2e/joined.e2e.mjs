@@ -22,7 +22,7 @@ const shot = async (page, name) => {
   await page.screenshot({ path: join(OUT, `${name}.png`) });
 };
 const save = async (page, sheet) => {
-  await id(page, 'sheet-confirm').click();
+  await id(page, sheet).getByTestId('sheet-confirm').click();
   await id(page, sheet).waitFor({ state: 'detached' });
 };
 /** The way back always leads to the screen this one was opened from. */
@@ -73,17 +73,17 @@ async function signUpAndSetUp(page) {
 
   // Stations, and where each dish is made, are both on the menu.
   await id(page, 'setup-stations').click();
-  await page.waitForURL((url) => ['/owner/menu', '/owner/setup/categories'].includes(url.pathname));
-  await back(page, '/setup/checklist');
-  await go(page, '/setup/stations');
+  await at(page, '/menu');
+  await id(page, 'menu-add-stations').click();
+  await at(page, '/setup/stations');
   await id(page, 'preset-Grill').click();
   await id(page, 'station-Grill').waitFor();
-  await go(page, '/setup/categories');
+  await back(page, '/menu');
   await id(page, 'category-Mains').click();
   await id(page, 'category-station-Grill').check();
   await save(page, 'category-sheet');
-  await go(page, '/setup/checklist');
-  check((await text(page, 'setup-stations')).includes('Next: choose where each dish is made'), 'with stations there and one of the categories sent, the step says what is left of it');
+  await back(page, '/setup/checklist');
+  await eventually(async () => (await text(page, 'setup-stations')).includes('Next: choose where each dish is made'), true, 'with stations there and one of the categories sent, the step says what is left of it');
 
   say('== The first ticket');
   await id(page, 'setup-test').click();
@@ -96,9 +96,9 @@ async function signUpAndSetUp(page) {
 async function recipeAndCount(page, server) {
   say('== A recipe, from the checklist');
   await id(page, 'setup-recipes').click();
-  await page.waitForURL((url) => ['/owner/menu', '/owner/setup/recipes'].includes(url.pathname));
-  await go(page, '/setup/recipes');
-  await id(page, 'bestseller-Burger').click();
+  await at(page, '/menu?show=without-recipe');
+  await id(page, 'menu-Burger').click();
+  await id(page, 'menu-write-recipe').click();
   for (const [i, [name, unit, amount]] of [['Ground beef', 'kg', '0.150'], ['Buns', 'each', '1']].entries()) {
     if (i > 0) await id(page, 'add-component').click();
     const component = id(page, 'component').nth(i);
@@ -113,7 +113,9 @@ async function recipeAndCount(page, server) {
   await readAgain(page, '/menu', () => server.command('config.createStation', { label: 'Pass-through' }));
   same(await id(page, 'component').first().getByTestId('component-amount').inputValue(), '0.150', 'a change elsewhere leaves a half-written recipe alone');
   await save(page, 'recipe-editor');
-  await eventually(() => text(page, 'coverage-summary').then((t) => t.startsWith('1 of ')), true, 'one item tracks stock');
+  await save(page, 'menu-item-sheet');
+  await eventually(() => text(page, 'coverage-summary').then((t) => t.startsWith('1 of ')), true, 'one dish tracks stock');
+  await back(page, '/setup/checklist');
 
   say('== The opening count, typed while something changes elsewhere');
   await go(page, '/setup/opening-count');
@@ -149,10 +151,10 @@ async function theBurgers(browser, page, server) {
   // The owner keeps the ingredient open: every number that follows arrives without a reload.
   await id(page, 'tab-inventory').click();
   await id(page, 'ingredient-Ground beef').click();
-  await eventually(() => text(page, 'stock-reserved'), 'Reserved 0.45 kg', 'held for this ticket and the first one');
+  await eventually(() => text(page, 'stock-reserved'), '0.45 kg held for open tickets', 'held for this ticket and the first one');
   await twoBurgersAndAReplacement(line, server, ticket, { beef: 'Ground beef', buns: 'Buns', perBurger: 0.15 });
   await eventually(() => text(page, 'stock-on-hand'), 'On hand 9.55 kg', 'beef on the open screen: 10 less three portions, never four');
-  await eventually(() => text(page, 'stock-reserved'), 'Reserved 0.15 kg', 'only the first ticket still holds any');
+  await eventually(() => text(page, 'stock-reserved'), '0.15 kg held for open tickets', 'only the first ticket still holds any');
   await shot(page, '02-ingredient-after');
   await measure(page, 'ingredient after the burgers');
 
@@ -228,13 +230,13 @@ async function whatThePartsShare(browser, page, server) {
   same(await amount.inputValue(), '2.5', 'and the amount being typed stays');
   await page.keyboard.press('Escape');
 
-  say('== Recipes belong to the Inventory tab');
+  say('== Recipes belong to the menu, in the Setup tab');
   await go(page, '/recipes');
   await id(page, 'recipe-Burger').waitFor();
-  same(await id(page, 'tab-inventory').getAttribute('aria-current'), 'page', 'the Inventory tab on /recipes');
+  same(await id(page, 'tab-setup').getAttribute('aria-current'), 'page', 'the Setup tab on /recipes');
   await id(page, 'recipe-Burger').click();
   await id(page, 'recipe-components').waitFor();
-  same(await id(page, 'tab-inventory').getAttribute('aria-current'), 'page', 'the Inventory tab on one recipe');
+  same(await id(page, 'tab-setup').getAttribute('aria-current'), 'page', 'the Setup tab on one recipe');
 
   say('== On a phone, a message leaves the tab bar free');
   const phone = await (await browser.newContext({ ...PHONE, locale: 'en-US' })).newPage();

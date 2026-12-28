@@ -47,7 +47,7 @@ const turnsFrom = (page) => page.evaluate(() => {
 });
 
 /** Every owner screen of the practice kitchen that has something to show. */
-const SCREENS = ['/today', '/today/completed', '/orders', '/today/report', '/overview', '/kitchen', '/inventory', '/recipes', '/setup', '/setup/menu', '/setup/categories', '/setup/stations', '/setup/recipes', '/setup/opening-count', '/setup/more', '/setup/account', '/setup/team', '/setup/email', '/setup/password', '/setup/recovery-code', '/setup/sign-ins', '/setup/pin', '/setup/restaurant', '/setup/problems', '/setup/audit', '/setup/export', '/setup/recovery', '/setup/nothing-here'];
+const SCREENS = ['/today', '/today/completed', '/orders', '/today/report', '/overview', '/kitchen', '/inventory', '/recipes', '/setup', '/menu', '/setup/stations', '/menu?show=without-recipe', '/setup/opening-count', '/setup/more', '/setup/account', '/setup/team', '/setup/email', '/setup/password', '/setup/recovery-code', '/setup/sign-ins', '/setup/pin', '/setup/restaurant', '/setup/problems', '/setup/audit', '/setup/export', '/setup/recovery', '/setup/nothing-here'];
 
 async function everyScreen(browser, shape, name, order, language = 'en') {
   const page = await (await browser.newContext({ ...shape, locale: language === 'es' ? 'es-MX' : 'en-US' })).newPage();
@@ -192,7 +192,7 @@ await run({ name: 'demo', database: 'relay_test_webdemo', seed: false, folders: 
   same((await server.stock('Ground beef')).onHand, 6, 'beef on its shelf');
   await eventually(async () => (await server.get('/orders')).orders.length, 2, 'orders in it');
   await id(page, 'tab-inventory').click();
-  check((await text(page, 'ingredient-Ground beef')).includes('On hand 6 kg'), 'the screen shows the full shelf, not the old one');
+  check((await text(page, 'ingredient-Ground beef')).startsWith('Ground beef 6 kg on hand'), 'the screen shows the full shelf, not the old one');
   await id(line, 'pairing-code').waitFor({ timeout: 45_000 });
   check(true, 'the screen paired to the old one is unpaired');
   await shot(line, '03-pairing');
@@ -206,7 +206,7 @@ await run({ name: 'demo', database: 'relay_test_webdemo', seed: false, folders: 
   same(await place(other), SHOWN, 'the other window, still signed in, is in');
   await eventually(() => other.evaluate(() => sessionStorage.getItem('relay.owner.place')), server.locationId, 'and that is the new one');
   await id(other, 'tab-inventory').click();
-  check((await text(other, 'ingredient-Ground beef')).includes('On hand 6 kg'), 'with the full shelf');
+  check((await text(other, 'ingredient-Ground beef')).startsWith('Ground beef 6 kg on hand'), 'with the full shelf');
   await sleep(2500);
   same(await id(other, 'connection-banner').count(), 0, 'notices that it is reconnecting');
   await other.context().close();

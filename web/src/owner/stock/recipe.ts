@@ -93,7 +93,8 @@ type Send = (type: string, payload: Record<string, unknown>) => Promise<{ result
 export class RecipePublisher {
   private readonly send: Send;
   private readonly menuItemId: string | null;
-  private recipeId: string | null;
+  /** The recipe that was published, once it was. */
+  recipeId: string | null;
   private published: string | null = null;
 
   constructor(send: Send, recipeId: string | null, menuItemId: string | null) {

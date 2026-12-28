@@ -150,7 +150,7 @@ await run({ name: 'states', database: 'relay_test_webstates', folders: ['loading
   const ingredient = (await api.get('/inventory')).ingredients[0];
   const recipe = (await api.get('/recipes')).recipes[0];
   const NAMED = { [`/orders/${order.id}`]: `#${order.displayReference}`, [`/inventory/${ingredient.id}`]: ingredient.name, [`/recipes/${recipe.id}`]: recipe.name };
-  const SCREENS = ['/today', '/today/completed', '/orders', '/today/report', '/today?day=2026-01-05', '/overview', '/kitchen', '/inventory', '/recipes', '/setup', '/setup/checklist', '/setup/menu', '/setup/categories', '/setup/stations', '/setup/recipes', '/setup/opening-count', '/setup/more', '/setup/account', '/setup/support', '/setup/team', '/setup/email', '/setup/password', '/setup/recovery-code', '/setup/sign-ins', '/setup/delete-account', '/setup/pos', '/setup/restaurant', '/setup/problems', '/setup/audit', '/setup/export', '/setup/recovery', '/setup/simulated-pos', `/inventory/${ingredient.id}/details`, ...Object.keys(NAMED)];
+  const SCREENS = ['/today', '/today/completed', '/orders', '/today/report', '/today?day=2026-01-05', '/overview', '/kitchen', '/inventory', '/recipes', '/setup', '/setup/checklist', '/menu', '/setup/stations', '/menu?show=without-recipe', '/setup/opening-count', '/setup/more', '/setup/account', '/setup/support', '/setup/team', '/setup/email', '/setup/password', '/setup/recovery-code', '/setup/sign-ins', '/setup/delete-account', '/setup/pos', '/setup/restaurant', '/setup/problems', '/setup/audit', '/setup/export', '/setup/recovery', '/setup/simulated-pos', `/inventory/${ingredient.id}/details`, ...Object.keys(NAMED)];
 
   for (const [name, shape, colorScheme] of [['tablet', TABLET, 'light'], ['phone', PHONE, 'dark']]) {
     say(`== Every owner screen opened with slow answers, on a ${name}`);
@@ -185,19 +185,20 @@ await run({ name: 'states', database: 'relay_test_webstates', folders: ['loading
   }
 
   say('== From a row to its screen and back, with slow answers');
-  const page = await (await browser.newContext({ ...PHONE, locale: 'en-US' })).newPage();
+  // A low window, so that the few ingredients there are do not all fit in it.
+  const page = await (await browser.newContext({ ...PHONE, viewport: { width: 390, height: 480 }, locale: 'en-US' })).newPage();
   watch(page, 'owner');
   await page.addInitScript(observe);
   await signIn(page);
   await page.goto(`${OWNER}/inventory`);
   await settled(page);
   same(await page.evaluate(() => getComputedStyle(document.querySelector('.o-main')).getPropertyValue('--none') || document.querySelectorAll('.loading').length), 0, 'placeholders left once a screen has loaded');
-  const last = page.locator('.s-stock').last();
+  const last = page.locator('[data-testid^="ingredient-"]').last();
   await last.scrollIntoViewIfNeeded();
   const at = await page.evaluate(() => scrollY);
   check(at > 0, `the list is scrolled down before a row is opened: ${at} pixels`);
   let answer = await slow(page, 1500);
-  const name = (await last.locator('.s-stock-name').innerText()).trim();
+  const name = (await last.locator('.o-row-title').innerText()).trim();
   await last.click();
   await page.locator('.o-screen h1', { hasText: name }).waitFor({ timeout: 1000 });
   check((await page.locator('.loading').count()) > 0, `“${name}” is the title before its screen has loaded`);
@@ -209,7 +210,7 @@ await run({ name: 'states', database: 'relay_test_webstates', folders: ['loading
   await settled(page);
   await still(page, 'when the rest of an ingredient arrives');
   await id(page, 'back').click();
-  await page.locator('.s-stock').last().waitFor({ timeout: 1000 });
+  await page.locator(`[data-testid="ingredient-${name}"]`).waitFor({ timeout: 1000 });
   same(await page.locator('.loading').count(), 0, 'placeholders on the way back: the list is there at once');
   await eventually(() => page.evaluate(() => scrollY), at, 'the list is where it was left, pixels from the top');
   same(await page.locator('.o-main').getAttribute('data-step'), 'back', 'the step out of a screen');
@@ -220,11 +221,11 @@ await run({ name: 'states', database: 'relay_test_webstates', folders: ['loading
   same(await page.evaluate(() => window.turns.splice(0).join()), 'on', 'pages turned by going forward again');
   same(await page.evaluate(() => window.left.splice(0).join()), `${at}`, 'where the list is when it is left by going forward: it does not jump first');
   await page.goBack();
-  await page.locator('.s-stock').last().waitFor({ timeout: 1000 });
+  await page.locator(`[data-testid="ingredient-${name}"]`).waitFor({ timeout: 1000 });
   same(await page.evaluate(() => window.left.splice(0).join()), '0', 'where the ingredient is when it is left by going back');
   await eventually(() => page.evaluate(() => Math.round(scrollY)), at, 'the list is where it was left again');
   await page.reload();
-  await page.locator('.s-stock').last().waitFor();
+  await page.locator(`[data-testid="ingredient-${name}"]`).waitFor();
   await eventually(() => page.evaluate(() => Math.round(scrollY)), at, 'and it stays there when the browser loads the page again');
   for (const [list, row, there] of [['/recipes', `a[href$="/recipes/${recipe.id}"]`, 'Versions'], ['/orders', `a[href$="/orders/${order.id}"]`, 'Placed']]) {
     await page.goto(`${OWNER}${list}`);
@@ -241,7 +242,7 @@ await run({ name: 'states', database: 'relay_test_webstates', folders: ['loading
   await settled(page);
   await answer();
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.locator('.s-stock').last().click();
+  await page.locator('[data-testid^="ingredient-"]').last().click();
   same(await page.locator('.o-screen').evaluate((el) => getComputedStyle(el).animationName), 'arrive', 'with reduced motion a screen only fades');
   same(await page.evaluate(() => window.turns.length), 0, 'and no page is turned');
   await page.emulateMedia({ reducedMotion: 'no-preference' });

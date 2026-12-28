@@ -1,33 +1,23 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { t } from '../../i18n.ts';
-import { ActionButton, Badge, Icon } from '../../ui/parts.tsx';
-import { Empty, Field, FormSheet, LinkButton, Row, Screen, Section, StockBadge, useActions, useLoad, useOwner } from '../kit.tsx';
-import { amount, BASE_UNITS, display, parseInput, unitLabel, usualWeight } from '../quantity.ts';
-import { Link, useQuery } from '../router.tsx';
+import { ActionButton, Badge } from '../../ui/parts.tsx';
+import { Empty, Field, FormSheet, Row, Screen, Section, StockBadge, useActions, useLoad, useOwner } from '../kit.tsx';
+import { BASE_UNITS, display, parseInput, unitLabel, usualWeight } from '../quantity.ts';
 import type { Part } from '../skeleton.tsx';
-import { Amount, AmountField, Remark, Segments, Select, TextField, wrongAmount } from './parts.tsx';
+import { AmountField, SearchField, Select, TextField, useSearch, wrongAmount } from './parts.tsx';
 import type { InventoryIngredient, InventoryList } from './types.ts';
-import { shownIngredients } from './words.ts';
+import { checkFirst, namesMatching, stockLine, theRest } from './words.ts';
 
-const INVENTORY_SHAPE: Part[] = [{ as: 'search' }, { as: 'stock', rows: 6 }];
+const INVENTORY_SHAPE: Part[] = [{ as: 'search', end: false }, { rows: 6, detail: 1 }];
 
-/** Stock by ingredient. On hand, reserved and available are always three separate numbers. */
+/** Stock by ingredient: what runs low first, then the rest by name. */
 export function InventoryScreen() {
   const owner = useOwner();
   const load = useLoad<InventoryList>('/inventory');
   const runner = useActions();
   const [adding, setAdding] = useState(false);
-  // In the address, so that coming back from an ingredient finds the same list.
-  const [query, setQuery] = useQuery();
-  const filter = query.get('show') === 'attention' ? 'attention' : 'all';
-  const setFilter = (next: string) => setQuery({ show: next === 'all' ? '' : next });
-  const [search, setSearch] = useState(() => query.get('q') ?? '');
-  const kept = query.get('q') ?? '';
-  useEffect(() => {
-    if (search.trim() === kept) return;
-    const timer = setTimeout(() => setQuery({ q: search.trim() }), 250);
-    return () => clearTimeout(timer);
-  });
+  const [search, setSearch] = useSearch();
+  const manage = owner.can('inventory.manage');
   return (
     <Screen
       title={t('Inventory')}
@@ -35,77 +25,41 @@ export function InventoryScreen() {
       waiting={INVENTORY_SHAPE}
       runner={runner}
       testId="inventory"
-      actions={
-        <>
-          {owner.canAny(['recipes.manage', 'config.manage', 'inventory.view']) ? <LinkButton title={t('Recipes')} icon="book" small to="/recipes" testId="inventory-recipes" /> : null}
-          {owner.can('inventory.manage') ? <ActionButton title={t('Add ingredient')} icon="plus" small onClick={() => setAdding(true)} testId="add-ingredient" /> : null}
-        </>
-      }
+      actions={manage ? <ActionButton title={t('Add ingredient')} icon="plus" small onClick={() => setAdding(true)} testId="add-ingredient" /> : undefined}
     >
-      {(inventory) => {
-        const shown = shownIngredients(inventory.ingredients, filter === 'attention', search);
-        const long = shown.some((i) => [i.onHand, i.reserved, i.available].some((text) => amount(text).length > 9));
+      {({ ingredients, missingCoverage }) => {
+        const shown = namesMatching(ingredients, (i) => i.name, search);
+        const low = checkFirst(shown);
+        const rest = theRest(shown);
         return (
           <>
-            {inventory.ingredients.length === 0 ? (
+            {ingredients.length === 0 ? (
               <Section>
                 <Empty title={t('No ingredients yet')} icon="package">
                   {t('Add the ingredients your recipes use, with what you have on hand today.')}
-                  {owner.can('inventory.manage') ? <ActionButton title={t('Add ingredient')} onClick={() => setAdding(true)} testId="add-first-ingredient" /> : null}
+                  {manage ? <ActionButton title={t('Add ingredient')} onClick={() => setAdding(true)} testId="add-first-ingredient" /> : null}
                 </Empty>
               </Section>
             ) : (
-              <>
-                <div className="s-tools">
-                  <label className="o-search">
-                    <span className="sr-only">{t('Search ingredients')}</span>
-                    <Icon name="search" size={18} />
-                    <input type="search" placeholder={t('Ingredient')} autoComplete="off" value={search} onChange={(event) => setSearch(event.target.value)} data-testid="inventory-search" />
-                  </label>
-                  <Segments label={t('Show')} value={filter} onChange={setFilter} options={[{ value: 'all', label: t('All') }, { value: 'attention', label: t('Stock alerts') }]} testId="inventory-filter" />
-                </div>
-                <Section footer={t('These are estimates until you count.')}>
-                  {shown.length > 0 ? (
-                    <div className={long ? 's-stock-list s-stock-long' : 's-stock-list'}>
-                      <div className="s-stock s-stock-head" aria-hidden="true">
-                        <span>{t('Ingredient')}</span>
-                        <span>{t('On hand')}</span>
-                        <span>{t('Reserved')}</span>
-                        <span>{t('Available')}</span>
-                      </div>
-                      <ul>
-                        {shown.map((ingredient) => (
-                          <li key={ingredient.id}>
-                            <IngredientRow ingredient={ingredient} />
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  ) : search.trim() ? (
-                    <Empty title={t('No results for “%@”', search.trim())}>{t('Check the spelling or try a new search.')}</Empty>
-                  ) : (
-                    <Remark icon="done" tone="good" testId="no-alerts">{t('No stock alerts')}</Remark>
-                  )}
-                </Section>
-              </>
+              <SearchField label={t('Search ingredients')} placeholder={t('Ingredient')} value={search} onChange={setSearch} testId="inventory-search" />
             )}
-            {inventory.missingCoverage.length > 0 ? (
-              <Section title={t('Menu items not fully set up')} testId="missing-coverage">
-                {inventory.missingCoverage.map((item) => (
-                  <Row
-                    key={item.menuItemId}
-                    title={item.name}
-                    detail={
-                      <>
-                        {item.missingRecipe ? <span className="s-lack"><Icon name="question" size={16} /> {t('No recipe: selling this doesn’t change stock')}</span> : null}
-                        {item.unrouted ? <span className="s-lack"><Icon name="routing" size={16} /> {t('No station: tickets for this are blocked')}</span> : null}
-                      </>
-                    }
-                  />
-                ))}
-                {owner.canAny(['recipes.manage', 'config.manage']) ? <Row title={t('Fix in Menu and routing')} to="/setup/menu" testId="fix-coverage" /> : null}
+            {ingredients.length > 0 && shown.length === 0 ? (
+              <Section>
+                <Empty title={t('No results for “%@”', search.trim())}>{t('Check the spelling or try a new search.')}</Empty>
               </Section>
             ) : null}
+            {low.length > 0 ? (
+              <Section title={t('Running low')} testId="stock-low">
+                <Ingredients of={low} />
+              </Section>
+            ) : null}
+            {rest.length > 0 ? (
+              // With nothing above it, it is simply the list.
+              <Section title={low.length > 0 ? t('Everything else') : undefined} footer={t('These are estimates until you count.')} testId="stock-rest">
+                <Ingredients of={rest} />
+              </Section>
+            ) : null}
+            {search.trim() ? null : <WithoutRecipe dishes={missingCoverage} />}
             {adding ? <AddIngredientSheet onClose={() => setAdding(false)} done={(name, onHand) => runner.confirm(t('Ingredient added: %@, %@ on hand', name, onHand))} /> : null}
           </>
         );
@@ -114,27 +68,52 @@ export function InventoryScreen() {
   );
 }
 
-function IngredientRow({ ingredient }: { ingredient: InventoryIngredient }) {
-  const { baseUnit: unit, status } = ingredient;
-  const tone = status === 'negative' ? ' tone-critical' : status === 'low' ? ' tone-warning' : '';
+const Ingredients = ({ of }: { of: InventoryIngredient[] }) =>
+  of.map((ingredient) => (
+    <Row
+      key={ingredient.id}
+      to={`/inventory/${ingredient.id}`}
+      named={ingredient.name}
+      title={ingredient.name}
+      detail={<span className="s-tabular">{stockLine(ingredient)}</span>}
+      // Low is what its section says. These two ask for something else.
+      trailing={ingredient.quarantined ? <Badge text={t('Needs recovery review')} tone="critical" /> : ingredient.status === 'negative' ? <StockBadge status={ingredient.status} /> : undefined}
+      testId={`ingredient-${ingredient.name}`}
+    />
+  ));
+
+/** The dishes stock leaves out are finished in Menu. Somebody who may see stock but not the menu reads which they are, and the recipes, from here. */
+function WithoutRecipe({ dishes }: { dishes: InventoryList['missingCoverage'] }) {
+  const seesMenu = useOwner().canAny(['recipes.manage', 'config.manage', 'pos.manage']);
+  const count = dishes.filter((dish) => dish.missingRecipe).length;
+  if (seesMenu)
+    return count === 0 ? null : (
+      <Section>
+        <Row title={count === 1 ? t('1 dish doesn’t track stock') : t('%lld dishes don’t track stock', count)} to="/menu?show=without-recipe" testId="missing-coverage" />
+      </Section>
+    );
   return (
-    <Link to={`/inventory/${ingredient.id}`} named={ingredient.name} className="s-stock o-row-link" data-testid={`ingredient-${ingredient.name}`}>
-      <span className="s-stock-name">
-        <strong>{ingredient.name}</strong>
-        {status === 'negative' || status === 'low' ? <StockBadge status={status} /> : null}
-        {ingredient.openCountId ? <Badge text={t('Count in progress')} tone="info" /> : null}
-        {ingredient.quarantined ? <Badge text={t('Needs recovery review')} tone="critical" /> : null}
-      </span>
-      <span className="s-cell">
-        <span className="s-cell-label">{t('On hand')}</span> <span><Amount text={ingredient.onHand} unit={unit} /></span>
-      </span>
-      <span className="s-cell">
-        <span className="s-cell-label">{t('Reserved')}</span> <span><Amount text={ingredient.reserved} unit={unit} /></span>
-      </span>
-      <span className={`s-cell s-cell-main${tone}`}>
-        <span className="s-cell-label">{t('Available')}</span> <span><Amount text={ingredient.available} unit={unit} /></span>
-      </span>
-    </Link>
+    <>
+      <Section>
+        <Row icon="book" title={t('Recipes')} to="/recipes" testId="inventory-recipes" />
+      </Section>
+      {dishes.length > 0 ? (
+        <Section title={t('Menu items not fully set up')} footer={t('The owner or a manager can finish them in Menu.')} testId="not-set-up">
+          {dishes.map((dish) => (
+            <Row
+              key={dish.menuItemId}
+              title={dish.name}
+              detail={
+                <>
+                  {dish.missingRecipe ? <span className="s-line">{t('No recipe · stock not tracked')}</span> : null}
+                  {dish.unrouted ? <span className="s-line">{t('No station · tickets will be blocked')}</span> : null}
+                </>
+              }
+            />
+          ))}
+        </Section>
+      ) : null}
+    </>
   );
 }
 

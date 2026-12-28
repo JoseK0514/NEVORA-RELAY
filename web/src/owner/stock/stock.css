@@ -4,52 +4,24 @@
 .s-soft { color: var(--quiet); font-weight: 500; }
 .s-inset { padding: 14px 18px; }
 .s-inset-row { display: flex; flex-wrap: wrap; gap: 10px; }
-.o-row + .s-inset, .s-remark + .s-inset { border-top: 1px solid var(--line); }
+.o-row + .s-inset, .s-remark + .s-inset, .s-inset + .s-inset { border-top: 1px solid var(--line); }
 .s-remark { display: flex; align-items: flex-start; gap: 10px; padding: 14px 18px; font-weight: 500; }
 .s-remark > .icon { margin-top: 2px; }
-.s-lack { display: flex; align-items: flex-start; gap: 7px; }
-.s-lack > .icon { margin-top: 2px; }
 
-/* The list of ingredients: a name, then three numbers. The numbers of a column end on one line,
-   under the end of its heading, and the units start on the next: every row uses the columns of
-   the list, so a longer number or unit widens its column for all of them. */
 .s-tools { display: flex; flex-wrap: wrap; gap: 12px; }
 .s-tools .o-search { flex: 1 1 240px; }
+.s-tools-note { flex: 1 1 100%; padding-inline: 18px; color: var(--quiet); font-size: 0.94rem; }
 .s-count-line input::placeholder { color: var(--quiet); opacity: 1; }
-.s-stock-list { display: grid; grid-template-columns: minmax(7rem, 1fr) repeat(3, auto auto); }
-.s-stock-list > ul, .s-stock-list li, .s-stock, .s-cell { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; }
-.s-stock { align-items: center; min-height: 64px; padding: 12px 18px; color: inherit; text-decoration: none; }
-.s-stock-head { min-height: 44px; padding-block: 8px; border-bottom: 1px solid var(--line); color: var(--quiet); font-size: 0.82rem; font-weight: 600; }
-.s-stock-head span:not(:first-child) { padding-inline-start: 1rem; text-align: end; white-space: nowrap; }
-.s-stock-head span:nth-child(2) { grid-column: 2; }
-.s-stock-head span:nth-child(3) { grid-column: 4; }
-.s-stock-head span:nth-child(4) { grid-column: 6; }
-.o-card > ul:not([class]) > li + li, .s-stock-list > ul > li + li { border-top: 1px solid var(--line); }
-.s-stock-name { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; overflow-wrap: anywhere; }
-.s-stock-name strong { font-weight: 600; }
-.s-cell { grid-column: span 2; align-items: baseline; padding-inline-start: 1rem; text-align: end; color: var(--quiet); }
-.s-cell > span:last-child { display: contents; }
-.s-cell-main { color: var(--text); font-weight: 700; }
-.s-cell-main.tone-critical { color: var(--critical); }
-.s-cell-main.tone-warning { color: var(--warning); }
-.s-cell .s-number, .s-cell .s-unit { white-space: nowrap; }
-/* With numbers this long the name has a line of its own above them. */
-.s-stock-long { grid-template-columns: minmax(0, 1fr) repeat(3, auto auto); }
-.s-stock-long .s-stock-head span:first-child { visibility: hidden; width: 0; height: 1px; overflow: hidden; }
-.s-stock-long .s-stock-name { grid-column: 1 / -1; }
-.s-stock-long .s-cell:nth-child(2) { grid-column: 2 / span 2; }
-.s-cell .s-unit { padding-inline-start: 0.4em; text-align: start; font-size: 0.82rem; font-weight: 500; color: var(--quiet); }
-.s-cell-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.o-card > ul:not([class]) > li + li { border-top: 1px solid var(--line); }
 
 /* One ingredient */
 .s-summary { display: grid; gap: 20px; padding: 20px 18px; }
-/* Thirds, unless one number needs more; then they take a second line. */
-.s-figures { display: flex; flex-wrap: wrap; gap: 12px 16px; }
-.s-figures > * { flex: 1 1 0; min-width: max-content; }
-.s-figures dt { color: var(--quiet); font-size: 0.88rem; font-weight: 500; }
-.s-figures dd { font-size: 1.85rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
-.s-figures .s-number { white-space: nowrap; }
-.s-figures .s-unit { font-size: 1rem; font-weight: 500; letter-spacing: 0; color: var(--quiet); }
+/* What there is, as large as it matters, and under it what is spoken for and what is left. */
+.s-level { display: grid; gap: 6px; }
+.s-level-name { display: block; color: var(--quiet); font-size: 0.88rem; font-weight: 500; }
+.s-level strong { font-size: 2.1rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
+.s-level .s-unit { font-size: 1.1rem; font-weight: 500; letter-spacing: 0; color: var(--quiet); }
+.s-held { display: flex; flex-wrap: wrap; gap: 2px 20px; color: var(--quiet); font-variant-numeric: tabular-nums; }
 .s-summary .s-remark { padding: 0; }
 .s-record { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .s-today { display: flex; flex-wrap: wrap; gap: 2px 20px; color: var(--quiet); font-size: 0.94rem; font-variant-numeric: tabular-nums; }
@@ -87,6 +59,8 @@
 .s-pair .s-amount > .s-select { padding-inline-end: 32px; }
 .s-pair .s-amount > .s-select > .icon { right: 11px; }
 .o-field input[aria-invalid="true"], .s-count-line input[aria-invalid="true"] { border-color: var(--critical); box-shadow: 0 0 0 1px var(--critical); }
+.s-answers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.s-answers > :last-child { grid-column: 1 / -1; }
 .s-counted { min-height: 3em; padding: 12px 14px; border-radius: var(--r-control); background: var(--inset); text-wrap: pretty; }
 .s-about { margin-top: -8px; color: var(--quiet); font-weight: 500; }
 .s-group { min-width: 0; border: 0; display: grid; gap: 8px; }
@@ -152,17 +126,11 @@
 }
 
 /* Setup */
-.s-progress { display: grid; gap: 12px; }
-.s-progress > p:first-child { font-weight: 600; }
-.s-progress-note { color: var(--quiet); text-wrap: pretty; }
-.s-bar { display: flex; gap: 4px; }
-.s-bar span { flex: 1; height: 8px; border-radius: 4px; background: var(--neutral-fill); box-shadow: inset 0 0 0 1px var(--line); }
-.s-bar .s-bar-done { background: var(--good); box-shadow: none; }
-.s-part-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-inline: 18px; }
-.s-part-head h2 { font-size: 0.95rem; font-weight: 650; color: var(--quiet); }
-.s-step { flex: none; display: grid; color: var(--faint); }
-.s-step.tone-good { color: var(--good); }
-.s-step.tone-info { color: var(--accent); }
+.s-part-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-inline: 18px; }
+/* A name with little room beside the button has a line of its own, before its words are broken. */
+.s-part-head h2 { flex: 1 1 8em; min-width: 0; overflow-wrap: anywhere; font-size: 0.95rem; font-weight: 650; color: var(--quiet); }
+/* As high as a finger, without pushing the heading away from its rows. */
+.s-head-button { flex: none; min-height: 44px; margin-block: -8px; padding-inline: 14px; margin-inline: auto -14px; border: 0; border-radius: var(--r-control); background: none; color: var(--accent); font-weight: 600; font-size: 0.94rem; cursor: pointer; }
 .s-row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-inline-start: auto; }
 .o-row:has(> .s-row-actions) { flex-wrap: wrap; }
 .o-row:has(> .s-row-actions) > .o-words { flex-basis: 7rem; }
@@ -197,18 +165,7 @@
   .s-save:has(:enabled) { bottom: calc(84px + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 40em) {
-  .s-stock-list, .s-stock-list > ul, .s-stock-list li { display: block; }
-  .s-stock { display: flex; flex-wrap: wrap; gap: 8px 12px; padding-block: 14px; }
-  .s-stock-name { flex: 1 1 100%; }
-  .s-stock-head { display: none; }
-  .s-cell { flex: 1 1 0; min-width: max-content; display: block; padding: 0; text-align: start; font-size: 0.94rem; }
-  .s-cell > span:last-child { display: inline; }
-  .s-cell .s-unit { padding: 0; }
-  .s-cell-label { display: block; position: static; width: auto; height: auto; clip-path: none; color: var(--quiet); font-size: 0.76rem; font-weight: 500; }
   .s-summary { padding: 18px; }
-  .s-figures { gap: 10px; }
-  .s-figures dd { font-size: 1.25rem; }
-  .s-figures .s-unit { font-size: 0.82rem; }
   .s-record .button.button { flex-direction: column; gap: 4px; padding: 10px 2px; font-size: 0.9rem; white-space: nowrap; }
   .s-tools .s-segments { flex: 1 1 100%; }
   .s-count-line, .s-count-entry { gap: 8px; }
@@ -252,8 +209,4 @@
 }
 @media (min-width: 18.01em) and (max-width: 40em) {
   .s-record .button.button:lang(es) { padding-inline: 6px; }
-}
-/* The names over the amounts are longer: a little less room between the columns, so that all of them fit. */
-@media (min-width: 40.01em) and (max-width: 62em) {
-  .s-stock-head span:lang(es):not(:first-child), .s-cell:lang(es) { padding-inline-start: 0.5rem; }
 }

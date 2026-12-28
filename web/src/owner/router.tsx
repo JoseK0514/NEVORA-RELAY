@@ -1,7 +1,7 @@
 // Addresses for the owner screens: /owner/today, /owner/inventory/:id and so on.
 import { type AnchorHTMLAttributes, type ReactNode, useMemo, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
-import { type Params, tabAfter, tabOf } from './match.ts';
+import { addressNow, type Params, tabAfter, tabOf } from './match.ts';
 
 export { match, type Params } from './match.ts';
 
@@ -37,7 +37,15 @@ const listeners = new Set<() => void>();
 const changed = () => {
   for (const listener of listeners) listener();
 };
+/** An old address is put right before anything is read from it. */
+const putRight = () => {
+  if (!location.pathname.startsWith(`${BASE}/`)) return;
+  const address = here();
+  const now = addressNow(address);
+  if (now !== address) history.replaceState(history.state, '', `${BASE}${now}`);
+};
 if (typeof window !== 'undefined') {
+  putRight();
   at = visit().at ?? 0;
   // The browser would move the page being left to the place of the next one before it is turned. Here it is
   // done while turning, and what the browser did for a page that is loaded again is done here too.
@@ -45,6 +53,7 @@ if (typeof window !== 'undefined') {
   window.addEventListener('pagehide', () => history.replaceState({ ...visit(), scroll: window.scrollY }, ''));
   if (visit().scroll) returnTo(visit().scroll ?? 0);
   window.addEventListener('popstate', (event) => {
+    putRight();
     const { at: now = 0, scroll = 0 } = visit();
     const way = now > at ? 'on' : 'back';
     at = now;
@@ -167,7 +176,8 @@ export function navigate(path: string, going: Going = {}): void {
   leaveFor(path, going.replace || depth(pathOf(path) ?? '') === 1 ? 'across' : 'on', going);
 }
 
-function leaveFor(path: string, way: Step, { replace = false, named, first }: Going = {}): void {
+function leaveFor(address: string, way: Step, { replace = false, named, first }: Going = {}): void {
+  const path = addressNow(address);
   if (replace) history.replaceState({ at } satisfies Visit, '', `${BASE}${path}`);
   else {
     const from = here();
