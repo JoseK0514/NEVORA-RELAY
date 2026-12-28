@@ -17,7 +17,7 @@ export const toChecklist = {
   },
 };
 
-const LEADS_HERE = new Set(['/setup', '/setup/checklist', '/setup/categories', '/setup/stations', '/setup/menu', '/setup/recipes', '/today', '/overview', '/inventory']);
+const LEADS_HERE = new Set(['/setup', '/setup/checklist', '/menu', '/setup/stations', '/today', '/overview', '/inventory']);
 
 /** `otherwise` is where back goes when the screen was opened by its address. */
 export const useBackToSetup = (otherwise = toSetup): { to: string; label: string } => useOpenedFrom((path) => LEADS_HERE.has(path), otherwise);

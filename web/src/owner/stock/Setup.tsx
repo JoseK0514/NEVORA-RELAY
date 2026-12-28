@@ -6,17 +6,14 @@ import { TESTING_TOOLS } from '../../tools.ts';
 import { ActionButton, Badge, Icon } from '../../ui/parts.tsx';
 import { Bar } from '../../ui/wait.tsx';
 import { DrawnCheck } from '../../ui/messages.tsx';
-import { Row, Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
+import { Screen, Section, useActions, useLoad, useOwner } from '../kit.tsx';
 import type { Part } from '../skeleton.tsx';
 import { Link } from '../router.tsx';
-import { clockTime, coverageText } from '../day/words.ts';
-import { NoMenuItems } from './Menu.tsx';
+import { clockTime } from '../day/words.ts';
 import { toChecklist, useBackToSetup } from '../setup.ts';
-import { RecipeEditor } from './RecipeEditor.tsx';
-import type { MenuCatalog, MenuItem, SetupProgress, SetupStep, SimState } from './types.ts';
-import { itemTitle, partTitle, setupSummary, stepAddress } from './words.ts';
+import type { SetupProgress, SetupStep, SimState } from './types.ts';
+import { partTitle, setupSummary, stepAddress } from './words.ts';
 
-const BEST_SELLERS_SHAPE: Part[] = [{ as: 'line' }, { title: true, rows: 5, end: true }];
 const CHECKLIST_SHAPE: Part[] = [{ as: 'line' }, { title: true, rows: 6, icon: true, detail: 1 }, { title: true, rows: 5, icon: true, detail: 1 }];
 /** Setup progress lives on the server, so it survives closing the page and continues on any device. */
 export function ChecklistScreen() {
@@ -133,60 +130,6 @@ export function TestTicketScreen() {
           ) : null}
         </>
       )}
-    </Screen>
-  );
-}
-
-/**
- * The menu, with the items that do not track stock yet first. Choosing one writes its recipe and
- * links it in the same step.
- */
-export function BestSellersScreen() {
-  const owner = useOwner();
-  const load = useLoad<MenuCatalog>('/menu');
-  const runner = useActions();
-  const [writing, setWriting] = useState<MenuItem | null>(null);
-  const back = useBackToSetup(toChecklist);
-  return (
-    <Screen title={t('Recipes for your best sellers')} back={back} load={load} waiting={BEST_SELLERS_SHAPE} runner={runner} testId="best-sellers">
-      {(menu) => {
-        if (menu.items.length === 0) return <NoMenuItems />;
-        const without = menu.items.filter((i) => i.recipeId === null);
-        const tracked = menu.items.filter((i) => i.recipeId !== null);
-        return (
-          <>
-            <div className="s-progress">
-              <p data-testid="coverage-summary">{coverageText({ tracked: tracked.length, total: menu.items.length })}</p>
-              <p className="s-progress-note">{t('Start with your ten best sellers. The rest still go to the kitchen.')}</p>
-            </div>
-            {without.length > 0 ? (
-              <Section title={t('No recipe yet')}>
-                {without.map((item) => (
-                  <Row
-                    key={item.id}
-                    title={itemTitle(item)}
-                    disabled={!owner.can('recipes.manage')}
-                    onClick={() => setWriting(item)}
-                    trailing={owner.can('recipes.manage') ? <span className="s-invite"><Icon name="plus" size={18} /> {t('Write recipe')}</span> : undefined}
-                    testId={`bestseller-${item.name}`}
-                  />
-                ))}
-              </Section>
-            ) : null}
-            {tracked.length > 0 ? (
-              <Section title={t('Tracks stock')}>
-                {tracked.map((item) => (
-                  <Row key={item.id} title={itemTitle(item)} detail={item.recipeName ? t('Recipe: %@', item.recipeName) : undefined} trailing={<span className="tone-good"><Icon name="done" size={22} /></span>} testId={`tracked-${item.name}`} />
-                ))}
-              </Section>
-            ) : null}
-            <Section>
-              <Row title={t('All recipes')} to="/recipes" testId="all-recipes" />
-            </Section>
-            {writing ? <RecipeEditor existing={null} menuItem={writing} onClose={() => setWriting(null)} done={() => runner.confirm(t('%@ now tracks stock', writing.name))} /> : null}
-          </>
-        );
-      }}
     </Screen>
   );
 }

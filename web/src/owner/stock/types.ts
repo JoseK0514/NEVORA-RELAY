@@ -60,6 +60,8 @@ export interface Movement {
 export interface StockCount {
   id: string;
   status: string;
+  /** Where the stock history stood when the count was opened. */
+  cutoffSequence: number;
   expectedAtCutoff: string;
   observedQuantity: string | null;
   timing: string | null;

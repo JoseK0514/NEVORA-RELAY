@@ -112,6 +112,22 @@ export function magnitude(text: string): string {
   return text.trim().replace(/^[+-]/, '');
 }
 
+const PLACES = 6;
+/** In millionths, the smallest amount the server keeps. */
+const millionths = (text: string): bigint => {
+  const value = decimal(text);
+  if (!value) return 0n;
+  const size = BigInt(value.whole + value.fraction.slice(0, PLACES).padEnd(PLACES, '0'));
+  return value.negative ? -size : size;
+};
+
+/** Amounts in one unit added up exactly, written as the server writes them: "-0.450000". */
+export function total(amounts: readonly string[]): string {
+  const sum = amounts.map(millionths).reduce((all, one) => all + one, 0n);
+  const digits = (sum < 0n ? -sum : sum).toString().padStart(PLACES + 1, '0');
+  return `${sum < 0n ? '-' : ''}${digits.slice(0, -PLACES)}.${digits.slice(-PLACES)}`;
+}
+
 /** A change: "−0.15 kg", "+1 each". */
 export function signed(text: string | null | undefined, unit?: string | null, locale?: string): string {
   const direction = sign(text);

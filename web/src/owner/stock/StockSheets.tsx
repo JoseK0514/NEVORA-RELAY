@@ -3,22 +3,13 @@ import { t } from '../../i18n.ts';
 import { tx } from '../../ui/words.tsx';
 import { reasonValid } from '../day/words.ts';
 import { FormSheet, ReasonField, useActions, useOwner } from '../kit.tsx';
-import { display, entryUnits, inputText, parseInput, unitLabel } from '../quantity.ts';
-import { AmountField, Switch, TextField, wrongAmount } from './parts.tsx';
+import { entryUnits, inputText, parseInput, unitLabel } from '../quantity.ts';
+import { AmountField, TextField, wrongAmount } from './parts.tsx';
 import type { Conversion, IngredientInfo } from './types.ts';
 
-export type StockEntry =
-  | { kind: 'receive' }
-  | { kind: 'spoilage' }
-  /** The second step of a count that was started earlier. */
-  | { kind: 'count'; countId: string }
-  /** A count recorded and applied in one step. */
-  | { kind: 'countNow' };
+export type StockEntry = { kind: 'receive' | 'spoilage' };
 
-const titles = () => ({ receive: t('Add stock'), spoilage: t('Record waste'), count: t('Record count'), countNow: t('Record count') });
-const confirms = () => ({ receive: t('Save'), spoilage: t('Save'), count: t('Record count'), countNow: t('Record count') });
-
-/** Entering an amount for a delivery, waste or a count, in the base unit or a pack size. */
+/** Entering an amount for a delivery or waste, in the base unit or a pack size. */
 export function StockEntrySheet({ entry, ingredient, conversions, onClose, done }: {
   entry: StockEntry;
   ingredient: IngredientInfo;
@@ -32,7 +23,6 @@ export function StockEntrySheet({ entry, ingredient, conversions, onClose, done 
   const [quantity, setQuantity] = useState('');
   const [unit, setUnit] = useState(ingredient.baseUnit);
   const [note, setNote] = useState('');
-  const [ambiguous, setAmbiguous] = useState(false);
   const units = entryUnits(
     ingredient.baseUnit,
     conversions.map((c) => c.fromUnit),
@@ -41,16 +31,9 @@ export function StockEntrySheet({ entry, ingredient, conversions, onClose, done 
 
   const send = (value: string) => {
     const what = { ingredientId: ingredient.id, unit };
-    switch (entry.kind) {
-      case 'receive':
-        return owner.command('inventory.receive', { ...what, quantity: value, ...(note.trim() ? { note: note.trim() } : {}) });
-      case 'spoilage':
-        return owner.command('inventory.recordSpoilage', { ...what, quantity: value, reason: note.trim() });
-      case 'count':
-        return owner.command('inventory.recordCount', { countId: entry.countId, observedQuantity: value, unit, timing: ambiguous ? 'ambiguous' : 'confirmed' });
-      case 'countNow':
-        return owner.command('inventory.countNow', { ...what, observedQuantity: value });
-    }
+    return entry.kind === 'receive'
+      ? owner.command('inventory.receive', { ...what, quantity: value, ...(note.trim() ? { note: note.trim() } : {}) })
+      : owner.command('inventory.recordSpoilage', { ...what, quantity: value, reason: note.trim() });
   };
   const submit = async () => {
     if (amount === null) return false;
@@ -63,7 +46,7 @@ export function StockEntrySheet({ entry, ingredient, conversions, onClose, done 
   };
 
   return (
-    <FormSheet title={titles()[entry.kind]} confirm={confirms()[entry.kind]} disabled={amount === null || (entry.kind === 'spoilage' && !reasonValid(note))} runner={runner} submit={submit} onClose={onClose} testId="stock-sheet">
+    <FormSheet title={entry.kind === 'receive' ? t('Add stock') : t('Record waste')} confirm={t('Save')} disabled={amount === null || (entry.kind === 'spoilage' && !reasonValid(note))} runner={runner} submit={submit} onClose={onClose} testId="stock-sheet">
       <p className="s-about">{ingredient.name}</p>
       <AmountField
         label={t('Quantity')}
@@ -72,7 +55,6 @@ export function StockEntrySheet({ entry, ingredient, conversions, onClose, done 
         unit={unit}
         units={units}
         onUnit={setUnit}
-        hint={entry.kind === 'countNow' ? t('On hand becomes this number. Stock held for tickets stays held.') : undefined}
         testId="quantity-field"
       />
       {entry.kind === 'receive' ? <TextField label={t('Note (optional)')} value={note} onChange={setNote} maxLength={300} testId="note-field" /> : null}
@@ -84,13 +66,6 @@ export function StockEntrySheet({ entry, ingredient, conversions, onClose, done 
           hint={t('For raw ingredients. Report cooked food on its ticket, so stock isn’t taken twice.')}
         />
       ) : null}
-      {entry.kind === 'count' ? (
-        <div>
-          <Switch label={t('Stock moved while I was counting and I’m not sure it’s included')} checked={ambiguous} onChange={setAmbiguous} testId="count-ambiguous" />
-          <p className="o-note">{t('Not sure? Relay marks the count “Needs recount”.')}</p>
-        </div>
-      ) : null}
-      {entry.kind === 'count' || entry.kind === 'countNow' ? <Counted name={ingredient.name} amount={amount === null ? null : display(amount, unit)} sets={entry.kind === 'countNow'} /> : null}
     </FormSheet>
   );
 }

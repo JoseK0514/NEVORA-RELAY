@@ -4,13 +4,13 @@ import { Bar, Loading } from '../ui/wait.tsx';
 
 /** One part of a screen: a card with rows under an optional heading, or something of its own. */
 export interface Part {
-  as?: 'rows' | 'facts' | 'entries' | 'search' | 'figures' | 'stock' | 'line';
+  as?: 'rows' | 'facts' | 'entries' | 'search' | 'figures' | 'line';
   title?: boolean;
   rows?: number;
   icon?: boolean;
   /** Lines of quieter words under each row's title. */
   detail?: 0 | 1 | 2;
-  /** Something at the end of each row: a number, a state, a chevron. */
+  /** Something at the end of each row: a number, a state, a chevron. Beside a search, the choice of what is listed: there unless this is false. */
   end?: boolean;
   foot?: boolean;
 }
@@ -61,7 +61,12 @@ function Shape({ part }: { part: Part }) {
       return (
         <div className="s-tools">
           <div className="sk-field o-search-room" />
-          <div className="sk-field s-segments" />
+          {part.end === false ? null : <div className="sk-field s-segments" />}
+          {part.foot ? (
+            <p className="s-tools-note">
+              <Bar width="13em" />
+            </p>
+          ) : null}
         </div>
       );
     case 'line':
@@ -80,62 +85,24 @@ function Shape({ part }: { part: Part }) {
         <div className="o-section">
           <div className="o-card">
             <div className="s-summary">
-              <div className="s-figures">
-                {['4em', '5em', '4.4em'].map((label) => (
-                  <dl key={label}>
-                    <dt>
-                      <Bar width={label} />
-                    </dt>
-                    <dd>
-                      <Bar width="70%" />
-                    </dd>
-                  </dl>
-                ))}
+              <div className="s-level">
+                <p>
+                  <span className="s-level-name">
+                    <Bar width="4em" />
+                  </span>
+                  <strong>
+                    <Bar width="4em" />
+                  </strong>
+                </p>
+                <p className="s-held">
+                  <Bar width="15em" />
+                </p>
               </div>
-              <p>
-                <Bar width="5em" />
-              </p>
               <div className="sk-field sk-actions" />
               <p>
                 <Bar width="15em" />
               </p>
             </div>
-          </div>
-        </div>
-      );
-    case 'stock':
-      return (
-        <div className="o-section">
-          <div className="o-card s-stock-list">
-            <div className="s-stock s-stock-head">
-              <Bar width="6em" />
-            </div>
-            <ul>
-              {Array.from({ length: part.rows ?? 6 }, (_, row) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: drawn once, never reordered
-                <li key={row}>
-                  <div className="s-stock">
-                    <span className="s-stock-name">
-                      <Bar width={width(row)} />
-                    </span>
-                    {['3.2em', '2.6em', '3.2em'].map((cell, index) => (
-                      // biome-ignore lint/suspicious/noArrayIndexKey: drawn once, never reordered
-                      <span className="s-cell" key={index}>
-                        <span className="s-cell-label">
-                          <Bar width="4em" />
-                        </span>
-                        <span>
-                          <span className="s-number">
-                            <Bar width={cell} />
-                          </span>
-                          <span className="s-unit" />
-                        </span>
-                      </span>
-                    ))}
-                  </div>
-                </li>
-              ))}
-            </ul>
           </div>
         </div>
       );

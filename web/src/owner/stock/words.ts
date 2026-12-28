@@ -3,7 +3,7 @@ import { t } from '../../i18n.ts';
 import { humanize } from '../../format.ts';
 import { dateTime, remakeName } from '../day/words.ts';
 import { display, parseInput, sign, signed, unitLabel } from '../quantity.ts';
-import type { IngredientDetail, InventoryIngredient, MenuCategory, MenuItem, ModifierRule, Movement, Recipe, SetupProgress, Station } from './types.ts';
+import type { IngredientDetail, InventoryIngredient, MenuItem, ModifierRule, Movement, Recipe, SetupProgress, Station } from './types.ts';
 
 export { dateTime };
 
@@ -11,7 +11,7 @@ export { dateTime };
 export const LONG_LIST = 12;
 
 /** Without capitals and accents, so “jalapeno” finds “Jalapeño”. */
-const plainly = (text: string): string => text.trim().normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
+export const plainly = (text: string): string => text.trim().normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
 
 export function namesMatching<T>(items: readonly T[], nameOf: (item: T) => string, search: string): T[] {
   const words = plainly(search);
@@ -22,8 +22,21 @@ export const notANumber = (): string => t('Enter a number, for example 5 or 2.5.
 
 // ---- Inventory
 
-export function shownIngredients(ingredients: InventoryIngredient[], alertsOnly: boolean, search: string): InventoryIngredient[] {
-  return namesMatching(ingredients, (i) => i.name, search).filter((i) => !alertsOnly || i.status !== 'ok' || i.quarantined || i.openCountId !== null);
+const URGENCY: Record<string, number> = { negative: 0, low: 1 };
+const urgency = ({ status, quarantined }: InventoryIngredient): number | null => URGENCY[status] ?? (quarantined ? 2 : null);
+
+/** What to look at first: below zero, then running low, then what a recovery left to review. */
+export const checkFirst = (ingredients: InventoryIngredient[]): InventoryIngredient[] => [0, 1, 2].flatMap((level) => ingredients.filter((i) => urgency(i) === level));
+
+/** The rest, by name as the server sends them. */
+export const theRest = (ingredients: InventoryIngredient[]): InventoryIngredient[] => ingredients.filter((i) => urgency(i) === null);
+
+/** What there is of an ingredient, in one line. */
+export function stockLine({ onHand, reserved, baseUnit, openCountId }: Pick<InventoryIngredient, 'onHand' | 'reserved' | 'baseUnit' | 'openCountId'>): string {
+  const parts = [t('%@ on hand', display(onHand, baseUnit))];
+  if (sign(reserved) !== 0) parts.push(t('%@ held for tickets', display(reserved, baseUnit)));
+  if (openCountId) parts.push(t('count in progress'));
+  return parts.join(' · ');
 }
 
 export function movementTitle(movement: { kind: string }): string {
@@ -100,7 +113,7 @@ function joined(newer: Movement[], older: Movement[]): Movement[] {
   return all.map((m) => (!m.correctedByMovementId && reversedBy.has(m.id) ? { ...m, correctedByMovementId: reversedBy.get(m.id) ?? null } : m));
 }
 
-/** What a one-step count did, in the words of the person who counted. */
+/** What a count did, in the words of the person who counted. */
 export function countSaved(result: Record<string, unknown> | undefined, unit: string): string {
   const adjustment = result?.adjustment;
   if (typeof adjustment !== 'string' || sign(adjustment) === null) return t('Count saved');
@@ -114,7 +127,7 @@ export function withOnHand(said: string, result: Record<string, unknown> | undef
   return typeof onHand === 'string' && sign(onHand) !== null ? `${said.replace(/\.$/, '')}. ${t('%@ on hand now.', display(onHand, unit))}` : said;
 }
 
-/** What finalizing a count in three steps did. */
+/** What finalizing a count did that was waiting for it. */
 export function countFinalized(result: Record<string, unknown> | undefined, unit: string): string {
   if (result?.status === 'needs_recount') return t('Stock count marked for recount. On hand stays as it was.');
   return withOnHand(t('Count finalized'), result, unit);
@@ -159,20 +172,6 @@ export function itemTitle(item: Pick<MenuItem, 'name' | 'variationName'>): strin
   return item.variationName ? `${item.name} (${item.variationName})` : item.name;
 }
 
-const labels = (ids: string[], stations: Station[]) => ids.flatMap((id) => stations.find((s) => s.id === id)?.label ?? []).join(' + ');
-
-export function itemStations(item: Pick<MenuItem, 'stationIds'>, stations: Station[]): string {
-  const text = labels(item.stationIds, stations);
-  return text ? t('Stations: %@', text) : t('No station · tickets will be blocked');
-}
-
-/** Where a category's items go. */
-export function categoryStations(category: MenuCategory, stations: Station[]): string {
-  if (category.routed === 0) return t('No station yet · tickets will be blocked');
-  if (!category.stationIds) return category.routed < category.items ? t('%lld of %lld items have a station', category.routed, category.items) : t('Its items go to different stations');
-  return t('Goes to %@', labels(category.stationIds, stations));
-}
-
 /** The chosen stations in the restaurant's own order. */
 export function inOrder(chosen: ReadonlySet<string>, stations: Station[]): string[] {
   return stations.map((s) => s.id).filter((id) => chosen.has(id));
@@ -203,11 +202,11 @@ export function stepAddress(key: string): string {
     case 'stations':
       return '/setup/stations';
     case 'routing':
-      return '/setup/categories';
+      return '/menu';
     case 'test_ticket':
       return '/setup/test-ticket';
     case 'recipes':
-      return '/setup/recipes';
+      return '/menu?show=without-recipe';
     case 'opening_count':
       return '/setup/opening-count';
     case 'team':

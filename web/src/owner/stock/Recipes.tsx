@@ -24,7 +24,7 @@ export function RecipesScreen() {
   const load = useLoad<RecipeList>('/recipes');
   const runner = useActions();
   const [creating, setCreating] = useState(false);
-  const back = useOpenedFrom((path) => path === '/setup/recipes' || path === '/setup', owner.can('inventory.view') ? { to: '/inventory', label: t('Inventory') } : { to: '/setup', label: t('Setup') });
+  const back = useOpenedFrom((path) => ['/menu', '/inventory', '/setup'].includes(path), owner.canAny(['recipes.manage', 'config.manage', 'pos.manage']) ? { to: '/menu', label: t('Menu') } : { to: '/inventory', label: t('Inventory') });
   return (
     <Screen
       title={t('Recipes')}

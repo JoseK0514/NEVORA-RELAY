@@ -1,7 +1,7 @@
 // Addresses for the owner screens: /owner/today, /owner/inventory/:id and so on.
 import { type AnchorHTMLAttributes, type ReactNode, useMemo, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
-import { type Params, tabAfter, tabOf } from './match.ts';
+import { addressNow, type Params, tabAfter, tabOf } from './match.ts';
 
 export { match, type Params } from './match.ts';
 
@@ -37,9 +37,18 @@ const listeners = new Set<() => void>();
 const changed = () => {
   for (const listener of listeners) listener();
 };
+/** An old address is put right before anything is read from it. */
+const putRight = () => {
+  if (!location.pathname.startsWith(`${BASE}/`)) return;
+  const address = here();
+  const now = addressNow(address);
+  if (now !== address) history.replaceState(history.state, '', `${BASE}${now}`);
+};
 if (typeof window !== 'undefined') {
+  putRight();
   at = visit().at ?? 0;
   window.addEventListener('popstate', (event) => {
+    putRight();
     const { at: now = 0, scroll = 0 } = visit();
     const way = now > at ? 'on' : 'back';
     at = now;
@@ -145,7 +154,8 @@ export function navigate(path: string, { replace = false, named }: { replace?: b
   leaveFor(path, replace || depth(pathOf(path) ?? '') === 1 ? 'across' : 'on', { replace, named });
 }
 
-function leaveFor(path: string, way: Step, { replace = false, named }: { replace?: boolean; named?: string } = {}): void {
+function leaveFor(address: string, way: Step, { replace = false, named }: { replace?: boolean; named?: string } = {}): void {
+  const path = addressNow(address);
   if (replace) history.replaceState({ at } satisfies Visit, '', `${BASE}${path}`);
   else {
     const from = here();

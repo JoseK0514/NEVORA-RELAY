@@ -1,10 +1,11 @@
 // Small pieces the stock and setup screens share, on top of the owner kit.
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useEffect, useId, useState } from 'react';
 import { t } from '../../i18n.ts';
 import { Icon, type IconName, type Tone } from '../../ui/parts.tsx';
 import { SearchSheet } from '../day/parts.tsx';
 import { Field } from '../kit.tsx';
 import { amount, parseInput, unitLabel } from '../quantity.ts';
+import { useQuery } from '../router.tsx';
 import type { Station } from './types.ts';
 import { LONG_LIST, namesMatching, notANumber } from './words.ts';
 
@@ -140,12 +141,21 @@ export function Switch({ label, checked, onChange, testId }: { label: string; ch
   );
 }
 
-export function StationSwitches({ stations, chosen, onChange, hint, warns = false, testId }: { stations: Station[]; chosen: ReadonlySet<string>; onChange: (chosen: Set<string>) => void; hint?: string; warns?: boolean; testId: string }) {
+export function StationSwitches({ stations, chosen, onChange, hint, warns = false, none = t('There are no stations yet. Add one under Setup, then Menu.'), testId }: {
+  stations: Station[];
+  chosen: ReadonlySet<string>;
+  onChange: (chosen: Set<string>) => void;
+  hint?: string;
+  warns?: boolean;
+  /** What to do while there is not a single station. */
+  none?: string;
+  testId: string;
+}) {
   const hintId = useId();
   return (
     <fieldset className="s-group" aria-describedby={hint ? hintId : undefined}>
       <legend>{t('Stations that prepare it')}</legend>
-      {stations.length === 0 ? <p className="quiet">{t('There are no stations yet. Add one under Setup, then Stations.')}</p> : null}
+      {stations.length === 0 ? <p className="quiet">{none}</p> : null}
       <div className="s-switches">
         {stations.map((station) => (
           <Switch
@@ -170,6 +180,29 @@ export function StationSwitches({ stations, chosen, onChange, hint, warns = fals
         </p>
       ) : null}
     </fieldset>
+  );
+}
+
+/** What a list is searched for. It is kept in the address, so that coming back from a row finds the same list. */
+export function useSearch(): [string, (search: string) => void] {
+  const [query, setQuery] = useQuery();
+  const kept = query.get('q') ?? '';
+  const [search, setSearch] = useState(kept);
+  useEffect(() => {
+    if (search.trim() === kept) return;
+    const timer = setTimeout(() => setQuery({ q: search.trim() }), 250);
+    return () => clearTimeout(timer);
+  });
+  return [search, setSearch];
+}
+
+/** `placeholder`: what is searched for, such as “Ingredient”. */
+export function SearchField({ label, placeholder, value, onChange, testId }: { label: string; placeholder: string; value: string; onChange: (search: string) => void; testId: string }) {
+  return (
+    <label className="o-search">
+      <Icon name="search" size={18} />
+      <input type="search" aria-label={label} placeholder={placeholder} autoComplete="off" value={value} onChange={(event) => onChange(event.target.value)} data-testid={testId} />
+    </label>
   );
 }
 
