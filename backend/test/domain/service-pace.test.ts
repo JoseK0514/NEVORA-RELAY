@@ -228,6 +228,8 @@ test('an undone Start does not count as food started or stock used in the daily 
 });
 
 test('the owner sets one target time; late tickets and ticket time are counted against it', async () => {
+  // The tickets below are up to 14 minutes old. The day started long before, whatever the time is when this runs.
+  await biz.sql(`UPDATE locations SET service_day_cutoff = ((now() AT TIME ZONE timezone) + interval '12 hours')::time(0) WHERE id = $1`, [biz.ownerScope.locationId]);
   const review = async () => ((await view(biz.ownerScope, (tx) => dailyReview(tx, biz.ownerScope))) as any).kitchen;
   const expediter = await biz.staff('Eli Expediter', 'expediter', ['kitchen.handoff', 'kitchen.view'], null);
   const start = await review();
