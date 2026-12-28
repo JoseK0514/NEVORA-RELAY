@@ -206,11 +206,15 @@ function MovedQuestion({ question, answer, done }: { question: string; answer: (
     if (!busy) done({ kind: 'again', why: 'notSure' });
   };
   const choose = async (which: Answer) => {
+    const button = document.activeElement;
     const came: { step?: Step } = {};
     await runner.run(which, async () => {
       came.step = await answer(which);
     });
-    if (came.step) done(came.step);
+    if (came.step) return done(came.step);
+    // It did not get through: the same button is where to try again.
+    flushSync(() => {});
+    giveBack(button);
   };
   return (
     <Sheet title={question} alert onClose={notSure} testId="count-moved" describedBy="count-moved-question">

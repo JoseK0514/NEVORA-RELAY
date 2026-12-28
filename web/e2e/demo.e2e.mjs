@@ -167,7 +167,7 @@ await run({ name: 'demo', database: 'relay_test_webdemo', seed: false, folders: 
   same((await server.stock('Ground beef')).onHand, 6, 'beef on its shelf');
   await eventually(async () => (await server.get('/orders')).orders.length, 2, 'orders in it');
   await id(page, 'tab-inventory').click();
-  check((await text(page, 'ingredient-Ground beef')).includes('On hand 6 kg'), 'the screen shows the full shelf, not the old one');
+  check((await text(page, 'ingredient-Ground beef')).startsWith('Ground beef 6 kg on hand'), 'the screen shows the full shelf, not the old one');
   await id(line, 'pairing-code').waitFor({ timeout: 45_000 });
   check(true, 'the screen paired to the old one is unpaired');
   await line.context().close();
@@ -176,7 +176,7 @@ await run({ name: 'demo', database: 'relay_test_webdemo', seed: false, folders: 
   same(await place(other), SHOWN, 'the other window, still signed in, is in');
   await eventually(() => other.evaluate(() => sessionStorage.getItem('relay.owner.place')), server.locationId, 'and that is the new one');
   await id(other, 'tab-inventory').click();
-  check((await text(other, 'ingredient-Ground beef')).includes('On hand 6 kg'), 'with the full shelf');
+  check((await text(other, 'ingredient-Ground beef')).startsWith('Ground beef 6 kg on hand'), 'with the full shelf');
   await sleep(2500);
   same(await id(other, 'connection-banner').count(), 0, 'notices that it is reconnecting');
   await other.context().close();

@@ -392,6 +392,16 @@ async function stockPart(browser) {
   same(await beefNow(), 9.95, 'and Ground beef is as it was');
   await count('8.8', () => receive('0.5'));
   await look(page, 'count-question-of-a-delivery');
+  await page.route('**/commands', (route) =>
+    route.request().postDataJSON()?.type === 'inventory.recordCount'
+      ? route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: { code: 'BUSY', message: 'The server is busy. Try again.' } }) })
+      : route.continue(),
+  );
+  await id(page, 'count-before').focus();
+  await page.keyboard.press('Enter');
+  await id(page, 'count-moved').getByTestId('form-refusal').waitFor();
+  same([await focused(), await beefNow()], ['count-before', 10.45], 'an answer that did not get through is tried again from the same button: the keyboard, and beef');
+  await page.unroute('**/commands');
   await id(page, 'count-before').click();
   await id(page, 'stock-sheet').waitFor({ state: 'detached' });
   await figures(page, server, 'Ground beef', { onHand: 9.3, reserved: 0 });

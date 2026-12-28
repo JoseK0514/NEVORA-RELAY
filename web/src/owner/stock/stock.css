@@ -132,7 +132,8 @@
 .s-bar span { flex: 1; height: 8px; border-radius: 4px; background: var(--neutral-fill); box-shadow: inset 0 0 0 1px var(--line); }
 .s-bar .s-bar-done { background: var(--good); box-shadow: none; }
 .s-part-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-inline: 18px; }
-.s-part-head h2 { flex: 1 1 0; min-width: min-content; overflow-wrap: break-word; font-size: 0.95rem; font-weight: 650; color: var(--quiet); }
+/* A name with little room beside the button has a line of its own, before its words are broken. */
+.s-part-head h2 { flex: 1 1 8em; min-width: 0; overflow-wrap: anywhere; font-size: 0.95rem; font-weight: 650; color: var(--quiet); }
 /* As high as a finger, without pushing the heading away from its rows. */
 .s-head-button { flex: none; min-height: 44px; margin-block: -8px; padding-inline: 14px; margin-inline: auto -14px; border: 0; border-radius: var(--r-control); background: none; color: var(--accent); font-weight: 600; font-size: 0.94rem; cursor: pointer; }
 .s-step { flex: none; display: grid; color: var(--faint); }
