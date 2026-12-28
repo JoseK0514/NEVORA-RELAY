@@ -9,7 +9,7 @@
 import { join } from 'node:path';
 import { startService, stopService } from '../../scripts/lib/stack.mjs';
 import { inDatabase } from './database.mjs';
-import { API, check, clockOff, eventually, focusOf, http, hurriedTaps, id, leaveAlone, listen, measure as measureScreen, run, say, sentBy, sleep, WEB, watch } from './lib.mjs';
+import { API, calledPretend, check, clockOff, eventually, focusOf, http, hurriedTaps, id, leaveAlone, listen, measure as measureScreen, run, say, sentBy, sleep, WEB, watch } from './lib.mjs';
 
 let OUT;
 /** A board can be of any length: what is on the screen is what is measured. */
@@ -126,7 +126,7 @@ await run({ name: 'kitchen', database: 'relay_test_webkitchen' }, async (browser
   await id(line, `staff-${FIXTURES.grill[0]}`).waitFor();
   check((await awake()) === 0, 'with no board open the screen may go to sleep');
   check((await id(line, 'device-label').innerText()).includes('Grill'), 'the line screen says which stations it is paired to');
-  check((await id(line, 'environment').innerText()).includes('synthetic'), 'the screen says the data is synthetic');
+  check((await calledPretend(line)).length === 0, 'the screen calls nothing on it pretended');
   await shot(line, '01-who-is-working');
   await measure(line, 'who is working');
 

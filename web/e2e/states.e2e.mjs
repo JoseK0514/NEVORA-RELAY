@@ -6,7 +6,7 @@
 //   npm run build:development && npm run e2e:states
 import { join } from 'node:path';
 import { startService, stopService } from '../../scripts/lib/stack.mjs';
-import { API, check, eventually, http, id, leaveAlone, measure, OWNER, PHONE, run, say, sleep, TABLET, text, WEB, watch } from './lib.mjs';
+import { API, calledPretend, check, eventually, http, id, leaveAlone, measure, OWNER, PHONE, run, say, sleep, TABLET, text, WEB, watch } from './lib.mjs';
 
 const PASSWORD = 'relay-demo-2026';
 const HARBOR = 'owner@harbor.example.test';
@@ -28,6 +28,13 @@ const settled = (page) => page.waitForFunction(() => document.querySelector('h1'
 const observe = () => {
   window.shifts = [];
   window.titles = [];
+  // Every page the router turns, with the way it goes.
+  window.turns = [];
+  const start = document.startViewTransition?.bind(document);
+  if (start) document.startViewTransition = (update) => {
+    window.turns.push(document.documentElement.dataset.turn);
+    return start(update);
+  };
   new PerformanceObserver((list) => {
     // A shift right after a tap or a key is what the person asked for.
     for (const entry of list.getEntries()) if (!entry.hadRecentInput) window.shifts.push({ value: entry.value, what: entry.sources.map((s) => `${s.node?.className ?? s.node?.nodeName} ${Math.round(s.previousRect.y)} to ${Math.round(s.currentRect.y)}`).slice(0, 2).join(', ') });
@@ -189,19 +196,72 @@ await run({ name: 'states', database: 'relay_test_webstates', folders: ['loading
   await last.click();
   await page.locator('.o-screen h1', { hasText: name }).waitFor({ timeout: 1000 });
   check((await page.locator('.loading').count()) > 0, `“${name}” is the title before its screen has loaded`);
+  check((await text(page, 'stock-on-hand')).startsWith('On hand ') && (await id(page, 'action-receive').isEnabled()), 'what the row said is there with it, and stock can be added');
   same(await page.locator('.loading').first().evaluate((el) => getComputedStyle(el).animationDelay), '0.18s', 'a placeholder waits before it shows, so a quick answer never flashes one');
   same(await page.locator('.o-main').getAttribute('data-step'), 'on', 'the step into a screen');
+  same(await page.evaluate(() => window.turns.splice(0).join()), 'on', 'pages turned by one tap');
+  await page.evaluate(() => window.shifts.splice(0));
   await settled(page);
+  await still(page, 'when the rest of an ingredient arrives');
   await id(page, 'back').click();
   await page.locator('.s-stock').last().waitFor({ timeout: 1000 });
   same(await page.locator('.loading').count(), 0, 'placeholders on the way back: the list is there at once');
   await eventually(() => page.evaluate(() => scrollY), at, 'the list is where it was left, pixels from the top');
   same(await page.locator('.o-main').getAttribute('data-step'), 'back', 'the step out of a screen');
+  same(await page.evaluate(() => window.turns.splice(0).join()), 'back', 'pages turned by the way back');
+  await page.goForward();
+  await page.locator('.o-screen h1', { hasText: name }).waitFor({ timeout: 1000 });
+  same(await page.evaluate(() => window.turns.splice(0).join()), 'on', 'pages turned by going forward again');
+  await page.goBack();
+  await page.locator('.s-stock').last().waitFor({ timeout: 1000 });
+  for (const [list, row, there] of [['/recipes', `a[href$="/recipes/${recipe.id}"]`, 'Versions'], ['/orders', `a[href$="/orders/${order.id}"]`, 'Placed']]) {
+    await page.goto(`${OWNER}${list}`);
+    await settled(page);
+    await page.locator(row).first().click();
+    await page.locator('.o-screen h1', { hasText: NAMED[`${list}/${list === '/orders' ? order.id : recipe.id}`] }).waitFor({ timeout: 1000 });
+    await page.getByText(there, { exact: true }).waitFor({ timeout: 1000 });
+    check(true, `${list}: a row opens with its name and with what the list knew, before the answer`);
+    await page.evaluate(() => window.shifts.splice(0));
+    await settled(page);
+    await still(page, `when the rest arrives, from ${list}`);
+  }
+  await page.goto(`${OWNER}/inventory`);
+  await settled(page);
   await answer();
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.locator('.s-stock').last().click();
   same(await page.locator('.o-screen').evaluate((el) => getComputedStyle(el).animationName), 'arrive', 'with reduced motion a screen only fades');
+  same(await page.evaluate(() => window.turns.length), 0, 'and no page is turned');
   await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+  say('== “Saved” comes and goes without moving anything');
+  for (const [name, shape] of [['phone', PHONE], ['small phone', { ...PHONE, viewport: { width: 320, height: 640 } }], ['tablet', TABLET]]) {
+    const form = await (await browser.newContext({ ...shape, locale: 'en-US' })).newPage();
+    watch(form, `saving on a ${name}`);
+    await signIn(form);
+    for (const [address, change, save, saved, undo] of [
+      ['/setup/restaurant', () => id(form, 'target-more').click(), 'save-settings', 'settings-saved', async () => { await id(form, 'target-less').click(); await id(form, 'save-settings').click(); }],
+      ['/setup/pin', async () => { await id(form, 'pin-field').fill('5190'); await id(form, 'pin-again').fill('5190'); }, 'pin-save', 'pin-saved', () => id(form, 'pin-field').fill('5')],
+    ]) {
+      await form.goto(`${OWNER}${address}`);
+      await settled(form);
+      const box = () => form.evaluate(() => [document.documentElement.scrollHeight, ...[...document.querySelectorAll('.o-body .o-card, .o-body input, .o-body button')].map((el) => { const r = el.getBoundingClientRect(); return `${Math.round(r.x)},${Math.round(r.y + scrollY)} ${Math.round(r.width)}x${Math.round(r.height)}`; })].join(' '));
+      const idle = await box();
+      await change();
+      same(await box(), idle, `on a ${name}, ${address}, changed`);
+      await id(form, save).click();
+      await id(form, saved).waitFor();
+      same(await box(), idle, `on a ${name}, ${address}, saved`);
+      const gap = await form.evaluate(([save, saved]) => {
+        const [a, b] = [save, saved].map((name) => document.querySelector(`[data-testid="${name}"]`).getBoundingClientRect());
+        return Math.round(Math.max(b.left - a.right, b.top - a.bottom));
+      }, [save, saved]);
+      check(gap >= 8, `with space between the button and what it says: ${gap} pixels`);
+      await shot(form, `saved${address.replaceAll('/', '-')}-${name.replace(' ', '-')}`);
+      await undo();
+    }
+    await form.context().close();
+  }
 
   say('== A long wait, a failure and a refresh that fails');
   await page.goto(`${OWNER}/today`);
@@ -362,7 +422,7 @@ await run({ name: 'states', database: 'relay_test_webstates', folders: ['loading
   await shot(line, 'undo-ready-offered');
   await id(line, 'recall-803-1').waitFor({ timeout: 40_000 });
   await shot(line, 'undo-ready-over');
-  same(await box(line, 'done-803-1'), word, 'the word Ready when “Not ready” takes the place of Undo');
+  same(await box(line, 'done-803-1'), word, 'the word Ready when “Undo Ready” takes the place of Undo');
   same(await box(line, 'ticket-803'), card, 'its ticket');
   await still(line, 'when Undo goes');
 
@@ -394,7 +454,7 @@ await run({ name: 'states', database: 'relay_test_webstates', folders: ['loading
   same(await id(line, 'not-kitchen').count(), 0, 'wrong screens shown on the way');
   await answer();
 
-  say('== Opening the demo restaurant says what is going on');
+  say('== Opening the practice kitchen says what is going on');
   for (const [name, shape, colorScheme] of [['tablet', TABLET, 'dark'], ['phone', PHONE, 'light']]) {
     const owner = await (await browser.newContext({ ...shape, colorScheme, locale: 'en-US' })).newPage();
     watch(owner, `demo ${name}`);
@@ -405,11 +465,12 @@ await run({ name: 'states', database: 'relay_test_webstates', folders: ['loading
     await id(owner, 'open-demo').click();
     await id(owner, 'waiting-room').waitFor();
     await shot(owner, `demo-opening-${name}`);
-    await measure(owner, `opening the demo, ${name}, ${colorScheme}`);
+    await measure(owner, `opening the practice kitchen, ${name}, ${colorScheme}`);
+    same((await calledPretend(owner)).join(', ') || 'none', 'none', 'words for something pretended while it is opened');
     await id(owner, 'waiting-room').waitFor({ state: 'detached', timeout: 40_000 });
     await id(owner, 'today').waitFor();
     await settled(owner);
-    check((await text(owner, 'today')).includes('Send a sample order'), `on a ${name} the demo opens on Today`);
+    check((await text(owner, 'today')).includes('Send an order to the kitchen'), `on a ${name} it opens on Today`);
     await done();
     await owner.context().close();
   }

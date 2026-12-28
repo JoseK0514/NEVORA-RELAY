@@ -104,7 +104,7 @@ function joined(newer: Movement[], older: Movement[]): Movement[] {
 export function countSaved(result: Record<string, unknown> | undefined, unit: string): string {
   const adjustment = result?.adjustment;
   if (typeof adjustment !== 'string' || sign(adjustment) === null) return t('Count saved');
-  if (sign(adjustment) === 0) return t('Count saved. It matched the books.');
+  if (sign(adjustment) === 0) return t('Count saved. It matched.');
   return t('Count saved. On hand changed by %@.', signed(adjustment, unit));
 }
 

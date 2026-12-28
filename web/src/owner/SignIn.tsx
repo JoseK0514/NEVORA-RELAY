@@ -8,7 +8,7 @@ import { Launching } from '../ui/Access.tsx';
 import { LegalLinks } from '../ui/Legal.tsx';
 import { RelayMark } from '../ui/mark.tsx';
 import { useMessages } from '../ui/messages.tsx';
-import { Banner, EnvironmentBadge, Icon } from '../ui/parts.tsx';
+import { Banner, Icon } from '../ui/parts.tsx';
 import { tx } from '../ui/words.tsx';
 import { Retry, SlowNote } from '../ui/wait.tsx';
 import { CodeField, CodeStep, complete, Resend } from './code.tsx';
@@ -54,7 +54,7 @@ interface Page extends Props {
   put: (patch: Partial<Typed>) => void;
 }
 
-function Frame({ state, title, back, children }: { state: OwnerState; title?: string; back?: { to: string; label: string }; children: ReactNode }) {
+function Frame({ title, back, children }: { title?: string; back?: { to: string; label: string }; children: ReactNode }) {
   useEffect(() => {
     document.title = title ? `${title} · Relay` : 'Relay';
   }, [title]);
@@ -74,7 +74,6 @@ function Frame({ state, title, back, children }: { state: OwnerState; title?: st
         {title ? <h2>{title}</h2> : null}
         {children}
       </div>
-      {state.meta ? <EnvironmentBadge label={state.meta.environment.label} /> : null}
     </main>
   );
 }
@@ -146,7 +145,7 @@ export function SignedOut({ model, state }: Props) {
       return <Launching />;
     case 'unreachable':
       return (
-        <Frame state={state} title={t('Can’t reach the server')}>
+        <Frame title={t('Can’t reach the server')}>
           <p className="quiet" data-testid="unreachable">
             {t('Check that this device is connected. Relay keeps trying on its own.')}
           </p>
@@ -154,7 +153,7 @@ export function SignedOut({ model, state }: Props) {
         </Frame>
       );
     case 'noRestaurant':
-      return <CreateRestaurant model={model} state={state} />;
+      return <CreateRestaurant model={model} />;
     default:
       if (path === '/sign-up' && takesNewRestaurants(state)) return <SignUp model={model} state={state} />;
       if (path === '/invitation') return <Invitation {...page} />;
@@ -206,7 +205,7 @@ function SignIn({ model, state, typed, put }: Page) {
     navigate('/email-code');
   };
   return (
-    <Frame state={state} title={t('Sign in')}>
+    <Frame title={t('Sign in')}>
       {state.notice ? (
         state.noticeGood ? (
           <p className="o-good" role="status" data-testid="access-notice">
@@ -274,7 +273,7 @@ function EmailCode(page: Page) {
   const { asked, ask, other, again } = useAsked(page, 'signin');
   const { busy, refusal, send } = useSend();
   return (
-    <Frame state={state} title={asked ? t('Check your email') : t('Sign in with a code')} back={toSignIn}>
+    <Frame title={asked ? t('Check your email') : t('Sign in with a code')} back={toSignIn}>
       {asked ? (
         <>
           <CodeStep asked={asked} sent={sentTo(asked)} again={again} use={(code) => model.signInWithCode(asked, code)} other={{ label: t('Use a different email'), go: other }} />
@@ -296,7 +295,7 @@ function EmailCode(page: Page) {
 function WaysIn({ state }: Page) {
   const mail = mailWorks(state);
   return (
-    <Frame state={state} title={t('Forgot password?')} back={toSignIn}>
+    <Frame title={t('Forgot password?')} back={toSignIn}>
       <p className="quiet">{t('Choose what you have. Each one lets you set a new password.')}</p>
       <nav className="o-ways" aria-label={t('Ways back in')}>
         {mail ? (
@@ -339,7 +338,7 @@ function NewPassword(page: Page) {
   const valid = complete(code) && password.length >= least;
   if (!asked) {
     return (
-      <Frame state={state} title={t('Get a code by email')} back={toWaysIn}>
+      <Frame title={t('Get a code by email')} back={toWaysIn}>
         <form className="o-form" onSubmit={onSubmit(() => looksLikeEmail(typed.email) && void send(() => ask(typed.email)))} noValidate>
           <EmailField value={typed.email} onChange={(email) => put({ email })} focus testId="new-password-address" />
           <Refused text={refusal?.message} />
@@ -349,7 +348,7 @@ function NewPassword(page: Page) {
     );
   }
   return (
-    <Frame state={state} title={t('Choose a new password')} back={toWaysIn}>
+    <Frame title={t('Choose a new password')} back={toWaysIn}>
       <form className="o-form" onSubmit={onSubmit(() => valid && void send(() => model.resetWithCode(asked, code, password)))} noValidate>
         <p className="quiet">{sentTo(asked)}</p>
         <CodeField
@@ -407,7 +406,7 @@ function SignUp({ model, state }: Props) {
   const least = leastOf(state);
   const valid = name.trim() !== '' && email.includes('@') && password.length >= least;
   return (
-    <Frame state={state} title={t('Set up a restaurant')} back={toSignIn}>
+    <Frame title={t('Set up a restaurant')} back={toSignIn}>
       <form className="o-form" onSubmit={onSubmit(() => valid && void send(() => model.signUp(name.trim(), email.trim(), password)))} noValidate>
         <Field label={t('Your name')}>{(id) => <input id={id} autoComplete="name" maxLength={80} value={name} onChange={(e) => setName(e.target.value)} data-testid="signup-name" />}</Field>
         <Field label={t('Email')}>
@@ -432,7 +431,7 @@ function PasswordCode({ model, state }: Props) {
   const least = leastOf(state);
   const valid = code.trim().length >= 6 && password.length >= least;
   return (
-    <Frame state={state} title={t('Use a code from the owner')} back={toWaysIn}>
+    <Frame title={t('Use a code from the owner')} back={toWaysIn}>
       <p className="quiet">{t('Ask the owner of your restaurant for a password code. They create it in Relay, under Team, and give it to you in person.')}</p>
       <form className="o-form" onSubmit={onSubmit(() => valid && void send(() => model.resetPassword(code.trim(), password)))} noValidate>
         <Field label={t('Password code')} hint={t('It works once, for one hour.')}>
@@ -459,7 +458,7 @@ function RecoveryCode({ model, state, typed, put }: Page) {
   const least = leastOf(state);
   const valid = email.includes('@') && code.trim().length >= 6 && password.length >= least;
   return (
-    <Frame state={state} title={t('Use your recovery code')} back={toWaysIn}>
+    <Frame title={t('Use your recovery code')} back={toWaysIn}>
       <p className="quiet">{t('Use the newest code Relay gave you. Earlier ones no longer work.')}</p>
       <form className="o-form" onSubmit={onSubmit(() => valid && void send(() => model.recover(email.trim(), code.trim(), password)))} noValidate>
         <EmailField value={email} onChange={(next) => put({ email: next })} testId="recover-email" />
@@ -479,20 +478,20 @@ function RecoveryCode({ model, state, typed, put }: Page) {
 }
 
 /** Shown once, right after the account is made or the last code was used. Only its button goes on. */
-export function SaveRecoveryCode({ model, state, code }: Props & { code: string }) {
+export function SaveRecoveryCode({ model, code }: { model: OwnerModel; code: string }) {
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     title.current?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }, []);
   return (
-    <Frame state={state}>
+    <Frame>
       <h2 ref={title} tabIndex={-1} data-testid="save-recovery-code">
         {t('Save your recovery code')}
       </h2>
       <p className="quiet">{t('This code gets you back in if you forget your password. Write it down and keep it away from this device. Nobody can look it up for you.')}</p>
       <CodeToKeep code={code} />
-      <p className="quiet small">{t('It’s shown only now. You can make a new one under Setup.')}</p>
+      <p className="quiet small">{t('It’s shown only now. You can make a new one under Setup, then My account.')}</p>
       <button type="button" className="button button-action" onClick={() => model.codeSaved()} data-testid="recovery-saved">
         <span>{t('I saved it')}</span>
       </button>
@@ -524,7 +523,7 @@ function Invitation({ model, state, typed, put }: Page) {
   }, [refusal]);
   if (accepted) {
     return (
-      <Frame state={state} title={t('Invitation')} back={toSignIn}>
+      <Frame title={t('Invitation')} back={toSignIn}>
         <p className="o-good" role="status" data-testid="invitation-accepted">
           <Icon name="done" /> {t('Invitation accepted')}
         </p>
@@ -540,7 +539,7 @@ function Invitation({ model, state, typed, put }: Page) {
     if (!answer.token) setAccepted(answer);
   };
   return (
-    <Frame state={state} title={t('Invitation')} back={toSignIn}>
+    <Frame title={t('Invitation')} back={toSignIn}>
       <form className="o-form" onSubmit={onSubmit(() => valid && void send(redeem))} noValidate>
         <Field label={t('Invitation code')} hint={t('The person who invited you has it.')}>
           {(id, describedBy) => (
@@ -572,7 +571,7 @@ function Invitation({ model, state, typed, put }: Page) {
 }
 
 /** A new owner names the business and its first location. */
-function CreateRestaurant({ model, state }: Props) {
+function CreateRestaurant({ model }: { model: OwnerModel }) {
   const form = useRestaurantForm();
   const [leaving, setLeaving] = useState(false);
   const { busy, refusal, send } = useSend();
@@ -583,7 +582,7 @@ function CreateRestaurant({ model, state }: Props) {
     messages?.show(t('%@ is ready to set up', form.names.businessName), true);
   };
   return (
-    <Frame state={state} title={t('Your restaurant')}>
+    <Frame title={t('Your restaurant')}>
       <form className="o-form" onSubmit={onSubmit(() => form.valid && void send(create))} noValidate>
         <RestaurantFields form={form} />
         <Refused text={refusal?.message} />

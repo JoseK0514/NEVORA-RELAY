@@ -256,7 +256,7 @@ export function MistakeSheet({ order, portion, atPass, other, ctx }: { order: Bo
         ))}
         {atPass ? <ActionButton title={t('Something else…')} icon="dots" kind="plain" disabled={busy} hint={t('Type a reason or choose what happened to the food')} testId="mistake-choice-other" since={opened} onClick={other} /> : null}
       </div>
-      <p className="quiet small">{t('The first one counts as waste. The new one uses stock when it starts.')}</p>
+      <p className="quiet small">{t('Tap a reason and the kitchen makes a new one. The first one counts as waste.')}</p>
       <Refusal runner={runner} />
       <div className="sheet-actions">
         <ActionButton title={t('Cancel')} kind="plain" disabled={busy} onClick={ctx.close} />

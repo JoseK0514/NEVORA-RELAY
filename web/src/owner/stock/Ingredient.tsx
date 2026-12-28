@@ -2,14 +2,15 @@ import { useEffect, useState } from 'react';
 import { t } from '../../i18n.ts';
 import { ActionButton, Badge } from '../../ui/parts.tsx';
 import type { ActionRunner } from '../../model.ts';
-import { ConfirmSheet, ReasonSheet, Row, Screen, Section, StockBadge, useActions, useLoad, useOwner } from '../kit.tsx';
+import { Bar } from '../../ui/wait.tsx';
+import { alreadyKnown, ConfirmSheet, ReasonSheet, Row, Screen, Section, StockBadge, useActions, useLoad, useOwner } from '../kit.tsx';
 import { DISCARDED, knownReason } from '../day/words.ts';
 import { display, signed } from '../quantity.ts';
 import { Link, useOpenedFrom } from '../router.tsx';
 import type { Part } from '../skeleton.tsx';
 import { Amount, Remark } from './parts.tsx';
 import { ConversionSheet, StockEntrySheet, ThresholdSheet, type StockEntry } from './StockSheets.tsx';
-import type { IngredientDetail, Movement, StockCount } from './types.ts';
+import type { IngredientDetail, InventoryList, Movement, StockCount } from './types.ts';
 import { canReverse, countFinalized, countSaved, dateTime, type History, movementTitle, movementTrace, withNewest, withOlder, withOnHand } from './words.ts';
 
 const PAGE = { limit: '100' };
@@ -19,9 +20,9 @@ type OpenSheet = { kind: 'entry'; entry: StockEntry } | { kind: 'conversion' } |
 const enterCount = (countId: string): OpenSheet => ({ kind: 'entry', entry: { kind: 'count', countId } });
 
 /** What both screens of an ingredient do: read it, open a sheet over it, and say what was saved. */
-function useIngredient(ingredientId: string) {
+function useIngredient(ingredientId: string, known?: () => IngredientDetail | null) {
   const owner = useOwner();
-  const load = useLoad<IngredientDetail>(`/inventory/${encodeURIComponent(ingredientId)}`, PAGE);
+  const load = useLoad<IngredientDetail>(`/inventory/${encodeURIComponent(ingredientId)}`, PAGE, undefined, known);
   const runner = useActions();
   const [sheet, setSheet] = useState<OpenSheet | null>(null);
   /**
@@ -41,9 +42,18 @@ function useIngredient(ingredientId: string) {
 const INGREDIENT_SHAPE: Part[] = [{ as: 'figures' }, { rows: 1, detail: 1 }];
 const RECORDS_SHAPE: Part[] = [{ title: true, rows: 1, detail: 1 }, { title: true, rows: 2, end: true }, { title: true, rows: 4, detail: 2, end: true }];
 
+/** What the list of ingredients already said about one of them. A count under way has a part of its own, which only the ingredient's own answer has. */
+function fromList(lists: InventoryList[], ingredientId: string): IngredientDetail | null {
+  const row = lists.flatMap((list) => list.ingredients).find((i) => i.id === ingredientId);
+  return row && !row.openCountId ? { ingredient: row, conversions: [], reservations: [], movements: [], nextBeforeSequence: null, counts: [], usedByRecipes: [] } : null;
+}
+
 /** The everyday screen: the figures, and the three things people record. */
 export function IngredientScreen({ ingredientId }: { ingredientId: string }) {
-  const { owner, load, runner, sheet, setSheet, startLongCount } = useIngredient(ingredientId);
+  const model = useOwner();
+  const { owner, load, runner, sheet, setSheet, startLongCount } = useIngredient(ingredientId, () => fromList(alreadyKnown<InventoryList>(model, '/inventory'), ingredientId));
+  // What was used today and the pack sizes are not on the list. A sheet opened meanwhile gets them as they come.
+  const partial = load.data !== null && load.at === null;
   // Opened from the list, from a portion's stock movements or from a recipe: back goes there.
   const back = useOpenedFrom((path) => !path.startsWith(`/inventory/${ingredientId}`), { to: '/inventory', label: t('Inventory') });
   return (
@@ -85,6 +95,15 @@ export function IngredientScreen({ ingredientId }: { ingredientId: string }) {
                   <p className="s-today" data-testid="stock-today">
                     <span>{t('Used today %@', display(ingredient.usedToday, unit))}</span>{' '}
                     <span>{t('Wasted today %@', display(ingredient.wastedToday, unit))}</span>
+                  </p>
+                ) : partial ? (
+                  <p className="s-today loading" aria-hidden="true">
+                    <span>
+                      <Bar width="7em" />
+                    </span>{' '}
+                    <span>
+                      <Bar width="8em" />
+                    </span>
                   </p>
                 ) : null}
               </div>
@@ -275,6 +294,7 @@ function OpenCount({ count, unit, runner, onSheet }: { count: StockCount; unit: 
       <Row title={t('Expected when the count started')} value={display(count.expectedAtCutoff, unit)} testId="count-expected" />
       {counted !== null ? <Row title={t('Counted')} value={display(counted, unit)} testId="count-observed" /> : null}
       {counted !== null && count.timing === 'ambiguous' ? <Remark icon="question" tone="warning">{t('Stock moved during the count and it’s unclear whether it was included.')}</Remark> : null}
+      {counted !== null && !owner.can('inventory.correct') ? <Remark icon="info">{t('An owner or manager finalizes this count.')}</Remark> : null}
       {owner.can('inventory.manage') ? (
         <div className="s-inset s-inset-row">
           {counted !== null && owner.can('inventory.correct') ? (
@@ -352,7 +372,7 @@ function HistorySection({ ingredientId, detail, runner, onReverse }: { ingredien
           return (
             <li key={movement.id} className="s-movement">
               {movement.orderId && owner.can('orders.view') ? (
-                <Link to={`/orders/${movement.orderId}`} className="s-entry o-row-link" data-testid={testId}>
+                <Link to={`/orders/${movement.orderId}`} named={movement.orderReference ? `#${movement.orderReference}` : undefined} className="s-entry o-row-link" data-testid={testId}>
                   {words}
                 </Link>
               ) : (

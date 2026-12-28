@@ -12,7 +12,7 @@ import type { RestaurantChoice } from '../model.ts';
 import type { OwnerRoute } from '../router.tsx';
 import type { Asked } from '../session.ts';
 import { toSetup } from '../setup.ts';
-import { Choices, OneTimeCodeSheet } from './parts.tsx';
+import { Choices, OneTimeCodeSheet, SaveRow } from './parts.tsx';
 import type { Deletion, SignIns } from './shapes.ts';
 import { browserZone, dateAlone, dateTime, dayAwareTime, listed, whatCloses } from './words.ts';
 
@@ -209,30 +209,26 @@ function PasswordScreen() {
   return (
     <Screen title={title} back={back} runner={runner} testId="password">
       <form
-        className="o-card d-form"
+        className="d-form-plain"
         onSubmit={(event) => {
           event.preventDefault();
           void save();
         }}
       >
-        {first ? <p className="quiet">{t('With a password you don’t have to wait for an emailed code.')}</p> : <Secret label={t('Current password')} complete="current-password" value={current} onChange={typed(setCurrent)} testId="password-current" />}
-        <Secret label={first ? t('Password') : t('New password')} complete="new-password" hint={first ? t('At least %lld characters. You’ll be signed out everywhere else.', least) : t('At least %lld characters. You’ll be signed out everywhere else you used the old one.', least)} value={next} onChange={typed(setNext)} testId="password-new" />
-        {/* Typed twice, as the PIN is: an owner who mistypes it has nobody to ask for a code. */}
-        <Secret label={first ? t('Password again') : t('New password again')} complete="new-password" error={differs ? t('The two passwords don’t match.') : null} value={again} onChange={typed(setAgain)} testId="password-again" />
-        {first ? <ProofFields of={id.fields} testId="password-proof" /> : null}
-        <div className="d-save">
-          <button type="submit" className="button button-action" disabled={!ready || runner.isPending('password')} aria-busy={runner.isPending('password') || undefined} data-testid="password-save">
-            {runner.isPending('password') ? <span className="spinner" aria-hidden="true" /> : null}
-            <span>{title}</span>
-          </button>
-          <p role="status">
-            {saved && !first ? (
-              <span className="o-good" data-testid="password-saved">
-                <Icon name="done" /> {t('Password changed. Use the new one from now on.')}
-              </span>
-            ) : null}
-          </p>
+        <div className="o-card d-form">
+          {first ? <p className="quiet">{t('With a password you don’t have to wait for an emailed code.')}</p> : <Secret label={t('Current password')} complete="current-password" value={current} onChange={typed(setCurrent)} testId="password-current" />}
+          <Secret label={first ? t('Password') : t('New password')} complete="new-password" hint={first ? t('At least %lld characters. You’ll be signed out everywhere else.', least) : t('At least %lld characters. You’ll be signed out everywhere else you used the old one.', least)} value={next} onChange={typed(setNext)} testId="password-new" />
+          {/* Typed twice, as the PIN is: an owner who mistypes it has nobody to ask for a code. */}
+          <Secret label={first ? t('Password again') : t('New password again')} complete="new-password" hint={t('Type the same password once more.')} error={differs ? t('The two passwords don’t match.') : null} value={again} onChange={typed(setAgain)} testId="password-again" />
+          {first ? <ProofFields of={id.fields} testId="password-proof" /> : null}
         </div>
+        <SaveRow pending={runner.isPending('password')} disabled={!ready} testId="password-save">
+          {saved && !first ? (
+            <span className="o-good" data-testid="password-saved">
+              <Icon name="done" /> <span>{t('Password changed')}</span>
+            </span>
+          ) : null}
+        </SaveRow>
       </form>
       {code ? <RecoveryCodeSheet explanation={first ? t('It gets you back in if you forget your password. Write it down and keep it somewhere safe. An earlier one no longer works.') : t('Your password changed, so your old recovery code no longer works. Write this one down and keep it somewhere safe.')} code={code} onDone={() => setCode(null)} /> : null}
     </Screen>

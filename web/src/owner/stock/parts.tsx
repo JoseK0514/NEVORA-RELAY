@@ -140,12 +140,12 @@ export function Switch({ label, checked, onChange, testId }: { label: string; ch
   );
 }
 
-export function StationSwitches({ stations, chosen, onChange, hint, testId }: { stations: Station[]; chosen: ReadonlySet<string>; onChange: (chosen: Set<string>) => void; hint?: string; testId: string }) {
+export function StationSwitches({ stations, chosen, onChange, hint, warns = false, testId }: { stations: Station[]; chosen: ReadonlySet<string>; onChange: (chosen: Set<string>) => void; hint?: string; warns?: boolean; testId: string }) {
   const hintId = useId();
   return (
     <fieldset className="s-group" aria-describedby={hint ? hintId : undefined}>
       <legend>{t('Stations that prepare it')}</legend>
-      {stations.length === 0 ? <p className="quiet">{t('Add stations first.')}</p> : null}
+      {stations.length === 0 ? <p className="quiet">{t('There are no stations yet. Add one under Setup, then Stations.')}</p> : null}
       <div className="s-switches">
         {stations.map((station) => (
           <Switch
@@ -163,6 +163,12 @@ export function StationSwitches({ stations, chosen, onChange, hint, testId }: { 
         ))}
       </div>
       {hint ? <p id={hintId} className="o-note">{hint}</p> : null}
+      {/* Its line stays, so what follows does not move when a station is switched on. */}
+      {warns && stations.length > 0 ? (
+        <p className="o-note tone-warning o-held" role="status" data-testid={`${testId}-none`}>
+          {stations.some((station) => chosen.has(station.id)) ? null : t('No station · tickets will be blocked')}
+        </p>
+      ) : null}
     </fieldset>
   );
 }

@@ -12,9 +12,9 @@ import { ConfirmSheet, Field, FormSheet, Row, Screen, Section, useActions, useOw
 import { placesOf } from '../model.ts';
 import { navigate } from '../router.tsx';
 import { toSetup, useBackToSetup } from '../setup.ts';
-import { Fact, ZoneField } from './parts.tsx';
+import { SaveRow, ZoneField } from './parts.tsx';
 import { mayLeadSetup, mayReview, maySeePos } from './today.tsx';
-import { dash, join, pinWellFormed, providerName } from './words.ts';
+import { join, pinWellFormed } from './words.ts';
 
 export function SetupScreen() {
   const owner = useOwner();
@@ -23,7 +23,7 @@ export function SetupScreen() {
   const [leaving, setLeaving] = useState(false);
   const [adding, setAdding] = useState(false);
   if (!place || !session) return null;
-  // The demo arrives ready and has no POS to connect.
+  // The practice kitchen arrives ready and has no POS to connect.
   const real = !place.demo;
   const several = placesOf(session).length > 1;
   const lead = owner.canAny(mayLeadSetup);
@@ -34,20 +34,19 @@ export function SetupScreen() {
           <span className="o-words">
             <strong>{place.businessName}</strong>
             <span className="o-row-detail">{join([place.location.name, session.user.displayName, role(place.role)])}</span>
-            {meta ? <span className="o-row-detail">{meta.environment.label}</span> : null}
           </span>
         </div>
         {several ? <Row to="/setup/location" icon="swap" title={t('Switch location')} testId="more-switch" /> : null}
         {lead && real ? <Row to="/setup/checklist" icon="checklist" title={t('Setup checklist')} testId="more-setup" /> : null}
-        {/* The demo has one location, and only an owner may add to a real restaurant. */}
+        {/* The practice kitchen has one location, and only an owner may add to a real restaurant. */}
         {real && place.role === 'owner' ? <Row icon="plus" title={t('Add location')} onClick={() => setAdding(true)} testId="add-location" /> : null}
       </Section>
       <DemoSection runner={runner} full />
       {/* A section is shown only when this person can open something in it. */}
       {owner.canAny(['recipes.manage', 'config.manage', 'pos.manage']) ? (
         <Section title={t('Menu and stations')}>
+          <Row to="/setup/categories" icon="category" title={t('Send the menu to stations')} testId="more-categories" />
           <Row to="/setup/menu" icon="routing" title={t('Menu and routing')} testId="more-menu" />
-          <Row to="/setup/categories" icon="category" title={t('Routing by category')} testId="more-categories" />
           <Row to="/setup/stations" icon="grid" title={t('Stations')} testId="more-stations" />
           {/* Recipes live with the stock they use. They stay here for someone without the Inventory tab. */}
           {owner.can('inventory.view') ? null : <Row to="/setup/recipes" icon="book" title={t('Recipes')} testId="more-recipes" />}
@@ -77,8 +76,8 @@ export function SetupScreen() {
       ) : null}
       <OpenDemoSection runner={runner} />
       {TESTING_TOOLS && real && owner.can('pos.manage') && meta?.developmentControls ? (
-        <Section title={t('Testing tools')} footer={t('Sends sample tickets. Relay contacts no real POS.')}>
-          <Row to="/setup/simulated-pos" icon="hammer" title={t('Simulated POS')} testId="more-simpos" />
+        <Section title={t('Testing tools')}>
+          <Row to="/setup/simulated-pos" icon="hammer" title={t('Practice POS')} testId="more-simpos" />
         </Section>
       ) : null}
       <Section>
@@ -147,7 +146,7 @@ export function LocationScreen() {
               return (
                 <Row
                   key={p.location.id}
-                  icon={p.demo ? 'mask' : 'storefront'}
+                  icon={p.demo ? 'flame' : 'storefront'}
                   title={p.location.name}
                   detail={role(p.role)}
                   onClick={() => {
@@ -193,46 +192,43 @@ export function PinScreen() {
   return (
     <Screen title={t('My PIN')} back={toSetup} runner={runner} testId="pin">
       <form
-        className="o-card d-form"
+        className="d-form-plain"
         onSubmit={(event) => {
           event.preventDefault();
           void save();
         }}
       >
-        <Field label={t('New PIN (4 to 8 digits)')} hint={t('Your PIN unlocks shared kitchen devices as you. Don’t share it.')}>
-          {(id, describedBy) => (
-            <input
-              id={id}
-              type="password"
-              inputMode="numeric"
-              autoComplete="off"
-              maxLength={8}
-              aria-describedby={describedBy}
-              value={pin}
-              onChange={(e) => {
-                setPin(e.target.value);
-                setSaved(false);
-              }}
-              data-testid="pin-field"
-            />
-          )}
-        </Field>
-        {/* Typed twice: a PIN is hidden as it is entered, and a slip would lock its owner out. */}
-        <Field label={t('New PIN again')} error={differs ? t('The two PINs don’t match.') : null}>
-          {(id, describedBy) => <input id={id} type="password" inputMode="numeric" autoComplete="off" maxLength={8} aria-describedby={describedBy} aria-invalid={differs || undefined} value={again} onChange={(e) => setAgain(e.target.value)} data-testid="pin-again" />}
-        </Field>
-        <div className="d-save">
-          <button type="submit" className="button button-action" disabled={!formed || pin !== again || runner.isPending('pin')} aria-busy={runner.isPending('pin') || undefined} data-testid="pin-save">
-            <span>{t('Save PIN')}</span>
-          </button>
-          <p role="status">
-            {saved ? (
-              <span className="o-good" data-testid="pin-saved">
-                <Icon name="done" /> {t('PIN saved. Use it from now on.')}
-              </span>
-            ) : null}
-          </p>
+        <div className="o-card d-form">
+          <Field label={t('New PIN (4 to 8 digits)')} hint={t('Your PIN unlocks shared kitchen devices as you. Don’t share it.')}>
+            {(id, describedBy) => (
+              <input
+                id={id}
+                type="password"
+                inputMode="numeric"
+                autoComplete="off"
+                maxLength={8}
+                aria-describedby={describedBy}
+                value={pin}
+                onChange={(e) => {
+                  setPin(e.target.value);
+                  setSaved(false);
+                }}
+                data-testid="pin-field"
+              />
+            )}
+          </Field>
+          {/* Typed twice: a PIN is hidden as it is entered, and a slip would lock its owner out. */}
+          <Field label={t('New PIN again')} hint={t('Type the same PIN once more.')} error={differs ? t('The two PINs don’t match.') : null}>
+            {(id, describedBy) => <input id={id} type="password" inputMode="numeric" autoComplete="off" maxLength={8} aria-describedby={describedBy} aria-invalid={differs || undefined} value={again} onChange={(e) => setAgain(e.target.value)} data-testid="pin-again" />}
+          </Field>
         </div>
+        <SaveRow pending={runner.isPending('pin')} disabled={!formed || pin !== again} testId="pin-save">
+          {saved ? (
+            <span className="o-good" data-testid="pin-saved">
+              <Icon name="done" /> <span>{t('PIN saved. Use it from now on.')}</span>
+            </span>
+          ) : null}
+        </SaveRow>
       </form>
     </Screen>
   );
@@ -248,7 +244,7 @@ interface Settings {
 export function RestaurantScreen() {
   const owner = useOwner();
   const runner = useActions();
-  const { place, meta, session } = owner.state;
+  const { place } = owner.state;
   /** What the server holds, as last loaded or saved. "Saved" is shown only while the form matches it. */
   const [stored, setStored] = useState<Settings>(() => ({
     name: place?.location.name ?? '',
@@ -302,29 +298,19 @@ export function RestaurantScreen() {
           </div>
           <p className="o-note">{t('An order that takes longer counts as late.')}</p>
         </div>
-        <div className="d-save">
-          <button type="submit" className="button button-action" disabled={!valid || !changed || runner.isPending('save')} aria-busy={runner.isPending('save') || undefined} data-testid="save-settings">
-            <span>{t('Save')}</span>
-          </button>
-          {/* Gone again as soon as anything is edited, so it never claims unsaved changes are saved. */}
-          <p role="status">
-            {changed ? (
-              <span className="quiet" data-testid="settings-unsaved">
-                <Icon name="pencil" /> {t('Changes not saved yet')}
-              </span>
-            ) : savedOnce ? (
-              <span className="o-good" data-testid="settings-saved">
-                <Icon name="done" /> {t('Saved')}
-              </span>
-            ) : null}
-          </p>
-        </div>
+        {/* What it says goes again as soon as anything is edited, so it never claims unsaved changes are saved. */}
+        <SaveRow pending={runner.isPending('save')} disabled={!valid || !changed} testId="save-settings">
+          {changed ? (
+            <span className="quiet" data-testid="settings-unsaved">
+              <Icon name="pencil" /> <span>{t('Changes not saved yet')}</span>
+            </span>
+          ) : savedOnce ? (
+            <span className="o-good" data-testid="settings-saved">
+              <Icon name="done" /> <span>{t('Saved')}</span>
+            </span>
+          ) : null}
+        </SaveRow>
       </form>
-      <Section title={t('About this build')}>
-        <Fact label={t('Environment')} value={meta?.environment.label ?? dash} />
-        <Fact label={t('POS provider')} value={meta ? providerName(meta.provider.label) : dash} />
-        <Fact label={t('Data')} value={session?.environment.synthetic ? t('Synthetic test data') : t('Live')} />
-      </Section>
     </Screen>
   );
 }

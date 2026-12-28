@@ -362,6 +362,21 @@ async function typeLikeAPerson(browser) {
   };
 }
 
+// "Muestra" is also what a sentence starts with that says "Shows".
+const PRACTICE = { en: /demo|sample|synthetic|simulat/i, es: /(?<!\p{L})(?:demo|(?:de|una|la) muestra|muestras|prueba|sint[eé]tic|simulad)/iu };
+/** What the page says, to the eye or to a screen reader, that would call the restaurant on it pretended. */
+export async function calledPretend(page, language = 'en') {
+  const said = await page.evaluate(() => {
+    const out = [document.title];
+    const all = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = all.nextNode(); node; node = all.nextNode()) if (!node.parentElement.closest('script, style')) out.push(node.textContent);
+    for (const el of document.querySelectorAll('*')) for (const name of ['aria-label', 'aria-description', 'aria-valuetext', 'placeholder', 'title', 'alt']) if (el.getAttribute(name)) out.push(el.getAttribute(name));
+    for (const el of document.querySelectorAll('input, textarea')) if (el.type !== 'password') out.push(el.value);
+    return out.map((words) => words.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  });
+  return [...new Set(said)].filter((words) => PRACTICE[language].test(words));
+}
+
 /** Where the keyboard is. */
 export const focusOf = (page) => page.evaluate(() => document.activeElement?.dataset.testid ?? document.activeElement?.tagName);
 

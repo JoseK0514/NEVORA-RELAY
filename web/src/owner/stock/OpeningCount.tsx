@@ -84,7 +84,7 @@ export function OpeningCountScreen() {
                   <li key={ingredient.id} className="s-count-line">
                     <span className="o-words">
                       <span className="o-row-title">{ingredient.name}</span>
-                      <span className="o-row-detail s-tabular">{t('Books say %@', display(ingredient.onHand, ingredient.baseUnit))}</span>
+                      <span className="o-row-detail s-tabular">{t('Relay has %@', display(ingredient.onHand, ingredient.baseUnit))}</span>
                     </span>
                     <span className="s-count-entry">
                       <input

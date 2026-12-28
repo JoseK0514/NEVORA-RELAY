@@ -43,7 +43,6 @@ import {
   LockOpen,
   MagnifyingGlass,
   MapPin,
-  MaskHappy,
   Minus,
   MinusCircle,
   Package,
@@ -169,7 +168,6 @@ const ICONS = {
   pushPin: [PushPin, 'fill'],
   reverse: [ArrowUUpLeft, 'bold'],
   send: [PaperPlaneTilt, 'fill'],
-  mask: [MaskHappy, 'fill'],
 } as const satisfies Record<string, readonly [PhosphorIcon, IconWeight]>;
 
 export type IconName = keyof typeof ICONS;
@@ -371,10 +369,3 @@ export function Sheet({ title, onClose, children, testId, alert = false, describ
   );
 }
 
-export function EnvironmentBadge({ label }: { label: string }) {
-  return (
-    <span className="environment" role="img" aria-label={t('Environment: %@', label)} data-testid="environment">
-      {label}
-    </span>
-  );
-}

@@ -49,7 +49,7 @@ export function KitchenScreen() {
         <h1 tabIndex={-1}>{t('Kitchen')}</h1>
         <SampleOrderButton runner={runner} />
       </header>
-      <Board model={owner} live={live} workspace={workspace} mode="expediter" environment={null} />
+      <Board model={owner} live={live} workspace={workspace} mode="expediter" />
       <Feedback runner={runner} />
     </div>
   );
@@ -133,8 +133,8 @@ function RightNow() {
             <Section title={t('Stock')}>
               {/* Only what needs a look; a row of zeros says nothing. */}
               {now.inventory.negative + now.inventory.low + now.inventory.incompleteCoverage === 0 ? <Row icon="done" title={t('No stock warnings')} /> : null}
-              {now.inventory.negative > 0 ? <Count to="/inventory" title={t('Below zero')} count={now.inventory.negative} tone="critical" testId="tile-negative" /> : null}
-              {now.inventory.low > 0 ? <Count to="/inventory" title={t('Running low')} count={now.inventory.low} tone="warning" testId="tile-low" /> : null}
+              {now.inventory.negative > 0 ? <Count to="/inventory?show=attention" title={t('Below zero')} count={now.inventory.negative} tone="critical" testId="tile-negative" /> : null}
+              {now.inventory.low > 0 ? <Count to="/inventory?show=attention" title={t('Running low')} count={now.inventory.low} tone="warning" testId="tile-low" /> : null}
               {now.inventory.incompleteCoverage > 0 ? <Count to="/inventory" title={t('Menu items without stock tracking')} count={now.inventory.incompleteCoverage} tone="warning" testId="tile-coverage" /> : null}
             </Section>
           ) : null}
@@ -156,7 +156,7 @@ function RightNow() {
                       <span className="d-badges">
                         <IntegrationBadge status={now.integration.status} />
                       </span>
-                      {now.integration.lastAppliedAt ? <span className="d-reason">{t('Last ticket applied %@', dateTime(now.integration.lastAppliedAt, zone))}</span> : null}
+                      {now.integration.lastAppliedAt ? <span className="d-reason">{t('Last ticket received %@', dateTime(now.integration.lastAppliedAt, zone))}</span> : null}
                     </>
                   }
                 />
