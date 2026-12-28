@@ -6,6 +6,9 @@ import { conflict } from '../errors.ts';
 import { openException, resolveExceptionByKey } from './exceptions.ts';
 import type { LocationCtx } from './location-tx.ts';
 
+/** As a person writes it: 4 and 1.5, never 4.000000. */
+const plain = (v: Micro): string => formatQty(v).replace(/\.?0+$/, '');
+
 export interface Balance {
   ingredientId: string;
   name: string;
@@ -267,9 +270,7 @@ export async function flushBalances(ctx: LocationCtx, balances: Balances): Promi
         type: 'NEGATIVE_STOCK',
         dedupeKey: key,
         summary:
-          b.onHand < 0n
-            ? `${b.name} on-hand is below zero (${formatQty(b.onHand)}). Count or receive stock.`
-            : `${b.name} is over-committed: reserved demand exceeds on-hand by ${formatQty(-available)}.`,
+          b.onHand < 0n ? `${b.name} on-hand is below zero (${plain(b.onHand)}). Count or receive stock.` : `Open orders need ${plain(-available)} more ${b.name} than you have.`,
         sourceType: 'ingredient',
         sourceId: b.ingredientId,
         detail: { onHand: formatQty(b.onHand), reserved: formatQty(b.reserved), available: formatQty(available) },

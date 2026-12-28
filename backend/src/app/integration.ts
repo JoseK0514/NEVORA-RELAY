@@ -204,7 +204,7 @@ export async function reconcileConnection(
       await markDegraded(
         deps,
         c,
-        e instanceof ProviderAuthError ? 'The POS rejected the stored credentials. Reconnect the POS.' : `The POS could not be reached: ${(e as Error).message}`,
+        e instanceof ProviderAuthError ? 'The POS rejected the stored credentials. Reconnect the POS.' : 'The POS could not be reached. Try again.',
         e instanceof ProviderAuthError,
       );
       throw e;

@@ -79,4 +79,16 @@ final class KeptAnswersTests: XCTestCase {
             XCTAssertNil(PracticeKitchen.shown(name).range(of: "demo|sample|simulat", options: [.regularExpression, .caseInsensitive]), name)
         }
     }
+
+    func testASentenceOfTheServerSaysWhatAPersonNeeds() {
+        XCTAssertEqual(PracticeKitchen.sentence("The POS could not be reached: Simulated POS is unreachable: fetch failed"), "The POS could not be reached.")
+        XCTAssertEqual(PracticeKitchen.sentence("The Simulated POS is not running: Simulated POS could not create a merchant (503)."),
+                       String(localized: "The POS could not be reached. Try again."))
+        XCTAssertEqual(PracticeKitchen.sentence("El punto de venta simulado no está encendido: 503"), String(localized: "The POS could not be reached. Try again."))
+        XCTAssertEqual(PracticeKitchen.sentence("Burger buns is over-committed: reserved demand exceeds on-hand by 4.000000."),
+                       String(localized: "Open orders need \("4") more \("Burger buns") than you have."))
+        XCTAssertEqual(PracticeKitchen.sentence("Ground beef on-hand is below zero (-2.000000). Count or receive stock."),
+                       "Ground beef on-hand is below zero (-2). Count or receive stock.")
+        for same in ["That PIN is not right.", "Order 12: no onions", "Version 1.2 of the menu"] { XCTAssertEqual(PracticeKitchen.sentence(same), same) }
+    }
 }

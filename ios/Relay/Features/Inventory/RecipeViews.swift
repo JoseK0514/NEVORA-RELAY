@@ -82,6 +82,8 @@ struct RecipeDetailScreen: View {
     /// As the list had it when it was tapped.
     private let tapped: RecipeList.Recipe
     @State private var editing = false
+    /// The version that was just replaced. Editing from it again would put its amounts back.
+    @State private var replaced: Int?
 
     init(workspace: Workspace, recipe: RecipeList.Recipe) {
         self.workspace = workspace
@@ -127,12 +129,14 @@ struct RecipeDetailScreen: View {
         .toolbar {
             if workspace.can("recipes.manage") {
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Edit") { editing = true }.disabled(current == nil || !loader.fresh).accessibilityIdentifier("edit-recipe")
+                    Button("Edit") { editing = true }.disabled(current == nil || !loader.fresh || (replaced != nil && current?.versionNumber == replaced))
+                        .accessibilityIdentifier("edit-recipe")
                 }
             }
         }
         .sheet(isPresented: $editing) {
             RecipeEditorSheet(existing: current ?? tapped) {
+                replaced = (current ?? tapped).versionNumber
                 feedback.confirm(String(localized: "New version published. Open tickets keep the version they started with."))
                 Task { await load() }
             }

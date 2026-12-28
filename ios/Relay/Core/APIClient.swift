@@ -174,7 +174,7 @@ enum APIError: Error, Equatable {
     var message: String {
         switch self {
         case let .server(_, _, message, _, _):
-            return kitchenWording ?? message
+            return kitchenWording ?? PracticeKitchen.sentence(message)
         case .unreachable:
             return String(localized: "Can’t reach the server. Check the connection and try again.")
         case .unreadable:
