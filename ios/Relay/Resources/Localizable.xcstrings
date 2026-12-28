@@ -2371,6 +2371,26 @@
         }
       }
     },
+    "Closed by a manager: it was cooked." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cerró un gerente: sí se cocinó."
+          }
+        }
+      }
+    },
+    "Closed by a manager: it was not cooked." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cerró un gerente: no se cocinó."
+          }
+        }
+      }
+    },
     "Closing a station? Move its work first." : {
       "localizations" : {
         "es" : {
@@ -8501,6 +8521,16 @@
         }
       }
     },
+    "Quantity reduced in the POS before cooking started." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se redujo la cantidad en el punto de venta antes de empezar a cocinar."
+          }
+        }
+      }
+    },
     "Raised" : {
       "localizations" : {
         "es" : {
@@ -9267,6 +9297,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quitado %@"
+          }
+        }
+      }
+    },
+    "Removed in the POS before cooking started." : {
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se quitó en el punto de venta antes de empezar a cocinar."
           }
         }
       }

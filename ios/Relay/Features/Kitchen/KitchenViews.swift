@@ -736,6 +736,17 @@ enum KitchenWords {
         }
     }
 
+    /// Why a portion was stopped. The server writes some reasons itself; one that a person typed stays as typed.
+    static func stopReason(_ reason: String) -> String {
+        switch reason {
+        case "Quantity reduced in the POS before cooking started.": return String(localized: "Quantity reduced in the POS before cooking started.")
+        case "Removed in the POS before cooking started.": return String(localized: "Removed in the POS before cooking started.")
+        case "Closed by a manager: it was cooked.": return String(localized: "Closed by a manager: it was cooked.")
+        case "Closed by a manager: it was not cooked.": return String(localized: "Closed by a manager: it was not cooked.")
+        default: return remakeReason(reason)
+        }
+    }
+
     /// How many of what: "2 Burger".
     static func counted(_ count: Int, _ name: String) -> String {
         "\(count) \(name)"

@@ -443,7 +443,7 @@ struct RedeemInvitationView: View {
             await runner.run("redeem") {
                 do {
                     let response = try await model.redeemInvitation(code: code, password: password, pin: pin.isEmpty ? nil : pin, newPassword: workedBefore && forgotOld)
-                    if response.token == nil { accepted = response }
+                    if response.token == nil { accepted = response; announce(String(localized: "Invitation accepted")) }
                 } catch let error as APIError {
                     // Said where it is put right. Everything typed stays.
                     switch error.code {

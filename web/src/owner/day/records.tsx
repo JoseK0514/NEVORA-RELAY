@@ -423,6 +423,8 @@ export function RecoveryScreen() {
     <Screen title={t('Recovery')} back={back} runner={runner} load={load} testId="recovery">
       {(status) => {
         const open = status.case?.status === 'open' ? status.case : null;
+        // The server takes these decisions only from someone who corrects stock or closes problems.
+        const mayDecide = owner.canAny(['inventory.correct', 'exceptions.manage']);
         return (
           <>
             {open ? (
@@ -440,7 +442,7 @@ export function RecoveryScreen() {
                       <span className="o-words o-row-title">
                         #{order.displayReference} · {kitchenWords(order.kitchenState)}
                       </span>
-                      <ActionButton title={t('Confirm this is the real state')} kind="plain" small disabled={busy} pending={runner.isPending(`decide-${order.id}`)} onClick={() => decide(open.id, 'order', order.id, 'confirm_state', t('Order #%@ confirmed', order.displayReference))} />
+                      {mayDecide ? <ActionButton title={t('Confirm this is the real state')} label={`${t('Confirm this is the real state')}, #${order.displayReference}`} kind="plain" small disabled={busy} pending={runner.isPending(`decide-${order.id}`)} onClick={() => decide(open.id, 'order', order.id, 'confirm_state', t('Order #%@ confirmed', order.displayReference))} /> : null}
                     </div>
                   ))}
                 </Section>
@@ -452,10 +454,10 @@ export function RecoveryScreen() {
                         <span className="o-row-title">{balance.name}</span>
                         <span className="o-row-detail">{t('Restored balance: %@ on hand', amount(balance.onHand, balance.baseUnit))}</span>
                       </span>
-                      <span className="d-buttons">
+                      {mayDecide ? <span className="d-buttons">
                         <ActionButton title={t('Accept')} kind="plain" small disabled={busy} pending={runner.isPending(`decide-${balance.ingredientId}`)} label={t('Accept %@', balance.name)} onClick={() => decide(open.id, 'stock', balance.ingredientId, 'accept_balance', t('%@ confirmed at %@ on hand', balance.name, amount(balance.onHand, balance.baseUnit)))} />
                         <ActionButton title={t('Enter a count')} kind="plain" small disabled={busy} label={t('Enter a count for %@', balance.name)} onClick={() => setCounting(balance)} />
-                      </span>
+                      </span> : null}
                     </div>
                   ))}
                 </Section>

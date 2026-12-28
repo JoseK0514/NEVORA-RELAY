@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { t } from '../../i18n.ts';
 import type { BoardOrder, Change } from '../../types.ts';
 import { remakeReason } from '../../format.ts';
+import { noteWarns } from '../../kitchen.ts';
 import { offered, REPLACEMENT, tripName } from '../../kitchen.ts';
 import { ActionButton, Badge, Icon, useStore } from '../../ui/parts.tsx';
 import { DecisionSheet, decisionTitle, ReplacementSheet, type SheetContext } from '../../ui/Sheets.tsx';
@@ -101,12 +102,12 @@ export function OrdersScreen() {
           </p>
         ) : null}
       </div>
-      <OrderResults load={load} older={older} searching={q !== '' || state !== ''} pending={runner.isPending('older')} showOlder={(before) => void showOlder(before)} />
+      <OrderResults load={load} older={older} searching={q !== '' || state !== ''} typed={q !== ''} pending={runner.isPending('older')} showOlder={(before) => void showOlder(before)} />
     </Screen>
   );
 }
 
-function OrderResults({ load, older, searching, pending, showOlder }: { load: Loaded<OrderList>; older: Older | null; searching: boolean; pending: boolean; showOlder: (before: string) => void }) {
+function OrderResults({ load, older, searching, typed, pending, showOlder }: { load: Loaded<OrderList>; older: Older | null; searching: boolean; typed: boolean; pending: boolean; showOlder: (before: string) => void }) {
   const list = load.data;
   if (!list) {
     return load.error ? <LoadFailed load={load} /> : <Skeleton parts={LIST_SHAPE} />;
@@ -114,7 +115,7 @@ function OrderResults({ load, older, searching, pending, showOlder }: { load: Lo
   if (list.orders.length === 0) {
     return (
       <EmptyCard title={searching ? t('No matching orders') : t('No orders')} icon="receipt" testId="orders-empty">
-        {searching ? t('Check the ticket number, table or item name.') : t('Orders appear here when the POS sends them.')}
+        {typed ? t('Check the ticket number, table or item name.') : searching ? null : t('Orders appear here when the POS sends them.')}
       </EmptyCard>
     );
   }
@@ -367,7 +368,10 @@ function Line({ line }: { line: OrderDetail['lines'][number] }) {
         {names.length > 0 ? <span className="o-row-detail">{names.join(', ')}</span> : null}
         {line.note ? (
           <span className="o-row-detail">
-            <Icon name="note" size={16} /> {line.note}
+            {/* An allergy looks here as it does in the kitchen. */}
+            <span className={noteWarns(line.note) ? 'tone-critical' : undefined}>
+              <Icon name={noteWarns(line.note) ? 'alert' : 'note'} size={16} /> {line.note}
+            </span>
           </span>
         ) : null}
         {line.canceled ? (
