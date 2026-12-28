@@ -473,7 +473,7 @@ struct MenuItemSheet: View {
         } catch is CancellationError {
             // The sheet was closed.
         } catch {
-            if mine == recipesAsked, !quietly { recipesError = error.userMessage }
+            if mine == recipesAsked, !quietly { recipesError = error.userMessage; announce(error.userMessage) }
         }
     }
 

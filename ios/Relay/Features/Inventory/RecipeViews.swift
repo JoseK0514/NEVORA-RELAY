@@ -497,6 +497,7 @@ struct RecipeEditorSheet: View {
             HStack {
                 Button("Create ingredient") { Task { await createIngredient(for: componentId) } }
                     .buttonStyle(.borderedProminent)
+                    .tint(Color.actionFill)
                     .disabled(name.isEmpty || taken || runner.busy)
                     .accessibilityIdentifier("new-ingredient-create")
                 Button("Cancel") { creatingFor = nil }
@@ -579,6 +580,7 @@ struct RecipeEditorSheet: View {
             lookupsReady = true
         } catch {
             loadError = error.userMessage
+            announce(error.userMessage)
         }
     }
 

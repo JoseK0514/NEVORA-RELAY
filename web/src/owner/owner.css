@@ -71,7 +71,7 @@
 .o-note.tone-warning { color: var(--warning); }
 /* A line that is there before it says anything, so what follows does not move when it does. */
 .o-held { min-height: 1lh; }
-.o-title h1:focus { outline: none; }
+.o-title h1:focus, .o-access h2:focus { outline: none; }
 .o-notice { max-width: 860px; margin: 0 auto 20px; }
 .o-good { display: flex; align-items: center; gap: 8px; color: var(--good); font-weight: 600; }
 

@@ -161,9 +161,13 @@ struct OrdersScreen: View {
                 if list.orders.isEmpty {
                     FormSection {
                         ContentUnavailableView {
-                            Label(search.isEmpty ? "No orders" : "No matching orders", systemImage: "list.bullet.rectangle")
+                            Label(search.isEmpty && state.isEmpty ? "No orders" : "No matching orders", systemImage: "list.bullet.rectangle")
                         } description: {
-                            Text(search.isEmpty ? "Orders appear here when the POS sends them." : "Check the ticket number, table or item name.").foregroundStyle(Color.quiet)
+                            if !search.isEmpty {
+                                Text("Check the ticket number, table or item name.").foregroundStyle(Color.quiet)
+                            } else if state.isEmpty {
+                                Text("Orders appear here when the POS sends them.").foregroundStyle(Color.quiet)
+                            }
                         }
                     }
                 } else {
@@ -177,6 +181,8 @@ struct OrdersScreen: View {
                                 OrderRow(order: order, timeZone: workspace.timeZone)
                             }
                             .accessibilityIdentifier("order-\(order.displayReference)")
+                            // Until the answer to what was just chosen is here, these are the ones from before.
+                            .opacity(loadedFor.isEmpty || loadedFor == filterKey ? 1 : 0.4)
                         }
                         if let cursor {
                             Button {
@@ -721,8 +727,8 @@ struct AttemptScreen: View {
                 } else {
                     ValueRow(label: String(localized: "Recipe"), value: String(localized: "None · stock not tracked"), tone: .warning)
                 }
-                if let reason = attempt.remakeReason { ValueRow(label: String(localized: "Remake reason"), value: reason) }
-                if let reason = attempt.canceledReason { ValueRow(label: String(localized: "Stopped because"), value: reason) }
+                if let reason = attempt.remakeReason { ValueRow(label: String(localized: "Remake reason"), value: KitchenWords.remakeReason(reason)) }
+                if let reason = attempt.canceledReason { ValueRow(label: String(localized: "Stopped because"), value: KitchenWords.stopReason(reason)) }
                 if let record = attempt.dispositionRecord {
                     ValueRow(label: String(localized: "Prepared food"), value: DispositionPicker.name(record.classification))
                 }

@@ -152,7 +152,7 @@ function EmailScreen() {
           }}
         >
           <Field label={t('New email')} hint={t('We send a code there. Your email changes once you enter it.')}>
-            {(field, describedBy) => <input id={field} type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} maxLength={254} aria-describedby={describedBy} value={email} onChange={(e) => setEmail(e.target.value)} data-testid="email-new" />}
+            {(field, describedBy) => <input id={field} type="email" autoFocus autoComplete="email" autoCapitalize="none" spellCheck={false} maxLength={254} aria-describedby={describedBy} value={email} onChange={(e) => setEmail(e.target.value)} data-testid="email-new" />}
           </Field>
           <ProofFields of={id.fields} testId="email-proof" />
           <div className="d-buttons">
@@ -160,7 +160,11 @@ function EmailScreen() {
               {runner.isPending('ask') ? <span className="spinner" aria-hidden="true" /> : null}
               <span>{t('Send code')}</span>
             </button>
-            <ActionButton title={t('Cancel')} kind="plain" disabled={runner.isPending('ask')} onClick={() => setStep(null)} />
+            <ActionButton title={t('Cancel')} kind="plain" disabled={runner.isPending('ask')} onClick={() => {
+                setStep(null);
+                // The form goes with what had the focus: back to the button that opened it.
+                requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-testid="email-change"]')?.focus());
+              }} />
           </div>
         </form>
       ) : null}

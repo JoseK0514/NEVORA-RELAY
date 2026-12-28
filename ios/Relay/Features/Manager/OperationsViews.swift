@@ -332,9 +332,11 @@ struct IntegrationScreen: View {
             choicesError = error.isUnreachable
                 ? String(localized: "Couldn’t reach the server to ask the POS for its locations.")
                 : String(localized: "The POS didn’t send its locations. \(error.message)")
+            announce(choicesError ?? "")
         } catch {
             guard choicesFor == connectionId else { return }
             choicesError = String(localized: "The POS didn’t send its locations.")
+            announce(choicesError ?? "")
         }
     }
 }
@@ -1104,6 +1106,9 @@ struct RecoveryScreen: View {
         var id: String { balance.id }
     }
 
+    /// The server takes these decisions only from someone who corrects stock or closes problems.
+    private var mayDecide: Bool { workspace.canAny(["inventory.correct", "exceptions.manage"]) }
+
     var body: some View {
         LoadedContent(loader: loader, retry: load) { status in
             List {
@@ -1121,13 +1126,16 @@ struct RecoveryScreen: View {
                         ForEach(status.orders) { order in
                             VStack(alignment: .leading, spacing: 6) {
                                 Text("#\(order.displayReference) · \(OrderDetailScreen.kitchenWords(order.kitchenState))").font(.headline)
-                                Button {
-                                    Task { await decide(recovery.id, "order", order.id, "confirm_state") }
-                                } label: {
-                                    Text("Confirm this is the real state").frame(minHeight: 30)
+                                if mayDecide {
+                                    Button {
+                                        Task { await decide(recovery.id, "order", order.id, "confirm_state") }
+                                    } label: {
+                                        Text("Confirm this is the real state").frame(minHeight: 30)
+                                    }
+                                    .buttonStyle(.bordered)
+                                    .disabled(runner.busy)
+                                    .accessibilityHint(Text(verbatim: "#\(order.displayReference)"))
                                 }
-                                .buttonStyle(.bordered)
-                                .disabled(runner.busy)
                             }
                         }
                     }
@@ -1137,14 +1145,18 @@ struct RecoveryScreen: View {
                             VStack(alignment: .leading, spacing: 6) {
                                 Text(balance.name).font(.headline)
                                 Text("Restored balance: \(Quantity.display(balance.onHand, unit: balance.baseUnit)) on hand").font(.subheadline).monospacedDigit()
-                                SideBySide(spacing: 8) {
-                                    Button { Task { await decide(recovery.id, "stock", balance.ingredientId, "accept_balance") } } label: { Text("Accept").frame(minHeight: 30) }
-                                        .accessibilityIdentifier("recovery-accept-\(balance.name)")
-                                    Button { counting = Counting(caseId: recovery.id, balance: balance) } label: { Text("Enter a count").frame(minHeight: 30) }
-                                        .accessibilityIdentifier("recovery-count-\(balance.name)")
+                                if mayDecide {
+                                    SideBySide(spacing: 8) {
+                                        Button { Task { await decide(recovery.id, "stock", balance.ingredientId, "accept_balance") } } label: { Text("Accept").frame(minHeight: 30) }
+                                            .accessibilityHint(Text(verbatim: balance.name))
+                                            .accessibilityIdentifier("recovery-accept-\(balance.name)")
+                                        Button { counting = Counting(caseId: recovery.id, balance: balance) } label: { Text("Enter a count").frame(minHeight: 30) }
+                                            .accessibilityHint(Text(verbatim: balance.name))
+                                            .accessibilityIdentifier("recovery-count-\(balance.name)")
+                                    }
+                                    .buttonStyle(.bordered)
+                                    .disabled(runner.busy)
                                 }
-                                .buttonStyle(.bordered)
-                                .disabled(runner.busy)
                             }
                         }
                     }

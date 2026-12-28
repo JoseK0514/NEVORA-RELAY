@@ -60,9 +60,16 @@ interface Page extends Props {
   put: (patch: Partial<Typed>) => void;
 }
 
+/** The first page is read from its top, as the browser opens it. The ones after it are announced from their title. */
+let framed = false;
+
 function Frame({ title, back, children }: { title?: string; back?: { to: string; label: string }; children: ReactNode }) {
+  const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     document.title = title ? `${title} · Relay` : 'Relay';
+    // A page whose field takes the cursor itself keeps it there.
+    if (framed && document.activeElement === document.body) heading.current?.focus({ preventScroll: true });
+    framed = true;
   }, [title]);
   return (
     <main className="access">
@@ -77,7 +84,7 @@ function Frame({ title, back, children }: { title?: string; back?: { to: string;
           <RelayMark />
           Relay
         </h1>
-        {title ? <h2>{title}</h2> : null}
+        {title ? <h2 ref={heading} tabIndex={-1}>{title}</h2> : null}
         {children}
       </div>
     </main>
