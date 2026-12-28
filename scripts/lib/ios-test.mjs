@@ -35,11 +35,11 @@ const DERIVED = join(IOS, 'build', 'DerivedData');
 const args = process.argv.slice(2);
 const mode = args.find((a) => !a.startsWith('--')) ?? 'all';
 const has = (flag) => args.includes(flag);
-const GROUPS = { forms: ['phone', 'pad'], recovery: ['phone', 'pad'], acceptance: ['phone', 'pad'], phone: ['phone'], kitchen: ['phone'], owner: ['phone', 'pad'], 'owner-ipad': ['pad'], 'owner-iphone': ['phone'], accessibility: ['phone', 'pad'], account: ['phone'], changes: ['phone', 'pad'] };
+const GROUPS = { forms: ['phone', 'pad'], recovery: ['phone', 'pad'], acceptance: ['phone', 'pad'], phone: ['phone'], kitchen: ['phone'], owner: ['phone', 'pad'], 'owner-ipad': ['pad'], 'owner-iphone': ['phone'], accessibility: ['phone', 'pad'], account: ['phone'], 'account-in': ['phone'], 'account-care': ['phone'], 'account-looks': ['phone'], changes: ['phone', 'pad'] };
 const group = args.find((a) => a.startsWith('--group='))?.slice('--group='.length) ?? null;
 if (group && !GROUPS[group]) throw new Error(`Unknown group "${group}". Use one of: ${Object.keys(GROUPS).join(', ')}.`);
-// The owner's group has two halves that CI runs side by side; "owner" is both, one after the other.
-const inGroup = (name) => !group || group === name || (group === 'owner' && name.startsWith('owner-'));
+// Two groups have parts that CI runs side by side; "owner" and "account" are all of theirs, one after the other.
+const inGroup = (name) => !group || group === name || (['owner', 'account'].includes(group) && name.startsWith(`${group}-`));
 const uses = (kind) => !group || GROUPS[group].includes(kind);
 const CONDUCTOR_PORT = Number(process.env.RELAY_CONDUCTOR_PORT ?? 4399);
 const PROXY_PORT = Number(process.env.RELAY_TEST_PROXY_PORT ?? 4398);
@@ -506,11 +506,10 @@ async function main() {
         // Last: it fills the board.
         results.push(await runTests('daily-work-station-iphone', phone, daily(['testAStationOnABadConnection']), out, env));
       }
-      if (inGroup('account')) {
-        say('== Signing in, codes by email, My account and deleting it (iPhone)');
+      const account = (names) => names.map((name) => `RelayUITests/AccountTests/${name}`);
+      if (inGroup('account-in')) {
+        say('== Signing in and codes by email (iPhone)');
         results.push(await runTests('sign-in-iphone', phone, ['RelayUITests/SignInTransitionTests'], out, env));
-        // In two runs, so that a slow machine does not reach the time for one run before the last test is done.
-        const account = (names) => names.map((name) => `RelayUITests/AccountTests/${name}`);
         const waysIn = [
           'testACodeByEmailSignsInAndStaysSignedIn',
           'testAForgottenPasswordIsReplacedByEmail',
@@ -518,6 +517,10 @@ async function main() {
           'testAnInvitationKeepsWhatWasTypedWhenThePinIsMissing',
           'testAPinSaysWhatIsMissing',
         ];
+        results.push(await runTests('account-iphone', phone, account(waysIn), out, env));
+      }
+      if (inGroup('account-care')) {
+        say('== My account and deleting it (iPhone)');
         const lookingAfter = [
           'testARestaurantIsHandedOverWithAnEmailedCode',
           'testChangingThePasswordEndsTheOtherSignIns',
@@ -525,11 +528,12 @@ async function main() {
           'testLookingAfterTheAccount',
           'testThePrivacyPolicyTheTermsAndSupport',
         ];
-        results.push(await runTests('account-iphone', phone, account(waysIn), out, env));
         results.push(await runTests('account-care-iphone', phone, account(lookingAfter), out, env));
         say('== Face ID before Relay opens, and a shared kitchen device (iPhone)');
         results.push(await runTests('app-lock-iphone', phone, ['RelayUITests/AppLockTests'], out, env));
         results.push(await runTests('shared-device-iphone', phone, ['RelayUITests/SharedDeviceTests'], out, env));
+      }
+      if (inGroup('account-looks')) {
         say('== The account screens in Spanish, dark, and at the largest text size (iPhone, then a small one)');
         // Dark is a setting of the simulator: asked for by the test alone, it did not reach the app.
         const looks = async (sim, label) => {

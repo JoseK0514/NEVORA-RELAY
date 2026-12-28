@@ -250,14 +250,14 @@ function SignIn({ model, state, typed, put }: Page) {
       </form>
       <section className="o-more" aria-labelledby="new-here">
         <h2 id="new-here">{t('New here?')}</h2>
+        <Link to="/code" className="o-row o-row-link" data-testid="go-code">
+          <Way text={t('I have a code')} />
+        </Link>
         {takesNewRestaurants(state) ? (
           <Link to="/sign-up" className="o-row o-row-link" data-testid="go-signup">
             <Way text={t('Set up a restaurant')} />
           </Link>
         ) : null}
-        <Link to="/code" className="o-row o-row-link" data-testid="go-code">
-          <Way text={t('I have a code')} />
-        </Link>
       </section>
       <LegalLinks />
     </Frame>

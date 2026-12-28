@@ -146,7 +146,7 @@ jobs:
           retention-days: 14
 
   ui:
-    # Seven groups that do not depend on each other, each on its own machine with its own stack.
+    # Nine groups that do not depend on each other, each on its own machine with its own stack.
     name: UI tests (${{ matrix.group }})
     if: inputs.part != 'build'
     runs-on: macos-26
@@ -154,7 +154,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: ${{ fromJSON(contains(fromJSON('["", "all", "build"]'), inputs.part || '') && '["account", "owner-ipad", "owner-iphone", "phone", "kitchen", "acceptance", "accessibility"]' || inputs.part == 'owner' && '["owner-ipad", "owner-iphone"]' || inputs.part == 'kitchen' && '["kitchen", "acceptance", "accessibility"]' || format('["{0}"]', inputs.part)) }}
+        group: ${{ fromJSON(contains(fromJSON('["", "all", "build"]'), inputs.part || '') && '["account-in", "account-care", "account-looks", "owner-ipad", "owner-iphone", "phone", "kitchen", "acceptance", "accessibility"]' || inputs.part == 'owner' && '["owner-ipad", "owner-iphone"]' || inputs.part == 'account' && '["account-in", "account-care", "account-looks"]' || inputs.part == 'kitchen' && '["kitchen", "acceptance", "accessibility"]' || format('["{0}"]', inputs.part)) }}
     steps:
       - uses: actions/checkout@v4
       - name: Toolchain

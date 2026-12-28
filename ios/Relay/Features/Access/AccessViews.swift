@@ -62,16 +62,16 @@ struct WelcomeView: View {
                     .accessibilityIdentifier("go-forgot-password")
                 }
                 FormSection("New here?") {
+                    NavigationLink(value: Route.code) {
+                        Label("I have a code", systemImage: "rectangle.and.pencil.and.ellipsis")
+                    }
+                    .accessibilityIdentifier("go-code")
                     if model.meta?.allowsSignUp == true {
                         NavigationLink(value: Route.signUp) {
                             Label("Set up a restaurant", systemImage: "building.2")
                         }
                         .accessibilityIdentifier("go-signup")
                     }
-                    NavigationLink(value: Route.code) {
-                        Label("I have a code", systemImage: "rectangle.and.pencil.and.ellipsis")
-                    }
-                    .accessibilityIdentifier("go-code")
                 }
                 AboutSection(page: $legalPage)
             }
@@ -81,8 +81,10 @@ struct WelcomeView: View {
             .onChange(of: email) { _, _ in problem = nil }
             .onChange(of: password) { _, now in if !now.isEmpty { problem = nil } }
             .navigationTitle("Relay")
-            // The mark already says it large. The room goes to the last row, which would lie on the home bar.
+            // The mark already says it large, right under the title. The room goes to the last rows, which
+            // would lie on the home bar.
             .navigationBarTitleDisplayMode(.inline)
+            .contentMargins(.top, 0, for: .scrollContent)
             .toolbar {
                 if focus != nil {
                     ToolbarItem(placement: .topBarLeading) {
