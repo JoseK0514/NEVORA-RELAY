@@ -146,6 +146,20 @@ final class AppModel: ObservableObject {
         await showSignedOutOrLocked()
     }
 
+    /// Who may unlock this device may have changed since it was read. Somebody can be entering a PIN
+    /// meanwhile: once that has let them in, this answer says nothing any more.
+    private func readPairingAgain() async {
+        guard let api else { return }
+        do {
+            let context: DeviceContext = try await api.get("/auth/device", credential: .device)
+            if phase == .deviceLocked { deviceContext = context }
+        } catch let error as APIError where error.status == 401 || error.status == 404 {
+            if phase == .deviceLocked { await showSignedOutOrLocked() }
+        } catch {
+            if phase == .deviceLocked { phase = .unreachable }
+        }
+    }
+
     private func showSignedOutOrLocked() async {
         guard let api else { return }
         session = nil
@@ -704,8 +718,16 @@ final class AppModel: ObservableObject {
         setSessionToken(nil)
         notice = message
         noticeIsGood = good
-        phase = .launching
-        Task { await showSignedOutOrLocked() }
+        if deviceContext != nil, api?.deviceToken != nil {
+            // What the locked screen needs is here already, so nothing is shown in between.
+            phase = .deviceLocked
+            Task { await readPairingAgain() }
+        } else if api != nil, api?.deviceToken == nil {
+            phase = .signedOut
+        } else {
+            phase = .launching
+            Task { await showSignedOutOrLocked() }
+        }
     }
 
     private func setSessionToken(_ token: String?) {

@@ -192,7 +192,7 @@ struct ChangeEmailScreen: View {
                 if let problem {
                     FieldProblem(text: problem, identifier: "new-email-problem")
                 } else {
-                    Text("We send a 6-digit code to it. Your email changes when you enter that code.")
+                    Text("We send a code there. Your email changes once you enter it.")
                 }
             }
             ProofSection(password: $password, problem: passwordProblem, identifier: "new-email-password", codePending: runner.busy,
@@ -295,9 +295,9 @@ struct CreatePasswordScreen: View {
                     .formButton()
                     .accessibilityIdentifier("create-password-send")
             } header: {
-                Text("You sign in with codes by email. With a password you can also sign in without your mail.").formIntroduction()
+                Text("With a password you don’t have to wait for an emailed code.").formIntroduction()
             } footer: {
-                Text("First we send a 6-digit code to your email. You choose the password with it.")
+                Text("We send a 6-digit code to your email first.")
             }
         }
         .navigationTitle("Create a password")
@@ -310,13 +310,13 @@ struct CreatePasswordScreen: View {
                           send: { challenge, code, password in
                               let recovery = try await model.createPassword(password, proof: .code(challengeId: challenge, code: code))
                               self.step = nil
-                              if let recovery { self.code = IdentifiedText(text: recovery) } else { await model.reloadSession() }
+                              if let recovery { await afterTheSlide { self.code = IdentifiedText(text: recovery) } } else { await model.reloadSession() }
                               runner.confirm(String(localized: "Password saved"))
                           })
         }
         .sheet(item: $code, onDismiss: { Task { await model.reloadSession() } }) { code in
             OneTimeCodeView(title: String(localized: "Recovery code"),
-                            explanation: String(localized: "If you forget your password, this code and your email get you back in. Write it down and keep it somewhere safe."),
+                            explanation: String(localized: "It gets you back in if you forget your password. Write it down and keep it somewhere safe. An earlier one no longer works."),
                             code: code.text, done: String(localized: "I saved it")) { model.confirmRecoveryCode(code.text) }
         }
     }
@@ -348,11 +348,10 @@ struct SignInsScreen: View {
                         Button(role: .destructive) { endingOthers = true } label: { Text("Sign out of other devices").tapRow() }
                             .disabled(runner.busy)
                             .accessibilityIdentifier("end-other-sign-ins")
-                    } footer: {
-                        Text("Kitchen devices stay paired.")
                     }
                 }
             }
+            .glides(list.ordered.map(\.id))
             .refreshable { await load() }
         }
         .navigationTitle("Where you’re signed in")
@@ -413,13 +412,15 @@ struct SignInsScreen: View {
             } catch let error as APIError where error.code == "NOT_FOUND" {
                 // It ended by itself meanwhile, which is what was asked for.
             }
+            await load()
         }
-        await load()
     }
 
     private func endOthers() async {
-        await runner.run("end", success: String(localized: "Signed out on your other devices")) { _ = try await model.endOtherSignIns() }
-        await load()
+        await runner.run("end", success: String(localized: "Signed out on your other devices")) {
+            _ = try await model.endOtherSignIns()
+            await load()
+        }
     }
 }
 
@@ -555,7 +556,7 @@ struct RecoveryCodeScreen: View {
             if unsure {
                 FormSection {
                     Banner(text: String(localized: "Relay didn’t answer, so the code you had may no longer work. Make a new one once you’re connected."), tone: .warning)
-                        .listRowInsets(EdgeInsets())
+                        .formButton()
                         .accessibilityIdentifier("recovery-code-unsure")
                 }
             }
@@ -579,8 +580,9 @@ struct RecoveryCodeScreen: View {
             EmailCodeView(step: step, purpose: .proof, button: String(localized: "Make a new code"),
                           again: { try await model.askForProofCode() },
                           send: { challenge, code, _ in
-                              try await make(.code(challengeId: challenge, code: code))
+                              let made = try await make(.code(challengeId: challenge, code: code))
                               self.step = nil
+                              await afterTheSlide { self.code = made }
                           })
         }
         .sheet(item: $code) { code in
@@ -590,10 +592,11 @@ struct RecoveryCodeScreen: View {
         }
     }
 
-    private func make(_ proof: Proof) async throws {
+    private func make(_ proof: Proof) async throws -> IdentifiedText {
         do {
-            code = IdentifiedText(text: try await model.createRecoveryCode(proof))
+            let made = IdentifiedText(text: try await model.createRecoveryCode(proof))
             unsure = false
+            return made
         } catch let error as APIError {
             if error.isUnreachable { unsure = true }
             throw error
@@ -604,7 +607,7 @@ struct RecoveryCodeScreen: View {
         guard !password.isEmpty else { return refuse(String(localized: "Enter your password.")) }
         let ok = await runner.run("recovery-code") {
             do {
-                try await make(.password(password))
+                code = try await make(.password(password))
             } catch let error as APIError where error.code == "WRONG_PASSWORD" {
                 password = ""
                 refuse(error.message)

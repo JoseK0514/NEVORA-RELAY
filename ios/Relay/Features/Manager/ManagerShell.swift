@@ -38,7 +38,7 @@ struct ManagerShell: View {
                             .navigationDestination(for: TodayRoute.self) { route in
                                 switch route {
                                 case .stations:
-                                    OverviewScreen(workspace: workspace, tab: $tab) {
+                                    OverviewScreen(workspace: workspace) {
                                         // Replace the station summary so one native swipe returns
                                         // to the original Today list at its existing scroll offset.
                                         todayPath = [.kitchen]
@@ -122,17 +122,17 @@ struct SetupTabScreen: View {
             if workspace.canAny(["recipes.manage", "config.manage", "pos.manage"]) {
                 FormSection("Menu and stations") {
                     NavigationLink {
+                        CategoryRoutingScreen(workspace: workspace)
+                    } label: {
+                        Label("Send the menu to stations", systemImage: "rectangle.3.group")
+                    }
+                    .accessibilityIdentifier("more-categories")
+                    NavigationLink {
                         MenuRoutingScreen(workspace: workspace)
                     } label: {
                         Label("Menu and routing", systemImage: "arrow.triangle.branch")
                     }
                     .accessibilityIdentifier("more-menu")
-                    NavigationLink {
-                        CategoryRoutingScreen(workspace: workspace)
-                    } label: {
-                        Label("Routing by category", systemImage: "rectangle.3.group")
-                    }
-                    .accessibilityIdentifier("more-categories")
                     NavigationLink {
                         StationsScreen(workspace: workspace)
                     } label: {

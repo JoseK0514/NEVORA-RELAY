@@ -213,7 +213,7 @@ struct DeviceContext: Decodable {
         let stationIds: [String]
         let status: String
     }
-    struct Staff: Decodable, Identifiable {
+    struct Staff: Decodable, Identifiable, Hashable {
         let membershipId: String
         let displayName: String
         let role: String

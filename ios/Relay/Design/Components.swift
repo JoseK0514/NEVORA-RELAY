@@ -328,6 +328,8 @@ struct LoadingRows: View {
 
 struct ErrorState: View {
     let message: String
+    /// Trying again now: said on the button, which takes no second tap.
+    var busy = false
     let retry: () -> Void
 
     var body: some View {
@@ -340,6 +342,8 @@ struct ErrorState: View {
                 .buttonStyle(.borderedProminent)
                 .tint(Color.actionFill)
                 .controlSize(.large)
+                .disabled(busy)
+                .overlay { if busy { ProgressView() } }
         }
     }
 }
@@ -456,7 +460,10 @@ final class Loader<Value>: ObservableObject {
 struct LoadedContent<Value, Content: View>: View {
     @ObservedObject var loader: Loader<Value>
     let retry: () async -> Void
+    /// What the page has to say about its connection. Said instead of the notice that it is old.
+    var notice: String?
     @ViewBuilder let content: (Value) -> Content
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isPresented) private var isPresented
     /// The page has finished sliding in. What arrives before that waits for it, so nothing changes on the way.
     @State private var settled = false
@@ -470,14 +477,16 @@ struct LoadedContent<Value, Content: View>: View {
             content(value)
                 .modifier(ArrivesSoftly(waited: waited))
                 .safeAreaInset(edge: .top, spacing: 0) {
-                    if loader.stale {
-                        Banner(text: String(localized: "Showing the last loaded information. It may be out of date."), tone: .warning,
-                               actionTitle: String(localized: "Retry")) { Task { await retry() } }
-                            .padding(.horizontal)
-                            .padding(.vertical, 6)
-                            .background(.bar)
+                    if let notice {
+                        above(Banner(text: notice, tone: .warning).accessibilityIdentifier("connection-banner"))
+                    } else if loader.stale {
+                        above(Banner(text: String(localized: "Showing the last loaded information. It may be out of date."), tone: .warning,
+                                     actionTitle: loader.loading ? String(localized: "Trying…") : String(localized: "Retry")) {
+                            if !loader.loading { Task { await retry() } }
+                        })
                     }
                 }
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: notice != nil || loader.stale)
         } else if loader.denied, mayChange {
             ContentUnavailableView {
                 Label("No access", systemImage: "lock.fill")
@@ -486,7 +495,7 @@ struct LoadedContent<Value, Content: View>: View {
                     .foregroundStyle(Color.quiet)
             }
         } else if let error = loader.error, mayChange {
-            ErrorState(message: error) { Task { await retry() } }
+            ErrorState(message: error, busy: loader.loading) { Task { await retry() } }
         } else {
             // Animating the replacement also fades the large navigation title and
             // animates the incoming list's insets. Leave motion to the navigation stack.
@@ -499,6 +508,32 @@ struct LoadedContent<Value, Content: View>: View {
                 }
         }
     }
+
+    private func above(_ banner: some View) -> some View {
+        banner.padding(.horizontal).padding(.vertical, 6).background(.bar).transition(.move(edge: .top).combined(with: .opacity))
+    }
+}
+
+extension View {
+    /// Rows that come or go after an action slide into place. Never for the kitchen board, which waits for calm.
+    func glides(_ rows: [String]) -> some View { modifier(Glides(rows: rows)) }
+}
+
+private struct Glides: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let rows: [String]
+
+    func body(content: Content) -> some View { content.animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: rows) }
+}
+
+/// A sheet that follows a page going back waits until the page is gone: both at once can lose the sheet.
+@MainActor
+func afterTheSlide(_ show: @escaping @MainActor () -> Void) async {
+    // On its own, so that nothing that ends with the page can stop it.
+    await Task { @MainActor in
+        try? await Task.sleep(for: .milliseconds(650))
+        show()
+    }.value
 }
 
 /// Content that somebody waited for fades in where it stands. Only its opacity is animated: its rows are
@@ -812,6 +847,21 @@ struct RowButton<Row: View>: View {
 
     var body: some View {
         if allowed { Button(action: action, label: label) } else { label() }
+    }
+}
+
+/// What can be done with a row, where it can be seen: a swipe alone is found by nobody.
+struct RowMenu<Items: View>: View {
+    let label: String
+    let identifier: String
+    @ViewBuilder let items: () -> Items
+
+    var body: some View {
+        Menu(content: items) {
+            Image(systemName: "ellipsis.circle").font(.title3).frame(width: 44, height: 44).contentShape(Rectangle())
+        }
+        .accessibilityLabel(Text(label))
+        .accessibilityIdentifier(identifier)
     }
 }
 
@@ -1232,7 +1282,7 @@ struct ReasonSheet: View {
             FormSection {
                 ReasonField(text: $reason, suggestions: suggestions)
             } footer: {
-                Text("At least three characters. The reason is kept in the history.")
+                Text("At least three characters.")
             }
         }
     }
@@ -1262,7 +1312,7 @@ struct OneTimeCodeView: View {
                     .multilineTextAlignment(.center)
                     .foregroundStyle(Color.quiet)
                 CodeCard(code: code)
-                Text("This code is shown once. It can’t be recovered after you close this screen.")
+                Text("You can’t see this code again after you close it.")
                     .font(.footnote)
                     .foregroundStyle(Color.quiet)
                     .multilineTextAlignment(.center)

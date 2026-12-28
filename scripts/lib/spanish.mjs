@@ -162,8 +162,6 @@ export const SPANISH = {
   'What happened to 1 %@?': '¿Qué pasó con 1 %@?',
   'Something else…': 'Otra cosa…',
   'Type a reason or choose what happened to the food': 'Escribe un motivo o elige qué pasó con la comida',
-  'The first one is recorded as waste. A new one goes to the kitchen and uses stock when it is started.':
-    'El primero se anota como desperdicio. Uno nuevo va a la cocina y descuenta inventario cuando se empieza.',
   'Cancel': 'Cancelar',
   'Remake sent for ticket %@': 'Se mandó a rehacer en la orden %@',
   'Ticket %@: kept as made': 'Orden %@: se queda como está',
@@ -190,11 +188,8 @@ export const SPANISH = {
   'Dropped by guest': 'Se le cayó al cliente',
   'Wrong item served': 'Se sirvió otro plato',
   'Missing from the order': 'Faltó en la orden',
-  'The kitchen makes these again for the same sale, and they use stock again when started. The first handoff stays in the order history.':
-    'La cocina los hace otra vez para la misma venta, y descuentan inventario de nuevo al empezar. La primera entrega queda en el historial de la orden.',
 
   // Shared parts
-  'Environment: %@': 'Entorno: %@',
   'Loading…': 'Cargando…',
   'Couldn’t load': 'No se pudo cargar',
   'Try again': 'Intentar de nuevo',
@@ -213,9 +208,7 @@ export const SPANISH = {
   'a long wait': 'mucha espera',
   'getting long': 'ya tarda',
   'Reason': 'Motivo',
-  'At least three characters. The reason is kept in the history.': 'Al menos tres letras. El motivo queda en el historial.',
   'Code %@': 'Código %@',
-  'This code is shown once. It can’t be recovered after you close this screen.': 'Este código se muestra una sola vez. No se puede recuperar después de cerrar esta pantalla.',
   'Share code': 'Compartir código',
   'Done': 'Listo',
   '%lld sec': '%lld s',
@@ -234,7 +227,6 @@ export const SPANISH = {
   'Email': 'Correo',
   'Password': 'Contraseña',
   'Sign in': 'Iniciar sesión',
-  'For owners and managers. Kitchen staff unlock a paired device with a PIN.': 'Para dueños y gerentes. El personal de cocina desbloquea un dispositivo vinculado con su PIN.',
   'New here?': '¿Primera vez aquí?',
   'Set up a restaurant': 'Crear un restaurante',
   'I have an invitation code': 'Tengo un código de invitación',
@@ -248,21 +240,14 @@ export const SPANISH = {
   '%@, you’re set up as %@. Your work happens on a kitchen device: open Relay there, choose your name and enter your PIN.':
     '%1$@, ya estás dado de alta como %2$@. Tu trabajo se hace en un dispositivo de la cocina: abre Relay ahí, elige tu nombre y escribe tu PIN.',
   'Invitation code': 'Código de invitación',
-  'Ask the person who invited you for the code. It works once and expires.': 'Pide el código a quien te invitó. Sirve una sola vez y caduca.',
   'Choose a password': 'Elige una contraseña',
   'Accept invitation': 'Aceptar invitación',
   'Password code': 'Código de contraseña',
-  'The owner of the restaurant makes the code under Setup, then Team, and gives it to you in person. It works once, for one hour.':
-    'El dueño del restaurante crea el código en Ajustes y luego Equipo, y te lo da en persona. Sirve una sola vez, durante una hora.',
   'New password': 'Contraseña nueva',
   'Recovery code': 'Código de recuperación',
-  'Use the newest code Relay gave you. Earlier ones no longer work. It works once, and you’ll get a new one to save.':
-    'Usa el código más reciente que te dio Relay. Los anteriores ya no sirven. Sirve una sola vez, y recibirás uno nuevo para guardar.',
   'That email and recovery code don’t match. Check both. Only your newest code works, and only once. If you have just chosen a new password, sign in with it.':
     'Ese correo y ese código de recuperación no coinciden. Revisa los dos. Solo sirve tu código más reciente, y una sola vez. Si acabas de elegir una contraseña nueva, inicia sesión con ella.',
   'Save your recovery code': 'Guarda tu código',
-  'If you forget your password, this code gets you back in. Nobody can look it up for you, so write it down and keep it somewhere safe, away from this device.':
-    'Si olvidas tu contraseña, este código te deja entrar de nuevo. Nadie puede buscarlo por ti, así que anótalo y guárdalo en un lugar seguro, lejos de este dispositivo.',
   'I saved it': 'Ya lo guardé',
   'Save and sign in': 'Guardar e iniciar sesión',
   'Too many attempts. Try again in %@.': 'Demasiados intentos. Vuelve a intentarlo en %@.',
@@ -279,7 +264,6 @@ export const SPANISH = {
     'Tienes otro puesto en otro local de este restaurante. Pide una invitación con el mismo puesto.',
   'Invitation': 'Invitación',
   'Pairing code': 'Código de vinculación',
-  'A manager creates a pairing code under Devices. It works once and expires after a few minutes.': 'Un gerente crea el código de vinculación en Dispositivos. Sirve una sola vez y caduca a los pocos minutos.',
   'Pair this device': 'Vincular este dispositivo',
   'Pair device': 'Vincular dispositivo',
   'Restaurant': 'Restaurante',
@@ -293,8 +277,6 @@ export const SPANISH = {
     'Nadie puede desbloquear este dispositivo todavía. Un gerente tiene que invitar al personal y darle acceso a esta estación.',
   'Who’s working?': '¿Quién está trabajando?',
   'Remove pairing from this device…': 'Quitar la vinculación de este dispositivo…',
-  'Needs the PIN of an owner or manager. Removing the pairing signs this device out of the restaurant until it is paired again.':
-    'Hace falta el PIN del dueño o de un gerente. Al quitar la vinculación, este dispositivo sale del restaurante hasta que se vincule de nuevo.',
   'Locked': 'Bloqueado',
   'Pass': 'Pase',
   'Station': 'Estación',
@@ -354,7 +336,6 @@ export const SPANISH = {
   'The next step asks for a PIN': 'El próximo paso pide un PIN',
   'Enter your PIN': 'Escribe tu PIN',
   'Enter your PIN to continue.': 'Escribe tu PIN para seguir.',
-  'This screen was left alone. What you tapped is sent after your PIN.': 'Nadie usó esta pantalla por un rato. Lo que tocaste se envía después de tu PIN.',
   'This ticket has changed': 'Esta orden cambió',
   'Ticket %@ is no longer as it was when you tapped it, so that was not sent. Check the ticket and tap again.':
     'La orden %@ ya no está como cuando la tocaste, así que eso no se envió. Revisa la orden y toca otra vez.',
@@ -428,7 +409,6 @@ export const SPANISH = {
   'Forgot password?': '¿Olvidaste tu contraseña?',
   'Enter your password.': 'Escribe tu contraseña.',
   'Get a code by email': 'Recibir un código por correo',
-  'If you confirmed your email in Relay.': 'Si confirmaste tu correo en Relay.',
   'Use my recovery code': 'Usar mi código de recuperación',
   'For owners. The code you saved when you made your account.': 'Para dueños. El código que guardaste al crear tu cuenta.',
   'I have a code from the owner': 'Tengo un código del dueño',
@@ -451,8 +431,6 @@ export const SPANISH = {
   'I forgot my password': 'Olvidé mi contraseña',
   'Also turn it on if you use Relay at another restaurant.': 'Actívalo también si usas Relay en otro restaurante.',
   'PIN (4 to 8 digits)': 'PIN (de 4 a 8 números)',
-  'Kitchen and pass staff need a PIN: it unlocks the shared kitchen devices as you. Managers can leave it empty.':
-    'El personal de cocina y del pase necesita un PIN: desbloquea los dispositivos compartidos con tu nombre. Los gerentes pueden dejarlo vacío.',
   'Password you already use': 'La contraseña que ya usas',
   'At least %lld characters.': 'Al menos %lld caracteres.',
   'At least %lld characters. It replaces the old one. This works only if you no longer have access at any restaurant.':
@@ -463,8 +441,6 @@ export const SPANISH = {
   'Enter the code from the owner.': 'Escribe el código que te dio el dueño.',
   'At least %lld characters. You are signed out on your other devices.': 'Al menos %lld caracteres. Se cierra tu sesión en tus otros dispositivos.',
   'Enter your recovery code.': 'Escribe tu código de recuperación.',
-  'It’s shown only now. You can make a new one under Setup, then My account.':
-    'Solo se muestra ahora. Puedes crear uno nuevo en Ajustes y luego Mi cuenta.',
   'Enter the pairing code.': 'Escribe el código de vinculación.',
   'Open Relay': 'Abrir Relay',
   'Relay is locked': 'Relay está bloqueado',
@@ -512,19 +488,11 @@ export const SPANISH = {
   'Set a passcode on this device first.': 'Primero pon un código de acceso en este dispositivo.',
   'That didn’t work, so it stays off.': 'No funcionó, así que queda desactivado.',
   'New email': 'Correo nuevo',
-  'We send a 6-digit code to it. Your email changes when you enter that code.':
-    'Le enviamos un código de 6 números. Tu correo cambia cuando escribes ese código.',
   'Send code': 'Enviar código',
   'Change email': 'Cambiar correo',
-  'You sign in with codes by email. With a password you can also sign in without your mail.':
-    'Entras con códigos por correo. Con una contraseña también puedes entrar sin tu correo.',
-  'First we send a 6-digit code to your email. You choose the password with it.':
-    'Primero enviamos un código de 6 números a tu correo. Con él eliges la contraseña.',
   'Create a password': 'Crear una contraseña',
   'Save password': 'Guardar contraseña',
   'Password saved': 'Contraseña guardada',
-  'If you forget your password, this code and your email get you back in. Write it down and keep it somewhere safe.':
-    'Si olvidas tu contraseña, este código y tu correo te dejan entrar otra vez. Anótalo y guárdalo en un lugar seguro.',
   'You aren’t signed in anywhere else.': 'No tienes sesión abierta en otro lugar.',
   'Sign out of other devices': 'Cerrar sesión en otros dispositivos',
   'Kitchen devices stay paired.': 'Los dispositivos de cocina siguen vinculados.',
@@ -598,13 +566,10 @@ export const SPANISH = {
   'Send a new code': 'Enviar un código nuevo',
   'Use a different email': 'Usar otro correo',
   'Enter the 6 digits from the message.': 'Escribe los 6 números del mensaje.',
-  'We send a 6-digit code to it. You don’t need your password.': 'Le enviamos un código de 6 números. No necesitas tu contraseña.',
   'We send a 6-digit code to it. With the code you choose a new password.': 'Le enviamos un código de 6 números. Con él eliges una contraseña nueva.',
-  'Works for an email that was confirmed in Relay, under My account.': 'Funciona con un correo que confirmaste en Relay, en Mi cuenta.',
   'New password by email': 'Contraseña nueva por correo',
   'Keep me signed in on this iPad': 'Seguir conectado en este iPad',
   'Keep me signed in on this iPhone': 'Seguir conectado en este iPhone',
-  'For %lld days. Leave it off on a device you share.': 'Durante %lld días. No lo actives en un dispositivo compartido.',
   'Your password': 'Tu contraseña',
   'Use a code by email instead': 'Mejor usar un código por correo',
 

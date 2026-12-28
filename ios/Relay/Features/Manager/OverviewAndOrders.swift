@@ -11,20 +11,12 @@ struct OverviewScreen: View {
     }
     @StateObject private var loader = Loader<Snapshot>("/overview")
     let workspace: Workspace
-    @Binding var tab: ManagerTab
     let openKitchen: () -> Void
 
     var body: some View {
-        LoadedContent(loader: loader, retry: load) { snapshot in
+        LoadedContent(loader: loader, retry: load, notice: live.interrupted ? connectionText : nil) { snapshot in
             let overview = snapshot.overview
             List {
-                if live.interrupted {
-                    FormSection {
-                        Banner(text: connectionText, tone: .warning)
-                            .listRowInsets(EdgeInsets())
-                            .accessibilityIdentifier("connection-banner")
-                    }
-                }
                 if overview.authority.status == "recovery" {
                     FormSection {
                         NavigationLink {
@@ -52,10 +44,9 @@ struct OverviewScreen: View {
                 }
                 // What needs someone now, most urgent first.
                 FormSection("Tickets right now") {
-                    if overview.kitchen.needsDecision > 0 {
-                        drill(String(localized: "Waiting for a decision"), overview.kitchen.needsDecision, symbol: "pencil.circle.fill",
-                              tone: .warning, id: "tile-decisions", action: openKitchen)
-                    }
+                    // There with a zero too: coming and going, it would move the rows under a finger.
+                    drill(String(localized: "Waiting for a decision"), overview.kitchen.needsDecision, symbol: "pencil.circle.fill",
+                          tone: overview.kitchen.needsDecision > 0 ? .warning : .neutral, id: "tile-decisions", action: openKitchen)
                     drill(String(localized: "Ready to hand off"), overview.kitchen.ready, symbol: "checkmark.circle.fill",
                           tone: overview.kitchen.ready > 0 ? .good : .neutral, id: "tile-ready", action: openKitchen)
                     drill(String(localized: "In the kitchen"), overview.kitchen.cooking, symbol: "flame.fill", id: "tile-cooking", action: openKitchen)
@@ -125,16 +116,18 @@ struct OverviewScreen: View {
                             Label("No stock warnings", systemImage: "checkmark.circle").foregroundStyle(Color.quiet)
                         }
                         if overview.inventory.negative > 0 {
-                            drill(String(localized: "Below zero"), overview.inventory.negative, symbol: "minus.circle.fill",
-                                  tone: .critical, id: "tile-negative") { tab = .inventory }
+                            listing(String(localized: "Below zero"), overview.inventory.negative, symbol: "minus.circle.fill",
+                                  tone: .critical, id: "tile-negative") { InventoryScreen(workspace: workspace) }
                         }
                         if overview.inventory.low > 0 {
-                            drill(String(localized: "Running low"), overview.inventory.low, symbol: "exclamationmark.triangle.fill",
-                                  tone: .warning, id: "tile-low") { tab = .inventory }
+                            listing(String(localized: "Running low"), overview.inventory.low, symbol: "exclamationmark.triangle.fill",
+                                  tone: .warning, id: "tile-low") { InventoryScreen(workspace: workspace) }
                         }
                         if overview.inventory.incompleteCoverage > 0 {
-                            drill(String(localized: "Menu items without stock tracking"), overview.inventory.incompleteCoverage, symbol: "questionmark.circle",
-                                  tone: .warning, id: "tile-coverage") { tab = .inventory }
+                            listing(String(localized: "Menu items without stock tracking"), overview.inventory.incompleteCoverage, symbol: "questionmark.circle",
+                                  tone: .warning, id: "tile-coverage") {
+                                if workspace.can("recipes.manage") { BestSellersScreen(workspace: workspace) } else { InventoryScreen(workspace: workspace) }
+                            }
                         }
                     }
                 }
@@ -216,6 +209,18 @@ struct OverviewScreen: View {
         .accessibilityIdentifier(id)
     }
 
+    /// The same row for what opens a page of its own.
+    private func listing<Page: View>(_ label: String, _ value: Int, symbol: String, tone: Tone, id: String, @ViewBuilder page: () -> Page) -> some View {
+        NavigationLink(destination: page) {
+            LabeledContent {
+                Text("\(value)").monospacedDigit().fontWeight(.semibold).foregroundStyle(.primary)
+            } label: {
+                Label(label, systemImage: symbol).foregroundStyle(tone.textColor)
+            }
+        }
+        .accessibilityIdentifier(id)
+    }
+
     private func load() async {
         await loader.load {
             // The setup row sits above the tickets. Publish them together so it never
@@ -223,7 +228,7 @@ struct OverviewScreen: View {
             async let overview: Overview = model.get("/overview")
             var setup: SetupProgress?
             if workspace.canAny(["config.manage", "business.manage"]) {
-                setup = try? await model.get("/setup")
+                setup = (try? await model.get("/setup")) ?? loader.value?.setup
             }
             let snapshot = try await Snapshot(overview: overview, setup: setup)
             try Task.checkCancellation()
@@ -648,7 +653,7 @@ struct OrderDetailScreen: View {
                 .listRowBackground(Color.clear)
                 .accessibilityIdentifier("close-ticket")
             } footer: {
-                Text("For a late ticket nobody finished on the kitchen screens. You say whether it was cooked, and it leaves every screen.")
+                Text("If nobody will finish it on a kitchen screen, close it here.")
             }
         }
     }
@@ -913,8 +918,6 @@ struct AttemptScreen: View {
                 }
             } header: {
                 Text("Stock movements")
-            } footer: {
-                Text("Stock is used once, when the first station starts this portion.")
             }
         }
         .navigationTitle("#\(orderReference) · \(attempt.itemName)")

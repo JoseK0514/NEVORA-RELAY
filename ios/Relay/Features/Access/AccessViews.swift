@@ -41,8 +41,6 @@ struct WelcomeView: View {
                 } footer: {
                     if let problem {
                         FieldProblem(text: problem, identifier: "signin-problem")
-                    } else {
-                        Text("For owners and managers. Kitchen staff unlock a paired device with a PIN.")
                     }
                 }
                 KeepSignedInSection()
@@ -150,7 +148,7 @@ struct ForgotPasswordView: View {
             FormSection {
                 if model.sendsEmail {
                     NavigationLink(value: Way.email) {
-                        ExplainedRow(title: String(localized: "Get a code by email"), about: String(localized: "If you confirmed your email in Relay."))
+                        ExplainedRow(title: String(localized: "Get a code by email"), about: String(localized: "We send a code to the email you confirmed in Relay."))
                     }
                     .accessibilityIdentifier("go-password-email")
                 }
@@ -351,7 +349,7 @@ struct RedeemInvitationView: View {
                         .focused($focus, equals: .code)
                         .accessibilityIdentifier("invite-code")
                 } footer: {
-                    help(.code, "invite-code-problem", String(localized: "Ask the person who invited you for the code. It works once and expires."))
+                    help(.code, "invite-code-problem", String(localized: "The person who invited you has it."))
                 }
                 FormSection {
                     Toggle("I worked here before", isOn: $workedBefore)
@@ -379,7 +377,7 @@ struct RedeemInvitationView: View {
                         .accessibilityIdentifier("invite-pin")
                 } footer: {
                     help(.pin, "invite-pin-problem",
-                         String(localized: "Kitchen and pass staff need a PIN: it unlocks the shared kitchen devices as you. Managers can leave it empty."))
+                         String(localized: "Kitchen and pass staff need one. Managers can add it later."))
                 }
                 FormSection {
                     ActionButton(title: String(localized: "Accept invitation"), pending: runner.isPending("redeem"), action: accept)
@@ -490,7 +488,7 @@ struct ResetPasswordView: View {
                 if let problem {
                     FieldProblem(text: problem, identifier: "reset-problem")
                 } else {
-                    Text("The owner of the restaurant makes the code under Setup, then Team, and gives it to you in person. It works once, for one hour.")
+                    Text("Ask the owner for it. They make it under Setup, then Team. It works once, for one hour.")
                 }
             }
             FormSection {
@@ -587,7 +585,7 @@ struct UseRecoveryCodeView: View {
                 if let problem {
                     FieldProblem(text: problem, identifier: "recover-problem")
                 } else {
-                    Text("Use the newest code Relay gave you. Earlier ones no longer work. It works once, and you’ll get a new one to save.")
+                    Text("Use the newest code Relay gave you. It works once, and you’ll get a new one to save.")
                 }
             }
             FormSection {
@@ -650,7 +648,7 @@ struct SaveRecoveryCodeView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 20) {
-                    Text("If you forget your password, this code gets you back in. Nobody can look it up for you, so write it down and keep it somewhere safe, away from this device.")
+                    Text("This code gets you back in if you forget your password. Write it down and keep it away from this device. Nobody can look it up for you.")
                         .foregroundStyle(Color.quiet)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     CodeCard(code: code)
@@ -661,7 +659,7 @@ struct SaveRecoveryCodeView: View {
                     .buttonStyle(.bordered)
                     .controlSize(.large)
                     .accessibilityIdentifier("share-recovery-code")
-                    Text("It’s shown only now. You can make a new one under Setup, then My account.")
+                    Text("It’s shown only now. You can make a new one under Setup.")
                         .font(.footnote)
                         .foregroundStyle(Color.quiet)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -700,7 +698,7 @@ struct PairDeviceView: View {
                 if let problem {
                     FieldProblem(text: problem, identifier: "pair-problem")
                 } else {
-                    Text("A manager creates a pairing code under Devices. It works once and expires after a few minutes.")
+                    Text("A manager creates this code under Devices. It expires after a few minutes.")
                 }
             }
             FormSection {
@@ -748,16 +746,15 @@ struct DeviceUnlockView: View {
 
     var body: some View {
         NavigationStack {
-            Group {
-                if let selected {
-                    PinEntry(person: selected, busy: $busy, chooseOther: { self.selected = nil })
-                } else {
-                    people
-                }
-            }
+            people
             .navigationTitle("Locked")
-            // The keys need the room of the large title.
-            .navigationBarTitleDisplayMode(selected == nil ? .automatic : .inline)
+            .navigationDestination(item: $selected) { person in
+                PinEntry(person: person, busy: $busy, chooseOther: { selected = nil })
+                    .navigationTitle("PIN")
+                    // The keys need the room of the large title.
+                    .navigationBarTitleDisplayMode(.inline)
+                    .navigationBarBackButtonHidden(busy)
+            }
             .sheet(isPresented: $removingPairing) {
                 RemovePairingSheet(people: model.deviceContext?.canUnpair ?? [])
             }
@@ -789,12 +786,13 @@ struct DeviceUnlockView: View {
                 LoadingState()
             }
             FormSection {
-                Button("Remove pairing from this device…", role: .destructive) { removingPairing = true }
+                Button("Remove pairing from this device…") { removingPairing = true }
+                    .foregroundStyle(Color.quiet)
                     .frame(minHeight: 44)
                     .disabled(model.deviceContext == nil)
                     .accessibilityIdentifier("forget-device")
             } footer: {
-                Text("Needs the PIN of an owner or manager. Removing the pairing signs this device out of the restaurant until it is paired again.")
+                Text("An owner or manager enters their PIN.")
             }
         }
     }

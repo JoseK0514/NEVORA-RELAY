@@ -189,11 +189,8 @@ export const MANAGE = {
   'See the audit log': 'Ver el registro de cambios',
   'Export records': 'Exportar registros',
   'See diagnostics': 'Ver el diagnóstico',
-  'No kitchen or pass staff yet.': 'Todavía no hay personal de cocina ni del pase.',
   'People': 'Personas',
   'Kitchen and pass staff': 'Personal de cocina y del pase',
-  'Choose someone to set a new PIN or remove their access. The owner invites people and manages everyone else.':
-    'Elige a alguien para ponerle un PIN nuevo o quitarle el acceso. El dueño invita y se encarga de los demás.',
   'Cancel invitation': 'Cancelar la invitación',
   'Keep it': 'Dejarla',
   'The code for %@ stops working. You can invite them again later.': 'El código de %@ deja de servir. Puedes invitar a esa persona de nuevo más tarde.',
@@ -204,10 +201,6 @@ export const MANAGE = {
   'No open invitations.': 'No hay invitaciones abiertas.',
   'Code expires %@ · invited by %@': 'El código caduca %1$@ · invitación de %2$@',
   'Invitations': 'Invitaciones',
-  'Relay doesn’t send the invitation. Give the code to the person yourself; it works once.':
-    'Relay no envía la invitación. Da tú el código a la persona; sirve una sola vez.',
-  'Relay doesn’t send the invitation. Give the code to the person yourself; it works once. To cancel one, swipe it or touch and hold.':
-    'Relay no envía la invitación. Da tú el código a la persona; sirve una sola vez. Para cancelar una, deslízala o mantenla pulsada.',
   'You': 'Tú',
   'Stations: %@': 'Estaciones: %@',
   'No PIN yet: can’t unlock kitchen devices': 'Sin PIN: no puede desbloquear dispositivos de cocina',
@@ -215,19 +208,14 @@ export const MANAGE = {
   'Access ends %@': 'El acceso termina %@',
   'Create code': 'Crear código',
   'Role': 'Puesto',
-  'The email identifies the account. Relay doesn’t send the invitation to it.': 'El correo identifica la cuenta. Relay no le envía la invitación.',
   'Why is this access needed?': '¿Para qué hace falta este acceso?',
   'Temporary diagnostic access': 'Acceso temporal de diagnóstico',
-  'Support can see diagnostics only. The access ends on its own and is recorded in the audit log.':
-    'Soporte solo puede ver el diagnóstico. El acceso termina solo y queda en el registro de cambios.',
   'Can do': 'Puede',
   'Stations': 'Estaciones',
   'Leave all off to allow every station.': 'Deja todas apagadas para permitir cualquier estación.',
   'Give this code to %@ in person. On the sign-in screen they choose “Forgot password?”, then “I have a code from the owner”, enter it and choose a new password. It works once, for one hour.':
     'Da este código a %@ en persona. En la pantalla de inicio elige “¿Olvidaste tu contraseña?”, luego “Tengo un código del dueño”, lo escribe y elige una contraseña nueva. Sirve una sola vez, durante una hora.',
   'Remove %@’s access?': '¿Quitar el acceso a %@?',
-  'They lose access to this location immediately, on every device. Someone who also works at another location keeps that one. The reason is kept in the audit log.':
-    'Pierde el acceso a este local enseguida, en todos los dispositivos. Si también trabaja en otro local, conserva ese acceso. El motivo queda en el registro de cambios.',
   'Remove access': 'Quitar acceso',
   'No longer works here': 'Ya no trabaja aquí',
   'Changed role': 'Cambió de puesto',
@@ -238,12 +226,9 @@ export const MANAGE = {
   'New PIN': 'PIN nuevo',
   '%@ also works at a location you don’t manage, and their PIN opens the screens there too. Ask the owner to set a new one.':
     '%@ también trabaja en un local que no administras, y su PIN abre las pantallas de allí. Pide al dueño que ponga uno nuevo.',
-  'Setting a new PIN signs this person out of any device they’re using.': 'Un PIN nuevo cierra la sesión de esta persona en los dispositivos que esté usando.',
   'The code couldn’t be shown': 'No se pudo mostrar el código',
   'Tap Password code again to make a new one.': 'Toca Código de contraseña otra vez para crear uno nuevo.',
   'Forgot their password?': '¿Olvidó su contraseña?',
-  'Makes a code you give them in person. It works once, for one hour, and replaces any earlier code.':
-    'Crea un código que das en persona. Sirve una sola vez, durante una hora, y reemplaza a cualquier código anterior.',
   'Takes effect immediately on every device.': 'Se aplica enseguida en todos los dispositivos.',
   'PIN set': 'PIN puesto',
   'Access updated for %@': 'Acceso actualizado para %@',
@@ -251,8 +236,6 @@ export const MANAGE = {
   'Remove device': 'Quitar dispositivo',
   'Options for %@': 'Opciones de %@',
   'Paired devices': 'Dispositivos vinculados',
-  'Removing a device signs it out immediately; it must be paired again to be used.':
-    'Al quitar un dispositivo se cierra su sesión enseguida; para usarlo hay que vincularlo otra vez.',
   'Waiting to be paired': 'Por vincular',
   '%@ · code expires %@': '%1$@ · el código caduca %2$@',
   'Removed': 'Quitados',
@@ -262,7 +245,6 @@ export const MANAGE = {
   'On the device to pair, open Relay, choose “Pair this device with a kitchen” and enter this code.':
     'En el dispositivo que quieres vincular, abre Relay, elige “Vincular este dispositivo con una cocina” y escribe este código.',
   'Remove %@': 'Quitar %@',
-  'Anyone using it is signed out right away.': 'A quien lo esté usando se le cierra la sesión enseguida.',
   'Station screen': 'Pantalla de estación',
   'Pass screen': 'Pantalla del pase',
   'Manager device': 'Dispositivo de gerente',
@@ -271,8 +253,6 @@ export const MANAGE = {
   'Paired by %@ on %@': 'Lo vinculó %1$@ el %2$@',
   'Device name, e.g. Grill tablet': 'Nombre, por ejemplo: Tableta de la parrilla',
   'Used as': 'Se usa como',
-  'A station or pass screen can only ever do kitchen work, whoever unlocks it.':
-    'Una pantalla de estación o del pase solo sirve para trabajo de cocina, la desbloquee quien la desbloquee.',
   'Shows tickets for': 'Muestra órdenes de',
   'Add stations first.': 'Primero agrega estaciones.',
   // Inventory
@@ -286,8 +266,6 @@ export const MANAGE = {
   'No ingredients yet': 'Todavía no hay ingredientes',
   'Add the ingredients your recipes use, with what you have on hand today.': 'Agrega los ingredientes de tus recetas, con lo que tienes hoy.',
   'No stock alerts': 'Sin alertas de inventario',
-  'Balances are estimates worked out from recipes and recorded stock changes. Count to confirm.':
-    'Las cantidades son estimadas, según las recetas y los cambios registrados. Cuenta para confirmarlas.',
   'No recipe: selling this doesn’t change stock': 'Sin receta: venderlo no cambia el inventario',
   'No station: tickets for this are blocked': 'Sin estación: sus órdenes no llegan a la cocina',
   'Menu items not fully set up': 'Platos sin terminar de configurar',
@@ -301,16 +279,12 @@ export const MANAGE = {
   'Add': 'Agregar',
   'Tracked in': 'Se mide en',
   'Type a name to add it.': 'Escribe un nombre para agregarlo.',
-  'Stock for this ingredient is always kept in this unit. Pack sizes like “case” can be added afterwards.':
-    'El inventario de este ingrediente siempre se lleva en esta unidad. Los empaques, como “caja”, se agregan después.',
   'On hand now (%@)': 'Hay ahora (%@)',
   'Warn when below (%@)': 'Avisar por debajo de (%@)',
   'More was used than recorded as received. Count this ingredient to correct it.':
     'Se usó más de lo que se registró como recibido. Cuenta este ingrediente para corregirlo.',
   'Used today %@': 'Usado hoy: %@',
   'Wasted today %@': 'Desperdiciado hoy: %@',
-  'Estimate. Recipe quantities are averages, so the real amount on the shelf can differ until you count.':
-    'Estimado. Las cantidades de las recetas son promedios, así que lo que hay de verdad puede variar hasta que cuentes.',
   'Low-stock warning': 'Aviso de poco inventario',
   'Below %@': 'Por debajo de %@',
   'Set a low-stock warning': 'Poner aviso de poco inventario',
@@ -319,8 +293,6 @@ export const MANAGE = {
   'Warning level': 'Nivel de aviso',
   'Rename': 'Cambiar nombre',
   'Count while stock is moving': 'Contar mientras hay movimiento',
-  'For a count that takes a while. Deliveries and tickets recorded after you start are kept when the count is finalized.':
-    'Para un conteo que toma tiempo. Las entregas y órdenes registradas después de empezar se conservan al terminar el conteo.',
   'Expected when the count started': 'Lo esperado al empezar el conteo',
   'Counted': 'Contado',
   'Stock moved during the count and it’s unclear whether it was included.': 'Hubo movimiento durante el conteo y no está claro si se incluyó.',
@@ -328,16 +300,11 @@ export const MANAGE = {
   'Change counted amount': 'Cambiar la cantidad contada',
   'Finalize count': 'Terminar conteo',
   'Discard this count': 'Descartar este conteo',
-  'Stock received or used after the count started is kept: finalizing adjusts only the difference found at the moment the count began.':
-    'Lo recibido o usado después de empezar el conteo se conserva: al terminar solo se ajusta la diferencia que había al empezar.',
   'Details': 'Detalles',
-  'History, reserved for tickets, pack sizes, warning level, name, recipes': 'Historial, apartado para órdenes, empaques, nivel de aviso, nombre, recetas',
   'Reserved for tickets': 'Apartado para órdenes',
   'No stock changes recorded yet.': 'Todavía no hay cambios de inventario.',
   'Show older entries': 'Ver registros anteriores',
   'History': 'Historial',
-  'History is never edited. To undo a delivery, spoilage or opening amount, touch and hold it and choose “Reverse this entry”.':
-    'El historial nunca se edita. Para deshacer una entrega, un desperdicio o una cantidad inicial, mantén pulsado el registro y elige “Corregir este registro”.',
   'History is never edited. A correction adds a new entry linked to the one it reverses.':
     'El historial nunca se edita. Una corrección agrega un registro nuevo unido al que deshace.',
   'Past counts': 'Conteos anteriores',
@@ -360,7 +327,6 @@ export const MANAGE = {
   'Discard count': 'Descartar conteo',
   'Count discarded. On hand stays as it was.': 'Conteo descartado. La cantidad queda como estaba.',
   'Keep counting': 'Seguir contando',
-  'On hand stays as it is. The discarded count is kept in the history.': 'La cantidad queda como está. El conteo descartado se conserva en el historial.',
   'Add stock': 'Registrar entrega',
   'Count': 'Contar',
   '%@ on hand now.': 'Ahora hay %@.',
@@ -394,25 +360,14 @@ export const MANAGE = {
   'Out of date': 'Vencido',
   'Damaged on delivery': 'Llegó dañado',
   'Left out too long': 'Estuvo demasiado tiempo fuera',
-  'Taken off what is on hand now: %@. For raw ingredients that were thrown away. Cooked food that was wasted is recorded on the ticket instead, so stock isn’t taken twice.':
-    'Se resta de lo que hay ahora: %@. Es para ingredientes crudos que se tiraron. La comida ya cocinada se registra en la orden, para no descontarla dos veces.',
   'Stock moved while I was counting and I’m not sure it’s included': 'Hubo movimiento mientras contaba y no sé si está incluido',
-  'If you’re not sure, the count is marked “Needs recount” instead of guessing.':
-    'Si no lo sabes, el conteo se marca “Hay que contar de nuevo” en vez de adivinar.',
-  'Enter what is on the shelf right now. On hand is %@ and becomes this number. The difference is recorded in the history. Stock held for open tickets stays held.':
-    'Escribe lo que hay ahora mismo. Relay tiene %@ y pasa a este número. La diferencia queda en el historial. Lo apartado para órdenes abiertas sigue apartado.',
   'Pack size': 'Empaque',
   'Pack name, e.g. case': 'Nombre, por ejemplo: caja',
   '%@ in one pack': '%@ por empaque',
-  'Lets you receive and count %@ by the pack. Stock is still kept in %@.':
-    'Te deja recibir y contar %1$@ por empaque. El inventario se sigue llevando en %2$@.',
   'Warn when available is below (%@)': 'Avisar cuando lo disponible baje de (%@)',
   'Leave empty to turn the warning off.': 'Déjalo vacío para quitar el aviso.',
-  'Recipes and history show the new name. The stock doesn’t change.': 'Las recetas y el historial muestran el nombre nuevo. El inventario no cambia.',
   // Recipes, the menu and stations
   'No recipes yet': 'Todavía no hay recetas',
-  'A recipe lists the ingredients one portion uses, so selling it reserves and uses the right stock.':
-    'Una receta dice qué ingredientes lleva una porción, para que al venderla se descuente el inventario correcto.',
   'Version %lld': 'Versión %lld',
   'version %lld': 'versión %lld',
   'not on the menu yet': 'todavía no está en el menú',
@@ -429,8 +384,6 @@ export const MANAGE = {
   'Published %@': 'Publicada %@',
   '%lld open portions still use this version': '%lld porciones abiertas siguen con esta versión',
   'Versions': 'Versiones',
-  'A ticket keeps the version it was released with. A new version applies to tickets released after it is published.':
-    'Una orden conserva la versión con la que salió. La versión nueva se usa en las órdenes que salgan después de publicarla.',
   'The versions couldn’t be loaded. %@': 'No se pudieron cargar las versiones. %@',
   'The versions couldn’t be refreshed. This is how they were at %@.': 'No se pudieron actualizar las versiones. A las %@ estaban así.',
   'No stock change': 'No cambia el inventario',
@@ -438,18 +391,12 @@ export const MANAGE = {
   'Selected': 'Elegido',
   'New version': 'Versión nueva',
   'Publish': 'Publicar',
-  'Publishing is off until the ingredients and modifiers load, so nothing is left out of the new version.':
-    'No se puede publicar hasta que carguen los ingredientes y modificadores, para que no falte nada en la versión nueva.',
   'Loading ingredients and modifiers…': 'Cargando ingredientes y modificadores…',
   'Recipe name': 'Nombre de la receta',
-  'Publishing creates a new version. Tickets already released keep the version they started with.':
-    'Publicar crea una versión nueva. Las órdenes que ya salieron conservan la suya.',
   'Publishing links this recipe to %@, so selling it reserves and uses the stock below.':
     'Al publicar, esta receta se une a %@, y venderlo descuenta el inventario de abajo.',
   'Not in the list? Create it': '¿No está en la lista? Créalo',
   'Amount': 'Cantidad',
-  'A modifier left as “Not decided” doesn’t stop a ticket. Its stock isn’t counted, and it stays under Exceptions until someone decides.':
-    'Un modificador “Sin decidir” no detiene ninguna orden. Su inventario no se cuenta, y queda en Avisos hasta que alguien decida.',
   'New ingredient name': 'Nombre del ingrediente nuevo',
   '%@ is already in the list. Choose it above.': '%@ ya está en la lista. Elígelo arriba.',
   'Create ingredient': 'Crear ingrediente',
@@ -468,34 +415,25 @@ export const MANAGE = {
   'Recipe: %@': 'Receta: %@',
   'No recipe · stock not tracked': 'Sin receta · no descuenta inventario',
   'Sold by weight': 'Se vende por peso',
-  'An item with more than one station is ready only when every station has marked it ready.':
-    'Un plato con más de una estación está listo solo cuando todas lo marcan como listo.',
   '%@ saved': '%@: guardado',
   'Menu and routing': 'Platos y estaciones',
   'No station · tickets will be blocked': 'Sin estación · sus órdenes no llegarán a la cocina',
   'Recipe': 'Receta',
   'None': 'Ninguna',
   'The recipes couldn’t be loaded, so this one stays as it is. %@': 'No se pudieron cargar las recetas, así que esta queda como está. %@',
-  'Without a recipe, selling this item doesn’t reserve or use stock.': 'Sin receta, vender este plato no descuenta inventario.',
   'Stations that prepare it': 'Estaciones que lo preparan',
   'Sold': 'Se vende',
   'By the portion': 'Por porción',
   'By weight': 'Por peso',
-  'By weight: the ticket’s quantity multiplies the recipe, and the item is prepared as one piece.':
-    'Por peso: la cantidad de la orden multiplica la receta, y el plato se prepara como una sola pieza.',
   'No stations yet': 'Todavía no hay estaciones',
   'Stations are where food is prepared. Each gets its own ticket screen.':
     'En las estaciones se prepara la comida. Cada una tiene su propia pantalla de órdenes.',
   'Move work to another station': 'Pasar trabajo a otra estación',
-  'To close a station, or when it can’t keep up, move its work to another station.': 'Para cerrar una estación, o si no da abasto, pasa su trabajo a otra.',
   'Add %@': 'Agregar %@',
   'Ready-made': 'Estaciones comunes',
-  'Tap to add one. Rename it afterwards, or use + for a station with your own name.':
-    'Toca una para agregarla. Luego puedes cambiarle el nombre, o usa + para una con el nombre que quieras.',
   'Add station': 'Agregar estación',
   'Name, e.g. Grill': 'Nombre, por ejemplo: Parrilla',
   'Station not added': 'No se agregó la estación',
-  'The name staff see on tickets and on the station’s screen.': 'El nombre que el personal ve en las órdenes y en la pantalla de la estación.',
   'Its screen stops receiving tickets. If it still has work, you choose where that goes first.':
     'Su pantalla deja de recibir órdenes. Si todavía tiene trabajo, primero eliges a dónde va.',
   'Station not renamed': 'No se cambió el nombre',
@@ -506,14 +444,7 @@ export const MANAGE = {
   'Move and remove': 'Pasar y quitar',
   'Move': 'Pasar',
   'Move %@’s work to': 'Pasar el trabajo de %@ a',
-  'Open portions move as they are: what was started stays started, and stock doesn’t change.':
-    'Las porciones abiertas pasan como están: lo empezado sigue empezado, y el inventario no cambia.',
   'Send new orders there too': 'Mandar también ahí las órdenes nuevas',
-  'The items made at %@ go to the other station from now on, until you change them in Menu and routing.':
-    'Los platos de %@ van a la otra estación desde ahora, hasta que los cambies en Platos y estaciones.',
-  'Only the open work moves. New orders keep coming to %@.': 'Solo pasa el trabajo abierto. Las órdenes nuevas siguen llegando a %@.',
-  'Only the open work moves. New orders keep coming to %@, so it stays.':
-    'Solo pasa el trabajo abierto. Las órdenes nuevas siguen llegando a %@, así que la estación se queda.',
   '%@ removed.': '%@: quitada.',
   // Setup
   'Switch location': 'Cambiar de local',
@@ -549,8 +480,6 @@ export const MANAGE = {
   'Out-of-date deliveries ignored': 'Atrasados que no se usaron',
   'Check for missed tickets': 'Revisar si faltan órdenes',
   'Check requested': 'Revisión pedida',
-  'Asks the POS for every order changed since the last check and applies anything that was missed.':
-    'Pide al punto de venta todas las órdenes que cambiaron desde la última revisión y aplica lo que falte.',
   'Failed work': 'Trabajo que falló',
   'Tried %lld of %lld times': 'Se intentó %1$lld de %2$lld veces',
   'Trying again': 'Intentando de nuevo',
@@ -581,12 +510,8 @@ export const MANAGE = {
   'The POS account has no locations yet.': 'La cuenta del punto de venta todavía no tiene locales.',
   'Asking the POS for its locations…': 'Pidiendo los locales al punto de venta…',
   'Choose the POS location': 'Elegir el local del punto de venta',
-  'Tickets from the location you choose arrive in this kitchen. Its menu is imported at the same time.':
-    'Las órdenes del local que elijas llegan a esta cocina. Su menú se trae al mismo tiempo.',
   'Update the menu from the POS': 'Actualizar el menú desde el punto de venta',
   'Menu updated': 'Menú actualizado',
-  'Adds new POS items and keeps the recipes and stations you already set.':
-    'Agrega los platos nuevos del punto de venta y conserva las recetas y estaciones que ya pusiste.',
   'Signed in to the POS. Choose which POS location this kitchen serves.': 'Conectado al punto de venta. Elige a qué local corresponde esta cocina.',
   'Linked to a POS location. No ticket has been received and applied yet.': 'Unido a un local del punto de venta. Todavía no se recibió ninguna orden.',
   'A ticket from the POS has been received and applied.': 'Ya se recibió y aplicó una orden del punto de venta.',
@@ -631,8 +556,6 @@ export const MANAGE = {
   'Send': 'Mandar',
   'There are no stations yet. Add one under Setup, then Stations.': 'Todavía no hay estaciones. Agrega una en Ajustes, luego Estaciones.',
   'Where is %@ made?': '¿Dónde se prepara %@?',
-  'New orders go there from now on, and every order waiting for it is sent to the kitchen now.':
-    'Las órdenes nuevas van ahí desde ahora, y las que lo esperaban se mandan ya a la cocina.',
   'Resolve': 'Resolver',
   'Outcome': 'Resultado',
   'Fixed the cause': 'Se arregló la causa',
@@ -640,8 +563,6 @@ export const MANAGE = {
   'Not a problem': 'No era un problema',
   'The kitchen will not make this dish for this order.': 'La cocina no va a preparar este plato para esta orden.',
   'What was done': 'Qué se hizo',
-  'Write at least three characters. The outcome and note stay in the resolution history.':
-    'Escribe al menos tres letras. El resultado y la nota quedan en el historial.',
   'No activity recorded': 'No hay actividad registrada',
   'Show older activity': 'Ver actividad anterior',
   'Today so far': 'Hoy hasta ahora',
@@ -666,17 +587,11 @@ export const MANAGE = {
   'Day': 'Día',
   'Today so far. A service day starts at %@.': 'Hoy hasta ahora. A las %@ empieza el día de servicio.',
   'The whole of that day. A service day starts at %@.': 'Ese día completo. A las %@ empieza el día de servicio.',
-  'Creates a CSV file of that day for this location and opens the share sheet. Who exported what, and when, is kept in the audit log.':
-    'Crea un archivo CSV de ese día para este local y abre las opciones para compartir. Quién exportó qué, y cuándo, queda en el registro de cambios.',
   'Share file': 'Compartir archivo',
   'Export ready': 'Archivo listo',
   'Time zone': 'Zona horaria',
   'Service day starts at': 'El día empieza a las',
-  'Orders placed after midnight but before this time count toward the previous day.':
-    'Las órdenes después de medianoche y antes de esta hora cuentan para el día anterior.',
   'Target time per order': 'Tiempo meta por orden',
-  'From when an order reaches the kitchen until it is handed off. An order that takes longer counts as late on Today, and its clock in the kitchen changes colour at this time.':
-    'Desde que la orden llega a la cocina hasta que se entrega. Si tarda más, cuenta como tarde en Hoy, y su reloj en la cocina cambia de color.',
   'Saved': 'Guardado',
   'Changes not saved yet': 'Cambios sin guardar',
   'City or region': 'Ciudad o región',
@@ -759,8 +674,6 @@ export const MANAGE = {
   'Order': 'Orden',
   'Ticket closed': 'Orden cerrada',
   'Close ticket': 'Cerrar orden',
-  'For a late ticket nobody finished on the kitchen screens. You say whether it was cooked, and it leaves every screen.':
-    'Para una orden atrasada que nadie terminó en las pantallas de cocina. Dices si se cocinó, y sale de todas las pantallas.',
   'Decide this on the Kitchen tab.': 'Decide esto en Cocina.',
   'Someone at the pass or a manager decides what happens to this item.': 'Alguien del pase o un gerente decide qué pasa con este plato.',
   '%@ handed off': '%@ entregada',
@@ -797,8 +710,6 @@ export const MANAGE = {
   'Reserved stock': 'Inventario apartado',
   'No stock has moved for this portion.': 'Esta porción no ha movido inventario.',
   '%@ · %@ · %@ · on hand after %@': '%1$@ · %2$@ · %3$@ · quedó %4$@',
-  'Stock is used once, when the first station starts this portion.':
-    'El inventario se descuenta una sola vez, cuando la primera estación empieza esta porción.',
   // Today
   'Orders completed': 'Órdenes completadas',
   'Average time': 'Tiempo promedio',
@@ -810,10 +721,8 @@ export const MANAGE = {
   'Add recipes for your next ten': 'Agrega recetas para los diez siguientes',
   '1 item has no recipe yet': 'Falta la receta de 1 plato',
   '%lld items have no recipe yet': 'Falta la receta de %lld platos',
-  'Search every ticket by number, table or item': 'Busca cualquier orden por número, mesa o plato',
   'Right now, station by station': 'Ahora mismo, estación por estación',
   'Earlier days': 'Días anteriores',
-  'Yesterday and before, one day at a time': 'Ayer y antes, un día a la vez',
   'Today': 'Hoy',
   '1 of %lld items tracks stock': '1 de %lld platos descuenta inventario',
   '%lld of %lld items track stock': '%1$lld de %2$lld platos descuentan inventario',
@@ -822,56 +731,146 @@ export const MANAGE = {
   'Opens the kitchen': 'Abre la cocina',
   'Show all %lld': 'Ver todo (%lld)',
   'Still open from an earlier day': 'Siguen abiertas de otro día',
-  'Not part of today’s numbers. Open one to close it.': 'No cuentan en los números de hoy. Abre una para cerrarla.',
   'No orders handed off yet': 'Todavía no se entregó ninguna orden',
   'Time per order': 'Tiempo por orden',
   'From an earlier day': 'De otro día',
   'Remakes today': 'Rehechos de hoy',
   'Wasted today': 'Desperdicio de hoy',
   'No orders completed yet': 'Todavía no hay órdenes completadas',
-  'An order appears here when it is handed off at the pass.': 'Una orden aparece aquí cuando se entrega en el pase.',
-  'Orders handed off since the service day began. The time is from reaching the kitchen until handoff.':
-    'Órdenes entregadas desde que empezó el día de servicio. El tiempo va desde que llegan a la cocina hasta que se entregan.',
   'No late orders': 'Ninguna orden tarde',
   'No orders yet': 'Todavía no hay órdenes',
   'Every order today has been inside %lld min.': 'Todas las órdenes de hoy salieron en menos de %lld min.',
   'An order appears here when it reaches the kitchen.': 'Una orden aparece aquí cuando llega a la cocina.',
   'Average %@ · target %lld min': 'Promedio %1$@ · meta %2$lld min',
-  'Time runs from when the order reaches the kitchen until it is handed off. An order is late after %lld min. The target is in Setup, under Restaurant settings.':
-    'El tiempo va desde que la orden llega a la cocina hasta que se entrega. Es tarde después de %lld min. La meta está en Ajustes, Ajustes del restaurante.',
   'No time': 'Sin tiempo',
   'Still in the kitchen': 'Sigue en la cocina',
   'Late': 'Tarde',
   'No old tickets': 'No hay órdenes viejas',
   'Every ticket from an earlier day is finished or closed.': 'Todas las órdenes de días anteriores están terminadas o cerradas.',
-  'Nobody finished these on the kitchen screens. Open one and choose Close ticket to say whether it was cooked.':
-    'Nadie las terminó en las pantallas de cocina. Abre una y elige Cerrar orden para decir si se cocinó.',
   'No remakes today': 'Hoy no se rehízo nada',
-  'A remake appears here when a cook or the pass reports a mistake.': 'Aparece aquí lo que se rehace cuando un cocinero o el pase avisa de un error.',
   'Item': 'Plato',
-  'Each remake used its ingredients a second time. The first one is under Wasted.':
-    'Cada plato rehecho usó sus ingredientes otra vez. El primero está en Desperdicio.',
   'No access to stock': 'Sin acceso al inventario',
   '%lld ingredients are running low. Your role doesn’t include the stock list.':
     'Quedan pocos de %lld ingredientes. Tu puesto no incluye la lista de inventario.',
   'Nothing is running low': 'No falta nada',
-  'An ingredient appears here when it reaches its warning level. Set one on the ingredient.':
-    'Un ingrediente aparece aquí cuando llega a su nivel de aviso. Ponlo en el ingrediente.',
   'Warning at %@': 'Aviso en %@',
   'Nothing wasted today': 'Hoy no se desperdició nada',
-  'Food reported as dropped or made wrong appears here, and so does stock recorded as waste.':
-    'Aquí aparece la comida que se cayó o salió mal, y el inventario registrado como desperdicio.',
-  'A dropped or wrongly made item is listed as the item. Stock thrown away before it was used is listed as the ingredient.':
-    'Lo que se cayó o salió mal aparece como plato. Lo que se tiró antes de usarlo aparece como ingrediente.',
   // Locations and the first steps
   'Name, e.g. Harbor branch': 'Nombre, por ejemplo: Local del puerto',
-  'The new location starts empty, with its own menu, stations, stock, devices and team. Nothing changes at the others.':
-    'El local nuevo empieza vacío, con su propio menú, estaciones, inventario, dispositivos y equipo. En los demás no cambia nada.',
-  'Orders placed after midnight but before this time count toward the previous day. You can change both later.':
-    'Las órdenes después de medianoche y antes de esta hora cuentan para el día anterior. Puedes cambiar las dos cosas después.',
-  'Relay opens the new location when it is ready. Go back to this one under Setup, then Switch location.':
-    'Relay abre el local nuevo cuando está listo. Vuelve a este en Ajustes, luego Cambiar de local.',
   'Sending': 'Mandando',
+  // One sentence where a person could go wrong, and none elsewhere
+  'Open a ticket to close it.': 'Abre una orden para cerrarla.',
+  'Orders appear here after hand off.': 'Las órdenes aparecen aquí después de la entrega.',
+  'An order is late after %lld min. Change it in Restaurant settings.':
+    'Una orden está atrasada después de %lld min. Cámbialo en Ajustes del restaurante.',
+  'Remakes appear here when someone reports a mistake.': 'Aquí aparece lo que se rehace cuando alguien reporta un error.',
+  'Set a warning level on an ingredient to see it here.': 'Pon un nivel de aviso en un ingrediente para verlo aquí.',
+  'Reported mistakes and recorded waste appear here.': 'Aquí aparecen los errores reportados y el desperdicio anotado.',
+  'If nobody will finish it on a kitchen screen, close it here.': 'Si nadie la va a terminar en una pantalla de cocina, ciérrala aquí.',
+  'Looks for orders that didn’t arrive.': 'Busca órdenes que no llegaron.',
+  'Its tickets arrive in this kitchen, and its menu is imported.': 'Sus órdenes llegan a esta cocina y se importa su menú.',
+  'Adds new items. Your recipes and stations stay.': 'Agrega los platos nuevos. Tus recetas y estaciones se quedan.',
+  'Waiting orders go to the kitchen now.': 'Las órdenes en espera van a la cocina ahora.',
+  'At least three characters.': 'Al menos tres letras.',
+  'Makes a CSV file you can share. The audit log records who exported it.':
+    'Crea un archivo CSV para compartir. El registro de cambios anota quién lo exportó.',
+  'Earlier orders count toward the day before.': 'Las órdenes anteriores a esta hora cuentan para el día anterior.',
+  'An order that takes longer counts as late.': 'Una orden que tarda más cuenta como atrasada.',
+  'These are estimates until you count.': 'Son estimados hasta que cuentes.',
+  'Relay always keeps this ingredient in this unit. You can add pack sizes later.':
+    'Relay siempre lleva este ingrediente en esta unidad. Puedes agregar empaques después.',
+  'An estimate until you count.': 'Es un estimado hasta que cuentes.',
+  'For a long count. Relay keeps the deliveries and tickets that come in meanwhile.':
+    'Para un conteo largo. Relay conserva las entregas y órdenes que lleguen mientras tanto.',
+  'Relay keeps what you received or used after the count started.':
+    'Relay conserva lo que recibiste o usaste después de empezar el conteo.',
+  'History, pack sizes, warning level, recipes': 'Historial, empaques, nivel de aviso, recetas',
+  'On hand stays as it is. Relay doesn’t use what you counted.': 'La cantidad queda como está. Relay no usa lo que contaste.',
+  'On hand now: %@. For raw ingredients. Report cooked food on its ticket, so stock isn’t taken twice.':
+    'Hay ahora: %@. Para ingredientes crudos. Reporta la comida cocinada en su orden, para no descontar dos veces.',
+  'Not sure? Relay marks the count “Needs recount”.': '¿No sabes? Relay marca el conteo como “Hay que contar de nuevo”.',
+  'On hand becomes this number. Stock held for tickets stays held.':
+    'Lo que hay pasa a ser este número. Lo reservado para órdenes sigue reservado.',
+  'Receive and count %@ by the pack. Relay still keeps stock in %@.':
+    'Recibe y cuenta %1$@ por empaque. Relay sigue llevando el inventario en %2$@.',
+  'A recipe lists what one portion uses.': 'Una receta dice lo que usa una porción.',
+  'New version published. Open tickets keep the version they started with.':
+    'Versión nueva publicada. Las órdenes abiertas siguen con la versión con la que empezaron.',
+  'Open tickets keep the version they started with.': 'Las órdenes abiertas siguen con la versión con la que empezaron.',
+  'You can publish once the ingredients and modifiers load.': 'Puedes publicar cuando carguen los ingredientes y modificadores.',
+  'Relay doesn’t count stock for a modifier left as “Not decided”.':
+    'Relay no cuenta el inventario de un modificador que está en “Sin decidir”.',
+  'By weight: the weight on the ticket multiplies the recipe.': 'Por peso: el peso de la orden multiplica la receta.',
+  'Closing a station? Move its work first.': '¿Vas a cerrar una estación? Mueve su trabajo primero.',
+  'Staff see it on tickets and on the station’s screen.': 'El personal lo ve en las órdenes y en la pantalla de la estación.',
+  'The other station gets everything %@ still has to do. Started portions stay started.':
+    'La otra estación recibe todo lo que le falta a %@. Las porciones empezadas siguen empezadas.',
+  'Every dish of %@ goes to the other station from now on.': 'A partir de ahora, todos los platos de %@ van a la otra estación.',
+  'Only what is open now is moved. New orders still go to %@.':
+    'Solo pasa lo que está abierto ahora. Las órdenes nuevas siguen yendo a %@.',
+  'Only what is open now is moved. New orders still go to %@, so it stays.':
+    'Solo pasa lo que está abierto ahora. Las órdenes nuevas siguen yendo a %@, así que la estación se queda.',
+  'Only the owner can invite people or change what they can do.': 'Solo el dueño puede invitar personas o cambiar lo que pueden hacer.',
+  'Nobody yet. The owner invites kitchen and pass staff.': 'Todavía nadie. El dueño invita al personal de cocina y del pase.',
+  'Give the code to the person yourself. It works once.': 'Dale tú el código a la persona. Funciona una vez.',
+  'Relay doesn’t email the invitation. You give them the code.': 'Relay no envía la invitación por correo. Tú les das el código.',
+  'Support sees diagnostics only. Access ends on its own.': 'Soporte solo ve el diagnóstico. El acceso termina solo.',
+  'They lose access to this location immediately, on every device. The reason is kept in the audit log.':
+    'Pierde el acceso a este local de inmediato, en todos los dispositivos. El motivo queda en el registro de cambios.',
+  'A new PIN signs them out of kitchen devices.': 'Un PIN nuevo cierra su sesión en los dispositivos de cocina.',
+  'Use it if %@ forgot their password. It works once, for one hour.':
+    'Úsalo si %@ olvidó su contraseña. Funciona una vez, durante una hora.',
+  'Anyone using %@ is signed out right away, and it stops showing tickets. To use it again, pair it with a new code.':
+    'Quien esté usando %@ sale de la sesión de inmediato, y deja de mostrar órdenes. Para usarlo otra vez, vincúlalo con un código nuevo.',
+  'It can only do kitchen work, whoever unlocks it.': 'Solo sirve para el trabajo de cocina, sin importar quién la desbloquee.',
+  'A new location of %@. It starts empty.': 'Un local nuevo de %@. Empieza vacío.',
+  'To come back to this location, open Setup, then Switch location.': 'Para volver a este local, abre Ajustes y luego Cambiar de local.',
+  'An item with several stations is ready when all of them are.': 'Un plato con varias estaciones está listo cuando todas terminan.',
+  'Sends all %lld items to these stations. Portions already in the kitchen stay where they are.':
+    'Manda los %lld platos a estas estaciones. Las porciones que ya están en la cocina se quedan donde están.',
+  'Open the Kitchen tab to see it the way your staff will.': 'Abre la pestaña Cocina para verla como la verá tu personal.',
+  'Ring up one order on your POS. Look for it on the Kitchen tab a few seconds later.':
+    'Marca una orden en tu punto de venta. Búscala en la pestaña Cocina unos segundos después.',
+  'Start with your ten best sellers. The rest still go to the kitchen.':
+    'Empieza con tus diez más vendidos. Los demás también llegan a la cocina.',
+  'Counting changes what is on hand. Ask an owner or manager to do it.': 'Contar cambia lo que hay. Pídeselo al dueño o a un gerente.',
+  'Leave empty what you didn’t count.': 'Deja vacío lo que no contaste.',
+  'An item without a recipe still goes to the kitchen.': 'Un plato sin receta también llega a la cocina.',
+  'We send a code to the email you confirmed in Relay.': 'Enviamos un código al correo que confirmaste en Relay.',
+  'The person who invited you has it.': 'La tiene la persona que te invitó.',
+  'Kitchen and pass staff need one. Managers can add it later.':
+    'El personal de cocina y del pase lo necesita. Los gerentes pueden ponerlo después.',
+  'Ask the owner for it. They make it under Setup, then Team. It works once, for one hour.':
+    'Pídeselo al dueño. Lo crea en Ajustes y luego Equipo. Sirve una sola vez, durante una hora.',
+  'Use the newest code Relay gave you. It works once, and you’ll get a new one to save.':
+    'Usa el código más reciente que te dio Relay. Sirve una sola vez, y recibirás uno nuevo para guardar.',
+  'This code gets you back in if you forget your password. Write it down and keep it away from this device. Nobody can look it up for you.':
+    'Este código te deja entrar si olvidas tu contraseña. Escríbelo y guárdalo lejos de este dispositivo. Nadie puede buscarlo por ti.',
+  'It’s shown only now. You can make a new one under Setup.': 'Solo se muestra ahora. Puedes crear uno nuevo en Ajustes.',
+  'A manager creates this code under Devices. It expires after a few minutes.':
+    'Un gerente crea este código en Dispositivos. Vence en unos minutos.',
+  'An owner or manager enters their PIN.': 'El dueño o un gerente escribe su PIN.',
+  'We send a code there. Your email changes once you enter it.': 'Enviamos un código ahí. Tu correo cambia cuando lo escribes.',
+  'With a password you don’t have to wait for an emailed code.': 'Con una contraseña no tienes que esperar un código por correo.',
+  'We send a 6-digit code to your email first.': 'Primero enviamos un código de 6 números a tu correo.',
+  'It gets you back in if you forget your password. Write it down and keep it somewhere safe. An earlier one no longer works.':
+    'Te deja entrar si olvidas tu contraseña. Anótalo y guárdalo en un lugar seguro. El anterior ya no sirve.',
+  'It must be an email you confirmed in Relay.': 'Tiene que ser un correo que confirmaste en Relay.',
+  'We send a 6-digit code to it.': 'Le enviamos un código de 6 números.',
+  'For %lld days. Not on a shared device.': 'Durante %lld días. No en un dispositivo compartido.',
+  'Relay sends what you tapped after your PIN.': 'Relay envía lo que tocaste después de tu PIN.',
+  'The first one counts as waste. The new one uses stock when it starts.':
+    'El primero cuenta como desperdicio. El nuevo usa inventario al empezar.',
+  'The kitchen makes these again, and they use stock again.': 'La cocina los hace otra vez y vuelven a usar inventario.',
+  'You can’t see this code again after you close it.': 'No podrás ver este código otra vez después de cerrarlo.',
+  'An owner or manager can close them.': 'El dueño o un gerente puede cerrarlas.',
+  'No PIN yet. Tap to set one.': 'Todavía sin PIN. Toca para ponerle uno.',
+  'Type a name for the device.': 'Escribe un nombre para el dispositivo.',
+  'Choose at least one station.': 'Elige al menos una estación.',
+  'Options for this entry': 'Opciones de este registro',
+  'An owner or manager finalizes this count.': 'El dueño o un gerente termina este conteo.',
+  'Relay has %@': 'Relay tiene %@',
+  'Count saved. It matched.': 'Conteo guardado. Coincidió.',
   // The practice kitchen and its POS
   'Relay Kitchen': 'Relay Kitchen',
   'Main kitchen': 'Cocina principal',
@@ -901,10 +900,7 @@ export const MANAGE = {
   'Set up your own restaurant': 'Configurar tu propio restaurante',
   'Choose your stations first, then come back to send the menu to them.': 'Primero elige tus estaciones, y luego vuelve para mandarles el menú.',
   'Categories from your POS': 'Categorías de tu punto de venta',
-  'Every item in a category goes to the stations you choose. An item with more than one station is ready only when each has marked it ready.':
-    'Todos los platos de una categoría van a las estaciones que elijas. Un plato con más de una estación está listo solo cuando todas lo marcan como listo.',
   'One item at a time': 'Plato por plato',
-  'For an item that goes somewhere different from the rest of its category.': 'Para un plato que va a otro lugar que el resto de su categoría.',
   '1 item sent to its stations': '1 plato enviado a sus estaciones',
   '%lld items sent to their stations': '%lld platos enviados a sus estaciones',
   'Send the menu to stations': 'Mandar menú a estaciones',
@@ -916,20 +912,12 @@ export const MANAGE = {
   'Its items go to different stations': 'Sus platos van a estaciones distintas',
   'Goes to %@': 'Va a %@',
   'The 1 item in this category goes to the stations switched on.': 'El único plato de esta categoría va a las estaciones encendidas.',
-  'All %lld items in this category go to the stations switched on. Orders waiting for a station go to the kitchen; tickets already there stay where they are.':
-    'Los %lld platos de esta categoría van a las estaciones encendidas. Las órdenes que esperaban estación van a la cocina; las que ya están ahí se quedan donde están.',
   'A ticket has reached the kitchen': 'Ya llegó una orden a la cocina',
-  'Open the Kitchen tab to see it the way your staff will. It also appears on every paired kitchen screen whose station prepares it.':
-    'Abre Cocina para verla como la verá tu personal. También aparece en cada pantalla de cocina vinculada cuya estación la prepara.',
   'No ticket has arrived yet': 'Todavía no llega ninguna orden',
-  'Ring up one order on your POS, the way you would for a guest. It should appear on the Kitchen tab within a few seconds.':
-    'Haz una orden en tu punto de venta, como la harías para un cliente. Debe aparecer en Cocina en unos segundos.',
   'Send a test ticket': 'Mandar orden de prueba',
   'Sends one synthetic ticket from the Simulated POS through the same intake path a real POS uses. Not part of release builds.':
     'Manda una orden de prueba desde el punto de venta simulado por el mismo camino que usa uno real. No está en la versión final.',
   'Test ticket sent to the kitchen': 'Orden de prueba enviada a la cocina',
-  'Start with your ten best sellers. An item without a recipe still goes through the kitchen; it just doesn’t change stock.':
-    'Empieza con los diez platos que más vendes. Un plato sin receta pasa igual por la cocina; solo que no descuenta inventario.',
   'No recipe yet': 'Todavía sin receta',
   'Write recipe': 'Escribir receta',
   'Tracks stock': 'Descuenta inventario',
@@ -938,15 +926,11 @@ export const MANAGE = {
   '%@ now tracks stock': '%@ ya descuenta inventario',
   'Ingredients are created while you write recipes. Come back here to count them.':
     'Los ingredientes se crean al escribir las recetas. Vuelve aquí para contarlos.',
-  'Counting sets what is on hand, so it needs someone who may correct stock. Ask an owner or manager.':
-    'El conteo fija lo que hay, así que lo hace alguien que puede corregir el inventario. Pide ayuda al dueño o a un gerente.',
   'Books say %@': 'Relay tiene %@',
   'Counted %@, in %@': 'Contado de %1$@, en %2$@',
   'What is on the shelf': 'Lo que hay',
   'One of the amounts isn’t a number. Use digits, for example 5 or 2.5.': 'Una de las cantidades no es un número. Usa cifras, por ejemplo 5 o 2.5.',
   'Not a number: %@': 'No es un número: %@',
-  'Fill in what you counted and leave the rest empty. On hand becomes the number you type; stock held for open tickets stays held.':
-    'Escribe lo que contaste y deja lo demás vacío. La cantidad pasa a ser la que escribas; lo apartado para órdenes abiertas sigue apartado.',
   'Save 1 count': 'Guardar 1 conteo',
   'Save %lld counts': 'Guardar %lld conteos',
   'Opening count': 'Conteo inicial',
@@ -959,10 +943,6 @@ export const MANAGE = {
   'Keep editing': 'Seguir editando',
   'What you typed here isn’t saved.': 'Lo que escribiste aquí no se guardó.',
   'Setup progress': 'Progreso',
-  'Enough for tickets to reach your kitchen screens today.': 'Lo necesario para que hoy lleguen órdenes a tus pantallas de cocina.',
-  'Grows item by item. An item without a recipe still goes through the kitchen; it just doesn’t change stock.':
-    'Crece plato por plato. Un plato sin receta pasa igual por la cocina; solo que no descuenta inventario.',
-  'You can leave at any point. Progress is saved as you go.': 'Puedes salir cuando quieras. Lo que haces se va guardando.',
   'POS connected and menu imported': 'Punto de venta conectado y menú traído',
   'POS connected. Next: choose its location.': 'Punto de venta conectado. Sigue: elegir su local.',
   'The POS is connected and its location is saved. Open “Import the menu” below to try the menu again.':

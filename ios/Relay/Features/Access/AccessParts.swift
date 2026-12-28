@@ -72,7 +72,7 @@ struct NoticeSection: View {
         if let notice = model.notice {
             FormSection {
                 Banner(text: notice, tone: model.noticeIsGood ? .good : .warning)
-                    .listRowInsets(EdgeInsets())
+                    .formButton()
                     .accessibilityIdentifier("access-notice")
             }
         }

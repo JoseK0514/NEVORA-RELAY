@@ -53,15 +53,6 @@ struct IntegrationScreen: View {
                             menuSection(connection)
                         }
                     }
-                    if let intake = status.intake {
-                        FormSection("Events from the POS") {
-                            ValueRow(label: String(localized: "Applied"), value: "\(intake.applied)")
-                            ValueRow(label: String(localized: "Repeated deliveries ignored"), value: "\(intake.duplicate)")
-                            ValueRow(label: String(localized: "Out-of-date deliveries ignored"), value: "\(intake.stale)")
-                            ValueRow(label: String(localized: "Waiting"), value: "\(intake.pending)")
-                            ValueRow(label: String(localized: "Failed"), value: "\(intake.failed)", tone: intake.failed > 0 ? .critical : .neutral)
-                        }
-                    }
                     if workspace.canAny(["pos.manage", "exceptions.manage"]) {
                         FormSection {
                             ActionButton(title: String(localized: "Check for missed tickets"), symbol: "arrow.triangle.2.circlepath", prominent: false, pending: runner.isPending("reconcile")) {
@@ -76,7 +67,7 @@ struct IntegrationScreen: View {
                             .listRowBackground(Color.clear)
                             .accessibilityIdentifier("reconcile")
                         } footer: {
-                            Text("Asks the POS for every order changed since the last check and applies anything that was missed.")
+                            Text("Looks for orders that didn’t arrive.")
                         }
                     }
                     if !status.failedWork.isEmpty {
@@ -96,6 +87,15 @@ struct IntegrationScreen: View {
                                     }
                                 }
                             }
+                        }
+                    }
+                    if let intake = status.intake {
+                        FormSection("Events from the POS") {
+                            ValueRow(label: String(localized: "Applied"), value: "\(intake.applied)")
+                            ValueRow(label: String(localized: "Repeated deliveries ignored"), value: "\(intake.duplicate)")
+                            ValueRow(label: String(localized: "Out-of-date deliveries ignored"), value: "\(intake.stale)")
+                            ValueRow(label: String(localized: "Waiting"), value: "\(intake.pending)")
+                            ValueRow(label: String(localized: "Failed"), value: "\(intake.failed)", tone: intake.failed > 0 ? .critical : .neutral)
                         }
                     }
                     if !status.recentEvents.isEmpty {
@@ -269,7 +269,7 @@ struct IntegrationScreen: View {
         } header: {
             Text("Choose the POS location")
         } footer: {
-            Text("Tickets from the location you choose arrive in this kitchen. Its menu is imported at the same time.")
+            Text("Its tickets arrive in this kitchen, and its menu is imported.")
         }
     }
 
@@ -279,15 +279,15 @@ struct IntegrationScreen: View {
                 Task {
                     await runner.run("import-menu", success: String(localized: "Menu updated")) {
                         try await model.command("pos.importMenu", ["connectionId": .string(connection.id)])
+                        await load()
                     }
-                    await load()
                 }
             }
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
             .accessibilityIdentifier("import-menu")
         } footer: {
-            Text("Adds new POS items and keeps the recipes and stations you already set.")
+            Text("Adds new items. Your recipes and stations stay.")
         }
     }
 
@@ -326,7 +326,7 @@ struct IntegrationScreen: View {
             let answer: ProviderLocations = try await model.get("/integration/provider-locations")
             // An answer that comes after a disconnect is about the account that was left.
             guard choicesFor == connectionId else { return }
-            choices = answer
+            withAnimation(UIAccessibility.isReduceMotionEnabled ? nil : .easeOut(duration: 0.2)) { choices = answer }
         } catch let error as APIError {
             guard choicesFor == connectionId, !error.isSessionEnded, !error.isLocked else { return }
             choicesError = error.isUnreachable
@@ -461,6 +461,8 @@ struct ExceptionsScreen: View {
     @StateObject private var runner = ActionRunner()
     let workspace: Workspace
     @State private var status = "open"
+    /// Which of the two lists is on screen.
+    @State private var shown = "open"
     @State private var step: Step?
 
     private struct Trigger: Equatable {
@@ -496,14 +498,18 @@ struct ExceptionsScreen: View {
                 }
                 if list.exceptions.isEmpty {
                     FormSection {
-                        Label(status == "open" ? "No open exceptions" : "Nothing has been resolved yet", systemImage: "checkmark.circle")
+                        Label(shown == "open" ? "No open exceptions" : "Nothing has been resolved yet", systemImage: "checkmark.circle")
                             .foregroundStyle(Color.quiet)
                     }
                 }
                 ForEach(list.exceptions) { item in
                     problem(item)
+                        // The other list is on its way: these rows are not what was asked for any more.
+                        .opacity(shown == status ? 1 : 0.4)
+                        .disabled(shown != status)
                 }
             }
+            .glides(list.exceptions.map(\.id))
             .refreshable { await load() }
         }
         .navigationTitle("Exceptions")
@@ -530,7 +536,6 @@ struct ExceptionsScreen: View {
                     Label(fix.whoCan, systemImage: "person.fill.questionmark").font(.subheadline).foregroundStyle(Color.quiet)
                 }
             }
-            ValueRow(label: String(localized: "Raised"), value: Format.dateTime(item.createdAt, timeZone: workspace.timeZone))
             if let orderId = item.orderId, let reference = item.orderReference, workspace.can("orders.view") {
                 NavigationLink("Open order #\(reference)") { OrderDetailScreen(workspace: workspace, orderId: orderId, reference: reference) }
             }
@@ -547,6 +552,7 @@ struct ExceptionsScreen: View {
                     }
                 }
             }
+            ValueRow(label: String(localized: "Raised"), value: Format.dateTime(item.createdAt, timeZone: workspace.timeZone))
             if item.status == "open" {
                 if item.canRecordOutcome && workspace.can("exceptions.manage") {
                     Button(item.isJob ? "Close notice…" : "Resolve…") { step = .resolve(item) }
@@ -679,7 +685,9 @@ struct ExceptionsScreen: View {
     }
 
     private func load() async {
+        let asked = status
         await loader.load(keep: status == "open") { try await model.get("/exceptions", query: ["status": status]) }
+        if asked == status, !loader.stale { shown = asked }
     }
 }
 
@@ -706,7 +714,7 @@ struct RouteItemSheet: View {
             } header: {
                 Text("Where is \(name) made?")
             } footer: {
-                Text("New orders go there from now on, and every order waiting for it is sent to the kitchen now.")
+                Text("Waiting orders go to the kitchen now.")
             }
         }
     }
@@ -756,7 +764,7 @@ struct ResolveExceptionSheet: View {
                     .lineLimit(2 ... 4)
                     .accessibilityIdentifier("resolution-note")
             } footer: {
-                Text("Write at least three characters. The outcome and note stay in the resolution history.")
+                Text("At least three characters.")
             }
         }
     }
@@ -868,7 +876,10 @@ struct DailyReviewScreen: View {
                     VStack(alignment: .leading, spacing: 10) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(Format.serviceDay(review.serviceDay)).font(.headline)
-                            if review.isToday { Text("Today so far").font(.subheadline).foregroundStyle(Color.quiet) }
+                            // Its line stays on other days too, so the buttons under it do not move as they are tapped.
+                            Text("Today so far").font(.subheadline).foregroundStyle(Color.quiet)
+                                .opacity(review.isToday ? 1 : 0)
+                                .accessibilityHidden(!review.isToday)
                         }
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("review-day")
@@ -960,8 +971,10 @@ struct DailyReviewScreen: View {
         return String(localized: "A service day runs from \(start) until \(start) the next day, \(zone) time.")
     }
 
+    /// Counts on from the day asked for last, so two quick taps go two days.
     private func shift(_ day: String, by days: Int) {
-        guard let moved = ServiceDay.moved(day, by: days) else { return }
+        guard let moved = ServiceDay.moved(serviceDay ?? day, by: days),
+              days < 0 || moved <= ServiceDay.current(timeZone: workspace.timeZone, cutoff: workspace.location.serviceDayCutoff) else { return }
         serviceDay = moved
     }
 
@@ -1028,7 +1041,7 @@ struct ExportScreen: View {
                     .accessibilityIdentifier("export-\(kind.0)")
                 }
             } footer: {
-                Text("Creates a CSV file of that day for this location and opens the share sheet. Who exported what, and when, is kept in the audit log.")
+                Text("Makes a CSV file you can share. The audit log records who exported it.")
             }
         }
         .navigationTitle("Export")
@@ -1107,7 +1120,7 @@ struct LocationSettingsScreen: View {
                 DatePicker("Service day starts at", selection: $cutoff, displayedComponents: .hourAndMinute)
                     .environment(\.timeZone, ServiceDay.utc)
             } footer: {
-                Text("Orders placed after midnight but before this time count toward the previous day.")
+                Text("Earlier orders count toward the day before.")
             }
             FormSection {
                 Stepper(value: $targetMinutes, in: 1...120) {
@@ -1117,7 +1130,7 @@ struct LocationSettingsScreen: View {
                 }
                 .accessibilityIdentifier("target-minutes")
             } footer: {
-                Text("From when an order reaches the kitchen until it is handed off. An order that takes longer counts as late on Today, and its clock in the kitchen changes colour at this time.")
+                Text("An order that takes longer counts as late.")
             }
             FormSection {
                 ActionButton(title: String(localized: "Save"), pending: runner.isPending("save"), disabled: draft.name.isEmpty || !changed) {
@@ -1283,8 +1296,8 @@ struct RecoveryScreen: View {
                                 Task {
                                     await runner.run("resume", success: String(localized: "Service resumed")) {
                                         try await model.command("recovery.resume", ["caseId": .string(recovery.id), "note": .string(String(localized: "Reviewed after restore"))])
+                                        await load()
                                     }
-                                    await load()
                                     await model.reloadSession()
                                 }
                             }
@@ -1339,8 +1352,12 @@ struct RecoveryScreen: View {
     }
 
     private func decide(_ caseId: String, _ type: String, _ id: String, _ decision: String) async {
-        await runner.run("decide-\(id)") { try await model.command("recovery.decide", Self.decision(caseId, type, id, decision)) }
-        await load()
+        // The buttons come back with the new list, never over the old one: a second tap would decide the next row.
+        let ok = await runner.run("decide-\(id)") {
+            try await model.command("recovery.decide", Self.decision(caseId, type, id, decision))
+            await load()
+        }
+        if !ok { await load() }
     }
 
     private static func decision(_ caseId: String, _ type: String, _ id: String, _ decision: String, _ counted: String? = nil) -> JSONValue {

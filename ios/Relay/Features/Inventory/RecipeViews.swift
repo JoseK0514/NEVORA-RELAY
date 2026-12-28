@@ -16,7 +16,7 @@ struct RecipesScreen: View {
                     ContentUnavailableView {
                         Label("No recipes yet", systemImage: "book")
                     } description: {
-                        Text("A recipe lists the ingredients one portion uses, so selling it reserves and uses the right stock.").foregroundStyle(Color.quiet)
+                        Text("A recipe lists what one portion uses.").foregroundStyle(Color.quiet)
                     }
                 } else {
                     ForEach(list.recipes) { recipe in
@@ -129,7 +129,7 @@ struct RecipeDetailScreen: View {
         }
         .sheet(isPresented: $editing) {
             RecipeEditorSheet(existing: current ?? tapped) {
-                feedback.confirm(String(localized: "New version published. Open tickets keep the version they were released with."))
+                feedback.confirm(String(localized: "New version published. Open tickets keep the version they started with."))
                 Task { await load() }
             }
         }
@@ -172,7 +172,7 @@ struct RecipeDetailScreen: View {
             } header: {
                 Text("Versions")
             } footer: {
-                Text("A ticket keeps the version it was released with. A new version applies to tickets released after it is published.")
+                Text("Open tickets keep the version they started with.")
             }
         }
     }
@@ -329,6 +329,22 @@ struct RecipeEditorSheet: View {
 
     private static let units = Quantity.trackingUnits
 
+    /// Filled in before it is first drawn: a form that fills itself after it opened moves under the finger.
+    init(existing: RecipeList.Recipe?, menuItem: MenuCatalog.Item? = nil, done: @escaping () -> Void) {
+        self.existing = existing
+        self.menuItem = menuItem
+        self.done = done
+        let draft = Self.draft(existing, for: menuItem)
+        _name = State(initialValue: draft.name)
+        _components = State(initialValue: draft.components)
+        _rules = State(initialValue: draft.rules)
+        // The lists as they were last read, until they are read again. Publishing waits for that.
+        let inventory: InventoryList? = KeptAnswers.last("/inventory")
+        let menu: MenuCatalog? = KeptAnswers.last("/menu")
+        _ingredients = State(initialValue: inventory?.ingredients ?? [])
+        _modifiers = State(initialValue: menu?.modifiers ?? [])
+    }
+
     private var sheetTitle: String {
         if let menuItem { return menuItem.name }
         return existing == nil ? String(localized: "New recipe") : String(localized: "New version")
@@ -370,22 +386,14 @@ struct RecipeEditorSheet: View {
                         .frame(minHeight: 44)
                         .accessibilityIdentifier("recipe-lookups-retry")
                 } footer: {
-                    Text("Publishing is off until the ingredients and modifiers load, so nothing is left out of the new version.")
-                }
-            } else if !lookupsReady {
-                FormSection {
-                    HStack(spacing: 10) {
-                        ProgressView()
-                        Text("Loading ingredients and modifiers…").foregroundStyle(Color.quiet)
-                    }
-                    .accessibilityElement(children: .combine)
+                    Text("You can publish once the ingredients and modifiers load.")
                 }
             }
             FormSection {
                 TextField("Recipe name", text: $name).accessibilityIdentifier("recipe-name")
             } footer: {
                 if existing != nil {
-                    Text("Publishing creates a new version. Tickets already released keep the version they started with.")
+                    Text("Open tickets keep the version they started with.")
                 } else if let menuItem {
                     Text("Publishing links this recipe to \(menuItem.name), so selling it reserves and uses the stock below.")
                 }
@@ -400,7 +408,7 @@ struct RecipeEditorSheet: View {
                             .accessibilityIdentifier("component-ingredient")
                         if creatingFor == component.id {
                             newIngredientFields(for: component.id)
-                        } else if component.ingredientId.isEmpty, lookupsReady {
+                        } else if component.ingredientId.isEmpty {
                             // An ingredient that is not in Inventory yet is created here, with its unit.
                             Button {
                                 newIngredientName = ""
@@ -411,6 +419,7 @@ struct RecipeEditorSheet: View {
                             }
                             .buttonStyle(.borderless)
                             .frame(minHeight: 44)
+                            .disabled(!lookupsReady)
                             .accessibilityIdentifier("component-new")
                         }
                         AmountAndUnit(stacked: hasChoice(component.ingredientId)) {
@@ -434,8 +443,10 @@ struct RecipeEditorSheet: View {
             } header: {
                 Text("One portion uses")
             } footer: {
-                // Failed or slow lists are explained at the top.
-                if lookupsReady, let gap {
+                // Lists that could not be read are explained at the top.
+                if !lookupsReady {
+                    if loadError == nil { Text("Loading ingredients and modifiers…") }
+                } else if let gap {
                     Text(gap.words).accessibilityIdentifier("recipe-gap")
                 }
             }
@@ -447,7 +458,7 @@ struct RecipeEditorSheet: View {
                 } header: {
                     Text("Modifiers")
                 } footer: {
-                    Text("A modifier left as “Not decided” doesn’t stop a ticket. Its stock isn’t counted, and it stays under Exceptions until someone decides.")
+                    Text("Relay doesn’t count stock for a modifier left as “Not decided”.")
                 }
             }
         }
@@ -526,7 +537,7 @@ struct RecipeEditorSheet: View {
 
     /// Why Publish is off, under the amount that holds it up.
     @ViewBuilder private func wrongAmount(_ text: String) -> some View {
-        if !text.isEmpty, Quantity.parseInput(text) == nil {
+        if Quantity.isWrong(text) {
             Text("Enter a number, for example 5 or 2.5.").font(.footnote).foregroundStyle(Color.statusCritical)
         }
     }
@@ -538,7 +549,6 @@ struct RecipeEditorSheet: View {
     private func prepare() async {
         guard !loaded else { return }
         loaded = true
-        seedDraft()
         await loadLookups()
     }
 
@@ -555,23 +565,20 @@ struct RecipeEditorSheet: View {
         }
     }
 
-    private func seedDraft() {
-        if let existing {
-            name = existing.name
-            components = existing.components.map {
+    private static func draft(_ existing: RecipeList.Recipe?, for menuItem: MenuCatalog.Item?) -> (name: String, components: [ComponentDraft], rules: [String: RuleDraft]) {
+        guard let existing else { return (menuItem?.name ?? "", [ComponentDraft()], [:]) }
+        var rules: [String: RuleDraft] = [:]
+        let components = existing.components.map {
                 ComponentDraft(ingredientId: $0.ingredientId, quantity: Quantity.inputText($0.enteredQuantity), unit: $0.enteredUnit)
             }
-            for rule in existing.modifierRules {
+        for rule in existing.modifierRules {
                 if rule.effect == "adjust", let delta = rule.deltaBaseQuantity, let value = Quantity.decimal(delta), let ingredientId = rule.ingredientId {
                     rules[rule.externalModifierId] = RuleDraft(effect: value < 0 ? "remove" : "add", ingredientId: ingredientId, quantity: Quantity.inputText("\(value.magnitude)"))
                 } else {
                     rules[rule.externalModifierId] = RuleDraft(effect: "none")
                 }
             }
-        } else if components.isEmpty {
-            components = [ComponentDraft()]
-            if let menuItem { name = menuItem.name }
-        }
+        return (existing.name, components, rules)
     }
 
     private func submit() async -> Bool {
@@ -680,8 +687,6 @@ struct MenuRoutingScreen: View {
                             .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("menu-\(item.name)")
                         }
-                    } footer: {
-                        Text("An item with more than one station is ready only when every station has marked it ready.")
                     }
                 }
             }
@@ -733,10 +738,10 @@ struct MenuItemSheet: View {
         FormSheet(title: item.name, confirmTitle: String(localized: "Save"), runner: runner, confirm: submit) {
             FormSection {
                 Picker("Recipe", selection: $link.chosen) {
-                    Text("None").tag("")
+                    Text("No recipe · stock not tracked").tag("")
                     ForEach(link.choices) { Text($0.name).tag($0.id) }
                 }
-                // Until the recipes are here, "None" would be the only other choice.
+                // Until the recipes are here, no recipe would be the only other choice.
                 .disabled(!link.loaded)
                 .quietChoice()
                 .accessibilityIdentifier("menu-recipe")
@@ -750,12 +755,10 @@ struct MenuItemSheet: View {
                         .frame(minHeight: 44)
                         .accessibilityIdentifier("menu-recipes-retry")
                 }
-            } footer: {
-                Text("Without a recipe, selling this item doesn’t reserve or use stock.")
             }
             FormSection {
                 if stations.isEmpty {
-                    Text("Add stations first.").foregroundStyle(Color.quiet)
+                    Text("There are no stations yet. Add one under Setup, then Stations.").foregroundStyle(Color.quiet)
                 }
                 ForEach(stations) { station in
                     Toggle(station.label, isOn: Binding(
@@ -766,6 +769,13 @@ struct MenuItemSheet: View {
                 }
             } header: {
                 Text("Stations that prepare it")
+            } footer: {
+                // Its line stays, so the next section does not move when a station is switched on.
+                Text("No station · tickets will be blocked")
+                    .foregroundStyle(Color.statusWarning)
+                    .opacity(stationIds.isEmpty && !stations.isEmpty ? 1 : 0)
+                    .accessibilityHidden(!stationIds.isEmpty || stations.isEmpty)
+                    .accessibilityIdentifier("menu-no-station")
             }
             FormSection {
                 Picker("Sold", selection: $quantityKind) {
@@ -774,7 +784,7 @@ struct MenuItemSheet: View {
                 }
                 .quietChoice()
             } footer: {
-                Text("By weight: the ticket’s quantity multiplies the recipe, and the item is prepared as one piece.")
+                Text("By weight: the weight on the ticket multiplies the recipe.")
             }
         }
         .task { await loadRecipes() }
@@ -872,7 +882,7 @@ struct StationsScreen: View {
                             .accessibilityIdentifier("station-\(station.label)")
                         }
                     } footer: {
-                        Text("To close a station, or when it can’t keep up, move its work to another station.")
+                        Text("Closing a station? Move its work first.")
                     }
                 }
                 let presets = StationPresets.missing(from: menu.stations)
@@ -892,8 +902,6 @@ struct StationsScreen: View {
                         }
                     } header: {
                         Text("Ready-made")
-                    } footer: {
-                        Text("Tap to add one. Rename it afterwards, or use + for a station with your own name.")
                     }
                 }
             }
@@ -925,7 +933,7 @@ struct StationsScreen: View {
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("The name staff see on tickets and on the station’s screen.")
+            Text("Staff see it on tickets and on the station’s screen.")
         }
         .confirmationDialog("Remove this station?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
                             titleVisibility: .visible, presenting: removing) { station in
@@ -1038,15 +1046,15 @@ private struct MoveStationSheet: View {
             } header: {
                 Text("Move \(from.label)’s work to")
             } footer: {
-                Text("Open portions move as they are: what was started stays started, and stock doesn’t change.")
+                Text("The other station gets everything \(from.label) still has to do. Started portions stay started.")
             }
             FormSection {
                 Toggle("Send new orders there too", isOn: $newOrders)
                     .accessibilityIdentifier("move-new-orders")
             } footer: {
                 Text(newOrders
-                    ? "The items made at \(from.label) go to the other station from now on, until you change them in Menu and routing."
-                    : refusal == nil ? "Only the open work moves. New orders keep coming to \(from.label)." : "Only the open work moves. New orders keep coming to \(from.label), so it stays.")
+                    ? "Every dish of \(from.label) goes to the other station from now on."
+                    : refusal == nil ? "Only what is open now is moved. New orders still go to \(from.label)." : "Only what is open now is moved. New orders still go to \(from.label), so it stays.")
             }
         }
     }

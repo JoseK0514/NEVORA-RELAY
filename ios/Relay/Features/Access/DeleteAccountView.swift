@@ -12,17 +12,22 @@ struct DeleteAccountScreen: View {
     @State private var password = ""
     @State private var problem: String?
     @State private var choiceProblem: String?
+    /// The restaurant it is about: said under its choices, and brought into view.
+    @State private var undecided: String?
+    @State private var problemCount = 0
     @State private var step: CodeStep?
     @FocusState private var typing: Bool
 
     var body: some View {
         LoadedContent(loader: loader, retry: load) { preview in
+            ScrollViewReader { page in
             Form {
                 FormSection {
                     Text("Your name, email, password, PINs and every sign-in are deleted. This can’t be undone.")
                         .accessibilityIdentifier("delete-intro")
+                        .id("delete-intro")
                 }
-                if let choiceProblem {
+                if let choiceProblem, undecided == nil {
                     FormSection { FieldProblem(text: choiceProblem, identifier: "delete-problem") }
                 }
                 ForEach(preview.owned) { restaurant in owned(restaurant) }
@@ -45,6 +50,10 @@ struct DeleteAccountScreen: View {
                         .accessibilityIdentifier("delete-submit")
                     }
                 }
+            }
+            .onChange(of: problemCount) { _, _ in
+                withAnimation(UIAccessibility.isReduceMotionEnabled ? nil : .easeOut(duration: 0.25)) { page.scrollTo(undecided ?? "delete-intro", anchor: .center) }
+            }
             }
             .disabled(runner.isPending("delete"))
             .lastQuestion(question, String(localized: "Delete your account?"), message: consequence(preview), yes: String(localized: "Delete account"))
@@ -83,10 +92,12 @@ struct DeleteAccountScreen: View {
             }
             choice(.close, String(localized: "Close the restaurant"), restaurant)
                 .accessibilityIdentifier("close-\(restaurant.name)")
+                .id(restaurant.businessId)
         } header: {
             Text("What happens to \(restaurant.name)?").formIntroduction()
         } footer: {
             VStack(alignment: .leading, spacing: 6) {
+                if let choiceProblem, undecided == restaurant.businessId { FieldProblem(text: choiceProblem, identifier: "delete-problem") }
                 switch plan[restaurant.businessId] {
                 case .handOver: Text("They become the owner at every location. The restaurant goes on. Their PIN stops working, and they choose a new one.")
                 default:
@@ -130,12 +141,14 @@ struct DeleteAccountScreen: View {
     /// Whether every restaurant has its answer. Says which one has not.
     private func isDecided(_ preview: DeletionPreview) -> Bool {
         guard let open = plan.undecided(in: preview) else { return true }
-        say(String(localized: "Choose what happens to \(open.name)."))
+        say(String(localized: "Choose what happens to \(open.name)."), about: open.businessId)
         return false
     }
 
-    private func say(_ words: String) {
+    private func say(_ words: String, about restaurant: String? = nil) {
+        undecided = restaurant
         choiceProblem = words
+        problemCount += 1
         announce(words)
     }
 

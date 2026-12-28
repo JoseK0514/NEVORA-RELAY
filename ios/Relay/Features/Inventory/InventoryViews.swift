@@ -73,7 +73,7 @@ struct InventoryScreen: View {
                             .accessibilityIdentifier("ingredient-\(ingredient.name)")
                         }
                     } footer: {
-                        Text("Balances are estimates worked out from recipes and recorded stock changes. Count to confirm.")
+                        Text("These are estimates until you count.")
                     }
                 }
                 if !inventory.missingCoverage.isEmpty {
@@ -183,19 +183,17 @@ struct AddIngredientSheet: View {
                 TextField("Name", text: $name).accessibilityIdentifier("ingredient-name")
                 UnitButtons(label: String(localized: "Tracked in"), units: units, unit: $unit)
             } footer: {
-                VStack(alignment: .leading, spacing: 4) {
-                    if name.trimmingCharacters(in: .whitespaces).isEmpty, !(opening.isEmpty && threshold.isEmpty) {
-                        Text("Type a name to add it.").foregroundStyle(Color.statusCritical)
-                    }
-                    Text("Stock for this ingredient is always kept in this unit. Pack sizes like “case” can be added afterwards.")
-                }
+                Text("Relay always keeps this ingredient in this unit. You can add pack sizes later.")
             }
             FormSection {
                 amountField(String(localized: "On hand now (\(Quantity.unitLabel(unit)))"), text: $opening, identifier: "ingredient-opening")
                 amountField(String(localized: "Warn when below (\(Quantity.unitLabel(unit)))"), text: $threshold, identifier: "ingredient-threshold")
             } footer: {
-                if [opening, threshold].contains(where: { !$0.isEmpty && Quantity.parseInput($0) == nil }) {
+                // Under the last field: said above, it would move the field being typed in.
+                if [opening, threshold].contains(where: Quantity.isWrong) {
                     Text("Enter a number, for example 5 or 2.5.").foregroundStyle(Color.statusCritical)
+                } else if name.trimmingCharacters(in: .whitespaces).isEmpty, !(opening.isEmpty && threshold.isEmpty) {
+                    Text("Type a name to add it.").foregroundStyle(Color.statusCritical)
                 }
             }
         }
@@ -324,7 +322,7 @@ struct IngredientDetailScreen: View {
                         }
                     } footer: {
                         if ingredient.estimated {
-                            Text("Estimate. Recipe quantities are averages, so the real amount on the shelf can differ until you count.")
+                            Text("An estimate until you count.")
                         }
                     }
                 } else {
@@ -363,7 +361,7 @@ struct IngredientDetailScreen: View {
                             .disabled(runner.busy)
                             .accessibilityIdentifier("action-count-long")
                         } footer: {
-                            Text("For a count that takes a while. Deliveries and tickets recorded after you start are kept when the count is finalized.")
+                            Text("For a long count. Relay keeps the deliveries and tickets that come in meanwhile.")
                         }
                     }
                 }
@@ -386,6 +384,17 @@ struct IngredientDetailScreen: View {
                             .frame(minHeight: 44)
                             .accessibilityIdentifier("count-record")
                         }
+                        if workspace.can("inventory.manage") {
+                            Button("Discard this count", role: .destructive) { voiding = count }
+                                .frame(minHeight: 44)
+                        }
+                    } header: {
+                        Text("Count in progress")
+                    }
+                    FormSection {
+                        if count.observedQuantity != nil, !workspace.can("inventory.correct") {
+                            Text("An owner or manager finalizes this count.").foregroundStyle(Color.quiet)
+                        }
                         if workspace.can("inventory.correct"), count.observedQuantity != nil {
                             ActionButton(title: String(localized: "Finalize count"), symbol: "checkmark.seal", pending: runner.isPending("finalize")) {
                                 Task {
@@ -397,18 +406,11 @@ struct IngredientDetailScreen: View {
                                     await load()
                                 }
                             }
-                            .listRowInsets(EdgeInsets())
-                            .listRowBackground(Color.clear)
+                            .formButton()
                             .accessibilityIdentifier("count-finalize")
                         }
-                        if workspace.can("inventory.manage") {
-                            Button("Discard this count", role: .destructive) { voiding = count }
-                                .frame(minHeight: 44)
-                        }
-                    } header: {
-                        Text("Count in progress")
                     } footer: {
-                        Text("Stock received or used after the count started is kept: finalizing adjusts only the difference found at the moment the count began.")
+                        Text("Relay keeps what you received or used after the count started.")
                     }
                 }
 
@@ -419,7 +421,7 @@ struct IngredientDetailScreen: View {
                         } label: {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("Details")
-                                Text("History, reserved for tickets, pack sizes, warning level, name, recipes")
+                                Text("History, pack sizes, warning level, recipes")
                                     .font(.footnote)
                                     .foregroundStyle(Color.quiet)
                             }
@@ -468,9 +470,7 @@ struct IngredientDetailScreen: View {
                 } header: {
                     Text("History")
                 } footer: {
-                    Text(workspace.can("inventory.correct")
-                        ? String(localized: "History is never edited. To undo a delivery, spoilage or opening amount, touch and hold it and choose “Reverse this entry”.")
-                        : String(localized: "History is never edited. A correction adds a new entry linked to the one it reverses."))
+                    Text("History is never edited. A correction adds a new entry linked to the one it reverses.")
                 }
 
                 let closed = detail.counts.filter { $0.status != "open" }
@@ -564,7 +564,7 @@ struct IngredientDetailScreen: View {
             }
             Button("Keep counting", role: .cancel) {}
         } message: { _ in
-            Text("On hand stays as it is. The discarded count is kept in the history.")
+            Text("On hand stays as it is. Relay doesn’t use what you counted.")
         }
     }
 
@@ -630,7 +630,7 @@ struct IngredientDetailScreen: View {
         guard let adjustment = receipt?.result["adjustment"]?.stringValue, let value = Quantity.decimal(adjustment) else {
             return String(localized: "Count saved.")
         }
-        if value == 0 { return String(localized: "Count saved. It matched the books.") }
+        if value == 0 { return String(localized: "Count saved. It matched.") }
         return String(localized: "Count saved. On hand changed by \(Quantity.signed(adjustment, unit: unit)).")
     }
 
@@ -674,6 +674,14 @@ struct IngredientDetailScreen: View {
         Group {
             if let orderId = movement.orderId, workspace.can("orders.view") {
                 NavigationLink { OrderDetailScreen(workspace: workspace, orderId: orderId, reference: movement.orderReference) } label: { content }
+            } else if canCorrect(movement) {
+                HStack(alignment: .top) {
+                    content
+                    Spacer(minLength: 8)
+                    RowMenu(label: String(localized: "Options for this entry"), identifier: "movement-options-\(movement.sequence)") {
+                        Button { correcting = movement } label: { Label("Reverse this entry", systemImage: "arrow.uturn.backward") }
+                    }
+                }
             } else {
                 content
             }
@@ -682,11 +690,6 @@ struct IngredientDetailScreen: View {
         .swipeActions(edge: .trailing) {
             if canCorrect(movement) {
                 Button("Reverse") { correcting = movement }.tint(Color.statusWarning)
-            }
-        }
-        .contextMenu {
-            if canCorrect(movement) {
-                Button { correcting = movement } label: { Label("Reverse this entry", systemImage: "arrow.uturn.backward") }
             }
         }
     }
@@ -797,7 +800,7 @@ struct StockEntrySheet: View {
             } header: {
                 Text(ingredient.name)
             } footer: {
-                if !quantity.isEmpty, parsed == nil {
+                if Quantity.isWrong(quantity) {
                     Text("Enter a number, for example 5 or 2.5.").foregroundStyle(Color.statusCritical)
                 }
             }
@@ -815,18 +818,18 @@ struct StockEntrySheet: View {
                         String(localized: "Left out too long"),
                     ])
                 } footer: {
-                    Text("Taken off what is on hand now: \(onHand). For raw ingredients that were thrown away. Cooked food that was wasted is recorded on the ticket instead, so stock isn’t taken twice.")
+                    Text("On hand now: \(onHand). For raw ingredients. Report cooked food on its ticket, so stock isn’t taken twice.")
                 }
             case .count:
                 FormSection {
                     Toggle("Stock moved while I was counting and I’m not sure it’s included", isOn: $ambiguous)
                         .accessibilityIdentifier("count-ambiguous")
                 } footer: {
-                    Text("If you’re not sure, the count is marked “Needs recount” instead of guessing.")
+                    Text("Not sure? Relay marks the count “Needs recount”.")
                 }
             case .countNow:
                 FormSection {} footer: {
-                    Text("Enter what is on the shelf right now. On hand is \(onHand) and becomes this number. The difference is recorded in the history. Stock held for open tickets stays held.")
+                    Text("On hand becomes this number. Stock held for tickets stays held.")
                 }
             }
         }
@@ -882,10 +885,10 @@ struct ConversionSheet: View {
                     .keyboardType(.decimalPad)
                     .accessibilityIdentifier("pack-amount")
             } footer: {
-                if !amount.isEmpty, Quantity.parseInput(amount) == nil {
+                if Quantity.isWrong(amount) {
                     Text("Enter a number, for example 5 or 2.5.").foregroundStyle(Color.statusCritical)
                 } else {
-                    Text("Lets you receive and count \(ingredient.name) by the pack. Stock is still kept in \(Quantity.unitLabel(ingredient.baseUnit)).")
+                    Text("Receive and count \(ingredient.name) by the pack. Relay still keeps stock in \(Quantity.unitLabel(ingredient.baseUnit)).")
                 }
             }
         }
@@ -917,7 +920,7 @@ struct ThresholdSheet: View {
                 TextField("Warn when available is below (\(Quantity.unitLabel(ingredient.baseUnit)))", text: $amount)
                     .keyboardType(.decimalPad)
             } footer: {
-                if !amount.isEmpty, Quantity.parseInput(amount) == nil {
+                if Quantity.isWrong(amount) {
                     Text("Enter a number, for example 5 or 2.5.").foregroundStyle(Color.statusCritical)
                 } else {
                     Text("Leave empty to turn the warning off.")
@@ -961,8 +964,6 @@ struct RenameIngredientSheet: View {
                   confirmDisabled: typed.isEmpty || typed == ingredient.name, runner: runner, confirm: submit) {
             FormSection {
                 TextField("Name", text: $name).accessibilityIdentifier("rename-ingredient")
-            } footer: {
-                Text("Recipes and history show the new name. The stock doesn’t change.")
             }
         }
     }

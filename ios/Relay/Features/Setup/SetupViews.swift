@@ -36,7 +36,7 @@ struct CreateRestaurantView: View {
                     DatePicker("Service day starts at", selection: $cutoff, displayedComponents: .hourAndMinute)
                         .environment(\.timeZone, ServiceDay.utc)
                 } footer: {
-                    Text("Orders placed after midnight but before this time count toward the previous day. You can change both later.")
+                    Text("Earlier orders count toward the day before.")
                 }
                 FormSection {
                     ActionButton(title: String(localized: "Create restaurant"), pending: runner.isPending("create"), disabled: !valid) {
@@ -134,14 +134,8 @@ struct SetupScreen: View {
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("setup-part-\(part.key)")
                     } footer: {
-                        Text(part.key == "kitchen"
-                            ? String(localized: "Enough for tickets to reach your kitchen screens today.")
-                            : String(localized: "Grows item by item. An item without a recipe still goes through the kitchen; it just doesn’t change stock."))
+                        if part.key != "kitchen" { Text("An item without a recipe still goes to the kitchen.") }
                     }
-                }
-                FormSection {
-                } footer: {
-                    Text("You can leave at any point. Progress is saved as you go.")
                 }
             }
             .refreshable { await load() }
@@ -176,7 +170,8 @@ struct SetupScreen: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(step.title).font(.headline).foregroundStyle(.primary)
-                Text(step.detail).font(.subheadline).foregroundStyle(Color.quiet)
+                if isNext { Text("Next step").font(.subheadline.weight(.semibold)).foregroundStyle(Color.accentColor).accessibilityHidden(true) }
+                if let detail = Self.detail(step) { Text(detail).font(.subheadline).foregroundStyle(Color.quiet) }
             }
         }
         .accessibilityElement(children: .combine)
@@ -210,6 +205,13 @@ struct SetupScreen: View {
         if setup.complete { return String(localized: "Setup is complete. The kitchen is live and stock is being tracked.") }
         if setup.kitchenLive { return String(localized: "The kitchen is live. Stock is next: \(setup.completedCount) of \(setup.steps.count) steps done.") }
         return String(localized: "\(setup.completedCount) of \(setup.steps.count) steps done")
+    }
+
+    /// What is there already. "0 of 14" says no more than the open circle, and the hour is written as on this device.
+    static func detail(_ step: SetupProgress.Step) -> String? {
+        guard !step.detail.isEmpty, !step.detail.hasPrefix("0 ") else { return nil }
+        guard step.key == "location", let hour = step.detail.range(of: "[0-9]{2}:[0-9]{2}", options: .regularExpression) else { return step.detail }
+        return step.detail.replacingCharacters(in: hour, with: Format.clockTime(String(step.detail[hour])))
     }
 
     static func partTitle(_ part: SetupProgress.Part) -> String {

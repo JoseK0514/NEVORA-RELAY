@@ -55,7 +55,7 @@ struct CategoryRoutingScreen: View {
                     } header: {
                         Text("Categories from your POS")
                     } footer: {
-                        Text("Every item in a category goes to the stations you choose. An item with more than one station is ready only when each has marked it ready.")
+                        Text("An item with several stations is ready when all of them are.")
                     }
                     FormSection {
                         NavigationLink {
@@ -64,8 +64,6 @@ struct CategoryRoutingScreen: View {
                             Label("One item at a time", systemImage: "list.bullet")
                         }
                         .accessibilityIdentifier("routing-by-item")
-                    } footer: {
-                        Text("For an item that goes somewhere different from the rest of its category.")
                     }
                 }
             }
@@ -147,7 +145,7 @@ struct CategoryStationsSheet: View {
             } footer: {
                 Text(category.items == 1
                     ? String(localized: "The 1 item in this category goes to the stations switched on.")
-                    : String(localized: "All \(category.items) items in this category go to the stations switched on. Orders waiting for a station go to the kitchen; tickets already there stay where they are."))
+                    : String(localized: "Sends all \(category.items) items to these stations. Portions already in the kitchen stay where they are."))
             }
         }
         .onAppear { stationIds = Set(category.stationIds ?? []) }
@@ -185,13 +183,13 @@ struct TestTicketScreen: View {
                         Label("A ticket has reached the kitchen", systemImage: "checkmark.circle.fill")
                             .foregroundStyle(Color.statusGood)
                             .accessibilityIdentifier("test-ticket-arrived")
-                        Text("Open the Kitchen tab to see it the way your staff will. It also appears on every paired kitchen screen whose station prepares it.")
+                        Text("Open the Kitchen tab to see it the way your staff will.")
                             .font(.subheadline)
                             .foregroundStyle(Color.quiet)
                     } else {
                         Label("No ticket has arrived yet", systemImage: "clock")
                             .accessibilityIdentifier("test-ticket-waiting")
-                        Text("Ring up one order on your POS, the way you would for a guest. It should appear on the Kitchen tab within a few seconds.")
+                        Text("Ring up one order on your POS. Look for it on the Kitchen tab a few seconds later.")
                             .font(.subheadline)
                             .foregroundStyle(Color.quiet)
                     }
@@ -280,7 +278,7 @@ struct BestSellersScreen: View {
                         Text(with.count == 1 ? String(localized: "1 of \(menu.items.count) items tracks stock") : String(localized: "\(with.count) of \(menu.items.count) items track stock"))
                             .font(.headline)
                             .accessibilityIdentifier("coverage-summary")
-                        Text("Start with your ten best sellers. An item without a recipe still goes through the kitchen; it just doesn’t change stock.")
+                        Text("Start with your ten best sellers. The rest still go to the kitchen.")
                             .font(.subheadline)
                             .foregroundStyle(Color.quiet)
                     }
@@ -416,7 +414,7 @@ struct OpeningCountScreen: View {
                         ContentUnavailableView {
                             Label("No access", systemImage: "lock.fill")
                         } description: {
-                            Text("Counting sets what is on hand, so it needs someone who may correct stock. Ask an owner or manager.").foregroundStyle(Color.quiet)
+                            Text("Counting changes what is on hand. Ask an owner or manager to do it.").foregroundStyle(Color.quiet)
                         }
                     } else {
                         FormSection {
@@ -426,10 +424,10 @@ struct OpeningCountScreen: View {
                         } header: {
                             Text("What is on the shelf")
                         } footer: {
-                            if let first = wrong.first {
-                                problems(wrong, first: first) { goTo(first, in: list) }
+                            if let first = marked.first {
+                                problems(marked, first: first) { goTo(first, in: list) }
                             } else {
-                                Text("Fill in what you counted and leave the rest empty. On hand becomes the number you type; stock held for open tickets stays held.")
+                                Text("Leave empty what you didn’t count.")
                             }
                         }
                         FormSection {
@@ -464,7 +462,7 @@ struct OpeningCountScreen: View {
             countLayout {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(ingredient.name)
-                    Text("Books say \(Quantity.display(ingredient.onHand, unit: ingredient.baseUnit))")
+                    Text("Relay has \(Quantity.display(ingredient.onHand, unit: ingredient.baseUnit))")
                         .font(.footnote)
                         .foregroundStyle(Color.quiet)
                 }

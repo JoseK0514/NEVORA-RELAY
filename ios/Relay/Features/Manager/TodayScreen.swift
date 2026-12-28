@@ -16,10 +16,11 @@ private struct TodayContent<Content: View>: View {
     @ObservedObject var loader: Loader<TodaySnapshot>
     @State private var nextCheck: ContinuousClock.Instant?
     let includeSetup: Bool
+    var notice: String?
     @ViewBuilder let content: (Today, SetupProgress?) -> Content
 
     var body: some View {
-        LoadedContent(loader: loader, retry: load) { snapshot in
+        LoadedContent(loader: loader, retry: load, notice: notice) { snapshot in
             content(snapshot.today, snapshot.setup).refreshable { await load() }
         }
         .task(id: phase == .active ? live.changeCount : nil) {
@@ -38,7 +39,7 @@ private struct TodayContent<Content: View>: View {
         await loader.load {
             let today: Today = try await model.get("/today")
             var setup = loader.value?.setup
-            if includeSetup { setup = try? await model.get("/setup") }
+            if includeSetup { setup = (try? await model.get("/setup")) ?? setup }
             try Task.checkCancellation()
             return TodaySnapshot(today: today, setup: setup)
         }
@@ -67,7 +68,7 @@ struct TodayScreen: View {
     @State private var resumeAtEnd = false
 
     var body: some View {
-        TodayContent(loader: loader, includeSetup: workspace.canAny(["config.manage", "business.manage"])) { today, setup in
+        TodayContent(loader: loader, includeSetup: workspace.canAny(["config.manage", "business.manage"]), notice: live.interrupted ? connectionText : nil) { today, setup in
             ScrollViewReader { reader in
                 todayList(today, setup: setup)
                     .contentMargins(.bottom, 0, for: .scrollContent)
@@ -90,13 +91,6 @@ struct TodayScreen: View {
 
     private func todayList(_ today: Today, setup: SetupProgress?) -> some View {
         List {
-            if live.interrupted {
-                FormSection {
-                    Banner(text: connectionText, tone: .warning)
-                        .listRowInsets(EdgeInsets())
-                        .accessibilityIdentifier("connection-banner")
-                }
-            }
             attention(today, setup: setup)
             if workspace.isDemo, workspace.canAny(["config.manage", "pos.manage"]) { DemoSection(runner: demoRunner) }
             FormSection {
@@ -146,14 +140,7 @@ struct TodayScreen: View {
                     NavigationLink {
                         OrdersScreen(workspace: workspace)
                     } label: {
-                        Label {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Orders")
-                                Text("Search every ticket by number, table or item").font(.footnote).foregroundStyle(Color.quiet)
-                            }
-                        } icon: {
-                            Image(systemName: "list.bullet.rectangle")
-                        }
+                        Label("Orders", systemImage: "list.bullet.rectangle")
                     }
                     .accessibilityIdentifier("tile-orders-today")
                 }
@@ -168,14 +155,7 @@ struct TodayScreen: View {
                     NavigationLink {
                         DailyReviewScreen(workspace: workspace)
                     } label: {
-                        Label {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text("Earlier days")
-                                Text("Yesterday and before, one day at a time").font(.footnote).foregroundStyle(Color.quiet)
-                            }
-                        } icon: {
-                            Image(systemName: "calendar")
-                        }
+                        Label("Daily review", systemImage: "calendar")
                     }
                     .id("today-earlier")
                     .accessibilityIdentifier("today-earlier")
@@ -299,6 +279,10 @@ struct TodayScreen: View {
             .foregroundStyle(tone.textColor)
     }
 
+    static func howToClose(_ workspace: Workspace) -> String {
+        workspace.can("exceptions.manage") ? String(localized: "Open a ticket to close it.") : String(localized: "An owner or manager can close them.")
+    }
+
     /// Tickets nobody finished on an earlier day. They are kept apart from today's, and out of its
     /// numbers, until someone says what happened to them.
     @ViewBuilder private func oldTickets(_ today: Today) -> some View {
@@ -317,7 +301,7 @@ struct TodayScreen: View {
             } header: {
                 Text("Still open from an earlier day")
             } footer: {
-                Text("Not part of today’s numbers. Open one to close it.")
+                Text(Self.howToClose(workspace))
             }
         }
     }
@@ -475,7 +459,7 @@ struct TodayListScreen: View {
         if rows.isEmpty {
             FormSection {
                 ContentUnavailableView("No orders completed yet", systemImage: "checkmark.seal",
-                                       description: Text("An order appears here when it is handed off at the pass.").foregroundStyle(Color.quiet))
+                                       description: Text("Orders appear here after hand off.").foregroundStyle(Color.quiet))
             }
         } else {
             FormSection {
@@ -489,8 +473,6 @@ struct TodayListScreen: View {
                 }
             } header: {
                 ZoneNote(timeZone: workspace.timeZone)
-            } footer: {
-                Text("Orders handed off since the service day began. The time is from reaching the kitchen until handoff.")
             }
         }
     }
@@ -542,7 +524,7 @@ struct TodayListScreen: View {
                     ZoneNote(timeZone: workspace.timeZone)
                 }
             } footer: {
-                Text("Time runs from when the order reaches the kitchen until it is handed off. An order is late after \(today.targetTicketMinutes) min. The target is in Setup, under Restaurant settings.")
+                Text("An order is late after \(today.targetTicketMinutes) min. Change it in Restaurant settings.")
             }
         }
     }
@@ -602,7 +584,7 @@ struct TodayListScreen: View {
             FormSection {
                 ForEach(rows) { OldTicketRow(ticket: $0, workspace: workspace) }
             } footer: {
-                Text("Nobody finished these on the kitchen screens. Open one and choose Close ticket to say whether it was cooked.")
+                Text(TodayScreen.howToClose(workspace))
             }
         }
     }
@@ -612,7 +594,7 @@ struct TodayListScreen: View {
     @ViewBuilder private func remakes(_ today: Today) -> some View {
         if today.remakes.isEmpty {
             FormSection {
-                ContentUnavailableView("No remakes today", systemImage: "checkmark.circle", description: Text("A remake appears here when a cook or the pass reports a mistake.").foregroundStyle(Color.quiet))
+                ContentUnavailableView("No remakes today", systemImage: "checkmark.circle", description: Text("Remakes appear here when someone reports a mistake.").foregroundStyle(Color.quiet))
             }
         } else {
             FormSection {
@@ -629,8 +611,6 @@ struct TodayListScreen: View {
                         .accessibilityElement(children: .combine)
                     }
                 }
-            } footer: {
-                Text("Each remake used its ingredients a second time. The first one is under Wasted.")
             }
         }
     }
@@ -646,7 +626,7 @@ struct TodayListScreen: View {
                                            description: Text("\(today.numbers.runningLow) ingredients are running low. Your role doesn’t include the stock list.").foregroundStyle(Color.quiet))
                 } else {
                     ContentUnavailableView("Nothing is running low", systemImage: "checkmark.circle",
-                                           description: Text("An ingredient appears here when it reaches its warning level. Set one on the ingredient.").foregroundStyle(Color.quiet))
+                                           description: Text("Set a warning level on an ingredient to see it here.").foregroundStyle(Color.quiet))
                 }
             }
         } else {
@@ -683,15 +663,13 @@ struct TodayListScreen: View {
         if today.waste.isEmpty {
             FormSection {
                 ContentUnavailableView("Nothing wasted today", systemImage: "checkmark.circle",
-                                       description: Text("Food reported as dropped or made wrong appears here, and so does stock recorded as waste.").foregroundStyle(Color.quiet))
+                                       description: Text("Reported mistakes and recorded waste appear here.").foregroundStyle(Color.quiet))
             }
         } else {
             FormSection {
                 ForEach(today.waste) { item in
                     wasteRow(item)
                 }
-            } footer: {
-                Text("A dropped or wrongly made item is listed as the item. Stock thrown away before it was used is listed as the ingredient.")
             }
         }
     }

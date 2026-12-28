@@ -42,7 +42,8 @@ struct KitchenShell: View {
         }
     }
 
-    private var stations: [String] { live.board?.stations.map(\.label) ?? [] }
+    /// The pairing knows them before the first tickets are here.
+    private var stations: [String] { (live.board?.stations ?? model.deviceContext?.stations ?? []).map(\.label) }
 
     /// What the screen is for: the first thing somebody walking up to it reads.
     private var place: String {
@@ -137,6 +138,7 @@ struct BoardScreen: View {
     @State private var places: [KitchenWork.Place] = []
     /// Why the tickets may be old, once it was calm enough to say so.
     @State private var shownOldBoard: KitchenWork.OldBoard?
+    @State private var shownNotice: String?
     @State private var retrying = false
     /// The rows that somebody opened, by ticket. Kept here because a ticket scrolled out of sight
     /// forgets what it holds itself, and its rows would be closed when it comes back.
@@ -198,7 +200,7 @@ struct BoardScreen: View {
         .toolbarColorScheme(colorScheme, for: .navigationBar)
         .onChange(of: liveOrders, initial: true) { _, now in places = KitchenWork.places(before: places, now: now) }
         .task(id: liveOrders.map(\.id)) { await settleTickets() }
-        .task(id: oldBoard) { await showConnectionNotice() }
+        .task(id: "\(String(describing: oldBoard)) \(live.authorityNotice ?? "")") { await showNotices() }
         // Set anew each time a board is shown.
         .onChange(of: live.lastSyncedAt, initial: true) { _, _ in noteTickets() }
         .task(id: nextEnd) { await waitForNextEnd() }
@@ -287,10 +289,13 @@ struct BoardScreen: View {
 
     /// The notice stands above the tickets and moves them down, so it too waits for a calm moment,
     /// though never long: a cook has to know that the tickets are old.
-    private func showConnectionNotice() async {
-        guard shownOldBoard != oldBoard else { return }
+    private func showNotices() async {
+        guard shownOldBoard != oldBoard || shownNotice != live.authorityNotice else { return }
         do { try await Hands.shared.calm(quiet: 0.9, atMost: 2) } catch { return }
-        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { shownOldBoard = oldBoard }
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
+            shownOldBoard = oldBoard
+            shownNotice = live.authorityNotice
+        }
     }
 
     private var oldBoard: KitchenWork.OldBoard? {
@@ -341,7 +346,7 @@ struct BoardScreen: View {
     /// Shown only while there is something to say; an empty bar would still draw its background.
     @ViewBuilder private var statusBar: some View {
         let totals = self.totals
-        let hasNotice = shownOldBoard != nil || live.authorityNotice != nil
+        let hasNotice = shownOldBoard != nil || shownNotice != nil
         if hasNotice || !totals.isEmpty || nothingLeft {
             VStack(spacing: 6) {
                 if hasNotice {
@@ -357,8 +362,11 @@ struct BoardScreen: View {
                         case nil:
                             EmptyView()
                         }
-                        if let notice = live.authorityNotice {
-                            Banner(text: notice, tone: .critical, actionTitle: String(localized: "OK")) { live.authorityNotice = nil }
+                        if let notice = shownNotice {
+                            Banner(text: notice, tone: .critical, actionTitle: String(localized: "OK")) {
+                                live.authorityNotice = nil
+                                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) { shownNotice = nil }
+                            }
                         }
                     }
                     .padding(.horizontal)
@@ -389,7 +397,8 @@ struct BoardScreen: View {
     @ViewBuilder private func content(_ board: Board) -> some View {
         let orders = visibleOrders(board)
         let done = mode == .expediter ? KitchenWork.passTickets(board.orders, serverNow: serverNow).done : []
-        if orders.isEmpty, done.isEmpty {
+        // The last ticket fades where it stands before the words take its place.
+        if orders.isEmpty, done.isEmpty, places.isEmpty {
             ContentUnavailableView {
                 Label(mode == .station ? "No tickets for this station" : "Nothing at the pass", systemImage: "checkmark.circle")
             } description: {
@@ -1501,10 +1510,11 @@ struct PassSummary: View {
         let held = orders.filter { $0.readiness == "held" }.count
         // A ticket that was just handed off is still here, so that it can be undone.
         let making = orders.filter { $0.readiness != "handed_off" }.count - ready - held
-        ViewThatFits(in: .horizontal) {
+        // Always one line: a second one would push every ticket down.
+        ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) { badges(ready, decisions, making, held) }
-            VStack(alignment: .leading, spacing: 6) { badges(ready, decisions, making, held) }
         }
+        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("pass-summary")
     }
@@ -1722,9 +1732,14 @@ struct ExpediterTicket: View {
                 }
                 .accessibilityHint(Text("Shows each portion"))
             } else {
-                content
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text(spoken(group)))
+                // As wide and as high as with the arrow it gets once it is started.
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    content
+                    DisclosureArrow().hidden()
+                }
+                .frame(minHeight: 44, alignment: .leading)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text(spoken(group)))
             }
             if isOpen, canOpen(group) {
                 VStack(alignment: .leading, spacing: 10) {
@@ -2069,7 +2084,7 @@ struct MistakeSheet: View {
                             .accessibilityHint(Text("Type a reason or choose what happened to the food"))
                             .accessibilityIdentifier("mistake-choice-other")
                     }
-                    Text("The first one is recorded as waste. A new one goes to the kitchen and uses stock when it is started.")
+                    Text("The first one counts as waste. The new one uses stock when it starts.")
                         .font(.footnote)
                         .foregroundStyle(Color.quiet)
                         .fixedSize(horizontal: false, vertical: true)
@@ -2232,7 +2247,7 @@ struct ReplacementSheet: View {
             FormSection {
                 ReasonField(text: $reason, suggestions: reasons)
             } footer: {
-                Text("The kitchen makes these again for the same sale, and they use stock again when started. The first handoff stays in the order history.")
+                Text("The kitchen makes these again, and they use stock again.")
             }
         }
         .pinGate(gate)

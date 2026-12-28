@@ -97,6 +97,11 @@ enum Quantity {
         let trimmed = text.trimmingCharacters(in: .whitespaces)
         return parseInput(trimmed, locale: locale) == nil && parseInput("0\(trimmed)0", locale: locale) != nil
     }
+
+    /// To say so under the field: something was typed, it is no number, and it is not becoming one.
+    static func isWrong(_ text: String) -> Bool {
+        !text.isEmpty && parseInput(text) == nil && !isUnfinished(text)
+    }
 }
 
 /// A change was sent and no answer came, three times over. It may be saved or not, so it is neither

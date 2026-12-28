@@ -165,7 +165,7 @@ struct EmailCodeView: View {
         guard !sending else { return }
         guard EmailCode.isComplete(code) else { return codeRefused(String(localized: "Enter the 6 digits from the message.")) }
         if let minimumPassword, password.count < minimumPassword { return passwordRefused(String(localized: "Use at least \(minimumPassword) characters for the password.")) }
-        focus = nil
+        // The keyboard stays until the answer: a refused code is typed again at once.
         sending = true
         defer { sending = false }
         if let confirm, await !confirm() { return }
@@ -173,6 +173,7 @@ struct EmailCodeView: View {
         let code = code
         do {
             try await challenges.use { try await send($0, code, password) }
+            focus = nil
         } catch let error as APIError {
             // The screen the app moves to says that the session ended.
             if error.isSessionEnded || error.isLocked { return }
@@ -252,7 +253,7 @@ struct AskForCodeView: View {
                     FieldProblem(text: problem, identifier: "code-email-problem")
                 } else {
                     Text(isSignIn
-                        ? String(localized: "We send a 6-digit code to it. You don’t need your password.")
+                        ? String(localized: "We send a 6-digit code to it.")
                         : String(localized: "We send a 6-digit code to it. With the code you choose a new password."))
                 }
             }
@@ -262,7 +263,7 @@ struct AskForCodeView: View {
                     .formButton()
                     .accessibilityIdentifier("code-send")
             } footer: {
-                Text("Works for an email that was confirmed in Relay, under My account.")
+                Text("It must be an email you confirmed in Relay.")
             }
         }
         .navigationTitle(isSignIn ? String(localized: "Email me a code") : String(localized: "New password by email"))
@@ -325,7 +326,7 @@ struct KeepSignedInSection: View {
                 }
                 .accessibilityIdentifier("keep-signed-in")
             } footer: {
-                Text("For \(days) days. Leave it off on a device you share.")
+                Text("For \(days) days. Not on a shared device.")
             }
         }
     }
